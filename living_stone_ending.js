@@ -66,7 +66,8 @@
     function startMusic() {
         var preserveSession = window.__mbLivingStoneChaseMusicPersistent === true;
         stopMusic(preserveSession);
-        if (!musicAllowed()) return;
+        // Super Prime owns one dedicated OST for the entire boss encounter.
+        if (superMode || !musicAllowed()) return;
         var trackPath = starAid ? "music/помощь звезды.mp3" :
             (superMode ? "music/Trap.mp3" : null);
         if (!trackPath) return;
