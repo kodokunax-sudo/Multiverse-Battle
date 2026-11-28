@@ -39,7 +39,8 @@
         "trap":            "music/Trap.mp3",
         "susmanz":         "sound/susmanz.mp3",
         "pucciOst":        "music/Ost пуччи.mp3",
-        "madeInHeaven":    "music/майден хевен.mp3"
+        "madeInHeaven":    "music/майден хевен.mp3",
+        "superLivingStone": "СУПЕР-ЖИВОЙ-КАМЕНЬ-OST.mp4"
     };
 
     // Пути берутся из images.js — единого реестра игровых изображений.
@@ -108,7 +109,7 @@
             key === "main" || key === "menu" ||
             key === "menuFallenDown" || key === "menuMiceOnVenus" ||
             key === "menuSweden" || key === "menuAriaMath" || key === "menuCeleste" ||
-            key === "antispiral" || key === "susmanz";
+            key === "antispiral" || key === "susmanz" || key === "superLivingStone";
     }
 
     window.__loadedMusic = {};
@@ -508,6 +509,7 @@
         if (lower.endsWith(".svg")) return "image/svg+xml";
         if (lower.endsWith(".ogg")) return "audio/ogg";
         if (lower.endsWith(".wav")) return "audio/wav";
+        if (lower.endsWith(".mp4")) return "audio/mp4";
         return "audio/mpeg";
     }
 
@@ -867,6 +869,7 @@
                 "music/dark_souls_-_ornstein_smough_66400273.mp3",
                 "music/анти спираль.mp3", "music/trap.mp3",
                 "music/ost пуччи.mp3", "music/майден хевен.mp3",
+                "супер-живой-камень-ost.mp4",
                 "music/battle.mp3", "music/shop.mp3",
                 "music/fallen down (reprise).mp3",
                 "music/minecraft volume alpha - 11 - mice on venus.mp3",
