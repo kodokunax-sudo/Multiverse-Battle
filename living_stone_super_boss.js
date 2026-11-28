@@ -17,6 +17,7 @@
     var ls2FloatingText = "", ls2FloatingTimer = 0;
     var ls2ExitButton = null, ls2Pad = null, ls2PreviousArenaActive = false;
     var ls2KeyHandler = null, ls2PointerHandler = null, ls2ReduceEffects = false;
+    var ls2BossMusic = null, ls2BossMusicRetryBound = false;
 
     var LS2_CENTER_X = 200, LS2_CENTER_Y = 366;
     var LS2_HEART_X = LS2_CENTER_X, LS2_HEART_Y = LS2_CENTER_Y;
@@ -969,12 +970,75 @@
         return window.waystarOwesDebt===true || savedValue===true || savedValue===1 || savedValue==="true" ||
             window.waystarDefeatedThisRun===true || legacyValue===true || legacyValue===1 || legacyValue==="true";
     }
+    function ls2RemoveBossMusicRetry() {
+        if (!ls2BossMusicRetryBound) return;
+        window.removeEventListener("pointerdown", ls2RetryBossMusic, true);
+        window.removeEventListener("keydown", ls2RetryBossMusic, true);
+        window.removeEventListener("touchstart", ls2RetryBossMusic, true);
+        ls2BossMusicRetryBound = false;
+    }
+    function ls2RetryBossMusic() {
+        if (!ls2Active || !ls2BossMusic || window.__mbChaseMusicMuted === true) return;
+        try {
+            var p = ls2BossMusic.play();
+            if (p && typeof p.then === "function") {
+                p.then(ls2RemoveBossMusicRetry).catch(function () {});
+            } else {
+                ls2RemoveBossMusicRetry();
+            }
+        } catch (e) {}
+    }
+    function ls2StopBossMusic() {
+        ls2RemoveBossMusicRetry();
+        if (!ls2BossMusic) return;
+        try {
+            ls2BossMusic.pause();
+            ls2BossMusic.currentTime = 0;
+            ls2BossMusic.removeAttribute("src");
+            ls2BossMusic.load();
+        } catch (e) {}
+        ls2BossMusic = null;
+    }
+    function ls2StartBossMusic() {
+        ls2StopBossMusic();
+        if (typeof Audio === "undefined" || window.__mbChaseMusicMuted === true) return;
+        if (typeof musicEnabled !== "undefined" && musicEnabled === false) return;
+        try {
+            var trackPath = "СУПЕР-ЖИВОЙ-КАМЕНЬ-OST.mp4";
+            var loadedTrack = typeof window.getLoadedMusic === "function"
+                ? window.getLoadedMusic("superLivingStone") : null;
+            var trackSource = loadedTrack && loadedTrack.url ? loadedTrack.url : trackPath;
+            ls2BossMusic = new Audio(trackSource);
+            ls2BossMusic.preload = "auto";
+            ls2BossMusic.loop = true;
+            ls2BossMusic.volume = 0.78;
+            ls2BossMusic.playsInline = true;
+            ls2BossMusic.onerror = function () {
+                console.error("[LS2 MUSIC] Не удалось загрузить OST Супер Живого Камня:", trackPath);
+            };
+            var playPromise = ls2BossMusic.play();
+            if (playPromise && typeof playPromise.catch === "function") {
+                playPromise.catch(function () {
+                    if (!ls2Active || !ls2BossMusic || ls2BossMusicRetryBound) return;
+                    ls2BossMusicRetryBound = true;
+                    window.addEventListener("pointerdown", ls2RetryBossMusic, true);
+                    window.addEventListener("keydown", ls2RetryBossMusic, true);
+                    window.addEventListener("touchstart", ls2RetryBossMusic, { capture: true, passive: true });
+                });
+            }
+        } catch (e) {
+            console.error("[LS2 MUSIC] Ошибка запуска OST Супер Живого Камня:", e);
+            ls2BossMusic = null;
+        }
+    }
+
     function ls2StopChaseMusic() {
         if (!ls2ChaseMusic) return;
         try { ls2ChaseMusic.pause(); ls2ChaseMusic.currentTime=0; } catch(e) {}
         ls2ChaseMusic=null;
     }
     function ls2StartChaseMusic() {
+        if (ls2BossMusic) return;
         ls2StopChaseMusic();
         if (typeof Audio==="undefined" || window.__mbChaseMusicMuted === true) return;
         try {
@@ -2291,6 +2355,7 @@
         }
         window.__mbLS2RunnerActive = false;
         ls2StopChaseMusic();
+        ls2StopBossMusic();
         if (typeof window.MBStopLivingStoneChaseMusic === "function") {
             try { window.MBStopLivingStoneChaseMusic(); } catch(e) {}
         }
@@ -2448,6 +2513,7 @@
         if(typeof window!=="undefined" && window.__mbBossTestMode && window.__mbBossTestAbilityMode==="ultimate") {
             var testSuperButton=document.getElementById("superBtn"); if(testSuperButton)testSuperButton.style.display="block";
         }
+        ls2StartBossMusic();
         ls2Render(performance.now());
     }
 
