@@ -1,7 +1,6 @@
 // ============================================================
-// ЖИВОЙ КАМЕНЬ: СУПЕР-ВЕРСИЯ — БОСС 2000 ВОЛНЫ
-// Этап 1: неподвижная зелёная душа и направленный щит.
-// Уклонение босса от пуль игрока будет добавлено отдельно.
+// ЖИВОЙ КАМЕНЬ ПРАЙМ — БОСС 2000 ВОЛНЫ
+// Зелёная фаза: серия направленных атак с разными правилами щита.
 // ============================================================
 (function () {
     "use strict";
@@ -1713,9 +1712,9 @@
             ls2GreenStrikeTimer--;
             ls2GreenBurstTimer--;
             if (ls2GreenStrikeTimer<=0) {
-                ls2GreenCurrentPattern = ls2GreenWaveIndex % 4;
+                ls2GreenCurrentPattern = ls2GreenWaveIndex % 9;
                 ls2GreenWaveIndex++;
-                ls2GreenStrikeTimer = 136;
+                ls2GreenStrikeTimer = 92;
                 ls2GreenBurstCount = 0;
                 ls2GreenBurstTimer = 0;
 
@@ -1739,10 +1738,67 @@
                             x:rx,y:LS2_GREEN_ARENA.y+3,vx:(200-rx)/32,vy:2.3,
                             delay:20,timer:0,life:94,size:10,damage:10,sourceDir:0});
                     }
-                } else {
+                } else if (ls2GreenCurrentPattern === 3) {
                     // Короткая серия быстрых выпадов слева, справа и сверху.
                     ls2GreenBurstCount=4;
                     ls2GreenBurstTimer=1;
+                } else if (ls2GreenCurrentPattern === 4) {
+                    // ДВОЙНАЯ СПИРАЛЬ: камни сходятся с обоих боков по двум дугам.
+                    for (var helix=0;helix<4;helix++) {
+                        var fromLeft=(helix%2)===0;
+                        var lane=helix<2?-1:1;
+                        var startX=fromLeft?LS2_GREEN_ARENA.x+3:LS2_GREEN_ARENA.x+LS2_GREEN_ARENA.w-3;
+                        var startY=ls2Clamp(p.y+lane*26,LS2_GREEN_ARENA.y+18,LS2_GREEN_ARENA.y+LS2_GREEN_ARENA.h-12);
+                        var targetX=fromLeft?startX+105:startX-105;
+                        var targetY=ls2Clamp(p.y-lane*18,LS2_GREEN_ARENA.y+18,LS2_GREEN_ARENA.y+LS2_GREEN_ARENA.h-10);
+                        var hdx=targetX-startX,hdy=targetY-startY,hlen=Math.hypot(hdx,hdy)||1;
+                        ls2UniqueAttacks.push({type:"greenStrike",greenStyle:"helix",
+                            x:startX,y:startY,vx:hdx/hlen*4.05,vy:hdy/hlen*4.05,
+                            delay:22,timer:0,life:100,size:10,damage:12,sourceDir:fromLeft?3:1});
+                    }
+                } else if (ls2GreenCurrentPattern === 5) {
+                    // ПОДЗЕМНЫЕ ШИПЫ: три каменных копья вырываются из пола под разными углами.
+                    for (var burrow=0;burrow<3;burrow++) {
+                        var bx=ls2Clamp(p.x+(burrow-1)*32,LS2_GREEN_ARENA.x+12,LS2_GREEN_ARENA.x+LS2_GREEN_ARENA.w-12);
+                        var by=LS2_GREEN_ARENA.y+LS2_GREEN_ARENA.h-3;
+                        var aimX=ls2Clamp(p.x+(burrow-1)*13,LS2_GREEN_ARENA.x+12,LS2_GREEN_ARENA.x+LS2_GREEN_ARENA.w-12);
+                        ls2UniqueAttacks.push({type:"greenStrike",greenStyle:"burrow",
+                            x:bx,y:by,vx:(aimX-bx)/22,vy:-3.35,
+                            delay:27+burrow*4,timer:0,life:105,size:11,damage:13,sourceDir:2});
+                    }
+                } else if (ls2GreenCurrentPattern === 6) {
+                    // КОМПАС: одновременная атака с четырёх сторон, но с короткой задержкой между ударами.
+                    var compassShots=[
+                        {x:LS2_GREEN_ARENA.x+3,y:p.y,vx:4.15,vy:0,dir:3},
+                        {x:LS2_GREEN_ARENA.x+LS2_GREEN_ARENA.w-3,y:p.y,vx:-4.15,vy:0,dir:1},
+                        {x:p.x,y:LS2_GREEN_ARENA.y+3,vx:0,vy:4.15,dir:0},
+                        {x:p.x,y:LS2_GREEN_ARENA.y+LS2_GREEN_ARENA.h-3,vx:0,vy:-4.15,dir:2}
+                    ];
+                    for (var compass=0;compass<compassShots.length;compass++) {
+                        var cs=compassShots[compass];
+                        ls2UniqueAttacks.push({type:"greenStrike",greenStyle:"compass",
+                            x:cs.x,y:cs.y,vx:cs.vx,vy:cs.vy,delay:12+compass*7,
+                            timer:0,life:100,size:10,damage:12,sourceDir:cs.dir});
+                    }
+                } else if (ls2GreenCurrentPattern === 7) {
+                    // РИКОШЕТ: две горизонтальные плиты меняют направление от стен арены.
+                    ls2UniqueAttacks.push({type:"greenStrike",greenStyle:"ricochet",
+                        x:LS2_GREEN_ARENA.x+8,y:ls2Clamp(p.y-25,LS2_GREEN_ARENA.y+12,LS2_GREEN_ARENA.y+LS2_GREEN_ARENA.h-12),
+                        vx:4.35,vy:0,delay:20,timer:0,life:112,size:11,damage:13,sourceDir:3,bounces:0});
+                    ls2UniqueAttacks.push({type:"greenStrike",greenStyle:"ricochet",
+                        x:LS2_GREEN_ARENA.x+LS2_GREEN_ARENA.w-8,y:ls2Clamp(p.y+25,LS2_GREEN_ARENA.y+12,LS2_GREEN_ARENA.y+LS2_GREEN_ARENA.h-12),
+                        vx:-4.35,vy:0,delay:31,timer:0,life:112,size:11,damage:13,sourceDir:1,bounces:0});
+                } else if (ls2GreenCurrentPattern === 8) {
+                    // ЭХО-ПРИЦЕЛ: три снаряда летят в запомненную точку движения игрока.
+                    var echoBase=ls2Clamp(p.x+ls2PlayerVx*5,LS2_GREEN_ARENA.x+18,LS2_GREEN_ARENA.x+LS2_GREEN_ARENA.w-18);
+                    for (var echo=0;echo<3;echo++) {
+                        var ex=ls2Clamp(echoBase+(echo-1)*24,LS2_GREEN_ARENA.x+8,LS2_GREEN_ARENA.x+LS2_GREEN_ARENA.w-8);
+                        var ey=LS2_GREEN_ARENA.y+3;
+                        var edx=echoBase-ex,edy=p.y-ey,elen=Math.hypot(edx,edy)||1;
+                        ls2UniqueAttacks.push({type:"greenStrike",greenStyle:"echo",
+                            x:ex,y:ey,vx:edx/elen*3.65,vy:edy/elen*3.65,
+                            delay:28+echo*5,timer:0,life:112,size:10,damage:12,sourceDir:0});
+                    }
                 }
             }
             if (ls2GreenBurstCount>0 && ls2GreenBurstTimer<=0) {
@@ -1776,8 +1832,10 @@
                 ls2GreenBurstCount--;
             }
         } else {
-            ls2GreenStrikeTimer=22; ls2GreenStrikeIndex=0; ls2GreenWaveIndex=0;
-            ls2GreenCurrentPattern=0; ls2GreenBurstCount=0; ls2GreenBurstTimer=0;
+            // Keep the pattern index between green phases so all nine attacks appear
+            // during a long encounter; only reset the active burst machinery.
+            ls2GreenStrikeTimer=22; ls2GreenStrikeIndex=0;
+            ls2GreenBurstCount=0; ls2GreenBurstTimer=0;
         }
         for (var ai=ls2UniqueAttacks.length-1;ai>=0;ai--) {
             var a=ls2UniqueAttacks[ai];
@@ -1796,6 +1854,16 @@
                     a.delay--;
                 } else {
                     a.x += a.vx; a.y += a.vy;
+                }
+                if (a.type==="greenStrike" && a.greenStyle==="ricochet" && a.delay<=0) {
+                    var minRicochetX=LS2_GREEN_ARENA.x+5, maxRicochetX=LS2_GREEN_ARENA.x+LS2_GREEN_ARENA.w-5;
+                    if (a.x>=maxRicochetX && a.vx>0 && a.bounces<1) {
+                        a.x=maxRicochetX; a.vx=-Math.abs(a.vx); a.sourceDir=1; a.bounces++;
+                    } else if (a.x<=minRicochetX && a.vx<0 && a.bounces<1) {
+                        a.x=minRicochetX; a.vx=Math.abs(a.vx); a.sourceDir=3; a.bounces++;
+                    } else if ((a.x>=maxRicochetX || a.x<=minRicochetX) && a.bounces>=1) {
+                        a.life=0;
+                    }
                 }
                 if (a.trail) { a.trail.push({x:a.x,y:a.y}); if(a.trail.length>10)a.trail.shift(); }
                 if (a.type==="plate") {
@@ -1914,14 +1982,35 @@
                     c.setLineDash([4,3]);c.beginPath();c.moveTo(-23,0);c.lineTo(8,0);c.stroke();c.setLineDash([]);
                     c.beginPath();c.moveTo(3,-5);c.lineTo(10,0);c.lineTo(3,5);c.stroke();
                     c.beginPath();c.arc(-23,0,3,0,Math.PI*2);c.fill();
+                    if(a.greenStyle==="burrow"){
+                        c.strokeStyle="rgba(106,255,155,.9)";c.lineWidth=2.2;
+                        c.beginPath();c.moveTo(-14,8);c.lineTo(0,-10);c.lineTo(14,8);c.stroke();
+                    } else if(a.greenStyle==="echo"){
+                        c.setLineDash([2,4]);c.beginPath();c.arc(0,0,15+Math.sin(now/45)*3,0,Math.PI*2);c.stroke();c.setLineDash([]);
+                    }
                 } else {
                     c.fillStyle=a.greenStyle==="slow"?"#63d982":"#76ffa0";
                     c.strokeStyle="#e4ffeb";c.lineWidth=a.greenStyle==="slow"?1.4:1.8;
-                    c.shadowColor=a.greenStyle==="slow"?"#55df7e":"#5dff8f";c.shadowBlur=a.greenStyle==="slow"?7:13;
+                    c.shadowColor="#5dff8f";c.shadowBlur=a.greenStyle==="slow"?7:13;
                     if(a.greenStyle==="slow"){
                         c.beginPath();c.arc(0,0,a.size||10,0,Math.PI*2);c.fill();c.stroke();
                         c.strokeStyle="rgba(235,255,240,.75)";c.lineWidth=1;
                         c.beginPath();c.arc(0,0,(a.size||10)*.52,0,Math.PI*2);c.stroke();
+                    } else if(a.greenStyle==="burrow"){
+                        c.beginPath();c.moveTo(-11,9);c.lineTo(-6,-5);c.lineTo(0,-14);c.lineTo(6,-5);c.lineTo(11,9);c.closePath();c.fill();c.stroke();
+                        c.strokeStyle="rgba(236,255,241,.8)";c.lineWidth=1;c.beginPath();c.moveTo(0,-10);c.lineTo(0,7);c.stroke();
+                    } else if(a.greenStyle==="compass"){
+                        c.beginPath();c.moveTo(0,-15);c.lineTo(6,-5);c.lineTo(15,0);c.lineTo(6,5);c.lineTo(0,15);c.lineTo(-6,5);c.lineTo(-15,0);c.lineTo(-6,-5);c.closePath();c.fill();c.stroke();
+                    } else if(a.greenStyle==="ricochet"){
+                        c.beginPath();c.moveTo(-17,-8);c.lineTo(6,-8);c.lineTo(16,0);c.lineTo(6,8);c.lineTo(-17,8);c.lineTo(-9,0);c.closePath();c.fill();c.stroke();
+                    } else if(a.greenStyle==="echo"){
+                        c.beginPath();c.arc(0,0,9,0,Math.PI*2);c.fill();c.stroke();
+                        c.strokeStyle="rgba(239,255,243,.9)";c.lineWidth=1.5;
+                        c.beginPath();c.arc(0,0,15,0,Math.PI*2);c.stroke();
+                    } else if(a.greenStyle==="helix"){
+                        c.beginPath();c.arc(0,0,8,0,Math.PI*2);c.fill();c.stroke();
+                        c.strokeStyle="rgba(238,255,243,.95)";c.lineWidth=2;
+                        c.beginPath();c.ellipse(0,0,17,5,Math.sin(now/110)*.7,0,Math.PI*2);c.stroke();
                     } else {
                         c.beginPath();c.moveTo(-16,-5);c.lineTo(4,-9);c.lineTo(16,0);c.lineTo(4,9);c.lineTo(-16,5);c.closePath();c.fill();c.stroke();
                     }
@@ -2002,7 +2091,7 @@
                     window.__mbLS2GreenPhase = "gravity";
                     ls2UniqueAttacks = []; ls2UniqueCracks = []; ls2UniqueDecoys = [];
                     ls2ShellBreak = null; ls2BossDash = null;
-                    ls2GreenBlockStreak = 0; ls2GreenWaveIndex = 0;
+                    ls2GreenBlockStreak = 0;
                     if (typeof window.MBWaystarResetGreenBlocks === "function") window.MBWaystarResetGreenBlocks();
                     ls2GreenCurrentPattern = 0; ls2GreenBurstCount = 0; ls2GreenBurstTimer = 0;
                     ls2GreenStrikeTimer = 24;
@@ -2023,7 +2112,7 @@
                 frame = 0; window.__mbLS2GreenPhase = "green";
                 ls2UniqueAttacks = [];
                 ls2GreenStrikeTimer = 20; ls2GreenStrikeIndex = 0; ls2GreenBlockStreak = 0;
-                ls2GreenWaveIndex = 0; ls2GreenCurrentPattern = 0; ls2GreenBurstCount = 0; ls2GreenBurstTimer = 0;
+                ls2GreenCurrentPattern = 0; ls2GreenBurstCount = 0; ls2GreenBurstTimer = 0;
                 if (typeof livingStoneAttacks !== "undefined") livingStoneAttacks.length = 0;
                 if (typeof livingStoneBullets !== "undefined") livingStoneBullets.length = 0;
                 if (typeof livingStoneParticles !== "undefined") livingStoneParticles.length = 0;
@@ -2037,7 +2126,7 @@
                 frame = 0; window.__mbLS2GreenPhase = "normal";
                 ls2UniqueAttacks = [];
                 if (typeof window.MBWaystarResetGreenBlocks === "function") window.MBWaystarResetGreenBlocks();
-                ls2GreenBurstCount = 0; ls2GreenBurstTimer = 0; ls2GreenWaveIndex = 0;
+                ls2GreenBurstCount = 0; ls2GreenBurstTimer = 0;
                 if (typeof livingStoneAttacks !== "undefined") livingStoneAttacks.length = 0;
                 if (typeof livingStoneBullets !== "undefined") livingStoneBullets.length = 0;
                 if (ls2OpenWindowPending) {
@@ -2087,9 +2176,19 @@
             c.fillStyle = "rgba(70,255,130,.18)"; c.fillRect(70,59,260,3);
             c.fillStyle = "#62ff91"; c.fillRect(70,59,260*Math.min(1,frames/95),3);
         } else if (phase === "green") {
-            var greenGuides = ["ВЕЕР: ЩИТ ←", "КОПЬЯ: СМОТРИ НА КРАЯ", "ДОЖДЬ: ЩИТ ↑", "ЗАЛП: ГОТОВЬСЯ МЕНЯТЬ ЩИТ"];
+            var greenGuides = [
+                "ВЕЕР: ЩИТ ←",
+                "КОПЬЯ: ЧЕРЕДУЙ ← →",
+                "ДОЖДЬ: ЩИТ ↑",
+                "ЗАЛП: СЛЕДИ ЗА СТОРОНАМИ",
+                "ДВОЙНАЯ СПИРАЛЬ: МЕНЯЙ ← →",
+                "ПОДЗЕМНЫЕ ШИПЫ: ЩИТ ↓",
+                "КОМПАС: ГОТОВЬ 4 СТОРОНЫ",
+                "РИКОШЕТ: СЛЕДИ ЗА ОТСКОКОМ",
+                "ЭХО-ПРИЦЕЛ: ЩИТ ↑"
+            ];
             c.fillStyle = "#fff0b1"; c.font = "bold 10px Arial,sans-serif"; c.textAlign = "center";
-            c.fillText(greenGuides[((ls2GreenCurrentPattern%4)+4)%4], 200, 70);
+            c.fillText(greenGuides[((ls2GreenCurrentPattern%9)+9)%9], 200, 70);
         }
         c.restore();
     };
