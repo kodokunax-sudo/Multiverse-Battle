@@ -2554,8 +2554,10 @@
         ls2Active=true; window.livingStoneSuperActive=true;
         var enemyMaxBeforePhaseNerf = Number(currentEnemy.maxHp) || 1250000;
         var originalPhaseOneMaxHp = Math.max(250000, Math.floor(enemyMaxBeforePhaseNerf * 0.225));
-        ls2Phase2MaxHp = Math.max(1, Math.floor(originalPhaseOneMaxHp * 0.72)); // doubled phase-two HP
-        ls2BossMaxHp=Math.max(200000,Math.floor(enemyMaxBeforePhaseNerf*0.18));
+        ls2Phase2MaxHp = Math.max(1, Math.floor(originalPhaseOneMaxHp * 0.72)); // second-phase reserve is unchanged
+        var originalPrimePhaseOneHp = Math.max(200000, Math.floor(enemyMaxBeforePhaseNerf * 0.18));
+        // Первая фаза получает ровно в 1.5 раза меньше HP; резерв второй фазы не меняется.
+        ls2BossMaxHp = Math.max(1, Math.floor(originalPrimePhaseOneHp / 1.5));
         ls2BossHp=ls2BossMaxHp; ls2PlayerMaxHp=180; ls2PlayerHp=ls2PlayerMaxHp;
         currentEnemy.maxHp=ls2BossMaxHp; currentEnemy.hp=ls2BossHp;
         ls2Invulnerable=0; ls2HitFlash=0; ls2ShieldFlash=0; ls2ShieldDir=0;
