@@ -614,14 +614,48 @@ function livingStoneShoot() {
     var bulletDamage = 250;
     var modId = lsActiveMod ? lsActiveMod.type : 0;
 
-    if (typeof window.firePlayerWeapon === 'function' && !lsActiveMod) {
+    // Усиления не должны подменять экипированное оружие обычными пулями.
+    // Сначала всегда пробуем выстрелить текущим оружием, а модификатор накладываем поверх.
+    if (typeof window.firePlayerWeapon === 'function') {
         let result = window.firePlayerWeapon(livingStonePlayer.x, livingStonePlayer.y, "normal", livingStonePlayerHp, livingStonePlayerMaxHp);
-        if (result && result.bullets) {
-            for (var i = 0; i < result.bullets.length; i++) {
-                var b = result.bullets[i];
-                b.damage = bulletDamage * (b.damage / 2);
-                // ★ ФИКС: супер-множители урона через общую функцию ★
-                b.damage = lsApplySuperDmgMult(b.damage);
+        if (result && Array.isArray(result.bullets) && result.bullets.length) {
+            var weaponBullets = result.bullets;
+
+            // Дробовик расширяет разброс текущего оружия, не заменяя его снаряды.
+            if (modId === 1 && !weaponBullets.some(function (bullet) { return bullet && bullet.isMeleeWave === true; })) {
+                lsShotgunSkip++;
+                if (lsShotgunSkip % 2 !== 0) return;
+                var fanCount = Math.max(3, weaponBullets.length);
+                var fanBullets = [];
+                for (var fanIndex = 0; fanIndex < fanCount; fanIndex++) {
+                    var sourceBullet = weaponBullets[fanIndex % weaponBullets.length];
+                    var fanBullet = Object.assign({}, sourceBullet);
+                    var sourceVx = Number(sourceBullet.vx) || 0;
+                    var sourceVy = Number(sourceBullet.vy) || -1;
+                    var sourceSpeed = Math.sqrt(sourceVx * sourceVx + sourceVy * sourceVy) || 1;
+                    var sourceAngle = Math.atan2(sourceVy, sourceVx);
+                    var fanOffset = (fanCount <= 1 ? 0 : (fanIndex / (fanCount - 1) - 0.5) * 0.7);
+                    fanBullet.vx = Math.cos(sourceAngle + fanOffset) * sourceSpeed;
+                    fanBullet.vy = Math.sin(sourceAngle + fanOffset) * sourceSpeed;
+                    fanBullets.push(fanBullet);
+                }
+                weaponBullets = fanBullets;
+            }
+
+            for (var i = 0; i < weaponBullets.length; i++) {
+                var b = weaponBullets[i];
+                if (!b || typeof b !== "object") continue;
+
+                // Самонаведение усиливает выбранное оружие, но не стирает его свойства/perks.
+                if (modId === 2 && b.isMeleeWave !== true) {
+                    b.homing = true;
+                    b.homingSpeed = Math.max(0.05, Number(b.homingSpeed) || 0.05);
+                }
+                // Перегрузка усиливает и размер, и урон снарядов экипированного оружия.
+                if (modId === 5) b.size = Math.max(1, Number(b.size) || 4) * 1.25;
+                var weaponDamage = bulletDamage * ((Number(b.damage) || 2) / 2);
+                if (modId === 5) weaponDamage *= 1.25;
+                b.damage = lsApplySuperDmgMult(weaponDamage);
                 livingStoneBullets.push(b);
             }
             if (typeof playArenaSound === 'function') playArenaSound(900, 'square', 0.05, 0.02);
@@ -2446,11 +2480,19 @@ function livingStoneRenderLoop() {
         if (!stopShooting) {
             livingStoneShootTimer++;
             var shootRate = Math.max(2, Math.floor(6 / lsSpeedMult));
-            if (lsActiveMod && lsActiveMod.type === 2) shootRate = Math.max(1, Math.floor(shootRate / 2));
-            if (typeof window.firePlayerWeapon === 'function' && !lsActiveMod) {
-                let eqData = window.getEquippedWeapon && window.getEquippedWeapon();
-                if (eqData && eqData.shootRate) shootRate = eqData.shootRate;
+            if (typeof window.firePlayerWeapon === 'function') {
+                var eqData = window.getEquippedWeapon && window.getEquippedWeapon();
+                if (eqData && eqData.shootRate) {
+                    shootRate = Math.max(1, Math.floor(Number(eqData.shootRate) || 12));
+                    if (eqData.legendaryPerk === "rageSpeed" && livingStonePlayerMaxHp > 0) {
+                        var weaponHpRatio = Math.max(0, Math.min(1, livingStonePlayerHp / livingStonePlayerMaxHp));
+                        shootRate = Math.max(2, Math.floor(shootRate / (1 + (1 - weaponHpRatio) * 0.25)));
+                    }
+                    if (eqData.isMelee === true) shootRate = Math.ceil(shootRate * 1.6);
+                }
             }
+            // Самонаведение удваивает темп стрельбы, сохраняя базовую скорострельность оружия.
+            if (lsActiveMod && lsActiveMod.type === 2) shootRate = Math.max(1, Math.floor(shootRate / 2));
             var pucciAttackRate = (typeof window.MBPucciGetAttackSpeedMultiplier === "function") ? window.MBPucciGetAttackSpeedMultiplier() : 1;
             shootRate = Math.max(1, Math.floor(shootRate / Math.max(1, pucciAttackRate)));
             if (livingStoneShootTimer >= shootRate) { livingStoneShootTimer = 0; livingStoneShoot(); }
