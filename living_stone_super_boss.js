@@ -1303,8 +1303,8 @@
                 var cy = ls2Clamp(b.y + (ci ? 35 : -15), 85, 220);
                 ls2UniqueDecoys.push({x:cx,y:cy,timer:230,kind:"shell",hits:0,core:0,flash:0});
             }
-            b.x = ls2Clamp(400-b.x,65,335);
-            b.vx = b.x < 200 ? 1.8 : -1.8;
+            // Ложные оболочки отвлекают, а настоящий босс уходит по рассчитанному безопасному маршруту.
+            ls2StartEvasiveDodge(null, true);
             ls2CombatText("ПУСТАЯ ОБОЛОЧКА: ИЩИ ЗЕЛЁНОЕ ЯДРО", "#8dffb1", 110);
         } else if (name === "Рикошетное уклонение") {
             for (var pi=0;pi<3;pi++) {
@@ -1312,7 +1312,7 @@
                 ls2UniqueAttacks.push({type:"plate",x:b.x,y:b.y,vx:Math.cos(base)*speed,vy:Math.sin(base)*speed,
                     timer:0,life:240,bounces:0,size:10,damage:10,trail:[],angle:base});
             }
-            b.vx *= -1;
+            ls2StartEvasiveDodge(null, true);
             ls2CombatText("РИКОШЕТНОЕ УКЛОНЕНИЕ", "#a8eaff", 90);
         } else if (name === "Гравитационный бумеранг") {
             var angle=Math.atan2(py-b.y,px-b.x), speed=4.0;
@@ -1331,8 +1331,8 @@
             b.vx *= -1;
             ls2CombatText("Я НЕ ПРОМАХИВАЮСЬ ДВАЖДЫ", "#fff0b1", 90);
         } else if (name === "Ты промахнулся") {
-            ls2BossDash = {type:"evasive",step:0,timer:0,fromX:b.x,fromY:b.y,
-                targets:[{x:ls2Clamp(b.x+(px<b.x?64:-64),48,352),y:ls2Clamp(b.y+(py<b.y?22:-22),75,235)}]};
+            // Выбирает безопасную траекторию по всем пулям, а не только уходит от позиции сердца.
+            ls2StartEvasiveDodge(null, true);
         }
         if (typeof playArenaSound === "function") playArenaSound(180 + Math.random()*90,"sawtooth",0.13,0.07);
     }
@@ -1379,10 +1379,16 @@
             b.x=200; b.y=95-Math.min(28,ls2ChaseFrames*0.035); b.rotation+=0.025; b.vx=0;
             return true;
         }
+        // Проверяем все летящие пули заранее; случайного отказа от уклонения больше нет.
+        if (!ls2BossDash && ls2BossStun<=0 && ls2DodgeCooldown<=0 &&
+            (window.__mbLS2GreenPhase||"normal")==="normal") {
+            var incomingThreat = ls2FindImminentBulletThreat(b);
+            if (incomingThreat) ls2StartEvasiveDodge(incomingThreat.bullet, false);
+        }
         if (ls2BossDash) {
             var d=ls2BossDash; d.timer++;
             var target=d.targets[d.step];
-            var duration=d.type==="evasive"?24:(d.type==="hunt"?23:27);
+            var duration=d.type==="evasive"?(Number(d.duration)||18):(d.type==="hunt"?23:27);
             var t=ls2Clamp(d.timer/duration,0,1), ease=t*t*(3-2*t);
             b.x=d.fromX+(target.x-d.fromX)*ease;
             b.y=d.fromY+(target.y-d.fromY)*ease;
@@ -1446,124 +1452,158 @@
         return true;
     };
 
-    function ls2ChooseDodgeTarget(bullet, boss, bossVx, bossVy) {
-        var fromX = boss.x, fromY = boss.y;
+    function ls2GetActivePlayerBullets(extraBullet) {
         var shots = typeof livingStoneBullets !== "undefined" && Array.isArray(livingStoneBullets)
-            ? livingStoneBullets.slice(-18) : [];
-        if (shots.indexOf(bullet) < 0) shots.push(bullet);
-        // The boss sidesteps instead of pinballing around the entire arena.
-        var candidates = [
-            {x:fromX-48,y:fromY-7},{x:fromX+48,y:fromY-7},
-            {x:fromX-38,y:fromY+20},{x:fromX+38,y:fromY+20},
-            {x:fromX-38,y:fromY-20},{x:fromX+38,y:fromY-20},
-            {x:fromX,y:fromY-30},{x:fromX,y:fromY+30}
-        ];
-        var times = [2,5,8,11,14,17,20,23], duration = 24;
-        var best = null, bestScore = -Infinity;
-        for (var i=0;i<candidates.length;i++) {
-            var tx=ls2Clamp(candidates[i].x,48,352), ty=ls2Clamp(candidates[i].y,72,235);
-            if (Math.hypot(tx-fromX,ty-fromY)<24) continue;
-            var minClearance=Infinity;
-            for (var j=0;j<shots.length;j++) {
-                var shot=shots[j], svx=Number(shot.vx)||0, svy=Number(shot.vy)||0;
-                var radius=(boss.size||44)+(shot.size||4)+2;
-                for (var k=0;k<times.length;k++) {
-                    var t=times[k], progress=ls2Clamp(t/duration,0,1);
-                    progress=progress*progress*(3-2*progress);
-                    var bx=fromX+(tx-fromX)*progress, by=fromY+(ty-fromY)*progress;
-                    var clearance=Math.hypot(bx-(shot.x+svx*t),by-(shot.y+svy*t))-radius;
-                    if (clearance<minClearance) minClearance=clearance;
-                }
-            }
-            var edgeRoom=Math.min(tx-48,352-tx)*0.07+Math.min(ty-72,235-ty)*0.04;
-            var centerBias=Math.max(0,95-Math.abs(tx-200))*0.05;
-            var score=minClearance+edgeRoom+centerBias;
-            if(score>bestScore){bestScore=score;best={x:tx,y:ty};}
-        }
-        return best||{x:ls2Clamp(fromX+(fromX<200?42:-42),48,352),y:ls2Clamp(fromY,72,235)};
+            ? livingStoneBullets.slice() : [];
+        if (extraBullet && shots.indexOf(extraBullet) < 0) shots.push(extraBullet);
+        return shots.filter(function (shot) {
+            return shot && typeof shot === "object" &&
+                Number.isFinite(Number(shot.x)) && Number.isFinite(Number(shot.y)) &&
+                (!Number.isFinite(Number(shot.life)) || Number(shot.life) > 0);
+        });
     }
 
-    window.MBLivingStoneSuperTryDodgeBullet = function(bullet) {
-        if (!ls2Live() || !bullet) return false;
-        var b = livingStoneBoss;
-        for (var i = ls2UniqueDecoys.length - 1; i >= 0; i--) {
-            var decoy = ls2UniqueDecoys[i];
-            var dx = bullet.x - decoy.x, dy = bullet.y - decoy.y;
-            if (dx * dx + dy * dy < Math.pow((bullet.size || 4) + 28, 2)) {
-                decoy.flash = 12;
-                var impactColor = decoy.kind === "afterimage" ? "#bca487" : "#8dffb1";
-                // Only a real shell can counterattack. A dodge afterimage must not flood the arena.
-                if (decoy.kind === "shell" && typeof livingStoneAttacks !== "undefined") {
-                    ls2SpawnOrbBurst(decoy.x, decoy.y, 4, 2.5, impactColor, 5);
+    function ls2PredictBossNaturalPosition(boss, hpRatio, frames) {
+        var x=Number(boss.x)||200, y=Number(boss.y)||110, vx=Number(boss.vx)||0;
+        var speedFactor=hpRatio<0.22?2.0:1.35;
+        for(var step=1;step<=frames;step++){
+            var frame=ls2UniqueFrame+step;
+            if(frame%12<6)vx+=Math.sin(frame*0.075)*0.04;
+            x+=vx*speedFactor;
+            if(x<55){x=55;vx=Math.abs(vx);}
+            if(x>345){x=345;vx=-Math.abs(vx);}
+            y=105+Math.sin(frame*0.025)*32+(hpRatio<0.22?Math.sin(frame*0.14)*12:0);
+        }
+        return {x:x,y:y};
+    }
+
+    function ls2FindImminentBulletThreat(boss, onlyBullet) {
+        var hpRatio=typeof livingStoneBossHp==="number"&&typeof livingStoneBossMaxHp==="number"&&livingStoneBossMaxHp>0
+            ?livingStoneBossHp/livingStoneBossMaxHp:1;
+        var shots=ls2GetActivePlayerBullets(onlyBullet);
+        if(!shots.length)return null;
+        var bossPath=[];
+        for(var frame=0;frame<=34;frame++){
+            bossPath[frame]=frame===0?{x:Number(boss.x)||200,y:Number(boss.y)||110}:
+                ls2PredictBossNaturalPosition(boss,hpRatio,frame);
+        }
+        var best=null,bestScore=-Infinity;
+        for(var i=0;i<shots.length;i++){
+            var shot=shots[i],vx=Number(shot.vx)||0,vy=Number(shot.vy)||0;
+            var radius=(Number(boss.size)||44)+(Number(shot.size)||4)+42+(shot.homing?18:0);
+            var life=Number(shot.life);
+            for(var t=0;t<=34;t++){
+                if(Number.isFinite(life)&&t>life)break;
+                var point=bossPath[t];
+                var distance=Math.hypot(Number(shot.x)+vx*t-point.x,Number(shot.y)+vy*t-point.y);
+                var clearance=radius-distance;
+                if(clearance>0){
+                    var score=clearance+(34-t)*0.12;
+                    if(score>bestScore){bestScore=score;best={bullet:shot,time:t,distance:distance,clearance:clearance};}
                 }
-                if (typeof spawnLivingStoneParticles === "function") {
-                    spawnLivingStoneParticles(decoy.x, decoy.y, decoy.kind === "shell" ? 9 : 5, impactColor, 3);
+            }
+        }
+        return best;
+    }
+
+    function ls2ChooseDodgeTarget(bullet,boss) {
+        var fromX=Number(boss.x)||200,fromY=Number(boss.y)||110,p=livingStonePlayer||{x:200,y:400};
+        var hpRatio=typeof livingStoneBossHp==="number"&&typeof livingStoneBossMaxHp==="number"&&livingStoneBossMaxHp>0
+            ?livingStoneBossHp/livingStoneBossMaxHp:1;
+        var shots=ls2GetActivePlayerBullets(bullet),candidates=[];
+        function addCandidate(x,y){
+            x=ls2Clamp(x,58,342);y=ls2Clamp(y,64,242);
+            for(var n=0;n<candidates.length;n++)if(Math.hypot(candidates[n].x-x,candidates[n].y-y)<12)return;
+            candidates.push({x:x,y:y});
+        }
+        for(var ring=0;ring<2;ring++){
+            var radius=ring===0?78:112;
+            for(var dir=0;dir<16;dir++){
+                var angle=dir*Math.PI*2/16;
+                addCandidate(fromX+Math.cos(angle)*radius,fromY+Math.sin(angle)*radius);
+            }
+        }
+        for(var gx=62;gx<=338;gx+=46)for(var gy=72;gy<=234;gy+=27)addCandidate(gx,gy);
+
+        var dashDuration=18,forecastFrames=36,best=null,bestScore=-Infinity;
+        for(var ci=0;ci<candidates.length;ci++){
+            var target=candidates[ci],travelDistance=Math.hypot(target.x-fromX,target.y-fromY);
+            if(travelDistance<26)continue;
+            var minimumClearance=shots.length?Infinity:0,dangerPenalty=0;
+            for(var si=0;si<shots.length;si++){
+                var shot=shots[si],sx=Number(shot.x),sy=Number(shot.y);
+                var svx=Number(shot.vx)||0,svy=Number(shot.vy)||0;
+                var homing=shot.homing===true&&Number(shot.homingSpeed)>0;
+                var homingPower=homing?Number(shot.homingSpeed):0;
+                var maxShotSpeed=Math.max(2,9*(typeof lsSpeedMult==="number"?lsSpeedMult:0.5));
+                var shotLife=Number(shot.life);
+                var collisionRadius=(Number(boss.size)||44)+(Number(shot.size)||4)+9;
+                for(var frame=1;frame<=forecastFrames;frame++){
+                    if(Number.isFinite(shotLife)&&frame>shotLife)break;
+                    var progress=ls2Clamp(frame/dashDuration,0,1);
+                    var ease=1-Math.pow(1-progress,2);
+                    var bossX=fromX+(target.x-fromX)*ease;
+                    var bossY=fromY+(target.y-fromY)*ease;
+                    if(homing){
+                        var aimX=bossX-sx,aimY=bossY-sy,aimLength=Math.hypot(aimX,aimY)||1;
+                        svx+=(aimX/aimLength)*homingPower;svy+=(aimY/aimLength)*homingPower;
+                        var shotSpeed=Math.hypot(svx,svy)||1;
+                        if(shotSpeed>maxShotSpeed){svx=svx/shotSpeed*maxShotSpeed;svy=svy/shotSpeed*maxShotSpeed;}
+                    }
+                    sx+=svx;sy+=svy;
+                    var clearance=Math.hypot(bossX-sx,bossY-sy)-collisionRadius;
+                    if(clearance<minimumClearance)minimumClearance=clearance;
+                    if(clearance<30){var risk=30-clearance;dangerPenalty+=(risk*risk)/(frame+5)*0.12;}
                 }
-                ls2UniqueDecoys.splice(i, 1);
-                ls2CombatText(decoy.kind === "afterimage" ? "КАМЕННЫЙ ФАНТОМ!" : "ЛОЖНАЯ ОБОЛОЧКА!",
-                    decoy.kind === "afterimage" ? "#c4ad8e" : "#93ffba", 52);
+            }
+            var edgeRoom=Math.min(target.x-58,342-target.x)*0.16+Math.min(target.y-64,242-target.y)*0.11;
+            var distanceFromPlayer=Math.hypot(target.x-p.x,target.y-p.y);
+            var score=(shots.length?minimumClearance:0)-dangerPenalty+edgeRoom*0.3+
+                Math.min(180,distanceFromPlayer)*0.12-travelDistance*0.075;
+            if(score>bestScore){bestScore=score;best={x:target.x,y:target.y,score:score};}
+        }
+        return best||{x:ls2Clamp(fromX+(fromX<200?90:-90),58,342),y:ls2Clamp(fromY-55,64,242)};
+    }
+
+    function ls2StartEvasiveDodge(bullet,forced) {
+        if(!ls2Live()||ls2BossDash||ls2BossStun>0||ls2DodgeCooldown>0||
+            (window.__mbLS2GreenPhase||"normal")!=="normal")return false;
+        if(!forced&&!ls2FindImminentBulletThreat(livingStoneBoss,bullet))return false;
+        var boss=livingStoneBoss,fromX=boss.x,fromY=boss.y,target=ls2ChooseDodgeTarget(bullet,boss);
+        if(!target)return false;
+        if(typeof window.MBWaystarOnDodgePrediction==="function"){
+            try{window.MBWaystarOnDodgePrediction({x:fromX,y:fromY},target);}catch(e){}
+        }
+        for(var i=ls2UniqueDecoys.length-1;i>=0;i--){
+            if(ls2UniqueDecoys[i].kind==="afterimage")ls2UniqueDecoys.splice(i,1);
+        }
+        ls2UniqueDecoys.push({x:fromX,y:fromY,timer:20,kind:"afterimage",hits:0,core:0,flash:0});
+        ls2BossDash={type:"evasive",step:0,timer:0,fromX:fromX,fromY:fromY,duration:18,
+            targets:[{x:target.x,y:target.y}]};
+        ls2DodgeCooldown=5;
+        ls2DodgeStreak=Math.min(12,ls2DodgeStreak+1);
+        if(!forced)ls2CombatText("УКЛОНЕНИЕ: РАСЧЁТ ТРАЕКТОРИЙ","#c4ad8e",30);
+        return true;
+    }
+
+    window.MBLivingStoneSuperTryDodgeBullet=function(bullet){
+        if(!ls2Live()||!bullet)return false;
+        var b=livingStoneBoss;
+        for(var i=ls2UniqueDecoys.length-1;i>=0;i--){
+            var decoy=ls2UniqueDecoys[i],dx=bullet.x-decoy.x,dy=bullet.y-decoy.y;
+            if(dx*dx+dy*dy<Math.pow((bullet.size||4)+28,2)){
+                decoy.flash=12;
+                var impactColor=decoy.kind==="afterimage"?"#bca487":"#8dffb1";
+                if(decoy.kind==="shell"&&typeof livingStoneAttacks!=="undefined")ls2SpawnOrbBurst(decoy.x,decoy.y,4,2.5,impactColor,5);
+                if(typeof spawnLivingStoneParticles==="function")
+                    spawnLivingStoneParticles(decoy.x,decoy.y,decoy.kind==="shell"?9:5,impactColor,3);
+                ls2UniqueDecoys.splice(i,1);
+                ls2CombatText(decoy.kind==="afterimage"?"КАМЕННЫЙ ФАНТОМ!":"ЛОЖНАЯ ОБОЛОЧКА!",
+                    decoy.kind==="afterimage"?"#c4ad8e":"#93ffba",52);
                 return true;
             }
         }
-
-        var dxB = bullet.x - b.x, dyB = bullet.y - b.y;
-        var broadRadius = (b.size || 55) + (bullet.size || 4) + 14;
-        if (dxB * dxB + dyB * dyB > broadRadius * broadRadius + 3600) {
-            var routeDistance = Math.sqrt(dxB * dxB + dyB * dyB);
-            if (routeDistance > 260) return false;
-        }
-        if (ls2BossStun > 0 || ls2DodgeCooldown > 0 || ls2BossDash ||
-            (window.__mbLS2GreenPhase || "normal") !== "normal") return false;
-
-        var hpRatio = typeof livingStoneBossHp === "number" && typeof livingStoneBossMaxHp === "number" && livingStoneBossMaxHp > 0
-            ? livingStoneBossHp / livingStoneBossMaxHp : 1;
-        var predictedBossVx = (Number(b.vx) || 0) * (hpRatio < 0.22 ? 2.0 : 1.35);
-        if ((b.x < 58 && predictedBossVx < 0) || (b.x > 342 && predictedBossVx > 0)) predictedBossVx = 0;
-        var nextBossY = 105 + Math.sin((ls2UniqueFrame + 1) * 0.025) * 32 +
-            (hpRatio < 0.22 ? Math.sin((ls2UniqueFrame + 1) * 0.14) * 12 : 0);
-        var predictedBossVy = nextBossY - b.y;
-        var relX = bullet.x - b.x, relY = bullet.y - b.y;
-        var relVx = (Number(bullet.vx) || 0) - predictedBossVx;
-        var relVy = (Number(bullet.vy) || 0) - predictedBossVy;
-        var relSpeedSq = relVx * relVx + relVy * relVy;
-        if (relSpeedSq < 0.2) return false;
-        var closestTime = -((relX * relVx) + (relY * relVy)) / relSpeedSq;
-        if (closestTime < 0.15 || closestTime > 12.5) return false;
-        var closestX = relX + relVx * closestTime;
-        var closestY = relY + relVy * closestTime;
-        var missDistance = Math.sqrt(closestX * closestX + closestY * closestY);
-        var hitRadius = Math.max(18, (b.size || 44) * 0.78 + (bullet.size || 4));
-        if (missDistance >= hitRadius) return false;
-
-        var danger = 1 - missDistance / hitRadius;
-        var urgency = 1 - closestTime / 12.5;
-        var dodgeChance = 0.28 + danger * 0.34 + urgency * 0.18;
-        if (bullet.homing) dodgeChance += 0.05;
-        if (hpRatio < 0.22) dodgeChance += 0.06;
-        if (ls2DodgeStreak === 1) dodgeChance -= 0.08;
-        if (ls2DodgeStreak >= 2) dodgeChance -= 0.15;
-        dodgeChance = ls2Clamp(dodgeChance, 0.22, 0.78);
-        if (Math.random() > dodgeChance) return false;
-
-        var fromX = b.x, fromY = b.y;
-        var target = ls2ChooseDodgeTarget(bullet, b, predictedBossVx, predictedBossVy);
-        if (typeof window.MBWaystarOnDodgePrediction === "function") {
-            try { window.MBWaystarOnDodgePrediction({x:fromX,y:fromY}, target); } catch (e) {}
-        }
-        for (var di=ls2UniqueDecoys.length-1;di>=0;di--) {
-            if (ls2UniqueDecoys[di].kind === "afterimage") ls2UniqueDecoys.splice(di,1);
-        }
-        ls2UniqueDecoys.push({x: fromX, y: fromY, timer: 18, kind: "afterimage", hits: 0, core: 0, flash: 0});
-        ls2BossDash = {type: "evasive", step: 0, timer: 0, fromX: fromX, fromY: fromY, targets: [target]};
-        ls2DodgeCooldown = hpRatio < 0.22 ? 100 : 112;
-        ls2DodgeStreak++;
-        ls2CombatText("УХОД В СТОРОНУ", "#c4ad8e", 32);
-        if (ls2DodgeStreak >= 3) {
-            ls2DodgeStreak = 0;
-            ls2BossStun = 82;
-            ls2CombatText("ПОТЕРЯЛ РАВНОВЕСИЕ! АТАКУЙ!", "#fff0a8", 90);
-        }
-        return true;
+        return ls2StartEvasiveDodge(bullet,false);
     };
 
     window.MBLivingStoneSuperAbsorbStoneShieldBullet = function(b) {
