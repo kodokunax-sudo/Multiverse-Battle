@@ -1566,7 +1566,7 @@
     }
 
     function ls2StartEvasiveDodge(bullet,forced) {
-        if(!ls2Live()||ls2BossDash||ls2BossStun>0||ls2DodgeCooldown>0||
+        if(!ls2Live()||ls2BossDash||ls2BossStun>0||(!forced&&ls2DodgeCooldown>0)||
             (window.__mbLS2GreenPhase||"normal")!=="normal")return false;
         if(!forced&&!ls2FindImminentBulletThreat(livingStoneBoss,bullet))return false;
         var boss=livingStoneBoss,fromX=boss.x,fromY=boss.y,target=ls2ChooseDodgeTarget(bullet,boss);
