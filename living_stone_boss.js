@@ -677,11 +677,20 @@ function livingStoneShoot() {
 }
 
 // ========== АТАКИ БОССА ==========
+function livingStoneProjectileLife(baseLife) {
+    // Projectile velocity follows the player's speed multiplier, so its lifetime
+    // must compensate when the player is slowed. 0.5 is the encounter's default.
+    var speed = Math.max(0.05, Math.abs(Number(lsSpeedMult) || 0.5));
+    var base = Math.max(1, Number(baseLife) || 1);
+    return Math.max(Math.ceil(base), Math.ceil(base * 0.5 / speed));
+}
+
 function livingStoneSpawnAttack() {
     if (lsIsZenoEraseActive()) return;
     var encounterToken = livingStoneEncounterGeneration;
-    // Keep overlapping volleys readable instead of letting old waves bury the arena.
-    if (livingStoneAttacks.length > 34) livingStoneAttacks.splice(0, livingStoneAttacks.length - 26);
+    // Never delete projectiles that are already travelling. Pause a new volley only
+    // when the arena is genuinely saturated; active shots must reach the player or leave the field.
+    if (livingStoneAttacks.length > 72) return;
     var type = livingStoneAttackType;
     var isPhase2 = (livingStoneState === "phase2");
     var isPrimeAfterChase = typeof window !== "undefined" &&
@@ -713,7 +722,7 @@ function livingStoneSpawnAttack() {
             livingStoneAttacks.push({
                 type: "orb", x: livingStoneBoss.x, y: livingStoneBoss.y,
                 vx: Math.cos(angle) * 2.2 * speedMult, vy: Math.sin(angle) * 2.2 * speedMult,
-                size: 8, damage: Math.floor(6 * dmgMult), life: 200, color: "#a08060"
+                size: 8, damage: Math.floor(6 * dmgMult), life: livingStoneProjectileLife(200), color: "#a08060"
             });
         }
     } else if (type === 3) {
@@ -723,7 +732,7 @@ function livingStoneSpawnAttack() {
             livingStoneAttacks.push({
                 type: "homing", x: livingStoneBoss.x, y: livingStoneBoss.y,
                 vx: Math.cos(angle) * 1.2 * lsSpeedMult, vy: Math.sin(angle) * 1.2 * lsSpeedMult,
-                size: 11, damage: Math.floor(8 * dmgMult), life: 350, color: "#8B7355"
+                size: 11, damage: Math.floor(8 * dmgMult), life: livingStoneProjectileLife(350), color: "#8B7355"
             });
         }
     } else if (type === 4) {
@@ -738,7 +747,7 @@ function livingStoneSpawnAttack() {
                 type: "orb", x: livingStoneBoss.x, y: livingStoneBoss.y,
                 vx: Math.cos(baseAngle + offset) * 2.5 * speedMult,
                 vy: Math.sin(baseAngle + offset) * 2.5 * speedMult,
-                size: 7, damage: Math.floor(5 * dmgMult), life: 200, color: "#c09070"
+                size: 7, damage: Math.floor(5 * dmgMult), life: livingStoneProjectileLife(200), color: "#c09070"
             });
         }
     } else if (type === 6) {
@@ -766,7 +775,7 @@ function livingStoneSpawnAttack() {
                     livingStoneAttacks.push({
                         type: "orb", x: livingStoneBoss.x, y: livingStoneBoss.y,
                         vx: Math.cos(ang) * 2.0 * speedMult, vy: Math.sin(ang) * 2.0 * speedMult,
-                        size: 7, damage: Math.floor(5 * dmgMult), life: 250, color: "#ff8800"
+                        size: 7, damage: Math.floor(5 * dmgMult), life: livingStoneProjectileLife(250), color: "#ff8800"
                     });
                 }, dly);
             })(baseAngle, delay, encounterToken);
@@ -792,7 +801,7 @@ function livingStoneSpawnAttack() {
                 size: 10 + Math.random() * 6, rotation: Math.random() * Math.PI * 2,
                 rotSpeed: (Math.random() - 0.5) * 0.2, damage: Math.floor(7 * dmgMult),
                 pullSpeed: 0, maxPullSpeed: (3.5 + Math.random() * 1.5) * speedMult,
-                life: 250, color: "#8B7355"
+                life: livingStoneProjectileLife(250), color: "#8B7355"
             });
         }
         setTimeout(function() {
@@ -813,7 +822,7 @@ function livingStoneSpawnAttack() {
                 livingStoneAttacks.push({
                     type: "orb", x: well.x, y: well.y,
                     vx: Math.cos(ang) * 3.5 * speedMult, vy: Math.sin(ang) * 3.5 * speedMult,
-                    size: 9, damage: Math.floor(9 * dmgMult), life: 200, color: "#ffcc00"
+                    size: 9, damage: Math.floor(9 * dmgMult), life: livingStoneProjectileLife(200), color: "#ffcc00"
                 });
             }
             activeGravityWell = false;
@@ -839,7 +848,7 @@ function livingStoneSpawnAttack() {
                         rotation: Math.random() * Math.PI * 2,
                         rotSpeed: (Math.random() - 0.5) * 0.2,
                         damage: Math.floor(6 * dmgMult),
-                        life: 250, trail: [],
+                        life: livingStoneProjectileLife(250), trail: [],
                         color: Math.random() > 0.5 ? "#ffcc00" : "#ff8800"
                     });
                 }, dly);
@@ -909,7 +918,7 @@ function livingStoneSpawnAttack() {
                 type: "falling_star", x: wx, y: -45 - (wx % 3) * 18,
                 vx: (gapX - wx) * 0.008, vy: 3.2 * speedMult,
                 size: 9, rotation: 0, rotSpeed: 0.06, damage: Math.floor(8 * dmgMult),
-                life: 230, trail: [], color: "#b9f6ff"
+                life: livingStoneProjectileLife(230), trail: [], color: "#b9f6ff"
             });
         }
     } else if (type === 14 && isPhase2 && isPrimeAfterChase) {
@@ -988,7 +997,7 @@ function livingStoneSpawnAttack() {
                 type: "homing", x: livingStoneBoss.x, y: livingStoneBoss.y,
                 vx: Math.cos(shardAngle) * 1.1 * speedMult,
                 vy: Math.sin(shardAngle) * 1.1 * speedMult,
-                size: 10, damage: Math.floor(9 * dmgMult), life: 310, color: "#b7e8ef"
+                size: 10, damage: Math.floor(9 * dmgMult), life: livingStoneProjectileLife(310), color: "#b7e8ef"
             });
         }
     }
