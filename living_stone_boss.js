@@ -3962,17 +3962,18 @@ function drawLivingStoneHpBars() {
     var baseMax = Math.max(1, Number(livingStonePlayerBaseMaxHp) || Number(livingStonePlayerMaxHp) || 1);
     var currentMax = Math.max(0, Math.min(baseMax, Number(livingStonePlayerMaxHp) || 0));
     var currentHp = Math.max(0, Math.min(currentMax, Number(livingStonePlayerHp) || 0));
-    // The cut is anchored to the LEFT edge. As max HP is reduced, this
-    // section grows from the start and the remaining max-HP track gets shorter.
+    // The cut is anchored to the RIGHT edge. As max HP is reduced,
+    // the cut grows right-to-left and the remaining max-HP track shortens from the right.
     var scarW = barW * ((baseMax - currentMax) / baseMax);
-    var remainingX = x + scarW;
+    var remainingX = x;
     var remainingBarW = Math.max(0, barW - scarW);
+    var scarX = x + remainingBarW;
     var healthRatio = currentMax > 0 ? currentHp / currentMax : 0;
     var greenW = remainingBarW * healthRatio;
     var hpColor = healthRatio > 0.3 ? "#00ff66" : "#ff3333";
 
     // First draw the remaining maximum-HP capacity as a full track.
-    // It starts filled at encounter start and loses 1% from its LEFT edge
+    // It starts filled at encounter start and loses 1% from its RIGHT edge
     // whenever the permanent max-HP cut grows by another 1%.
     ctx.fillStyle = "#174b32";
     ctx.fillRect(remainingX, y2, remainingBarW, 12);
@@ -3985,18 +3986,17 @@ function drawLivingStoneHpBars() {
     ctx.fillRect(remainingX, y2, greenW, 12);
     ctx.shadowBlur = 0;
 
-    // The permanently removed maximum HP always starts at the beginning
-    // of the bar, never at the right edge or relative to current HP.
+    // The permanently removed maximum HP grows inward from the RIGHT edge.
     if (scarW > 0.1) {
         ctx.save();
         ctx.beginPath();
-        ctx.rect(x, y2, scarW, 12);
+        ctx.rect(scarX, y2, scarW, 12);
         ctx.clip();
         ctx.fillStyle = "rgba(255, 70, 70, 0.28)";
-        ctx.fillRect(x, y2, scarW, 12);
+        ctx.fillRect(scarX, y2, scarW, 12);
         ctx.strokeStyle = "rgba(255, 120, 110, 0.82)";
         ctx.lineWidth = 2;
-        for (var hatchX = x - 12; hatchX < x + scarW + 12; hatchX += 9) {
+        for (var hatchX = scarX - 12; hatchX < scarX + scarW + 12; hatchX += 9) {
             ctx.beginPath();
             ctx.moveTo(hatchX, y2 + 13);
             ctx.lineTo(hatchX + 15, y2 - 1);
