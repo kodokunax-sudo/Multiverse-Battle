@@ -3813,7 +3813,7 @@
                     if(asPatternTimer>duration)asPatternDraining=true;
                 }
                 if(asPatternDraining){
-                    const attacksStillRunning=asAttacks.some(function(a){return !!a;}) || asMugannBullets.length > 0 || asMugannShards.length > 0;
+                    const attacksStillRunning=asAttacks.some(function(a){return !!a;});
                     if(!attacksStillRunning&&asLabyrinthTimer<=0&&!asUltimateActive&&!asCloneMode){
                         asPatternDraining=false;asPatternTimer=0;asPattern=(asPattern+1)%patterns.length;asPatternSpawned=false;asPatternVolleyCount=0;
                         asText(200,100,patterns[asPattern],"#b8a2ff",52);
