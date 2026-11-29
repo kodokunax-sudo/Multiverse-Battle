@@ -2453,7 +2453,7 @@ function applyLivingStonePlayerDamage(dmg) {
     // При базе 180 это всегда 1,8 HP: 180 -> 178,2 -> 176,4.
     var originalMax = Math.max(0, Number(livingStonePlayerBaseMaxHp) || previousMax);
     var maxHpCut = originalMax * 0.01;
-    livingStonePlayerMaxHp = Math.max(0, Math.min(originalMax, previousMax - maxHpCut));
+    livingStonePlayerMaxHp = Math.max(0, Math.min(originalMax, Math.round((previousMax - maxHpCut) * 100) / 100));
     // Current HP still loses exactly the already-calculated incoming damage.
     livingStonePlayerHp = Math.max(0, previousHp - amount);
     livingStonePlayerHp = Math.min(livingStonePlayerHp, livingStonePlayerMaxHp);
