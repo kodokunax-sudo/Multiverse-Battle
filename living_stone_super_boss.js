@@ -9,6 +9,7 @@
     var ls2Canvas = null, ls2Ctx = null, ls2Frame = 0, ls2LastTime = 0;
     var ls2Elapsed = 0, ls2BossHp = 0, ls2BossMaxHp = 0, ls2Phase2MaxHp = 0;
     var ls2PlayerHp = 180, ls2PlayerMaxHp = 180, ls2PlayerBaseMaxHp = 180;
+    var ls2PlayerMaxHpLossCount = 0;
     var ls2Invulnerable = 0, ls2HitFlash = 0, ls2ShieldFlash = 0;
     var ls2ShieldDir = 0; // 0 вверх, 1 вправо, 2 вниз, 3 влево
     var ls2Bullets = [], ls2Sparks = [];
@@ -302,10 +303,12 @@
             ls2SpawnSparks(LS2_HEART_X, LS2_HEART_Y, "#ffe27a", 14);
             return;
         }
-        // Потолок лечения снижается на фиксированные 1% от исходного HP за попадание.
-        // При базе 180 это всегда 1,8 HP: 180 -> 178,2 -> 176,4, без компаундирования.
-        var fixedMaxHpCut = Math.max(0, Number(ls2PlayerBaseMaxHp) || 180) * 0.01;
-        ls2PlayerMaxHp = Math.max(0, Math.round((ls2PlayerMaxHp - fixedMaxHpCut) * 100) / 100);
+        // Срез считается от зафиксированной базы боя, а не от уменьшающегося максимума.
+        // Каждое попадание: 180 -> 178,2 -> 176,4. Лечение не сбрасывает число попаданий.
+        var fixedBaseMaxHp = Math.max(0, Number(ls2PlayerBaseMaxHp) || 180);
+        ls2PlayerMaxHpLossCount = Math.max(0, Math.floor(Number(ls2PlayerMaxHpLossCount) || 0)) + 1;
+        var maxAfterHits = Math.max(0, Math.round((fixedBaseMaxHp - fixedBaseMaxHp * 0.01 * ls2PlayerMaxHpLossCount) * 100) / 100);
+        ls2PlayerMaxHp = Math.max(0, Math.min(ls2PlayerMaxHp, maxAfterHits));
         ls2PlayerHp = Math.max(0, ls2PlayerHp - incoming);
         ls2PlayerHp = Math.min(ls2PlayerHp, ls2PlayerMaxHp);
         if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = ls2PlayerMaxHp;
@@ -885,7 +888,7 @@
     var ls2BossDash = null, ls2BossStun = 0, ls2DodgeCooldown = 0;
     var ls2DodgeStamina = 100, ls2DodgeStaminaMax = 100, ls2DodgeStaminaRegenDelay = 0;
     var ls2StaminaEmptyWarnCooldown = 0;
-    var LS2_DODGE_STAMINA_COST = 40;
+    var LS2_DODGE_STAMINA_COST = 60;
     var ls2DodgeStreak = 0, ls2BossHitCount = 0, ls2ShellBreak = null;
     var ls2GreenStrikeTimer = 25, ls2GreenStrikeIndex = 0, ls2GreenBlockStreak = 0;
     var ls2GreenWaveIndex = 0, ls2GreenCurrentPattern = 0, ls2GreenBurstCount = 0, ls2GreenBurstTimer = 0;
@@ -915,7 +918,7 @@
         }
         if (ls2BossDash && ls2BossDash.type === "evasive") return;
         // 0.20 за кадр: полное восстановление примерно за 8,3 секунды после задержки.
-        ls2DodgeStamina = Math.min(ls2DodgeStaminaMax, ls2DodgeStamina + 0.20);
+        ls2DodgeStamina = Math.min(ls2DodgeStaminaMax, ls2DodgeStamina + 0.16);
     }
     function ls2UpdateStoneShield() {
         if (!ls2Live() || (window.__mbLS2GreenPhase || "normal") !== "normal") {
@@ -1428,7 +1431,7 @@
         if (ls2BossDash) {
             var d=ls2BossDash; d.timer++;
             var target=d.targets[d.step];
-            var duration=d.type==="evasive"?(Number(d.duration)||18):(d.type==="hunt"?23:27);
+            var duration=d.type==="evasive"?(Number(d.duration)||42):(d.type==="hunt"?23:27);
             var t=ls2Clamp(d.timer/duration,0,1), ease=t*t*(3-2*t);
             b.x=d.fromX+(target.x-d.fromX)*ease;
             b.y=d.fromY+(target.y-d.fromY)*ease;
@@ -1565,7 +1568,7 @@
         }
         for(var gx=62;gx<=338;gx+=46)for(var gy=72;gy<=234;gy+=27)addCandidate(gx,gy);
 
-        var dashDuration=18,forecastFrames=36,best=null,bestScore=-Infinity;
+        var dashDuration=42,forecastFrames=48,best=null,bestScore=-Infinity;
         for(var ci=0;ci<candidates.length;ci++){
             var target=candidates[ci],travelDistance=Math.hypot(target.x-fromX,target.y-fromY);
             if(travelDistance<26)continue;
@@ -1626,11 +1629,11 @@
             if(ls2UniqueDecoys[i].kind==="afterimage")ls2UniqueDecoys.splice(i,1);
         }
         ls2UniqueDecoys.push({x:fromX,y:fromY,timer:20,kind:"afterimage",hits:0,core:0,flash:0});
-        ls2BossDash={type:"evasive",step:0,timer:0,fromX:fromX,fromY:fromY,duration:32,
+        ls2BossDash={type:"evasive",step:0,timer:0,fromX:fromX,fromY:fromY,duration:42,
             targets:[{x:target.x,y:target.y}]};
         ls2DodgeStamina=Math.max(0,ls2DodgeStamina-LS2_DODGE_STAMINA_COST);
-        ls2DodgeStaminaRegenDelay=75;
-        ls2DodgeCooldown=52;
+        ls2DodgeStaminaRegenDelay=150;
+        ls2DodgeCooldown=110;
         ls2DodgeStreak=Math.min(12,ls2DodgeStreak+1);
         if(!forced)ls2CombatText("УКЛОНЕНИЕ: РАСЧЁТ ТРАЕКТОРИЙ","#c4ad8e",30);
         return true;
@@ -2257,8 +2260,7 @@
         ls2PlayerHp = Math.min(safeHp, safeMax);
         if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = safeMax;
         if (typeof livingStonePlayerHp !== "undefined") livingStonePlayerHp = ls2PlayerHp;
-        if (typeof livingStonePlayerBaseMaxHp !== "undefined" && Number(baseMaxHp) > 0)
-            livingStonePlayerBaseMaxHp = Number(baseMaxHp);
+        // The Prime fight's original max HP is immutable after encounter start.
         var hpEl = document.getElementById("arenaHP");
         if (hpEl) hpEl.textContent = Math.ceil(ls2PlayerHp);
         return true;
@@ -2272,11 +2274,6 @@
             ? Number(livingStonePlayerMaxHp) : NaN;
         if (Number.isFinite(sharedMaxHp) && sharedMaxHp > 0) {
             ls2PlayerMaxHp = sharedMaxHp;
-        }
-        var sharedBaseMax = typeof livingStonePlayerBaseMaxHp !== "undefined"
-            ? Number(livingStonePlayerBaseMaxHp) : NaN;
-        if (Number.isFinite(sharedBaseMax) && sharedBaseMax > 0) {
-            ls2PlayerBaseMaxHp = sharedBaseMax;
         }
         var sharedHp = typeof livingStonePlayerHp !== "undefined"
             ? Number(livingStonePlayerHp) : NaN;
@@ -2741,7 +2738,8 @@
         // Первая фаза получает ровно в 1.5 раза меньше HP; резерв второй фазы не меняется.
         ls2BossMaxHp = Math.max(1, Math.floor(originalPrimePhaseOneHp / 1.5));
         ls2BossHp=ls2BossMaxHp; ls2PlayerMaxHp=180; ls2PlayerHp=ls2PlayerMaxHp;
-        ls2PlayerBaseMaxHp = ls2PlayerMaxHp;
+        ls2PlayerBaseMaxHp = ls2PlayerMaxHp; ls2PlayerMaxHpLossCount = 0;
+        if (typeof window.MBResetLivingStonePlayerMaxHpCut === "function") window.MBResetLivingStonePlayerMaxHpCut();
         if (typeof livingStonePlayerHp !== "undefined") livingStonePlayerHp = ls2PlayerHp;
         if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = ls2PlayerMaxHp;
         if (typeof livingStonePlayerBaseMaxHp !== "undefined") livingStonePlayerBaseMaxHp = ls2PlayerMaxHp;
