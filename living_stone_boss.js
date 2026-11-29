@@ -1411,8 +1411,7 @@ function updateLSHealDrops() {
         var dx = drop.x - livingStonePlayer.x;
         var dy = drop.y - livingStonePlayer.y;
         if (dx * dx + dy * dy < Math.pow(drop.size + 13, 2)) {
-            var healBase = Math.max(1, Number(livingStonePlayerBaseMaxHp) || 180);
-            var healAmount = Math.max(1, Math.ceil(healBase * 0.10));
+            var healAmount = Math.max(1, Math.ceil(Math.max(0, Number(livingStonePlayerHp) || 0) * 0.10));
             var healed = null;
             if (typeof window.MBLivingStoneSuperHealPlayer === "function") {
                 healed = window.MBLivingStoneSuperHealPlayer(healAmount);
@@ -2451,10 +2450,15 @@ function applyLivingStonePlayerDamage(dmg) {
 
     var previousMax = Math.max(0, Number(livingStonePlayerMaxHp) || 0);
     var previousHp = Math.max(0, Number(livingStonePlayerHp) || 0);
-    // Каждое попадание срезает 1% от текущего максимума: 180 -> 178,2 -> 176,418.
-    // Это только потолок лечения, сам урон остаётся отдельной величиной.
-    livingStonePlayerMaxHp = Math.max(0, previousMax * 0.99);
-    // Текущее HP теряет только рассчитанный входящий урон, затем ограничивается новым максимумом.
+    // Только в бою с Супер Живым Камнем: срез равен 1% ИСХОДНОГО максимума.
+    // При базе 180 это всегда 1,8 HP: 180 -> 178,2 -> 176,4.
+    // Текущий HP в расчёте среза не участвует.
+    if (window.livingStoneSuperActive === true) {
+        var originalMax = Math.max(0, Number(livingStonePlayerBaseMaxHp) || previousMax);
+        var maxHpCut = originalMax * 0.01;
+        livingStonePlayerMaxHp = Math.max(0, Math.round((previousMax - maxHpCut) * 100) / 100);
+    }
+    // Текущее HP теряет только рассчитанный входящий урон, а затем ограничивается новым максимумом.
     livingStonePlayerHp = Math.max(0, previousHp - amount);
     livingStonePlayerHp = Math.min(livingStonePlayerHp, livingStonePlayerMaxHp);
 
