@@ -305,7 +305,7 @@
         // Потолок лечения снижается на фиксированные 1% от исходного HP за попадание.
         // При базе 180 это всегда 1,8 HP: 180 -> 178,2 -> 176,4, без компаундирования.
         var fixedMaxHpCut = Math.max(0, Number(ls2PlayerBaseMaxHp) || 180) * 0.01;
-        ls2PlayerMaxHp = Math.max(0, ls2PlayerMaxHp - fixedMaxHpCut);
+        ls2PlayerMaxHp = Math.max(0, Math.round((ls2PlayerMaxHp - fixedMaxHpCut) * 100) / 100);
         ls2PlayerHp = Math.max(0, ls2PlayerHp - incoming);
         ls2PlayerHp = Math.min(ls2PlayerHp, ls2PlayerMaxHp);
         if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = ls2PlayerMaxHp;
