@@ -1976,7 +1976,6 @@
     };
     function asRestoreStartButton() {
         if (Number(typeof wave!=="undefined"?wave:0)!==1500 || !currentEnemy || currentEnemy.hp<=0) return;
-        if (typeof defeatedBosses!=="undefined" && Array.isArray(defeatedBosses) && defeatedBosses.includes(1500)) return;
         const btn=document.getElementById("startAntiSpiralBossBtn");
         if(btn)btn.style.display="block";
     }
