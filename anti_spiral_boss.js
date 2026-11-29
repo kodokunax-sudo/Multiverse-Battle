@@ -29,6 +29,8 @@
     let asMuganns = [];
     let asMugannBullets = [];
     let asMugannShards = [];
+    let asMugannExplosions = [];
+    let asLastMugannExplosionSoundAt = 0;
     let asTexts = [];
     let asKeys = Object.create(null);
     let asPointer = { down: false, x: 0, y: 0, id: null };
@@ -648,8 +650,10 @@
             if (geRedirectedAmount !== null) amount = geRedirectedAmount;
         }
         asPlayerHp = Math.max(0, asPlayerHp - amount);
-        // Полученный урон ставит заряд на паузу на 3 секунды, но накопленная мощь сохраняется.
+        // Getting hit pauses recharge for 3 seconds and removes 50 percentage points:
+        // 80% becomes 30%, rather than being multiplied by one half.
         asLastDamageAt = asClockNow();
+        asChargeFrames = Math.max(0, asChargeFrames - 75);
         asCharging = false;
         asUpdateControls();
         const hpEl=document.getElementById("arenaHP"); if(hpEl)hpEl.innerText=Math.ceil(asPlayerHp);
@@ -698,7 +702,7 @@
                 x:x, y:y, baseY:y, side:side,
                 angle:Math.atan2(asPlayer.y-y, asPlayer.x-x),
                 phase:Math.random()*Math.PI*2,
-                hp:50, maxHp:50,
+                hp:1, maxHp:1,
                 fireTimer:34 + (side > 0 ? 20 : 0),
                 flash:0,
                 damage:asPhase>=3?18:(asPhase>=2?15:12)
@@ -711,10 +715,58 @@
         }
     }
 
-    function asShatterMugann(index, x, y) {
+    function asMugannAddExplosion(x, y, scale, sparkCount) {
+        const power = Math.max(.25, Math.min(1.8, Number(scale) || 1));
+        asMugannExplosions.push({
+            kind:"blast", x:x, y:y, scale:power,
+            rotation:Math.random()*Math.PI*2,
+            life:26, maxLife:26
+        });
+        if (asMugannExplosions.length > 72) asMugannExplosions.shift();
+
+        const sparks = Number.isFinite(sparkCount) ? sparkCount : Math.round(12 + power*9);
+        const palette = ["#fff7dd","#ffe06a","#ff9b43","#ff4e55","#ffffff"];
+        for (let i = 0; i < sparks; i++) {
+            const angle = Math.PI*2*i/Math.max(1,sparks) + (Math.random()-.5)*.24;
+            const speed = (2.1 + Math.random()*4.6) * power;
+            asParticles.push({
+                x:x, y:y, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed,
+                life:14+Math.floor(Math.random()*13), maxLife:27,
+                color:palette[i%palette.length], size:1.8+Math.random()*3.2*power
+            });
+        }
+        asShake = Math.max(asShake, 3.5 + power*5.5);
+        if (Date.now() - asLastMugannExplosionSoundAt > 85) {
+            asLastMugannExplosionSoundAt = Date.now();
+            asSound(72 + Math.random()*38, "sawtooth", .34, .12);
+        }
+    }
+
+    function asMugannOpenDome() {
+        // The dome is a screen-wide anime-style energy shell that catches every active Mugann shot.
+        asMugannExplosions.push({
+            kind:"dome", x:200, y:265,
+            radiusX:222, radiusY:270,
+            life:62, maxLife:62, rotation:0
+        });
+        const caughtShots = asMugannBullets.splice(0, asMugannBullets.length);
+        for (let i = 0; i < caughtShots.length; i++) {
+            const shot = caughtShots[i];
+            asMugannAddExplosion(shot.x, shot.y, .46, 6);
+        }
+        asFlash = Math.max(asFlash, 9);
+        asFlashColor = "#ffb0d1";
+        asShake = Math.max(asShake, 13);
+        asText(200, 104, "ЭНЕРГЕТИЧЕСКИЙ КУПОЛ!", "#ffd7eb", 64);
+        asSound(58, "sawtooth", .55, .16);
+    }
+
+    function asShatterMugann(index, x, y, fullCharge) {
         const mugann = asMuganns[index];
         if (!mugann) return;
         asMuganns.splice(index, 1);
+        if (fullCharge) asMugannOpenDome();
+        asMugannAddExplosion(x, y, fullCharge ? 1.65 : 1.25, fullCharge ? 28 : 22);
         // Red, graphite, silver and pink fragments echo the anime Mugann panels.
         const colors = ["#e84e68", "#7d303f", "#d4d5dc", "#f0e9e9", "#ff8db3"];
         const count = 18;
@@ -734,6 +786,7 @@
                 size:size, vertices:vertices, rotation:Math.random()*Math.PI*2,
                 rotSpeed:(Math.random()-.5)*.24,
                 life:92+Math.floor(Math.random()*28), maxLife:120,
+                fuse:24+Math.random()*38,
                 trail:[], color:colors[i%colors.length],
                 damage:Math.max(5, Math.floor(mugann.damage*.58)), hit:false
             });
@@ -914,18 +967,7 @@
             c.restore();
             c.restore();
 
-            // Exactly 50 HP per Mugann.
-            c.save();
-            const barW = 42, hpRatio = Math.max(0, mugann.hp / 50);
-            c.globalAlpha = .95;
-            c.fillStyle = "rgba(0,0,0,.84)"; c.fillRect(mugann.x-barW/2, mugann.y-52, barW, 6);
-            c.fillStyle = hpRatio > .35 ? "#ff87a9" : "#ff4d64";
-            c.fillRect(mugann.x-barW/2, mugann.y-52, barW*hpRatio, 6);
-            c.strokeStyle = "#fff1f6"; c.lineWidth = .7;
-            c.strokeRect(mugann.x-barW/2, mugann.y-52, barW, 6);
-            c.fillStyle = "#ffe4ec"; c.font = "bold 8px monospace"; c.textAlign = "center";
-            c.fillText("МУГАНН · " + Math.ceil(mugann.hp) + "/50", mugann.x, mugann.y-57);
-            c.restore();
+            // Mugann durability is intentionally hidden. Its destruction is a one-hit event.
         }
 
         // Ordinary aimed shots from the Mugann.
@@ -983,6 +1025,7 @@
             shard.y += shard.vy * asTimeScale;
             shard.rotation += shard.rotSpeed * asTimeScale;
             shard.life -= asTimeScale;
+            shard.fuse = (Number(shard.fuse) || 0) - asTimeScale;
 
             c.save();
             c.lineCap = "round";
@@ -1016,12 +1059,93 @@
 
             if (Math.hypot(asPlayer.x-shard.x,asPlayer.y-shard.y) < shard.size*.72 + asPlayer.size*.6) {
                 asDamagePlayer(shard.damage, "ОСКОЛОК МУГАНА", shard);
+                asMugannAddExplosion(shard.x, shard.y, .92, 12);
+                asMugannShards.splice(i,1);
+                continue;
+            }
+            if (shard.fuse <= 0) {
+                asMugannAddExplosion(shard.x, shard.y, .58, 7);
                 asMugannShards.splice(i,1);
                 continue;
             }
             if (shard.life <= 0 || shard.x < -70 || shard.x > 470 || shard.y < -70 || shard.y > 570) {
+                if (shard.x > -20 && shard.x < 420 && shard.y > 20 && shard.y < 520) {
+                    asMugannAddExplosion(shard.x, shard.y, .48, 5);
+                }
                 asMugannShards.splice(i,1);
             }
+        }
+
+        // Draw the short-lived explosions and the expanding energy dome.
+        for (let i = asMugannExplosions.length - 1; i >= 0; i--) {
+            const effect = asMugannExplosions[i];
+            effect.life -= asTimeScale;
+            const progress = Math.max(0, Math.min(1, 1 - effect.life / effect.maxLife));
+            const fade = Math.max(0, 1 - progress);
+            c.save();
+            if (effect.kind === "dome") {
+                const grow = Math.min(1, progress * 4.2);
+                const settle = progress > .72 ? Math.max(.18, 1 - (progress-.72)/.28) : 1;
+                const rx = effect.radiusX * grow;
+                const ry = effect.radiusY * grow;
+                c.globalAlpha = .12 * settle;
+                c.fillStyle = "#ff5d9c";
+                c.beginPath(); c.ellipse(effect.x,effect.y,rx,ry,0,0,Math.PI*2); c.fill();
+                c.globalAlpha = .9 * settle;
+                c.strokeStyle = "#ff8fc0";
+                c.lineWidth = 3;
+                c.shadowColor = "#ff4f98";
+                c.shadowBlur = reduceGraphics ? 3 : 22;
+                c.beginPath(); c.ellipse(effect.x,effect.y,rx,ry,0,0,Math.PI*2); c.stroke();
+                c.globalAlpha = .62 * settle;
+                c.strokeStyle = "#fff0f8";
+                c.lineWidth = 1.2;
+                for (let ring = 1; ring <= 3; ring++) {
+                    c.beginPath();
+                    c.ellipse(effect.x,effect.y,rx*(.34+ring*.13),ry*(.34+ring*.13),0,0,Math.PI*2);
+                    c.stroke();
+                }
+                c.globalAlpha = .35 * settle;
+                c.strokeStyle = "#ffb2d2";
+                c.lineWidth = 1;
+                for (let arc = 0; arc < 8; arc++) {
+                    const angle = arc*Math.PI/4 + progress*1.7;
+                    c.beginPath();
+                    c.ellipse(effect.x,effect.y,rx*.74,ry*.74,angle,0,Math.PI*.72);
+                    c.stroke();
+                }
+            } else {
+                const radius = (8 + effect.scale*54) * (1 - Math.pow(1-progress, 2));
+                const coreRadius = Math.max(1, radius*(1-progress*.78));
+                c.globalAlpha = fade;
+                const glow = c.createRadialGradient(effect.x,effect.y,0,effect.x,effect.y,radius);
+                glow.addColorStop(0,"rgba(255,255,245,.98)");
+                glow.addColorStop(.16,"rgba(255,231,143,.96)");
+                glow.addColorStop(.42,"rgba(255,132,62,.82)");
+                glow.addColorStop(.72,"rgba(255,64,76,.36)");
+                glow.addColorStop(1,"rgba(80,12,35,0)");
+                c.fillStyle = glow;
+                c.beginPath(); c.arc(effect.x,effect.y,radius,0,Math.PI*2); c.fill();
+                c.globalAlpha = fade*.94;
+                c.strokeStyle = "#ffd98a";
+                c.lineWidth = Math.max(1, 3.5*(1-progress));
+                c.shadowColor = "#ff6b45";
+                c.shadowBlur = reduceGraphics ? 2 : 16;
+                c.beginPath(); c.arc(effect.x,effect.y,radius*.78,0,Math.PI*2); c.stroke();
+                c.globalAlpha = fade*.78;
+                c.fillStyle = "#fff8df";
+                c.beginPath(); c.arc(effect.x,effect.y,coreRadius*.22,0,Math.PI*2); c.fill();
+                c.globalAlpha = fade*.34;
+                c.fillStyle = "#5b2639";
+                for (let puff = 0; puff < 5; puff++) {
+                    const angle = puff*Math.PI*2/5 + effect.rotation;
+                    const px = effect.x + Math.cos(angle)*radius*.48;
+                    const py = effect.y + Math.sin(angle)*radius*.48;
+                    c.beginPath(); c.arc(px,py,radius*(.12+puff*.012),0,Math.PI*2); c.fill();
+                }
+            }
+            c.restore();
+            if (effect.life <= 0) asMugannExplosions.splice(i,1);
         }
         c.globalAlpha = 1;
     }
@@ -2118,7 +2242,7 @@
         asActive=false; asAimMode=false; asSlowUntilReal=0; asTimeScale=1; asPreviousTimeScale=1; asCloneMode=false;asClones=[];asCloneUntil=0;asCloneNextShuffleAt=0;asClonePhase="idle";asCloneStageUntil=0;asArenaLockUntil=0;asArenaWarpUntil=0; window.antiSpiralBossActive=false;
         if(asAnimFrame) cancelAnimationFrame(asAnimFrame);
         asAnimFrame=null; asUnbind(); stopASMusic();
-        asCharging=false; asChargeFrames=0; asLastDamageAt=0; asNextShotAt=0; asPointerChargeMode=false; asDrillShots=[];asMuganns=[];asMugannBullets=[];asMugannShards=[];
+        asCharging=false; asChargeFrames=0; asLastDamageAt=0; asNextShotAt=0; asPointerChargeMode=false; asDrillShots=[];asMuganns=[];asMugannBullets=[];asMugannShards=[];asMugannExplosions=[];
         if(asControls && asControls.row && asControls.row.parentNode) asControls.row.parentNode.removeChild(asControls.row);
         asControls=null;
         if(asHintElement){asHintElement.textContent=asOriginalHint;asHintElement=null;asOriginalHint="";}
@@ -2292,15 +2416,10 @@
                 const mugann = asMuganns[mi];
                 if (!mugann || Math.hypot(shot.x-mugann.x,shot.y-mugann.y) >= 24 + shot.radius) continue;
                 asDrillImpact(shot.x, shot.y, shot.charge, "#baff76");
-                mugann.hp = Math.max(0, mugann.hp - Math.max(1, Math.min(50, Number(shot.sealDamage) || 1)));
+                mugann.hp = 0;
                 mugann.flash = 7;
                 asShake = Math.max(asShake, 3 + shot.charge * 4);
-                if (mugann.hp <= 0) {
-                    asShatterMugann(mi, shot.x, shot.y);
-                } else {
-                    asText(mugann.x, mugann.y + 34, "ПОПАДАНИЕ · " + Math.ceil(mugann.hp / mugann.maxHp * 100) + "%", "#d7ff9a", 32);
-                    asSound(260, "triangle", .15, .06);
-                }
+                asShatterMugann(mi, shot.x, shot.y, shot.charge >= .999);
                 mugannHit = true;
                 break;
             }
@@ -4005,7 +4124,7 @@
         asBossHp=asBossMaxHp;asPlayerMaxHp=220;asPlayerHp=asPlayerMaxHp;
         asPlayer={x:200,y:asFloor(),vx:0,vy:0,size:12,invuln:0,grounded:true,platformIndex:-1};
         asBoss={x:285,y:180,size:48,rotation:0,pulse:0,flash:0};
-        asAttacks=[];asParticles=[];asMuganns=[];asMugannBullets=[];asMugannShards=[];asTexts=[];asClones=[];asCloneMode=false;asCloneUntil=0;asCloneNextShuffleAt=0;asClonePhase="idle";asCloneStageUntil=0;asArenaLockUntil=0;asArenaWarpUntil=0;asLastArenaWarpCompact=false;asFrame=0;asPattern=0;asPatternTimer=0;asPatternDraining=false;asPatternVolleyCount=0;
+        asAttacks=[];asParticles=[];asMuganns=[];asMugannBullets=[];asMugannShards=[];asMugannExplosions=[];asTexts=[];asClones=[];asCloneMode=false;asCloneUntil=0;asCloneNextShuffleAt=0;asClonePhase="idle";asCloneStageUntil=0;asArenaLockUntil=0;asArenaWarpUntil=0;asLastArenaWarpCompact=false;asFrame=0;asPattern=0;asPatternTimer=0;asPatternDraining=false;asPatternVolleyCount=0;
         asArenaWidth=400;asArenaHeight=470;asTargetWidth=400;asTargetHeight=470;asLastArenaShift=asGameClock;asArenaLockUntil=0;asArenaWarpUntil=0;asLastArenaWarpCompact=false;asGravityDirection=0;asGravityNextShiftAt=0;asGravityIntervalBand=-1;
         asShake=0;asFlash=0;asBossDamageFlash=0;asPhase=1;asLastShot=0;asGravityPull=.10;
         asKeys=Object.create(null);asPointer={down:false,x:0,y:0,id:null};
