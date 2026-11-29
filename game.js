@@ -1297,15 +1297,9 @@ function resetArenaSettings() {
 
 function renderSettings() { applyArenaSettings(); }
 
-// Keep a previously selected checkpoint following progression. When a newer
-// checkpoint is unlocked, an old selection must not keep sending the player back.
+// The selected checkpoint is a player choice. Unlocking a newer checkpoint
+// must never silently change the selected respawn point.
 function mbAdvanceActiveCheckpointToHighest() {
-    var selected = Math.floor(Number(activeCheckpoint) || 0);
-    var highest = Math.max(1, Math.floor(Number(highestCheckpoint) || 1));
-    if (selected > 0 && selected < highest) {
-        activeCheckpoint = highest;
-        return true;
-    }
     return false;
 }
 
@@ -1483,13 +1477,11 @@ function loadGameData(d) {
     // Restore the separate checkpoint journal only for this exact rebirth.
     // Rebirth intentionally resets checkpoints and invalidates the previous journal.
     mbRestoreCheckpointSnapshot(currentSlot, rebirthCount);
-    // Recover checkpoints recorded in progress, then migrate stale active selections.
+    // Recover unlocked checkpoints recorded in progress, but keep the selected
+    // respawn checkpoint exactly as the player saved it.
     var checkpointFromProgress = Math.floor(Math.max(highestWaveReached, wave, 1) / 50) * 50;
     highestCheckpoint = Math.max(highestCheckpoint, checkpointFromProgress);
-    var previousActiveCheckpoint = activeCheckpoint;
-    if (mbAdvanceActiveCheckpointToHighest() && wave <= previousActiveCheckpoint) {
-        wave = activeCheckpoint;
-    } 
+    activeCheckpoint = Math.max(0, Math.min(highestCheckpoint, Math.floor(Number(activeCheckpoint) || 0))); 
     autoSellSettings = d.autoSellSettings || {}; 
     purchasedAutoSell = d.purchasedAutoSell || {}; 
     autoRest = d.autoRest || {active:false,threshold:90,purchased:false}; 
