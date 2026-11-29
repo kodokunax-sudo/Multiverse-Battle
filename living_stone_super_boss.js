@@ -8,7 +8,7 @@
     var ls2Active = false, ls2ChoicePending = false;
     var ls2Canvas = null, ls2Ctx = null, ls2Frame = 0, ls2LastTime = 0;
     var ls2Elapsed = 0, ls2BossHp = 0, ls2BossMaxHp = 0, ls2Phase2MaxHp = 0;
-    var ls2PlayerHp = 180, ls2PlayerMaxHp = 180;
+    var ls2PlayerHp = 180, ls2PlayerMaxHp = 180, ls2PlayerBaseMaxHp = 180;
     var ls2Invulnerable = 0, ls2HitFlash = 0, ls2ShieldFlash = 0;
     var ls2ShieldDir = 0; // 0 вверх, 1 вправо, 2 вниз, 3 влево
     var ls2Bullets = [], ls2Sparks = [];
@@ -302,7 +302,7 @@
             ls2SpawnSparks(LS2_HEART_X, LS2_HEART_Y, "#ffe27a", 14);
             return;
         }
-        ls2PlayerMaxHp = Math.max(0, ls2PlayerMaxHp - incoming);
+        ls2PlayerMaxHp = Math.max(0, ls2PlayerMaxHp * 0.99);
         ls2PlayerHp = Math.max(0, ls2PlayerHp - incoming);
         ls2PlayerHp = Math.min(ls2PlayerHp, ls2PlayerMaxHp);
         if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = ls2PlayerMaxHp;
@@ -2225,6 +2225,7 @@
         var safeMax = Math.max(0, Number(maxHp) || 0);
         var safeHp = Math.max(0, Number(hp) || 0);
         ls2PlayerMaxHp = safeMax;
+        if (Number(baseMaxHp) > 0) ls2PlayerBaseMaxHp = Number(baseMaxHp);
         ls2PlayerHp = Math.min(safeHp, safeMax);
         if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = safeMax;
         if (typeof livingStonePlayerHp !== "undefined") livingStonePlayerHp = ls2PlayerHp;
@@ -2243,6 +2244,11 @@
             ? Number(livingStonePlayerMaxHp) : NaN;
         if (Number.isFinite(sharedMaxHp) && sharedMaxHp > 0) {
             ls2PlayerMaxHp = sharedMaxHp;
+        }
+        var sharedBaseMax = typeof livingStonePlayerBaseMaxHp !== "undefined"
+            ? Number(livingStonePlayerBaseMaxHp) : NaN;
+        if (Number.isFinite(sharedBaseMax) && sharedBaseMax > 0) {
+            ls2PlayerBaseMaxHp = sharedBaseMax;
         }
         var sharedHp = typeof livingStonePlayerHp !== "undefined"
             ? Number(livingStonePlayerHp) : NaN;
@@ -2687,6 +2693,7 @@
         // Первая фаза получает ровно в 1.5 раза меньше HP; резерв второй фазы не меняется.
         ls2BossMaxHp = Math.max(1, Math.floor(originalPrimePhaseOneHp / 1.5));
         ls2BossHp=ls2BossMaxHp; ls2PlayerMaxHp=180; ls2PlayerHp=ls2PlayerMaxHp;
+        ls2PlayerBaseMaxHp = ls2PlayerMaxHp;
         if (typeof livingStonePlayerHp !== "undefined") livingStonePlayerHp = ls2PlayerHp;
         if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = ls2PlayerMaxHp;
         if (typeof livingStonePlayerBaseMaxHp !== "undefined") livingStonePlayerBaseMaxHp = ls2PlayerMaxHp;
