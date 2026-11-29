@@ -3975,7 +3975,7 @@ function drawLivingStoneHpBars() {
     // First draw the remaining maximum-HP capacity as a full track.
     // It starts filled at encounter start and loses 1% from its RIGHT edge
     // whenever the permanent max-HP cut grows by another 1%.
-    ctx.fillStyle = "#174b32";
+    ctx.fillStyle = "#a51f2b";
     ctx.fillRect(remainingX, y2, remainingBarW, 12);
 
     // Current HP is the brighter layer inside that remaining capacity.
