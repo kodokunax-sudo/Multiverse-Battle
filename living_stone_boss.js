@@ -3971,7 +3971,14 @@ function drawLivingStoneHpBars() {
     var greenW = remainingBarW * healthRatio;
     var hpColor = healthRatio > 0.3 ? "#00ff66" : "#ff3333";
 
-    // Current HP is drawn only inside the remaining maximum-HP segment.
+    // First draw the remaining maximum-HP capacity as a full track.
+    // It starts filled at encounter start and loses 1% from its LEFT edge
+    // whenever the permanent max-HP cut grows by another 1%.
+    ctx.fillStyle = "#174b32";
+    ctx.fillRect(remainingX, y2, remainingBarW, 12);
+
+    // Current HP is the brighter layer inside that remaining capacity.
+    // Taking normal damage shortens this bright fill without changing the cut track.
     ctx.fillStyle = hpColor;
     ctx.shadowColor = hpColor;
     ctx.shadowBlur = 8;
