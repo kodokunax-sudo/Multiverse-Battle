@@ -167,8 +167,27 @@
         ];
     }
     function asUnbrokenSealIndex() {
-        for (let i = 0; i < asSeals.length; i++) if (!asSeals[i].broken) return i;
-        return -1;
+        let nearestIndex = -1;
+        let nearestDistance = Infinity;
+        const px = asPlayer ? asPlayer.x : 200;
+        const py = asPlayer ? asPlayer.y : 430;
+        for (let i = 0; i < asSeals.length; i++) {
+            const seal = asSeals[i];
+            if (!seal || seal.broken) continue;
+            const distance = Math.hypot(px - seal.x, py - seal.y);
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearestIndex = i;
+            }
+        }
+        return nearestIndex;
+    }
+    function asUnbrokenSealCount() {
+        let remaining = 0;
+        for (let i = 0; i < asSeals.length; i++) {
+            if (asSeals[i] && !asSeals[i].broken) remaining++;
+        }
+        return remaining;
     }
     function asDrawSeals(c, now) {
         const reduceGraphics = asFrameReduceGraphics;
@@ -353,9 +372,12 @@
         const charge = Math.max(0.04, Math.min(1, frames / 150));
         const sealIndex = asUnbrokenSealIndex();
         const hasAimPoint = Number.isFinite(aimX) && Number.isFinite(aimY);
-        const targetSeal = !hasAimPoint && sealIndex >= 0 ? asSeals[sealIndex] : null;
-        const targetX = hasAimPoint ? Math.max(0, Math.min(400, aimX)) : (targetSeal ? targetSeal.x : asBoss.x);
-        const targetY = hasAimPoint ? Math.max(45, Math.min(500, aimY)) : (targetSeal ? targetSeal.y : asBoss.y + 43);
+        const targetX = hasAimPoint ? Math.max(0, Math.min(400, aimX)) : (sealIndex >= 0 ? asSeals[sealIndex].x : asBoss.x);
+        const targetY = hasAimPoint ? Math.max(45, Math.min(500, aimY)) : (sealIndex >= 0 ? asSeals[sealIndex].y : asBoss.y + 43);
+        const aimedSealIndex = hasAimPoint ? asSeals.findIndex(function(seal) {
+            return seal && !seal.broken && Math.hypot(targetX-seal.x,targetY-seal.y) <= seal.radius*1.8 + 12;
+        }) : sealIndex;
+        const targetSeal = aimedSealIndex >= 0 ? asSeals[aimedSealIndex] : null;
         const dx = targetX - asPlayer.x;
         const dy = targetY - (asPlayer.y - 5);
         const distance = Math.max(1, Math.hypot(dx, dy));
@@ -368,11 +390,11 @@
             vy: dy / distance * (7 + charge * 4.5),
             charge: charge, radius: 4 + charge * 16,
             damage: baseDamage, sealDamage: Math.round(20 + charge * 90),
-            targetType: hasAimPoint ? "aim" : (targetSeal ? "seal" : "boss"), sealIndex: sealIndex,
+            targetType: targetSeal ? "seal" : "aim", sealIndex: aimedSealIndex,
             targetX: targetX, targetY: targetY, distanceMax: distance, travelled: 0,
             trail: [], life: Math.max(3, Math.ceil(distance / (7 + charge * 4.5)) + 2), phase: 0, level: level
         });
-        asText(asPlayer.x, asPlayer.y - 31, targetSeal ? level + " → ПЕЧАТЬ " + (sealIndex + 1) + "/3 · " + Math.round(charge * 100) + "%" : level + " · " + Math.round(charge * 100) + "%", "#74f5ff", 52);
+        asText(asPlayer.x, asPlayer.y - 31, targetSeal ? level + " → ПЕЧАТЬ · ОСТАЛОСЬ " + asUnbrokenSealCount() + "/3 · " + Math.round(charge * 100) + "%" : level + " · " + Math.round(charge * 100) + "%", "#74f5ff", 52);
         asShake = Math.max(asShake, 2 + charge * 7);
         asSound(250 + charge * 680, "sawtooth", 0.1 + charge * 0.32, 0.05 + charge * 0.08);
     }
@@ -469,7 +491,7 @@
         }
         asControls.drill.style.borderColor = "#a988ff";
         const sealIndex = asUnbrokenSealIndex();
-        const targetName = sealIndex >= 0 ? "ПЕЧАТЬ " + (sealIndex + 1) + "/3" : "АНТИ-СПИРАЛЬ";
+        const targetName = sealIndex >= 0 ? "ПЕЧАТИ: ОСТАЛОСЬ " + asUnbrokenSealCount() + "/3" : "АНТИ-СПИРАЛЬ";
         const cooldownMs = Math.max(0, asNextShotAt - now);
         const damageDelayMs = Math.max(0, 3000 - (now - asLastDamageAt));
         if (cooldownMs > 0) {
@@ -659,31 +681,46 @@
         }
     }
     function asSpawnMugann() {
-        if (asMuganns.length) return;
         const bounds = asBounds();
         const centerX = (bounds.left + bounds.right) * 0.5;
-        const side = asPlayer.x < centerX ? 1 : -1;
-        const x = side > 0 ? bounds.right - 34 : bounds.left + 34;
-        const y = Math.max(bounds.top + 66, Math.min(bounds.bottom - 88, asPlayer.y - 38));
-        const maxHp = Math.max(8500, Math.floor(asBossDamageScaleHp * 0.24));
-        asMuganns.push({
-            x:x, y:y, baseY:y, angle:Math.atan2(asPlayer.y-y, asPlayer.x-x),
-            phase:Math.random()*Math.PI*2, hp:maxHp, maxHp:maxHp,
-            fireTimer:44, flash:0, damage:asPhase>=3?18:(asPhase>=2?15:12)
-        });
-        asText(200, 112, "МУГАНН ВОШЁЛ В АРЕНУ!", "#baff76", 72);
-        asSound(155, "sawtooth", .3, .09);
+        const targetCount = asPhase >= 3 ? 2 : 1;
+        const preferredSides = targetCount === 2 ? [-1, 1] : [asPlayer.x < centerX ? 1 : -1];
+        const clampY = function(y) {
+            return Math.max(bounds.top + 74, Math.min(bounds.bottom - 92, y));
+        };
+        for (let slot = 0; slot < preferredSides.length && asMuganns.length < targetCount; slot++) {
+            const side = preferredSides[slot];
+            if (asMuganns.some(function(existing) { return existing.side === side; })) continue;
+            const x = side < 0 ? bounds.left + 32 : bounds.right - 32;
+            const yOffset = targetCount === 2 ? (side < 0 ? -28 : 30) : -34;
+            const y = clampY(asPlayer.y - 42 + yOffset);
+            asMuganns.push({
+                x:x, y:y, baseY:y, side:side,
+                angle:Math.atan2(asPlayer.y-y, asPlayer.x-x),
+                phase:Math.random()*Math.PI*2,
+                hp:50, maxHp:50,
+                fireTimer:34 + (side > 0 ? 20 : 0),
+                flash:0,
+                damage:asPhase>=3?18:(asPhase>=2?15:12)
+            });
+            asText(x, y - 48, targetCount === 2 ? "МУГАНН " + (side < 0 ? "A" : "B") : "МУГАНН", "#ffa4c3", 62);
+        }
+        if (asMuganns.length) {
+            asText(200, 112, targetCount === 2 ? "ДВА МУГАНА ВОШЛИ В АРЕНУ!" : "МУГАНН ВОШЁЛ В АРЕНУ!", "#ffb0ca", 72);
+            asSound(155, "sawtooth", .3, .09);
+        }
     }
 
     function asShatterMugann(index, x, y) {
         const mugann = asMuganns[index];
         if (!mugann) return;
         asMuganns.splice(index, 1);
-        const colors = ["#caff85", "#80ef59", "#eaffd8", "#a9c5a1"];
-        const count = 14;
+        // Red, graphite, silver and pink fragments echo the anime Mugann panels.
+        const colors = ["#e84e68", "#7d303f", "#d4d5dc", "#f0e9e9", "#ff8db3"];
+        const count = 18;
         for (let i = 0; i < count; i++) {
-            const angle = i * Math.PI * 2 / count + (Math.random() - .5) * .18;
-            const speed = 2.1 + Math.random() * 3.1;
+            const angle = i * Math.PI * 2 / count + (Math.random() - .5) * .16;
+            const speed = 2.1 + Math.random() * 3.3;
             const size = 5 + Math.random() * 7;
             const vertices = [
                 [-size * (.72 + Math.random() * .2), -size * .25],
@@ -695,13 +732,14 @@
             asMugannShards.push({
                 x:x, y:y, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed,
                 size:size, vertices:vertices, rotation:Math.random()*Math.PI*2,
-                rotSpeed:(Math.random()-.5)*.24, life:92+Math.floor(Math.random()*28),
-                maxLife:120, trail:[], color:colors[i%colors.length],
+                rotSpeed:(Math.random()-.5)*.24,
+                life:92+Math.floor(Math.random()*28), maxLife:120,
+                trail:[], color:colors[i%colors.length],
                 damage:Math.max(5, Math.floor(mugann.damage*.58)), hit:false
             });
         }
-        for (let i = 0; i < 30; i++) {
-            const angle = Math.PI * 2 * i / 30;
+        for (let i = 0; i < 32; i++) {
+            const angle = Math.PI * 2 * i / 32;
             const speed = 1.4 + Math.random() * 4.5;
             asParticles.push({
                 x:x, y:y, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed,
@@ -710,13 +748,13 @@
             });
         }
         asFlash = Math.max(asFlash, 7);
-        asFlashColor = "#baff76";
+        asFlashColor = "#ff789f";
         asShake = Math.max(asShake, 11);
         asSound(720, "triangle", .42, .13);
         if (typeof window.antiSpiralAddShockwave === "function") {
-            window.antiSpiralAddShockwave(x, y, "#baff76", 3, 26, 2.5);
+            window.antiSpiralAddShockwave(x, y, "#ff78a2", 3, 26, 2.5);
         }
-        asText(x, y - 28, "МУГАНН УНИЧТОЖЕН!", "#d7ff9a", 78);
+        asText(x, y - 28, "МУГАНН РАСПАЛСЯ!", "#ffd7e5", 78);
     }
 
     function asDrawMuganns(c, now) {
@@ -728,14 +766,16 @@
             mugann.fireTimer -= asTimeScale;
             mugann.flash = Math.max(0, mugann.flash - asTimeScale);
             if (mugann.fireTimer <= 0) {
-                const muzzleX = mugann.x + Math.cos(mugann.angle) * 28;
-                const muzzleY = mugann.y + Math.sin(mugann.angle) * 28;
+                const muzzleDistance = 25;
+                const muzzleX = mugann.x + Math.cos(mugann.angle) * muzzleDistance;
+                const muzzleY = mugann.y + Math.sin(mugann.angle) * muzzleDistance;
                 const dx = asPlayer.x - muzzleX, dy = asPlayer.y - muzzleY;
                 const distance = Math.max(1, Math.hypot(dx, dy));
                 const speed = 4.0 + asPhase * .16;
                 asMugannBullets.push({
                     x:muzzleX, y:muzzleY, vx:dx/distance*speed, vy:dy/distance*speed,
-                    radius:5.2, life:132, damage:mugann.damage, trail:[]
+                    radius:5.2, life:132, damage:mugann.damage, trail:[],
+                    color:"#ff6598"
                 });
                 mugann.fireTimer = asPhase >= 3 ? 58 : 72;
                 mugann.flash = 7;
@@ -744,70 +784,147 @@
 
             c.save();
             c.translate(mugann.x, mugann.y);
+
+            // Thin protective field around the hovering, faceless machine.
+            c.globalAlpha = .11 + Math.abs(Math.sin(asFrame*.08+mugann.phase))*.045;
+            c.strokeStyle = "#ff79a7";
+            c.lineWidth = 1.2;
+            c.beginPath(); c.ellipse(0, -3, 41, 52, 0, 0, Math.PI*2); c.stroke();
+
+            // The unmistakable wide, flattened disc above the body.
             c.save();
-            c.rotate(mugann.angle);
-            if (mugann.fireTimer < 17) {
-                c.globalAlpha = .12 + .12 * Math.abs(Math.sin(asFrame * .35));
-                c.strokeStyle = "#dfffaf";
-                c.lineWidth = 1.2;
-                c.setLineDash([4,5]);
-                c.beginPath(); c.moveTo(28,0);
-                c.lineTo(180,0);
-                c.stroke(); c.setLineDash([]);
-            }
-            c.shadowColor = "#a9ff63";
+            c.translate(0, -29);
+            c.shadowColor = "#ff5d91";
             c.shadowBlur = reduceGraphics ? 2 : 12;
-            c.fillStyle = "#556b50";
-            c.strokeStyle = "#d9ffd0";
+            c.fillStyle = "#4a4b53";
+            c.strokeStyle = "#171820";
+            c.lineWidth = 2.6;
+            c.beginPath(); c.ellipse(0, 0, 37, 11.5, 0, 0, Math.PI*2); c.fill(); c.stroke();
+            c.strokeStyle = "#d9d9df";
+            c.lineWidth = 1.2;
+            c.beginPath(); c.ellipse(0, -1.1, 32, 7.8, 0, Math.PI, Math.PI*2); c.stroke();
+            c.strokeStyle = "#f14d80";
+            c.lineWidth = 2.1;
+            c.beginPath(); c.ellipse(0, 1, 36, 10.3, 0, .08, Math.PI-.08); c.stroke();
+            c.beginPath(); c.ellipse(0, 1, 36, 10.3, 0, Math.PI+.08, Math.PI*2-.08); c.stroke();
+            for (let panel = 0; panel < 12; panel++) {
+                const angle = panel * Math.PI*2/12 + mugann.phase*.08;
+                c.strokeStyle = panel%3===0 ? "#ff8fb0" : "#c94b70";
+                c.lineWidth = panel%3===0 ? 1.35 : .8;
+                c.beginPath();
+                c.moveTo(Math.cos(angle)*9, Math.sin(angle)*3.2);
+                c.lineTo(Math.cos(angle)*35, Math.sin(angle)*10.2);
+                c.stroke();
+            }
+            // The open-looking center of the saucer is dark and faceless.
+            c.fillStyle = "#20212a";
+            c.strokeStyle = "#f06a91";
             c.lineWidth = 1.4;
-            c.beginPath();
-            c.moveTo(-8,-8); c.lineTo(-25,-17); c.lineTo(-20,-3); c.lineTo(-27,8);
-            c.lineTo(-9,7); c.closePath(); c.fill(); c.stroke();
-            c.beginPath();
-            c.moveTo(-8,8); c.lineTo(-25,17); c.lineTo(-20,3); c.lineTo(-27,-8);
-            c.lineTo(-9,-7); c.closePath(); c.fill(); c.stroke();
-            c.fillStyle = "#748b64";
-            c.beginPath();
-            c.moveTo(-13,-12); c.lineTo(3,-17); c.lineTo(17,-9); c.lineTo(20,0);
-            c.lineTo(17,9); c.lineTo(3,17); c.lineTo(-13,12); c.lineTo(-19,0);
-            c.closePath(); c.fill(); c.stroke();
-            c.fillStyle = "#263a2c";
-            c.strokeStyle = "#e9ffd9";
-            c.lineWidth = 1.5;
-            c.beginPath(); c.moveTo(7,-5); c.lineTo(30,-4); c.lineTo(33,0);
-            c.lineTo(30,4); c.lineTo(7,5); c.closePath(); c.fill(); c.stroke();
-            c.fillStyle = mugann.flash > 0 ? "#ffffff" : "#c5ff76";
-            c.shadowColor = "#c5ff76";
-            c.shadowBlur = reduceGraphics ? 2 : 18;
-            c.beginPath(); c.arc(0,0,6.2,0,Math.PI*2); c.fill();
-            c.fillStyle = "#24351f";
-            c.beginPath(); c.arc(0,0,2.1,0,Math.PI*2); c.fill();
-            c.restore();
-            c.rotate(-asFrame * .018 + mugann.phase);
-            c.globalAlpha = .7;
-            c.strokeStyle = "#c8ff90";
-            c.lineWidth = 1.5;
-            c.beginPath();
-            c.moveTo(-24,0); c.lineTo(-18,-5); c.lineTo(-12,0); c.lineTo(-18,5); c.closePath();
-            c.moveTo(24,0); c.lineTo(18,-5); c.lineTo(12,0); c.lineTo(18,5); c.closePath();
-            c.stroke();
+            c.beginPath(); c.ellipse(0, 0, 10.5, 4.1, 0, 0, Math.PI*2); c.fill(); c.stroke();
             c.restore();
 
+            // Neck and central faceless core.
+            c.fillStyle = "#5b303c";
+            c.strokeStyle = "#f083a1";
+            c.lineWidth = 1.35;
+            c.beginPath();
+            c.moveTo(-5,-21); c.lineTo(5,-21); c.lineTo(8,-11);
+            c.lineTo(4,-7); c.lineTo(-4,-7); c.lineTo(-8,-11);
+            c.closePath(); c.fill(); c.stroke();
+
+            // Jagged side fins and narrow articulated arms.
+            c.fillStyle = "#666873";
+            c.strokeStyle = "#24232b";
+            c.lineWidth = 1.7;
+            c.beginPath();
+            c.moveTo(-7,-12); c.lineTo(-19,-18); c.lineTo(-29,-8);
+            c.lineTo(-22,1); c.lineTo(-31,12); c.lineTo(-21,17);
+            c.lineTo(-10,6); c.lineTo(-5,0); c.closePath(); c.fill(); c.stroke();
+            c.beginPath();
+            c.moveTo(7,-12); c.lineTo(19,-18); c.lineTo(29,-8);
+            c.lineTo(22,1); c.lineTo(31,12); c.lineTo(21,17);
+            c.lineTo(10,6); c.lineTo(5,0); c.closePath(); c.fill(); c.stroke();
+
+            // Main armor: angular red-brown body with light metallic facets.
+            c.fillStyle = "#873b4a";
+            c.strokeStyle = "#211d27";
+            c.lineWidth = 2;
+            c.beginPath();
+            c.moveTo(-10,-13); c.lineTo(0,-18); c.lineTo(10,-13);
+            c.lineTo(13,-2); c.lineTo(8,12); c.lineTo(0,18);
+            c.lineTo(-8,12); c.lineTo(-13,-2); c.closePath(); c.fill(); c.stroke();
+            c.fillStyle = "#c5c6ce";
+            c.strokeStyle = "#f3dbe2";
+            c.lineWidth = 1;
+            c.beginPath(); c.moveTo(-8,-10); c.lineTo(-1,-14); c.lineTo(-2,1); c.lineTo(-11,5); c.closePath(); c.fill(); c.stroke();
+            c.beginPath(); c.moveTo(8,-10); c.lineTo(1,-14); c.lineTo(2,1); c.lineTo(11,5); c.closePath(); c.fill(); c.stroke();
+            c.fillStyle = "#3e3039";
+            c.beginPath(); c.moveTo(-6,7); c.lineTo(0,2); c.lineTo(6,7); c.lineTo(0,15); c.closePath(); c.fill();
+
+            // Long, pointed lower limbs like the angular panels in the reference.
+            c.fillStyle = "#a74b5e";
+            c.strokeStyle = "#241f29";
+            c.lineWidth = 1.7;
+            c.beginPath();
+            c.moveTo(-7,8); c.lineTo(-14,17); c.lineTo(-16,31);
+            c.lineTo(-9,26); c.lineTo(-3,14); c.closePath(); c.fill(); c.stroke();
+            c.beginPath();
+            c.moveTo(7,8); c.lineTo(14,17); c.lineTo(16,31);
+            c.lineTo(9,26); c.lineTo(3,14); c.closePath(); c.fill(); c.stroke();
+            c.fillStyle = "#d6d6dc";
+            c.beginPath(); c.moveTo(-15,20); c.lineTo(-18,34); c.lineTo(-12,29); c.closePath(); c.fill(); c.stroke();
+            c.beginPath(); c.moveTo(15,20); c.lineTo(18,34); c.lineTo(12,29); c.closePath(); c.fill(); c.stroke();
+
+            // Thin hot-pink energy seams make it recognizably Mugann, not a generic drone.
+            c.strokeStyle = "#ff6d9d";
+            c.shadowColor = "#ff4f8e";
+            c.shadowBlur = reduceGraphics ? 1 : 7;
+            c.lineWidth = 1.45;
+            c.beginPath();
+            c.moveTo(-8,-10); c.lineTo(-2,-3); c.lineTo(0,7); c.lineTo(7,12);
+            c.moveTo(8,-10); c.lineTo(2,-3); c.lineTo(0,7);
+            c.moveTo(-24,-8); c.lineTo(-17,-2); c.lineTo(-12,5);
+            c.moveTo(24,-8); c.lineTo(17,-2); c.lineTo(12,5);
+            c.stroke();
+
+            // A small directional emitter tracks the player without rotating the whole disc.
             c.save();
-            const barW = 42, hpRatio = Math.max(0, mugann.hp / mugann.maxHp);
-            c.globalAlpha = .9;
-            c.fillStyle = "rgba(0,0,0,.8)"; c.fillRect(mugann.x-barW/2, mugann.y-31, barW, 5);
-            c.fillStyle = hpRatio > .35 ? "#aaff62" : "#ff716f";
-            c.fillRect(mugann.x-barW/2, mugann.y-31, barW*hpRatio, 5);
-            c.strokeStyle = "#edffe4"; c.lineWidth = .7;
-            c.strokeRect(mugann.x-barW/2, mugann.y-31, barW, 5);
-            c.fillStyle = "#edffe4"; c.font = "bold 7px monospace"; c.textAlign = "center";
-            c.fillText("МУГАНН", mugann.x, mugann.y-35);
+            c.rotate(mugann.angle);
+            c.fillStyle = "#34313a";
+            c.strokeStyle = "#f7b0c5";
+            c.lineWidth = 1.2;
+            c.beginPath();
+            c.moveTo(3,-4); c.lineTo(18,-3); c.lineTo(23,0);
+            c.lineTo(18,3); c.lineTo(3,4); c.closePath(); c.fill(); c.stroke();
+            c.fillStyle = mugann.flash > 0 ? "#ffffff" : "#ff7ca6";
+            c.shadowColor = "#ff5b93";
+            c.shadowBlur = reduceGraphics ? 2 : 14;
+            c.beginPath(); c.arc(18,0,3.2,0,Math.PI*2); c.fill();
+            if (mugann.fireTimer < 17) {
+                c.globalAlpha = .12 + .12 * Math.abs(Math.sin(asFrame * .35));
+                c.strokeStyle = "#ffdce7";
+                c.lineWidth = 1.1;
+                c.setLineDash([4,5]);
+                c.beginPath(); c.moveTo(24,0); c.lineTo(154,0); c.stroke(); c.setLineDash([]);
+            }
+            c.restore();
+            c.restore();
+
+            // Exactly 50 HP per Mugann.
+            c.save();
+            const barW = 42, hpRatio = Math.max(0, mugann.hp / 50);
+            c.globalAlpha = .95;
+            c.fillStyle = "rgba(0,0,0,.84)"; c.fillRect(mugann.x-barW/2, mugann.y-52, barW, 6);
+            c.fillStyle = hpRatio > .35 ? "#ff87a9" : "#ff4d64";
+            c.fillRect(mugann.x-barW/2, mugann.y-52, barW*hpRatio, 6);
+            c.strokeStyle = "#fff1f6"; c.lineWidth = .7;
+            c.strokeRect(mugann.x-barW/2, mugann.y-52, barW, 6);
+            c.fillStyle = "#ffe4ec"; c.font = "bold 8px monospace"; c.textAlign = "center";
+            c.fillText("МУГАНН · " + Math.ceil(mugann.hp) + "/50", mugann.x, mugann.y-57);
             c.restore();
         }
 
-        // Ordinary straight bullets; only the fragments from a destroyed Mugann
-        // use the spinning, trailing movement of Living Stone's falling_star.
+        // Ordinary aimed shots from the Mugann.
         for (let i = asMugannBullets.length - 1; i >= 0; i--) {
             const bullet = asMugannBullets[i];
             bullet.trail.push({x:bullet.x,y:bullet.y});
@@ -820,13 +937,13 @@
             for (let t = 1; t < bullet.trail.length; t++) {
                 const p0 = bullet.trail[t-1], p1 = bullet.trail[t], f = t / bullet.trail.length;
                 c.globalAlpha = .08 + f * .22;
-                c.strokeStyle = "#caff91";
+                c.strokeStyle = bullet.color || "#ff6598";
                 c.lineWidth = 1 + f * 2;
                 c.beginPath(); c.moveTo(p0.x,p0.y); c.lineTo(p1.x,p1.y); c.stroke();
             }
             c.globalAlpha = .96;
-            c.fillStyle = "#d9ffad";
-            c.shadowColor = "#a8ff63";
+            c.fillStyle = bullet.color || "#ff6598";
+            c.shadowColor = "#ff5a90";
             c.shadowBlur = reduceGraphics ? 2 : 10;
             c.beginPath(); c.arc(bullet.x,bullet.y,bullet.radius,0,Math.PI*2); c.fill();
             c.fillStyle = "#ffffff";
@@ -842,7 +959,7 @@
             }
         }
 
-        // Falling-star-style spin, lifetime, and trail for every geometric fragment.
+        // Destroyed Mugann fragments spin and leave a trail like Living Stone's falling_star.
         for (let i = asMugannShards.length - 1; i >= 0; i--) {
             const shard = asMugannShards[i];
             shard.trail.push({x:shard.x,y:shard.y});
@@ -869,7 +986,7 @@
             c.fillStyle = shard.color;
             c.shadowColor = shard.color;
             c.shadowBlur = reduceGraphics ? 1 : 8;
-            c.strokeStyle = "#f3ffe9";
+            c.strokeStyle = "#fff0f5";
             c.lineWidth = 1;
             c.beginPath();
             shard.vertices.forEach(function(point, pointIndex) {
@@ -2043,6 +2160,7 @@
             seal.hp = 0;
             seal.broken = true;
             asText(seal.x, seal.y + 15, "ПЕЧАТЬ РАЗРУШЕНА!", "#8effff", 55);
+            asText(200, 145, "ОСТАЛОСЬ ПЕЧАТЕЙ: " + asUnbrokenSealCount() + "/3", "#c8a9ff", 58);
             asFlash = Math.max(asFlash, 5);
             asFlashColor = "#b98aff";
             if (asUnbrokenSealIndex() < 0) {
@@ -2159,7 +2277,7 @@
                 const mugann = asMuganns[mi];
                 if (!mugann || Math.hypot(shot.x-mugann.x,shot.y-mugann.y) >= 24 + shot.radius) continue;
                 asDrillImpact(shot.x, shot.y, shot.charge, "#baff76");
-                mugann.hp = Math.max(0, mugann.hp - shot.damage);
+                mugann.hp = Math.max(0, mugann.hp - Math.max(1, Math.min(50, Number(shot.sealDamage) || 1)));
                 mugann.flash = 7;
                 asShake = Math.max(asShake, 3 + shot.charge * 4);
                 if (mugann.hp <= 0) {
