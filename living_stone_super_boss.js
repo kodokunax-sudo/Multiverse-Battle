@@ -307,8 +307,8 @@
         var maxHpBeforeHit = Math.max(0, Number(ls2PlayerMaxHp) || 0);
         var maxHpCut = maxHpBeforeHit * 0.01;
         ls2PlayerMaxHp = Math.max(0, maxHpBeforeHit - maxHpCut);
+        // Current HP loses only the incoming damage. The reduced max is a healing cap, not extra damage.
         ls2PlayerHp = Math.max(0, ls2PlayerHp - incoming);
-        ls2PlayerHp = Math.min(ls2PlayerHp, ls2PlayerMaxHp);
         if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = ls2PlayerMaxHp;
         if (typeof livingStonePlayerHp !== "undefined") livingStonePlayerHp = ls2PlayerHp;
         ls2Invulnerable = 52; ls2HitFlash = 12;
@@ -2254,7 +2254,7 @@
         var safeMax = Math.max(0, Number(maxHp) || 0);
         var safeHp = Math.max(0, Number(hp) || 0);
         ls2PlayerMaxHp = safeMax;
-        ls2PlayerHp = Math.min(safeHp, safeMax);
+        ls2PlayerHp = safeHp;
         if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = safeMax;
         if (typeof livingStonePlayerHp !== "undefined") livingStonePlayerHp = ls2PlayerHp;
         // The Prime fight's original max HP is immutable after encounter start.
@@ -2275,9 +2275,9 @@
         var sharedHp = typeof livingStonePlayerHp !== "undefined"
             ? Number(livingStonePlayerHp) : NaN;
         if (Number.isFinite(sharedHp)) {
-            ls2PlayerHp = ls2Clamp(sharedHp, 0, ls2PlayerMaxHp);
+            ls2PlayerHp = Math.max(0, sharedHp);
         } else {
-            ls2PlayerHp = ls2Clamp(Number(ls2PlayerHp) || 0, 0, ls2PlayerMaxHp);
+            ls2PlayerHp = Math.max(0, Number(ls2PlayerHp) || 0);
         }
 
         // The requested heal only adds to current HP; reduced max HP is only the upper limit.
