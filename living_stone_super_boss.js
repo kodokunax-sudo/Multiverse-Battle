@@ -302,10 +302,11 @@
             ls2SpawnSparks(LS2_HEART_X, LS2_HEART_Y, "#ffe27a", 14);
             return;
         }
-        // Каждый удар срезает 1% от ИСХОДНОГО максимума HP, не от текущего HP/максимума.
-        // При базе 180 срез всегда 1,8 HP: 180 -> 178,2 -> 176,4.
-        var fixedMaxHpCut = Math.max(0, Number(ls2PlayerBaseMaxHp) || 180) * 0.01;
-        ls2PlayerMaxHp = Math.max(0, Math.round((ls2PlayerMaxHp - fixedMaxHpCut) * 100) / 100);
+        // Срез берётся только от максимального HP перед попаданием, текущее HP не используется.
+        // 180 -> 178,2 -> 176,418. Входящий урон применяется отдельно к ls2PlayerHp.
+        var maxHpBeforeHit = Math.max(0, Number(ls2PlayerMaxHp) || 0);
+        var maxHpCut = maxHpBeforeHit * 0.01;
+        ls2PlayerMaxHp = Math.max(0, maxHpBeforeHit - maxHpCut);
         ls2PlayerHp = Math.max(0, ls2PlayerHp - incoming);
         ls2PlayerHp = Math.min(ls2PlayerHp, ls2PlayerMaxHp);
         if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = ls2PlayerMaxHp;
