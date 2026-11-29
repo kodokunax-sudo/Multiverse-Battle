@@ -1413,7 +1413,7 @@ function updateLSHealDrops() {
         var dx = drop.x - livingStonePlayer.x;
         var dy = drop.y - livingStonePlayer.y;
         if (dx * dx + dy * dy < Math.pow(drop.size + 13, 2)) {
-            var healAmount = Math.max(1, Math.ceil(Math.max(0, Number(livingStonePlayerHp) || 0) * 0.10));
+            var healAmount = 15;
             var healed = null;
             if (typeof window.MBLivingStoneSuperHealPlayer === "function") {
                 healed = window.MBLivingStoneSuperHealPlayer(healAmount);
@@ -3962,30 +3962,34 @@ function drawLivingStoneHpBars() {
     var baseMax = Math.max(1, Number(livingStonePlayerBaseMaxHp) || Number(livingStonePlayerMaxHp) || 1);
     var currentMax = Math.max(0, Math.min(baseMax, Number(livingStonePlayerMaxHp) || 0));
     var currentHp = Math.max(0, Math.min(currentMax, Number(livingStonePlayerHp) || 0));
-    var greenW = barW * (currentHp / baseMax);
+    // The cut is anchored to the LEFT edge. As max HP is reduced, this
+    // section grows from the start and the remaining max-HP track gets shorter.
     var scarW = barW * ((baseMax - currentMax) / baseMax);
+    var remainingX = x + scarW;
+    var remainingBarW = Math.max(0, barW - scarW);
     var healthRatio = currentMax > 0 ? currentHp / currentMax : 0;
+    var greenW = remainingBarW * healthRatio;
     var hpColor = healthRatio > 0.3 ? "#00ff66" : "#ff3333";
 
-    // Preserve the original arena palette: green/red HP fill on its dark-red
-    // background. Only the permanently reduced max-HP slice gets a subtle hatch.
+    // Current HP is drawn only inside the remaining maximum-HP segment.
     ctx.fillStyle = hpColor;
     ctx.shadowColor = hpColor;
     ctx.shadowBlur = 8;
-    ctx.fillRect(x, y2, greenW, 12);
+    ctx.fillRect(remainingX, y2, greenW, 12);
     ctx.shadowBlur = 0;
 
-    var scarX = x + barW * (currentMax / baseMax);
+    // The permanently removed maximum HP always starts at the beginning
+    // of the bar, never at the right edge or relative to current HP.
     if (scarW > 0.1) {
         ctx.save();
         ctx.beginPath();
-        ctx.rect(scarX, y2, Math.min(scarW, barW * ((baseMax - currentMax) / baseMax)), 12);
+        ctx.rect(x, y2, scarW, 12);
         ctx.clip();
-        ctx.fillStyle = "rgba(255, 90, 90, 0.16)";
-        ctx.fillRect(scarX, y2, scarW, 12);
-        ctx.strokeStyle = "rgba(255, 120, 110, 0.78)";
+        ctx.fillStyle = "rgba(255, 70, 70, 0.28)";
+        ctx.fillRect(x, y2, scarW, 12);
+        ctx.strokeStyle = "rgba(255, 120, 110, 0.82)";
         ctx.lineWidth = 2;
-        for (var hatchX = scarX - 12; hatchX < scarX + scarW + 12; hatchX += 9) {
+        for (var hatchX = x - 12; hatchX < x + scarW + 12; hatchX += 9) {
             ctx.beginPath();
             ctx.moveTo(hatchX, y2 + 13);
             ctx.lineTo(hatchX + 15, y2 - 1);
