@@ -311,18 +311,34 @@ function mbRestoreCheckpointSnapshot(slot, savedRebirthCount) {
 }
 function mbClearRecoveryArchivesForQuota() {
     var removed = 0;
+    var currentRebirth = Math.max(0, Math.floor(Number(rebirthCount) || 0));
+    // Extract the best checkpoint from recovery copies before discarding bulky archives.
     for (var i = 0; i < MB_SAVE_SLOT_COUNT; i++) {
+        var key = getSlotKey(i) + "_recovery_backups_v1";
         try {
-            var key = getSlotKey(i) + "_recovery_backups_v1";
-            if (localStorage.getItem(key) !== null) { localStorage.removeItem(key); removed++; }
-        } catch (_error) {}
+            var raw = localStorage.getItem(key);
+            if (raw === null) continue;
+            var backups = JSON.parse(raw);
+            if (Array.isArray(backups)) {
+                backups.forEach(function (entry) {
+                    var data = entry && entry.data;
+                    if (!data || Number(data.rebirthCount || 0) !== currentRebirth) return;
+                    highestCheckpoint = Math.max(Number(highestCheckpoint) || 1, mbCloudCheckpointValue(data));
+                    highestWaveReached = Math.max(Number(highestWaveReached) || 1, Number(data.highestWaveReached) || Number(data.wave) || 1);
+                });
+            }
+            localStorage.removeItem(key);
+            removed++;
+        } catch (_error) {
+            try { localStorage.removeItem(key); removed++; } catch (_ignored) {}
+        }
     }
     try {
         if (currentSlot >= 0 && localStorage.getItem("crafting_data_v1_slot" + currentSlot)) {
             localStorage.removeItem("crafting_data_v1");
         }
     } catch (_error) {}
-    if (removed) console.warn("[MB save] Освобождено место: удалены старые recovery-архивы", removed);
+    if (removed) console.warn("[MB save] Освобождено место: удалены старые recovery-архивы после извлечения чекпоинтов", removed);
     return removed;
 }
 function saveGameToSlot(slot) {
@@ -333,6 +349,10 @@ function saveGameToSlot(slot) {
         console.warn("[MB save] Переполнение хранилища. Очищаю необязательные recovery-архивы и повторяю запись:", error && error.message);
         mbClearRecoveryArchivesForQuota();
         mbPersistCheckpointSnapshot(slot);
+        if (slotData) {
+            slotData.highestCheckpoint = highestCheckpoint;
+            slotData.highestWaveReached = highestWaveReached;
+        }
         try {
             localStorage.setItem(getSlotKey(slot), JSON.stringify(slotData));
         } catch (retryError) {
@@ -546,13 +566,25 @@ function mbCloudClearlyHasMoreProgressLegacy(cloudData, localData) {
         (Array.isArray(cloudData.discoveredCards) && cloudData.discoveredCards.length > 0) ||
         Number(cloudData.totalCardsObtained || 0) > 3;
 }
-function mbPutCloudSaveInLocalSlot(saveData, userId, cloudRow, targetSlot) {
+function mbPutCloudSaveInLocalSlot(saveData, userId, cloudRow, targetSlot, allowProgressRollback) {
     targetSlot = Number.isInteger(targetSlot) ? targetSlot : currentSlot;
     if (!mbValidateCloudSave(saveData) || targetSlot < 0 || targetSlot >= MB_SAVE_SLOT_COUNT) {
         mbCloudStatus('Облачное сохранение повреждено или несовместимо. Локальный прогресс не изменён.', 'error');
         return false;
     }
     var previousLocalSave = mbReadCurrentLocalSave(targetSlot);
+    var copy = JSON.parse(JSON.stringify(saveData));
+    if (previousLocalSave && !allowProgressRollback) {
+        var localRebirth = Math.max(0, Number(previousLocalSave.rebirthCount) || 0);
+        var incomingRebirth = Math.max(0, Number(copy.rebirthCount) || 0);
+        var localCheckpoint = mbCloudCheckpointValue(previousLocalSave);
+        var incomingCheckpoint = mbCloudCheckpointValue(copy);
+        if (incomingRebirth < localRebirth ||
+            (incomingRebirth === localRebirth && incomingCheckpoint < localCheckpoint)) {
+            mbCloudStatus('Облачная копия старее локального прогресса и чекпоинтов. Локальное сохранение оставлено без изменений.', 'warning');
+            return false;
+        }
+    }
     if (previousLocalSave && mbCloudFingerprint(previousLocalSave) !== mbCloudFingerprint(saveData)) {
         // Never replace a local save unless its recovery copy was stored successfully.
         if (!mbSaveLocalRecoveryBackup(targetSlot, previousLocalSave, 'before-cloud-download')) {
@@ -560,15 +592,12 @@ function mbPutCloudSaveInLocalSlot(saveData, userId, cloudRow, targetSlot) {
             return false;
         }
     }
-    var copy = JSON.parse(JSON.stringify(saveData));
-    if (previousLocalSave) {
-        // Cloud data can be older than this device even when the rest of the
-        // account snapshot differs. Preserve the highest unlocked checkpoint.
-        var localCheckpoint = mbCloudCheckpointValue(previousLocalSave);
-        var incomingCheckpoint = mbCloudCheckpointValue(copy);
-        if (localCheckpoint > incomingCheckpoint) {
-            copy.highestCheckpoint = localCheckpoint;
-            copy.highestWaveReached = Math.max(Number(copy.highestWaveReached) || 1, localCheckpoint);
+    if (previousLocalSave && allowProgressRollback) {
+        var oldRebirth = Math.max(0, Number(previousLocalSave.rebirthCount) || 0);
+        var newRebirth = Math.max(0, Number(copy.rebirthCount) || 0);
+        if (newRebirth < oldRebirth ||
+            (newRebirth === oldRebirth && mbCloudCheckpointValue(copy) < mbCloudCheckpointValue(previousLocalSave))) {
+            try { localStorage.removeItem(mbCheckpointSnapshotKey(targetSlot)); } catch (_error) {}
         }
     }
     localStorage.setItem(getSlotKey(targetSlot), JSON.stringify(copy));
@@ -622,7 +651,7 @@ async function mbResolveCloudConflict(localSave, cloudRow, userId, localFingerpr
         'Чтобы отправить локальную версию в облако, нажми «Сохранить в облако».'
     );
     if (chooseCloud) {
-        mbPutCloudSaveInLocalSlot(cloudRow.save_data, userId, cloudRow, targetSlot);
+        mbPutCloudSaveInLocalSlot(cloudRow.save_data, userId, cloudRow, targetSlot, true);
         return;
     }
     mbCloudSyncReadyForUser = null;
@@ -690,7 +719,7 @@ async function mbSyncCloudSave(action) {
                 return;
             }
             if (window.confirm('Загрузить облачное сохранение в слот ' + (targetSlot + 1) + '? Оно заменит локальные данные только этого слота.')) {
-                mbPutCloudSaveInLocalSlot(cloudRow.save_data, userId, cloudRow, targetSlot);
+                mbPutCloudSaveInLocalSlot(cloudRow.save_data, userId, cloudRow, targetSlot, true);
             } else {
                 mbCloudStatus('Загрузка отменена. Локальный прогресс не изменён.', 'info');
             }
