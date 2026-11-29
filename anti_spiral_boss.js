@@ -25,6 +25,10 @@
     let asBoss = { x: 200, y: 135, size: 48, rotation: 0, pulse: 0, flash: 0 };
     let asAttacks = [];
     let asParticles = [];
+    // Persistent Mugann state is separate from timed attack-pattern hazards.
+    let asMuganns = [];
+    let asMugannBullets = [];
+    let asMugannShards = [];
     let asTexts = [];
     let asKeys = Object.create(null);
     let asPointer = { down: false, x: 0, y: 0, id: null };
@@ -120,7 +124,7 @@
         "АНТИ-СПИРАЛЬНЫЙ ШТОРМ",
         "РАЗРЕЗ ПРОСТРАНСТВА",
         "МУЛЬТИВСЕЛЕНСКИЙ ЛАБИРИНТ",
-        "ГРАВИТАЦИОННЫЙ КОЛЛАПС",
+        "МУГАНН — ТУРЕЛЬ-ПЕРЕХВАТЧИК",
         "СДВИГ ВЕРОЯТНОСТИ",
         "INFINITY BIG BANG STORM",
         "ЧЁРНАЯ КОРОНА — КРЕСТОВОЙ ЗАЛП",
@@ -654,6 +658,242 @@
             else asSound(260,"triangle",.11,.035);
         }
     }
+    function asSpawnMugann() {
+        if (asMuganns.length) return;
+        const bounds = asBounds();
+        const centerX = (bounds.left + bounds.right) * 0.5;
+        const side = asPlayer.x < centerX ? 1 : -1;
+        const x = side > 0 ? bounds.right - 34 : bounds.left + 34;
+        const y = Math.max(bounds.top + 66, Math.min(bounds.bottom - 88, asPlayer.y - 38));
+        const maxHp = Math.max(8500, Math.floor(asBossDamageScaleHp * 0.24));
+        asMuganns.push({
+            x:x, y:y, baseY:y, angle:Math.atan2(asPlayer.y-y, asPlayer.x-x),
+            phase:Math.random()*Math.PI*2, hp:maxHp, maxHp:maxHp,
+            fireTimer:44, flash:0, damage:asPhase>=3?18:(asPhase>=2?15:12)
+        });
+        asText(200, 112, "МУГАНН ВОШЁЛ В АРЕНУ!", "#baff76", 72);
+        asSound(155, "sawtooth", .3, .09);
+    }
+
+    function asShatterMugann(index, x, y) {
+        const mugann = asMuganns[index];
+        if (!mugann) return;
+        asMuganns.splice(index, 1);
+        const colors = ["#caff85", "#80ef59", "#eaffd8", "#a9c5a1"];
+        const count = 14;
+        for (let i = 0; i < count; i++) {
+            const angle = i * Math.PI * 2 / count + (Math.random() - .5) * .18;
+            const speed = 2.1 + Math.random() * 3.1;
+            const size = 5 + Math.random() * 7;
+            const vertices = [
+                [-size * (.72 + Math.random() * .2), -size * .25],
+                [size * (.12 + Math.random() * .35), -size * (.9 + Math.random() * .2)],
+                [size * (.9 + Math.random() * .2), size * (.05 + Math.random() * .25)],
+                [size * (.25 + Math.random() * .25), size * (.8 + Math.random() * .2)],
+                [-size * (.55 + Math.random() * .2), size * (.25 + Math.random() * .2)]
+            ];
+            asMugannShards.push({
+                x:x, y:y, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed,
+                size:size, vertices:vertices, rotation:Math.random()*Math.PI*2,
+                rotSpeed:(Math.random()-.5)*.24, life:92+Math.floor(Math.random()*28),
+                maxLife:120, trail:[], color:colors[i%colors.length],
+                damage:Math.max(5, Math.floor(mugann.damage*.58)), hit:false
+            });
+        }
+        for (let i = 0; i < 30; i++) {
+            const angle = Math.PI * 2 * i / 30;
+            const speed = 1.4 + Math.random() * 4.5;
+            asParticles.push({
+                x:x, y:y, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed,
+                life:22+Math.floor(Math.random()*12), maxLife:34,
+                color:i%3===0?"#ffffff":colors[i%colors.length], size:2+Math.random()*3
+            });
+        }
+        asFlash = Math.max(asFlash, 7);
+        asFlashColor = "#baff76";
+        asShake = Math.max(asShake, 11);
+        asSound(720, "triangle", .42, .13);
+        if (typeof window.antiSpiralAddShockwave === "function") {
+            window.antiSpiralAddShockwave(x, y, "#baff76", 3, 26, 2.5);
+        }
+        asText(x, y - 28, "МУГАНН УНИЧТОЖЕН!", "#d7ff9a", 78);
+    }
+
+    function asDrawMuganns(c, now) {
+        const reduceGraphics = !!asFrameReduceGraphics;
+        for (let i = asMuganns.length - 1; i >= 0; i--) {
+            const mugann = asMuganns[i];
+            mugann.y = mugann.baseY + Math.sin(asFrame * .055 + mugann.phase) * 4;
+            mugann.angle = Math.atan2(asPlayer.y - mugann.y, asPlayer.x - mugann.x);
+            mugann.fireTimer -= asTimeScale;
+            mugann.flash = Math.max(0, mugann.flash - asTimeScale);
+            if (mugann.fireTimer <= 0) {
+                const muzzleX = mugann.x + Math.cos(mugann.angle) * 28;
+                const muzzleY = mugann.y + Math.sin(mugann.angle) * 28;
+                const dx = asPlayer.x - muzzleX, dy = asPlayer.y - muzzleY;
+                const distance = Math.max(1, Math.hypot(dx, dy));
+                const speed = 4.0 + asPhase * .16;
+                asMugannBullets.push({
+                    x:muzzleX, y:muzzleY, vx:dx/distance*speed, vy:dy/distance*speed,
+                    radius:5.2, life:132, damage:mugann.damage, trail:[]
+                });
+                mugann.fireTimer = asPhase >= 3 ? 58 : 72;
+                mugann.flash = 7;
+                asSound(390, "square", .12, .035);
+            }
+
+            c.save();
+            c.translate(mugann.x, mugann.y);
+            c.save();
+            c.rotate(mugann.angle);
+            if (mugann.fireTimer < 17) {
+                c.globalAlpha = .12 + .12 * Math.abs(Math.sin(asFrame * .35));
+                c.strokeStyle = "#dfffaf";
+                c.lineWidth = 1.2;
+                c.setLineDash([4,5]);
+                c.beginPath(); c.moveTo(28,0);
+                c.lineTo(180,0);
+                c.stroke(); c.setLineDash([]);
+            }
+            c.shadowColor = "#a9ff63";
+            c.shadowBlur = reduceGraphics ? 2 : 12;
+            c.fillStyle = "#556b50";
+            c.strokeStyle = "#d9ffd0";
+            c.lineWidth = 1.4;
+            c.beginPath();
+            c.moveTo(-8,-8); c.lineTo(-25,-17); c.lineTo(-20,-3); c.lineTo(-27,8);
+            c.lineTo(-9,7); c.closePath(); c.fill(); c.stroke();
+            c.beginPath();
+            c.moveTo(-8,8); c.lineTo(-25,17); c.lineTo(-20,3); c.lineTo(-27,-8);
+            c.lineTo(-9,-7); c.closePath(); c.fill(); c.stroke();
+            c.fillStyle = "#748b64";
+            c.beginPath();
+            c.moveTo(-13,-12); c.lineTo(3,-17); c.lineTo(17,-9); c.lineTo(20,0);
+            c.lineTo(17,9); c.lineTo(3,17); c.lineTo(-13,12); c.lineTo(-19,0);
+            c.closePath(); c.fill(); c.stroke();
+            c.fillStyle = "#263a2c";
+            c.strokeStyle = "#e9ffd9";
+            c.lineWidth = 1.5;
+            c.beginPath(); c.moveTo(7,-5); c.lineTo(30,-4); c.lineTo(33,0);
+            c.lineTo(30,4); c.lineTo(7,5); c.closePath(); c.fill(); c.stroke();
+            c.fillStyle = mugann.flash > 0 ? "#ffffff" : "#c5ff76";
+            c.shadowColor = "#c5ff76";
+            c.shadowBlur = reduceGraphics ? 2 : 18;
+            c.beginPath(); c.arc(0,0,6.2,0,Math.PI*2); c.fill();
+            c.fillStyle = "#24351f";
+            c.beginPath(); c.arc(0,0,2.1,0,Math.PI*2); c.fill();
+            c.restore();
+            c.rotate(-asFrame * .018 + mugann.phase);
+            c.globalAlpha = .7;
+            c.strokeStyle = "#c8ff90";
+            c.lineWidth = 1.5;
+            c.beginPath();
+            c.moveTo(-24,0); c.lineTo(-18,-5); c.lineTo(-12,0); c.lineTo(-18,5); c.closePath();
+            c.moveTo(24,0); c.lineTo(18,-5); c.lineTo(12,0); c.lineTo(18,5); c.closePath();
+            c.stroke();
+            c.restore();
+
+            c.save();
+            const barW = 42, hpRatio = Math.max(0, mugann.hp / mugann.maxHp);
+            c.globalAlpha = .9;
+            c.fillStyle = "rgba(0,0,0,.8)"; c.fillRect(mugann.x-barW/2, mugann.y-31, barW, 5);
+            c.fillStyle = hpRatio > .35 ? "#aaff62" : "#ff716f";
+            c.fillRect(mugann.x-barW/2, mugann.y-31, barW*hpRatio, 5);
+            c.strokeStyle = "#edffe4"; c.lineWidth = .7;
+            c.strokeRect(mugann.x-barW/2, mugann.y-31, barW, 5);
+            c.fillStyle = "#edffe4"; c.font = "bold 7px monospace"; c.textAlign = "center";
+            c.fillText("МУГАНН", mugann.x, mugann.y-35);
+            c.restore();
+        }
+
+        // Ordinary straight bullets; only the fragments from a destroyed Mugann
+        // use the spinning, trailing movement of Living Stone's falling_star.
+        for (let i = asMugannBullets.length - 1; i >= 0; i--) {
+            const bullet = asMugannBullets[i];
+            bullet.trail.push({x:bullet.x,y:bullet.y});
+            if (bullet.trail.length > 5) bullet.trail.shift();
+            bullet.x += bullet.vx * asTimeScale;
+            bullet.y += bullet.vy * asTimeScale;
+            bullet.life -= asTimeScale;
+            c.save();
+            c.lineCap = "round";
+            for (let t = 1; t < bullet.trail.length; t++) {
+                const p0 = bullet.trail[t-1], p1 = bullet.trail[t], f = t / bullet.trail.length;
+                c.globalAlpha = .08 + f * .22;
+                c.strokeStyle = "#caff91";
+                c.lineWidth = 1 + f * 2;
+                c.beginPath(); c.moveTo(p0.x,p0.y); c.lineTo(p1.x,p1.y); c.stroke();
+            }
+            c.globalAlpha = .96;
+            c.fillStyle = "#d9ffad";
+            c.shadowColor = "#a8ff63";
+            c.shadowBlur = reduceGraphics ? 2 : 10;
+            c.beginPath(); c.arc(bullet.x,bullet.y,bullet.radius,0,Math.PI*2); c.fill();
+            c.fillStyle = "#ffffff";
+            c.beginPath(); c.arc(bullet.x-1,bullet.y-1,1.7,0,Math.PI*2); c.fill();
+            c.restore();
+            if (Math.hypot(asPlayer.x-bullet.x,asPlayer.y-bullet.y) < bullet.radius + asPlayer.size*.72) {
+                asDamagePlayer(bullet.damage, "ВЫСТРЕЛ МУГАНА", bullet);
+                asMugannBullets.splice(i,1);
+                continue;
+            }
+            if (bullet.life <= 0 || bullet.x < -40 || bullet.x > 440 || bullet.y < -40 || bullet.y > 540) {
+                asMugannBullets.splice(i,1);
+            }
+        }
+
+        // Falling-star-style spin, lifetime, and trail for every geometric fragment.
+        for (let i = asMugannShards.length - 1; i >= 0; i--) {
+            const shard = asMugannShards[i];
+            shard.trail.push({x:shard.x,y:shard.y});
+            if (shard.trail.length > 8) shard.trail.shift();
+            shard.x += shard.vx * asTimeScale;
+            shard.y += shard.vy * asTimeScale;
+            shard.rotation += shard.rotSpeed * asTimeScale;
+            shard.life -= asTimeScale;
+
+            c.save();
+            c.lineCap = "round";
+            for (let t = 1; t < shard.trail.length; t++) {
+                const p0 = shard.trail[t-1], p1 = shard.trail[t], f = t / shard.trail.length;
+                c.globalAlpha = .08 + f * .34;
+                c.strokeStyle = shard.color;
+                c.shadowColor = shard.color;
+                c.shadowBlur = reduceGraphics ? 1 : 7;
+                c.lineWidth = Math.max(1, shard.size * .18 * f);
+                c.beginPath(); c.moveTo(p0.x,p0.y); c.lineTo(p1.x,p1.y); c.stroke();
+            }
+            c.translate(shard.x,shard.y);
+            c.rotate(shard.rotation);
+            c.globalAlpha = Math.max(0, shard.life / shard.maxLife);
+            c.fillStyle = shard.color;
+            c.shadowColor = shard.color;
+            c.shadowBlur = reduceGraphics ? 1 : 8;
+            c.strokeStyle = "#f3ffe9";
+            c.lineWidth = 1;
+            c.beginPath();
+            shard.vertices.forEach(function(point, pointIndex) {
+                if (pointIndex === 0) c.moveTo(point[0],point[1]);
+                else c.lineTo(point[0],point[1]);
+            });
+            c.closePath(); c.fill(); c.stroke();
+            c.globalAlpha *= .8;
+            c.strokeStyle = "#ffffff";
+            c.beginPath(); c.moveTo(-shard.size*.4,0); c.lineTo(shard.size*.42,-shard.size*.18); c.stroke();
+            c.restore();
+
+            if (Math.hypot(asPlayer.x-shard.x,asPlayer.y-shard.y) < shard.size*.72 + asPlayer.size*.6) {
+                asDamagePlayer(shard.damage, "ОСКОЛОК МУГАНА", shard);
+                asMugannShards.splice(i,1);
+                continue;
+            }
+            if (shard.life <= 0 || shard.x < -70 || shard.x > 470 || shard.y < -70 || shard.y > 570) {
+                asMugannShards.splice(i,1);
+            }
+        }
+        c.globalAlpha = 1;
+    }
+
     function asGravityBandForRatio(ratio) {
         if (ratio <= 0.20) return 4;
         if (ratio <= 0.25) return 3;
@@ -790,14 +1030,8 @@
                 });
             }
         } else if (asPattern === 5) {
-            asTriggerArenaWarp(now, "collapse", "ГРАВИТАЦИОННЫЙ КОЛЛАПС");
-            // Сингулярность тянет сердце к центру и затем выбрасывает энергию.
-            const wellX = asPlayer.x < 200 ? bounds.left + 74 : bounds.right - 74;
-            const wellY = Math.max(bounds.top + 92, Math.min(floor - 100, asPlayer.y - 45));
-            asAttacks.push({ kind: "well", x: wellX, y: wellY, warning: 78, warningMax: 78, timer: 112, pullRadius: 320, radius: 100, color: "#bb67ff", damage: damage + 4, life: 0, burst: false, hit: false });
-            if (asPhase >= 3) {
-                asAttacks.push({ kind: "well", x: bounds.left + (bounds.right - bounds.left) * .5, y: wellY - 28, warning: 96, warningMax: 96, timer: 120, pullRadius: 280, radius: 84, color: "#46d7ff", damage: damage + 2, life: 0, burst: false, hit: false });
-            }
+            // Один Муганн остаётся на арене, пока игрок не уничтожит его буром.
+            asSpawnMugann();
         } else if (asPattern === 6) {
             asTriggerArenaWarp(now, "toggle", "СДВИГ ВЕРОЯТНОСТИ");
             // Сдвиг вероятности: будущие позиции помечаются до того, как пространство взорвётся.
@@ -1753,7 +1987,7 @@
         asActive=false; asAimMode=false; asSlowUntilReal=0; asTimeScale=1; asPreviousTimeScale=1; asCloneMode=false;asClones=[];asCloneUntil=0;asCloneNextShuffleAt=0;asClonePhase="idle";asCloneStageUntil=0;asArenaLockUntil=0;asArenaWarpUntil=0; window.antiSpiralBossActive=false;
         if(asAnimFrame) cancelAnimationFrame(asAnimFrame);
         asAnimFrame=null; asUnbind(); stopASMusic();
-        asCharging=false; asChargeFrames=0; asLastDamageAt=0; asNextShotAt=0; asPointerChargeMode=false; asDrillShots=[];
+        asCharging=false; asChargeFrames=0; asLastDamageAt=0; asNextShotAt=0; asPointerChargeMode=false; asDrillShots=[];asMuganns=[];asMugannBullets=[];asMugannShards=[];
         if(asControls && asControls.row && asControls.row.parentNode) asControls.row.parentNode.removeChild(asControls.row);
         asControls=null;
         if(asHintElement){asHintElement.textContent=asOriginalHint;asHintElement=null;asOriginalHint="";}
@@ -1920,6 +2154,27 @@
                     asDrillShots.splice(i, 1);
                     continue;
                 }
+            }
+            let mugannHit = false;
+            for (let mi = asMuganns.length - 1; mi >= 0; mi--) {
+                const mugann = asMuganns[mi];
+                if (!mugann || Math.hypot(shot.x-mugann.x,shot.y-mugann.y) >= 24 + shot.radius) continue;
+                asDrillImpact(shot.x, shot.y, shot.charge, "#baff76");
+                mugann.hp = Math.max(0, mugann.hp - shot.damage);
+                mugann.flash = 7;
+                asShake = Math.max(asShake, 3 + shot.charge * 4);
+                if (mugann.hp <= 0) {
+                    asShatterMugann(mi, shot.x, shot.y);
+                } else {
+                    asText(mugann.x, mugann.y + 34, "ПОПАДАНИЕ · " + Math.ceil(mugann.hp / mugann.maxHp * 100) + "%", "#d7ff9a", 32);
+                    asSound(260, "triangle", .15, .06);
+                }
+                mugannHit = true;
+                break;
+            }
+            if (mugannHit) {
+                asDrillShots.splice(i,1);
+                continue;
             }
             let sealHit = false;
             for (let si = 0; si < asSeals.length; si++) {
@@ -2891,6 +3146,7 @@
             asDrawPlatforms(c,now);
             asDrawSeals(c,now);
             asDrawBoss(c,now);
+            asDrawMuganns(c,now);
             asDrawReassemblyEffect(c,now);
             // The pull is visual as well as physical.
             c.save();c.globalAlpha=.12+.05*Math.sin(now/180);c.strokeStyle="#50cfff";c.lineWidth=1;
@@ -3557,7 +3813,7 @@
                     if(asPatternTimer>duration)asPatternDraining=true;
                 }
                 if(asPatternDraining){
-                    const attacksStillRunning=asAttacks.some(function(a){return !!a;});
+                    const attacksStillRunning=asAttacks.some(function(a){return !!a;}) || asMugannBullets.length > 0 || asMugannShards.length > 0;
                     if(!attacksStillRunning&&asLabyrinthTimer<=0&&!asUltimateActive&&!asCloneMode){
                         asPatternDraining=false;asPatternTimer=0;asPattern=(asPattern+1)%patterns.length;asPatternSpawned=false;asPatternVolleyCount=0;
                         asText(200,100,patterns[asPattern],"#b8a2ff",52);
@@ -3617,7 +3873,7 @@
         asBossHp=asBossMaxHp;asPlayerMaxHp=220;asPlayerHp=asPlayerMaxHp;
         asPlayer={x:200,y:asFloor(),vx:0,vy:0,size:12,invuln:0,grounded:true,platformIndex:-1};
         asBoss={x:285,y:180,size:48,rotation:0,pulse:0,flash:0};
-        asAttacks=[];asParticles=[];asTexts=[];asClones=[];asCloneMode=false;asCloneUntil=0;asCloneNextShuffleAt=0;asClonePhase="idle";asCloneStageUntil=0;asArenaLockUntil=0;asArenaWarpUntil=0;asLastArenaWarpCompact=false;asFrame=0;asPattern=0;asPatternTimer=0;asPatternDraining=false;asPatternVolleyCount=0;
+        asAttacks=[];asParticles=[];asMuganns=[];asMugannBullets=[];asMugannShards=[];asTexts=[];asClones=[];asCloneMode=false;asCloneUntil=0;asCloneNextShuffleAt=0;asClonePhase="idle";asCloneStageUntil=0;asArenaLockUntil=0;asArenaWarpUntil=0;asLastArenaWarpCompact=false;asFrame=0;asPattern=0;asPatternTimer=0;asPatternDraining=false;asPatternVolleyCount=0;
         asArenaWidth=400;asArenaHeight=470;asTargetWidth=400;asTargetHeight=470;asLastArenaShift=asGameClock;asArenaLockUntil=0;asArenaWarpUntil=0;asLastArenaWarpCompact=false;asGravityDirection=0;asGravityNextShiftAt=0;asGravityIntervalBand=-1;
         asShake=0;asFlash=0;asBossDamageFlash=0;asPhase=1;asLastShot=0;asGravityPull=.10;
         asKeys=Object.create(null);asPointer={down:false,x:0,y:0,id:null};
