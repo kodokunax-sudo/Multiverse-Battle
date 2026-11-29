@@ -1018,7 +1018,7 @@
         ls2BossMusicRetryBound = false;
     }
     function ls2RetryBossMusic() {
-        if (!ls2Active || !ls2BossMusic || window.__mbChaseMusicMuted === true) return;
+        if (!ls2Active || !ls2BossMusic) return;
         try {
             var p = ls2BossMusic.play();
             if (p && typeof p.then === "function") {
@@ -1041,8 +1041,17 @@
     }
     function ls2StartBossMusic() {
         ls2StopBossMusic();
-        if (typeof Audio === "undefined" || window.__mbChaseMusicMuted === true) return;
-        if (typeof musicEnabled !== "undefined" && musicEnabled === false) return;
+        // Эксклюзивный OST Прайма: общий плейлист не должен запускаться поверх него.
+        window.__mbExclusiveBossMusicOwner = "living_stone_super";
+        if (typeof stopAllMusic === "function") { try { stopAllMusic(); } catch (e) {} }
+        if (typeof stopQTEMusic === "function") { try { stopQTEMusic(); } catch (e) {} }
+        if (typeof window.MBStopLivingStoneChaseMusic === "function") {
+            try { window.MBStopLivingStoneChaseMusic(); } catch (e) {}
+        }
+        if (typeof window.MBStopWaystarCompanion === "function") {
+            try { window.MBStopWaystarCompanion(); } catch (e) {}
+        }
+        if (typeof Audio === "undefined") return;
         try {
             var trackPath = "СУПЕР-ЖИВОЙ-КАМЕНЬ-OST.mp4";
             var loadedTrack = typeof window.getLoadedMusic === "function"
@@ -2633,6 +2642,9 @@
         window.__mbLS2RunnerActive = false;
         ls2StopChaseMusic();
         ls2StopBossMusic();
+        if (window.__mbExclusiveBossMusicOwner === "living_stone_super") {
+            window.__mbExclusiveBossMusicOwner = null;
+        }
         if (typeof window.MBStopLivingStoneChaseMusic === "function") {
             try { window.MBStopLivingStoneChaseMusic(); } catch(e) {}
         }
@@ -2686,6 +2698,9 @@
             try { window.MBEndBossGraphicsModeForFight(); } catch(e) {}
         }
         ls2Canvas=null; ls2Ctx=null; ls2Bullets=[]; ls2Sparks=[];
+        if (restoreMainScreen && typeof startBattleMusic === "function") {
+            try { startBattleMusic(); } catch (e) {}
+        }
         if (restoreMainScreen && Number(typeof wave!=="undefined"?wave:0)===2000 &&
             typeof currentEnemy!=="undefined" && currentEnemy && currentEnemy.hp>0 &&
             typeof generateEnemy==="function") generateEnemy();
@@ -2758,7 +2773,6 @@
         if (typeof fireInterval !== "undefined" && fireInterval) {
             clearInterval(fireInterval); fireInterval = null;
         }
-        if (typeof stopAllMusic==="function") { try { stopAllMusic(); } catch(e) {} }
         if (typeof initArena==="function") { try { initArena(); } catch(e) {} }
         if (typeof canvas==="undefined" || !canvas) {
             ls2Active=false; window.livingStoneSuperActive=false;
