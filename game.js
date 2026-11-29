@@ -2343,7 +2343,8 @@ function _unlockGameAudio() {
     window.__mbUserHasInteracted = true;
     _initUIAudio();
     try {
-        if (typeof currentMusic !== 'undefined' && currentMusic &&
+        if (!window.__mbExclusiveBossMusicOwner &&
+            typeof currentMusic !== 'undefined' && currentMusic &&
             (typeof musicEnabled === 'undefined' || musicEnabled)) {
             var p = currentMusic.play();
             if (p && p.catch) p.catch(function () {});
@@ -2508,6 +2509,8 @@ function stopAllMusic() {
 }
 
 function startMainMusic() {
+    // Не возобновляем общий плейлист, пока уникальный босс владеет музыкальным каналом.
+    if (window.__mbExclusiveBossMusicOwner) return;
     musicEnabled = true;
     window.__mbChaseMusicMuted = false;
     initMusic();
