@@ -14,6 +14,7 @@ let livingStoneBossHp = 0;
 let livingStoneBossMaxHp = 0;
 let livingStonePlayerHp = 150;
 let livingStonePlayerMaxHp = 150;
+let livingStonePlayerBaseMaxHp = 150;
 let livingStoneAttacks = [];
 let livingStoneEncounterGeneration = 0;
 let livingStoneAttackSequence = 0;
@@ -314,6 +315,7 @@ function _startLivingStoneFightInternal() {
     livingStonePlayer = { x: 200, y: 535 };
     livingStonePlayerHp = 150;
     livingStonePlayerMaxHp = 150;
+    livingStonePlayerBaseMaxHp = 150;
     livingStoneInvulnTimer = 0;
     livingStoneAttacks = []; livingStoneBullets = []; livingStoneParticles = []; livingStoneTexts = [];
     livingStoneAttackTimer = 0; livingStoneAttackType = 0; livingStoneTypeTimer = 400;
@@ -1950,7 +1952,13 @@ function triggerQTEFinish() {
             })(i);
         }
         livingStoneShake = 40; livingStoneScreenFlash = 30; livingStoneScreenFlashColor = "#ff0000";
-        livingStonePlayerHp -= 15;
+        applyLivingStonePlayerDamage(15);
+        var scriptedHitHpEl = document.getElementById("arenaHP");
+        if (scriptedHitHpEl) scriptedHitHpEl.innerText = Math.ceil(livingStonePlayerHp);
+        if (livingStonePlayerHp <= 0) {
+            livingStoneDefeat();
+            return;
+        }
         if (typeof playArenaSound === 'function') playArenaSound(40, 'sawtooth', 1.5, 0.4);
         spawnLivingStoneText(200, 250, "БЕСПОЛЕЗНО!", "#888888", 120);
         spawnLivingStoneText(200, 290, "ТЫ НИЧЕГО МНЕ НЕ СДЕЛАЕШЬ!", "#666666", 120);
@@ -2435,6 +2443,26 @@ function triggerChainExplosion(x, y, damage) {
     chainExplosionsQueue.push({ x: x, y: y, delay: 0, damage: damage });
 }
 
+function applyLivingStonePlayerDamage(dmg) {
+    var amount = Math.max(0, Number(dmg) || 0);
+    if (amount <= 0) return 0;
+
+    var previousMax = Math.max(0, Number(livingStonePlayerMaxHp) || 0);
+    var previousHp = Math.max(0, Number(livingStonePlayerHp) || 0);
+    livingStonePlayerMaxHp = Math.max(0, previousMax - amount);
+    livingStonePlayerHp = Math.max(0, previousHp - amount);
+    livingStonePlayerHp = Math.min(livingStonePlayerHp, livingStonePlayerMaxHp);
+
+    if (typeof window.MBLivingStoneSuperSyncPlayerVitals === "function") {
+        try {
+            window.MBLivingStoneSuperSyncPlayerVitals(
+                livingStonePlayerHp, livingStonePlayerMaxHp, livingStonePlayerBaseMaxHp
+            );
+        } catch (e) {}
+    }
+    return amount;
+}
+
 function damageLivingStonePlayer(dmg, sourceAction, damageCategory) {
     if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyIncomingDamage==="function") {
         dmg=window.MBBossTestModifyIncomingDamage(dmg, window.livingStoneSuperActive ? "stoneSuper" : "stone");
@@ -2477,7 +2505,9 @@ function damageLivingStonePlayer(dmg, sourceAction, damageCategory) {
         livingStoneInvulnTimer = 50;
         return;
     }
-    livingStonePlayerHp -= dmg;
+    dmg = Math.max(0, Number(dmg) || 0);
+    if (dmg <= 0) return;
+    applyLivingStonePlayerDamage(dmg);
     livingStoneInvulnTimer = 50;
     livingStoneShake = 12; livingStoneScreenFlash = 8; livingStoneScreenFlashColor = "#ff0000";
     var hpEl = document.getElementById("arenaHP");
@@ -3912,20 +3942,53 @@ function drawLivingStoneHpBars() {
     ctx.fillRect(x - 4, y2 - 4, barW + 8, 20);
     ctx.fillStyle = "#2a0000";
     ctx.fillRect(x, y2, barW, 12);
-    var r2 = Math.max(0, livingStonePlayerHp / livingStonePlayerMaxHp);
-    ctx.fillStyle = r2 > 0.3 ? "#00ff66" : "#ff3333";
-    ctx.shadowColor = r2 > 0.3 ? "#00ff66" : "#ff3333";
-    ctx.shadowBlur = 8;
-    ctx.fillRect(x, y2, barW * r2, 12);
+    var baseMax = Math.max(1, Number(livingStonePlayerBaseMaxHp) || Number(livingStonePlayerMaxHp) || 1);
+    var currentMax = Math.max(0, Math.min(baseMax, Number(livingStonePlayerMaxHp) || 0));
+    var currentHp = Math.max(0, Math.min(currentMax, Number(livingStonePlayerHp) || 0));
+    var greenW = barW * (currentHp / baseMax);
+    var scarW = barW * ((baseMax - currentMax) / baseMax);
+    var missingW = barW * ((currentMax - currentHp) / baseMax);
+
+    // Green = current HP, hatched gray = lost max HP, red = missing HP in the remaining cap.
+    ctx.fillStyle = "#a9e51b";
+    ctx.shadowColor = "#a9e51b";
+    ctx.shadowBlur = 5;
+    ctx.fillRect(x, y2, greenW, 12);
     ctx.shadowBlur = 0;
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 1.5;
+
+    var scarX = x + greenW;
+    if (scarW > 0.1) {
+        ctx.fillStyle = "#c8c8c8";
+        ctx.fillRect(scarX, y2, scarW, 12);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(scarX, y2, scarW, 12);
+        ctx.clip();
+        ctx.strokeStyle = "#858585";
+        ctx.lineWidth = 3;
+        for (var hatchX = scarX - 14; hatchX < scarX + scarW + 14; hatchX += 15) {
+            ctx.beginPath();
+            ctx.moveTo(hatchX, y2 + 14);
+            ctx.lineTo(hatchX + 18, y2 - 2);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    var redX = scarX + scarW;
+    if (missingW > 0.1) {
+        ctx.fillStyle = "#8b0017";
+        ctx.fillRect(redX, y2, missingW, 12);
+    }
+    ctx.strokeStyle = "#000000";
+    ctx.lineWidth = 2;
     ctx.strokeRect(x, y2, barW, 12);
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 10px monospace";
+    ctx.textAlign = "center";
     ctx.shadowColor = "#000";
     ctx.shadowBlur = 3;
-    ctx.fillText(livingStonePlayerHp + " / " + livingStonePlayerMaxHp, x + barW / 2, y2 + 10);
+    ctx.fillText(Math.ceil(currentHp) + " / " + Math.ceil(currentMax), x + barW / 2, y2 + 10);
     ctx.restore();
 }
 
