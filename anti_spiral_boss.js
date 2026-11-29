@@ -114,6 +114,9 @@
     let asDefeatPending = false;
     let asBossDamageFlash = 0;
     let asPhase = 1;
+    let asPocketDimensionClears = 0;
+    let asPocketGateBlocked = false;
+    let asPocketGateBlockedPhase = 0;
     let asCinematicStart = 0;
     let asCinematicRedHeart = { x: -25, y: 410 };
     let asCinematicArenaProgress = 0;
@@ -582,6 +585,95 @@
     function stopASMusic() {
         try { if (asMusic) { asMusic.pause(); asMusic.currentTime = 0; } } catch(e) {}
     }
+    function asPocketPhaseThreshold(phase) {
+        if (phase === 1) return .75;
+        if (phase === 2) return .50;
+        if (phase === 3) return .25;
+        return 0;
+    }
+    function asUpdatePhaseProgress(now) {
+        if (!asActive || asBossMaxHp <= 0 || asPhase >= 4) {
+            asPocketGateBlocked = false;
+            asPocketGateBlockedPhase = 0;
+            return false;
+        }
+        let changed = false;
+        for (let guard = 0; guard < 3 && asPhase < 4; guard++) {
+            const thresholdHp = asBossMaxHp * asPocketPhaseThreshold(asPhase);
+            if (asBossHp > thresholdHp + .0001) {
+                if (asPocketGateBlockedPhase === asPhase) {
+                    asPocketGateBlocked = false;
+                    asPocketGateBlockedPhase = 0;
+                }
+                break;
+            }
+            if (asPocketDimensionClears < asPhase) {
+                // Hold HP at the phase boundary until this phase's pocket seal is broken.
+                asBossHp = Math.max(asBossHp, thresholdHp);
+                if (!asPocketGateBlocked || asPocketGateBlockedPhase !== asPhase) {
+                    asPocketGateBlocked = true;
+                    asPocketGateBlockedPhase = asPhase;
+                    asText(200, 126, "ПЕРЕХОД ЗАБЛОКИРОВАН!", "#ff668f", 150);
+                    asText(200, 151, "НУЖНО ПОПАСТЬ В КАРМАННОЕ ИЗМЕРЕНИЕ", "#ffd4e4", 150);
+                    asText(200, 174, "И РАЗРУШИТЬ ПЕЧАТЬ " + (asPhase) + "/3", "#d9c0ff", 150);
+                    asShake = Math.max(asShake, 8);
+                    asFlash = Math.max(asFlash, 5);
+                    asFlashColor = "#b74bff";
+                    asSound(92, "sawtooth", .36, .12);
+                }
+                break;
+            }
+
+            asPhase++;
+            changed = true;
+            asPocketGateBlocked = false;
+            asPocketGateBlockedPhase = 0;
+            const phaseColor = asPhase >= 4 ? "#ff386f" : (asPhase >= 3 ? "#d56bff" : "#55eaff");
+            asShake = Math.max(asShake, 16 + asPhase * 2);
+            asFlash = Math.max(asFlash, 12);
+            asFlashColor = phaseColor;
+            asText(200, 116, "АНТИ-СПИРАЛЬ — ФАЗА " + asPhase + "!", phaseColor, 100);
+            asSound(asPhase >= 4 ? 58 : (asPhase >= 3 ? 78 : 105), "sawtooth", .72, .18);
+            for (let burst = 0; burst < 42; burst++) {
+                const angle = Math.PI * 2 * burst / 42;
+                const speed = 2 + Math.random() * 5;
+                asParticles.push({
+                    x:asBoss.x, y:asBoss.y + 25,
+                    vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed,
+                    life:24+Math.floor(Math.random()*12), maxLife:36,
+                    color:phaseColor, size:2+Math.random()*4
+                });
+            }
+        }
+        return changed;
+    }
+    function asDrawPocketGateWarning(c, now) {
+        if (!asPocketGateBlocked || asState !== "fight") return;
+        const pulse = .9 + Math.sin((Number(now)||0)*.012)*.1;
+        c.save();
+        c.globalAlpha = pulse;
+        c.fillStyle = "rgba(12,2,20,.94)";
+        c.fillRect(22, 185, 356, 92);
+        c.strokeStyle = "#ff5f93";
+        c.lineWidth = 2.4;
+        c.shadowColor = "#e53c9c";
+        c.shadowBlur = asFrameReduceGraphics ? 3 : 18;
+        c.strokeRect(22, 185, 356, 92);
+        c.shadowBlur = 0;
+        c.textAlign = "center";
+        c.fillStyle = "#ff8fb2";
+        c.font = "bold 15px monospace";
+        c.fillText("ПЕРЕХОД НА ФАЗУ " + Math.min(4, asPhase + 1) + " ЗАБЛОКИРОВАН", 200, 207);
+        c.fillStyle = "#fff1f6";
+        c.font = "bold 11px monospace";
+        c.fillText("ПОПАДИ В КАРМАННОЕ ИЗМЕРЕНИЕ", 200, 231);
+        c.fillText("И РАЗРУШЬ ПЕЧАТЬ ПЕРЕХОДА", 200, 247);
+        c.fillStyle = "#d6aaff";
+        c.font = "bold 10px monospace";
+        c.fillText("ПЕЧАТЕЙ РАЗРУШЕНО: " + asPocketDimensionClears + "/3", 200, 265);
+        c.restore();
+    }
+
     function asBossHit(damage, message, ignoreSealShield) {
         if(typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") damage=window.MBBossTestModifyOutgoingDamage(damage,1);
         if (!asActive || asWinPending || asDefeatPending ||
@@ -605,6 +697,7 @@
             });
         }
         asBossHp = Math.max(0, asBossHp - amount);
+        asUpdatePhaseProgress(asClockNow());
         asBossDamageFlash = 12;
         asShake = Math.max(asShake, 5);
         asFlash = Math.max(asFlash, 3);
@@ -617,7 +710,7 @@
             asParticles.push({x:asBoss.x,y:asBoss.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:22,maxLife:22,color:"#50d6ff",size:2+Math.random()*3});
         }
         asSound(440 + Math.random()*180, "triangle", 0.08, 0.035);
-        if (asBossHp <= 0) asWin();
+        if (asBossHp <= 0 && asPhase >= 4 && asPocketDimensionClears >= 3) asWin();
     }
     function asDamagePlayer(damage, label, sourceAction, damageCategory, standIntercepted) {
         if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyIncomingDamage==="function") {
@@ -2917,8 +3010,12 @@
     }
     function asStartBrokenReality(now) {
         if (asState !== "fight" || now < asMiniCooldownUntil ||
+            asPocketDimensionClears >= asPhase ||
             (typeof window.MBIsZenoEraseActive === "function" &&
-                window.MBIsZenoEraseActive("antispiral"))) return;
+                window.MBIsZenoEraseActive("antispiral"))) {
+            asBossApproachFrames = 0;
+            return;
+        }
         asMiniReturnPlayer = {
             x: asPlayer.x, y: asPlayer.y, vx: asPlayer.vx, vy: asPlayer.vy,
             grounded: asPlayer.grounded, platformIndex: asPlayer.platformIndex,
@@ -2990,6 +3087,14 @@
         asLastArenaShift = now;
         asLastDamageAt = asClockNow();
         if (success) {
+            if (asPocketDimensionClears < Math.min(3, asPhase)) {
+                asPocketDimensionClears++;
+                asPocketGateBlocked = false;
+                asPocketGateBlockedPhase = 0;
+                asText(200, 132, "ПЕЧАТЬ РАЗРУШЕНА · " + asPocketDimensionClears + "/3", "#a9f7ff", 110);
+            } else {
+                asText(200, 132, "ПЕЧАТЬ ЭТОЙ ФАЗЫ УЖЕ РАЗРУШЕНА", "#cba9ff", 70);
+            }
             const bonusDamage = Math.max(1, Math.floor(asBossDamageScaleHp * 0.10));
             if (asUnbrokenSealIndex() < 0) {
                 asBossHp = Math.max(0, asBossHp - bonusDamage);
@@ -2997,6 +3102,7 @@
             } else {
                 asText(200, 110, "ЩИТ ПЕЧАТЕЙ ОТБИЛ КОНТРУДАР!", "#cba9ff", 100);
             }
+            asUpdatePhaseProgress(now);
             asBossDamageFlash = 28;
             asReassemblyEffectUntil = now + 1200;
             asFlash = 22;
@@ -3015,7 +3121,7 @@
                     size: 2 + Math.random() * 4
                 });
             }
-            if (asBossHp <= 0) asWin();
+            if (asBossHp <= 0 && asPhase >= 4 && asPocketDimensionClears >= 3) asWin();
         } else {
             asFlash = 12;
             asFlashColor = "#4d76ff";
@@ -3296,12 +3402,14 @@
             const gravityLabels = ["ВНИЗ", "ВВЕРХ", "ВЛЕВО", "ВПРАВО", "К ЦЕНТРУ"];
             c.fillStyle = "#d8c4ff";
             c.fillText("ГРАВИТАЦИЯ: " + gravityLabels[asMiniGravityIndex], 200, 64);
+            c.fillStyle = "#d8b8ff";
+            c.fillText("ПЕЧАТИ ПЕРЕХОДА: " + asPocketDimensionClears + "/3", 200, 81);
             c.fillStyle = "#8df5ff";
-            c.fillText("СОБРАНО: " + asMiniCollected + "/15", 200, 82);
+            c.fillText("СОБРАНО: " + asMiniCollected + "/15", 200, 98);
             if(asMiniLasersEnabled){c.fillStyle=asMiniLaserHits>=2?"#ff477f":"#ffb1ea";c.textAlign="right";c.font="bold 10px monospace";c.fillText("ЛАЗЕРЫ "+asMiniLaserHits+"/3",right-8,top-15);}
             c.fillStyle = "#ffffff";
             c.font = "bold 11px monospace";
-            c.fillText("ОСТАЛОСЬ: " + Math.max(0, (15 - elapsed / 1000)).toFixed(1) + "с", 200, 98);
+            c.fillText("РАЗРУШЬ ПЕЧАТЬ: " + Math.max(0, (15 - elapsed / 1000)).toFixed(1) + "с", 200, 115);
         }
         c.fillStyle = "rgba(0,0,0,.72)";
         c.fillRect(42, 473, 316, 18);
@@ -4000,6 +4108,7 @@
         // Floating text, effects, and existing character super visuals.
         for(let i=asTexts.length-1;i>=0;i--){const t=asTexts[i];t.y+=t.vy*asTimeScale;t.life-=asTimeScale;c.globalAlpha=Math.max(0,t.life/t.maxLife);c.fillStyle=t.color;c.shadowColor=t.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(8))):(8);c.textAlign="center";c.font="bold 12px monospace";c.fillText(t.text,t.x,t.y);if(t.life<=0)asTexts.splice(i,1);}
         c.globalAlpha=1;c.restore();
+        asDrawPocketGateWarning(c, now);
         if(!reduceBossEffects && asFlash>0){c.save();c.globalAlpha=asFlash/35;c.fillStyle=asFlashColor;c.fillRect(0,0,400,500);c.restore();}
         if(asState==="fight"){
             if(typeof tickSupers==="function") {try{tickSupers();}catch(e){}}
@@ -4078,18 +4187,9 @@
                 if(hit){asPlayer.grounded=true;asPlayer.platformIndex=i;landed=true;break;}
             }
             if(!landed){asPlayer.grounded=boundaryGrounded;asPlayer.platformIndex=boundaryGrounded?-1:null;}
-            const ratio=asBossHp/asBossMaxHp,previousPhase=asPhase;asPhase=ratio<=.25?4:ratio<=.5?3:ratio<=.75?2:1;
+            asUpdatePhaseProgress(now);
+            const ratio=asBossHp/asBossMaxHp;
             asUpdateGravityCadence(now, ratio);
-            if(asPhase>previousPhase){
-                const phaseColor=asPhase>=4?"#ff386f":(asPhase>=3?"#d56bff":"#55eaff");
-                asShake=Math.max(asShake,16+asPhase*2);asFlash=Math.max(asFlash,12);asFlashColor=phaseColor;
-                asText(200,116,"АНТИ-СПИРАЛЬ — ФАЗА "+asPhase+"!",phaseColor,100);
-                asSound(asPhase>=4?58:(asPhase>=3?78:105),"sawtooth",.72,.18);
-                for(let burst=0;burst<42;burst++){
-                    const angle=Math.PI*2*burst/42,speed=2+Math.random()*5;
-                    asParticles.push({x:asBoss.x,y:asBoss.y+25,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:24+Math.floor(Math.random()*12),maxLife:36,color:phaseColor,size:2+Math.random()*4});
-                }
-            }
             const chargeNow=asClockNow(),canCharge=chargeNow>=asNextShotAt&&chargeNow-asLastDamageAt>=3000;
             if(canCharge&&asChargeFrames<150)asChargeFrames=Math.min(150,asChargeFrames+asTimeScale);
             asCharging=canCharge&&asChargeFrames<150;asUpdateControls();
@@ -4167,7 +4267,7 @@
         asBoss={x:285,y:180,size:48,rotation:0,pulse:0,flash:0};
         asAttacks=[];asParticles=[];asMuganns=[];asMugannBullets=[];asMugannShards=[];asMugannExplosions=[];asTexts=[];asClones=[];asCloneMode=false;asCloneUntil=0;asCloneNextShuffleAt=0;asClonePhase="idle";asCloneStageUntil=0;asArenaLockUntil=0;asArenaWarpUntil=0;asLastArenaWarpCompact=false;asFrame=0;asPattern=0;asPatternTimer=0;asPatternDraining=false;asPatternVolleyCount=0;
         asArenaWidth=400;asArenaHeight=470;asTargetWidth=400;asTargetHeight=470;asLastArenaShift=asGameClock;asArenaLockUntil=0;asArenaWarpUntil=0;asLastArenaWarpCompact=false;asGravityDirection=0;asGravityNextShiftAt=0;asGravityIntervalBand=-1;
-        asShake=0;asFlash=0;asBossDamageFlash=0;asPhase=1;asLastShot=0;asGravityPull=.10;
+        asShake=0;asFlash=0;asBossDamageFlash=0;asPhase=1;asPocketDimensionClears=0;asPocketGateBlocked=false;asPocketGateBlockedPhase=0;asLastShot=0;asGravityPull=.10;
         asKeys=Object.create(null);asPointer={down:false,x:0,y:0,id:null};
         if(typeof arenaActive!=="undefined")arenaActive=false;
         if(typeof livingStoneActive!=="undefined")livingStoneActive=false;
@@ -4305,7 +4405,9 @@
             asText(200,120,"ЩИТ ПЕЧАТЕЙ БЛОКИРУЕТ УРОН!","#cba9ff",40);
             return;
         }
-        asBossHp=Math.max(0,Math.min(asBossHp,Number(v)||0));if(asBossHp<=0)asWin();
+        asBossHp=Math.max(0,Math.min(asBossHp,Number(v)||0));
+        asUpdatePhaseProgress(asClockNow());
+        if(asBossHp<=0 && asPhase>=4 && asPocketDimensionClears>=3)asWin();
     };
     window.healAntiSpiralBoss = function(amount){
         if(!asActive || asState!=="fight") return 0;
