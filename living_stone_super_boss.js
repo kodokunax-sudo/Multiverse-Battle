@@ -785,6 +785,10 @@
         if (ls2KeyUpHandler) window.removeEventListener("keyup",ls2KeyUpHandler,true);
         ls2KeyHandler = null; ls2KeyUpHandler = null; ls2HeldKeys = {};
         ls2NativeMode = true;
+        if (typeof lsHealDrops !== "undefined") lsHealDrops = [];
+        if (typeof lsHealNextSpawnAt !== "undefined") {
+            lsHealNextSpawnAt = (typeof performance !== "undefined" ? performance.now() : Date.now()) + 10000;
+        }
         if (typeof window.MBUniqueBossFightStart === "function") window.MBUniqueBossFightStart("living_stone_super");
         ls2KeyHandler = ls2OnNativeKeyDown;
         window.addEventListener("keydown", ls2KeyHandler, true);
