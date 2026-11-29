@@ -15,7 +15,6 @@ let livingStoneBossMaxHp = 0;
 let livingStonePlayerHp = 150;
 let livingStonePlayerMaxHp = 150;
 let livingStonePlayerBaseMaxHp = 150;
-let livingStonePlayerMaxHpHitCount = 0;
 let livingStoneAttacks = [];
 let livingStoneEncounterGeneration = 0;
 let livingStoneAttackSequence = 0;
@@ -317,7 +316,6 @@ function _startLivingStoneFightInternal() {
     livingStonePlayerHp = 150;
     livingStonePlayerMaxHp = 150;
     livingStonePlayerBaseMaxHp = 150;
-    livingStonePlayerMaxHpHitCount = 0;
     livingStoneInvulnTimer = 0;
     livingStoneAttacks = []; livingStoneBullets = []; livingStoneParticles = []; livingStoneTexts = [];
     livingStoneAttackTimer = 0; livingStoneAttackType = 0; livingStoneTypeTimer = 400;
@@ -1413,14 +1411,15 @@ function updateLSHealDrops() {
         var dx = drop.x - livingStonePlayer.x;
         var dy = drop.y - livingStonePlayer.y;
         if (dx * dx + dy * dy < Math.pow(drop.size + 13, 2)) {
-            var healAmount = Math.max(1, Math.ceil(livingStonePlayerHp * 0.10));
+            var healBase = Math.max(1, Number(livingStonePlayerBaseMaxHp) || 180);
+            var healAmount = Math.max(1, Math.ceil(healBase * 0.10));
             var healed = null;
             if (typeof window.MBLivingStoneSuperHealPlayer === "function") {
                 healed = window.MBLivingStoneSuperHealPlayer(healAmount);
             }
             if (healed === null || typeof healed === "undefined") {
                 var oldHp = livingStonePlayerHp;
-                // Restore 10% of current HP only; reduced max HP is just the upper healing limit.
+                // Healing changes current HP only; reduced max HP merely caps the final value.
                 livingStonePlayerHp = Math.min(livingStonePlayerMaxHp, livingStonePlayerHp + healAmount);
                 healed = Math.max(0, livingStonePlayerHp - oldHp);
                 var hpEl = document.getElementById("arenaHP");
@@ -2446,24 +2445,16 @@ function triggerChainExplosion(x, y, damage) {
     chainExplosionsQueue.push({ x: x, y: y, delay: 0, damage: damage });
 }
 
-window.MBResetLivingStonePlayerMaxHpCut = function() {
-    livingStonePlayerMaxHpHitCount = 0;
-};
-
 function applyLivingStonePlayerDamage(dmg) {
     var amount = Math.max(0, Number(dmg) || 0);
     if (amount <= 0) return 0;
 
     var previousMax = Math.max(0, Number(livingStonePlayerMaxHp) || 0);
     var previousHp = Math.max(0, Number(livingStonePlayerHp) || 0);
-    // Каждый успешный удар снимает 1% от неизменной базы боя, а не от текущего максимума.
-    // Для Прайма это всегда 1,8 HP: 180 -> 178,2 -> 176,4.
-    var originalMax = Math.max(0, Number(livingStonePlayerBaseMaxHp) || previousMax);
-    livingStonePlayerMaxHpHitCount = Math.max(0, Math.floor(Number(livingStonePlayerMaxHpHitCount) || 0)) + 1;
-    var maxAfterHits = Math.max(0, Math.round((originalMax - originalMax * 0.01 * livingStonePlayerMaxHpHitCount) * 100) / 100);
-    // Потолок лечения может только снижаться и не восстанавливается лечением/синхронизацией.
-    livingStonePlayerMaxHp = Math.max(0, Math.min(previousMax, maxAfterHits));
-    // Срез максимума отдельный. Текущий HP теряет только обычный рассчитанный урон.
+    // Каждое попадание срезает 1% от текущего максимума: 180 -> 178,2 -> 176,418.
+    // Это только потолок лечения, сам урон остаётся отдельной величиной.
+    livingStonePlayerMaxHp = Math.max(0, previousMax * 0.99);
+    // Текущее HP теряет только рассчитанный входящий урон, затем ограничивается новым максимумом.
     livingStonePlayerHp = Math.max(0, previousHp - amount);
     livingStonePlayerHp = Math.min(livingStonePlayerHp, livingStonePlayerMaxHp);
 
