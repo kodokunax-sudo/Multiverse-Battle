@@ -9,7 +9,6 @@
     var ls2Canvas = null, ls2Ctx = null, ls2Frame = 0, ls2LastTime = 0;
     var ls2Elapsed = 0, ls2BossHp = 0, ls2BossMaxHp = 0, ls2Phase2MaxHp = 0;
     var ls2PlayerHp = 180, ls2PlayerMaxHp = 180, ls2PlayerBaseMaxHp = 180;
-    var ls2PlayerMaxHpLossCount = 0;
     var ls2Invulnerable = 0, ls2HitFlash = 0, ls2ShieldFlash = 0;
     var ls2ShieldDir = 0; // 0 вверх, 1 вправо, 2 вниз, 3 влево
     var ls2Bullets = [], ls2Sparks = [];
@@ -303,12 +302,9 @@
             ls2SpawnSparks(LS2_HEART_X, LS2_HEART_Y, "#ffe27a", 14);
             return;
         }
-        // Срез считается от зафиксированной базы боя, а не от уменьшающегося максимума.
-        // Каждое попадание: 180 -> 178,2 -> 176,4. Лечение не сбрасывает число попаданий.
-        var fixedBaseMaxHp = Math.max(0, Number(ls2PlayerBaseMaxHp) || 180);
-        ls2PlayerMaxHpLossCount = Math.max(0, Math.floor(Number(ls2PlayerMaxHpLossCount) || 0)) + 1;
-        var maxAfterHits = Math.max(0, Math.round((fixedBaseMaxHp - fixedBaseMaxHp * 0.01 * ls2PlayerMaxHpLossCount) * 100) / 100);
-        ls2PlayerMaxHp = Math.max(0, Math.min(ls2PlayerMaxHp, maxAfterHits));
+        // Каждое попадание срезает 1% от текущего максимума, а не фиксированные 1,8 HP.
+        // Например: 180 -> 178,2 -> 176,418. Лечение не возвращает срезанный максимум.
+        ls2PlayerMaxHp = Math.max(0, ls2PlayerMaxHp * 0.99);
         ls2PlayerHp = Math.max(0, ls2PlayerHp - incoming);
         ls2PlayerHp = Math.min(ls2PlayerHp, ls2PlayerMaxHp);
         if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = ls2PlayerMaxHp;
@@ -888,7 +884,7 @@
     var ls2BossDash = null, ls2BossStun = 0, ls2DodgeCooldown = 0;
     var ls2DodgeStamina = 100, ls2DodgeStaminaMax = 100, ls2DodgeStaminaRegenDelay = 0;
     var ls2StaminaEmptyWarnCooldown = 0;
-    var LS2_DODGE_STAMINA_COST = 45;
+    var LS2_DODGE_STAMINA_COST = 35;
     var ls2DodgeStreak = 0, ls2BossHitCount = 0, ls2ShellBreak = null;
     var ls2GreenStrikeTimer = 25, ls2GreenStrikeIndex = 0, ls2GreenBlockStreak = 0;
     var ls2GreenWaveIndex = 0, ls2GreenCurrentPattern = 0, ls2GreenBurstCount = 0, ls2GreenBurstTimer = 0;
@@ -917,8 +913,8 @@
             return;
         }
         if (ls2BossDash && ls2BossDash.type === "evasive") return;
-        // 0.25 за кадр: после задержки стамина восстанавливается быстрее, но не мгновенно.
-        ls2DodgeStamina = Math.min(ls2DodgeStaminaMax, ls2DodgeStamina + 0.25);
+        // 0.30 за кадр: стамина восстанавливается быстрее, но требует паузы между уклонениями.
+        ls2DodgeStamina = Math.min(ls2DodgeStaminaMax, ls2DodgeStamina + 0.30);
     }
     function ls2UpdateStoneShield() {
         if (!ls2Live() || (window.__mbLS2GreenPhase || "normal") !== "normal") {
@@ -1632,8 +1628,8 @@
         ls2BossDash={type:"evasive",step:0,timer:0,fromX:fromX,fromY:fromY,duration:42,
             targets:[{x:target.x,y:target.y}]};
         ls2DodgeStamina=Math.max(0,ls2DodgeStamina-LS2_DODGE_STAMINA_COST);
-        ls2DodgeStaminaRegenDelay=105;
-        ls2DodgeCooldown=80;
+        ls2DodgeStaminaRegenDelay=75;
+        ls2DodgeCooldown=55;
         ls2DodgeStreak=Math.min(12,ls2DodgeStreak+1);
         if(!forced)ls2CombatText("УКЛОНЕНИЕ: РАСЧЁТ ТРАЕКТОРИЙ","#c4ad8e",30);
         return true;
@@ -2256,7 +2252,6 @@
         var safeMax = Math.max(0, Number(maxHp) || 0);
         var safeHp = Math.max(0, Number(hp) || 0);
         ls2PlayerMaxHp = safeMax;
-        if (Number(baseMaxHp) > 0) ls2PlayerBaseMaxHp = Number(baseMaxHp);
         ls2PlayerHp = Math.min(safeHp, safeMax);
         if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = safeMax;
         if (typeof livingStonePlayerHp !== "undefined") livingStonePlayerHp = ls2PlayerHp;
@@ -2283,7 +2278,7 @@
             ls2PlayerHp = ls2Clamp(Number(ls2PlayerHp) || 0, 0, ls2PlayerMaxHp);
         }
 
-        // The heal amount is based on current HP at the drop; reduced max HP is only the upper limit.
+        // The requested heal only adds to current HP; reduced max HP is only the upper limit.
         var requested = Math.max(0, Math.ceil(Number(amount) || 0));
         if (!requested || ls2PlayerHp >= ls2PlayerMaxHp) return 0;
         var before = ls2PlayerHp;
@@ -2738,8 +2733,7 @@
         // Первая фаза получает ровно в 1.5 раза меньше HP; резерв второй фазы не меняется.
         ls2BossMaxHp = Math.max(1, Math.floor(originalPrimePhaseOneHp / 1.5));
         ls2BossHp=ls2BossMaxHp; ls2PlayerMaxHp=180; ls2PlayerHp=ls2PlayerMaxHp;
-        ls2PlayerBaseMaxHp = ls2PlayerMaxHp; ls2PlayerMaxHpLossCount = 0;
-        if (typeof window.MBResetLivingStonePlayerMaxHpCut === "function") window.MBResetLivingStonePlayerMaxHpCut();
+        ls2PlayerBaseMaxHp = ls2PlayerMaxHp;
         if (typeof livingStonePlayerHp !== "undefined") livingStonePlayerHp = ls2PlayerHp;
         if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = ls2PlayerMaxHp;
         if (typeof livingStonePlayerBaseMaxHp !== "undefined") livingStonePlayerBaseMaxHp = ls2PlayerMaxHp;
