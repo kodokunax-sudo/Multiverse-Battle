@@ -31,6 +31,7 @@ let livingStoneScreenFlashColor = "#ffffff";
 let livingStoneBossFlash = 0;
 let livingStoneAnimFrame = null;
 let livingStoneBgParticles = [];
+let livingStoneSpaceStars = [];
 let livingStoneRestoreCount = 0;
 let livingStoneRestoring = false;
 
@@ -71,6 +72,9 @@ let finalTextTimer = 0;
 let finalSceneEndTimer = 0;
 
 let lsModCapsules = [];
+let lsHealDrops = [];
+let lsHealNextSpawnAt = 0;
+const LS_HEAL_SPAWN_INTERVAL_MS = 10000;
 let lsModSpawnTimer = 0;
 let lsModSpawnInterval = 25 * 60;
 let lsActiveMod = null;
@@ -327,6 +331,8 @@ function _startLivingStoneFightInternal() {
     finalDialogIndex = 0; finalTexts = []; finalTextTimer = 0; finalSceneEndTimer = 0;
     lsTouchActive = false; lsTouchId = null;
     lsModCapsules = [];
+    lsHealDrops = [];
+    lsHealNextSpawnAt = 0;
     lsModSpawnTimer = 0;
     lsActiveMod = null;
     lsPlayerVelocity = { x: 0, y: 0 };
@@ -335,6 +341,7 @@ function _startLivingStoneFightInternal() {
     // ★ ФИКС: базовый множитель скорости ★
     lsSpeedMult = 0.5;
     initLivingStoneBgParticles();
+    initLivingStoneSpaceStars();
     preloadQTEMusic();
     if (typeof stopAllMusic === 'function') stopAllMusic();
     
@@ -404,7 +411,7 @@ function stopLivingStoneFight() {
     qteBullets = []; qtePunches = []; qtePlayerTrail = []; qteCinematicTexts = [];
     qteShockwaves = []; qteLightningBolts = []; qteSlashMarks = []; qteSparks = []; qteFlashBursts = [];
     chainExplosionsQueue = []; activeGravityWell = false;
-    lsModCapsules = []; lsActiveMod = null;
+    lsModCapsules = []; lsHealDrops = []; lsHealNextSpawnAt = 0; lsActiveMod = null;
     stopQTEMusic();
     if (qteTimerRef) { clearTimeout(qteTimerRef); qteTimerRef = null; }
     if (qteStartDelayTimer) { clearTimeout(qteStartDelayTimer); qteStartDelayTimer = null; }
@@ -478,6 +485,85 @@ function initLivingStoneBgParticles() {
             type: Math.random() > 0.7 ? "rock" : "dust"
         });
     }
+}
+
+function initLivingStoneSpaceStars() {
+    livingStoneSpaceStars = [];
+    var count = lsMobileMode ? 30 : 92;
+    for (var i = 0; i < count; i++) {
+        livingStoneSpaceStars.push({
+            x: Math.random() * 400,
+            y: Math.random() * 500,
+            size: 0.45 + Math.random() * 1.45,
+            alpha: 0.25 + Math.random() * 0.7,
+            drift: (Math.random() - 0.5) * 0.035,
+            speed: 0.025 + Math.random() * 0.11,
+            phase: Math.random() * Math.PI * 2,
+            tint: Math.random() > 0.78 ? "#a8d7ff" : (Math.random() > 0.55 ? "#d9c9ff" : "#ffffff")
+        });
+    }
+}
+
+function drawLivingStoneSpaceBackground(c, now, reduced) {
+    var bg = c.createLinearGradient(0, 0, 0, 500);
+    bg.addColorStop(0, "#030713");
+    bg.addColorStop(0.48, "#080d25");
+    bg.addColorStop(1, "#02040d");
+    c.fillStyle = bg;
+    c.fillRect(0, 0, 400, 500);
+
+    if (!reduced) {
+        var nebulaA = c.createRadialGradient(85, 155, 4, 85, 155, 220);
+        nebulaA.addColorStop(0, "rgba(47,94,190,.30)");
+        nebulaA.addColorStop(0.5, "rgba(40,48,135,.16)");
+        nebulaA.addColorStop(1, "rgba(0,0,0,0)");
+        c.fillStyle = nebulaA; c.fillRect(0, 0, 300, 390);
+
+        var nebulaB = c.createRadialGradient(330, 310, 5, 330, 310, 190);
+        nebulaB.addColorStop(0, "rgba(120,43,150,.22)");
+        nebulaB.addColorStop(0.55, "rgba(54,34,120,.12)");
+        nebulaB.addColorStop(1, "rgba(0,0,0,0)");
+        c.fillStyle = nebulaB; c.fillRect(130, 120, 270, 380);
+    }
+
+    // Далёкая планета на заднем плане.
+    c.save();
+    c.translate(326, 132);
+    if (!reduced) {
+        c.strokeStyle = "rgba(156,190,255,.38)";
+        c.lineWidth = 3;
+        c.beginPath(); c.ellipse(0, 0, 61, 17, -0.28, 0, Math.PI * 2); c.stroke();
+    }
+    var planet = c.createRadialGradient(-15, -18, 3, 0, 0, 48);
+    planet.addColorStop(0, "#9ab5e8");
+    planet.addColorStop(0.35, "#425c9b");
+    planet.addColorStop(0.78, "#1c2a52");
+    planet.addColorStop(1, "#080d20");
+    c.fillStyle = planet;
+    c.beginPath(); c.arc(0, 0, 39, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = "rgba(190,213,255,.28)";
+    c.lineWidth = 1;
+    c.beginPath(); c.arc(0, 0, 39, -1.05, 1.05); c.stroke();
+    c.restore();
+
+    for (var i = 0; i < livingStoneSpaceStars.length; i++) {
+        var star = livingStoneSpaceStars[i];
+        star.y += star.speed;
+        star.x += star.drift;
+        if (star.y > 505) { star.y = -4; star.x = Math.random() * 400; }
+        if (star.x < -4) star.x = 404;
+        else if (star.x > 404) star.x = -4;
+        var pulse = 0.62 + Math.abs(Math.sin(now * 0.0014 + star.phase)) * 0.38;
+        c.globalAlpha = star.alpha * pulse;
+        c.fillStyle = star.tint;
+        c.beginPath(); c.arc(star.x, star.y, star.size, 0, Math.PI * 2); c.fill();
+        if (!reduced && star.size > 1.35) {
+            c.globalAlpha *= 0.55;
+            c.fillRect(star.x - 3.2, star.y - 0.45, 6.4, 0.9);
+            c.fillRect(star.x - 0.45, star.y - 3.2, 0.9, 6.4);
+        }
+    }
+    c.globalAlpha = 1;
 }
 
 function spawnLivingStoneText(x, y, text, color, life) {
@@ -1287,6 +1373,96 @@ function updateLSModCapsules() {
     }
 }
 
+function spawnLSHealDrop() {
+    if (!livingStoneActive || !window.livingStoneSuperActive || finalSceneActive) return;
+    lsHealDrops.push({
+        x: 34 + Math.random() * 332,
+        y: -24,
+        vy: 1.65 + Math.random() * 0.35,
+        size: 13,
+        wobble: Math.random() * Math.PI * 2,
+        life: 360
+    });
+}
+
+function updateLSHealDrops() {
+    if (!window.livingStoneSuperActive || finalSceneActive) return;
+    var now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (!lsHealNextSpawnAt) lsHealNextSpawnAt = now + LS_HEAL_SPAWN_INTERVAL_MS;
+    if (now >= lsHealNextSpawnAt) {
+        spawnLSHealDrop();
+        lsHealNextSpawnAt = now + LS_HEAL_SPAWN_INTERVAL_MS;
+    }
+
+    for (var i = lsHealDrops.length - 1; i >= 0; i--) {
+        var drop = lsHealDrops[i];
+        drop.y += drop.vy;
+        drop.wobble += 0.075;
+        drop.life--;
+        drop.x += Math.sin(drop.wobble) * 0.22;
+
+        var dx = drop.x - livingStonePlayer.x;
+        var dy = drop.y - livingStonePlayer.y;
+        if (dx * dx + dy * dy < Math.pow(drop.size + 13, 2)) {
+            var healAmount = Math.max(1, Math.ceil(livingStonePlayerMaxHp * 0.10));
+            var healed = null;
+            if (typeof window.MBLivingStoneSuperHealPlayer === "function") {
+                healed = window.MBLivingStoneSuperHealPlayer(healAmount);
+            }
+            if (healed === null || typeof healed === "undefined") {
+                var oldHp = livingStonePlayerHp;
+                livingStonePlayerHp = Math.min(livingStonePlayerMaxHp, livingStonePlayerHp + healAmount);
+                healed = Math.max(0, livingStonePlayerHp - oldHp);
+                var hpEl = document.getElementById("arenaHP");
+                if (hpEl) hpEl.innerText = Math.ceil(livingStonePlayerHp);
+            }
+            if (healed > 0) {
+                spawnLivingStoneParticles(drop.x, drop.y, 15, "#71ffc4", 4);
+                spawnLivingStoneText(livingStonePlayer.x, livingStonePlayer.y - 34,
+                    "+" + Math.ceil(healed) + " HP", "#83ffc5", 75);
+                if (typeof playArenaSound === "function") {
+                    playArenaSound(620, "sine", 0.13, 0.07);
+                    setTimeout(function() { playArenaSound(880, "sine", 0.12, 0.045); }, 75);
+                }
+                lsHealDrops.splice(i, 1);
+                continue;
+            }
+        }
+
+        if (drop.y > 525 || drop.life <= 0) lsHealDrops.splice(i, 1);
+    }
+}
+
+function drawLSHealDrop(c, drop, reduceEffects) {
+    c.save();
+    c.translate(drop.x, drop.y);
+    c.rotate(Math.sin(drop.wobble) * 0.12);
+    if (!reduceEffects) {
+        var glow = c.createRadialGradient(0, 0, 2, 0, 0, 27);
+        glow.addColorStop(0, "rgba(120,255,203,.55)");
+        glow.addColorStop(0.55, "rgba(40,220,170,.20)");
+        glow.addColorStop(1, "rgba(20,120,255,0)");
+        c.fillStyle = glow;
+        c.beginPath(); c.arc(0, 0, 27, 0, Math.PI * 2); c.fill();
+    }
+    var orb = c.createLinearGradient(-11, -12, 11, 12);
+    orb.addColorStop(0, "#f2fff9");
+    orb.addColorStop(0.45, "#70ffc1");
+    orb.addColorStop(1, "#168eae");
+    c.fillStyle = orb;
+    c.strokeStyle = "#d8fff0";
+    c.lineWidth = 1.8;
+    c.beginPath(); c.arc(0, 0, drop.size, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.strokeStyle = "#064c57";
+    c.lineWidth = 4;
+    c.lineCap = "round";
+    c.beginPath(); c.moveTo(-6, 0); c.lineTo(6, 0); c.moveTo(0, -6); c.lineTo(0, 6); c.stroke();
+    c.strokeStyle = "rgba(255,255,255,.9)";
+    c.lineWidth = 1.3;
+    c.beginPath(); c.moveTo(-5, -8); c.lineTo(-2, -10); c.stroke();
+    c.restore();
+}
+
 function activateLSMod(mod) {
     lsActiveMod = {
         type: mod.id,
@@ -1439,7 +1615,7 @@ function drawLivingStoneOpeningIntro() {
     ctx.fillRect(0, 0, 400, 28);
     ctx.fillRect(0, 472, 400, 28);
     var line = frame < 95
-        ? "ПОД НОГАМИ НАЧИНАЕТ ДРОЖАТЬ ЗЕМЛЯ..."
+        ? "ПРОСТРАНСТВО НАЧИНАЕТ ДРОЖАТЬСЯ..."
         : frame < 190
             ? "КАМЕНЬ ПРОСЫПАЕТСЯ."
             : frame < 285
@@ -2469,6 +2645,7 @@ function livingStoneRenderLoop() {
     
     if (!finalSceneActive && (livingStoneState === "phase1" || livingStoneState === "phase2")) {
         updateLSModCapsules();
+        updateLSHealDrops();
     }
     updateLSActiveMod();
 
@@ -2580,26 +2757,33 @@ function livingStoneRenderLoop() {
     
     var isQTE = (livingStoneState === "qte_intro" || livingStoneState === "qte_cinematic" || 
                  livingStoneState === "qte_punch" || livingStoneState === "qte_finish");
-    var bgGrad = ctx.createLinearGradient(0, 0, 0, 500);
     if (isQTE || finalSceneActive) {
+        var bgGrad = ctx.createLinearGradient(0, 0, 0, 500);
         bgGrad.addColorStop(0, "#1a0505");
         bgGrad.addColorStop(0.5, "#0f0202");
         bgGrad.addColorStop(1, "#000000");
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, 400, 500);
+    } else if (window.livingStoneSuperActive === true) {
+        drawLivingStoneSpaceBackground(ctx, performance.now(), reduceBossEffects);
     } else {
+        var bgGrad = ctx.createLinearGradient(0, 0, 0, 500);
         bgGrad.addColorStop(0, "#2a1f15");
         bgGrad.addColorStop(0.5, "#1a1208");
         bgGrad.addColorStop(1, "#0a0805");
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, 400, 500);
     }
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, 400, 500);
-    
-    for (var i = 0; i < livingStoneBgParticles.length; i++) {
-        var bp = livingStoneBgParticles[i];
-        ctx.globalAlpha = bp.alpha;
-        ctx.fillStyle = bp.type === "rock" ? "#5a4030" : "#a08060";
-        ctx.fillRect(bp.x, bp.y, bp.size * (bp.type === "rock" ? 2 : 1), bp.size * (bp.type === "rock" ? 2 : 1));
+
+    if (!(window.livingStoneSuperActive === true && !isQTE && !finalSceneActive)) {
+        for (var i = 0; i < livingStoneBgParticles.length; i++) {
+            var bp = livingStoneBgParticles[i];
+            ctx.globalAlpha = bp.alpha;
+            ctx.fillStyle = bp.type === "rock" ? "#5a4030" : "#a08060";
+            ctx.fillRect(bp.x, bp.y, bp.size * (bp.type === "rock" ? 2 : 1), bp.size * (bp.type === "rock" ? 2 : 1));
+        }
+        ctx.globalAlpha = 1;
     }
-    ctx.globalAlpha = 1;
 
     if (livingStoneState === "opening_intro") {
         drawLivingStoneOpeningIntro();
@@ -2669,7 +2853,13 @@ function livingStoneRenderLoop() {
         
         ctx.restore();
     }
-    
+
+    if (!finalSceneActive) {
+        for (var hi = 0; hi < lsHealDrops.length; hi++) {
+            drawLSHealDrop(ctx, lsHealDrops[hi], reduceBossEffects);
+        }
+    }
+
     if (finalSceneActive && finalBlackHole && finalScenePhase !== "laugh" && finalScenePhase !== "done") {
         ctx.save();
         var bh = finalBlackHole;
