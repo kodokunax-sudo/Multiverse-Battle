@@ -3037,6 +3037,7 @@ function mbWasUniqueBossDefeatedForAutoSkip(bossWave) {
     return typeof defeatedBosses !== 'undefined' && Array.isArray(defeatedBosses) && defeatedBosses.includes(Number(bossWave));
 }
 function mbScheduleAutoSkipDefeatedBoss(bossWave, isUniqueBoss) {
+    if (Number(bossWave) === 1500) return false; // Anti-Spiral can be challenged again; keep replay manual.
     if (!isUniqueBoss || !arenaSettings || arenaSettings.autoSkipDefeatedBosses !== true) return false;
     const targetWave = Number(bossWave);
     if (!mbWasUniqueBossDefeatedForAutoSkip(targetWave)) return false;
@@ -3099,7 +3100,7 @@ function generateEnemy() {
         hp = Math.floor((50 + wave * 12) * 2); 
         dmg = Math.floor((15 + wave * 6) * 1); 
         // Every 10th wave is a mini-boss unless this wave has a dedicated fight button.
-        const hasDedicatedFightButton = arenaWaves.includes(wave);
+        const hasDedicatedFightButton = arenaWaves.includes(Number(wave));
         name = hasDedicatedFightButton ? "👑 БОСС" : "⚔️ МИНИ-БОСС"; 
         hideBossDialogue(); 
     } else { 
@@ -3126,7 +3127,7 @@ function generateEnemy() {
     applyStatusEffects(); 
     currentEnemy = { name, hp, maxHp:hp, damage:dmg, isBoss:isBoss||isUniqueBoss }; 
 
-    let showArenaBtn = (isBoss || isUniqueBoss) && wave >= 50 && arenaWaves.includes(wave);
+    let showArenaBtn = (isBoss || isUniqueBoss) && Number(wave) >= 50 && arenaWaves.includes(Number(wave));
     
     let btn = document.getElementById("startArenaBtn");
     let livingBtn = document.getElementById("startLivingStoneBtn");
@@ -3225,14 +3226,14 @@ function generateEnemy() {
             skipRwbBtn.style.display = "none";
         }
     }
-    else if (wave === 1500 && isUniqueBoss) {
+    else if (Number(wave) === 1500) {
         let alreadyDefeatedAntiSpiral = typeof defeatedBosses !== 'undefined' && Array.isArray(defeatedBosses) && defeatedBosses.includes(1500);
         let antiSpiralBtn = document.getElementById("startAntiSpiralBossBtn");
         if (btn) btn.style.display = "none";
         if (livingBtn) livingBtn.style.display = "none";
         if (waystarBtn) waystarBtn.style.display = "none";
         if (rwbBtn) rwbBtn.style.display = "none";
-        if (antiSpiralBtn) antiSpiralBtn.style.display = alreadyDefeatedAntiSpiral ? "none" : "block";
+        if (antiSpiralBtn) antiSpiralBtn.style.display = "block";
         if (alreadyDefeatedAntiSpiral) {
             currentEnemy.hp = Math.max(1, Math.floor(currentEnemy.hp * 0.2));
             currentEnemy.maxHp = currentEnemy.hp;
