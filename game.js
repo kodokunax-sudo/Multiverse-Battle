@@ -311,6 +311,15 @@ function mbCloudFingerprint(value) {
     return (h1 >>> 0).toString(16) + (h2 >>> 0).toString(16) + ':' + source.length;
 }
 
+// Checkpoint progress is monotonic across deaths and must not regress during cloud sync.
+function mbCloudCheckpointValue(data) {
+    if (!mbValidateCloudSave(data)) return 1;
+    var checkpoint = Math.max(1, Number(data.highestCheckpoint) || 1);
+    var record = Math.max(1, Number(data.highestWaveReached) || 1);
+    var currentWave = Math.max(1, Number(data.wave) || 1);
+    return Math.max(checkpoint, Math.floor(record / 50) * 50, Math.floor(currentWave / 50) * 50);
+}
+
 
 // Remove obsolete account-to-slot mappings from older builds.
 try {
@@ -319,25 +328,46 @@ try {
 } catch (_error) {}
 function mbSaveLocalRecoveryBackup(slot, saveData, reason) {
     if (!Number.isInteger(slot) || slot < 0 || slot >= MB_SAVE_SLOT_COUNT || !mbValidateCloudSave(saveData)) return false;
+    var key = getSlotKey(slot) + '_recovery_backups_v1';
     try {
-        var key = getSlotKey(slot) + '_recovery_backups_v1';
         var previous = JSON.parse(localStorage.getItem(key) || '[]');
         if (!Array.isArray(previous)) previous = [];
         var fingerprint = mbCloudFingerprint(saveData);
         if (previous.some(function (entry) { return entry && entry.fingerprint === fingerprint; })) return true;
-        previous.unshift({ savedAt: new Date().toISOString(), reason: String(reason || 'before-cloud-change'),
-            fingerprint: fingerprint, data: JSON.parse(JSON.stringify(saveData)) });
-        previous = previous.slice(0, 4);
-        var serialized = JSON.stringify(previous);
-        while (serialized.length > 1800000 && previous.length > 1) {
-            previous.pop();
-            serialized = JSON.stringify(previous);
+
+        var entry = {
+            savedAt: new Date().toISOString(),
+            reason: String(reason || 'before-cloud-change'),
+            fingerprint: fingerprint,
+            data: JSON.parse(JSON.stringify(saveData))
+        };
+
+        // Keep only the newest two snapshots. Large histories can consume the same
+        // localStorage quota needed by the actual game save.
+        var compact = [entry].concat(previous).slice(0, 2);
+        var serialized = JSON.stringify(compact);
+        if (serialized.length > 1800000) {
+            compact = [entry];
+            serialized = JSON.stringify(compact);
         }
         if (serialized.length > 1800000) return false;
-        localStorage.setItem(key, serialized);
-        return true;
+
+        try {
+            localStorage.setItem(key, serialized);
+            return true;
+        } catch (firstError) {
+            // Retry with only the new snapshot, replacing older bulky recovery copies.
+            if (compact.length > 1) {
+                try {
+                    localStorage.setItem(key, JSON.stringify([entry]));
+                    return true;
+                } catch (_retryError) {}
+            }
+            console.warn('[MB cloud] Не удалось сохранить локальную резервную копию:', firstError && firstError.message);
+            return false;
+        }
     } catch (error) {
-        console.warn('[MB cloud] Не удалось сохранить локальную резервную копию:', error && error.message);
+        console.warn('[MB cloud] Не удалось подготовить локальную резервную копию:', error && error.message);
         return false;
     }
 }
@@ -414,18 +444,24 @@ function mbCloudClearlyHasMoreProgress(cloudData, localData) {
     var localWave = Number(localData.wave || 1);
     var cloudRecord = Number(cloudData.highestWaveReached || 0);
     var localRecord = Number(localData.highestWaveReached || 0);
-    var cloudCheckpoint = Number(cloudData.highestCheckpoint || 0);
-    var localCheckpoint = Number(localData.highestCheckpoint || 0);
+    var cloudCheckpoint = mbCloudCheckpointValue(cloudData);
+    var localCheckpoint = mbCloudCheckpointValue(localData);
+
+    // Never auto-restore a cloud snapshot that would move this device backwards
+    // by even one unlocked checkpoint. A conflict prompt is safer than data loss.
+    if (cloudCheckpoint < localCheckpoint) return false;
 
     var collectionRegression = cloudCards >= localCards + 5 &&
         cloudCards >= Math.max(5, localCards * 1.5) &&
         cloudTeam >= localTeam + 2;
     var rebirthRegression = cloudRebirth > localRebirth &&
         cloudCards >= localCards && cloudTeam >= localTeam;
+    var checkpointProgression = cloudCheckpoint >= localCheckpoint + 50 &&
+        cloudCards >= localCards && cloudTeam >= localTeam;
     var progressionRegression = cloudCards >= localCards && cloudTeam >= localTeam &&
         (cloudWave >= localWave + 300 ||
          cloudRecord >= localRecord + 500 ||
-         cloudCheckpoint >= localCheckpoint + 300);
+         checkpointProgression);
 
     return collectionRegression || rebirthRegression || progressionRegression;
 }
@@ -446,8 +482,24 @@ function mbPutCloudSaveInLocalSlot(saveData, userId, cloudRow, targetSlot) {
         return false;
     }
     var previousLocalSave = mbReadCurrentLocalSave(targetSlot);
-    if (previousLocalSave && mbCloudFingerprint(previousLocalSave) !== mbCloudFingerprint(saveData)) mbSaveLocalRecoveryBackup(targetSlot, previousLocalSave, 'before-cloud-download');
+    if (previousLocalSave && mbCloudFingerprint(previousLocalSave) !== mbCloudFingerprint(saveData)) {
+        // Never replace a local save unless its recovery copy was stored successfully.
+        if (!mbSaveLocalRecoveryBackup(targetSlot, previousLocalSave, 'before-cloud-download')) {
+            mbCloudStatus('Облако не загружено: не удалось создать резервную копию из-за нехватки места. Локальный прогресс и чекпоинты оставлены без изменений.', 'error');
+            return false;
+        }
+    }
     var copy = JSON.parse(JSON.stringify(saveData));
+    if (previousLocalSave) {
+        // Cloud data can be older than this device even when the rest of the
+        // account snapshot differs. Preserve the highest unlocked checkpoint.
+        var localCheckpoint = mbCloudCheckpointValue(previousLocalSave);
+        var incomingCheckpoint = mbCloudCheckpointValue(copy);
+        if (localCheckpoint > incomingCheckpoint) {
+            copy.highestCheckpoint = localCheckpoint;
+            copy.highestWaveReached = Math.max(Number(copy.highestWaveReached) || 1, localCheckpoint);
+        }
+    }
     localStorage.setItem(getSlotKey(targetSlot), JSON.stringify(copy));
     var meta = loadSlotMeta(targetSlot);
     meta.exists = true;
@@ -615,7 +667,15 @@ async function mbSyncCloudSave(action) {
                 }
                 return;
             }
-            mbPutCloudSaveInLocalSlot(cloudRow.save_data, userId, cloudRow, targetSlot);
+
+            // A new device/account binding is not permission to discard a non-empty
+            // local save. Restore cloud automatically only when it is demonstrably
+            // richer; otherwise ask which version should win.
+            if (mbIsStarterSave(localSave) || mbCloudClearlyHasMoreProgress(cloudRow.save_data, localSave)) {
+                mbPutCloudSaveInLocalSlot(cloudRow.save_data, userId, cloudRow, targetSlot);
+                return;
+            }
+            await mbResolveCloudConflict(localSave, cloudRow, userId, localFingerprint, cloudFingerprint, targetSlot);
             return;
         }
 
@@ -1701,7 +1761,15 @@ function saveAll(forceImmediate) {
     if (runExpensiveProgressChecks && typeof window.MBCheckAchievementTitleUnlocks === 'function') {
         window.MBCheckAchievementTitleUnlocks();
     }
-    saveGameToSlot(currentSlot); 
+    var localSaveSucceeded = saveGameToSlot(currentSlot);
+    if (!localSaveSucceeded) {
+        // Keep the dirty flag and do not send a stale snapshot to cloud.
+        window._needSave = true;
+        if (typeof mbCloudStatus === 'function') {
+            mbCloudStatus('Локальное сохранение не записано. Проверь свободное место в хранилище браузера; облако не будет синхронизировать старые данные.', 'error');
+        }
+        return false;
+    }
     window._needSave = false;
     if (window.MBClans && typeof window.MBClans.syncGameStats === "function") {
         window.MBClans.syncGameStats();
