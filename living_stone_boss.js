@@ -1413,13 +1413,14 @@ function updateLSHealDrops() {
         var dx = drop.x - livingStonePlayer.x;
         var dy = drop.y - livingStonePlayer.y;
         if (dx * dx + dy * dy < Math.pow(drop.size + 13, 2)) {
-            var healAmount = Math.max(1, Math.ceil(livingStonePlayerMaxHp * 0.10));
+            var healAmount = Math.max(1, Math.ceil(livingStonePlayerHp * 0.10));
             var healed = null;
             if (typeof window.MBLivingStoneSuperHealPlayer === "function") {
                 healed = window.MBLivingStoneSuperHealPlayer(healAmount);
             }
             if (healed === null || typeof healed === "undefined") {
                 var oldHp = livingStonePlayerHp;
+                // Restore 10% of current HP only; reduced max HP is just the upper healing limit.
                 livingStonePlayerHp = Math.min(livingStonePlayerMaxHp, livingStonePlayerHp + healAmount);
                 healed = Math.max(0, livingStonePlayerHp - oldHp);
                 var hpEl = document.getElementById("arenaHP");
