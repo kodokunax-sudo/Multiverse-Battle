@@ -9,7 +9,6 @@
     var ls2Canvas = null, ls2Ctx = null, ls2Frame = 0, ls2LastTime = 0;
     var ls2Elapsed = 0, ls2BossHp = 0, ls2BossMaxHp = 0, ls2Phase2MaxHp = 0;
     var ls2PlayerHp = 180, ls2PlayerMaxHp = 180, ls2PlayerBaseMaxHp = 180;
-    var ls2MaxHpCutHits = 0;
     var ls2Invulnerable = 0, ls2HitFlash = 0, ls2ShieldFlash = 0;
     var ls2ShieldDir = 0; // 0 вверх, 1 вправо, 2 вниз, 3 влево
     var ls2Bullets = [], ls2Sparks = [];
@@ -303,12 +302,10 @@
             ls2SpawnSparks(LS2_HEART_X, LS2_HEART_Y, "#ffe27a", 14);
             return;
         }
-        // Счётчик попаданий задаёт срез только от исходного Max HP.
-        // При базе 180: 180 -> 178,2 -> 176,4. Текущий HP здесь не участвует.
-        var originalMaxForCut = Math.max(0, Number(ls2PlayerBaseMaxHp) || 180);
-        ls2MaxHpCutHits++;
-        var maxAfterHits = originalMaxForCut - (originalMaxForCut * 0.01 * ls2MaxHpCutHits);
-        ls2PlayerMaxHp = Math.max(0, Math.round(maxAfterHits * 100) / 100);
+        // Срез берётся от текущего МАКСИМУМА перед попаданием, не от текущего HP.
+        // 180 -> 178,2 -> 176,418; округление интерфейса покажет 176,4.
+        var maxBeforeHit = Math.max(0, Number(ls2PlayerMaxHp) || 0);
+        ls2PlayerMaxHp = Math.max(0, Math.round(maxBeforeHit * 0.99 * 1000) / 1000);
         // Current HP loses only the incoming damage. The reduced max is a healing cap, not extra damage.
         ls2PlayerHp = Math.max(0, ls2PlayerHp - incoming);
         if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = ls2PlayerMaxHp;
@@ -2739,8 +2736,6 @@
         ls2BossMaxHp = Math.max(1, Math.floor(originalPrimePhaseOneHp / 1.5));
         ls2BossHp=ls2BossMaxHp; ls2PlayerMaxHp=180; ls2PlayerHp=ls2PlayerMaxHp;
         ls2PlayerBaseMaxHp = ls2PlayerMaxHp;
-        ls2MaxHpCutHits = 0;
-        if (typeof window.MBResetLivingStoneSuperMaxHpCut === "function") window.MBResetLivingStoneSuperMaxHpCut();
         if (typeof livingStonePlayerHp !== "undefined") livingStonePlayerHp = ls2PlayerHp;
         if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = ls2PlayerMaxHp;
         if (typeof livingStonePlayerBaseMaxHp !== "undefined") livingStonePlayerBaseMaxHp = ls2PlayerMaxHp;
