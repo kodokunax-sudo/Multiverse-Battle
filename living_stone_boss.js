@@ -2449,7 +2449,9 @@ function applyLivingStonePlayerDamage(dmg) {
 
     var previousMax = Math.max(0, Number(livingStonePlayerMaxHp) || 0);
     var previousHp = Math.max(0, Number(livingStonePlayerHp) || 0);
-    livingStonePlayerMaxHp = Math.max(0, previousMax - amount);
+    var maxHpCut = previousMax * 0.01;
+    livingStonePlayerMaxHp = Math.max(0, previousMax - maxHpCut);
+    // Current HP still loses exactly the already-calculated incoming damage.
     livingStonePlayerHp = Math.max(0, previousHp - amount);
     livingStonePlayerHp = Math.min(livingStonePlayerHp, livingStonePlayerMaxHp);
 
@@ -3947,38 +3949,34 @@ function drawLivingStoneHpBars() {
     var currentHp = Math.max(0, Math.min(currentMax, Number(livingStonePlayerHp) || 0));
     var greenW = barW * (currentHp / baseMax);
     var scarW = barW * ((baseMax - currentMax) / baseMax);
-    var missingW = barW * ((currentMax - currentHp) / baseMax);
+    var healthRatio = currentMax > 0 ? currentHp / currentMax : 0;
+    var hpColor = healthRatio > 0.3 ? "#00ff66" : "#ff3333";
 
-    // Green = current HP, hatched gray = lost max HP, red = missing HP in the remaining cap.
-    ctx.fillStyle = "#a9e51b";
-    ctx.shadowColor = "#a9e51b";
-    ctx.shadowBlur = 5;
+    // Preserve the original arena palette: green/red HP fill on its dark-red
+    // background. Only the permanently reduced max-HP slice gets a subtle hatch.
+    ctx.fillStyle = hpColor;
+    ctx.shadowColor = hpColor;
+    ctx.shadowBlur = 8;
     ctx.fillRect(x, y2, greenW, 12);
     ctx.shadowBlur = 0;
 
     var scarX = x + greenW;
     if (scarW > 0.1) {
-        ctx.fillStyle = "#c8c8c8";
-        ctx.fillRect(scarX, y2, scarW, 12);
         ctx.save();
         ctx.beginPath();
-        ctx.rect(scarX, y2, scarW, 12);
+        ctx.rect(scarX, y2, Math.min(scarW, barW - greenW), 12);
         ctx.clip();
-        ctx.strokeStyle = "#858585";
-        ctx.lineWidth = 3;
-        for (var hatchX = scarX - 14; hatchX < scarX + scarW + 14; hatchX += 15) {
+        ctx.fillStyle = "rgba(255, 90, 90, 0.16)";
+        ctx.fillRect(scarX, y2, scarW, 12);
+        ctx.strokeStyle = "rgba(255, 120, 110, 0.78)";
+        ctx.lineWidth = 2;
+        for (var hatchX = scarX - 12; hatchX < scarX + scarW + 12; hatchX += 9) {
             ctx.beginPath();
-            ctx.moveTo(hatchX, y2 + 14);
-            ctx.lineTo(hatchX + 18, y2 - 2);
+            ctx.moveTo(hatchX, y2 + 13);
+            ctx.lineTo(hatchX + 15, y2 - 1);
             ctx.stroke();
         }
         ctx.restore();
-    }
-
-    var redX = scarX + scarW;
-    if (missingW > 0.1) {
-        ctx.fillStyle = "#8b0017";
-        ctx.fillRect(redX, y2, missingW, 12);
     }
     ctx.strokeStyle = "#000000";
     ctx.lineWidth = 2;
