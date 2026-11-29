@@ -2283,7 +2283,7 @@
             ls2PlayerHp = ls2Clamp(Number(ls2PlayerHp) || 0, 0, ls2PlayerMaxHp);
         }
 
-        // Heal by 10% of maximum HP. At 95%, this restores the remaining 5%.
+        // The heal amount is based on current HP at the drop; reduced max HP is only the upper limit.
         var requested = Math.max(0, Math.ceil(Number(amount) || 0));
         if (!requested || ls2PlayerHp >= ls2PlayerMaxHp) return 0;
         var before = ls2PlayerHp;
