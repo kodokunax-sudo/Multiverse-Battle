@@ -2450,11 +2450,11 @@ function applyLivingStonePlayerDamage(dmg) {
 
     var previousMax = Math.max(0, Number(livingStonePlayerMaxHp) || 0);
     var previousHp = Math.max(0, Number(livingStonePlayerHp) || 0);
-    // В бою с Супер Живым Камнем срез равен 1% МАКСИМАЛЬНОГО HP перед попаданием.
-    // Берём previousMax, а не previousHp: 180 -> 178,2 -> 176,418.
-    // Обычный урон по текущему HP рассчитывается отдельно ниже.
+    // Срез всегда равен 1% ОРИГИНАЛЬНОГО максимума боя, не текущего HP и не
+    // уже уменьшенного максимума. При базе 180 это всегда 1,8 HP: 180 -> 178,2 -> 176,4.
     if (window.livingStoneSuperActive === true) {
-        var maxHpCut = previousMax * 0.01;
+        var originalMaxForCut = Math.max(0, Number(livingStonePlayerBaseMaxHp) || previousMax);
+        var maxHpCut = originalMaxForCut * 0.01;
         livingStonePlayerMaxHp = Math.max(0, previousMax - maxHpCut);
     }
     // Текущее HP теряет ровно входящий урон. Новый максимум не наносит дополнительный урон.
