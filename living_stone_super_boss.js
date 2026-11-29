@@ -464,34 +464,48 @@
 
     function ls2DrawBackground(c, now) {
         var bg = c.createLinearGradient(0, 0, 0, 500);
-        bg.addColorStop(0, "#0b1010"); bg.addColorStop(0.48, "#080c0b"); bg.addColorStop(1, "#020504");
+        bg.addColorStop(0, "#020716"); bg.addColorStop(0.5, "#08112b"); bg.addColorStop(1, "#03040d");
         c.fillStyle = bg; c.fillRect(0, 0, 400, 500);
         if (!ls2ReduceEffects) {
-            var aura = c.createRadialGradient(200, 128, 4, 200, 128, 150);
-            aura.addColorStop(0, "rgba(170,24,20,.30)");
-            aura.addColorStop(0.45, "rgba(75,14,12,.17)");
-            aura.addColorStop(1, "rgba(0,0,0,0)");
-            c.fillStyle = aura; c.fillRect(35, 18, 330, 220);
-        } else {
-            c.fillStyle = "rgba(85,12,11,.20)"; c.fillRect(35, 18, 330, 220);
+            var nebula = c.createRadialGradient(95, 155, 3, 95, 155, 220);
+            nebula.addColorStop(0, "rgba(52,104,210,.32)");
+            nebula.addColorStop(0.55, "rgba(49,54,151,.14)");
+            nebula.addColorStop(1, "rgba(0,0,0,0)");
+            c.fillStyle = nebula; c.fillRect(0, 0, 310, 380);
+            var violetCloud = c.createRadialGradient(320, 300, 2, 320, 300, 175);
+            violetCloud.addColorStop(0, "rgba(145,55,180,.20)");
+            violetCloud.addColorStop(1, "rgba(0,0,0,0)");
+            c.fillStyle = violetCloud; c.fillRect(150, 120, 250, 380);
         }
-        c.fillStyle = "#111714"; c.beginPath(); c.moveTo(0, 195);
-        for (var x = 0; x <= 400; x += 25) c.lineTo(x, 184 + Math.sin(x * 0.071) * 10 + (x % 3) * 2);
-        c.lineTo(400, 0); c.lineTo(0, 0); c.closePath(); c.fill();
-        c.strokeStyle = "rgba(189,45,34,.30)"; c.lineWidth = 1.5;
-        c.beginPath(); c.moveTo(31,182); c.lineTo(46,163); c.lineTo(40,150);
-        c.moveTo(343,175); c.lineTo(360,191); c.lineTo(353,209); c.stroke();
+        // Далёкая голубая планета и тонкое кольцо.
+        c.save(); c.translate(320, 128);
         if (!ls2ReduceEffects) {
-            for (var i = 0; i < 22; i++) {
-                var px = (i * 83 + Math.sin(now / 950 + i) * 8) % 400;
-                var py = (i * 59 + now * (0.012 + (i % 3) * 0.003)) % 225;
-                c.globalAlpha = 0.15 + Math.abs(Math.sin(now / 700 + i)) * 0.28;
-                c.fillStyle = i % 3 ? "#ff573f" : "#75ff9f"; c.fillRect(px, py, 1.5, 1.5);
-            }
-            c.globalAlpha = 1;
+            c.strokeStyle = "rgba(167,203,255,.42)"; c.lineWidth = 3;
+            c.beginPath(); c.ellipse(0, 0, 57, 15, -.25, 0, Math.PI * 2); c.stroke();
         }
-        c.fillStyle = "#1a1511"; c.fillRect(0, 466, 400, 34);
-        c.strokeStyle = "rgba(177,66,40,.28)"; c.beginPath();
+        var planet = c.createRadialGradient(-14, -17, 2, 0, 0, 43);
+        planet.addColorStop(0, "#a6c8f4"); planet.addColorStop(.4, "#4868a5");
+        planet.addColorStop(.82, "#1a2b56"); planet.addColorStop(1, "#080d20");
+        c.fillStyle = planet; c.beginPath(); c.arc(0, 0, 36, 0, Math.PI * 2); c.fill();
+        c.restore();
+
+        var starCount = ls2ReduceEffects ? 11 : 26;
+        for (var i = 0; i < starCount; i++) {
+            var px = (i * 83 + Math.sin(now / 950 + i) * 8 + 400) % 400;
+            var py = (i * 59 + now * (0.012 + (i % 3) * 0.003)) % 455;
+            c.globalAlpha = 0.24 + Math.abs(Math.sin(now / 700 + i)) * 0.52;
+            c.fillStyle = i % 4 === 0 ? "#a8d7ff" : (i % 4 === 1 ? "#e5d7ff" : "#ffffff");
+            c.beginPath(); c.arc(px, py, i % 5 === 0 ? 1.7 : 1, 0, Math.PI * 2); c.fill();
+            if (!ls2ReduceEffects && i % 5 === 0) {
+                c.globalAlpha *= .55;
+                c.fillRect(px - 3, py - .45, 6, .9);
+                c.fillRect(px - .45, py - 3, .9, 6);
+            }
+        }
+        c.globalAlpha = 1;
+        // Край парящего астероида заменяет земной пол.
+        c.fillStyle = "#10182b"; c.fillRect(0, 466, 400, 34);
+        c.strokeStyle = "rgba(111,157,230,.38)"; c.lineWidth = 1.5; c.beginPath();
         c.moveTo(0,476); c.lineTo(70,469); c.lineTo(120,486);
         c.moveTo(236,478); c.lineTo(301,469); c.lineTo(400,483); c.stroke();
     }
@@ -2180,6 +2194,24 @@
         }
         window.__mbLS2PhaseFrames = frame;
         ls2SetControlVisibility();
+    };
+    window.MBLivingStoneSuperHealPlayer = function(amount) {
+        if (!ls2Active || !ls2NativeMode || !window.livingStoneSuperActive) return null;
+        var requested = Math.max(0, Math.floor(Number(amount) || 0));
+        if (!requested || ls2PlayerHp >= ls2PlayerMaxHp) return 0;
+        var before = ls2PlayerHp;
+        ls2PlayerHp = Math.min(ls2PlayerMaxHp, ls2PlayerHp + requested);
+        var healed = Math.max(0, Math.ceil(ls2PlayerHp - before));
+        if (typeof livingStonePlayerHp !== "undefined") livingStonePlayerHp = ls2PlayerHp;
+        var hpEl = document.getElementById("arenaHP");
+        if (hpEl) hpEl.textContent = Math.ceil(ls2PlayerHp);
+        if (healed > 0) {
+            ls2SetMessage("ВОССТАНОВЛЕНО +" + healed + " HP", 60);
+            if (typeof livingStonePlayer !== "undefined")
+                ls2SpawnSparks(livingStonePlayer.x, livingStonePlayer.y, "#75ffc0", ls2ReduceEffects ? 6 : 14);
+            ls2PlayTone(620, "sine", 0.13, 0.06);
+        }
+        return healed;
     };
     window.MBGetLivingStoneSuperPhase = function() {
         return { phase: window.__mbLS2GreenPhase || "normal", frames: Number(window.__mbLS2PhaseFrames)||0,
