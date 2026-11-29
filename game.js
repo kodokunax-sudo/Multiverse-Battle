@@ -265,19 +265,91 @@ function loadGameFromSlot(slot) {
         return null;
     }
 }
+
+function mbCheckpointSnapshotKey(slot) {
+    return getSlotKey(slot) + "_checkpoint_progress_v1";
+}
+function mbReadCheckpointSnapshot(slot) {
+    try {
+        var raw = localStorage.getItem(mbCheckpointSnapshotKey(slot));
+        var data = raw ? JSON.parse(raw) : null;
+        return data && typeof data === "object" && !Array.isArray(data) ? data : null;
+    } catch (_error) { return null; }
+}
+// A tiny independent journal protects unlocked checkpoints when the full save hits quota.
+function mbPersistCheckpointSnapshot(slot) {
+    if (!Number.isInteger(slot) || slot < 0 || slot >= MB_SAVE_SLOT_COUNT) return false;
+    try {
+        var currentRebirth = Math.max(0, Math.floor(Number(rebirthCount) || 0));
+        var previous = mbReadCheckpointSnapshot(slot);
+        var checkpoint = Math.max(1, Math.floor(Number(highestCheckpoint) || 1));
+        var highestWave = Math.max(1, Math.floor(Number(highestWaveReached) || 1));
+        if (previous && Number(previous.rebirthCount) === currentRebirth) {
+            checkpoint = Math.max(checkpoint, Math.floor(Number(previous.highestCheckpoint) || 1));
+            highestWave = Math.max(highestWave, Math.floor(Number(previous.highestWaveReached) || 1));
+        }
+        highestCheckpoint = checkpoint;
+        highestWaveReached = highestWave;
+        localStorage.setItem(mbCheckpointSnapshotKey(slot), JSON.stringify({
+            rebirthCount: currentRebirth,
+            highestCheckpoint: checkpoint,
+            highestWaveReached: highestWave,
+            savedAt: Date.now()
+        }));
+        return true;
+    } catch (error) {
+        console.warn("[MB checkpoint] Не удалось записать отдельный журнал:", error && error.message);
+        return false;
+    }
+}
+function mbRestoreCheckpointSnapshot(slot, savedRebirthCount) {
+    var snapshot = mbReadCheckpointSnapshot(slot);
+    if (!snapshot || Number(snapshot.rebirthCount) !== Math.max(0, Math.floor(Number(savedRebirthCount) || 0))) return false;
+    highestCheckpoint = Math.max(1, Number(highestCheckpoint) || 1, Number(snapshot.highestCheckpoint) || 1);
+    highestWaveReached = Math.max(1, Number(highestWaveReached) || 1, Number(snapshot.highestWaveReached) || 1);
+    return true;
+}
+function mbClearRecoveryArchivesForQuota() {
+    var removed = 0;
+    for (var i = 0; i < MB_SAVE_SLOT_COUNT; i++) {
+        try {
+            var key = getSlotKey(i) + "_recovery_backups_v1";
+            if (localStorage.getItem(key) !== null) { localStorage.removeItem(key); removed++; }
+        } catch (_error) {}
+    }
+    try {
+        if (currentSlot >= 0 && localStorage.getItem("crafting_data_v1_slot" + currentSlot)) {
+            localStorage.removeItem("crafting_data_v1");
+        }
+    } catch (_error) {}
+    if (removed) console.warn("[MB save] Освобождено место: удалены старые recovery-архивы", removed);
+    return removed;
+}
 function saveGameToSlot(slot) {
     if (mbCloudRecoveryPendingSlot === slot) return false;
     try {
         localStorage.setItem(getSlotKey(slot), JSON.stringify(slotData));
+    } catch (error) {
+        console.warn("[MB save] Переполнение хранилища. Очищаю необязательные recovery-архивы и повторяю запись:", error && error.message);
+        mbClearRecoveryArchivesForQuota();
+        mbPersistCheckpointSnapshot(slot);
+        try {
+            localStorage.setItem(getSlotKey(slot), JSON.stringify(slotData));
+        } catch (retryError) {
+            console.error("[MB save] Не удалось сохранить слот даже после очистки архивов:", retryError && retryError.message);
+            return false;
+        }
+    }
+    // Metadata is secondary; its failure must not invalidate a successfully written save.
+    try {
         let meta = loadSlotMeta(slot);
         meta.exists = true;
         meta.nickname = slotData.nickname || meta.nickname;
         saveSlotMeta(slot, meta);
-        return true;
-    } catch (error) {
-        console.warn("[MB save] Не удалось сохранить слот:", error && error.message);
-        return false;
+    } catch (metaError) {
+        console.warn("[MB save] Основное сохранение записано, но метаданные не обновились:", metaError && metaError.message);
     }
+    return true;
 }
 
 // ========== ОБЛАЧНОЕ СОХРАНЕНИЕ (ОТДЕЛЬНО ДЛЯ КАЖДОГО СЛОТА) ==========
@@ -333,38 +405,37 @@ function mbSaveLocalRecoveryBackup(slot, saveData, reason) {
         var previous = JSON.parse(localStorage.getItem(key) || '[]');
         if (!Array.isArray(previous)) previous = [];
         var fingerprint = mbCloudFingerprint(saveData);
-        if (previous.some(function (entry) { return entry && entry.fingerprint === fingerprint; })) return true;
-
+        var duplicate = previous.find(function (entry) { return entry && entry.fingerprint === fingerprint; });
+        if (duplicate) {
+            try {
+                localStorage.setItem(key, JSON.stringify([duplicate]));
+                return true;
+            } catch (_compactError) {
+                localStorage.removeItem(key);
+                return false;
+            }
+        }
         var entry = {
             savedAt: new Date().toISOString(),
             reason: String(reason || 'before-cloud-change'),
             fingerprint: fingerprint,
             data: JSON.parse(JSON.stringify(saveData))
         };
-
-        // Keep only the newest two snapshots. Large histories can consume the same
-        // localStorage quota needed by the actual game save.
-        var compact = [entry].concat(previous).slice(0, 2);
-        var serialized = JSON.stringify(compact);
-        if (serialized.length > 1800000) {
-            compact = [entry];
-            serialized = JSON.stringify(compact);
-        }
+        var serialized = JSON.stringify([entry]);
         if (serialized.length > 1800000) return false;
-
         try {
             localStorage.setItem(key, serialized);
             return true;
         } catch (firstError) {
-            // Retry with only the new snapshot, replacing older bulky recovery copies.
-            if (compact.length > 1) {
-                try {
-                    localStorage.setItem(key, JSON.stringify([entry]));
-                    return true;
-                } catch (_retryError) {}
+            // Old recovery copies are expendable; remove the bulky archive, then retry once.
+            try {
+                localStorage.removeItem(key);
+                localStorage.setItem(key, serialized);
+                return true;
+            } catch (retryError) {
+                console.warn('[MB cloud] Не удалось сохранить резервную копию даже после очистки старого архива:', retryError && retryError.message);
+                return false;
             }
-            console.warn('[MB cloud] Не удалось сохранить локальную резервную копию:', firstError && firstError.message);
-            return false;
         }
     } catch (error) {
         console.warn('[MB cloud] Не удалось подготовить локальную резервную копию:', error && error.message);
@@ -1380,6 +1451,9 @@ function loadGameData(d) {
     rebirthCount = d.rebirthCount || 0; 
     rebirthStats = d.rebirthStats || []; 
     activeCheckpoint = Math.max(0, Number(d.activeCheckpoint) || 0);
+    // Restore the separate checkpoint journal only for this exact rebirth.
+    // Rebirth intentionally resets checkpoints and invalidates the previous journal.
+    mbRestoreCheckpointSnapshot(currentSlot, rebirthCount);
     // Recover checkpoints recorded in progress, then migrate stale active selections.
     var checkpointFromProgress = Math.floor(Math.max(highestWaveReached, wave, 1) / 50) * 50;
     highestCheckpoint = Math.max(highestCheckpoint, checkpointFromProgress);
@@ -1487,6 +1561,10 @@ function loadGameData(d) {
 
 function initNewGame() {
     // A genuinely empty slot must not inherit another slot's saved mercy state.
+    // Keep the journal during cloud recovery, but clear it for a brand-new slot.
+    if (currentSlot >= 0 && currentSlot < MB_SAVE_SLOT_COUNT && mbCloudRecoveryPendingSlot !== currentSlot) {
+        try { localStorage.removeItem(mbCheckpointSnapshotKey(currentSlot)); } catch (_error) {}
+    }
     slotData = {};
     window.waystarOwesDebt = false;
     myCards = []; 
@@ -1633,6 +1711,9 @@ window.MBFlushPendingPhoneSaveNow = mbFlushPendingPhoneSaveNow;
 function saveAll(forceImmediate) {
     if (currentSlot < 0) return;
     if (mbCloudRecoveryPendingSlot === currentSlot) return;
+
+    // Save checkpoint progress independently before attempting the large slot write.
+    mbPersistCheckpointSnapshot(currentSlot);
 
     const phoneMode = !!(window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode());
     if (phoneMode && forceImmediate !== true && !mbPhoneSaveFlushActive) {
