@@ -302,11 +302,11 @@
             ls2SpawnSparks(LS2_HEART_X, LS2_HEART_Y, "#ffe27a", 14);
             return;
         }
-        // Срез берётся только от максимального HP перед попаданием, текущее HP не используется.
-        // 180 -> 178,2 -> 176,418. Входящий урон применяется отдельно к ls2PlayerHp.
-        var maxHpBeforeHit = Math.max(0, Number(ls2PlayerMaxHp) || 0);
-        var maxHpCut = maxHpBeforeHit * 0.01;
-        ls2PlayerMaxHp = Math.max(0, maxHpBeforeHit - maxHpCut);
+        // Срез всегда равен 1% исходного максимума боя, а не текущего HP или текущего максимума.
+        // При базе 180 это постоянные 1,8 HP за попадание: 180 -> 178,2 -> 176,4.
+        var originalMaxForCut = Math.max(0, Number(ls2PlayerBaseMaxHp) || 180);
+        var maxHpCut = originalMaxForCut * 0.01;
+        ls2PlayerMaxHp = Math.max(0, ls2PlayerMaxHp - maxHpCut);
         // Current HP loses only the incoming damage. The reduced max is a healing cap, not extra damage.
         ls2PlayerHp = Math.max(0, ls2PlayerHp - incoming);
         if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = ls2PlayerMaxHp;
