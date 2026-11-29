@@ -303,6 +303,7 @@
             return;
         }
         ls2PlayerHp = Math.max(0, ls2PlayerHp - incoming);
+        if (typeof livingStonePlayerHp !== "undefined") livingStonePlayerHp = ls2PlayerHp;
         ls2Invulnerable = 52; ls2HitFlash = 12;
         ls2SetMessage(ls2Phase === "green" ? "ЩИТ НЕ С ТОЙ СТОРОНЫ!" : "СНАРЯД ПОПАЛ! УВОРАЧИВАЙСЯ", 48);
         ls2SpawnSparks(LS2_HEART_X, LS2_HEART_Y, "#ff4545", 10);
@@ -1801,19 +1802,11 @@
                     ls2GreenBurstCount=4;
                     ls2GreenBurstTimer=1;
                 } else if (ls2GreenCurrentPattern === 4) {
-                    // ДВОЙНАЯ СПИРАЛЬ: камни сходятся с обоих боков по двум дугам.
-                    for (var helix=0;helix<4;helix++) {
-                        var fromLeft=(helix%2)===0;
-                        var lane=helix<2?-1:1;
-                        var startX=fromLeft?LS2_GREEN_ARENA.x+3:LS2_GREEN_ARENA.x+LS2_GREEN_ARENA.w-3;
-                        var startY=ls2Clamp(p.y+lane*26,LS2_GREEN_ARENA.y+18,LS2_GREEN_ARENA.y+LS2_GREEN_ARENA.h-12);
-                        var targetX=fromLeft?startX+105:startX-105;
-                        var targetY=ls2Clamp(p.y-lane*18,LS2_GREEN_ARENA.y+18,LS2_GREEN_ARENA.y+LS2_GREEN_ARENA.h-10);
-                        var hdx=targetX-startX,hdy=targetY-startY,hlen=Math.hypot(hdx,hdy)||1;
-                        ls2UniqueAttacks.push({type:"greenStrike",greenStyle:"helix",
-                            x:startX,y:startY,vx:hdx/hlen*4.05,vy:hdy/hlen*4.05,
-                            delay:22,timer:0,life:100,size:10,damage:12,sourceDir:fromLeft?3:1});
-                    }
+                    // Four helix hits are now launched one at a time, alternating sides.
+                    ls2GreenBurstCount = 4;
+                    ls2GreenBurstTimer = 1;
+                    ls2GreenStrikeIndex = 0;
+                    ls2GreenStrikeTimer = 120;
                 } else if (ls2GreenCurrentPattern === 5) {
                     // ПОДЗЕМНЫЕ ШИПЫ: три каменных копья вырываются из пола под разными углами.
                     for (var burrow=0;burrow<3;burrow++) {
@@ -1825,19 +1818,12 @@
                             delay:27+burrow*4,timer:0,life:105,size:11,damage:13,sourceDir:2});
                     }
                 } else if (ls2GreenCurrentPattern === 6) {
-                    // КОМПАС: одновременная атака с четырёх сторон, но с короткой задержкой между ударами.
-                    var compassShots=[
-                        {x:LS2_GREEN_ARENA.x+3,y:p.y,vx:4.15,vy:0,dir:3},
-                        {x:LS2_GREEN_ARENA.x+LS2_GREEN_ARENA.w-3,y:p.y,vx:-4.15,vy:0,dir:1},
-                        {x:p.x,y:LS2_GREEN_ARENA.y+3,vx:0,vy:4.15,dir:0},
-                        {x:p.x,y:LS2_GREEN_ARENA.y+LS2_GREEN_ARENA.h-3,vx:0,vy:-4.15,dir:2}
-                    ];
-                    for (var compass=0;compass<compassShots.length;compass++) {
-                        var cs=compassShots[compass];
-                        ls2UniqueAttacks.push({type:"greenStrike",greenStyle:"compass",
-                            x:cs.x,y:cs.y,vx:cs.vx,vy:cs.vy,delay:12+compass*7,
-                            timer:0,life:100,size:10,damage:12,sourceDir:cs.dir});
-                    }
+                    // Eight single shots: right, top, left, bottom, then repeat.
+                    // Each new projectile is launched 30 frames (0.5 seconds) after the previous one.
+                    ls2GreenBurstCount = 8;
+                    ls2GreenBurstTimer = 1;
+                    ls2GreenStrikeIndex = 0;
+                    ls2GreenStrikeTimer = 240;
                 } else if (ls2GreenCurrentPattern === 7) {
                     // РИКОШЕТ: две горизонтальные плиты меняют направление от стен арены.
                     ls2UniqueAttacks.push({type:"greenStrike",greenStyle:"ricochet",
@@ -1862,7 +1848,38 @@
             if (ls2GreenBurstCount>0 && ls2GreenBurstTimer<=0) {
                 var shotIndex = ls2GreenStrikeIndex++;
                 var side, sx, sy, svx, svy, sdir;
-                if (ls2GreenCurrentPattern===1) {
+                var burstStyle = "fast", burstLife = 92, burstSize = 9, burstDamage = 12;
+
+                if (ls2GreenCurrentPattern===4) {
+                    var fromLeftHelix = (shotIndex % 2) === 0;
+                    var helixLane = shotIndex < 2 ? -1 : 1;
+                    sx = fromLeftHelix ? LS2_GREEN_ARENA.x+3 : LS2_GREEN_ARENA.x+LS2_GREEN_ARENA.w-3;
+                    sy = ls2Clamp(p.y + helixLane*26,
+                        LS2_GREEN_ARENA.y+18, LS2_GREEN_ARENA.y+LS2_GREEN_ARENA.h-12);
+                    var hdx = p.x - sx, hdy = p.y - sy, hlen = Math.hypot(hdx,hdy) || 1;
+                    svx = hdx/hlen*4.05; svy = hdy/hlen*4.05;
+                    sdir = fromLeftHelix ? 3 : 1;
+                    burstStyle = "helix"; burstLife = 112; burstSize = 10; burstDamage = 12;
+                    ls2GreenBurstTimer = 30;
+                } else if (ls2GreenCurrentPattern===6) {
+                    var compassOrder = [1,0,3,2,1,0,3,2];
+                    sdir = compassOrder[shotIndex % compassOrder.length];
+                    if (sdir === 1) {
+                        sx = LS2_GREEN_ARENA.x+LS2_GREEN_ARENA.w-2; sy = p.y;
+                        svx = -5.0; svy = 0;
+                    } else if (sdir === 0) {
+                        sx = p.x; sy = LS2_GREEN_ARENA.y+2;
+                        svx = 0; svy = 5.0;
+                    } else if (sdir === 3) {
+                        sx = LS2_GREEN_ARENA.x+2; sy = p.y;
+                        svx = 5.0; svy = 0;
+                    } else {
+                        sx = p.x; sy = LS2_GREEN_ARENA.y+LS2_GREEN_ARENA.h-2;
+                        svx = 0; svy = -5.0;
+                    }
+                    burstStyle = "compass"; burstLife = 105; burstSize = 10; burstDamage = 12;
+                    ls2GreenBurstTimer = 30;
+                } else if (ls2GreenCurrentPattern===1) {
                     side = shotIndex % 2;
                     sdir = side===0 ? 3 : 1;
                     sx = side===0 ? LS2_GREEN_ARENA.x+2 : LS2_GREEN_ARENA.x+LS2_GREEN_ARENA.w-2;
@@ -1885,8 +1902,9 @@
                     }
                     ls2GreenBurstTimer=22;
                 }
-                ls2UniqueAttacks.push({type:"greenStrike",greenStyle:"fast",
-                    x:sx,y:sy,vx:svx,vy:svy,delay:18,timer:0,life:92,size:9,damage:12,sourceDir:sdir});
+                ls2UniqueAttacks.push({type:"greenStrike",greenStyle:burstStyle,
+                    x:sx,y:sy,vx:svx,vy:svy,delay:18,timer:0,life:burstLife,
+                    size:burstSize,damage:burstDamage,sourceDir:sdir});
                 ls2GreenBurstCount--;
             }
         } else {
@@ -2201,7 +2219,24 @@
     };
     window.MBLivingStoneSuperHealPlayer = function(amount) {
         if (!ls2Active || !ls2NativeMode || !window.livingStoneSuperActive) return null;
-        var requested = Math.max(0, Math.floor(Number(amount) || 0));
+
+        // Native arena damage updates livingStonePlayerHp. Read it before healing
+        // so the Prime's private value cannot remain stale at 100%.
+        var sharedMaxHp = typeof livingStonePlayerMaxHp !== "undefined"
+            ? Number(livingStonePlayerMaxHp) : NaN;
+        if (Number.isFinite(sharedMaxHp) && sharedMaxHp > 0) {
+            ls2PlayerMaxHp = sharedMaxHp;
+        }
+        var sharedHp = typeof livingStonePlayerHp !== "undefined"
+            ? Number(livingStonePlayerHp) : NaN;
+        if (Number.isFinite(sharedHp)) {
+            ls2PlayerHp = ls2Clamp(sharedHp, 0, ls2PlayerMaxHp);
+        } else {
+            ls2PlayerHp = ls2Clamp(Number(ls2PlayerHp) || 0, 0, ls2PlayerMaxHp);
+        }
+
+        // Heal by 10% of maximum HP. At 95%, this restores the remaining 5%.
+        var requested = Math.max(0, Math.ceil(Number(amount) || 0));
         if (!requested || ls2PlayerHp >= ls2PlayerMaxHp) return 0;
         var before = ls2PlayerHp;
         ls2PlayerHp = Math.min(ls2PlayerMaxHp, ls2PlayerHp + requested);
@@ -2257,9 +2292,9 @@
                 "КОПЬЯ: ЧЕРЕДУЙ ← →",
                 "ДОЖДЬ: ЩИТ ↑",
                 "ЗАЛП: СЛЕДИ ЗА СТОРОНАМИ",
-                "ДВОЙНАЯ СПИРАЛЬ: МЕНЯЙ ← →",
+                "СПИРАЛЬ: ОТРАЖАЙ ПО ОДНОМУ ← →",
                 "ПОДЗЕМНЫЕ ШИПЫ: ЩИТ ↓",
-                "КОМПАС: ГОТОВЬ 4 СТОРОНЫ",
+                "КОМПАС: ПРАВО → ВЕРХ → ЛЕВО → НИЗ",
                 "РИКОШЕТ: СЛЕДИ ЗА ОТСКОКОМ",
                 "ЭХО-ПРИЦЕЛ: ЩИТ ↑"
             ];
