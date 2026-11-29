@@ -505,6 +505,7 @@ function initLivingStoneSpaceStars() {
 }
 
 function drawLivingStoneSpaceBackground(c, now, reduced) {
+    if (!livingStoneSpaceStars.length) initLivingStoneSpaceStars();
     var bg = c.createLinearGradient(0, 0, 0, 500);
     bg.addColorStop(0, "#030713");
     bg.addColorStop(0.48, "#080d25");
@@ -2854,7 +2855,7 @@ function livingStoneRenderLoop() {
         ctx.restore();
     }
 
-    if (!finalSceneActive) {
+    if (!finalSceneActive && (livingStoneState === "phase1" || livingStoneState === "phase2")) {
         for (var hi = 0; hi < lsHealDrops.length; hi++) {
             drawLSHealDrop(ctx, lsHealDrops[hi], reduceBossEffects);
         }
