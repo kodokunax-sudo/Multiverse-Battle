@@ -2449,8 +2449,11 @@ function applyLivingStonePlayerDamage(dmg) {
 
     var previousMax = Math.max(0, Number(livingStonePlayerMaxHp) || 0);
     var previousHp = Math.max(0, Number(livingStonePlayerHp) || 0);
-    var maxHpCut = previousMax * 0.01;
-    livingStonePlayerMaxHp = Math.max(0, previousMax - maxHpCut);
+    // Каждый удар уменьшает потолок лечения на 1% ИСХОДНОГО максимума, а не текущего.
+    // При базе 180 это всегда 1,8 HP: 180 -> 178,2 -> 176,4.
+    var originalMax = Math.max(0, Number(livingStonePlayerBaseMaxHp) || previousMax);
+    var maxHpCut = originalMax * 0.01;
+    livingStonePlayerMaxHp = Math.max(0, Math.min(originalMax, previousMax - maxHpCut));
     // Current HP still loses exactly the already-calculated incoming damage.
     livingStonePlayerHp = Math.max(0, previousHp - amount);
     livingStonePlayerHp = Math.min(livingStonePlayerHp, livingStonePlayerMaxHp);
@@ -3235,6 +3238,10 @@ function livingStoneRenderLoop() {
         if (typeof window !== "undefined" && window.livingStoneSuperActive &&
             typeof window.MBDrawLivingStoneSuperBossCore === "function") {
             try { window.MBDrawLivingStoneSuperBossCore(ctx); } catch(e) {}
+        }
+        if (typeof window !== "undefined" && window.livingStoneSuperActive &&
+            typeof window.MBDrawLivingStoneSuperDodgeStamina === "function") {
+            try { window.MBDrawLivingStoneSuperDodgeStamina(ctx); } catch(e) {}
         }
     }
     if (qteBossArm && qteCinematicPhase === "grabbed") drawBossArm();
