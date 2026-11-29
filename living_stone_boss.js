@@ -15,6 +15,7 @@ let livingStoneBossMaxHp = 0;
 let livingStonePlayerHp = 150;
 let livingStonePlayerMaxHp = 150;
 let livingStonePlayerBaseMaxHp = 150;
+let livingStonePlayerMaxHpHitCount = 0;
 let livingStoneAttacks = [];
 let livingStoneEncounterGeneration = 0;
 let livingStoneAttackSequence = 0;
@@ -316,6 +317,7 @@ function _startLivingStoneFightInternal() {
     livingStonePlayerHp = 150;
     livingStonePlayerMaxHp = 150;
     livingStonePlayerBaseMaxHp = 150;
+    livingStonePlayerMaxHpHitCount = 0;
     livingStoneInvulnTimer = 0;
     livingStoneAttacks = []; livingStoneBullets = []; livingStoneParticles = []; livingStoneTexts = [];
     livingStoneAttackTimer = 0; livingStoneAttackType = 0; livingStoneTypeTimer = 400;
@@ -2443,18 +2445,24 @@ function triggerChainExplosion(x, y, damage) {
     chainExplosionsQueue.push({ x: x, y: y, delay: 0, damage: damage });
 }
 
+window.MBResetLivingStonePlayerMaxHpCut = function() {
+    livingStonePlayerMaxHpHitCount = 0;
+};
+
 function applyLivingStonePlayerDamage(dmg) {
     var amount = Math.max(0, Number(dmg) || 0);
     if (amount <= 0) return 0;
 
     var previousMax = Math.max(0, Number(livingStonePlayerMaxHp) || 0);
     var previousHp = Math.max(0, Number(livingStonePlayerHp) || 0);
-    // Каждый удар уменьшает потолок лечения на 1% ИСХОДНОГО максимума, а не текущего.
-    // При базе 180 это всегда 1,8 HP: 180 -> 178,2 -> 176,4.
+    // Каждый успешный удар снимает 1% от неизменной базы боя, а не от текущего максимума.
+    // Для Прайма это всегда 1,8 HP: 180 -> 178,2 -> 176,4.
     var originalMax = Math.max(0, Number(livingStonePlayerBaseMaxHp) || previousMax);
-    var maxHpCut = originalMax * 0.01;
-    livingStonePlayerMaxHp = Math.max(0, Math.min(originalMax, Math.round((previousMax - maxHpCut) * 100) / 100));
-    // Current HP still loses exactly the already-calculated incoming damage.
+    livingStonePlayerMaxHpHitCount = Math.max(0, Math.floor(Number(livingStonePlayerMaxHpHitCount) || 0)) + 1;
+    var maxAfterHits = Math.max(0, Math.round((originalMax - originalMax * 0.01 * livingStonePlayerMaxHpHitCount) * 100) / 100);
+    // Потолок лечения может только снижаться и не восстанавливается лечением/синхронизацией.
+    livingStonePlayerMaxHp = Math.max(0, Math.min(previousMax, maxAfterHits));
+    // Срез максимума отдельный. Текущий HP теряет только обычный рассчитанный урон.
     livingStonePlayerHp = Math.max(0, previousHp - amount);
     livingStonePlayerHp = Math.min(livingStonePlayerHp, livingStonePlayerMaxHp);
 
