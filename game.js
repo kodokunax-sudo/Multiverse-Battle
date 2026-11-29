@@ -673,6 +673,8 @@ async function mbSyncCloudSave(action) {
         return;
     }
     var targetSlot = currentSlot;
+    var retryAfterLocalChange = false;
+    var selectedCheckpointAtRequest = null;
     mbCloudSyncBusy = true;
     mbCloudSyncReadyForUser = null;
     if (mbCloudSaveTimer) { clearTimeout(mbCloudSaveTimer); mbCloudSaveTimer = null; }
@@ -692,8 +694,34 @@ async function mbSyncCloudSave(action) {
             return;
         }
         var localFingerprint = mbCloudFingerprint(localSave);
+        selectedCheckpointAtRequest = Math.max(0, Math.floor(Number(localSave.activeCheckpoint) || 0));
         var marker = mbReadCloudMarker(targetSlot);
         var cloudRow = await api.getCloudSave(targetSlot);
+
+        // The cloud request is asynchronous. A player may change the selected
+        // checkpoint while it is in flight. Never apply a response based on the
+        // older snapshot over newer in-session state.
+        if (currentSlot !== targetSlot || mbCurrentCloudUserId() !== userId) return;
+        var selectedCheckpointNow = Math.max(0, Math.floor(Number(activeCheckpoint) || 0));
+        var latestLocalSave = mbReadCurrentLocalSave(targetSlot);
+        var latestLocalFingerprint = mbValidateCloudSave(latestLocalSave)
+            ? mbCloudFingerprint(latestLocalSave)
+            : null;
+        if (selectedCheckpointNow !== selectedCheckpointAtRequest ||
+            (latestLocalFingerprint && latestLocalFingerprint !== localFingerprint)) {
+            // Persist the newest selection immediately, including on phone mode,
+            // then retry after this sync releases its lock. The retry will upload
+            // local state or resolve a real conflict instead of restoring stale data.
+            if (selectedCheckpointNow !== selectedCheckpointAtRequest && typeof saveAll === 'function') {
+                try { saveAll(true); } catch (saveError) {
+                    console.warn('[MB checkpoint] Не удалось немедленно сохранить выбор перед повторной синхронизацией:', saveError && saveError.message);
+                }
+            }
+            retryAfterLocalChange = true;
+            mbCloudStatus('Во время проверки облака изменился локальный прогресс. Сохраняю новые данные и повторяю синхронизацию без отката чекпоинта.', 'warning');
+            return;
+        }
+
         var cloudFingerprint = cloudRow && mbValidateCloudSave(cloudRow.save_data)
             ? mbCloudFingerprint(cloudRow.save_data)
             : null;
@@ -821,7 +849,9 @@ async function mbSyncCloudSave(action) {
         }
     } finally {
         mbCloudSyncBusy = false;
-        if (currentSlot !== targetSlot && mbCurrentCloudUserId()) {
+        if (retryAfterLocalChange && currentSlot === targetSlot && mbCurrentCloudUserId() === userId) {
+            window.setTimeout(function () { mbSyncCloudSave('auto'); }, 120);
+        } else if (currentSlot !== targetSlot && mbCurrentCloudUserId()) {
             window.setTimeout(function () { mbSyncCloudSave('auto'); }, 0);
         }
     }
