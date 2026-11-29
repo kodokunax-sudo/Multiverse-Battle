@@ -15,6 +15,7 @@ let livingStoneBossMaxHp = 0;
 let livingStonePlayerHp = 150;
 let livingStonePlayerMaxHp = 150;
 let livingStonePlayerBaseMaxHp = 150;
+let livingStoneSuperMaxHpCutHits = 0;
 let livingStoneAttacks = [];
 let livingStoneEncounterGeneration = 0;
 let livingStoneAttackSequence = 0;
@@ -316,6 +317,7 @@ function _startLivingStoneFightInternal() {
     livingStonePlayerHp = 150;
     livingStonePlayerMaxHp = 150;
     livingStonePlayerBaseMaxHp = 150;
+    livingStoneSuperMaxHpCutHits = 0;
     livingStoneInvulnTimer = 0;
     livingStoneAttacks = []; livingStoneBullets = []; livingStoneParticles = []; livingStoneTexts = [];
     livingStoneAttackTimer = 0; livingStoneAttackType = 0; livingStoneTypeTimer = 400;
@@ -2444,19 +2446,24 @@ function triggerChainExplosion(x, y, damage) {
     chainExplosionsQueue.push({ x: x, y: y, delay: 0, damage: damage });
 }
 
+window.MBResetLivingStoneSuperMaxHpCut = function() {
+    livingStoneSuperMaxHpCutHits = 0;
+};
+
 function applyLivingStonePlayerDamage(dmg) {
     var amount = Math.max(0, Number(dmg) || 0);
     if (amount <= 0) return 0;
 
-    var previousMax = Math.max(0, Number(livingStonePlayerMaxHp) || 0);
     var previousHp = Math.max(0, Number(livingStonePlayerHp) || 0);
     if (window.livingStoneSuperActive === true) {
-        // Срез считается от максимального HP прямо перед попаданием, никогда от текущего HP.
-        // 180 -> 178,2 -> 176,418. При любом текущем HP результат среза одинаковый.
-        var maxBeforeHit = Math.max(0, Number(livingStonePlayerMaxHp) || 0);
-        livingStonePlayerMaxHp = Math.max(0, Math.round(maxBeforeHit * 0.99 * 1000) / 1000);
+        // Ровно 1% исходного максимума за каждое отдельное попадание.
+        // Размер урона и текущий HP на позицию среза никак не влияют.
+        var baseMax = Math.max(0, Number(livingStonePlayerBaseMaxHp) || Number(livingStonePlayerMaxHp) || 0);
+        livingStoneSuperMaxHpCutHits++;
+        var fixedCut = baseMax * 0.01 * livingStoneSuperMaxHpCutHits;
+        livingStonePlayerMaxHp = Math.max(0, Math.round((baseMax - fixedCut) * 100) / 100);
     }
-    // Current HP loses only the normal incoming damage. The cap does not deal damage.
+    // Полный обычный урон вычитается отдельно от максимального HP.
     livingStonePlayerHp = Math.max(0, previousHp - amount);
 
     if (typeof window.MBLivingStoneSuperSyncPlayerVitals === "function") {
@@ -3968,11 +3975,11 @@ function drawLivingStoneHpBars() {
     ctx.fillRect(x, y2, greenW, 12);
     ctx.shadowBlur = 0;
 
-    var scarX = x + greenW;
+    var scarX = x + barW * (currentMax / baseMax);
     if (scarW > 0.1) {
         ctx.save();
         ctx.beginPath();
-        ctx.rect(scarX, y2, Math.min(scarW, barW - greenW), 12);
+        ctx.rect(scarX, y2, Math.min(scarW, barW * ((baseMax - currentMax) / baseMax)), 12);
         ctx.clip();
         ctx.fillStyle = "rgba(255, 90, 90, 0.16)";
         ctx.fillRect(scarX, y2, scarW, 12);
