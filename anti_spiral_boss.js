@@ -653,12 +653,12 @@
         c.save();
         c.globalAlpha = pulse;
         c.fillStyle = "rgba(12,2,20,.94)";
-        c.fillRect(22, 185, 356, 92);
+        c.fillRect(22, 180, 356, 122);
         c.strokeStyle = "#ff5f93";
         c.lineWidth = 2.4;
         c.shadowColor = "#e53c9c";
         c.shadowBlur = asFrameReduceGraphics ? 3 : 18;
-        c.strokeRect(22, 185, 356, 92);
+        c.strokeRect(22, 180, 356, 122);
         c.shadowBlur = 0;
         c.textAlign = "center";
         c.fillStyle = "#ff8fb2";
@@ -668,9 +668,12 @@
         c.font = "bold 11px monospace";
         c.fillText("ПОПАДИ В КАРМАННОЕ ИЗМЕРЕНИЕ", 200, 231);
         c.fillText("И РАЗРУШЬ ПЕЧАТЬ ПЕРЕХОДА", 200, 247);
+        c.fillStyle = "#ffb8d0";
+        c.font = "bold 10px monospace";
+        c.fillText("ПОДОЙДИ К АНТИ-СПИРАЛИ, ЧТОБЫ ВОЙТИ", 200, 265);
         c.fillStyle = "#d6aaff";
         c.font = "bold 10px monospace";
-        c.fillText("ПЕЧАТЕЙ РАЗРУШЕНО: " + asPocketDimensionClears + "/3", 200, 265);
+        c.fillText("ПЕЧАТЕЙ РАЗРУШЕНО: " + asPocketDimensionClears + "/3", 200, 286);
         c.restore();
     }
 
@@ -3009,7 +3012,7 @@
         if(t>=18.15) asFinishCinematic(false);
     }
     function asStartBrokenReality(now) {
-        if (asState !== "fight" || now < asMiniCooldownUntil ||
+        if (asState !== "fight" || asPhase >= 4 || now < asMiniCooldownUntil ||
             asPocketDimensionClears >= asPhase ||
             (typeof window.MBIsZenoEraseActive === "function" &&
                 window.MBIsZenoEraseActive("antispiral"))) {
@@ -3403,7 +3406,7 @@
             c.fillStyle = "#d8c4ff";
             c.fillText("ГРАВИТАЦИЯ: " + gravityLabels[asMiniGravityIndex], 200, 64);
             c.fillStyle = "#d8b8ff";
-            c.fillText("ПЕЧАТИ ПЕРЕХОДА: " + asPocketDimensionClears + "/3", 200, 81);
+            c.fillText("ПЕЧАТЬ ПЕРЕХОДА: " + Math.min(3, asPocketDimensionClears + 1) + "/3", 200, 81);
             c.fillStyle = "#8df5ff";
             c.fillText("СОБРАНО: " + asMiniCollected + "/15", 200, 98);
             if(asMiniLasersEnabled){c.fillStyle=asMiniLaserHits>=2?"#ff477f":"#ffb1ea";c.textAlign="right";c.font="bold 10px monospace";c.fillText("ЛАЗЕРЫ "+asMiniLaserHits+"/3",right-8,top-15);}
@@ -4415,6 +4418,7 @@
         var heal=Math.max(0,Math.floor(Number(amount)||0));
         if(!heal || before<=0) return 0;
         asBossHp=Math.min(Math.max(before,Number(asBossMaxHp)||before),before+heal);
+        asUpdatePhaseProgress(asClockNow());
         if(asBoss) asBoss.flash=Math.max(Number(asBoss.flash)||0,4);
         asText(asBoss.x,asBoss.y- asBoss.size-18,"+"+(asBossHp-before)+" HP","#78ffce",40);
         return asBossHp-before;
