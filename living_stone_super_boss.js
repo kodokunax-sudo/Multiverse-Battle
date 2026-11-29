@@ -302,7 +302,10 @@
             ls2SpawnSparks(LS2_HEART_X, LS2_HEART_Y, "#ffe27a", 14);
             return;
         }
+        ls2PlayerMaxHp = Math.max(0, ls2PlayerMaxHp - incoming);
         ls2PlayerHp = Math.max(0, ls2PlayerHp - incoming);
+        ls2PlayerHp = Math.min(ls2PlayerHp, ls2PlayerMaxHp);
+        if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = ls2PlayerMaxHp;
         if (typeof livingStonePlayerHp !== "undefined") livingStonePlayerHp = ls2PlayerHp;
         ls2Invulnerable = 52; ls2HitFlash = 12;
         ls2SetMessage(ls2Phase === "green" ? "ЩИТ НЕ С ТОЙ СТОРОНЫ!" : "СНАРЯД ПОПАЛ! УВОРАЧИВАЙСЯ", 48);
@@ -2217,6 +2220,20 @@
         window.__mbLS2PhaseFrames = frame;
         ls2SetControlVisibility();
     };
+    window.MBLivingStoneSuperSyncPlayerVitals = function(hp, maxHp, baseMaxHp) {
+        if (!ls2Active || !ls2NativeMode || !window.livingStoneSuperActive) return false;
+        var safeMax = Math.max(0, Number(maxHp) || 0);
+        var safeHp = Math.max(0, Number(hp) || 0);
+        ls2PlayerMaxHp = safeMax;
+        ls2PlayerHp = Math.min(safeHp, safeMax);
+        if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = safeMax;
+        if (typeof livingStonePlayerHp !== "undefined") livingStonePlayerHp = ls2PlayerHp;
+        if (typeof livingStonePlayerBaseMaxHp !== "undefined" && Number(baseMaxHp) > 0)
+            livingStonePlayerBaseMaxHp = Number(baseMaxHp);
+        var hpEl = document.getElementById("arenaHP");
+        if (hpEl) hpEl.textContent = Math.ceil(ls2PlayerHp);
+        return true;
+    };
     window.MBLivingStoneSuperHealPlayer = function(amount) {
         if (!ls2Active || !ls2NativeMode || !window.livingStoneSuperActive) return null;
 
@@ -2670,6 +2687,9 @@
         // Первая фаза получает ровно в 1.5 раза меньше HP; резерв второй фазы не меняется.
         ls2BossMaxHp = Math.max(1, Math.floor(originalPrimePhaseOneHp / 1.5));
         ls2BossHp=ls2BossMaxHp; ls2PlayerMaxHp=180; ls2PlayerHp=ls2PlayerMaxHp;
+        if (typeof livingStonePlayerHp !== "undefined") livingStonePlayerHp = ls2PlayerHp;
+        if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = ls2PlayerMaxHp;
+        if (typeof livingStonePlayerBaseMaxHp !== "undefined") livingStonePlayerBaseMaxHp = ls2PlayerMaxHp;
         currentEnemy.maxHp=ls2BossMaxHp; currentEnemy.hp=ls2BossHp;
         ls2Invulnerable=0; ls2HitFlash=0; ls2ShieldFlash=0; ls2ShieldDir=0;
         ls2Bullets=[]; ls2Sparks=[]; ls2Elapsed=0; ls2AttackTimer=54;
