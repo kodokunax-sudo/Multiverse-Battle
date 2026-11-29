@@ -774,8 +774,8 @@
                 const speed = 4.0 + asPhase * .16;
                 asMugannBullets.push({
                     x:muzzleX, y:muzzleY, vx:dx/distance*speed, vy:dy/distance*speed,
-                    radius:5.2, life:132, damage:mugann.damage, trail:[],
-                    color:"#ff6598"
+                    radius:7.4, life:132, damage:mugann.damage, trail:[],
+                    color:"#ff287b"
                 });
                 mugann.fireTimer = asPhase >= 3 ? 58 : 72;
                 mugann.flash = 7;
@@ -790,6 +790,10 @@
             c.strokeStyle = "#ff79a7";
             c.lineWidth = 1.2;
             c.beginPath(); c.ellipse(0, -3, 41, 52, 0, 0, Math.PI*2); c.stroke();
+
+            // Only the protective field is translucent. Restore full opacity for the Mugann itself.
+            c.globalAlpha = 1;
+            c.shadowBlur = 0;
 
             // The unmistakable wide, flattened disc above the body.
             c.save();
@@ -928,26 +932,37 @@
         for (let i = asMugannBullets.length - 1; i >= 0; i--) {
             const bullet = asMugannBullets[i];
             bullet.trail.push({x:bullet.x,y:bullet.y});
-            if (bullet.trail.length > 5) bullet.trail.shift();
+            if (bullet.trail.length > 9) bullet.trail.shift();
             bullet.x += bullet.vx * asTimeScale;
             bullet.y += bullet.vy * asTimeScale;
             bullet.life -= asTimeScale;
             c.save();
             c.lineCap = "round";
+            c.lineJoin = "round";
+            // A long, saturated outer streak stays visible even with reduced effects enabled.
             for (let t = 1; t < bullet.trail.length; t++) {
                 const p0 = bullet.trail[t-1], p1 = bullet.trail[t], f = t / bullet.trail.length;
-                c.globalAlpha = .08 + f * .22;
-                c.strokeStyle = bullet.color || "#ff6598";
-                c.lineWidth = 1 + f * 2;
+                c.globalAlpha = .18 + f * .48;
+                c.strokeStyle = "#ff287b";
+                c.lineWidth = 2 + f * 5;
+                c.beginPath(); c.moveTo(p0.x,p0.y); c.lineTo(p1.x,p1.y); c.stroke();
+                c.globalAlpha = .22 + f * .55;
+                c.strokeStyle = "#ffd1e1";
+                c.lineWidth = .8 + f * 1.5;
                 c.beginPath(); c.moveTo(p0.x,p0.y); c.lineTo(p1.x,p1.y); c.stroke();
             }
-            c.globalAlpha = .96;
-            c.fillStyle = bullet.color || "#ff6598";
-            c.shadowColor = "#ff5a90";
-            c.shadowBlur = reduceGraphics ? 2 : 10;
-            c.beginPath(); c.arc(bullet.x,bullet.y,bullet.radius,0,Math.PI*2); c.fill();
+            // Dark rim + bright core make the projectile readable over both the arena and effects.
+            c.globalAlpha = 1;
+            c.fillStyle = "#ff287b";
+            c.shadowColor = "#ff287b";
+            c.shadowBlur = reduceGraphics ? 4 : 20;
+            c.beginPath(); c.arc(bullet.x,bullet.y,bullet.radius+1.6,0,Math.PI*2); c.fill();
+            c.shadowBlur = 0;
+            c.lineWidth = 1.8;
+            c.strokeStyle = "#3b1027";
+            c.stroke();
             c.fillStyle = "#ffffff";
-            c.beginPath(); c.arc(bullet.x-1,bullet.y-1,1.7,0,Math.PI*2); c.fill();
+            c.beginPath(); c.arc(bullet.x-1.6,bullet.y-1.6,bullet.radius*.43,0,Math.PI*2); c.fill();
             c.restore();
             if (Math.hypot(asPlayer.x-bullet.x,asPlayer.y-bullet.y) < bullet.radius + asPlayer.size*.72) {
                 asDamagePlayer(bullet.damage, "ВЫСТРЕЛ МУГАНА", bullet);
