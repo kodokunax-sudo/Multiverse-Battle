@@ -302,7 +302,10 @@
             ls2SpawnSparks(LS2_HEART_X, LS2_HEART_Y, "#ffe27a", 14);
             return;
         }
-        ls2PlayerMaxHp = Math.max(0, ls2PlayerMaxHp * 0.99);
+        // Потолок лечения снижается на фиксированные 1% от исходного HP за попадание.
+        // При базе 180 это всегда 1,8 HP: 180 -> 178,2 -> 176,4, без компаундирования.
+        var fixedMaxHpCut = Math.max(0, Number(ls2PlayerBaseMaxHp) || 180) * 0.01;
+        ls2PlayerMaxHp = Math.max(0, ls2PlayerMaxHp - fixedMaxHpCut);
         ls2PlayerHp = Math.max(0, ls2PlayerHp - incoming);
         ls2PlayerHp = Math.min(ls2PlayerHp, ls2PlayerMaxHp);
         if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = ls2PlayerMaxHp;
@@ -809,6 +812,7 @@
         ls2StoneShield = null; ls2StoneShieldCooldown = 360;
         ls2UniqueAttacks = []; ls2UniqueDecoys = []; ls2UniqueCracks = [];
         ls2BossDash = null; ls2BossStun = 0; ls2DodgeCooldown = 0;
+        ls2DodgeStamina = ls2DodgeStaminaMax; ls2DodgeStaminaRegenDelay = 0; ls2StaminaEmptyWarnCooldown = 0;
         ls2DodgeStreak = 0; ls2BossHitCount = 0; ls2ShellBreak = null;
         ls2GreenStrikeTimer = 24; ls2GreenStrikeIndex = 0; ls2GreenBlockStreak = 0;
         ls2GreenWaveIndex = 0; ls2GreenCurrentPattern = 0; ls2GreenBurstCount = 0; ls2GreenBurstTimer = 0;
@@ -879,6 +883,9 @@
     var ls2UniqueFrame = 0, ls2UniqueAttackTimer = 300;
     var ls2UniqueAttacks = [], ls2UniqueDecoys = [], ls2UniqueCracks = [];
     var ls2BossDash = null, ls2BossStun = 0, ls2DodgeCooldown = 0;
+    var ls2DodgeStamina = 100, ls2DodgeStaminaMax = 100, ls2DodgeStaminaRegenDelay = 0;
+    var ls2StaminaEmptyWarnCooldown = 0;
+    var LS2_DODGE_STAMINA_COST = 40;
     var ls2DodgeStreak = 0, ls2BossHitCount = 0, ls2ShellBreak = null;
     var ls2GreenStrikeTimer = 25, ls2GreenStrikeIndex = 0, ls2GreenBlockStreak = 0;
     var ls2GreenWaveIndex = 0, ls2GreenCurrentPattern = 0, ls2GreenBurstCount = 0, ls2GreenBurstTimer = 0;
@@ -900,6 +907,16 @@
     var ls2StoneShieldCooldown = 360;
 
     function ls2Clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
+    function ls2UpdateDodgeStamina() {
+        if (ls2StaminaEmptyWarnCooldown > 0) ls2StaminaEmptyWarnCooldown--;
+        if (ls2DodgeStaminaRegenDelay > 0) {
+            ls2DodgeStaminaRegenDelay--;
+            return;
+        }
+        if (ls2BossDash && ls2BossDash.type === "evasive") return;
+        // 0.20 за кадр: полное восстановление примерно за 8,3 секунды после задержки.
+        ls2DodgeStamina = Math.min(ls2DodgeStaminaMax, ls2DodgeStamina + 0.20);
+    }
     function ls2UpdateStoneShield() {
         if (!ls2Live() || (window.__mbLS2GreenPhase || "normal") !== "normal") {
             if (ls2StoneShield) {
@@ -1396,6 +1413,7 @@
         var b = livingStoneBoss, p = livingStonePlayer;
         ls2UniqueFrame++;
         ls2UpdateStoneShield();
+        ls2UpdateDodgeStamina();
         if (ls2DodgeCooldown > 0) ls2DodgeCooldown--;
         if ((window.__mbLS2GreenPhase||"normal")==="chase") {
             b.x=200; b.y=95-Math.min(28,ls2ChaseFrames*0.035); b.rotation+=0.025; b.vx=0;
@@ -1590,6 +1608,14 @@
     function ls2StartEvasiveDodge(bullet,forced) {
         if(!ls2Live()||ls2BossDash||ls2BossStun>0||(!forced&&ls2DodgeCooldown>0)||
             (window.__mbLS2GreenPhase||"normal")!=="normal")return false;
+        // Специальные уклонения тоже тратят стамину: обойти можно только проверку угрозы/КД.
+        if(ls2DodgeStamina + 0.0001 < LS2_DODGE_STAMINA_COST) {
+            if(ls2StaminaEmptyWarnCooldown<=0) {
+                ls2CombatText("СТАМИНЫ НЕДОСТАТОЧНО", "#f0c58d", 36);
+                ls2StaminaEmptyWarnCooldown=90;
+            }
+            return false;
+        }
         if(!forced&&!ls2FindImminentBulletThreat(livingStoneBoss,bullet))return false;
         var boss=livingStoneBoss,fromX=boss.x,fromY=boss.y,target=ls2ChooseDodgeTarget(bullet,boss);
         if(!target)return false;
@@ -1600,9 +1626,11 @@
             if(ls2UniqueDecoys[i].kind==="afterimage")ls2UniqueDecoys.splice(i,1);
         }
         ls2UniqueDecoys.push({x:fromX,y:fromY,timer:20,kind:"afterimage",hits:0,core:0,flash:0});
-        ls2BossDash={type:"evasive",step:0,timer:0,fromX:fromX,fromY:fromY,duration:18,
+        ls2BossDash={type:"evasive",step:0,timer:0,fromX:fromX,fromY:fromY,duration:32,
             targets:[{x:target.x,y:target.y}]};
-        ls2DodgeCooldown=5;
+        ls2DodgeStamina=Math.max(0,ls2DodgeStamina-LS2_DODGE_STAMINA_COST);
+        ls2DodgeStaminaRegenDelay=75;
+        ls2DodgeCooldown=52;
         ls2DodgeStreak=Math.min(12,ls2DodgeStreak+1);
         if(!forced)ls2CombatText("УКЛОНЕНИЕ: РАСЧЁТ ТРАЕКТОРИЙ","#c4ad8e",30);
         return true;
@@ -2274,6 +2302,26 @@
             ls2PlayTone(620, "sine", 0.13, 0.06);
         }
         return healed;
+    };
+    window.getLivingStoneSuperDodgeStamina = function() {
+        return { current: ls2DodgeStamina, max: ls2DodgeStaminaMax,
+            regenDelay: ls2DodgeStaminaRegenDelay, cooldown: ls2DodgeCooldown };
+    };
+    window.MBDrawLivingStoneSuperDodgeStamina = function(c) {
+        if (!ls2Live() || !ls2NativeMode || !window.livingStoneSuperActive || !c || !livingStoneBoss) return;
+        var b = livingStoneBoss, ratio = ls2DodgeStaminaMax > 0 ? ls2DodgeStamina / ls2DodgeStaminaMax : 0;
+        var width = 76, height = 6, x = Number(b.x) - width / 2;
+        var y = Number(b.y) + (Number(b.size) || 44) + 13;
+        c.save();
+        c.globalAlpha = 0.92;
+        c.fillStyle = "rgba(8,12,16,.82)"; c.fillRect(x - 3, y - 11, width + 6, 22);
+        c.fillStyle = "#e9d8bd"; c.font = "bold 8px Arial,sans-serif"; c.textAlign = "center";
+        c.fillText("СТАМИНА " + Math.ceil(ls2DodgeStamina) + "/" + ls2DodgeStaminaMax, Number(b.x), y - 3);
+        c.fillStyle = "rgba(255,255,255,.16)"; c.fillRect(x, y, width, height);
+        c.fillStyle = ratio > 0.45 ? "#83d6aa" : (ratio > 0.18 ? "#e5bd70" : "#c56b62");
+        c.fillRect(x, y, width * ls2Clamp(ratio, 0, 1), height);
+        c.strokeStyle = "rgba(235,226,207,.8)"; c.lineWidth = 0.8; c.strokeRect(x, y, width, height);
+        c.restore();
     };
     window.MBGetLivingStoneSuperPhase = function() {
         return { phase: window.__mbLS2GreenPhase || "normal", frames: Number(window.__mbLS2PhaseFrames)||0,
