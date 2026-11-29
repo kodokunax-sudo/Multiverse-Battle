@@ -2457,9 +2457,9 @@ function applyLivingStonePlayerDamage(dmg) {
         var maxHpCut = previousMax * 0.01;
         livingStonePlayerMaxHp = Math.max(0, previousMax - maxHpCut);
     }
-    // Текущее HP теряет только рассчитанный входящий урон, а затем ограничивается новым максимумом.
+    // Текущее HP теряет ровно входящий урон. Новый максимум не наносит дополнительный урон.
+    // Он ограничивает только последующее лечение, поэтому HP может временно быть выше него.
     livingStonePlayerHp = Math.max(0, previousHp - amount);
-    livingStonePlayerHp = Math.min(livingStonePlayerHp, livingStonePlayerMaxHp);
 
     if (typeof window.MBLivingStoneSuperSyncPlayerVitals === "function") {
         try {
