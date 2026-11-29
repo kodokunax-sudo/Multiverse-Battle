@@ -1375,7 +1375,7 @@ function updateLSModCapsules() {
 }
 
 function spawnLSHealDrop() {
-    if (!livingStoneActive || !window.livingStoneSuperActive || finalSceneActive) return;
+    if (!livingStoneActive || window.livingStoneSuperActive !== true || finalSceneActive) return;
     lsHealDrops.push({
         x: 34 + Math.random() * 332,
         y: -24,
@@ -1387,7 +1387,11 @@ function spawnLSHealDrop() {
 }
 
 function updateLSHealDrops() {
-    if (!window.livingStoneSuperActive || finalSceneActive) return;
+    if (window.livingStoneSuperActive !== true || finalSceneActive) {
+        lsHealDrops.length = 0;
+        lsHealNextSpawnAt = 0;
+        return;
+    }
     var now = typeof performance !== "undefined" ? performance.now() : Date.now();
     if (!lsHealNextSpawnAt) lsHealNextSpawnAt = now + LS_HEAL_SPAWN_INTERVAL_MS;
     if (now >= lsHealNextSpawnAt) {
@@ -2646,6 +2650,9 @@ function livingStoneRenderLoop() {
     
     if (!finalSceneActive && (livingStoneState === "phase1" || livingStoneState === "phase2")) {
         updateLSModCapsules();
+    }
+    if (window.livingStoneSuperActive === true && !finalSceneActive &&
+        (livingStoneState === "phase1" || livingStoneState === "phase2")) {
         updateLSHealDrops();
     }
     updateLSActiveMod();
@@ -2855,7 +2862,8 @@ function livingStoneRenderLoop() {
         ctx.restore();
     }
 
-    if (!finalSceneActive && (livingStoneState === "phase1" || livingStoneState === "phase2")) {
+    if (window.livingStoneSuperActive === true && !finalSceneActive &&
+        (livingStoneState === "phase1" || livingStoneState === "phase2")) {
         for (var hi = 0; hi < lsHealDrops.length; hi++) {
             drawLSHealDrop(ctx, lsHealDrops[hi], reduceBossEffects);
         }
