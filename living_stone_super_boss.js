@@ -888,7 +888,7 @@
     var ls2BossDash = null, ls2BossStun = 0, ls2DodgeCooldown = 0;
     var ls2DodgeStamina = 100, ls2DodgeStaminaMax = 100, ls2DodgeStaminaRegenDelay = 0;
     var ls2StaminaEmptyWarnCooldown = 0;
-    var LS2_DODGE_STAMINA_COST = 60;
+    var LS2_DODGE_STAMINA_COST = 45;
     var ls2DodgeStreak = 0, ls2BossHitCount = 0, ls2ShellBreak = null;
     var ls2GreenStrikeTimer = 25, ls2GreenStrikeIndex = 0, ls2GreenBlockStreak = 0;
     var ls2GreenWaveIndex = 0, ls2GreenCurrentPattern = 0, ls2GreenBurstCount = 0, ls2GreenBurstTimer = 0;
@@ -917,8 +917,8 @@
             return;
         }
         if (ls2BossDash && ls2BossDash.type === "evasive") return;
-        // 0.20 за кадр: полное восстановление примерно за 8,3 секунды после задержки.
-        ls2DodgeStamina = Math.min(ls2DodgeStaminaMax, ls2DodgeStamina + 0.16);
+        // 0.25 за кадр: после задержки стамина восстанавливается быстрее, но не мгновенно.
+        ls2DodgeStamina = Math.min(ls2DodgeStaminaMax, ls2DodgeStamina + 0.25);
     }
     function ls2UpdateStoneShield() {
         if (!ls2Live() || (window.__mbLS2GreenPhase || "normal") !== "normal") {
@@ -1632,8 +1632,8 @@
         ls2BossDash={type:"evasive",step:0,timer:0,fromX:fromX,fromY:fromY,duration:42,
             targets:[{x:target.x,y:target.y}]};
         ls2DodgeStamina=Math.max(0,ls2DodgeStamina-LS2_DODGE_STAMINA_COST);
-        ls2DodgeStaminaRegenDelay=150;
-        ls2DodgeCooldown=110;
+        ls2DodgeStaminaRegenDelay=105;
+        ls2DodgeCooldown=80;
         ls2DodgeStreak=Math.min(12,ls2DodgeStreak+1);
         if(!forced)ls2CombatText("УКЛОНЕНИЕ: РАСЧЁТ ТРАЕКТОРИЙ","#c4ad8e",30);
         return true;
