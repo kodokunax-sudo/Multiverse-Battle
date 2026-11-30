@@ -193,14 +193,15 @@
             ls2Stop(true); return;
         }
         var nativePhase=window.__mbLS2GreenPhase||"normal";
-        if (nativePhase==="escape" && (window.__mbLS2EscapeStage||"")==="puzzle") {
+        if (nativePhase==="escape" && ["puzzle","collapseRun"].indexOf(window.__mbLS2EscapeStage||"")>=0) {
+            var escapeStageNow=window.__mbLS2EscapeStage||"";
             if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","w","W","a","A","s","S","d","D"].indexOf(key)>=0) {
                 ls2PuzzleKeys[key]=true;
                 ev.preventDefault(); ev.stopPropagation();
                 if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
                 return;
             }
-            if ((key===" " || key==="Spacebar" || key==="x" || key==="X") && !ev.repeat) {
+            if (escapeStageNow==="puzzle" && (key===" " || key==="Spacebar" || key==="x" || key==="X") && !ev.repeat) {
                 ev.preventDefault(); ev.stopPropagation();
                 if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
                 ls2TogglePuzzlePolarity();
@@ -1293,16 +1294,23 @@
                 {x:200,y:390,r:22,index:2}
             ],
             cores:[
-                {x:125,y:224,vx:.25,vy:-.12,r:17,index:0,dock:0,locked:false,spin:0},
-                {x:275,y:224,vx:-.22,vy:.13,r:17,index:1,dock:0,locked:false,spin:1.9},
-                {x:200,y:315,vx:.12,vy:-.2,r:18,index:2,dock:0,locked:false,spin:3.8}
+                {x:125,y:224,vx:.25,vy:-.12,r:20,index:0,kind:"heavy",name:"ТЯЖЁЛОЕ",color:"#c8a47a",mass:1.75,dock:0,locked:false,spin:0,portalCooldown:0},
+                {x:275,y:224,vx:-.22,vy:.13,r:17,index:1,kind:"unstable",name:"НЕСТАБИЛЬНОЕ",color:"#8fffbc",mass:.9,dock:0,locked:false,spin:1.9,pulseCooldown:190,pulseWarning:0,pulseFlash:0,portalCooldown:0},
+                {x:200,y:315,vx:.12,vy:-.2,r:18,index:2,kind:"reflect",name:"ОТРАЖЕНИЯ",color:"#a8eaff",mass:1,dock:0,locked:false,spin:3.8,portalCooldown:0}
             ],
             platforms:[
-                {x:200,y:164,w:84,h:18,phase:0,period:230,on:142},
-                {x:104,y:315,w:64,h:16,phase:74,period:205,on:122},
-                {x:296,y:315,w:64,h:16,phase:145,period:215,on:128}
+                {x:200,y:164,w:84,h:18,phase:0,period:230,on:142,fall:0},
+                {x:104,y:315,w:64,h:16,phase:74,period:205,on:122,fall:0},
+                {x:296,y:315,w:64,h:16,phase:145,period:215,on:128,fall:0}
             ],
-            lastTide:0
+            portals:[
+                {x:42,y:257,r:17,angle:0,flash:0},
+                {x:358,y:355,r:17,angle:Math.PI,flash:0}
+            ],
+            anchor:{x:200,y:164,r:30,hold:0},
+            wave:{timer:320,phase:"idle",warning:0,radius:0,hitPlayer:false,hitCores:[]},
+            echo:{timer:480,phase:"idle",warning:0,active:0,x:200,y:250,polarityFlip:0,deflected:false,falsePlatform:null},
+            lastTide:0,exitRun:null
         };
         if(typeof livingStonePlayer!=="undefined"&&livingStonePlayer){
             livingStonePlayer.x=200;livingStonePlayer.y=444;
@@ -1347,7 +1355,90 @@
             puzzle.lastTide=tideStep;
             if(typeof playArenaSound==="function")playArenaSound(tideSign>0?240:440,"sine",.2,.045);
         }
-        var effectiveSign=puzzle.polarity*tideSign;
+
+        var heavyCore=puzzle.cores[0],anchor=puzzle.anchor;
+        if(anchor&&heavyCore&&!heavyCore.locked){
+            var anchorDistance=Math.hypot(heavyCore.x-anchor.x,heavyCore.y-anchor.y);
+            if(anchorDistance<anchor.r+heavyCore.r+9)anchor.hold=Math.min(180,anchor.hold+step*1.6);
+            else anchor.hold=Math.max(0,anchor.hold-step*.8);
+        }else if(anchor)anchor.hold=Math.max(0,anchor.hold-step);
+
+        var wave=puzzle.wave;
+        if(wave){
+            if(wave.phase==="idle"){
+                wave.timer-=step;
+                if(wave.timer<=0){
+                    wave.phase="warning";wave.warning=42;wave.radius=24;
+                    wave.hitPlayer=false;wave.hitCores=[];
+                    if(typeof playArenaSound==="function")playArenaSound(118,"sawtooth",.22,.065);
+                }
+            }else if(wave.phase==="warning"){
+                wave.warning=Math.max(0,wave.warning-step);
+                if(wave.warning<=0){
+                    wave.phase="pulse";wave.radius=24;
+                    if(typeof playArenaSound==="function")playArenaSound(74,"square",.24,.075);
+                }
+            }else if(wave.phase==="pulse"){
+                wave.radius+=7.2*step;
+                if(!wave.hitPlayer){
+                    var playerWaveDist=Math.hypot(player.x-200,player.y-250);
+                    if(Math.abs(playerWaveDist-wave.radius)<18+step*5){
+                        var pwx=player.x-200,pwy=player.y-250,pwl=Math.hypot(pwx,pwy)||1;
+                        player.x=ls2Clamp(player.x+pwx/pwl*25,22,378);
+                        player.y=ls2Clamp(player.y+pwy/pwl*25,100,464);
+                        wave.hitPlayer=true;puzzle.waveFlash=16;
+                    }
+                }
+                for(var wi=0;wi<puzzle.cores.length;wi++){
+                    var waveCore=puzzle.cores[wi];
+                    if(waveCore.locked||wave.hitCores[wi])continue;
+                    var cwx=waveCore.x-200,cwy=waveCore.y-250,cwd=Math.hypot(cwx,cwy)||1;
+                    if(Math.abs(cwd-wave.radius)<18+step*5){
+                        waveCore.vx+=(cwx/cwd)*1.8;waveCore.vy+=(cwy/cwd)*1.8;
+                        wave.hitCores[wi]=true;
+                    }
+                }
+                if(wave.radius>222){wave.phase="idle";wave.timer=300;wave.radius=0;}
+            }
+        }
+
+        var echo=puzzle.echo;
+        if(echo){
+            if(echo.phase==="idle"){
+                echo.timer-=step;
+                if(echo.timer<=0){
+                    echo.phase="warning";echo.warning=48;
+                    echo.x=echo.x<200?300:100;echo.y=180+(puzzle.frames%3)*55;
+                    echo.falsePlatform={x:echo.x,y:echo.y+42,w:82,h:13};
+                    if(typeof playArenaSound==="function")playArenaSound(205,"triangle",.25,.06);
+                }
+            }else if(echo.phase==="warning"){
+                echo.warning=Math.max(0,echo.warning-step);
+                if(echo.warning<=0&&!echo.deflected){
+                    var nearestEchoCore=null,nearestEchoDist=Infinity;
+                    for(var ei=0;ei<puzzle.cores.length;ei++){
+                        var echoCore=puzzle.cores[ei];
+                        if(echoCore.locked)continue;
+                        var echoDist=Math.hypot(echoCore.x-echo.x,echoCore.y-echo.y);
+                        if(echoDist<nearestEchoDist){nearestEchoDist=echoDist;nearestEchoCore=echoCore;}
+                    }
+                    if(nearestEchoCore){
+                        var ex=nearestEchoCore.x-echo.x,ey=nearestEchoCore.y-echo.y,el=Math.hypot(ex,ey)||1;
+                        nearestEchoCore.vx+=(ex/el)*2.7;nearestEchoCore.vy+=(ey/el)*2.7;
+                        echo.polarityFlip=90;
+                    }
+                    echo.deflected=true;echo.phase="active";echo.active=72;
+                    if(typeof playArenaSound==="function")playArenaSound(92,"sawtooth",.28,.07);
+                }
+            }else if(echo.phase==="active"){
+                echo.active=Math.max(0,echo.active-step);
+                echo.polarityFlip=Math.max(0,echo.polarityFlip-step);
+                if(echo.active<=0){echo.phase="idle";echo.timer=440;echo.falsePlatform=null;echo.deflected=false;}
+            }
+        }
+        if(puzzle.waveFlash>0)puzzle.waveFlash=Math.max(0,puzzle.waveFlash-step);
+        window.__mbLS2EscapeHeartPos={x:player.x,y:player.y};
+        var effectiveSign=puzzle.polarity*tideSign*((puzzle.echo&&puzzle.echo.polarityFlip>0)?-1:1);
         for(var i=0;i<puzzle.cores.length;i++){
             var core=puzzle.cores[i];
             if(core.locked)continue;
@@ -1355,29 +1446,77 @@
             var dx=player.x-core.x,dy=player.y-core.y;
             var dist=Math.hypot(dx,dy)||1;
             var influence=ls2Clamp(1-dist/255,0,1);
-            var force=.205*influence*effectiveSign;
+            var force=.205*influence*effectiveSign/(Number(core.mass)||1);
             core.vx+=(dx/dist)*force*step;
             core.vy+=(dy/dist)*force*step;
+
+            if(core.kind==="unstable"){
+                if(core.pulseFlash>0)core.pulseFlash=Math.max(0,core.pulseFlash-step);
+                if(core.pulseWarning>0){
+                    core.pulseWarning=Math.max(0,core.pulseWarning-step);
+                    if(core.pulseWarning<=0){
+                        core.pulseFlash=24;core.pulseCooldown=260;
+                        var udx=player.x-core.x,udy=player.y-core.y,ud=Math.hypot(udx,udy)||1;
+                        if(ud<138){
+                            player.x=ls2Clamp(player.x+udx/ud*22,22,378);
+                            player.y=ls2Clamp(player.y+udy/ud*22,100,464);
+                        }
+                        for(var uj=0;uj<puzzle.cores.length;uj++){
+                            var uc=puzzle.cores[uj];
+                            if(uc===core||uc.locked)continue;
+                            var ux=uc.x-core.x,uy=uc.y-core.y,ul=Math.hypot(ux,uy)||1;
+                            if(ul<150){uc.vx+=ux/ul*1.35;uc.vy+=uy/ul*1.35;}
+                        }
+                        if(typeof playArenaSound==="function")playArenaSound(82,"square",.18,.065);
+                    }
+                }else{
+                    core.pulseCooldown-=step;
+                    if(core.pulseCooldown<=0)core.pulseWarning=38;
+                }
+            }
+            if(core.portalCooldown>0)core.portalCooldown=Math.max(0,core.portalCooldown-step);
             var cx=200-core.x,cy=250-core.y,centerDist=Math.hypot(cx,cy)||1;
             core.vx+=(cx/centerDist)*.018*tideSign*step;
             core.vy+=(cy/centerDist)*.018*tideSign*step;
             core.vx+=(-cy/centerDist)*.006*step;
             core.vy+=(cx/centerDist)*.006*step;
-            core.vx*=Math.pow(.992,step);
-            core.vy*=Math.pow(.992,step);
+            var drag=core.kind==="heavy"?.995:(core.kind==="unstable"?.989:.992);
+            core.vx*=Math.pow(drag,step);
+            core.vy*=Math.pow(drag,step);
             var speed=Math.hypot(core.vx,core.vy);
-            if(speed>5.1){core.vx=core.vx/speed*5.1;core.vy=core.vy/speed*5.1;}
+            var speedCap=core.kind==="heavy"?3.8:(core.kind==="unstable"?5.5:5.1);
+            if(speed>speedCap){core.vx=core.vx/speed*speedCap;core.vy=core.vy/speed*speedCap;}
             core.x+=core.vx*step;core.y+=core.vy*step;
             if(core.x<25+core.r){core.x=25+core.r;core.vx=Math.abs(core.vx)*.72;}
             if(core.x>375-core.r){core.x=375-core.r;core.vx=-Math.abs(core.vx)*.72;}
             if(core.y<102+core.r){core.y=102+core.r;core.vy=Math.abs(core.vy)*.72;}
             if(core.y>462-core.r){core.y=462-core.r;core.vy=-Math.abs(core.vy)*.72;}
 
+            if(core.kind==="reflect"&&core.portalCooldown<=0&&puzzle.portals){
+                for(var portalIndex=0;portalIndex<puzzle.portals.length;portalIndex++){
+                    var entryPortal=puzzle.portals[portalIndex];
+                    if(Math.hypot(core.x-entryPortal.x,core.y-entryPortal.y)<entryPortal.r+core.r*.55){
+                        var exitPortal=puzzle.portals[1-portalIndex];
+                        var oldVx=core.vx,oldVy=core.vy;
+                        core.x=exitPortal.x+(portalIndex===0?-23:23);core.y=exitPortal.y;
+                        core.vx=portalIndex===0?-oldVy*.94:oldVy*.94;
+                        core.vy=portalIndex===0?oldVx*.94:-oldVx*.94;
+                        core.portalCooldown=76;entryPortal.flash=18;exitPortal.flash=18;
+                        if(typeof playArenaSound==="function")playArenaSound(520,"sine",.18,.055);
+                        if(typeof spawnLivingStoneParticles==="function")
+                            spawnLivingStoneParticles(exitPortal.x,exitPortal.y,12,"#a8eaff",3.1);
+                        break;
+                    }
+                }
+            }
+
             for(var p=0;p<puzzle.platforms.length;p++){
                 var platform=puzzle.platforms[p];
                 var platformCycle=(puzzle.frames+platform.phase)%platform.period;
                 platform.active=platformCycle<platform.on;
                 platform.warning=platformCycle>=platform.on&&platformCycle<platform.on+24;
+                platform.fall=platformCycle>=platform.on+24?ls2Clamp((platformCycle-platform.on-24)/60,0,1):0;
+                if(p===0&&puzzle.anchor&&puzzle.anchor.hold>0){platform.active=true;platform.warning=false;platform.fall=0;}
                 if(!platform.active)continue;
                 var ox=core.x-platform.x,oy=core.y-platform.y;
                 var overlapX=platform.w/2+core.r-Math.abs(ox);
@@ -1436,22 +1575,94 @@
 
     function ls2StartEscapeRun() {
         if (ls2EscapeStage !== "puzzleSolved" || !ls2GravityPuzzle || !ls2GravityPuzzle.solved) return;
-        ls2EscapeRunStart = {x:ls2GravityPuzzle.player.x,y:ls2GravityPuzzle.player.y};
-        window.__mbLS2EscapeControls = false;
         ls2PuzzleKeys=Object.create(null);ls2RemovePuzzlePolarityButton();
         if (typeof lsTouchActive !== "undefined") { lsTouchActive = false; lsTouchId = null; }
         if (typeof livingStoneBullets !== "undefined") livingStoneBullets.length = 0;
-        ls2SetEscapeStage("runForward");
-        if (typeof livingStoneScreenFlash !== "undefined") {
-            livingStoneScreenFlash = 18;livingStoneScreenFlashColor = "#fff0d5";
+        ls2EscapeRunStart={x:200,y:444};
+        ls2GravityPuzzle.player.x=200;ls2GravityPuzzle.player.y=444;
+        if(typeof livingStonePlayer!=="undefined"&&livingStonePlayer){livingStonePlayer.x=200;livingStonePlayer.y=444;}
+        ls2GravityPuzzle.exitRun={
+            frames:0,timeLeft:660,spawnTimer:24,rocks:[],hitCooldown:0,
+            portal:{x:200,y:112,r:34,flash:0},compression:0,rockIndex:0
+        };
+        window.__mbLS2EscapeControls=false;
+        window.__mbLS2EscapeHeartPos={x:200,y:444};
+        ls2SetEscapeStage("collapseRun");
+        if(typeof livingStoneScreenFlash!=="undefined"){livingStoneScreenFlash=18;livingStoneScreenFlashColor="#fff0d5";}
+        if(typeof spawnLivingStoneParticles==="function"){
+            spawnLivingStoneParticles(200,250,54,"#c5b99f",5);
+            spawnLivingStoneParticles(200,112,30,"#caa4ff",4);
         }
-        if (typeof spawnLivingStoneParticles === "function") {
-            spawnLivingStoneParticles(ls2EscapePrisonCenter.x,ls2EscapePrisonCenter.y,54,"#c5b99f",5);
-            spawnLivingStoneParticles(ls2EscapePrisonCenter.x,ls2EscapePrisonCenter.y,30,"#caa4ff",4);
-        }
-        if (typeof playArenaSound === "function") {
+        if(typeof playArenaSound==="function"){
             playArenaSound(118,"square",.32,.18);
-            setTimeout(function(){if(ls2Active&&ls2EscapeStage==="runForward")playArenaSound(74,"sawtooth",.55,.14);},150);
+            setTimeout(function(){if(ls2Active&&ls2EscapeStage==="collapseRun")playArenaSound(74,"sawtooth",.55,.14);},150);
+        }
+        ls2SetMessage("ИЗМЕРЕНИЕ РУШИТСЯ! ДОБЕРИСЬ ДО ПОРТАЛА!",140);
+    }
+
+    function ls2UpdateCollapseRun(step) {
+        var puzzle=ls2GravityPuzzle,run=puzzle&&puzzle.exitRun;
+        if(!puzzle||!run||!puzzle.player)return;
+        run.frames+=step;run.timeLeft-=step;
+        var player=puzzle.player,mx=0,my=0;
+        if(ls2PuzzleKeys.ArrowLeft||ls2PuzzleKeys.a||ls2PuzzleKeys.A)mx--;
+        if(ls2PuzzleKeys.ArrowRight||ls2PuzzleKeys.d||ls2PuzzleKeys.D)mx++;
+        if(ls2PuzzleKeys.ArrowUp||ls2PuzzleKeys.w||ls2PuzzleKeys.W)my--;
+        if(ls2PuzzleKeys.ArrowDown||ls2PuzzleKeys.s||ls2PuzzleKeys.S)my++;
+        if(mx&&my){mx*=.7071;my*=.7071;}
+        if(typeof lsTouchActive!=="undefined"&&lsTouchActive&&
+            typeof lsTouchX!=="undefined"&&typeof lsTouchY!=="undefined"){
+            var tx=(Number(lsTouchX)-player.x)/100,ty=(Number(lsTouchY)-player.y)/100;
+            var tl=Math.hypot(tx,ty);
+            if(tl>.13){mx=tx/Math.max(1,tl);my=ty/Math.max(1,tl);}
+        }
+        run.compression=ls2Clamp(run.frames/660,0,1);
+        var edge=24+run.compression*22;
+        player.x=ls2Clamp(player.x+mx*3.65*step,edge,400-edge);
+        player.y=ls2Clamp(player.y+my*3.65*step,98+run.compression*14,466-run.compression*18);
+        if(run.hitCooldown>0)run.hitCooldown=Math.max(0,run.hitCooldown-step);
+        run.spawnTimer-=step;
+        if(run.spawnTimer<=0&&run.rocks.length<5){
+            var lanes=[68,132,200,268,332],lane=lanes[run.rockIndex%lanes.length];
+            run.rockIndex++;
+            run.rocks.push({x:lane,y:86,warning:24,speed:2.9+(run.rockIndex%3)*.28,
+                r:16+(run.rockIndex%2)*3,spin:run.rockIndex*.7,hit:false});
+            run.spawnTimer=62;
+        }
+        for(var ri=run.rocks.length-1;ri>=0;ri--){
+            var rock=run.rocks[ri];
+            if(rock.warning>0)rock.warning=Math.max(0,rock.warning-step);
+            else{
+                rock.y+=rock.speed*step;rock.spin+=.045*step;
+                if(!rock.hit&&run.hitCooldown<=0&&Math.hypot(player.x-rock.x,player.y-rock.y)<rock.r+12){
+                    rock.hit=true;run.hitCooldown=38;run.timeLeft=Math.max(0,run.timeLeft-22);
+                    var away=player.x-rock.x||((run.rockIndex%2)?1:-1);
+                    player.x=ls2Clamp(player.x+Math.sign(away)*34,edge,400-edge);
+                    player.y=ls2Clamp(player.y+22,98,466);
+                    run.hitFlash=18;
+                    if(typeof playArenaSound==="function")playArenaSound(92,"square",.12,.06);
+                }
+            }
+            if(rock.y>520)run.rocks.splice(ri,1);
+        }
+        if(run.hitFlash>0)run.hitFlash=Math.max(0,run.hitFlash-step);
+        if(run.portal.flash>0)run.portal.flash=Math.max(0,run.portal.flash-step);
+        else run.portal.flash=Math.max(0,8+Math.sin(run.frames*.12)*8);
+        window.__mbLS2EscapeHeartPos={x:player.x,y:player.y};
+        if(typeof livingStonePlayer!=="undefined"&&livingStonePlayer){livingStonePlayer.x=player.x;livingStonePlayer.y=player.y;}
+        if(Math.hypot(player.x-run.portal.x,player.y-run.portal.y)<run.portal.r+12){
+            ls2EscapeRunStart={x:player.x,y:player.y};
+            window.__mbLS2EscapeControls=false;ls2PuzzleKeys=Object.create(null);
+            ls2SetEscapeStage("runForward");
+            if(typeof playArenaSound==="function")playArenaSound(920,"sine",.35,.1);
+            if(typeof livingStoneScreenFlash!=="undefined"){livingStoneScreenFlash=16;livingStoneScreenFlashColor="#d8c1ff";}
+            return;
+        }
+        if(run.timeLeft<=0){
+            player.x=200;player.y=444;run.timeLeft=480;run.rocks=[];
+            run.spawnTimer=30;run.hitCooldown=65;
+            ls2SetMessage("ОБВАЛ ОТБРОСИЛ ТЕБЯ! ЕЩЁ ОДНА ПОПЫТКА!",105);
+            if(typeof playArenaSound==="function")playArenaSound(66,"sawtooth",.32,.07);
         }
     }
 
@@ -1590,6 +1801,9 @@
                 window.__mbLS2EscapeHeartPos={x:player.x,y:player.y};
             }
             if(f>=105){ls2StartEscapeRun();return;}
+        } else if (stage === "collapseRun") {
+            ls2UpdateCollapseRun(step);
+            if(player&&ls2GravityPuzzle){player.x=ls2GravityPuzzle.player.x;player.y=ls2GravityPuzzle.player.y;}
         } else if (stage === "runForward") {
             if (player) {
                 var runProgress = ls2Clamp(f/108,0,1);
@@ -1662,6 +1876,51 @@
         c.beginPath();c.ellipse(200,250,holeR*1.18,holeR*.39,-t*.7,0,Math.PI*2);c.stroke();
         c.fillStyle="#000";c.beginPath();c.arc(200,250,holeR,0,Math.PI*2);c.fill();
 
+        if(puzzle.portals){
+            for(var portalDraw=0;portalDraw<puzzle.portals.length;portalDraw++){
+                var gate=puzzle.portals[portalDraw],gateSpin=t*1.5+portalDraw*Math.PI;
+                c.save();c.translate(gate.x,gate.y);c.rotate(gateSpin);
+                c.strokeStyle="#8feaff";c.lineWidth=3;c.shadowColor="#69ddff";c.shadowBlur=ls2ReduceEffects?1:16;
+                c.beginPath();c.ellipse(0,0,gate.r+5,gate.r+11,0,0,Math.PI*2);c.stroke();
+                c.strokeStyle="rgba(215,250,255,.72)";c.lineWidth=1.2;
+                c.beginPath();c.ellipse(0,0,gate.r-2,gate.r+3,0,0,Math.PI*2);c.stroke();
+                c.fillStyle="rgba(85,201,255,.22)";c.beginPath();c.arc(0,0,gate.r,0,Math.PI*2);c.fill();
+                c.fillStyle="#e9fbff";c.font="900 9px Arial,sans-serif";c.textAlign="center";c.fillText(portalDraw===0?"A":"B",0,3);
+                c.restore();
+            }
+        }
+        if(puzzle.anchor){
+            var an=puzzle.anchor,anchorPower=ls2Clamp(an.hold/180,0,1);
+            c.save();c.translate(an.x,an.y);
+            c.strokeStyle=anchorPower>.05?"#e6c18e":"rgba(188,156,122,.48)";
+            c.lineWidth=2;c.shadowColor="#e9bd7a";c.shadowBlur=anchorPower>0?14:3;
+            c.beginPath();c.arc(0,0,an.r,0,Math.PI*2);c.stroke();
+            c.beginPath();c.moveTo(-12,0);c.lineTo(12,0);c.moveTo(0,-12);c.lineTo(0,12);c.stroke();
+            c.globalAlpha=.16+anchorPower*.45;c.fillStyle="#eac18a";c.beginPath();c.arc(0,0,an.r-4,0,Math.PI*2);c.fill();
+            c.restore();
+        }
+        if(puzzle.wave&&puzzle.wave.phase!=="idle"){
+            var waveRadius=puzzle.wave.phase==="warning"?24+(42-puzzle.wave.warning)*.5:puzzle.wave.radius;
+            c.save();c.globalAlpha=puzzle.wave.phase==="warning"?.35+Math.sin(t*13)*.25:.72;
+            c.strokeStyle="#d7a4ff";c.lineWidth=puzzle.wave.phase==="warning"?2:3;
+            c.shadowColor="#bd79ff";c.shadowBlur=ls2ReduceEffects?1:14;
+            c.beginPath();c.arc(200,250,waveRadius,0,Math.PI*2);c.stroke();c.restore();
+        }
+        if(puzzle.echo&&puzzle.echo.phase!=="idle"){
+            var echo=puzzle.echo,echoAlpha=echo.phase==="warning"?.28+.18*Math.sin(t*12):.52;
+            c.save();c.globalAlpha=echoAlpha;c.translate(echo.x,echo.y);
+            c.shadowColor="#a77aff";c.shadowBlur=ls2ReduceEffects?1:20;c.strokeStyle="#b99aff";c.lineWidth=2;c.setLineDash([5,4]);
+            c.beginPath();c.arc(0,0,28+Math.sin(t*4)*4,0,Math.PI*2);c.stroke();c.setLineDash([]);
+            c.fillStyle="rgba(126,91,167,.22)";c.beginPath();c.moveTo(-22,-7);c.lineTo(-13,-24);c.lineTo(10,-27);c.lineTo(25,-5);c.lineTo(17,17);c.lineTo(-12,21);c.closePath();c.fill();
+            c.strokeStyle="#d8c4ff";c.beginPath();c.moveTo(-9,-5);c.lineTo(-3,-8);c.moveTo(8,-5);c.lineTo(14,-8);c.stroke();
+            if(echo.falsePlatform){
+                c.globalAlpha=.25+.18*Math.sin(t*9);c.strokeStyle="#c8aaff";c.lineWidth=2;
+                c.beginPath();c.moveTo(echo.falsePlatform.x-echo.falsePlatform.w/2,echo.falsePlatform.y);
+                c.lineTo(echo.falsePlatform.x+echo.falsePlatform.w/2,echo.falsePlatform.y);c.stroke();
+            }
+            c.restore();
+        }
+
         if(stage==="puzzleIntro"){
             var reveal=ls2Clamp((Number(window.__mbLS2PhaseFrames)||0)/108,0,1);
             c.save();c.globalAlpha=.45+reveal*.55;c.fillStyle="rgba(3,3,10,.64)";c.fillRect(25,175,350,145);
@@ -1698,10 +1957,17 @@
             pl.active=cycle<pl.on;pl.warning=cycle>=pl.on&&cycle<pl.on+24;
             var floatY=pl.y+Math.sin(t*.8+i*2)*4;
             c.save();c.globalAlpha=pl.active?.78:(pl.warning?.38:.12);c.translate(pl.x,floatY);
-            c.fillStyle=pl.active?"#554865":"#392b4b";c.strokeStyle=pl.warning?"#d5a5ff":"#a88abe";
+            c.globalAlpha*=pl.fall>0?Math.max(.05,1-pl.fall):1;
+            c.fillStyle=pl.active?"#554865":"#392b4b";c.strokeStyle=pl.warning?"#f2b5ff":"#a88abe";
             c.shadowColor=pl.warning?"#d39bff":"#805fa6";c.shadowBlur=pl.warning?15:7;
             c.beginPath();c.moveTo(-pl.w/2,0);c.lineTo(-pl.w*.34,-pl.h/2);c.lineTo(pl.w*.33,-pl.h/2);
-            c.lineTo(pl.w/2,0);c.lineTo(pl.w*.32,pl.h/2);c.lineTo(-pl.w*.32,pl.h/2);c.closePath();c.fill();c.stroke();c.restore();
+            c.lineTo(pl.w/2,0);c.lineTo(pl.w*.32,pl.h/2);c.lineTo(-pl.w*.32,pl.h/2);c.closePath();c.fill();c.stroke();
+            if(pl.warning||pl.fall>0){
+                c.strokeStyle="#efb2ff";c.lineWidth=1.5;c.beginPath();c.moveTo(-pl.w*.12,-pl.h*.35);
+                c.lineTo(-pl.w*.02,0);c.lineTo(-pl.w*.28,pl.h*.34);c.moveTo(-pl.w*.02,0);
+                c.lineTo(pl.w*.2,pl.h*.22);c.stroke();
+            }
+            c.restore();
         }
         for(var s=0;s<puzzle.sockets.length;s++){
             var socket=puzzle.sockets[s],core=puzzle.cores[s],pulse=1+Math.sin(t*2+s)*.08;
@@ -1720,8 +1986,10 @@
         for(var k=0;k<puzzle.cores.length;k++){
             var stone=puzzle.cores[k];
             c.save();c.translate(stone.x,stone.y);c.rotate(stone.spin);
-            c.shadowColor=stone.locked?"#d7b6ff":"#9d79c7";c.shadowBlur=stone.locked?17:10;
-            c.fillStyle=stone.locked?"#8b6ea9":"#62596e";c.strokeStyle=stone.locked?"#f0dfff":"#c7b5d9";c.lineWidth=2;
+            var stoneColor=stone.locked?"#b69bd6":stone.color||"#9d79c7";
+            c.shadowColor=stoneColor;c.shadowBlur=stone.locked?17:10;
+            c.fillStyle=stone.locked?"#8b6ea9":(stone.kind==="heavy"?"#66533f":(stone.kind==="unstable"?"#375f50":"#3e5e70"));
+            c.strokeStyle=stone.locked?"#f0dfff":stoneColor;c.lineWidth=2;
             c.beginPath();c.moveTo(-stone.r*.9,-stone.r*.2);c.lineTo(-stone.r*.58,-stone.r*.9);
             c.lineTo(stone.r*.12,-stone.r);c.lineTo(stone.r*.92,-stone.r*.4);
             c.lineTo(stone.r*.8,stone.r*.58);c.lineTo(stone.r*.08,stone.r);
@@ -1735,18 +2003,28 @@
                 c.save();c.globalAlpha=.38+Math.sin(t*4+k)*.14;c.strokeStyle="#d3b1ff";c.lineWidth=1;
                 c.beginPath();c.arc(stone.x,stone.y,stone.r+7+Math.sin(t*3+k)*2,0,Math.PI*2);c.stroke();c.restore();
             }
+
+            c.save();c.fillStyle=stoneColor;c.font="900 8px Arial,sans-serif";c.textAlign="center";
+            c.fillText(stone.kind==="heavy"?"ТЯЖ":(stone.kind==="unstable"?"ИСКР":"ОТР"),stone.x,stone.y+stone.r+13);c.restore();
+            if(stone.kind==="unstable"&&!stone.locked&&stone.pulseWarning>0){
+                c.save();c.globalAlpha=.35+Math.sin(t*14)*.2;c.strokeStyle="#9cffc4";c.lineWidth=2;
+                c.beginPath();c.arc(stone.x,stone.y,stone.r+14+(38-stone.pulseWarning)*1.2,0,Math.PI*2);c.stroke();c.restore();
+            }else if(stone.kind==="unstable"&&stone.pulseFlash>0){
+                c.save();c.globalAlpha=stone.pulseFlash/24*.6;c.strokeStyle="#b1ffd0";c.lineWidth=4;
+                c.beginPath();c.arc(stone.x,stone.y,stone.r+stone.pulseFlash*4,0,Math.PI*2);c.stroke();c.restore();
+            }
         }
         c.save();c.globalAlpha=.18;c.fillStyle="#ff3445";c.beginPath();c.arc(heart.x,heart.y,27,0,Math.PI*2);c.fill();c.restore();
         ls2DrawChaseHeart(c,heart.x,heart.y,1.08);
 
         c.save();c.fillStyle="rgba(3,3,11,.88)";c.fillRect(17,12,366,66);c.strokeStyle="#aa86ce";c.lineWidth=1.5;c.strokeRect(17,12,366,66);
         c.fillStyle="#fff";c.font="900 15px Arial,sans-serif";c.textAlign="center";c.fillText("ИЗНАНКА КАМНЯ",200,32);
-        c.fillStyle="#e4d3ff";c.font="bold 10px Arial,sans-serif";c.fillText("ДОСТАВЬ КАЖДОЕ ЯДРО В ЕГО ГНЕЗДО",200,49);
+        c.fillStyle="#e4d3ff";c.font="bold 10px Arial,sans-serif";c.fillText("ТРИ ЯДРА: ТЯЖЕСТЬ · ИМПУЛЬС · ПОРТАЛЫ",200,49);
         c.fillStyle="#f1e7ff";c.font="900 11px Arial,sans-serif";
         c.fillText("ЗАМКИ: "+puzzle.locked+"/3   ·   ПРИЛИВ: "+tide,200,66);c.restore();
         c.save();c.fillStyle="rgba(12,7,23,.72)";c.fillRect(30,84,340,23);
         c.fillStyle="#f0e2ff";c.font="bold 9px Arial,sans-serif";c.textAlign="center";
-        c.fillText("ПОДВЕДИ СЕРДЦЕ К ЯДРУ: ПРИТЯГИВАЙ ИЛИ ОТТАЛКИВАЙ ЕГО",200,99);c.restore();
+        c.fillText("A/B: ПОРТАЛЫ ОТРАЖАЮЩЕГО ЯДРА · ЯКОРЬ: ТЯЖЁЛОЕ ЯДРО",200,99);c.restore();
         if(stage==="puzzleSolved"){
             var solvedProgress=ls2Clamp((Number(window.__mbLS2PhaseFrames)||0)/105,0,1);
             c.save();c.globalAlpha=.35+solvedProgress*.55;c.strokeStyle="#ead8ff";c.lineWidth=2.5;
@@ -1772,9 +2050,71 @@
         c.restore();
     }
 
+    function ls2DrawCollapseRun(c,now) {
+        var puzzle=ls2GravityPuzzle,run=puzzle&&puzzle.exitRun;
+        if(!puzzle||!run){c.fillStyle="#05040a";c.fillRect(0,0,400,500);return;}
+        var player=puzzle.player,t=now*.001,progress=ls2Clamp(run.frames/660,0,1);
+        c.save();
+        var bg=c.createLinearGradient(0,0,0,500);
+        bg.addColorStop(0,"#080511");bg.addColorStop(.55,"#170b25");bg.addColorStop(1,"#030309");
+        c.fillStyle=bg;c.fillRect(0,0,400,500);
+        var glow=c.createRadialGradient(200,250,20,200,250,230);
+        glow.addColorStop(0,"rgba(125,69,178,.18)");glow.addColorStop(1,"rgba(0,0,0,0)");
+        c.fillStyle=glow;c.fillRect(0,70,400,430);
+        var wall=progress*24;
+        c.fillStyle="rgba(11,7,18,.92)";c.fillRect(0,80,17+wall,420);c.fillRect(383-wall,80,17+wall,420);
+        c.strokeStyle="rgba(181,125,218,.5)";c.lineWidth=2;
+        c.beginPath();c.moveTo(17+wall,80);c.lineTo(17+wall,500);c.moveTo(383-wall,80);c.lineTo(383-wall,500);c.stroke();
+        for(var crack=0;crack<6;crack++){
+            var cy=(crack*83+run.frames*1.8)%470+30;
+            c.strokeStyle="rgba(198,151,231,.16)";c.beginPath();
+            c.moveTo(18+wall,cy);c.lineTo(31+wall,cy+13);c.lineTo(23+wall,cy+28);c.stroke();
+            c.beginPath();c.moveTo(382-wall,cy+14);c.lineTo(365-wall,cy+24);c.lineTo(374-wall,cy+39);c.stroke();
+        }
+        var holeGlow=c.createRadialGradient(200,275,2,200,275,95);
+        holeGlow.addColorStop(0,"rgba(0,0,0,.98)");holeGlow.addColorStop(.45,"rgba(16,6,26,.85)");
+        holeGlow.addColorStop(1,"rgba(123,63,164,0)");
+        c.fillStyle=holeGlow;c.beginPath();c.arc(200,275,95,0,Math.PI*2);c.fill();
+        c.strokeStyle="rgba(191,137,255,.38)";c.lineWidth=2;
+        c.beginPath();c.ellipse(200,275,46+Math.sin(t*2)*4,19,t*.5,0,Math.PI*2);c.stroke();
+        var portal=run.portal;
+        c.save();c.translate(portal.x,portal.y);c.rotate(t*1.3);
+        c.shadowColor="#d6a5ff";c.shadowBlur=ls2ReduceEffects?2:24;
+        c.strokeStyle="#e3c2ff";c.lineWidth=4+portal.flash*.12;
+        c.beginPath();c.ellipse(0,0,portal.r+9+Math.sin(t*5)*3,portal.r+18+Math.cos(t*4)*3,.1,0,Math.PI*2);c.stroke();
+        c.strokeStyle="rgba(151,214,255,.86)";c.lineWidth=2;
+        c.beginPath();c.ellipse(0,0,portal.r-3,portal.r+7,-.2,0,Math.PI*2);c.stroke();
+        c.fillStyle="rgba(93,39,139,.55)";c.beginPath();c.arc(0,0,portal.r-4,0,Math.PI*2);c.fill();
+        c.fillStyle="#fff";c.font="900 10px Arial,sans-serif";c.textAlign="center";c.fillText("ВЫХОД",0,4);c.restore();
+        for(var ri=0;ri<run.rocks.length;ri++){
+            var rock=run.rocks[ri];
+            if(rock.warning>0){
+                c.save();c.globalAlpha=.3+Math.sin(t*15+ri)*.22;c.strokeStyle="#ff8b79";c.lineWidth=2;
+                c.beginPath();c.arc(rock.x,rock.y,rock.r+10,0,Math.PI*2);c.stroke();
+                c.fillStyle="rgba(255,81,69,.12)";c.fillRect(rock.x-8,86,16,390);c.restore();
+            }else ls2DrawEscapeBoulder(c,rock.x,rock.y,rock.r,rock.spin,.95,false);
+        }
+        c.save();c.globalAlpha=.13+.08*Math.sin(t*4);c.fillStyle="#c3a0e9";
+        c.beginPath();c.moveTo(42,180);c.lineTo(54,145);c.lineTo(83,137);c.lineTo(101,167);c.lineTo(91,205);c.lineTo(57,207);c.closePath();c.fill();c.restore();
+        if(run.hitFlash>0){c.save();c.globalAlpha=run.hitFlash/18*.25;c.fillStyle="#ff5c51";c.fillRect(17,80,366,420);c.restore();}
+        c.save();c.globalAlpha=.2;c.fillStyle="#ff3445";c.beginPath();c.arc(player.x,player.y,29,0,Math.PI*2);c.fill();c.restore();
+        ls2DrawChaseHeart(c,player.x,player.y,1.08);
+        c.save();c.fillStyle="rgba(4,3,11,.9)";c.fillRect(15,12,370,61);c.strokeStyle="#d1a7ef";c.lineWidth=1.5;c.strokeRect(15,12,370,61);
+        c.fillStyle="#fff";c.font="900 15px Arial,sans-serif";c.textAlign="center";c.fillText("ОБВАЛ ИЗНАНКИ",200,33);
+        c.fillStyle="#f2dfff";c.font="900 13px Arial,sans-serif";c.fillText("ДОБЕРИСЬ ДО ПОРТАЛА",200,53);
+        c.fillStyle=run.timeLeft<150?"#ff8b79":"#e6d3ff";c.font="900 12px Arial,sans-serif";
+        c.fillText("ВРЕМЯ: "+Math.ceil(run.timeLeft/60)+" СЕК.",200,67);c.restore();
+        c.save();c.fillStyle="rgba(4,3,10,.82)";c.fillRect(30,468,340,23);
+        c.strokeStyle="rgba(203,164,230,.55)";c.strokeRect(30,468,340,23);
+        c.fillStyle="#fff";c.font="bold 9px Arial,sans-serif";c.textAlign="center";
+        c.fillText("WASD / СТРЕЛКИ / ДЖОЙСТИК: УКЛОНЯЙСЯ ОТ ПАДАЮЩИХ КАМНЕЙ",200,483);c.restore();
+        c.restore();
+    }
+
     function ls2DrawEscapeScene(c) {
         var f=ls2EscapeFrame,stage=ls2EscapeStage||"stoneBarrier";
         var now=typeof performance!=="undefined"?performance.now():Date.now();
+        if(stage==="collapseRun"){ls2DrawCollapseRun(c,now);return;}
         if(stage==="puzzleIntro"||stage==="puzzle"||stage==="puzzleSolved"){
             ls2DrawGravityPuzzle(c,now,stage);return;
         }
