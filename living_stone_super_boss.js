@@ -1679,8 +1679,8 @@
         for(var forceIndex=0;forceIndex<puzzle.cores.length;forceIndex++){
             var forceCore=puzzle.cores[forceIndex];
             if(forceCore.locked)continue;
-            var fx=puzzle.polarity>0?forceCore.x-heart.x:heart.x-forceCore.x;
-            var fy=puzzle.polarity>0?forceCore.y-heart.y:heart.y-forceCore.y;
+            var fx=puzzle.polarity>0?heart.x-forceCore.x:forceCore.x-heart.x;
+            var fy=puzzle.polarity>0?heart.y-forceCore.y:forceCore.y-heart.y;
             var forceLength=Math.hypot(fx,fy)||1;
             var ux=fx/forceLength,uy=fy/forceLength;
             var lineStart=puzzle.polarity>0?{x:forceCore.x,y:forceCore.y}:{x:heart.x,y:heart.y};
