@@ -1136,7 +1136,7 @@ function updateLivingStonePlayer() {
         livingStoneState === "qte_finish" || finalSceneActive) return;
     if (typeof window !== "undefined" && window.livingStoneSuperActive) {
         var superPhase = window.__mbLS2GreenPhase || "normal";
-        if (superPhase === "escape") {
+        if (superPhase === "escape" && window.__mbLS2EscapeControls !== true) {
             var escapeHeart = window.__mbLS2EscapeHeartPos;
             if (escapeHeart) {
                 livingStonePlayer.x = Number(escapeHeart.x)||200;
@@ -1202,6 +1202,17 @@ function updateLivingStonePlayer() {
     livingStonePlayer.y += my * speed;
     livingStonePlayer.x = Math.max(16, Math.min(384, livingStonePlayer.x));
     livingStonePlayer.y = Math.max(80, Math.min(484, livingStonePlayer.y));
+    if (typeof window !== "undefined" && window.livingStoneSuperActive === true &&
+        window.__mbLS2GreenPhase === "escape" && window.__mbLS2EscapeStage === "breakBarrier") {
+        var prisonCenter = window.__mbLS2EscapePrisonCenter || {x:200,y:410};
+        var prisonDx = livingStonePlayer.x - prisonCenter.x;
+        var prisonDy = livingStonePlayer.y - prisonCenter.y;
+        var prisonDistance = Math.sqrt(prisonDx*prisonDx+prisonDy*prisonDy) || 1;
+        if (prisonDistance > 28) {
+            livingStonePlayer.x = prisonCenter.x + prisonDx/prisonDistance*28;
+            livingStonePlayer.y = prisonCenter.y + prisonDy/prisonDistance*28;
+        }
+    }
     lsPlayerVelocity.x = livingStonePlayer.x - oldX;
     lsPlayerVelocity.y = livingStonePlayer.y - oldY;
 }
@@ -2710,9 +2721,13 @@ function livingStoneRenderLoop() {
 
     if (!finalSceneActive && (livingStoneState === "phase1" || livingStoneState === "phase2")) {
         // ★ ФИКС: не стреляем при гароу-стопе ★
+        var escapeStage = typeof window !== "undefined" ? window.__mbLS2EscapeStage : "";
+        var escapeCanShoot = window.livingStoneSuperActive === true &&
+            window.__mbLS2GreenPhase === "escape" &&
+            (escapeStage === "stoneBarrier" || escapeStage === "blackHole" || escapeStage === "breakBarrier");
         var stopShooting = lsIsPlayerFrozen() ||
             (typeof window !== "undefined" && window.livingStoneSuperActive &&
-             window.__mbLS2GreenPhase && window.__mbLS2GreenPhase !== "normal");
+             window.__mbLS2GreenPhase && window.__mbLS2GreenPhase !== "normal" && !escapeCanShoot);
         if (!stopShooting) {
             livingStoneShootTimer++;
             var shootRate = Math.max(2, Math.floor(6 / lsSpeedMult));
@@ -2735,7 +2750,9 @@ function livingStoneRenderLoop() {
         }
         
         // ★ ФИКС: таймеры атак не идут при гароу-стопе ★
-        if (!lsIsTimeStopped()) {
+        var escapeCinematic = window.livingStoneSuperActive === true &&
+            window.__mbLS2GreenPhase === "escape";
+        if (!lsIsTimeStopped() && !escapeCinematic) {
             livingStoneAttackTimer++;
             var primeAfterChase = typeof window !== "undefined" &&
                 window.livingStoneSuperActive === true && window.__mbLS2AfterChase === true;
