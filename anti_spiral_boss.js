@@ -1041,7 +1041,6 @@
             asFlash = Math.max(asFlash, 10);
             asFlashColor = "#fff0f8";
             asShake = Math.max(asShake, 15);
-            asText(originX, originY - 28, "ОСКОЛКИ ЗАПЕРТЫ КУПОЛОМ!", "#ffe1f0", 86);
         }
 
         // Anime-style reactive matter: large, flat angular plates, not tiny glowing splinters.
