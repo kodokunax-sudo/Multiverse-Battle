@@ -1026,132 +1026,290 @@
         return dome;
     }
 
-    function asDrawMugannShardCube(c, shard, reduceGraphics) {
-        const s = shard.size;
-        const half = s * .54;
-        const depth = s * .72;
-        const top = [[0,-depth],[half,-depth*.52],[0,0],[-half,-depth*.52]];
-        const left = [[-half,-depth*.52],[0,0],[0,depth*.72],[-half,depth*.20]];
-        const right = [[0,0],[half,-depth*.52],[half,depth*.20],[0,depth*.72]];
+    function asMugannMakeVoxelBlocks() {
+        // Irregular layered silhouette: a dense, floating mass of red outlined cubes.
+        const rowHalfWidths = [3,4,5,6,6,6,5,5,4,3,2,1];
+        const blocks = [];
+        for (let row = 0; row < rowHalfWidths.length; row++) {
+            const halfWidth = rowHalfWidths[row];
+            for (let column = -halfWidth; column <= halfWidth; column++) {
+                if (Math.random() < .045 && row > 1 && row < 10) continue;
+                const targetX = column * 8.1 + (row % 2) * 2.2 + Math.sin(row * 1.17) * 2.8;
+                const targetY = (row - 5.5) * 8.2;
+                const size = 8.4 + Math.random() * 3.8;
+                blocks.push({
+                    fromX:(Math.random()-.5)*23,
+                    fromY:(Math.random()-.5)*34,
+                    targetX:targetX,
+                    targetY:targetY,
+                    size:size,
+                    rotation:(Math.random()-.5)*.24,
+                    delay:Math.random()*5.5,
+                    bright:Math.random()<.19
+                });
+                // A few offset blocks create the layered depth visible in the reference.
+                if (Math.random() < .20) {
+                    blocks.push({
+                        fromX:(Math.random()-.5)*25,
+                        fromY:(Math.random()-.5)*36,
+                        targetX:targetX+(Math.random()-.5)*5,
+                        targetY:targetY+(Math.random()-.5)*5,
+                        size:size*(.72+Math.random()*.18),
+                        rotation:(Math.random()-.5)*.3,
+                        delay:Math.random()*7,
+                        bright:Math.random()<.25
+                    });
+                }
+            }
+        }
+        return blocks;
+    }
 
-        function face(points, fill, stroke, lineWidth) {
+    function asDrawMugannVoxelBlock(c, block, x, y, scale, alpha, reduceGraphics) {
+        const w = block.size * scale;
+        const h = block.size * .78 * scale;
+        const top = [[0,-h],[w*.72,-h*.48],[0,0],[-w*.72,-h*.48]];
+        const left = [[-w*.72,-h*.48],[0,0],[0,h],[ -w*.72,h*.52]];
+        const right = [[0,0],[w*.72,-h*.48],[w*.72,h*.52],[0,h]];
+        function face(points, fill, stroke, width) {
             c.beginPath();
-            c.moveTo(points[0][0], points[0][1]);
-            for (let i = 1; i < points.length; i++) c.lineTo(points[i][0], points[i][1]);
+            c.moveTo(points[0][0],points[0][1]);
+            for (let i=1;i<points.length;i++) c.lineTo(points[i][0],points[i][1]);
             c.closePath();
-            c.fillStyle = fill;
-            c.fill();
-            c.strokeStyle = stroke;
-            c.lineWidth = lineWidth;
-            c.stroke();
+            c.fillStyle=fill; c.fill();
+            c.strokeStyle=stroke; c.lineWidth=width; c.stroke();
+        }
+        c.save();
+        c.translate(x,y);
+        c.rotate(block.rotation);
+        c.globalAlpha=alpha;
+        c.lineJoin="round";
+        c.shadowColor="#ff174f";
+        c.shadowBlur=reduceGraphics?1.5:10;
+        face(left, block.bright?"#3a0717":"#17030b", "#ff174f", 1.65*scale);
+        face(right, block.bright?"#76152b":"#430b1a", "#ff2858", 1.7*scale);
+        face(top, block.bright?"#a51d3c":"#681126", block.bright?"#ff8b9e":"#ff315f", 1.8*scale);
+        c.shadowBlur=reduceGraphics?0:6;
+        c.strokeStyle=block.bright?"#ffb3c2":"rgba(255,66,103,.88)";
+        c.lineWidth=Math.max(.55,scale*.9);
+        c.beginPath();
+        c.moveTo(-w*.48,-h*.36);
+        c.lineTo(0,-h*.04);
+        c.lineTo(w*.48,-h*.36);
+        c.stroke();
+        c.restore();
+    }
+
+    function asDrawMugannVoxelTransition(c, mugann, reduceGraphics) {
+        const effect=mugann.destruction;
+        const elapsed=effect.elapsed;
+        const centerX=mugann.x, centerY=mugann.y;
+        const build=Math.max(0,Math.min(1,elapsed/19));
+        c.save();
+        c.globalAlpha=.16+.12*Math.sin(elapsed*.34);
+        c.strokeStyle="#ff174f";
+        c.lineWidth=1.5;
+        c.shadowColor="#ff174f";
+        c.shadowBlur=reduceGraphics?2:16;
+        c.beginPath();
+        c.ellipse(centerX,centerY,30+build*22,34+build*28,0,0,Math.PI*2);
+        c.stroke();
+        c.restore();
+
+        for (let i=0;i<effect.blocks.length;i++) {
+            const block=effect.blocks[i];
+            const local=Math.max(0,Math.min(1,(elapsed-block.delay)/15));
+            if(local<=0) continue;
+            const eased=1-Math.pow(1-local,3);
+            const x=centerX+block.fromX+(block.targetX-block.fromX)*eased;
+            const y=centerY+block.fromY+(block.targetY-block.fromY)*eased;
+            const scale=.12+.88*eased;
+            const alpha=Math.min(1,local*1.7)*(elapsed>31?Math.max(.15,1-(elapsed-31)/8):1);
+            asDrawMugannVoxelBlock(c,block,x,y,scale,alpha,reduceGraphics);
         }
 
+        // A brief hot core flash marks the instant the cube mass finishes assembling.
+        if(elapsed>17&&elapsed<29) {
+            const pulse=Math.sin((elapsed-17)/12*Math.PI);
+            c.save();
+            c.globalAlpha=.12+pulse*.22;
+            c.fillStyle="#ff315e";
+            c.shadowColor="#ff174f";
+            c.shadowBlur=reduceGraphics?2:22;
+            c.beginPath();c.arc(centerX,centerY,15+pulse*24,0,Math.PI*2);c.fill();
+            c.restore();
+        }
+    }
+
+    function asDrawMugannShardShape(c, shard, reduceGraphics) {
+        const r=shard.size;
         c.save();
-        c.translate(shard.x, shard.y);
+        c.translate(shard.x,shard.y);
         c.rotate(shard.rotation);
-        c.globalAlpha = Math.min(1, Math.max(0, shard.life / 26));
-        c.lineJoin = "round";
-        c.lineCap = "round";
-        c.shadowColor = shard.glowColor || "#ff174f";
-        c.shadowBlur = reduceGraphics ? 2 : 15;
-        face(left, "#17050c", shard.edgeColor || "#ff315f", 2.2);
-        face(right, shard.sideColor || "#4a0b1b", shard.edgeColor || "#ff315f", 2.2);
-        face(top, shard.topColor || "#76152d", shard.edgeColor || "#ff315f", 2.4);
+        c.globalAlpha=Math.min(1,Math.max(0,shard.life/24));
+        c.lineJoin="round";
+        c.lineCap="round";
+        c.shadowColor=shard.glowColor;
+        c.shadowBlur=reduceGraphics?2:12;
 
-        // Thin inner bevels and hot corners make the fragments read as solid neon-edged cubes.
-        c.shadowBlur = reduceGraphics ? 0 : 7;
-        c.strokeStyle = "rgba(255,145,170,.9)";
-        c.lineWidth = Math.max(.65, s * .035);
-        c.beginPath();
-        c.moveTo(-half*.72,-depth*.50);
-        c.lineTo(0,-depth*.08);
-        c.lineTo(half*.72,-depth*.50);
-        c.stroke();
-        c.beginPath();
-        c.moveTo(0,0);
-        c.lineTo(0,depth*.63);
-        c.stroke();
-
-        // A few blocks catch the light with a warm pink face, like the reference disintegration.
-        if (shard.highlightFace) {
-            c.globalAlpha *= .88;
-            face(right, "#b83b49", "#ff9b9e", 1.7);
+        if(shard.shape==="ring"||shard.shape==="circle") {
+            c.beginPath();
+            c.arc(0,0,r*(shard.shape==="ring"?.78:1),0,Math.PI*2);
+            if(shard.shape==="circle"&&!shard.outlineOnly) {
+                c.globalAlpha*=.25;
+                c.fillStyle=shard.fillColor;
+                c.fill();
+                c.globalAlpha=Math.min(1,Math.max(0,shard.life/24));
+            }
+            c.strokeStyle=shard.edgeColor;
+            c.lineWidth=shard.shape==="ring"?Math.max(1.7,r*.22):Math.max(1.2,r*.16);
+            c.stroke();
+            if(shard.shape==="ring"&&r>7) {
+                c.globalAlpha*=.72;
+                c.beginPath();c.arc(0,0,r*.34,0,Math.PI*2);
+                c.strokeStyle="#ffffff";c.lineWidth=.85;c.stroke();
+            }
+        } else {
+            let points;
+            if(shard.shape==="triangle") {
+                points=[[0,-r],[r*.9,r*.68],[-r*.9,r*.68]];
+            } else if(shard.shape==="diamond") {
+                points=[[0,-r],[r*.72,0],[0,r],[ -r*.72,0]];
+            } else if(shard.shape==="square") {
+                points=[[-r*.72,-r*.72],[r*.72,-r*.72],[r*.72,r*.72],[-r*.72,r*.72]];
+            } else if(shard.shape==="rectangle") {
+                points=[[-r*.9,-r*.52],[r*.9,-r*.52],[r*.9,r*.52],[-r*.9,r*.52]];
+            } else {
+                const count=shard.shape==="hexagon"?6:(shard.shape==="pentagon"?5:7);
+                points=[];
+                for(let i=0;i<count;i++) {
+                    const angle=-Math.PI/2+i*Math.PI*2/count;
+                    const irregular=shard.shape==="shard"?(i%2?.62:1):1;
+                    points.push([Math.cos(angle)*r*irregular,Math.sin(angle)*r*irregular]);
+                }
+            }
+            c.beginPath();
+            c.moveTo(points[0][0],points[0][1]);
+            for(let i=1;i<points.length;i++) c.lineTo(points[i][0],points[i][1]);
+            c.closePath();
+            if(!shard.outlineOnly) {
+                c.globalAlpha*=.25;
+                c.fillStyle=shard.fillColor;
+                c.fill();
+                c.globalAlpha=Math.min(1,Math.max(0,shard.life/24));
+            }
+            c.strokeStyle=shard.glowColor;
+            c.lineWidth=Math.max(1.3,r*.16);
+            c.stroke();
+            c.shadowBlur=0;
+            c.strokeStyle=shard.edgeColor;
+            c.lineWidth=Math.max(.75,r*.075);
+            c.stroke();
+            if(shard.shape==="triangle"||shard.shape==="diamond"||shard.shape==="shard") {
+                c.globalAlpha*=.72;
+                c.beginPath();c.moveTo(0,0);c.lineTo(points[0][0]*.62,points[0][1]*.62);
+                c.strokeStyle="#ffffff";c.lineWidth=.7;c.stroke();
+            }
         }
         c.restore();
     }
 
-    function asShatterMugann(index, x, y, fullCharge) {
-        const mugann = asMuganns[index];
-        if (!mugann) return;
-        asMuganns.splice(index, 1);
-
-        const originX = fullCharge ? mugann.x : x;
-        const originY = fullCharge ? mugann.y : y;
-        const containmentDome = fullCharge ? asMugannOpenDome(mugann.x, mugann.y) : null;
-
-        // The machine breaks into glowing 3D block fragments, matching the red cube-like disintegration.
-        // At 100% charge every physical fragment remains inside the dome and ricochets off its shell.
-        asMugannAddExplosion(originX, originY, fullCharge ? 1.45 : 1.35, fullCharge ? 38 : 32);
-        if (fullCharge) {
-            asFlash = Math.max(asFlash, 10);
-            asFlashColor = "#fff0f8";
-            asShake = Math.max(asShake, 15);
-        }
-
-        const topFaces = ["#681126", "#78152b", "#4b0b1c", "#8b1c35", "#651329"];
-        const sideFaces = ["#310813", "#450b1b", "#591024", "#76172e", "#25050d"];
-        const edgeColors = ["#ff244f", "#ff315f", "#ff5376", "#ff6d82", "#ff8b93"];
-        const count = 32;
-        for (let i = 0; i < count; i++) {
-            const angle = i * Math.PI * 2 / count + (Math.random() - .5) * .24;
-            const speed = fullCharge ? 2.1 + Math.random() * 3.4 : 2.8 + Math.random() * 4.8;
-            const size = 9 + Math.random() * 15;
-            const paletteIndex = Math.floor(Math.random() * topFaces.length);
+    function asReleaseMugannFragments(mugann) {
+        const effect=mugann.destruction;
+        if(!effect||effect.released) return;
+        effect.released=true;
+        const originX=mugann.x,originY=mugann.y;
+        const shapes=["triangle","triangle","diamond","ring","circle","hexagon","triangle","pentagon","rectangle","shard","ring","circle","square","diamond"];
+        const palette=[
+            {fill:"#ff4fc9",glow:"#ff68d7"},
+            {fill:"#56dfff",glow:"#67eaff"},
+            {fill:"#dfff52",glow:"#e6ff71"},
+            {fill:"#a4ff6a",glow:"#adff80"},
+            {fill:"#b88aff",glow:"#c19cff"},
+            {fill:"#ffffff",glow:"#ffffff"},
+            {fill:"#ff8ad7",glow:"#ffa4e3"}
+        ];
+        const count=56;
+        for(let i=0;i<count;i++) {
+            const angle=i*Math.PI*2/count+(Math.random()-.5)*.24;
+            const speed=(effect.fullCharge?2.3:2.8)+Math.random()*(effect.fullCharge?3.5:4.7);
+            const color=palette[Math.floor(Math.random()*palette.length)];
+            const shape=shapes[Math.floor(Math.random()*shapes.length)];
+            const size=4.8+Math.random()*7.2;
             asMugannShards.push({
-                x:originX, y:originY,
+                x:originX,y:originY,
                 vx:Math.cos(angle)*speed,
-                vy:Math.sin(angle)*speed - (0.35 + Math.random()*1.05),
+                vy:Math.sin(angle)*speed-(Math.random()*.8),
                 size:size,
+                shape:shape,
                 rotation:Math.random()*Math.PI*2,
-                rotSpeed:(Math.random()-.5)*.22,
-                life:fullCharge ? 58 + Math.floor(Math.random()*24) : 108+Math.floor(Math.random()*44),
-                maxLife:fullCharge ? 82 : 152,
-                topColor:topFaces[paletteIndex],
-                sideColor:sideFaces[paletteIndex],
-                edgeColor:edgeColors[paletteIndex],
-                glowColor:"#ff174f",
-                highlightFace:Math.random() < .18,
-                damage:Math.max(5, Math.floor(mugann.damage*.58)),
-                hit:false,
-                dome:containmentDome,
+                rotSpeed:(Math.random()-.5)*.19,
+                life:effect.fullCharge?92+Math.floor(Math.random()*30):112+Math.floor(Math.random()*38),
+                maxLife:effect.fullCharge?122:150,
+                fillColor:color.fill,
+                glowColor:color.glow,
+                edgeColor:Math.random()<.7?"#ffffff":color.fill,
+                outlineOnly:shape==="ring"||Math.random()<.34,
+                damage:Math.max(4,Math.floor(mugann.damage*.42)),
+                dome:effect.dome,
                 domeBounced:false,
                 domeFuse:0
             });
         }
-        for (let i = 0; i < 32; i++) {
-            const angle = Math.PI * 2 * i / 32;
-            const speed = 1.4 + Math.random() * 4.5;
+        for(let i=0;i<34;i++) {
+            const angle=Math.PI*2*i/34;
+            const speed=1.1+Math.random()*3.8;
+            const colors=["#ffffff","#ff6bd2","#67eaff","#e6ff71","#a4ff6a"];
             asParticles.push({
-                x:originX, y:originY, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed,
-                life:22+Math.floor(Math.random()*12), maxLife:34,
-                color:i%3===0?"#ffffff":edgeColors[i%edgeColors.length], size:2+Math.random()*3
+                x:originX,y:originY,
+                vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
+                life:18+Math.floor(Math.random()*15),maxLife:33,
+                color:colors[i%colors.length],size:1.6+Math.random()*2.5
             });
         }
-        if (!fullCharge) {
-            asFlash = Math.max(asFlash, 7);
-            asFlashColor = "#ff789f";
-            asShake = Math.max(asShake, 11);
+        asMugannAddExplosion(originX,originY,effect.fullCharge?1.05:.88,24);
+        asText(originX,originY-28,effect.fullCharge?"МУГАНН РАСПАЛСЯ ВНУТРИ КУПОЛА!":"МУГАНН РАСПАЛСЯ!","#ffd7e5",78);
+        asSound(720,"triangle",.42,.13);
+        if(!effect.fullCharge&&typeof window.antiSpiralAddShockwave==="function") {
+            window.antiSpiralAddShockwave(originX,originY,"#ff78a2",3,26,2.5);
         }
-        asSound(720, "triangle", .42, .13);
-        if (!fullCharge && typeof window.antiSpiralAddShockwave === "function") {
-            window.antiSpiralAddShockwave(originX, originY, "#ff78a2", 3, 26, 2.5);
-        }
-        asText(originX, originY - 28, fullCharge ? "МУГАНН РАСПАЛСЯ ВНУТРИ КУПОЛА!" : "МУГАНН РАСПАЛСЯ!", "#ffd7e5", 78);
+    }
+
+
+    function asShatterMugann(index, x, y, fullCharge) {
+        const mugann=asMuganns[index];
+        if(!mugann||mugann.destruction) return;
+
+        const dome=fullCharge?asMugannOpenDome(mugann.x,mugann.y):null;
+        mugann.hp=0;
+        mugann.fireTimer=999999;
+        mugann.destruction={
+            elapsed:0,
+            duration:37,
+            fullCharge:!!fullCharge,
+            dome:dome,
+            blocks:asMugannMakeVoxelBlocks(),
+            released:false
+        };
+        asFlash=Math.max(asFlash,fullCharge?9:6);
+        asFlashColor=fullCharge?"#fff0f8":"#ff789f";
+        asShake=Math.max(asShake,fullCharge?13:9);
+        asMugannAddExplosion(mugann.x,mugann.y,.52,12);
+        asSound(250,"sawtooth",.24,.08);
     }
     function asDrawMuganns(c, now) {
         const reduceGraphics = !!asFrameReduceGraphics;
         for (let i = asMuganns.length - 1; i >= 0; i--) {
             const mugann = asMuganns[i];
+            if(mugann.destruction) {
+                mugann.destruction.elapsed+=asTimeScale;
+                asDrawMugannVoxelTransition(c,mugann,reduceGraphics);
+                if(mugann.destruction.elapsed>=mugann.destruction.duration) {
+                    asReleaseMugannFragments(mugann);
+                    asMuganns.splice(i,1);
+                }
+                continue;
+            }
             mugann.y = mugann.baseY + Math.sin(asFrame * .055 + mugann.phase) * 4;
             mugann.angle = Math.atan2(asPlayer.y - mugann.y, asPlayer.x - mugann.x);
             mugann.fireTimer -= asTimeScale;
@@ -1360,7 +1518,7 @@
             }
         }
 
-        // Angular energy plates fly out with no decorative trails and burst on impact.
+        // Multicolored dimensional fragments (triangles, rings, diamonds and polygons) scatter and burst.
         for (let i = asMugannShards.length - 1; i >= 0; i--) {
             const shard = asMugannShards[i];
             const previousX = shard.x, previousY = shard.y;
@@ -1373,7 +1531,7 @@
             shard.rotation += shard.rotSpeed * asTimeScale;
             shard.life -= asTimeScale;
 
-            asDrawMugannShardCube(c, shard, reduceGraphics);
+            asDrawMugannShardShape(c, shard, reduceGraphics);
 
             let hitPlayer = Math.hypot(asPlayer.x-shard.x,asPlayer.y-shard.y) < shard.size*.72 + asPlayer.size*.6;
             if (hitPlayer) {
@@ -2783,7 +2941,7 @@
             let mugannHit = false;
             for (let mi = asMuganns.length - 1; mi >= 0; mi--) {
                 const mugann = asMuganns[mi];
-                if (!mugann || Math.hypot(shot.x-mugann.x,shot.y-mugann.y) >= 24 + shot.radius) continue;
+                if (!mugann || mugann.destruction || Math.hypot(shot.x-mugann.x,shot.y-mugann.y) >= 24 + shot.radius) continue;
                 asDrillImpact(shot.x, shot.y, shot.charge, "#baff76");
                 mugann.hp = 0;
                 mugann.flash = 7;
