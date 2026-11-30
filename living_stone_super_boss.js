@@ -1608,7 +1608,15 @@
     function ls2UpdateCollapseRun(step) {
         var puzzle=ls2GravityPuzzle,run=puzzle&&puzzle.exitRun;
         if(!puzzle||!run||!puzzle.player)return;
-        run.frames+=step;run.timeLeft-=step;
+        run.frames+=step;
+        if(run.fatalHit){
+            run.defeatTimer=Math.max(0,run.defeatTimer-step);
+            if(run.defeatTimer<=0){
+                if(typeof window.MBLivingStoneSuperNativeDefeat==="function")window.MBLivingStoneSuperNativeDefeat();
+            }
+            return;
+        }
+        run.timeLeft-=step;
         var player=puzzle.player,mx=0,my=0;
         if(ls2PuzzleKeys.ArrowLeft||ls2PuzzleKeys.a||ls2PuzzleKeys.A)mx--;
         if(ls2PuzzleKeys.ArrowRight||ls2PuzzleKeys.d||ls2PuzzleKeys.D)mx++;
@@ -1625,19 +1633,6 @@
         var edge=24+run.compression*22;
         player.x=ls2Clamp(player.x+mx*3.65*step,edge,400-edge);
         player.y=ls2Clamp(player.y+my*3.65*step,98+run.compression*14,466-run.compression*18);
-        // Растущая сингулярность перекрывает прямой маршрут к порталу.
-        var singularityRadius=68+run.compression*36;
-        var holeDx=player.x-200,holeDy=player.y-275,holeDistance=Math.hypot(holeDx,holeDy)||1;
-        if(holeDistance<singularityRadius+17){
-            var repel=singularityRadius+17-holeDistance;
-            player.x=ls2Clamp(player.x+holeDx/holeDistance*repel,edge,400-edge);
-            player.y=ls2Clamp(player.y+holeDy/holeDistance*repel,98,466);
-            if(run.holeCooldown<=0){
-                run.holeCooldown=34;run.timeLeft=Math.max(0,run.timeLeft-12);
-                if(typeof playArenaSound==="function")playArenaSound(96,"sawtooth",.1,.045);
-            }
-        }
-        if(run.holeCooldown>0)run.holeCooldown=Math.max(0,run.holeCooldown-step);
         if(run.hitCooldown>0)run.hitCooldown=Math.max(0,run.hitCooldown-step);
         run.spawnTimer-=step;
         if(run.spawnTimer<=0&&run.rocks.length<5){
@@ -1653,12 +1648,19 @@
             else{
                 rock.y+=rock.speed*step;rock.spin+=.045*step;
                 if(!rock.hit&&run.hitCooldown<=0&&Math.hypot(player.x-rock.x,player.y-rock.y)<rock.r+12){
-                    rock.hit=true;run.hitCooldown=38;run.timeLeft=Math.max(0,run.timeLeft-22);
-                    var away=player.x-rock.x||((run.rockIndex%2)?1:-1);
-                    player.x=ls2Clamp(player.x+Math.sign(away)*34,edge,400-edge);
-                    player.y=ls2Clamp(player.y+22,98,466);
-                    run.hitFlash=18;
-                    if(typeof playArenaSound==="function")playArenaSound(92,"square",.12,.06);
+                    rock.hit=true;
+                    run.fatalHit=true;run.defeatTimer=27;run.hitFlash=27;
+                    run.rocks=[];
+                    window.__mbLS2EscapeControls=false;
+                    ls2PuzzleKeys=Object.create(null);
+                    if(typeof lsTouchActive!=="undefined"){lsTouchActive=false;lsTouchId=null;}
+                    if(typeof livingStoneScreenFlash!=="undefined"){
+                        livingStoneScreenFlash=24;livingStoneScreenFlashColor="#ff2525";
+                    }
+                    if(typeof spawnLivingStoneParticles==="function")
+                        spawnLivingStoneParticles(player.x,player.y,28,"#ff4a42",5);
+                    ls2SetMessage("ТЕБЯ РАЗДАВИЛО КАМНЕМ! БОЙ ПРОИГРАН",90);
+                    if(typeof playArenaSound==="function")playArenaSound(48,"sawtooth",.42,.16);
                 }
             }
             if(rock.y>520)run.rocks.splice(ri,1);
@@ -2090,15 +2092,6 @@
             c.moveTo(18+wall,cy);c.lineTo(31+wall,cy+13);c.lineTo(23+wall,cy+28);c.stroke();
             c.beginPath();c.moveTo(382-wall,cy+14);c.lineTo(365-wall,cy+24);c.lineTo(374-wall,cy+39);c.stroke();
         }
-        var singularityRadius=68+progress*36;
-        var holeGlow=c.createRadialGradient(200,275,2,200,275,singularityRadius*1.55);
-        holeGlow.addColorStop(0,"rgba(0,0,0,.98)");holeGlow.addColorStop(.45,"rgba(16,6,26,.85)");
-        holeGlow.addColorStop(1,"rgba(123,63,164,0)");
-        c.fillStyle=holeGlow;c.beginPath();c.arc(200,275,singularityRadius*1.55,0,Math.PI*2);c.fill();
-        c.strokeStyle="rgba(191,137,255,.58)";c.lineWidth=2;
-        c.beginPath();c.ellipse(200,275,singularityRadius+12+Math.sin(t*2)*4,(singularityRadius+12)*.42,t*.5,0,Math.PI*2);c.stroke();
-        c.strokeStyle="rgba(255,144,191,.45)";c.lineWidth=1.5;c.setLineDash([5,6]);
-        c.beginPath();c.arc(200,275,singularityRadius+17,0,Math.PI*2);c.stroke();c.setLineDash([]);
         var portal=run.portal;
         c.save();c.translate(portal.x,portal.y);c.rotate(t*1.3);
         c.shadowColor="#d6a5ff";c.shadowBlur=ls2ReduceEffects?2:24;
@@ -2118,8 +2111,17 @@
         }
         c.save();c.globalAlpha=.13+.08*Math.sin(t*4);c.fillStyle="#c3a0e9";
         c.beginPath();c.moveTo(42,180);c.lineTo(54,145);c.lineTo(83,137);c.lineTo(101,167);c.lineTo(91,205);c.lineTo(57,207);c.closePath();c.fill();c.restore();
-        if(run.hitFlash>0){c.save();c.globalAlpha=run.hitFlash/18*.25;c.fillStyle="#ff5c51";c.fillRect(17,80,366,420);c.restore();}
+        if(run.hitFlash>0){c.save();c.globalAlpha=run.hitFlash/27*.32;c.fillStyle="#ff2424";c.fillRect(17,80,366,420);c.restore();}
         c.save();c.globalAlpha=.2;c.fillStyle="#ff3445";c.beginPath();c.arc(player.x,player.y,29,0,Math.PI*2);c.fill();c.restore();
+        if(run.fatalHit){
+            c.save();c.fillStyle="rgba(20,0,0,.84)";c.fillRect(38,205,324,82);
+            c.strokeStyle="#ff3939";c.lineWidth=2;c.strokeRect(38,205,324,82);
+            c.fillStyle="#fff";c.font="900 22px Arial,sans-serif";c.textAlign="center";
+            c.fillText("ТЫ ПОГИБ",200,238);
+            c.fillStyle="#ffb5b5";c.font="900 12px Arial,sans-serif";
+            c.fillText("КАМЕНЬ РАЗДАВИЛ СЕРДЦЕ",200,262);
+            c.restore();
+        }
         ls2DrawChaseHeart(c,player.x,player.y,1.08);
         c.save();c.fillStyle="rgba(4,3,11,.9)";c.fillRect(15,12,370,61);c.strokeStyle="#d1a7ef";c.lineWidth=1.5;c.strokeRect(15,12,370,61);
         c.fillStyle="#fff";c.font="900 15px Arial,sans-serif";c.textAlign="center";c.fillText("ОБВАЛ ИЗНАНКИ",200,33);
@@ -2129,7 +2131,7 @@
         c.save();c.fillStyle="rgba(4,3,10,.82)";c.fillRect(30,468,340,23);
         c.strokeStyle="rgba(203,164,230,.55)";c.strokeRect(30,468,340,23);
         c.fillStyle="#fff";c.font="bold 9px Arial,sans-serif";c.textAlign="center";
-        c.fillText("WASD / СТРЕЛКИ / ДЖОЙСТИК: УКЛОНЯЙСЯ ОТ ПАДАЮЩИХ КАМНЕЙ",200,483);c.restore();
+        c.fillText(run.fatalHit?"ПОРАЖЕНИЕ":"WASD / СТРЕЛКИ / ДЖОЙСТИК: УКЛОНЯЙСЯ ОТ КАМНЕЙ",200,483);c.restore();
         c.restore();
     }
 
