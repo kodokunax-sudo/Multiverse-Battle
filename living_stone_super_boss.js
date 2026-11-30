@@ -1674,6 +1674,24 @@
         if(!puzzle){c.restore();return;}
 
         var tide=Math.floor(puzzle.frames/480)%2===0?"ПРИТЯЖЕНИЕ":"ОТТАЛКИВАНИЕ";
+        // Show the force direction so the player can read how each core will move.
+        for(var forceIndex=0;forceIndex<puzzle.cores.length;forceIndex++){
+            var forceCore=puzzle.cores[forceIndex];
+            if(forceCore.locked)continue;
+            var fx=puzzle.polarity>0?forceCore.x-heart.x:heart.x-forceCore.x;
+            var fy=puzzle.polarity>0?forceCore.y-heart.y:heart.y-forceCore.y;
+            var forceLength=Math.hypot(fx,fy)||1;
+            var ux=fx/forceLength,uy=fy/forceLength;
+            var lineStart=puzzle.polarity>0?{x:forceCore.x,y:forceCore.y}:{x:heart.x,y:heart.y};
+            var lineEnd=puzzle.polarity>0?{x:heart.x,y:heart.y}:{x:forceCore.x,y:forceCore.y};
+            c.save();c.globalAlpha=.24;c.strokeStyle=puzzle.polarity>0?"#cba5ff":"#ff9b83";
+            c.lineWidth=1.5;c.setLineDash([4,5]);c.beginPath();c.moveTo(lineStart.x,lineStart.y);
+            c.lineTo(lineEnd.x,lineEnd.y);c.stroke();c.setLineDash([]);
+            c.globalAlpha=.58;c.fillStyle=puzzle.polarity>0?"#d7bdff":"#ffb19a";
+            c.beginPath();c.moveTo(lineEnd.x,lineEnd.y);
+            c.lineTo(lineEnd.x-ux*10-uy*4,lineEnd.y-uy*10+ux*4);
+            c.lineTo(lineEnd.x-ux*10+uy*4,lineEnd.y-uy*10-ux*4);c.closePath();c.fill();c.restore();
+        }
         for(var i=0;i<puzzle.platforms.length;i++){
             var pl=puzzle.platforms[i],cycle=(puzzle.frames+pl.phase)%pl.period;
             pl.active=cycle<pl.on;pl.warning=cycle>=pl.on&&cycle<pl.on+24;
@@ -1726,9 +1744,30 @@
         c.fillStyle="#e4d3ff";c.font="bold 10px Arial,sans-serif";c.fillText("ДОСТАВЬ КАЖДОЕ ЯДРО В ЕГО ГНЕЗДО",200,49);
         c.fillStyle="#f1e7ff";c.font="900 11px Arial,sans-serif";
         c.fillText("ЗАМКИ: "+puzzle.locked+"/3   ·   ПРИЛИВ: "+tide,200,66);c.restore();
-        c.save();c.fillStyle="rgba(3,3,10,.84)";c.fillRect(10,466,380,25);c.strokeStyle="rgba(186,155,220,.65)";c.strokeRect(10,466,380,25);
-        c.fillStyle="#f1e8ff";c.font="bold 10px Arial,sans-serif";c.textAlign="center";
-        c.fillText("WASD / СТРЕЛКИ: ДВИЖЕНИЕ   ·   ПРОБЕЛ / X: ПЕРЕКЛЮЧИТЬ ПОЛЯРНОСТЬ",200,482);c.restore();
+        c.save();c.fillStyle="rgba(12,7,23,.72)";c.fillRect(30,84,340,23);
+        c.fillStyle="#f0e2ff";c.font="bold 9px Arial,sans-serif";c.textAlign="center";
+        c.fillText("ПОДВЕДИ СЕРДЦЕ К ЯДРУ: ПРИТЯГИВАЙ ИЛИ ОТТАЛКИВАЙ ЕГО",200,99);c.restore();
+        if(stage==="puzzleSolved"){
+            var solvedProgress=ls2Clamp((Number(window.__mbLS2PhaseFrames)||0)/105,0,1);
+            c.save();c.globalAlpha=.35+solvedProgress*.55;c.strokeStyle="#ead8ff";c.lineWidth=2.5;
+            c.shadowColor="#c99dff";c.shadowBlur=ls2ReduceEffects?1:18;
+            for(var ray=0;ray<puzzle.sockets.length;ray++){
+                c.beginPath();c.moveTo(puzzle.sockets[ray].x,puzzle.sockets[ray].y);c.lineTo(200,250);c.stroke();
+            }
+            c.lineWidth=3+solvedProgress*4;c.beginPath();c.ellipse(200,250,35+solvedProgress*44,18+solvedProgress*24,t*.3,0,Math.PI*2);c.stroke();
+            c.fillStyle="rgba(207,166,255,"+(.08+solvedProgress*.18)+")";c.beginPath();c.arc(200,250,18+solvedProgress*34,0,Math.PI*2);c.fill();
+            c.restore();
+            c.save();c.fillStyle="rgba(5,3,14,.91)";c.fillRect(45,190,310,64);
+            c.strokeStyle="#d8b4ff";c.lineWidth=2;c.strokeRect(45,190,310,64);
+            c.fillStyle="#fff";c.font="900 16px Arial,sans-serif";c.textAlign="center";
+            c.fillText("ТРИ ЗАМКА СИНХРОНИЗИРОВАНЫ",200,216);
+            c.fillStyle="#e1c7ff";c.font="bold 12px Arial,sans-serif";c.fillText("ПОРТАЛ ОТКРЫТ!",200,238);c.restore();
+        }else{
+            c.save();c.fillStyle="rgba(3,3,10,.84)";c.fillRect(10,466,380,25);
+            c.strokeStyle="rgba(186,155,220,.65)";c.strokeRect(10,466,380,25);
+            c.fillStyle="#f1e8ff";c.font="bold 10px Arial,sans-serif";c.textAlign="center";
+            c.fillText("ДЖОЙСТИК / WASD: ДВИЖЕНИЕ   ·   КНОПКА / SPACE: СМЕНА ПОЛЯРНОСТИ",200,482);c.restore();
+        }
         if(puzzle.polarityFlash>0){c.save();c.globalAlpha=puzzle.polarityFlash/16*.32;c.fillStyle=puzzle.polarity>0?"#ba8dff":"#ff8b72";c.fillRect(0,80,400,420);c.restore();}
         c.restore();
     }
