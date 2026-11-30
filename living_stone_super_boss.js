@@ -898,8 +898,10 @@
     var ls2ChaseLives=3, ls2ChaseFailed=false, ls2ChaseFailTimer=0;
     var ls2ChaseJumpTimer=0, ls2ChaseSlideTimer=0, ls2ChaseMusic=null;
     var ls2EscapeTriggered=false, ls2EscapeFrame=0, ls2EscapePlayerStart={x:200,y:400};
-    var ls2EscapeBossStart={x:200,y:110}, ls2EscapeHole={x:200,y:466,radius:0,maxRadius:66};
-    var ls2EscapeBurstDone=false;
+    var ls2EscapeBossStart={x:200,y:110}, ls2EscapeHole={x:200,y:466,radius:0,maxRadius:76};
+    var ls2EscapeBurstDone=false, ls2EscapeStage="idle", ls2EscapePrisonHp=9, ls2EscapePrisonMaxHp=9;
+    var ls2EscapePrisonCenter={x:200,y:410}, ls2EscapePrisonStart={x:200,y:410}, ls2EscapeRunStart={x:200,y:410};
+    var ls2EscapeShotFlash=0, ls2EscapeShotPoint={x:200,y:300}, ls2EscapeLastShotSound=0;
     var ls2StarAssistActive=false, ls2StarAssistCooldown=480, ls2StarAssistFlash=0;
     var LS2_CHASE_LANES=[70,200,330];
     var ls2OpenWindowPending = false;
@@ -966,8 +968,58 @@
         }
     }
     function ls2AbsorbStoneShieldBullet(b) {
-        if (!ls2Live() || (window.__mbLS2GreenPhase || "normal") !== "normal" ||
-            !ls2StoneShield || !ls2StoneShield.plates.length) return false;
+        if (!ls2Live() || !b) return false;
+        var activePhase = window.__mbLS2GreenPhase || "normal";
+        if (activePhase === "escape") {
+            var escapeStage = ls2EscapeStage || window.__mbLS2EscapeStage || "stoneBarrier";
+            var boss = typeof livingStoneBoss !== "undefined" ? livingStoneBoss : null;
+            if (escapeStage === "stoneBarrier" || escapeStage === "blackHole" ||
+                escapeStage === "prison" || escapeStage === "dialogue" || escapeStage === "flee") {
+                if (!boss) return true;
+                var bossDistance = Math.hypot(Number(b.x)-boss.x,Number(b.y)-boss.y);
+                if (bossDistance <= 127) {
+                    ls2EscapeShotFlash = 12;
+                    var impactDx = Number(b.x)-boss.x, impactDy = Number(b.y)-boss.y;
+                    var impactLength = Math.hypot(impactDx,impactDy) || 1;
+                    ls2EscapeShotPoint = {
+                        x: boss.x + impactDx/impactLength*96,
+                        y: boss.y + impactDy/impactLength*76
+                    };
+                    if (typeof spawnLivingStoneParticles === "function")
+                        spawnLivingStoneParticles(ls2EscapeShotPoint.x,ls2EscapeShotPoint.y,5,"#e8d7b8",2.5);
+                    var nowShot = typeof performance !== "undefined" ? performance.now() : Date.now();
+                    if (nowShot-ls2EscapeLastShotSound>220 && typeof playArenaSound === "function") {
+                        ls2EscapeLastShotSound=nowShot;
+                        playArenaSound(210,"triangle",.045,.025);
+                    }
+                    return true;
+                }
+                return false;
+            }
+            if (escapeStage === "breakBarrier") {
+                var prisonCenter = ls2EscapePrisonCenter;
+                var pdx = Number(b.x)-prisonCenter.x, pdy = Number(b.y)-prisonCenter.y;
+                var distance = Math.hypot(pdx,pdy);
+                var radius = 52;
+                if (Math.abs(distance-radius) <= 23) {
+                    ls2EscapePrisonHp = Math.max(0,ls2EscapePrisonHp-1);
+                    window.__mbLS2EscapePrisonHp = ls2EscapePrisonHp;
+                    ls2EscapeShotFlash = 12;
+                    ls2EscapeShotPoint = {x:Number(b.x),y:Number(b.y)};
+                    if (typeof spawnLivingStoneParticles === "function")
+                        spawnLivingStoneParticles(b.x,b.y,8,ls2EscapePrisonHp%2?"#d3c2a1":"#ff8a72",3.1);
+                    if (typeof playArenaSound === "function") playArenaSound(125+ls2EscapePrisonHp*9,"square",.065,.045);
+                    if (ls2EscapePrisonHp<=0) ls2StartEscapeRun();
+                    return true;
+                }
+                // Do not let stray shots pass the cage and damage the escaped boss.
+                if (distance > radius+24) return true;
+                return false;
+            }
+            if (escapeStage === "runForward") return true;
+            return false;
+        }
+        if (activePhase !== "normal" || !ls2StoneShield || !ls2StoneShield.plates.length) return false;
         var shield = ls2StoneShield;
         var bulletRadius = Math.max(3, Number(b.size) || 4);
         for (var i = shield.plates.length - 1; i >= 0; i--) {
@@ -1112,11 +1164,20 @@
         window.__mbLS2ChaseLane=ls2ChaseLane;
         if (typeof playArenaSound==="function") playArenaSound(360,"triangle",0.035,0.025);
     }
+    function ls2SetEscapeStage(stage) {
+        ls2EscapeStage = stage;
+        ls2EscapeFrame = 0;
+        window.__mbLS2EscapeStage = stage;
+        window.__mbLS2PhaseFrames = 0;
+    }
+
     function ls2BeginEscapeScene() {
         if (!ls2Live() || !ls2NativeMode || ls2EscapeTriggered || ls2ChaseTriggered) return;
         ls2EscapeTriggered = true;
         ls2EscapeFrame = 0;
         ls2EscapeBurstDone = false;
+        ls2EscapeShotFlash = 0;
+        ls2EscapePrisonHp = ls2EscapePrisonMaxHp;
         ls2EscapePlayerStart = {
             x: typeof livingStonePlayer !== "undefined" ? Number(livingStonePlayer.x)||200 : 200,
             y: typeof livingStonePlayer !== "undefined" ? Number(livingStonePlayer.y)||400 : 400
@@ -1125,56 +1186,203 @@
             x: typeof livingStoneBoss !== "undefined" ? Number(livingStoneBoss.x)||200 : 200,
             y: typeof livingStoneBoss !== "undefined" ? Number(livingStoneBoss.y)||110 : 110
         };
-        ls2EscapeHole = {x:ls2EscapePlayerStart.x,y:Math.min(474,ls2EscapePlayerStart.y+72),radius:0,maxRadius:66};
+        ls2EscapePrisonCenter = {x:200,y:410};
+        ls2EscapePrisonStart = {x:ls2EscapePlayerStart.x,y:ls2EscapePlayerStart.y};
+        ls2EscapeHole = {x:ls2EscapePlayerStart.x,y:Math.min(484,ls2EscapePlayerStart.y+120),radius:0,maxRadius:76};
         window.__mbLS2GreenPhase = "escape";
+        window.__mbLS2EscapeControls = true;
+        window.__mbLS2EscapeStage = "stoneBarrier";
+        window.__mbLS2EscapePrisonCenter = {x:200,y:410};
+        window.__mbLS2EscapePrisonHp = ls2EscapePrisonHp;
         window.__mbLS2PhaseFrames = 0;
         window.__mbLS2LastPhaseTime = typeof performance !== "undefined" ? performance.now() : Date.now();
         window.__mbLS2EscapeHeartPos = {x:ls2EscapePlayerStart.x,y:ls2EscapePlayerStart.y};
+        ls2EscapeStage = "stoneBarrier";
         ls2UniqueAttacks=[];ls2UniqueCracks=[];ls2UniqueDecoys=[];ls2BossDash=null;ls2ShellBreak=null;
         ls2StoneShield=null;ls2BossStun=0;ls2Bullets=[];
         if(typeof livingStoneAttacks!=="undefined")livingStoneAttacks.length=0;
         if(typeof livingStoneBullets!=="undefined")livingStoneBullets.length=0;
         if(typeof livingStoneBoss!=="undefined")livingStoneBoss.vx=0;
-        if(typeof spawnLivingStoneParticles==="function")spawnLivingStoneParticles(ls2EscapeBossStart.x,ls2EscapeBossStart.y,28,"#d1c2a5",5);
+        if(typeof spawnLivingStoneParticles==="function")spawnLivingStoneParticles(ls2EscapeBossStart.x,ls2EscapeBossStart.y,34,"#d1c2a5",5);
         if(typeof livingStoneScreenFlash!=="undefined"){livingStoneScreenFlash=16;livingStoneScreenFlashColor="#e7d9be";}
         if(typeof playArenaSound==="function"){
             playArenaSound(78,"sawtooth",.7,.2);
             setTimeout(function(){if(ls2Active&&ls2EscapeTriggered&&(window.__mbLS2GreenPhase||"")==="escape")playArenaSound(48,"sawtooth",.9,.16);},360);
         }
-        ls2SetMessage("ТЫ ЗАГНАЛ МЕНЯ В УГОЛ...",90);
+        ls2SetMessage("СУПЕР ЖИВОЙ КАМЕНЬ СОЗДАЁТ КАМЕННУЮ ЗАЩИТУ!",110);
         ls2SetControlVisibility();
     }
 
+    function ls2StartEscapeRun() {
+        if (ls2EscapeStage !== "breakBarrier") return;
+        var player = typeof livingStonePlayer !== "undefined" ? livingStonePlayer : null;
+        ls2EscapeRunStart = {
+            x: player ? Number(player.x)||200 : ls2EscapePrisonCenter.x,
+            y: player ? Number(player.y)||410 : ls2EscapePrisonCenter.y
+        };
+        ls2EscapePrisonHp = 0;
+        window.__mbLS2EscapePrisonHp = 0;
+        window.__mbLS2EscapeControls = false;
+        if (typeof lsTouchActive !== "undefined") { lsTouchActive = false; lsTouchId = null; }
+        if (typeof livingStoneBullets !== "undefined") livingStoneBullets.length = 0;
+        ls2SetEscapeStage("runForward");
+        if (typeof livingStoneScreenFlash !== "undefined") {
+            livingStoneScreenFlash = 18;
+            livingStoneScreenFlashColor = "#fff0d5";
+        }
+        if (typeof spawnLivingStoneParticles === "function") {
+            spawnLivingStoneParticles(ls2EscapePrisonCenter.x,ls2EscapePrisonCenter.y,44,"#c5b99f",5);
+            spawnLivingStoneParticles(ls2EscapePrisonCenter.x,ls2EscapePrisonCenter.y,24,"#ff5a47",4);
+        }
+        if (typeof playArenaSound === "function") {
+            playArenaSound(118,"square",.32,.18);
+            setTimeout(function(){if(ls2Active&&ls2EscapeStage==="runForward")playArenaSound(74,"sawtooth",.55,.14);},150);
+        }
+    }
+
     function ls2UpdateEscapeScene(step) {
-        ls2EscapeFrame+=step;
-        var f=ls2EscapeFrame,boss=typeof livingStoneBoss!=="undefined"?livingStoneBoss:null;
-        var player=typeof livingStonePlayer!=="undefined"?livingStonePlayer:null;
-        if(boss){
-            if(f<405){boss.x=ls2EscapeBossStart.x+Math.sin(f*.018)*3;boss.y=ls2EscapeBossStart.y+Math.sin(f*.035)*2;boss.vx=0;boss.rotation+=.002;}
-            else{var flee=ls2Clamp((f-405)/78,0,1);var ease=flee*flee*(3-2*flee);boss.x=ls2EscapeBossStart.x+82*ease;boss.y=ls2EscapeBossStart.y-205*ease;boss.size=44-13*ease;boss.rotation+=.075+ease*.035;boss.vx=0;}
+        ls2EscapeFrame += step;
+        var f = ls2EscapeFrame;
+        var boss = typeof livingStoneBoss !== "undefined" ? livingStoneBoss : null;
+        var player = typeof livingStonePlayer !== "undefined" ? livingStonePlayer : null;
+        var stage = ls2EscapeStage || window.__mbLS2EscapeStage || "stoneBarrier";
+        if (ls2EscapeShotFlash > 0) ls2EscapeShotFlash = Math.max(0,ls2EscapeShotFlash-step);
+
+        if (stage === "stoneBarrier") {
+            if (boss) {
+                boss.x = ls2EscapeBossStart.x + Math.sin(f*.018)*2;
+                boss.y = ls2EscapeBossStart.y + Math.sin(f*.035)*1.5;
+                boss.vx = 0; boss.rotation += .002;
+            }
+            if (player) window.__mbLS2EscapeHeartPos = {x:player.x,y:player.y};
+            if (f >= 210) {
+                if (player) {
+                    ls2EscapeHole.x = Math.max(42,Math.min(358,Number(player.x)||200));
+                    ls2EscapeHole.y = Math.max(125,Math.min(484,(Number(player.y)||400)+120));
+                }
+                ls2EscapeHole.radius = 0;
+                ls2SetEscapeStage("blackHole");
+                if (typeof playArenaSound === "function") {
+                    playArenaSound(58,"sawtooth",.85,.22);
+                    setTimeout(function(){if(ls2Active&&ls2EscapeStage==="blackHole")playArenaSound(42,"sawtooth",1.0,.2);},260);
+                }
+                ls2SetMessage("ЗА ТВОЕЙ СПИНОЙ ОТКРЫВАЕТСЯ ЧЁРНАЯ ДЫРА!",110);
+                return;
+            }
+        } else if (stage === "blackHole") {
+            ls2EscapeHole.radius = ls2EscapeHole.maxRadius * ls2Clamp(f/74,0,1);
+            if (player) {
+                var dx = ls2EscapeHole.x - player.x;
+                var dy = ls2EscapeHole.y - player.y;
+                var dist = Math.hypot(dx,dy) || 1;
+                // Сила всасывания увеличивается ступенчато каждую секунду.
+                var elapsedSeconds = Math.floor(f/60);
+                var pullStrength = .32 + Math.min(9,elapsedSeconds)*.62;
+                var pullRange = 82 + f*.62;
+                var falloff = .28 + .72*ls2Clamp(1-dist/pullRange,0,1);
+                var vortex = Math.sin(f*.11)*.16;
+                player.x += (dx/dist + vortex) * pullStrength * falloff * step;
+                player.y += (dy/dist) * pullStrength * falloff * step;
+                player.x = Math.max(16,Math.min(384,player.x));
+                player.y = Math.max(80,Math.min(484,player.y));
+                window.__mbLS2EscapeHeartPos = {x:player.x,y:player.y};
+                if (dist < 42 || f >= 660) {
+                    ls2EscapePrisonStart = {x:player.x,y:player.y};
+                    ls2EscapePrisonCenter = {x:200,y:410};
+                    window.__mbLS2EscapePrisonCenter = {x:200,y:410};
+                    window.__mbLS2EscapeControls = false;
+                    if (typeof lsTouchActive !== "undefined") { lsTouchActive = false; lsTouchId = null; }
+                    if (typeof livingStoneBullets !== "undefined") livingStoneBullets.length = 0;
+                    ls2EscapeHole.radius = ls2EscapeHole.maxRadius;
+                    ls2SetEscapeStage("prison");
+                    if (typeof livingStoneScreenFlash !== "undefined") {
+                        livingStoneScreenFlash = 20;
+                        livingStoneScreenFlashColor = "#b58cff";
+                    }
+                    if (typeof playArenaSound === "function") playArenaSound(92,"square",.4,.2);
+                    return;
+                }
+            }
+        } else if (stage === "prison") {
+            if (player) {
+                var capture = ls2Clamp(f/60,0,1);
+                capture = capture*capture*(3-2*capture);
+                player.x = ls2EscapePrisonStart.x + (ls2EscapePrisonCenter.x-ls2EscapePrisonStart.x)*capture;
+                player.y = ls2EscapePrisonStart.y + (ls2EscapePrisonCenter.y-ls2EscapePrisonStart.y)*capture;
+                if (f > 60) { player.x = ls2EscapePrisonCenter.x; player.y = ls2EscapePrisonCenter.y; }
+                window.__mbLS2EscapeHeartPos = {x:player.x,y:player.y};
+            }
+            ls2EscapeHole.radius = Math.max(0,ls2EscapeHole.maxRadius*(1-ls2Clamp(f/55,0,1)));
+            if (f >= 110) {
+                if (player) { player.x=ls2EscapePrisonCenter.x; player.y=ls2EscapePrisonCenter.y; }
+                window.__mbLS2EscapeHeartPos = {x:ls2EscapePrisonCenter.x,y:ls2EscapePrisonCenter.y};
+                ls2SetEscapeStage("dialogue");
+                return;
+            }
+        } else if (stage === "dialogue") {
+            if (player) {
+                player.x = ls2EscapePrisonCenter.x; player.y = ls2EscapePrisonCenter.y;
+                window.__mbLS2EscapeHeartPos = {x:player.x,y:player.y};
+            }
+            if (boss) {
+                boss.x = ls2EscapeBossStart.x + Math.sin(f*.018)*1.4;
+                boss.y = ls2EscapeBossStart.y + Math.sin(f*.025)*1.2;
+                boss.vx = 0; boss.rotation += .001;
+            }
+            // Каждая из трёх реплик остаётся на экране не меньше четырёх секунд.
+            if (f >= 720) {
+                ls2SetEscapeStage("flee");
+                if (typeof playArenaSound === "function") playArenaSound(160,"square",.22,.13);
+                return;
+            }
+        } else if (stage === "flee") {
+            if (player) {
+                player.x = ls2EscapePrisonCenter.x; player.y = ls2EscapePrisonCenter.y;
+                window.__mbLS2EscapeHeartPos = {x:player.x,y:player.y};
+            }
+            if (boss) {
+                var flee = ls2Clamp(f/125,0,1);
+                var ease = flee*flee*(3-2*flee);
+                boss.x = ls2EscapeBossStart.x + 125*ease;
+                boss.y = ls2EscapeBossStart.y - 250*ease;
+                boss.size = 44 - 16*ease;
+                boss.rotation += .07 + ease*.04;
+                boss.vx = 0;
+            }
+            if (f >= 125) {
+                window.__mbLS2EscapeControls = true;
+                ls2EscapePrisonHp = ls2EscapePrisonMaxHp;
+                window.__mbLS2EscapePrisonHp = ls2EscapePrisonHp;
+                if (typeof lsTouchActive !== "undefined") { lsTouchActive = false; lsTouchId = null; }
+                if (typeof livingStoneBullets !== "undefined") livingStoneBullets.length = 0;
+                ls2SetEscapeStage("breakBarrier");
+                ls2SetMessage("ОН УБЕЖАЛ! РАЗРУШЬ КАМЕННУЮ ТЮРЬМУ!",125);
+                return;
+            }
+        } else if (stage === "breakBarrier") {
+            if (player) {
+                var center = ls2EscapePrisonCenter;
+                var px = player.x-center.x, py = player.y-center.y;
+                var pd = Math.hypot(px,py) || 1;
+                if (pd > 28) { player.x=center.x+px/pd*28; player.y=center.y+py/pd*28; }
+                window.__mbLS2EscapeHeartPos = {x:player.x,y:player.y};
+            }
+        } else if (stage === "runForward") {
+            if (player) {
+                var runProgress = ls2Clamp(f/108,0,1);
+                var runEase = runProgress*runProgress*(3-2*runProgress);
+                player.x = ls2EscapeRunStart.x + Math.sin(f*.18)*5*(1-runProgress);
+                player.y = ls2EscapeRunStart.y + (82-ls2EscapeRunStart.y)*runEase;
+                window.__mbLS2EscapeHeartPos = {x:player.x,y:player.y};
+            }
+            if (f >= 108) {
+                if (player) { player.x=200; player.y=410; }
+                window.__mbLS2EscapeHeartPos = {x:200,y:410};
+                ls2BeginChase();
+                return;
+            }
         }
-        var holeGrow=ls2Clamp((f-34)/62,0,1);
-        ls2EscapeHole.radius=ls2EscapeHole.maxRadius*holeGrow;
-        var pull=ls2Clamp((f-72)/82,0,1);pull=pull*pull*(3-2*pull);
-        var heartX=ls2EscapePlayerStart.x+(200-ls2EscapePlayerStart.x)*pull;
-        var heartY=ls2EscapePlayerStart.y+(444-ls2EscapePlayerStart.y)*pull;
-        if(f>=154){var settle=ls2Clamp((f-154)/35,0,1);settle=settle*settle*(3-2*settle);heartX+=(200-heartX)*settle;heartY+=(418-heartY)*settle;}
-        if(f>=470){heartX=200+Math.sin(f*.42)*1.8;heartY=418+Math.cos(f*.37)*1.2;}
-        if(player){player.x=heartX;player.y=heartY;}
-        window.__mbLS2EscapeHeartPos={x:heartX,y:heartY};
-        if(f>=480&&!ls2EscapeBurstDone){
-            ls2EscapeBurstDone=true;
-            if(typeof livingStoneScreenFlash!=="undefined"){livingStoneScreenFlash=26;livingStoneScreenFlashColor="#ff382e";}
-            if(typeof spawnLivingStoneParticles==="function"){spawnLivingStoneParticles(200,418,52,"#c9b99a",6);spawnLivingStoneParticles(200,418,30,"#ff3933",4);}
-            if(typeof playArenaSound==="function"){playArenaSound(105,"square",.35,.16);setTimeout(function(){if(ls2Active&&ls2EscapeTriggered&&(window.__mbLS2GreenPhase||"")==="escape")playArenaSound(62,"sawtooth",.65,.18);},180);}
-        }
-        if(f>=585){
-            if(player){player.x=200;player.y=410;}
-            window.__mbLS2EscapeHeartPos={x:200,y:410};
-            ls2BeginChase();
-            return;
-        }
-        window.__mbLS2PhaseFrames=f;
+        window.__mbLS2PhaseFrames = ls2EscapeFrame;
     }
 
     function ls2DrawEscapeBoulder(c,x,y,size,angle,alpha,cracked) {
@@ -1207,52 +1415,152 @@
     }
 
     function ls2DrawEscapeScene(c) {
-        var f=ls2EscapeFrame,now=typeof performance!=="undefined"?performance.now():Date.now();
-        var bossX=ls2EscapeBossStart.x,bossY=ls2EscapeBossStart.y;
-        var fadeBoss=f>405?1-ls2Clamp((f-405)/78,0,1)*.65:1;
-        c.save();c.fillStyle="rgba(3,4,9,.24)";c.fillRect(0,65,400,435);
-        var seal=ls2Clamp(f/52,0,1);seal=seal*seal*(3-2*seal);
-        if(f<510){
+        var f=ls2EscapeFrame,stage=ls2EscapeStage||"stoneBarrier";
+        var now=typeof performance!=="undefined"?performance.now():Date.now();
+        var boss=typeof livingStoneBoss!=="undefined"?livingStoneBoss:null;
+        var player=typeof livingStonePlayer!=="undefined"?livingStonePlayer:null;
+        var heartX=player?Number(player.x)||200:200,heartY=player?Number(player.y)||410:410;
+        var center=ls2EscapePrisonCenter;
+        c.save();
+        c.fillStyle="rgba(3,4,9,.20)";c.fillRect(0,65,400,435);
+
+        // First the Prime seals himself inside a ring of enormous boulders.
+        var bossShieldAlpha=0;
+        if(stage==="stoneBarrier"||stage==="blackHole"||stage==="prison") bossShieldAlpha=1;
+        else if(stage==="dialogue") bossShieldAlpha=1-ls2Clamp(f/58,0,1);
+        else if(stage==="flee") bossShieldAlpha=1-ls2Clamp((f+58)/92,0,1);
+        if(bossShieldAlpha>.015){
+            var formation=stage==="stoneBarrier"?ls2Clamp(f/92,0,1):1;
+            formation=formation*formation*(3-2*formation);
+            var bossX=boss?boss.x:ls2EscapeBossStart.x;
+            var bossY=boss?boss.y:ls2EscapeBossStart.y;
             for(var i=0;i<9;i++){
                 var a=-Math.PI/2+i*Math.PI*2/9;
-                var bx=bossX+Math.cos(a)*(61+(1-seal)*68);
-                var by=bossY+Math.sin(a)*(49+(1-seal)*55);
-                ls2DrawEscapeBoulder(c,bx,by,27+(i%3)*5,a*.18,fadeBoss*(f>460?1-ls2Clamp((f-460)/50,0,1):1),false);
+                var spread=154-57*formation;
+                var bx=bossX+Math.cos(a)*spread;
+                var by=bossY+Math.sin(a)*(spread*.77);
+                var size=35+(i%3)*7;
+                ls2DrawEscapeBoulder(c,bx,by,size,a*.18+Math.sin(now/500+i)*.04,bossShieldAlpha,false);
             }
-            c.save();c.globalAlpha=.72*fadeBoss;c.strokeStyle="#b9a98b";c.lineWidth=2;c.setLineDash([7,5]);
-            c.beginPath();c.ellipse(bossX,bossY,94,78,0,0,Math.PI*2);c.stroke();c.setLineDash([]);c.restore();
+            c.save();c.globalAlpha=.85*bossShieldAlpha;c.strokeStyle="#d1c2a5";c.lineWidth=3;
+            c.shadowColor="#b9a17c";c.shadowBlur=ls2ReduceEffects?1:13;
+            c.beginPath();c.ellipse(bossX,bossY,101,80,0,0,Math.PI*2);c.stroke();
+            c.setLineDash([8,6]);c.lineWidth=1.2;c.strokeStyle="rgba(239,225,199,.8)";
+            c.beginPath();c.ellipse(bossX,bossY,115,91,0,0,Math.PI*2);c.stroke();c.restore();
         }
-        var holeFade=f>155?1-ls2Clamp((f-155)/35,0,1):1;
-        c.save();c.globalAlpha=holeFade;ls2DrawEscapeBlackHole(c,now);c.restore();
 
-        if(f>=135){
-            var settle=ls2Clamp((f-135)/34,0,1),rage=ls2Clamp((f-480)/105,0,1);
-            for(var k=0;k<8;k++){
-                var ka=-Math.PI/2+k*Math.PI/4,spread=1+rage*1.65;
-                var px=200+Math.cos(ka)*48*spread,py=418+Math.sin(ka)*37*spread+rage*rage*28;
-                var size=(25+(k%3)*4)*(.45+settle*.55)*(1+rage*.18);
-                ls2DrawEscapeBoulder(c,px,py,size,ka*.22,rage>0?1-rage*.88:1,rage>.2);
+        if(stage==="blackHole"){
+            c.save();ls2DrawEscapeBlackHole(c,now);c.restore();
+            c.save();c.globalAlpha=.8;c.strokeStyle="rgba(185,126,255,.62)";c.lineWidth=1.4;
+            for(var v=0;v<8;v++){
+                var va=now*.001+v*Math.PI/4;
+                c.beginPath();c.moveTo(ls2EscapeHole.x+Math.cos(va)*ls2EscapeHole.radius*.7,ls2EscapeHole.y+Math.sin(va)*ls2EscapeHole.radius*.7);
+                c.lineTo(ls2EscapeHole.x+Math.cos(va+1.1)*ls2EscapeHole.radius*1.8,ls2EscapeHole.y+Math.sin(va+1.1)*ls2EscapeHole.radius*1.8);c.stroke();
             }
-            if(f<480){c.save();c.globalAlpha=.78;c.strokeStyle="#a99b83";c.lineWidth=5;c.beginPath();c.ellipse(200,418,48,37,0,0,Math.PI*2);c.stroke();c.strokeStyle="rgba(225,213,190,.58)";c.lineWidth=1.2;c.beginPath();c.ellipse(200,418,40,30,0,0,Math.PI*2);c.stroke();c.restore();}
+            c.restore();
+        } else if(stage==="prison" && ls2EscapeHole.radius>1){
+            c.save();c.globalAlpha=1-ls2Clamp(f/55,0,1);ls2DrawEscapeBlackHole(c,now);c.restore();
         }
-        if(f>=145){
-            var rageGlow=f>=470?1+Math.sin(f*.32)*.26:.45;
-            c.save();c.globalAlpha=.22+rageGlow*.2;c.fillStyle="#ff2020";c.shadowColor="#ff1717";c.shadowBlur=ls2ReduceEffects?2:26;c.beginPath();c.arc(200,418,25+rageGlow*8,0,Math.PI*2);c.fill();
-            if(f>=470){c.strokeStyle="rgba(255,72,48,.85)";c.lineWidth=2;c.beginPath();c.arc(200,418,34+Math.sin(f*.4)*4,0,Math.PI*2);c.stroke();}c.restore();
-            ls2DrawChaseHeart(c,200+(f>=470?Math.sin(f*.55)*2:0),418,f>=470?1.18:1.02);
+
+        // The second ring is the prison that closes around the heart.
+        var cageVisible=stage==="prison"||stage==="dialogue"||stage==="flee"||stage==="breakBarrier"||stage==="runForward";
+        if(cageVisible && stage!=="runForward"){
+            var cageProgress=stage==="prison"?ls2Clamp(f/60,0,1):1;
+            var cageFade=stage==="flee"?1:1;
+            if(stage==="prison") cageProgress=cageProgress*cageProgress*(3-2*cageProgress);
+            c.save();c.globalAlpha=cageFade;
+            c.strokeStyle="#c8b99a";c.lineWidth=stage==="breakBarrier"?4:5;
+            c.shadowColor="#a99271";c.shadowBlur=ls2ReduceEffects?1:12;
+            c.beginPath();c.ellipse(center.x,center.y,54*cageProgress,43*cageProgress,0,0,Math.PI*2);c.stroke();
+            c.strokeStyle="rgba(225,213,190,.72)";c.lineWidth=1.4;
+            c.beginPath();c.ellipse(center.x,center.y,46*cageProgress,35*cageProgress,0,0,Math.PI*2);c.stroke();
+            c.restore();
+            for(var k=0;k<8;k++){
+                var ka=-Math.PI/2+k*Math.PI/4;
+                var px=center.x+Math.cos(ka)*54*cageProgress;
+                var py=center.y+Math.sin(ka)*43*cageProgress;
+                var crack=stage==="breakBarrier" && ls2EscapePrisonHp<ls2EscapePrisonMaxHp;
+                var crackStrength=1-ls2EscapePrisonHp/ls2EscapePrisonMaxHp;
+                ls2DrawEscapeBoulder(c,px,py,(26+(k%3)*4)*(.3+.7*cageProgress),ka*.22,
+                    stage==="prison"?.45+cageProgress*.55:1,crack||crackStrength>.32);
+            }
+            if(stage==="breakBarrier"){
+                c.save();c.fillStyle="rgba(4,5,10,.88)";c.fillRect(45,76,310,47);
+                c.strokeStyle="#d0bea0";c.lineWidth=1.5;c.strokeRect(45,76,310,47);
+                c.fillStyle="#fff1d2";c.font="900 12px Arial,sans-serif";c.textAlign="center";
+                c.fillText("РАЗРУШЬ КАМЕННУЮ ТЮРЬМУ",200,95);
+                c.fillStyle="rgba(255,255,255,.18)";c.fillRect(82,104,236,7);
+                c.fillStyle="#e1b987";c.fillRect(82,104,236*(ls2EscapePrisonHp/ls2EscapePrisonMaxHp),7);
+                c.font="bold 9px Arial,sans-serif";c.fillStyle="#fff";c.fillText("ОСТАЛОСЬ: "+ls2EscapePrisonHp,200,119);
+                c.restore();
+            }
         }
-        var dialogue=-1;
-        if(f>=205&&f<275)dialogue=0;else if(f>=275&&f<345)dialogue=1;else if(f>=345&&f<405)dialogue=2;
-        if(dialogue>=0){
-            c.save();c.fillStyle="rgba(3,5,9,.92)";c.fillRect(19,307,362,72);c.strokeStyle="#b7a88e";c.lineWidth=1.7;c.strokeRect(19,307,362,72);
-            c.fillStyle="#cfc1a6";c.font="900 10px Arial,sans-serif";c.textAlign="left";c.fillText("СУПЕР ЖИВОЙ КАМЕНЬ",32,323);
-            c.fillStyle="#fff";c.font=dialogue===2?"900 19px Arial,sans-serif":"bold 13px Arial,sans-serif";c.textAlign="center";
-            if(dialogue===0)c.fillText("Мне придется сделать очень плохое дело....",200,353);
-            else if(dialogue===1){c.fillText("Я не подозревал, что придется",200,346);c.fillText("использовать этот план.",200,363);}
-            else c.fillText("ДОСВИДАНИЯ!!!!",200,355);c.restore();
+
+        if(stage!=="runForward"){
+            c.save();c.globalAlpha=.17;c.fillStyle="#ff2228";c.shadowColor="#ff1717";c.shadowBlur=ls2ReduceEffects?1:17;
+            c.beginPath();c.arc(heartX,heartY,28+Math.sin(now/85)*3,0,Math.PI*2);c.fill();c.restore();
+            ls2DrawChaseHeart(c,heartX,heartY,stage==="blackHole"?1+Math.sin(now/70)*.035:1.06);
+        } else {
+            var runP=ls2Clamp(f/108,0,1);
+            for(var trail=0;trail<9;trail++){
+                var tx=heartX+(trail-4)*9+Math.sin(now/45+trail)*3;
+                var ty=heartY+24+trail*8+(now*.16+trail*24)%34;
+                c.save();c.globalAlpha=(1-trail/10)*.45;c.strokeStyle=trail%2?"#ff8b79":"#fff0d5";c.lineWidth=1.5+(1-trail/9)*2;
+                c.beginPath();c.moveTo(tx,ty);c.lineTo(tx+(trail-4)*3,ty+18+runP*12);c.stroke();c.restore();
+            }
+            c.save();c.translate(heartX,heartY);c.rotate(-.08+Math.sin(now/34)*.1);c.scale(1.14+Math.sin(now/31)*.08,.88+Math.cos(now/31)*.08);
+            ls2DrawChaseHeart(c,0,0,1.15);c.restore();
+            c.save();c.fillStyle="rgba(4,5,10,.72)";c.fillRect(30,72,340,36);
+            c.strokeStyle="#ff8a72";c.strokeRect(30,72,340,36);c.fillStyle="#fff";c.font="900 14px Arial,sans-serif";c.textAlign="center";
+            c.fillText("СЕРДЦЕ БЕЖИТ ЗА НИМ!",200,95);c.restore();
         }
-        if(f>=405&&f<485){c.save();c.globalAlpha=ls2Clamp((f-405)/16,0,1);c.fillStyle="#fff";c.shadowColor="#fff0d6";c.shadowBlur=ls2ReduceEffects?1:16;c.font="900 12px Arial,sans-serif";c.textAlign="center";c.fillText("ПРАЙМ СБЕГАЕТ!",200,95-(f-405)*.8);c.restore();}
-        if(f>=470){c.save();c.globalAlpha=.12+Math.sin(f*.22)*.08;c.fillStyle="#ff1818";c.fillRect(0,65,400,435);c.restore();if(f<585){c.save();c.fillStyle="#ffb5a8";c.shadowColor="#ff1d15";c.shadowBlur=12;c.font="900 12px Arial,sans-serif";c.textAlign="center";c.fillText("СЕРДЦЕ В ЯРОСТИ!",200,285);c.restore();}}
+
+        if(stage==="stoneBarrier"){
+            c.save();c.fillStyle="rgba(5,6,9,.88)";c.fillRect(34,80,332,42);
+            c.strokeStyle="#d3c3a6";c.strokeRect(34,80,332,42);c.fillStyle="#fff0d6";
+            c.font="900 12px Arial,sans-serif";c.textAlign="center";
+            c.fillText(f<92?"СУПЕР ЖИВОЙ КАМЕНЬ СОЗДАЁТ БАРЬЕР":"ПУЛИ НЕ ПРОХОДЯТ СКВОЗЬ КАМНИ",200,105);
+            c.restore();
+        } else if(stage==="blackHole"){
+            var seconds=Math.floor(f/60)+1;
+            c.save();c.fillStyle="rgba(5,4,12,.88)";c.fillRect(26,77,348,43);
+            c.strokeStyle="#a979df";c.strokeRect(26,77,348,43);c.fillStyle="#f1ddff";
+            c.font="900 12px Arial,sans-serif";c.textAlign="center";
+            c.fillText("СОПРОТИВЛЯЙСЯ! ПРИТЯЖЕНИЕ УСИЛИВАЕТСЯ",200,95);
+            c.font="bold 10px Arial,sans-serif";c.fillText("СИЛА ЧЁРНОЙ ДЫРЫ: "+seconds,200,111);c.restore();
+        } else if(stage==="prison"){
+            c.save();c.fillStyle="rgba(5,5,9,.88)";c.fillRect(58,78,284,38);
+            c.strokeStyle="#d0bea0";c.strokeRect(58,78,284,38);c.fillStyle="#fff0d5";
+            c.font="900 12px Arial,sans-serif";c.textAlign="center";c.fillText("КАМЕННАЯ ТЮРЬМА ЗАМКНУЛАСЬ!",200,102);c.restore();
+        } else if(stage==="dialogue"){
+            var line=Math.min(2,Math.floor(f/240));
+            c.save();c.fillStyle="rgba(3,5,9,.96)";c.fillRect(15,295,370,91);
+            c.strokeStyle="#c2b092";c.lineWidth=2;c.strokeRect(15,295,370,91);
+            c.fillStyle="#d8c8aa";c.font="900 11px Arial,sans-serif";c.textAlign="left";
+            c.fillText("СУПЕР ЖИВОЙ КАМЕНЬ",29,315);
+            c.fillStyle="#fff";c.textAlign="center";
+            if(line===0){c.font="bold 14px Arial,sans-serif";c.fillText("Мне придется сделать очень плохое дело....",200,352);}
+            else if(line===1){c.font="bold 14px Arial,sans-serif";c.fillText("Я не подозревал, что придется",200,345);c.fillText("использовать этот план.",200,365);}
+            else{c.font="900 22px Arial,sans-serif";c.fillText("ДОСВИДАНИЯ!!!!",200,355);}
+            c.fillStyle="rgba(255,255,255,.28)";c.fillRect(29,374,342,3);
+            c.fillStyle="#d2bda0";c.fillRect(29,374,342*((f%240)/240),3);
+            c.restore();
+            if(f<64){
+                c.save();c.globalAlpha=1-f/64;c.fillStyle="#d9c6a7";c.font="900 10px Arial,sans-serif";c.textAlign="center";
+                c.fillText("КАМЕНЬ УБИРАЕТ ЗАЩИТНЫЙ БАРЬЕР...",200,265);c.restore();
+            }
+        } else if(stage==="flee"){
+            c.save();c.fillStyle="rgba(4,5,9,.84)";c.fillRect(42,78,316,43);
+            c.strokeStyle="#e4d1ad";c.strokeRect(42,78,316,43);c.fillStyle="#fff";
+            c.font="900 16px Arial,sans-serif";c.textAlign="center";c.fillText("ПРАЙМ УБЕГАЕТ!",200,106);c.restore();
+        } else if(stage==="breakBarrier"){
+            c.save();c.fillStyle="#ffe2c9";c.font="bold 10px Arial,sans-serif";c.textAlign="center";
+            c.fillText("УПРАВЛЕНИЕ ВЕРНУЛОСЬ",200,145);c.restore();
+        }
+        if(ls2EscapeShotFlash>0 && stage==="stoneBarrier"){
+            c.save();c.globalAlpha=Math.min(1,ls2EscapeShotFlash/12);c.strokeStyle="#fff0c8";c.lineWidth=3;
+            c.shadowColor="#fff0c8";c.shadowBlur=15;c.beginPath();c.arc(ls2EscapeShotPoint.x,ls2EscapeShotPoint.y,10+(12-ls2EscapeShotFlash)*1.4,0,Math.PI*2);c.stroke();c.restore();
+        }
         c.restore();
     }
 
@@ -1796,7 +2104,7 @@
     }
 
     window.MBLivingStoneSuperTryDodgeBullet=function(bullet){
-        if(!ls2Live()||!bullet)return false;
+        if(!ls2Live()||!bullet || (window.__mbLS2GreenPhase||"normal")==="escape")return false;
         var b=livingStoneBoss;
         for(var i=ls2UniqueDecoys.length-1;i>=0;i--){
             var decoy=ls2UniqueDecoys[i],dx=bullet.x-decoy.x,dy=bullet.y-decoy.y;
@@ -2796,6 +3104,10 @@
             try { window.MBStopLivingStoneChase(); } catch(e) {}
         }
         window.__mbLS2RunnerActive = false;
+        window.__mbLS2EscapeControls = false;
+        window.__mbLS2EscapeStage = "idle";
+        window.__mbLS2EscapePrisonHp = 0;
+        ls2EscapeStage = "idle";
         ls2StopChaseMusic();
         ls2StopBossMusic();
         if (window.__mbExclusiveBossMusicOwner === "living_stone_super") {
