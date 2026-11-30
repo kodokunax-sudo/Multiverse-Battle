@@ -1026,6 +1026,60 @@
         return dome;
     }
 
+    function asDrawMugannShardCube(c, shard, reduceGraphics) {
+        const s = shard.size;
+        const half = s * .54;
+        const depth = s * .72;
+        const top = [[0,-depth],[half,-depth*.52],[0,0],[-half,-depth*.52]];
+        const left = [[-half,-depth*.52],[0,0],[0,depth*.72],[-half,depth*.20]];
+        const right = [[0,0],[half,-depth*.52],[half,depth*.20],[0,depth*.72]];
+
+        function face(points, fill, stroke, lineWidth) {
+            c.beginPath();
+            c.moveTo(points[0][0], points[0][1]);
+            for (let i = 1; i < points.length; i++) c.lineTo(points[i][0], points[i][1]);
+            c.closePath();
+            c.fillStyle = fill;
+            c.fill();
+            c.strokeStyle = stroke;
+            c.lineWidth = lineWidth;
+            c.stroke();
+        }
+
+        c.save();
+        c.translate(shard.x, shard.y);
+        c.rotate(shard.rotation);
+        c.globalAlpha = Math.min(1, Math.max(0, shard.life / 26));
+        c.lineJoin = "round";
+        c.lineCap = "round";
+        c.shadowColor = shard.glowColor || "#ff174f";
+        c.shadowBlur = reduceGraphics ? 2 : 15;
+        face(left, "#17050c", shard.edgeColor || "#ff315f", 2.2);
+        face(right, shard.sideColor || "#4a0b1b", shard.edgeColor || "#ff315f", 2.2);
+        face(top, shard.topColor || "#76152d", shard.edgeColor || "#ff315f", 2.4);
+
+        // Thin inner bevels and hot corners make the fragments read as solid neon-edged cubes.
+        c.shadowBlur = reduceGraphics ? 0 : 7;
+        c.strokeStyle = "rgba(255,145,170,.9)";
+        c.lineWidth = Math.max(.65, s * .035);
+        c.beginPath();
+        c.moveTo(-half*.72,-depth*.50);
+        c.lineTo(0,-depth*.08);
+        c.lineTo(half*.72,-depth*.50);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(0,0);
+        c.lineTo(0,depth*.63);
+        c.stroke();
+
+        // A few blocks catch the light with a warm pink face, like the reference disintegration.
+        if (shard.highlightFace) {
+            c.globalAlpha *= .88;
+            face(right, "#b83b49", "#ff9b9e", 1.7);
+        }
+        c.restore();
+    }
+
     function asShatterMugann(index, x, y, fullCharge) {
         const mugann = asMuganns[index];
         if (!mugann) return;
@@ -1035,41 +1089,38 @@
         const originY = fullCharge ? mugann.y : y;
         const containmentDome = fullCharge ? asMugannOpenDome(mugann.x, mugann.y) : null;
 
-        // The Mugann always breaks into the same angular plates. At 100% charge,
-        // those plates are assigned to the dome and will ricochet before bursting.
-        asMugannAddExplosion(originX, originY, fullCharge ? 1.35 : 1.25, fullCharge ? 30 : 24);
+        // The machine breaks into glowing 3D block fragments, matching the red cube-like disintegration.
+        // At 100% charge every physical fragment remains inside the dome and ricochets off its shell.
+        asMugannAddExplosion(originX, originY, fullCharge ? 1.45 : 1.35, fullCharge ? 38 : 32);
         if (fullCharge) {
             asFlash = Math.max(asFlash, 10);
             asFlashColor = "#fff0f8";
             asShake = Math.max(asShake, 15);
         }
 
-        // Anime-style reactive matter: large, flat angular plates, not tiny glowing splinters.
-        const colors = ["#c93455", "#e84b68", "#7d263f", "#e2dce0", "#f0e9e9", "#ff8db3", "#9d344f"];
-        const highlights = ["#ff879e", "#ffb2bf", "#b75b75", "#ffffff", "#ffffff", "#ffd0de", "#f58ba5"];
-        const count = 24;
+        const topFaces = ["#681126", "#78152b", "#4b0b1c", "#8b1c35", "#651329"];
+        const sideFaces = ["#310813", "#450b1b", "#591024", "#76172e", "#25050d"];
+        const edgeColors = ["#ff244f", "#ff315f", "#ff5376", "#ff6d82", "#ff8b93"];
+        const count = 32;
         for (let i = 0; i < count; i++) {
-            const angle = i * Math.PI * 2 / count + (Math.random() - .5) * .22;
-            const speed = fullCharge ? 2.0 + Math.random() * 3.5 : 2.8 + Math.random() * 4.7;
-            const size = 8 + Math.random() * 12;
-            const sides = 3 + Math.floor(Math.random() * 3);
-            const vertices = [];
-            for (let p = 0; p < sides; p++) {
-                const a = -Math.PI/2 + p * Math.PI*2/sides + (Math.random()-.5)*.24;
-                const radius = size * (.58 + Math.random()*.42);
-                vertices.push([Math.cos(a)*radius, Math.sin(a)*radius]);
-            }
+            const angle = i * Math.PI * 2 / count + (Math.random() - .5) * .24;
+            const speed = fullCharge ? 2.1 + Math.random() * 3.4 : 2.8 + Math.random() * 4.8;
+            const size = 9 + Math.random() * 15;
+            const paletteIndex = Math.floor(Math.random() * topFaces.length);
             asMugannShards.push({
                 x:originX, y:originY,
                 vx:Math.cos(angle)*speed,
-                vy:Math.sin(angle)*speed - (0.4 + Math.random()*1.1),
-                size:size, vertices:vertices,
+                vy:Math.sin(angle)*speed - (0.35 + Math.random()*1.05),
+                size:size,
                 rotation:Math.random()*Math.PI*2,
-                rotSpeed:(Math.random()-.5)*.19,
-                life:fullCharge ? 55 + Math.floor(Math.random()*22) : 105+Math.floor(Math.random()*42),
-                maxLife:fullCharge ? 77 : 147,
-                color:colors[i%colors.length],
-                highlight:highlights[i%highlights.length],
+                rotSpeed:(Math.random()-.5)*.22,
+                life:fullCharge ? 58 + Math.floor(Math.random()*24) : 108+Math.floor(Math.random()*44),
+                maxLife:fullCharge ? 82 : 152,
+                topColor:topFaces[paletteIndex],
+                sideColor:sideFaces[paletteIndex],
+                edgeColor:edgeColors[paletteIndex],
+                glowColor:"#ff174f",
+                highlightFace:Math.random() < .18,
                 damage:Math.max(5, Math.floor(mugann.damage*.58)),
                 hit:false,
                 dome:containmentDome,
@@ -1322,38 +1373,7 @@
             shard.rotation += shard.rotSpeed * asTimeScale;
             shard.life -= asTimeScale;
 
-            c.save();
-            c.translate(shard.x, shard.y);
-            c.rotate(shard.rotation);
-            c.globalAlpha = Math.min(1, Math.max(0, shard.life / 24));
-            c.fillStyle = shard.color;
-            c.strokeStyle = "#24141f";
-            c.lineWidth = 2;
-            c.lineJoin = "miter";
-            c.beginPath();
-            shard.vertices.forEach(function(point, pointIndex) {
-                if (pointIndex === 0) c.moveTo(point[0],point[1]);
-                else c.lineTo(point[0],point[1]);
-            });
-            c.closePath();
-            c.fill();
-            c.stroke();
-
-            // A single hard facet makes each piece read as a solid geometric plate.
-            if (shard.vertices.length >= 3) {
-                c.globalAlpha *= .88;
-                c.fillStyle = shard.highlight || "#ffd0de";
-                c.strokeStyle = "rgba(255,255,255,.72)";
-                c.lineWidth = .8;
-                c.beginPath();
-                c.moveTo(0,0);
-                c.lineTo(shard.vertices[0][0], shard.vertices[0][1]);
-                c.lineTo(shard.vertices[1][0], shard.vertices[1][1]);
-                c.closePath();
-                c.fill();
-                c.stroke();
-            }
-            c.restore();
+            asDrawMugannShardCube(c, shard, reduceGraphics);
 
             let hitPlayer = Math.hypot(asPlayer.x-shard.x,asPlayer.y-shard.y) < shard.size*.72 + asPlayer.size*.6;
             if (hitPlayer) {
