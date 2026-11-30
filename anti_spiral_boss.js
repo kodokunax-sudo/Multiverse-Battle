@@ -3356,8 +3356,48 @@
         c.save();
         c.beginPath();c.rect(left,top,width,height);c.clip();
         if (asFrameReduceGraphics) {
-            c.fillStyle = "#050510";
+            // Light mode keeps a restrained part of the arena backdrop.
+            // This function is used by the fight arena only; the opening cinematic
+            // continues to use asDrawGalaxyBackdrop/asRenderCinematic unchanged.
+            const lightBg = c.createLinearGradient(left, top, left + width, top + height);
+            lightBg.addColorStop(0, "#070719");
+            lightBg.addColorStop(.55, "#09091f");
+            lightBg.addColorStop(1, "#030712");
+            c.fillStyle = lightBg;
             c.fillRect(left, top, width, height);
+
+            // Soft nebula patches without radial-gradient allocation.
+            c.fillStyle = "rgba(105,54,170,.105)";
+            c.beginPath();
+            c.ellipse(left + width * .67, top + height * .38, width * .58, height * .52, -.24, 0, Math.PI * 2);
+            c.fill();
+            c.fillStyle = "rgba(0,165,215,.075)";
+            c.beginPath();
+            c.ellipse(left + width * .23, top + height * .82, width * .48, height * .32, .16, 0, Math.PI * 2);
+            c.fill();
+
+            // A few orbit lines retain the sense of depth without the full detail pass.
+            c.save();
+            c.translate(left + width * .5, top + height * .47);
+            c.rotate(now * .0001);
+            c.strokeStyle = "rgba(163,121,255,.105)";
+            c.lineWidth = 1;
+            for (let i = 0; i < 3; i++) {
+                c.beginPath();
+                c.ellipse(0, 0, width * (.16 + i * .12), height * (.05 + i * .035), i * .22, 0, Math.PI * 1.72);
+                c.stroke();
+            }
+            c.restore();
+
+            // Sparse moving stars: fewer than full graphics, but the arena no longer looks empty.
+            for (let i = 0; i < 26; i++) {
+                const x = left + ((i * 73 + Math.sin(now * .001 + i) * 10) % Math.max(1, width - 2));
+                const y = top + ((i * 127 + now * (.006 + (i % 3) * .002)) % Math.max(1, height - 2));
+                c.globalAlpha = .2 + Math.abs(Math.sin(now / 560 + i)) * .38;
+                c.fillStyle = i % 5 === 0 ? "#d1b5ff" : (i % 3 === 0 ? "#a9f2ff" : "#ffffff");
+                c.fillRect(x, y, i % 7 === 0 ? 2 : 1, i % 8 === 0 ? 2 : 1);
+            }
+            c.globalAlpha = 1;
             c.restore();
             return;
         }
