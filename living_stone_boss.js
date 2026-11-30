@@ -1136,6 +1136,14 @@ function updateLivingStonePlayer() {
         livingStoneState === "qte_finish" || finalSceneActive) return;
     if (typeof window !== "undefined" && window.livingStoneSuperActive) {
         var superPhase = window.__mbLS2GreenPhase || "normal";
+        if (superPhase === "escape") {
+            var escapeHeart = window.__mbLS2EscapeHeartPos;
+            if (escapeHeart) {
+                livingStonePlayer.x = Number(escapeHeart.x)||200;
+                livingStonePlayer.y = Number(escapeHeart.y)||400;
+            }
+            return;
+        }
         if (superPhase === "chase") {
             var chaseLane = Math.max(0,Math.min(2,Number(window.__mbLS2ChaseLane)||0));
             livingStonePlayer.x = [70,200,330][chaseLane];
@@ -1215,9 +1223,9 @@ function updateLivingStoneBoss() {
 }
 
 function updateLivingStoneBullets() {
-    // В супер-зелёной фазе арена очищается полностью: никаких старых пуль.
+    // В супер-зелёной фазе и во время побега Прайма арена очищается от старых пуль.
     if (typeof window !== "undefined" && window.livingStoneSuperActive &&
-        (window.__mbLS2GreenPhase === "gravity" || window.__mbLS2GreenPhase === "green" || window.__mbLS2GreenPhase === "chase")) {
+        (window.__mbLS2GreenPhase === "gravity" || window.__mbLS2GreenPhase === "green" || window.__mbLS2GreenPhase === "chase" || window.__mbLS2GreenPhase === "escape")) {
         livingStoneBullets.length = 0;
         return;
     }
@@ -2210,9 +2218,9 @@ function updateLivingStoneAttacks() {
         activeGravityWell = false;
         return;
     }
-    // В супер-зелёной фазе старые атаки исчезают и обычные атаки не обновляются.
+    // В супер-зелёной фазе и во время побега Прайма старые атаки исчезают.
     if (typeof window !== "undefined" && window.livingStoneSuperActive &&
-        (window.__mbLS2GreenPhase === "gravity" || window.__mbLS2GreenPhase === "green" || window.__mbLS2GreenPhase === "chase")) {
+        (window.__mbLS2GreenPhase === "gravity" || window.__mbLS2GreenPhase === "green" || window.__mbLS2GreenPhase === "chase" || window.__mbLS2GreenPhase === "escape")) {
         livingStoneAttacks.length = 0;
         return;
     }
