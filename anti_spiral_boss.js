@@ -1023,6 +1023,7 @@
         asShake = Math.max(asShake, 13);
         asText(dome.x, dome.y - 86, "ЭНЕРГЕТИЧЕСКИЙ КУПОЛ!", "#ffd7eb", 64);
         asSound(58, "sawtooth", .55, .16);
+        return dome;
     }
 
     function asShatterMugann(index, x, y, fullCharge) {
