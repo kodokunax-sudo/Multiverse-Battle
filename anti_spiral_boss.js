@@ -4169,7 +4169,10 @@
     }
     function asRender(now) {
         if(!asActive) return;
-        const reduceBossEffects = !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
+        // The per-fight Full profile must keep the original visuals even on devices
+        // whose global phone/accessibility settings normally request reduced effects.
+        const fullGraphicsForFight = window.__mbBossGraphicsModeForFight === "full";
+        const reduceBossEffects = !fullGraphicsForFight && !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
         asFrameReduceGraphics = reduceBossEffects;
         const mediumGraphics = !!(window.MBIsMediumGraphics && window.MBIsMediumGraphics());
         if (reduceBossEffects) {
