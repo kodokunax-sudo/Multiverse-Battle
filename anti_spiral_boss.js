@@ -45,6 +45,8 @@
     let asClockReady = false;
     let asPlatforms = [];
     let asSeals = [];
+    let asFramePlatformCache = [];
+    let asFrameSafePlatformIndex = -1;
     let asDrillShots = [];
     let asChargeFrames = 0;
     let asCharging = false;
@@ -239,7 +241,8 @@
         const max = arenaLeft + asArenaWidth - 8 - platform.w / 2;
         return Math.max(min, Math.min(max, center));
     }
-    function asPlatformGeometry(platform, index, now) {
+    function asPlatformGeometry(platform, index, now, out) {
+        const result = out || {};
         const left = (400 - asArenaWidth) / 2, right = left + asArenaWidth;
         const top = 55 + (445 - asArenaHeight) / 2, height = asArenaHeight, bottom = top + height;
         if (asGravityDirection === 0 || asGravityDirection === 2) {
@@ -247,7 +250,11 @@
             let y = platform.y;
             if (asGravityDirection === 2) y = top + height - (platform.y - top) - platform.h;
             y = Math.max(top + 12, Math.min(bottom - platform.h - 12, y));
-            return { x: cx - platform.w / 2, y: y, w: platform.w, h: platform.h };
+            result.x = cx - platform.w / 2;
+            result.y = y;
+            result.w = platform.w;
+            result.h = platform.h;
+            return result;
         }
         const slot = (index + 1) / (asPlatforms.length + 1);
         const cx = asGravityDirection === 1
@@ -257,7 +264,11 @@
         if (platform.move) cy += Math.sin(now * 0.0012 + platform.phase) * platform.amp;
         if (asLabyrinthTimer > 0 && index > 0 && index < 5) cy += Math.sin((asFrame + index * 17) * 0.14) * 14;
         cy = Math.max(top + platform.w / 2 + 8, Math.min(bottom - platform.w / 2 - 8, cy));
-        return { x: cx - platform.h / 2, y: cy - platform.w / 2, w: platform.h, h: platform.w };
+        result.x = cx - platform.h / 2;
+        result.y = cy - platform.w / 2;
+        result.w = platform.h;
+        result.h = platform.w;
+        return result;
     }
     function asSafePlatformIndex() {
         for (let i = 0; i < asAttacks.length; i++) {
@@ -416,10 +427,18 @@
     function asDrawPlatforms(c, now) {
         if (!asPlatforms.length) asInitPlatforms();
         const safeIndex = asSafePlatformIndex();
+        asFrameSafePlatformIndex = safeIndex;
         const reduceGraphics = asFrameReduceGraphics;
+        asFramePlatformCache.length = asPlatforms.length;
         for (let i = 0; i < asPlatforms.length; i++) {
-            if (!asPlatformIsVisible(i, now) && i !== safeIndex) continue;
-            const g = asPlatformGeometry(asPlatforms[i], i, now);
+            let cached = asFramePlatformCache[i];
+            if (!cached) {
+                cached = { visible: false, geometry: { x: 0, y: 0, w: 0, h: 0 } };
+                asFramePlatformCache[i] = cached;
+            }
+            cached.visible = asPlatformIsVisible(i, now) || i === safeIndex;
+            if (!cached.visible) continue;
+            const g = asPlatformGeometry(asPlatforms[i], i, now, cached.geometry);
             const safe = i === safeIndex, current = asPlayer.platformIndex === i;
             c.save();
             if (asLabyrinthTimer > 0 && i > 0 && i < 5) {
@@ -863,28 +882,40 @@
 
     function asMugannAddExplosion(x, y, scale, sparkCount) {
         const power = Math.max(.25, Math.min(1.8, Number(scale) || 1));
-        asMugannExplosions.push({
-            kind:"blast", x:x, y:y, scale:power,
-            rotation:Math.random()*Math.PI*2,
-            life:26, maxLife:26
-        });
-        if (asMugannExplosions.length > 72) asMugannExplosions.shift();
+        const reduceGraphics = !!asFrameReduceGraphics;
+        let activeBlasts = 0;
+        if (reduceGraphics) {
+            for (let i = 0; i < asMugannExplosions.length; i++) {
+                if (asMugannExplosions[i] && asMugannExplosions[i].kind === "blast") activeBlasts++;
+            }
+        }
+        if (!reduceGraphics || activeBlasts < 12) {
+            asMugannExplosions.push({
+                kind: "blast", x: x, y: y, scale: power,
+                rotation: Math.random() * Math.PI * 2,
+                life: 26, maxLife: 26
+            });
+            if (asMugannExplosions.length > 72) asMugannExplosions.shift();
+        }
 
-        const sparks = Number.isFinite(sparkCount) ? sparkCount : Math.round(12 + power*9);
-        const palette = ["#fff7dd","#ffe06a","#ff9b43","#ff4e55","#ffffff"];
+        const requestedSparks = Number.isFinite(sparkCount) ? sparkCount : Math.round(12 + power * 9);
+        const sparks = reduceGraphics
+            ? Math.min(2, Math.max(0, 8 - asParticles.length))
+            : requestedSparks;
+        const palette = ["#fff7dd", "#ffe06a", "#ff9b43", "#ff4e55", "#ffffff"];
         for (let i = 0; i < sparks; i++) {
-            const angle = Math.PI*2*i/Math.max(1,sparks) + (Math.random()-.5)*.24;
-            const speed = (2.1 + Math.random()*4.6) * power;
+            const angle = Math.PI * 2 * i / Math.max(1, sparks) + (Math.random() - .5) * .24;
+            const speed = (2.1 + Math.random() * 4.6) * power;
             asParticles.push({
-                x:x, y:y, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed,
-                life:14+Math.floor(Math.random()*13), maxLife:27,
-                color:palette[i%palette.length], size:1.8+Math.random()*3.2*power
+                x: x, y: y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+                life: 14 + Math.floor(Math.random() * 13), maxLife: 27,
+                color: palette[i % palette.length], size: 1.8 + Math.random() * 3.2 * power
             });
         }
-        asShake = Math.max(asShake, 3.5 + power*5.5);
+        asShake = Math.max(asShake, 3.5 + power * 5.5);
         if (Date.now() - asLastMugannExplosionSoundAt > 85) {
             asLastMugannExplosionSoundAt = Date.now();
-            asSound(72 + Math.random()*38, "sawtooth", .34, .12);
+            asSound(72 + Math.random() * 38, "sawtooth", .34, .12);
         }
     }
 
@@ -1068,35 +1099,60 @@
     function asDrawMugannVoxelBlock(c, block, x, y, scale, alpha, reduceGraphics) {
         const w = block.size * scale;
         const h = block.size * .78 * scale;
-        const top = [[0,-h],[w*.72,-h*.48],[0,0],[-w*.72,-h*.48]];
-        const left = [[-w*.72,-h*.48],[0,0],[0,h],[ -w*.72,h*.52]];
-        const right = [[0,0],[w*.72,-h*.48],[w*.72,h*.52],[0,h]];
-        function face(points, fill, stroke, width) {
-            c.beginPath();
-            c.moveTo(points[0][0],points[0][1]);
-            for (let i=1;i<points.length;i++) c.lineTo(points[i][0],points[i][1]);
-            c.closePath();
-            c.fillStyle=fill; c.fill();
-            c.strokeStyle=stroke; c.lineWidth=width; c.stroke();
-        }
         c.save();
-        c.translate(x,y);
+        c.translate(x, y);
         c.rotate(block.rotation);
-        c.globalAlpha=alpha;
-        c.lineJoin="round";
-        c.shadowColor="#ff174f";
-        c.shadowBlur=reduceGraphics?1.5:10;
-        face(left, block.bright?"#3a0717":"#17030b", "#ff174f", 1.65*scale);
-        face(right, block.bright?"#76152b":"#430b1a", "#ff2858", 1.7*scale);
-        face(top, block.bright?"#a51d3c":"#681126", block.bright?"#ff8b9e":"#ff315f", 1.8*scale);
-        c.shadowBlur=reduceGraphics?0:6;
-        c.strokeStyle=block.bright?"#ffb3c2":"rgba(255,66,103,.88)";
-        c.lineWidth=Math.max(.55,scale*.9);
+        c.globalAlpha = alpha;
+        c.lineJoin = "round";
+        c.shadowColor = "#ff174f";
+        c.shadowBlur = reduceGraphics ? 0 : 10;
+
         c.beginPath();
-        c.moveTo(-w*.48,-h*.36);
-        c.lineTo(0,-h*.04);
-        c.lineTo(w*.48,-h*.36);
+        c.moveTo(-w * .72, -h * .48);
+        c.lineTo(0, 0);
+        c.lineTo(0, h);
+        c.lineTo(-w * .72, h * .52);
+        c.closePath();
+        c.fillStyle = block.bright ? "#3a0717" : "#17030b";
+        c.fill();
+        c.strokeStyle = "#ff174f";
+        c.lineWidth = 1.65 * scale;
         c.stroke();
+
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.lineTo(w * .72, -h * .48);
+        c.lineTo(w * .72, h * .52);
+        c.lineTo(0, h);
+        c.closePath();
+        c.fillStyle = block.bright ? "#76152b" : "#430b1a";
+        c.fill();
+        c.strokeStyle = "#ff2858";
+        c.lineWidth = 1.7 * scale;
+        c.stroke();
+
+        c.beginPath();
+        c.moveTo(0, -h);
+        c.lineTo(w * .72, -h * .48);
+        c.lineTo(0, 0);
+        c.lineTo(-w * .72, -h * .48);
+        c.closePath();
+        c.fillStyle = block.bright ? "#a51d3c" : "#681126";
+        c.fill();
+        c.strokeStyle = block.bright ? "#ff8b9e" : "#ff315f";
+        c.lineWidth = 1.8 * scale;
+        c.stroke();
+
+        if (!reduceGraphics) {
+            c.shadowBlur = 6;
+            c.strokeStyle = block.bright ? "#ffb3c2" : "rgba(255,66,103,.88)";
+            c.lineWidth = Math.max(.55, scale * .9);
+            c.beginPath();
+            c.moveTo(-w * .48, -h * .36);
+            c.lineTo(0, -h * .04);
+            c.lineTo(w * .48, -h * .36);
+            c.stroke();
+        }
         c.restore();
     }
 
@@ -1141,74 +1197,99 @@
         }
     }
 
-    function asDrawMugannShardShape(c, shard, reduceGraphics) {
-        const r=shard.size;
-        c.save();
-        c.translate(shard.x,shard.y);
-        c.rotate(shard.rotation);
-        c.globalAlpha=Math.min(1,Math.max(0,shard.life/24));
-        c.lineJoin="round";
-        c.lineCap="round";
-        c.shadowColor=shard.glowColor;
-        c.shadowBlur=reduceGraphics?2:12;
-
-        if(shard.shape==="ring"||shard.shape==="circle") {
-            c.beginPath();
-            c.arc(0,0,r*(shard.shape==="ring"?.78:1),0,Math.PI*2);
-            if(shard.shape==="circle"&&!shard.outlineOnly) {
-                c.globalAlpha*=.25;
-                c.fillStyle=shard.fillColor;
-                c.fill();
-                c.globalAlpha=Math.min(1,Math.max(0,shard.life/24));
+    const asMugannShardPointCache = Object.create(null);
+    function asMugannShardPoints(shape) {
+        if (asMugannShardPointCache[shape]) return asMugannShardPointCache[shape];
+        let points;
+        if (shape === "triangle") points = [[0,-1],[.9,.68],[-.9,.68]];
+        else if (shape === "diamond") points = [[0,-1],[.72,0],[0,1],[-.72,0]];
+        else if (shape === "square") points = [[-.72,-.72],[.72,-.72],[.72,.72],[-.72,.72]];
+        else if (shape === "rectangle") points = [[-.9,-.52],[.9,-.52],[.9,.52],[-.9,.52]];
+        else {
+            const count = shape === "hexagon" ? 6 : (shape === "pentagon" ? 5 : 7);
+            points = [];
+            for (let i = 0; i < count; i++) {
+                const angle = -Math.PI / 2 + i * Math.PI * 2 / count;
+                const irregular = shape === "shard" && i % 2 ? .62 : 1;
+                points.push([Math.cos(angle) * irregular, Math.sin(angle) * irregular]);
             }
-            c.strokeStyle=shard.edgeColor;
-            c.lineWidth=shard.shape==="ring"?Math.max(1.7,r*.22):Math.max(1.2,r*.16);
+        }
+        asMugannShardPointCache[shape] = points;
+        return points;
+    }
+
+    function asDrawMugannShardShape(c, shard, reduceGraphics) {
+        const r = shard.size;
+        const alpha = Math.min(1, Math.max(0, shard.life / 24));
+        c.save();
+        c.translate(shard.x, shard.y);
+        c.rotate(shard.rotation);
+        c.globalAlpha = alpha;
+        c.lineJoin = "round";
+        c.lineCap = "round";
+        c.shadowColor = shard.glowColor;
+        c.shadowBlur = reduceGraphics ? 0 : 12;
+
+        if (shard.shape === "ring" || shard.shape === "circle") {
+            c.beginPath();
+            c.arc(0, 0, r * (shard.shape === "ring" ? .78 : 1), 0, Math.PI * 2);
+            if (shard.shape === "circle" && !shard.outlineOnly) {
+                c.globalAlpha = alpha * .25;
+                c.fillStyle = shard.fillColor;
+                c.fill();
+                c.globalAlpha = alpha;
+            }
+            c.strokeStyle = shard.edgeColor;
+            c.lineWidth = shard.shape === "ring" ? Math.max(1.7, r * .22) : Math.max(1.2, r * .16);
             c.stroke();
-            if(shard.shape==="ring"&&r>7) {
-                c.globalAlpha*=.72;
-                c.beginPath();c.arc(0,0,r*.34,0,Math.PI*2);
-                c.strokeStyle="#ffffff";c.lineWidth=.85;c.stroke();
+            if (!reduceGraphics && shard.shape === "ring" && r > 7) {
+                c.globalAlpha *= .72;
+                c.beginPath();
+                c.arc(0, 0, r * .34, 0, Math.PI * 2);
+                c.strokeStyle = "#ffffff";
+                c.lineWidth = .85;
+                c.stroke();
             }
         } else {
-            let points;
-            if(shard.shape==="triangle") {
-                points=[[0,-r],[r*.9,r*.68],[-r*.9,r*.68]];
-            } else if(shard.shape==="diamond") {
-                points=[[0,-r],[r*.72,0],[0,r],[ -r*.72,0]];
-            } else if(shard.shape==="square") {
-                points=[[-r*.72,-r*.72],[r*.72,-r*.72],[r*.72,r*.72],[-r*.72,r*.72]];
-            } else if(shard.shape==="rectangle") {
-                points=[[-r*.9,-r*.52],[r*.9,-r*.52],[r*.9,r*.52],[-r*.9,r*.52]];
-            } else {
-                const count=shard.shape==="hexagon"?6:(shard.shape==="pentagon"?5:7);
-                points=[];
-                for(let i=0;i<count;i++) {
-                    const angle=-Math.PI/2+i*Math.PI*2/count;
-                    const irregular=shard.shape==="shard"?(i%2?.62:1):1;
-                    points.push([Math.cos(angle)*r*irregular,Math.sin(angle)*r*irregular]);
-                }
-            }
+            const points = asMugannShardPoints(shard.shape);
             c.beginPath();
-            c.moveTo(points[0][0],points[0][1]);
-            for(let i=1;i<points.length;i++) c.lineTo(points[i][0],points[i][1]);
-            c.closePath();
-            if(!shard.outlineOnly) {
-                c.globalAlpha*=.25;
-                c.fillStyle=shard.fillColor;
-                c.fill();
-                c.globalAlpha=Math.min(1,Math.max(0,shard.life/24));
+            c.moveTo(points[0][0] * r, points[0][1] * r);
+            for (let i = 1; i < points.length; i++) {
+                c.lineTo(points[i][0] * r, points[i][1] * r);
             }
-            c.strokeStyle=shard.glowColor;
-            c.lineWidth=Math.max(1.3,r*.16);
-            c.stroke();
-            c.shadowBlur=0;
-            c.strokeStyle=shard.edgeColor;
-            c.lineWidth=Math.max(.75,r*.075);
-            c.stroke();
-            if(shard.shape==="triangle"||shard.shape==="diamond"||shard.shape==="shard") {
-                c.globalAlpha*=.72;
-                c.beginPath();c.moveTo(0,0);c.lineTo(points[0][0]*.62,points[0][1]*.62);
-                c.strokeStyle="#ffffff";c.lineWidth=.7;c.stroke();
+            c.closePath();
+
+            if (!shard.outlineOnly) {
+                c.globalAlpha = alpha * .25;
+                c.fillStyle = shard.fillColor;
+                c.fill();
+                c.globalAlpha = alpha;
+            }
+
+            if (reduceGraphics) {
+                // Keep the exact silhouette and color, but draw one crisp outline
+                // instead of two glowing strokes plus the internal white highlight.
+                c.shadowBlur = 0;
+                c.strokeStyle = shard.edgeColor;
+                c.lineWidth = Math.max(.85, r * .09);
+                c.stroke();
+            } else {
+                c.strokeStyle = shard.glowColor;
+                c.lineWidth = Math.max(1.3, r * .16);
+                c.stroke();
+                c.shadowBlur = 0;
+                c.strokeStyle = shard.edgeColor;
+                c.lineWidth = Math.max(.75, r * .075);
+                c.stroke();
+                if (shard.shape === "triangle" || shard.shape === "diamond" || shard.shape === "shard") {
+                    c.globalAlpha = alpha * .72;
+                    c.beginPath();
+                    c.moveTo(0, 0);
+                    c.lineTo(points[0][0] * r * .62, points[0][1] * r * .62);
+                    c.strokeStyle = "#ffffff";
+                    c.lineWidth = .7;
+                    c.stroke();
+                }
             }
         }
         c.restore();
@@ -1256,7 +1337,7 @@
                 domeFuse:0
             });
         }
-        for(let i=0;i<34;i++) {
+        for(let i=0;i<(asFrameReduceGraphics ? 0 : 34);i++) {
             const angle=Math.PI*2*i/34;
             const speed=1.1+Math.random()*3.8;
             const colors=["#ffffff","#ff6bd2","#67eaff","#e6ff71","#a4ff6a"];
@@ -1270,7 +1351,7 @@
         asMugannAddExplosion(originX,originY,effect.fullCharge?1.05:.88,24);
         asText(originX,originY-28,effect.fullCharge?"МУГАНН РАСПАЛСЯ ВНУТРИ КУПОЛА!":"МУГАНН РАСПАЛСЯ!","#ffd7e5",78);
         asSound(720,"triangle",.42,.13);
-        if(!effect.fullCharge&&typeof window.antiSpiralAddShockwave==="function") {
+        if(!asFrameReduceGraphics&&!effect.fullCharge&&typeof window.antiSpiralAddShockwave==="function") {
             window.antiSpiralAddShockwave(originX,originY,"#ff78a2",3,26,2.5);
         }
     }
@@ -1471,7 +1552,8 @@
             const bullet = asMugannBullets[i];
             const previousX = bullet.x, previousY = bullet.y;
             bullet.trail.push({x:bullet.x,y:bullet.y});
-            if (bullet.trail.length > 9) bullet.trail.shift();
+            const trailLimit = reduceGraphics ? 4 : 9;
+            if (bullet.trail.length > trailLimit) bullet.trail.shift();
             const nextX = bullet.x + bullet.vx * asTimeScale;
             const nextY = bullet.y + bullet.vy * asTimeScale;
             asMugannKeepBulletInsideDome(bullet, previousX, previousY, nextX, nextY);
@@ -1490,10 +1572,12 @@
                 c.strokeStyle = "#ff287b";
                 c.lineWidth = 2 + f * 5;
                 c.beginPath(); c.moveTo(p0.x,p0.y); c.lineTo(p1.x,p1.y); c.stroke();
-                c.globalAlpha = .22 + f * .55;
-                c.strokeStyle = "#ffd1e1";
-                c.lineWidth = .8 + f * 1.5;
-                c.beginPath(); c.moveTo(p0.x,p0.y); c.lineTo(p1.x,p1.y); c.stroke();
+                if (!reduceGraphics) {
+                    c.globalAlpha = .22 + f * .55;
+                    c.strokeStyle = "#ffd1e1";
+                    c.lineWidth = .8 + f * 1.5;
+                    c.beginPath(); c.moveTo(p0.x,p0.y); c.lineTo(p1.x,p1.y); c.stroke();
+                }
             }
             // Dark rim + bright core make the projectile readable over both the arena and effects.
             c.globalAlpha = 1;
@@ -1533,7 +1617,10 @@
 
             asDrawMugannShardShape(c, shard, reduceGraphics);
 
-            let hitPlayer = Math.hypot(asPlayer.x-shard.x,asPlayer.y-shard.y) < shard.size*.72 + asPlayer.size*.6;
+            const playerDx = asPlayer.x - shard.x;
+            const playerDy = asPlayer.y - shard.y;
+            const playerHitRadius = shard.size * .72 + asPlayer.size * .6;
+            let hitPlayer = playerDx * playerDx + playerDy * playerDy < playerHitRadius * playerHitRadius;
             if (hitPlayer) {
                 asDamagePlayer(shard.damage, "ОСКОЛОК МУГАНА", shard);
                 asMugannAddExplosion(shard.x, shard.y, 1.05, 16);
@@ -1566,8 +1653,16 @@
                 shard.y < arenaTop || shard.y > arenaBottom;
             if (!hitSurface) {
                 for (let platformIndex = 0; platformIndex < asPlatforms.length; platformIndex++) {
-                    if (!asPlatformIsVisible(platformIndex, now) && platformIndex !== asSafePlatformIndex()) continue;
-                    const platform = asPlatformGeometry(asPlatforms[platformIndex], platformIndex, now);
+                    const cachedPlatform = asFramePlatformCache[platformIndex];
+                    const isSafePlatform = platformIndex === asFrameSafePlatformIndex;
+                    if (cachedPlatform) {
+                        if (!cachedPlatform.visible && !isSafePlatform) continue;
+                    } else if (!asPlatformIsVisible(platformIndex, now) && !isSafePlatform) {
+                        continue;
+                    }
+                    const platform = cachedPlatform
+                        ? cachedPlatform.geometry
+                        : asPlatformGeometry(asPlatforms[platformIndex], platformIndex, now);
                     if (shard.x + shard.size*.35 >= platform.x &&
                         shard.x - shard.size*.35 <= platform.x + platform.w &&
                         shard.y + shard.size*.35 >= platform.y &&
@@ -1615,7 +1710,8 @@
                 c.globalAlpha = .5 * fadeOut;
                 c.strokeStyle = "#fff0f8";
                 c.lineWidth = 1.2;
-                for (let ring = 1; ring <= 3; ring++) {
+                const ringCount = reduceGraphics ? 1 : 3;
+                for (let ring = 1; ring <= ringCount; ring++) {
                     c.beginPath();
                     c.ellipse(effect.x,effect.y,rx*(.34+ring*.13),ry*(.34+ring*.13),0,0,Math.PI*2);
                     c.stroke();
@@ -1623,40 +1719,54 @@
                 c.globalAlpha = .3 * fadeOut;
                 c.strokeStyle = "#ffb2d2";
                 c.lineWidth = 1;
-                for (let arc = 0; arc < 8; arc++) {
+                const arcCount = reduceGraphics ? 4 : 8;
+                for (let arc = 0; arc < arcCount; arc++) {
                     const angle = arc*Math.PI/4 + progress*1.7;
                     c.beginPath();
                     c.ellipse(effect.x,effect.y,rx*.74,ry*.74,angle,0,Math.PI*.72);
                     c.stroke();
                 }
             } else {
-                const radius = (8 + effect.scale*54) * (1 - Math.pow(1-progress, 2));
-                const coreRadius = Math.max(1, radius*(1-progress*.78));
-                c.globalAlpha = fade;
-                const glow = c.createRadialGradient(effect.x,effect.y,0,effect.x,effect.y,radius);
-                glow.addColorStop(0,"rgba(255,255,245,.98)");
-                glow.addColorStop(.16,"rgba(255,231,143,.96)");
-                glow.addColorStop(.42,"rgba(255,132,62,.82)");
-                glow.addColorStop(.72,"rgba(255,64,76,.36)");
-                glow.addColorStop(1,"rgba(80,12,35,0)");
-                c.fillStyle = glow;
-                c.beginPath(); c.arc(effect.x,effect.y,radius,0,Math.PI*2); c.fill();
-                c.globalAlpha = fade*.94;
-                c.strokeStyle = "#ffd98a";
-                c.lineWidth = Math.max(1, 3.5*(1-progress));
-                c.shadowColor = "#ff6b45";
-                c.shadowBlur = reduceGraphics ? 2 : 16;
-                c.beginPath(); c.arc(effect.x,effect.y,radius*.78,0,Math.PI*2); c.stroke();
-                c.globalAlpha = fade*.78;
-                c.fillStyle = "#fff8df";
-                c.beginPath(); c.arc(effect.x,effect.y,coreRadius*.22,0,Math.PI*2); c.fill();
-                c.globalAlpha = fade*.34;
-                c.fillStyle = "#5b2639";
-                for (let puff = 0; puff < 5; puff++) {
-                    const angle = puff*Math.PI*2/5 + effect.rotation;
-                    const px = effect.x + Math.cos(angle)*radius*.48;
-                    const py = effect.y + Math.sin(angle)*radius*.48;
-                    c.beginPath(); c.arc(px,py,radius*(.12+puff*.012),0,Math.PI*2); c.fill();
+                const radius = (8 + effect.scale * 54) * (1 - Math.pow(1 - progress, 2));
+                const coreRadius = Math.max(1, radius * (1 - progress * .78));
+                if (reduceGraphics) {
+                    // Solid layered circles replace a fresh radial-gradient shader per blast.
+                    c.globalAlpha = fade * .78;
+                    c.fillStyle = "#8b263b";
+                    c.beginPath(); c.arc(effect.x, effect.y, radius, 0, Math.PI * 2); c.fill();
+                    c.globalAlpha = fade * .9;
+                    c.fillStyle = "#ff9c4a";
+                    c.beginPath(); c.arc(effect.x, effect.y, radius * .62, 0, Math.PI * 2); c.fill();
+                    c.globalAlpha = fade * .9;
+                    c.fillStyle = "#fff3c9";
+                    c.beginPath(); c.arc(effect.x, effect.y, coreRadius * .22, 0, Math.PI * 2); c.fill();
+                } else {
+                    c.globalAlpha = fade;
+                    const glow = c.createRadialGradient(effect.x,effect.y,0,effect.x,effect.y,radius);
+                    glow.addColorStop(0,"rgba(255,255,245,.98)");
+                    glow.addColorStop(.16,"rgba(255,231,143,.96)");
+                    glow.addColorStop(.42,"rgba(255,132,62,.82)");
+                    glow.addColorStop(.72,"rgba(255,64,76,.36)");
+                    glow.addColorStop(1,"rgba(80,12,35,0)");
+                    c.fillStyle = glow;
+                    c.beginPath(); c.arc(effect.x,effect.y,radius,0,Math.PI*2); c.fill();
+                    c.globalAlpha = fade*.94;
+                    c.strokeStyle = "#ffd98a";
+                    c.lineWidth = Math.max(1, 3.5*(1-progress));
+                    c.shadowColor = "#ff6b45";
+                    c.shadowBlur = 16;
+                    c.beginPath(); c.arc(effect.x,effect.y,radius*.78,0,Math.PI*2); c.stroke();
+                    c.globalAlpha = fade*.78;
+                    c.fillStyle = "#fff8df";
+                    c.beginPath(); c.arc(effect.x,effect.y,coreRadius*.22,0,Math.PI*2); c.fill();
+                    c.globalAlpha = fade*.34;
+                    c.fillStyle = "#5b2639";
+                    for (let puff = 0; puff < 5; puff++) {
+                        const angle = puff * Math.PI * 2 / 5 + effect.rotation;
+                        const px = effect.x + Math.cos(angle) * radius * .48;
+                        const py = effect.y + Math.sin(angle) * radius * .48;
+                        c.beginPath(); c.arc(px, py, radius * (.12 + puff * .012), 0, Math.PI * 2); c.fill();
+                    }
                 }
             }
             c.restore();
@@ -4890,7 +5000,9 @@
         if(typeof currentEnemy==="undefined"||!currentEnemy||currentEnemy.hp<=0) return;
         asDreamChoiceSilenceMusic = false;
         asActive=true;window.antiSpiralBossActive=true;asState="cinematic";asWinPending=false;asDefeatPending=false;
-        asInitPlatforms();asInitSeals();if(typeof mode!=="undefined"&&mode==="moder"){asSeals.forEach(function(seal){seal.hp=0;seal.broken=true;});}asDrillShots=[];asChargeFrames=0;asCharging=false;asLastDamageAt=asClockNow();asNextShotAt=0;asMiniCooldownUntil=0;asMiniReturnPlayer=null;asMiniSpirals=[];asReassemblyEffectUntil=0;asBossExposed=0;asLabyrinthTimer=0;asUltimateActive=false;asPatternSpawned=false;
+        asInitPlatforms();asInitSeals();
+        asFramePlatformCache.length = 0;
+        asFrameSafePlatformIndex = -1;if(typeof mode!=="undefined"&&mode==="moder"){asSeals.forEach(function(seal){seal.hp=0;seal.broken=true;});}asDrillShots=[];asChargeFrames=0;asCharging=false;asLastDamageAt=asClockNow();asNextShotAt=0;asMiniCooldownUntil=0;asMiniReturnPlayer=null;asMiniSpirals=[];asReassemblyEffectUntil=0;asBossExposed=0;asLabyrinthTimer=0;asUltimateActive=false;asPatternSpawned=false;
         asCinematicStart=performance.now();asCinematicRedHeart={x:-25,y:410};asCinematicArenaProgress=0;
         asBossDamageScaleHp=Math.floor(Math.max(40000,Math.floor((Number(window.playerFinalDamage)||80)*120))*1.30);
         asBossMaxHp=Math.floor(asBossDamageScaleHp*1.35);
