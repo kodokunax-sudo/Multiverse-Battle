@@ -956,6 +956,57 @@
         return true;
     }
 
+    function asMugannKeepShardInsideDome(shard, previousX, previousY, nextX, nextY) {
+        const dome = shard && shard.dome;
+        if (!dome || dome.life <= 0 || asMugannExplosions.indexOf(dome) < 0) {
+            if (shard) shard.dome = null;
+            return false;
+        }
+
+        // Leave room for the shard's own radius so no part of the fragment crosses the shell.
+        const rx = Math.max(2, dome.radiusX - Math.max(4, shard.size * .48));
+        const ry = Math.max(2, dome.radiusY - Math.max(4, shard.size * .48));
+        const dx = (nextX - dome.x) / rx;
+        const dy = (nextY - dome.y) / ry;
+        const distance = dx * dx + dy * dy;
+        if (distance <= 1) return false;
+
+        // Reflect the shard from the inside of the dome, just like a hard energy wall.
+        const nxRaw = (nextX - dome.x) / (rx * rx);
+        const nyRaw = (nextY - dome.y) / (ry * ry);
+        const normalLength = Math.max(.0001, Math.hypot(nxRaw, nyRaw));
+        const nx = nxRaw / normalLength;
+        const ny = nyRaw / normalLength;
+        const outwardSpeed = shard.vx * nx + shard.vy * ny;
+        if (outwardSpeed > 0) {
+            shard.vx -= 2 * outwardSpeed * nx;
+            shard.vy -= 2 * outwardSpeed * ny;
+        }
+
+        const edgeScale = .965 / Math.sqrt(Math.max(.0001, distance));
+        shard.x = dome.x + (nextX - dome.x) * edgeScale;
+        shard.y = dome.y + (nextY - dome.y) * edgeScale;
+
+        if (!shard.domeBounced) {
+            shard.domeBounced = true;
+            shard.domeFuse = 7 + Math.random() * 6;
+            dome.hitPulse = Math.max(Number(dome.hitPulse) || 0, 13);
+            for (let p = 0; p < 12; p++) {
+                const angle = Math.atan2(ny, nx) + Math.PI + (Math.random() - .5) * 1.3;
+                const speed = 1.2 + Math.random() * 3;
+                asParticles.push({
+                    x: shard.x, y: shard.y,
+                    vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+                    life: 10 + Math.floor(Math.random() * 7), maxLife: 17,
+                    color: p % 3 === 0 ? "#ffffff" : (p % 2 ? "#ff9fbd" : "#ff4e83"),
+                    size: 1.8 + Math.random() * 2.6
+                });
+            }
+            asSound(240, "sawtooth", .12, .05);
+        }
+        return true;
+    }
+
     function asMugannOpenDome(x, y) {
         // A local shell, 1.5x larger than the Mugann, surrounds the exact machine hit.
         const dome = {
@@ -979,18 +1030,19 @@
         if (!mugann) return;
         asMuganns.splice(index, 1);
 
-        // A truly full charge does not scatter the body: the energy release stays inside the dome.
+        const originX = fullCharge ? mugann.x : x;
+        const originY = fullCharge ? mugann.y : y;
+        const containmentDome = fullCharge ? asMugannOpenDome(mugann.x, mugann.y) : null;
+
+        // The Mugann always breaks into the same angular plates. At 100% charge,
+        // those plates are assigned to the dome and will ricochet before bursting.
+        asMugannAddExplosion(originX, originY, fullCharge ? 1.35 : 1.25, fullCharge ? 30 : 24);
         if (fullCharge) {
-            asMugannOpenDome(mugann.x, mugann.y);
-            asMugannAddExplosion(mugann.x, mugann.y, 1.8, 42);
             asFlash = Math.max(asFlash, 10);
             asFlashColor = "#fff0f8";
             asShake = Math.max(asShake, 15);
-            asText(x, y - 28, "ВЗРЫВ УДЕРЖАН КУПОЛОМ!", "#ffe1f0", 86);
-            return;
+            asText(originX, originY - 28, "ОСКОЛКИ ЗАПЕРТЫ КУПОЛОМ!", "#ffe1f0", 86);
         }
-
-        asMugannAddExplosion(x, y, 1.25, 24);
 
         // Anime-style reactive matter: large, flat angular plates, not tiny glowing splinters.
         const colors = ["#c93455", "#e84b68", "#7d263f", "#e2dce0", "#f0e9e9", "#ff8db3", "#9d344f"];
@@ -998,7 +1050,7 @@
         const count = 24;
         for (let i = 0; i < count; i++) {
             const angle = i * Math.PI * 2 / count + (Math.random() - .5) * .22;
-            const speed = 2.8 + Math.random() * 4.7;
+            const speed = fullCharge ? 2.0 + Math.random() * 3.5 : 2.8 + Math.random() * 4.7;
             const size = 8 + Math.random() * 12;
             const sides = 3 + Math.floor(Math.random() * 3);
             const vertices = [];
@@ -1008,39 +1060,43 @@
                 vertices.push([Math.cos(a)*radius, Math.sin(a)*radius]);
             }
             asMugannShards.push({
-                x:x, y:y,
+                x:originX, y:originY,
                 vx:Math.cos(angle)*speed,
                 vy:Math.sin(angle)*speed - (0.4 + Math.random()*1.1),
                 size:size, vertices:vertices,
                 rotation:Math.random()*Math.PI*2,
                 rotSpeed:(Math.random()-.5)*.19,
-                life:105+Math.floor(Math.random()*42),
-                maxLife:147,
+                life:fullCharge ? 55 + Math.floor(Math.random()*22) : 105+Math.floor(Math.random()*42),
+                maxLife:fullCharge ? 77 : 147,
                 color:colors[i%colors.length],
                 highlight:highlights[i%highlights.length],
                 damage:Math.max(5, Math.floor(mugann.damage*.58)),
-                hit:false
+                hit:false,
+                dome:containmentDome,
+                domeBounced:false,
+                domeFuse:0
             });
         }
         for (let i = 0; i < 32; i++) {
             const angle = Math.PI * 2 * i / 32;
             const speed = 1.4 + Math.random() * 4.5;
             asParticles.push({
-                x:x, y:y, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed,
+                x:originX, y:originY, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed,
                 life:22+Math.floor(Math.random()*12), maxLife:34,
                 color:i%3===0?"#ffffff":colors[i%colors.length], size:2+Math.random()*3
             });
         }
-        asFlash = Math.max(asFlash, 7);
-        asFlashColor = "#ff789f";
-        asShake = Math.max(asShake, 11);
-        asSound(720, "triangle", .42, .13);
-        if (typeof window.antiSpiralAddShockwave === "function") {
-            window.antiSpiralAddShockwave(x, y, "#ff78a2", 3, 26, 2.5);
+        if (!fullCharge) {
+            asFlash = Math.max(asFlash, 7);
+            asFlashColor = "#ff789f";
+            asShake = Math.max(asShake, 11);
         }
-        asText(x, y - 28, "МУГАНН РАСПАЛСЯ!", "#ffd7e5", 78);
+        asSound(720, "triangle", .42, .13);
+        if (!fullCharge && typeof window.antiSpiralAddShockwave === "function") {
+            window.antiSpiralAddShockwave(originX, originY, "#ff78a2", 3, 26, 2.5);
+        }
+        asText(originX, originY - 28, fullCharge ? "МУГАНН РАСПАЛСЯ ВНУТРИ КУПОЛА!" : "МУГАНН РАСПАЛСЯ!", "#ffd7e5", 78);
     }
-
     function asDrawMuganns(c, now) {
         const reduceGraphics = !!asFrameReduceGraphics;
         for (let i = asMuganns.length - 1; i >= 0; i--) {
@@ -1258,8 +1314,11 @@
             const shard = asMugannShards[i];
             const previousX = shard.x, previousY = shard.y;
             shard.vy += .055 * asTimeScale;
-            shard.x += shard.vx * asTimeScale;
-            shard.y += shard.vy * asTimeScale;
+            const nextX = shard.x + shard.vx * asTimeScale;
+            const nextY = shard.y + shard.vy * asTimeScale;
+            shard.x = nextX;
+            shard.y = nextY;
+            if (shard.dome) asMugannKeepShardInsideDome(shard, previousX, previousY, nextX, nextY);
             shard.rotation += shard.rotSpeed * asTimeScale;
             shard.life -= asTimeScale;
 
@@ -1301,6 +1360,22 @@
                 asDamagePlayer(shard.damage, "ОСКОЛОК МУГАНА", shard);
                 asMugannAddExplosion(shard.x, shard.y, 1.05, 16);
                 asMugannShards.splice(i,1);
+                continue;
+            }
+
+            if (shard.dome) {
+                if (shard.domeBounced) {
+                    shard.domeFuse -= asTimeScale;
+                    if (shard.domeFuse <= 0) {
+                        asMugannAddExplosion(shard.x, shard.y, 1.0, 18);
+                        asMugannShards.splice(i,1);
+                        continue;
+                    }
+                }
+                if (shard.life <= 0) {
+                    asMugannAddExplosion(shard.x, shard.y, .9, 15);
+                    asMugannShards.splice(i,1);
+                }
                 continue;
             }
 
