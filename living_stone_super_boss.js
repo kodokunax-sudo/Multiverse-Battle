@@ -1673,6 +1673,7 @@
         }
         if(!puzzle){c.restore();return;}
 
+        var heart=puzzle.player;
         var tide=Math.floor(puzzle.frames/480)%2===0?"ПРИТЯЖЕНИЕ":"ОТТАЛКИВАНИЕ";
         // Show the force direction so the player can read how each core will move.
         for(var forceIndex=0;forceIndex<puzzle.cores.length;forceIndex++){
@@ -1735,7 +1736,6 @@
                 c.beginPath();c.arc(stone.x,stone.y,stone.r+7+Math.sin(t*3+k)*2,0,Math.PI*2);c.stroke();c.restore();
             }
         }
-        var heart=puzzle.player;
         c.save();c.globalAlpha=.18;c.fillStyle="#ff3445";c.beginPath();c.arc(heart.x,heart.y,27,0,Math.PI*2);c.fill();c.restore();
         ls2DrawChaseHeart(c,heart.x,heart.y,1.08);
 
