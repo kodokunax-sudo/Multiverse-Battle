@@ -1291,7 +1291,9 @@ function updateLivingStoneBullets() {
         // Prime's first phase runs in the native arena before the chase; after the chase,
         // this bonus is disabled for the entire second phase, including green-heart rounds.
         var moderatorPhaseOne = window.livingStoneSuperActive === true
-            ? window.__mbLS2AfterChase !== true && window.__mbLS2GreenPhase !== "chase"
+            ? window.__mbLS2AfterChase !== true &&
+              window.__mbLS2GreenPhase !== "chase" &&
+              window.__mbLS2GreenPhase !== "escape"
             : livingStoneState === "phase1";
         var moderatorBulletDamage = moderatorPhaseOne &&
             typeof window.MBGetModeratorBulletDamage === "function"
