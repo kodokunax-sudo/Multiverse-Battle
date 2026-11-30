@@ -1234,11 +1234,48 @@ function updateLivingStoneBoss() {
 }
 
 function updateLivingStoneBullets() {
-    // В супер-зелёной фазе и во время побега Прайма арена очищается от старых пуль.
-    if (typeof window !== "undefined" && window.livingStoneSuperActive &&
-        (window.__mbLS2GreenPhase === "gravity" || window.__mbLS2GreenPhase === "green" || window.__mbLS2GreenPhase === "chase" || window.__mbLS2GreenPhase === "escape")) {
-        livingStoneBullets.length = 0;
+    // Let player shots travel into the Prime's stone barricade during the first escape stages.
+    if (typeof window !== "undefined" && window.livingStoneSuperActive === true &&
+        window.__mbLS2GreenPhase === "escape") {
+        var escapeStage = window.__mbLS2EscapeStage || "";
+        if (escapeStage !== "stoneBarrier" && escapeStage !== "blackHole") {
+            livingStoneBullets.length = 0;return;
+        }
+        var escapeStopAll = lsIsTimeStopped();
+        for (var escapeIndex=livingStoneBullets.length-1;escapeIndex>=0;escapeIndex--) {
+            var escapeBullet=livingStoneBullets[escapeIndex];
+            if(!escapeBullet||typeof escapeBullet!=="object"){
+                livingStoneBullets.splice(escapeIndex,1);continue;
+            }
+            var bulletFrozen=escapeStopAll ||
+                (typeof dioShouldFreezeEntity==="function"&&dioShouldFreezeEntity(escapeBullet));
+            if(!bulletFrozen){
+                if(escapeBullet.homing&&escapeBullet.homingSpeed){
+                    var targetX=Number(livingStoneBoss&&livingStoneBoss.x)||200;
+                    var targetY=Number(livingStoneBoss&&livingStoneBoss.y)||110;
+                    var targetDx=targetX-escapeBullet.x,targetDy=targetY-escapeBullet.y;
+                    var targetLen=Math.hypot(targetDx,targetDy)||1;
+                    escapeBullet.vx+=(targetDx/targetLen)*escapeBullet.homingSpeed;
+                    escapeBullet.vy+=(targetDy/targetLen)*escapeBullet.homingSpeed;
+                }
+                escapeBullet.x+=Number(escapeBullet.vx)||0;
+                escapeBullet.y+=Number(escapeBullet.vy)||0;
+                escapeBullet.life--;
+            }
+            if(bulletFrozen)continue;
+            if(typeof window.MBLivingStoneSuperAbsorbStoneShieldBullet==="function" &&
+                window.MBLivingStoneSuperAbsorbStoneShieldBullet(escapeBullet)){
+                livingStoneBullets.splice(escapeIndex,1);continue;
+            }
+            if(escapeBullet.life<=0||escapeBullet.y<-20||escapeBullet.y>520||
+                escapeBullet.x<-20||escapeBullet.x>420)livingStoneBullets.splice(escapeIndex,1);
+        }
         return;
+    }
+    // Green mode and the chase do not use the normal weapon projectile array.
+    if (typeof window !== "undefined" && window.livingStoneSuperActive &&
+        (window.__mbLS2GreenPhase === "gravity" || window.__mbLS2GreenPhase === "green" || window.__mbLS2GreenPhase === "chase")) {
+        livingStoneBullets.length = 0;return;
     }
     // ★ ФИКС: гароу-стоп замораживает пули ★
     var stopAll = lsIsTimeStopped();
@@ -2726,7 +2763,7 @@ function livingStoneRenderLoop() {
         var escapeStage = typeof window !== "undefined" ? window.__mbLS2EscapeStage : "";
         var escapeCanShoot = window.livingStoneSuperActive === true &&
             window.__mbLS2GreenPhase === "escape" &&
-            (escapeStage === "stoneBarrier" || escapeStage === "blackHole" || escapeStage === "breakBarrier");
+            (escapeStage === "stoneBarrier" || escapeStage === "blackHole");
         var stopShooting = lsIsPlayerFrozen() ||
             (typeof window !== "undefined" && window.livingStoneSuperActive &&
              window.__mbLS2GreenPhase && window.__mbLS2GreenPhase !== "normal" && !escapeCanShoot);
