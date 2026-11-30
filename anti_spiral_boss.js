@@ -613,13 +613,7 @@
                 if (!asPocketGateBlocked || asPocketGateBlockedPhase !== asPhase) {
                     asPocketGateBlocked = true;
                     asPocketGateBlockedPhase = asPhase;
-                    asText(200, 126, "ПЕРЕХОД ЗАБЛОКИРОВАН!", "#ff668f", 150);
-                    asText(200, 151, "НУЖНО ПОПАСТЬ В КАРМАННОЕ ИЗМЕРЕНИЕ", "#ffd4e4", 150);
-                    asText(200, 174, "И РАЗРУШИТЬ ПЕЧАТЬ " + (asPhase) + "/3", "#d9c0ff", 150);
-                    asShake = Math.max(asShake, 8);
-                    asFlash = Math.max(asFlash, 5);
-                    asFlashColor = "#b74bff";
-                    asSound(92, "sawtooth", .36, .12);
+                    // Keep the hint local to the boss. It must never cover the arena or disturb input.
                 }
                 break;
             }
@@ -649,31 +643,33 @@
     }
     function asDrawPocketGateWarning(c, now) {
         if (!asPocketGateBlocked || asState !== "fight") return;
-        const pulse = .9 + Math.sin((Number(now)||0)*.012)*.1;
+        const bossX = Number(asBoss && asBoss.x) || 200;
+        const bossY = Number(asBoss && asBoss.y) || 180;
+        const bossSize = Math.max(32, Number(asBoss && asBoss.size) || 48);
+        const boxW = 174;
+        const boxH = 38;
+        const preferLeft = bossX >= 200;
+        const rawX = preferLeft ? bossX - bossSize - boxW - 9 : bossX + bossSize + 9;
+        const boxX = Math.max(6, Math.min(394 - boxW, rawX));
+        const boxY = Math.max(96, Math.min(448 - boxH, bossY - 17));
+        const pulse = .94 + Math.sin((Number(now) || 0) * .004) * .035;
         c.save();
         c.globalAlpha = pulse;
-        c.fillStyle = "rgba(12,2,20,.94)";
-        c.fillRect(22, 180, 356, 122);
-        c.strokeStyle = "#ff5f93";
-        c.lineWidth = 2.4;
-        c.shadowColor = "#e53c9c";
-        c.shadowBlur = asFrameReduceGraphics ? 3 : 18;
-        c.strokeRect(22, 180, 356, 122);
+        c.fillStyle = "rgba(12,5,24,.82)";
+        c.fillRect(boxX, boxY, boxW, boxH);
+        c.strokeStyle = "rgba(218,145,255,.92)";
+        c.lineWidth = 1.3;
+        c.shadowColor = "#bd68ff";
+        c.shadowBlur = asFrameReduceGraphics ? 1 : 7;
+        c.strokeRect(boxX, boxY, boxW, boxH);
         c.shadowBlur = 0;
         c.textAlign = "center";
-        c.fillStyle = "#ff8fb2";
-        c.font = "bold 15px monospace";
-        c.fillText("ПЕРЕХОД НА ФАЗУ " + Math.min(4, asPhase + 1) + " ЗАБЛОКИРОВАН", 200, 207);
-        c.fillStyle = "#fff1f6";
-        c.font = "bold 11px monospace";
-        c.fillText("ПОПАДИ В КАРМАННОЕ ИЗМЕРЕНИЕ", 200, 231);
-        c.fillText("И РАЗРУШЬ ПЕЧАТЬ ПЕРЕХОДА", 200, 247);
-        c.fillStyle = "#ffb8d0";
-        c.font = "bold 10px monospace";
-        c.fillText("ПОДОЙДИ К АНТИ-СПИРАЛИ, ЧТОБЫ ВОЙТИ", 200, 265);
-        c.fillStyle = "#d6aaff";
-        c.font = "bold 10px monospace";
-        c.fillText("ПЕЧАТЕЙ РАЗРУШЕНО: " + asPocketDimensionClears + "/3", 200, 286);
+        c.fillStyle = "#f4d8ff";
+        c.font = "bold 9px monospace";
+        c.fillText("ПОДОЙДИ К БОССУ", boxX + boxW / 2, boxY + 15);
+        c.fillStyle = "#ffffff";
+        c.font = "bold 8px monospace";
+        c.fillText("СЛОМАЙ ПЕЧАТЬ → ФАЗА " + Math.min(4, asPhase + 1), boxX + boxW / 2, boxY + 29);
         c.restore();
     }
 
