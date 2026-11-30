@@ -1876,7 +1876,7 @@
         c.beginPath();c.ellipse(200,250,holeR*1.18,holeR*.39,-t*.7,0,Math.PI*2);c.stroke();
         c.fillStyle="#000";c.beginPath();c.arc(200,250,holeR,0,Math.PI*2);c.fill();
 
-        if(puzzle.portals){
+        if(puzzle&&puzzle.portals){
             for(var portalDraw=0;portalDraw<puzzle.portals.length;portalDraw++){
                 var gate=puzzle.portals[portalDraw],gateSpin=t*1.5+portalDraw*Math.PI;
                 c.save();c.translate(gate.x,gate.y);c.rotate(gateSpin);
@@ -1889,7 +1889,7 @@
                 c.restore();
             }
         }
-        if(puzzle.anchor){
+        if(puzzle&&puzzle.anchor){
             var an=puzzle.anchor,anchorPower=ls2Clamp(an.hold/180,0,1);
             c.save();c.translate(an.x,an.y);
             c.strokeStyle=anchorPower>.05?"#e6c18e":"rgba(188,156,122,.48)";
@@ -1899,14 +1899,14 @@
             c.globalAlpha=.16+anchorPower*.45;c.fillStyle="#eac18a";c.beginPath();c.arc(0,0,an.r-4,0,Math.PI*2);c.fill();
             c.restore();
         }
-        if(puzzle.wave&&puzzle.wave.phase!=="idle"){
+        if(puzzle&&puzzle.wave&&puzzle.wave.phase!=="idle"){
             var waveRadius=puzzle.wave.phase==="warning"?24+(42-puzzle.wave.warning)*.5:puzzle.wave.radius;
             c.save();c.globalAlpha=puzzle.wave.phase==="warning"?.35+Math.sin(t*13)*.25:.72;
             c.strokeStyle="#d7a4ff";c.lineWidth=puzzle.wave.phase==="warning"?2:3;
             c.shadowColor="#bd79ff";c.shadowBlur=ls2ReduceEffects?1:14;
             c.beginPath();c.arc(200,250,waveRadius,0,Math.PI*2);c.stroke();c.restore();
         }
-        if(puzzle.echo&&puzzle.echo.phase!=="idle"){
+        if(puzzle&&puzzle.echo&&puzzle.echo.phase!=="idle"){
             var echo=puzzle.echo,echoAlpha=echo.phase==="warning"?.28+.18*Math.sin(t*12):.52;
             c.save();c.globalAlpha=echoAlpha;c.translate(echo.x,echo.y);
             c.shadowColor="#a77aff";c.shadowBlur=ls2ReduceEffects?1:20;c.strokeStyle="#b99aff";c.lineWidth=2;c.setLineDash([5,4]);
