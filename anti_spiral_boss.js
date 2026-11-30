@@ -1134,7 +1134,7 @@
             asParticles.push({
                 x:originX, y:originY, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed,
                 life:22+Math.floor(Math.random()*12), maxLife:34,
-                color:i%3===0?"#ffffff":colors[i%colors.length], size:2+Math.random()*3
+                color:i%3===0?"#ffffff":edgeColors[i%edgeColors.length], size:2+Math.random()*3
             });
         }
         if (!fullCharge) {
