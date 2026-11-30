@@ -1612,7 +1612,7 @@
         if(run.fatalHit){
             run.defeatTimer=Math.max(0,run.defeatTimer-step);
             if(run.defeatTimer<=0){
-                if(typeof window.MBLivingStoneSuperNativeDefeat==="function")window.MBLivingStoneSuperNativeDefeat();
+                if(typeof window.MBLivingStoneSuperNativeDefeat==="function")window.MBLivingStoneSuperNativeDefeat(true);
             }
             return;
         }
@@ -1661,6 +1661,7 @@
                         spawnLivingStoneParticles(player.x,player.y,28,"#ff4a42",5);
                     ls2SetMessage("ТЕБЯ РАЗДАВИЛО КАМНЕМ! БОЙ ПРОИГРАН",90);
                     if(typeof playArenaSound==="function")playArenaSound(48,"sawtooth",.42,.16);
+                    return;
                 }
             }
             if(rock.y>520)run.rocks.splice(ri,1);
@@ -3787,14 +3788,14 @@
         ls2Stop(false);
         if (typeof victory === "function") victory();
     };
-    window.MBLivingStoneSuperNativeDefeat = function() {
+    window.MBLivingStoneSuperNativeDefeat = function(forceDefeat) {
         if (!window.livingStoneSuperActive) return;
         if (window.__mbBossTestMode && window.__mbBossTestMode.kind==="unique" && Number(window.__mbBossTestMode.bossWave)===2000) {
             ls2Stop(false);
             if (typeof window.MBBossTestFinish==="function") window.MBBossTestFinish("loss",true);
             return;
         }
-        if (!window.__mbPucciCollapseForcedDeath && typeof window.MBTryMarkResurrection === "function") {
+        if (!forceDefeat && !window.__mbPucciCollapseForcedDeath && typeof window.MBTryMarkResurrection === "function") {
             var markRestoredHp = window.MBTryMarkResurrection(
                 typeof livingStonePlayerMaxHp !== "undefined" ? livingStonePlayerMaxHp : 180);
             if (markRestoredHp > 0) {
