@@ -888,22 +888,89 @@
         }
     }
 
-    function asMugannOpenDome() {
-        // The dome is a screen-wide anime-style energy shell that catches every active Mugann shot.
-        asMugannExplosions.push({
-            kind:"dome", x:200, y:265,
-            radiusX:222, radiusY:270,
-            life:62, maxLife:62, rotation:0
-        });
-        const caughtShots = asMugannBullets.splice(0, asMugannBullets.length);
-        for (let i = 0; i < caughtShots.length; i++) {
-            const shot = caughtShots[i];
-            asMugannAddExplosion(shot.x, shot.y, .46, 6);
+    function asMugannDomeDistance(dome, x, y) {
+        const rx = Math.max(1, Number(dome && dome.radiusX) || 62);
+        const ry = Math.max(1, Number(dome && dome.radiusY) || 76);
+        const dx = (x - dome.x) / rx;
+        const dy = (y - dome.y) / ry;
+        return dx * dx + dy * dy;
+    }
+
+    function asMugannKeepBulletInsideDome(bullet, previousX, previousY, nextX, nextY) {
+        let dome = bullet.trappedDome;
+        if (!dome || dome.life <= 0 || asMugannExplosions.indexOf(dome) < 0) {
+            bullet.trappedDome = null;
+            dome = null;
         }
+
+        // A projectile may enter any live shell. Once inside, it is assigned to that
+        // shell and cannot cross its boundary back to the outside.
+        if (!dome) {
+            for (let i = 0; i < asMugannExplosions.length; i++) {
+                const candidate = asMugannExplosions[i];
+                if (!candidate || candidate.kind !== "dome" || candidate.life <= 0) continue;
+                const wasInside = asMugannDomeDistance(candidate, previousX, previousY) <= 1;
+                const nowInside = asMugannDomeDistance(candidate, nextX, nextY) <= 1;
+                if (wasInside || nowInside) {
+                    dome = candidate;
+                    bullet.trappedDome = candidate;
+                    break;
+                }
+            }
+        }
+        if (!dome) return false;
+
+        const nextDistance = asMugannDomeDistance(dome, nextX, nextY);
+        if (nextDistance <= 1) return false;
+
+        // Reflect the projectile on the inside of the elliptical barrier.
+        const nxRaw = (nextX - dome.x) / (dome.radiusX * dome.radiusX);
+        const nyRaw = (nextY - dome.y) / (dome.radiusY * dome.radiusY);
+        const normalLength = Math.max(.0001, Math.hypot(nxRaw, nyRaw));
+        const nx = nxRaw / normalLength;
+        const ny = nyRaw / normalLength;
+        const outwardSpeed = bullet.vx * nx + bullet.vy * ny;
+        if (outwardSpeed > 0) {
+            bullet.vx -= 2 * outwardSpeed * nx;
+            bullet.vy -= 2 * outwardSpeed * ny;
+        }
+
+        const edgeScale = .985 / Math.sqrt(Math.max(.0001, nextDistance));
+        bullet.x = dome.x + (nextX - dome.x) * edgeScale;
+        bullet.y = dome.y + (nextY - dome.y) * edgeScale;
+        dome.hitPulse = Math.max(Number(dome.hitPulse) || 0, 10);
+        bullet.trail = [{ x: bullet.x, y: bullet.y }];
+
+        for (let p = 0; p < 7; p++) {
+            const angle = Math.atan2(ny, nx) + Math.PI + (Math.random() - .5) * 1.15;
+            const speed = 1 + Math.random() * 2.4;
+            asParticles.push({
+                x: bullet.x, y: bullet.y,
+                vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+                life: 9 + Math.floor(Math.random() * 6), maxLife: 15,
+                color: p % 2 ? "#fff0f8" : "#ff69a7",
+                size: 1.5 + Math.random() * 2
+            });
+        }
+        asSound(520, "sine", .055, .025);
+        return true;
+    }
+
+    function asMugannOpenDome(x, y) {
+        // A local shell, 1.5x larger than the Mugann, surrounds the exact machine hit.
+        const dome = {
+            kind:"dome",
+            x:Number.isFinite(Number(x)) ? Number(x) : 200,
+            y:Number.isFinite(Number(y)) ? Number(y) : 265,
+            radiusX:62, radiusY:76,
+            life:260, maxLife:260, rotation:0, hitPulse:0
+        };
+        asMugannExplosions.push(dome);
+        if (asMugannExplosions.length > 72) asMugannExplosions.shift();
         asFlash = Math.max(asFlash, 9);
         asFlashColor = "#ffb0d1";
         asShake = Math.max(asShake, 13);
-        asText(200, 104, "ЭНЕРГЕТИЧЕСКИЙ КУПОЛ!", "#ffd7eb", 64);
+        asText(dome.x, dome.y - 86, "ЭНЕРГЕТИЧЕСКИЙ КУПОЛ!", "#ffd7eb", 64);
         asSound(58, "sawtooth", .55, .16);
     }
 
@@ -914,8 +981,8 @@
 
         // A truly full charge does not scatter the body: the energy release stays inside the dome.
         if (fullCharge) {
-            asMugannOpenDome();
-            asMugannAddExplosion(x, y, 1.8, 42);
+            asMugannOpenDome(mugann.x, mugann.y);
+            asMugannAddExplosion(mugann.x, mugann.y, 1.8, 42);
             asFlash = Math.max(asFlash, 10);
             asFlashColor = "#fff0f8";
             asShake = Math.max(asShake, 15);
@@ -1137,10 +1204,16 @@
         // Ordinary aimed shots from the Mugann.
         for (let i = asMugannBullets.length - 1; i >= 0; i--) {
             const bullet = asMugannBullets[i];
+            const previousX = bullet.x, previousY = bullet.y;
             bullet.trail.push({x:bullet.x,y:bullet.y});
             if (bullet.trail.length > 9) bullet.trail.shift();
-            bullet.x += bullet.vx * asTimeScale;
-            bullet.y += bullet.vy * asTimeScale;
+            const nextX = bullet.x + bullet.vx * asTimeScale;
+            const nextY = bullet.y + bullet.vy * asTimeScale;
+            asMugannKeepBulletInsideDome(bullet, previousX, previousY, nextX, nextY);
+            if (!bullet.trappedDome || asMugannDomeDistance(bullet.trappedDome, nextX, nextY) <= 1) {
+                bullet.x = nextX;
+                bullet.y = nextY;
+            }
             bullet.life -= asTimeScale;
             c.save();
             c.lineCap = "round";
@@ -1270,20 +1343,23 @@
             const fade = Math.max(0, 1 - progress);
             c.save();
             if (effect.kind === "dome") {
-                const grow = Math.min(1, progress * 4.2);
-                const settle = progress > .72 ? Math.max(.18, 1 - (progress-.72)/.28) : 1;
+                const grow = Math.min(1, progress * 7);
+                const fadeOut = effect.life < 32 ? Math.max(.08, effect.life / 32) : 1;
+                const pulse = Math.max(0, Number(effect.hitPulse) || 0);
+                effect.hitPulse = Math.max(0, pulse - asTimeScale);
                 const rx = effect.radiusX * grow;
                 const ry = effect.radiusY * grow;
-                c.globalAlpha = .12 * settle;
+                const hitBoost = pulse > 0 ? .18 : 0;
+                c.globalAlpha = (.12 + hitBoost) * fadeOut;
                 c.fillStyle = "#ff5d9c";
                 c.beginPath(); c.ellipse(effect.x,effect.y,rx,ry,0,0,Math.PI*2); c.fill();
-                c.globalAlpha = .9 * settle;
-                c.strokeStyle = "#ff8fc0";
-                c.lineWidth = 3;
+                c.globalAlpha = (.82 + hitBoost) * fadeOut;
+                c.strokeStyle = pulse > 0 ? "#fff4fb" : "#ff8fc0";
+                c.lineWidth = pulse > 0 ? 4.5 : 3;
                 c.shadowColor = "#ff4f98";
                 c.shadowBlur = reduceGraphics ? 3 : 22;
                 c.beginPath(); c.ellipse(effect.x,effect.y,rx,ry,0,0,Math.PI*2); c.stroke();
-                c.globalAlpha = .62 * settle;
+                c.globalAlpha = .5 * fadeOut;
                 c.strokeStyle = "#fff0f8";
                 c.lineWidth = 1.2;
                 for (let ring = 1; ring <= 3; ring++) {
@@ -1291,7 +1367,7 @@
                     c.ellipse(effect.x,effect.y,rx*(.34+ring*.13),ry*(.34+ring*.13),0,0,Math.PI*2);
                     c.stroke();
                 }
-                c.globalAlpha = .35 * settle;
+                c.globalAlpha = .3 * fadeOut;
                 c.strokeStyle = "#ffb2d2";
                 c.lineWidth = 1;
                 for (let arc = 0; arc < 8; arc++) {
