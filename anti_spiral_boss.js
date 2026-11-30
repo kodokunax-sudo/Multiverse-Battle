@@ -117,6 +117,10 @@
     let asPocketDimensionClears = 0;
     let asPocketGateBlocked = false;
     let asPocketGateBlockedPhase = 0;
+    let asPocketGateRedFlash = 0;
+    let asPocketTransitionStart = 0;
+    let asPocketTransitionDuration = 1380;
+    let asPocketTransitionPlayerStart = null;
     let asCinematicStart = 0;
     let asCinematicRedHeart = { x: -25, y: 410 };
     let asCinematicArenaProgress = 0;
@@ -591,6 +595,25 @@
         if (phase === 3) return .25;
         return 0;
     }
+    function asPocketGateHitFeedback() {
+        asPocketGateBlocked = true;
+        asPocketGateBlockedPhase = asPhase;
+        asPocketGateRedFlash = Math.max(asPocketGateRedFlash, 24);
+        asShake = Math.max(asShake, 15);
+        asBossDamageFlash = 0;
+        asText(asBoss.x, asBoss.y - asBoss.size - 18, "ПЕЧАТЬ ПЕРЕХОДА ЗАПЕРТА!", "#ff456b", 42);
+        for (let i = 0; i < 18; i++) {
+            const angle = Math.PI * 2 * i / 18;
+            const speed = 1.4 + Math.random() * 3.2;
+            asParticles.push({
+                x: asBoss.x, y: asBoss.y + 28,
+                vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+                life: 15 + Math.floor(Math.random() * 8), maxLife: 23,
+                color: i % 3 === 0 ? "#fff0f2" : "#ff3159", size: 2 + Math.random() * 3
+            });
+        }
+        asSound(74, "sawtooth", .42, .16);
+    }
     function asUpdatePhaseProgress(now) {
         if (!asActive || asBossMaxHp <= 0 || asPhase >= 4) {
             asPocketGateBlocked = false;
@@ -674,6 +697,9 @@
     }
 
     function asBossHit(damage, message, ignoreSealShield) {
+        // During the four-likeness puzzle, only a projectile that actually collides
+        // with one of the visible likenesses may damage the boss.
+        if (asCloneMode) return;
         if(typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") damage=window.MBBossTestModifyOutgoingDamage(damage,1);
         if (!asActive || asWinPending || asDefeatPending ||
             (asState !== "fight" && !(ignoreSealShield === true && asState === "mini")) ||
@@ -695,20 +721,42 @@
                 seal.broken = true;
             });
         }
+
+        // The boss may lose HP down to the phase threshold, but never below it
+        // until the corresponding pocket-dimension seal has been earned.
+        const requiresPocketSeal = !isModerator && asPhase < 4 && asPocketDimensionClears < asPhase;
+        const phaseFloor = requiresPocketSeal ? asBossMaxHp * asPocketPhaseThreshold(asPhase) : 0;
+        if (requiresPocketSeal && asBossHp <= phaseFloor + .0001) {
+            asPocketGateHitFeedback();
+            return;
+        }
+        if (requiresPocketSeal) amount = Math.min(amount, Math.max(0, asBossHp - phaseFloor));
+        if (amount <= .0001) {
+            asPocketGateHitFeedback();
+            return;
+        }
+
+        const hpBefore = asBossHp;
         asBossHp = Math.max(0, asBossHp - amount);
+        const appliedDamage = Math.max(1, Math.round(hpBefore - asBossHp));
         asUpdatePhaseProgress(asClockNow());
-        asBossDamageFlash = 12;
-        asShake = Math.max(asShake, 5);
-        asFlash = Math.max(asFlash, 3);
-        asFlashColor = "#35c9ff";
-        asText(asBoss.x, asBoss.y - asBoss.size - 12, "-" + amount, "#8ce8ff", 35);
-        if (message) asText(asBoss.x, asBoss.y - asBoss.size - 28, message, "#ffffff", 35);
+        const gateReached = asPocketGateBlocked && asPocketGateBlockedPhase === asPhase;
+        if (gateReached) {
+            asPocketGateHitFeedback();
+        } else {
+            asBossDamageFlash = 12;
+            asShake = Math.max(asShake, 5);
+            asFlash = Math.max(asFlash, 3);
+            asFlashColor = "#35c9ff";
+        }
+        asText(asBoss.x, asBoss.y - asBoss.size - 12, "-" + appliedDamage, gateReached ? "#ff8ba4" : "#8ce8ff", 35);
+        if (message && !gateReached) asText(asBoss.x, asBoss.y - asBoss.size - 28, message, "#ffffff", 35);
         for (let i = 0; i < 8; i++) {
             const a = Math.random() * Math.PI * 2;
             const sp = 1 + Math.random() * 4;
-            asParticles.push({x:asBoss.x,y:asBoss.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:22,maxLife:22,color:"#50d6ff",size:2+Math.random()*3});
+            asParticles.push({x:asBoss.x,y:asBoss.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:22,maxLife:22,color:gateReached?"#ff456b":"#50d6ff",size:2+Math.random()*3});
         }
-        asSound(440 + Math.random()*180, "triangle", 0.08, 0.035);
+        if (!gateReached) asSound(440 + Math.random()*180, "triangle", 0.08, 0.035);
         if (asBossHp <= 0 && asPhase >= 4 && asPocketDimensionClears >= 3) asWin();
     }
     function asDamagePlayer(damage, label, sourceAction, damageCategory, standIntercepted) {
@@ -1590,12 +1638,15 @@
     function asUpdateCloneHunt(now) {
         if (!asCloneMode) return;
         const live = asClones.filter(function(clone) { return clone.alive; });
-        // When only the original remains, the guessing phase resolves without giving free damage.
-        if (live.length <= 1 && live.length === 1 && live[0].isOriginal) {
-            asCloneMode = false; asClones = []; asCloneUntil = 0;
-            asCloneNextShuffleAt = 0; asClonePhase = "idle"; asCloneStageUntil = 0;
-            asText(200, 124, "ОСТАЛСЯ ТОЛЬКО ОРИГИНАЛ — КЛОНЫ РАЗБИТЫ!", "#8ff8ff", 82);
-            asSound(640, "triangle", .24, .08);
+        // If every false likeness is gone, leave the original at its last clone position.
+        // The player must still hit that visible target; the hidden center boss stays untargetable.
+        if (live.length === 1 && live[0].isOriginal) {
+            if (asClonePhase !== "reveal") {
+                asClonePhase = "reveal";
+                asCloneNextShuffleAt = Infinity;
+                asText(live[0].x, live[0].y + 60, "ПОСЛЕДНИЙ ЛИК — ПОПАДИ В НЕГО!", "#8ff8ff", 78);
+                asSound(640, "triangle", .24, .08);
+            }
             return;
         }
         asClones.forEach(function(clone) {
@@ -1605,6 +1656,7 @@
             clone.x = clone.fromX + (clone.toX - clone.fromX) * eased;
             clone.y = clone.fromY + (clone.toY - clone.fromY) * eased;
         });
+        if (asClonePhase === "reveal") return;
         if (asAimMode) return;
         // If the 1.5-second aiming window ended without a shot, resume shuffling.
         if (asClonePhase === "shuffle" && asCloneNextShuffleAt === Infinity) {
@@ -1633,8 +1685,9 @@
             c.restore();
             asDrawAntiSpiralHead(c, clone.x, clone.y, .86, now + clone.phase * 120, 1);
             c.save();
-            c.globalAlpha = .74; c.fillStyle = "#bdf5ff"; c.textAlign = "center"; c.font = "bold 9px monospace";
-            c.fillText("?", clone.x, clone.y + 51);
+            c.globalAlpha = .9; c.fillStyle = asClonePhase === "reveal" ? "#8ff8ff" : "#bdf5ff";
+            c.textAlign = "center"; c.font = "bold 9px monospace";
+            c.fillText(asClonePhase === "reveal" ? "ОРИГИНАЛ" : "?", clone.x, clone.y + 51);
             c.restore();
         });
         const liveCount = asClones.filter(function(clone) { return clone.alive; }).length;
@@ -2529,9 +2582,9 @@
                         }
                         const remainingClones = asClones.filter(function(clone) { return clone.alive; });
                         if (remainingClones.length === 1 && remainingClones[0].isOriginal) {
-                            asCloneMode = false; asClones = []; asCloneUntil = 0;
-                            asCloneNextShuffleAt = 0; asClonePhase = "idle"; asCloneStageUntil = 0;
-                            asText(200, 124, "ОСТАЛСЯ ТОЛЬКО ОРИГИНАЛ — КЛОНЫ РАЗБИТЫ!", "#8ff8ff", 82);
+                            asClonePhase = "reveal";
+                            asCloneNextShuffleAt = Infinity;
+                            asText(remainingClones[0].x, remainingClones[0].y + 60, "ПОСЛЕДНИЙ ЛИК — ПОПАДИ В НЕГО!", "#8ff8ff", 78);
                             asSound(640, "triangle", .24, .08);
                         } else {
                             asClonePhase = "shuffle";
@@ -2542,6 +2595,13 @@
                     asDrillShots.splice(i, 1);
                     continue;
                 }
+            }
+            if (asCloneMode) {
+                if (shot.travelled >= (shot.distanceMax || Infinity) || shot.life <= 0 ||
+                    shot.x < -50 || shot.x > 450 || shot.y < -50 || shot.y > 550) {
+                    asDrillShots.splice(i, 1);
+                }
+                continue;
             }
             let mugannHit = false;
             for (let mi = asMuganns.length - 1; mi >= 0; mi--) {
@@ -3020,15 +3080,40 @@
             grounded: asPlayer.grounded, platformIndex: asPlayer.platformIndex,
             size: asPlayer.size, scaleMode: asPlayerScaleMode
         };
-        asMiniLasersEnabled=asPhase>=2;
-        asMiniLaserHits=0;asMiniLasers=[];
-        asMiniNextLaserAt=asMiniLasersEnabled?now+1900:0;
+        asPocketTransitionPlayerStart = {
+            x: asPlayer.x, y: asPlayer.y, size: asPlayer.size || 12
+        };
+        asPocketTransitionStart = now;
+        asPocketTransitionDuration = 1380;
+        asMiniLasersEnabled = asPhase >= 2;
+        asMiniLaserHits = 0;
+        asMiniLasers = [];
+        asMiniNextLaserAt = 0;
+        asMiniGravityIndex = 0;
+        asMiniCollected = 0;
+        asMiniSpirals = [];
+        asAimMode = false;
+        asCharging = false;
+        asChargeFrames = 0;
+        asPointerChargeMode = false;
+        asBossApproachFrames = 0;
+        asState = "pocketTransition";
+        asAttacks = [];
+        asDrillShots = [];
+        asUltimateActive = false;
+        asPatternSpawned = false;
+        asFlash = Math.max(asFlash, 9);
+        asFlashColor = "#b84cff";
+        asShake = Math.max(asShake, 8);
+        asSound(82, "sawtooth", 0.42, 0.12);
+    }
+    function asEnterBrokenReality(now) {
+        if (asState !== "pocketTransition") return;
         asState = "mini";
         asMiniStartedAt = now;
         asMiniIntroUntil = now + 720;
         asMiniNextGravityAt = now + 2050;
-        asMiniGravityIndex = 0;
-        asMiniCollected = 0;
+        asMiniNextLaserAt = asMiniLasersEnabled ? now + 1900 : 0;
         asMiniCooldownUntil = now + 12000;
         asMiniSpirals = [
             { x: 62, y: 128, phase: 0, collected: false },
@@ -3047,18 +3132,121 @@
             { x: 345, y: 402, phase: 5.2, collected: false },
             { x: 205, y: 438, phase: 5.6, collected: false }
         ];
-        asPlayer = { x: 200, y: 260, vx: 0, vy: 0, size: asMiniReturnPlayer.size || 12, invuln: 0, grounded: false, platformIndex: null };
+        asPlayer = {
+            x: 200, y: 260, vx: 0, vy: 0,
+            size: asMiniReturnPlayer && asMiniReturnPlayer.size || 12,
+            invuln: 0, grounded: false, platformIndex: null
+        };
         asKeys = Object.create(null);
         asPointer = { down: false, x: 200, y: 260, id: null, direction: 0 };
         asPointerChargeMode = false;
         asAttacks = [];
         asParticles = [];
-        asUltimateActive = false;
-        asPatternSpawned = false;
-        asFlash = 25;
+        asPocketTransitionPlayerStart = null;
+        asFlash = Math.max(asFlash, 18);
         asFlashColor = "#09000f";
-        asShake = 3;
-        asSound(82, "sawtooth", 0.42, 0.12);
+        asShake = Math.max(asShake, 4);
+    }
+    function asDrawPocketTransition(c, now) {
+        const duration = Math.max(1, asPocketTransitionDuration || 1380);
+        const progress = Math.max(0, Math.min(1, (now - asPocketTransitionStart) / duration));
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const source = asPocketTransitionPlayerStart || { x: asPlayer.x, y: asPlayer.y, size: asPlayer.size || 12 };
+        const cx = Math.max(48, Math.min(352, Number(asBoss.x) || 200));
+        const cy = Math.max(104, Math.min(370, (Number(asBoss.y) || 140) + 43));
+        const spiral = progress * Math.PI * 5.2;
+        const orbit = (1 - eased) * 58;
+        asPlayer.x = source.x + (cx - source.x) * eased + Math.cos(spiral) * orbit;
+        asPlayer.y = source.y + (cy - source.y) * eased + Math.sin(spiral) * orbit * .62;
+        asPlayer.size = Math.max(1.7, source.size * (1 - eased * .78));
+
+        c.save();
+        c.fillStyle = "#02010a";
+        c.fillRect(0, 0, 400, 500);
+        asDrawGalaxyBackdrop(c, now);
+        c.save();
+        const edgePull = eased * 42;
+        c.strokeStyle = "rgba(141,105,255," + (.18 + eased * .28) + ")";
+        c.lineWidth = 1.2;
+        c.beginPath();
+        c.moveTo(12, 72); c.lineTo(cx, cy);
+        c.moveTo(388, 72); c.lineTo(cx, cy);
+        c.moveTo(12, 488); c.lineTo(cx, cy);
+        c.moveTo(388, 488); c.lineTo(cx, cy);
+        c.stroke();
+        c.strokeStyle = "rgba(106,218,255,.28)";
+        c.strokeRect(8 + edgePull * .22, 58 + edgePull * .22, 384 - edgePull * .44, 434 - edgePull * .44);
+        c.restore();
+
+        // The Anti-Spiral opens a rotating black-purple rift in front of himself.
+        asDrawAntiSpiralHead(c, cx, cy - 35, 1.08, now, 1);
+        c.save();
+        c.translate(cx, cy);
+        const outer = 28 + eased * 92;
+        const vortex = c.createRadialGradient(0, 0, 1, 0, 0, outer);
+        vortex.addColorStop(0, "rgba(0,0,0,.98)");
+        vortex.addColorStop(.24, "rgba(12,3,28,.98)");
+        vortex.addColorStop(.58, "rgba(105,37,181,.58)");
+        vortex.addColorStop(1, "rgba(122,63,255,0)");
+        c.fillStyle = vortex;
+        c.beginPath(); c.arc(0, 0, outer, 0, Math.PI * 2); c.fill();
+        c.lineWidth = 2;
+        for (let ring = 0; ring < 6; ring++) {
+            const r = outer * (.34 + ring * .105);
+            c.save();
+            c.rotate(now * (.0007 + ring * .00012) * (ring % 2 ? -1 : 1));
+            c.globalAlpha = .7 - ring * .075;
+            c.strokeStyle = ring % 2 ? "#79eaff" : "#d59aff";
+            c.shadowColor = c.strokeStyle;
+            c.shadowBlur = asFrameReduceGraphics ? 2 : 13;
+            c.beginPath();
+            c.ellipse(0, 0, r, r * (.34 + progress * .08), ring * .13, 0, Math.PI * 1.82);
+            c.stroke();
+            c.restore();
+        }
+        for (let ray = 0; ray < 14; ray++) {
+            const a = ray * Math.PI * 2 / 14 - spiral * .22;
+            const inner = 12 + eased * 16;
+            c.globalAlpha = .18 + eased * .36;
+            c.strokeStyle = ray % 2 ? "#8cefff" : "#f0d7ff";
+            c.lineWidth = ray % 3 === 0 ? 2 : 1;
+            c.beginPath();
+            c.moveTo(Math.cos(a) * outer, Math.sin(a) * outer * .62);
+            c.quadraticCurveTo(Math.cos(a + .7) * outer * .48, Math.sin(a + .7) * outer * .38,
+                Math.cos(a + 1.8) * inner, Math.sin(a + 1.8) * inner * .62);
+            c.stroke();
+        }
+        c.restore();
+
+        // The player visibly spirals inward, accelerates, and shrinks into the rift.
+        c.save();
+        c.globalAlpha = Math.max(.18, 1 - eased * .74);
+        c.translate(asPlayer.x, asPlayer.y);
+        c.rotate(spiral * 1.25);
+        c.strokeStyle = "#79efff";
+        c.shadowColor = "#9c67ff";
+        c.shadowBlur = asFrameReduceGraphics ? 2 : 14;
+        c.lineWidth = 2;
+        c.beginPath();
+        c.ellipse(0, 0, 22 * (1 - eased * .65), 10 * (1 - eased * .65), spiral, 0, Math.PI * 1.7);
+        c.stroke();
+        c.restore();
+        asDrawHeart(c);
+        c.save();
+        c.globalAlpha = Math.max(0, Math.min(.9, (progress - .68) * 2.8));
+        c.fillStyle = "#02010a";
+        c.fillRect(0, 0, 400, 500);
+        c.restore();
+        c.save();
+        c.globalAlpha = .35 + .6 * Math.sin(progress * Math.PI);
+        c.fillStyle = "#e9d8ff";
+        c.textAlign = "center";
+        c.font = "bold 10px monospace";
+        c.fillText("АНТИ-СПИРАЛЬ ВТЯГИВАЕТ ТЕБЯ В КАРМАННОЕ ИЗМЕРЕНИЕ", 200, 31);
+        c.restore();
+        c.restore();
+
+        if (progress >= 1) asEnterBrokenReality(now);
     }
     function asFinishBrokenReality(success, now, laserFailure) {
         const saved = asMiniReturnPlayer || { x: 200, y: asFloor(), grounded: true, platformIndex: -1 };
@@ -3482,6 +3670,7 @@
         if(asBossDamageFlash>0)asBossDamageFlash-=asTimeScale;
         if(asShake>0.2)asShake*=Math.pow(.86,asTimeScale);else asShake=0;
         if(!reduceBossEffects && asFlash>0)asFlash-=asTimeScale;
+        if(asPocketGateRedFlash>0)asPocketGateRedFlash=Math.max(0,asPocketGateRedFlash-asTimeScale);
         c.save();c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,400,500);
         c.fillStyle="#03030d";c.fillRect(0,0,400,500);
         // The phone profile uses a plain dark backdrop instead of the animated star field.
@@ -3493,6 +3682,13 @@
                 c.fillRect(x,y,1+(i%3),1+(i%3));
             }
             c.globalAlpha=1;
+        }
+        if (asState === "pocketTransition") {
+            asDrawPocketTransition(c, now);
+            if (typeof window.MBDrawGoldExperience === "function") window.MBDrawGoldExperience(c);
+            c.restore();
+            asAnimFrame = requestAnimationFrame(asRender);
+            return;
         }
         if(asState==="cinematic"){
             asRenderCinematic(c,now);
@@ -4109,6 +4305,13 @@
         c.globalAlpha=1;c.restore();
         asDrawPocketGateWarning(c, now);
         if(!reduceBossEffects && asFlash>0){c.save();c.globalAlpha=asFlash/35;c.fillStyle=asFlashColor;c.fillRect(0,0,400,500);c.restore();}
+        if(asPocketGateRedFlash>0){
+            c.save();
+            c.globalAlpha=Math.min(.48, (asPocketGateRedFlash / 24) * .48);
+            c.fillStyle="#ff123e";
+            c.fillRect(0,0,400,500);
+            c.restore();
+        }
         if(asState==="fight"){
             if(typeof tickSupers==="function") {try{tickSupers();}catch(e){}}
             if(typeof renderSuperVisuals==="function") {try{c.save();renderSuperVisuals();c.restore();}catch(e){}}
@@ -4266,7 +4469,7 @@
         asBoss={x:285,y:180,size:48,rotation:0,pulse:0,flash:0};
         asAttacks=[];asParticles=[];asMuganns=[];asMugannBullets=[];asMugannShards=[];asMugannExplosions=[];asTexts=[];asClones=[];asCloneMode=false;asCloneUntil=0;asCloneNextShuffleAt=0;asClonePhase="idle";asCloneStageUntil=0;asArenaLockUntil=0;asArenaWarpUntil=0;asLastArenaWarpCompact=false;asFrame=0;asPattern=0;asPatternTimer=0;asPatternDraining=false;asPatternVolleyCount=0;
         asArenaWidth=400;asArenaHeight=470;asTargetWidth=400;asTargetHeight=470;asLastArenaShift=asGameClock;asArenaLockUntil=0;asArenaWarpUntil=0;asLastArenaWarpCompact=false;asGravityDirection=0;asGravityNextShiftAt=0;asGravityIntervalBand=-1;
-        asShake=0;asFlash=0;asBossDamageFlash=0;asPhase=1;asPocketDimensionClears=0;asPocketGateBlocked=false;asPocketGateBlockedPhase=0;asLastShot=0;asGravityPull=.10;
+        asShake=0;asFlash=0;asBossDamageFlash=0;asPhase=1;asPocketDimensionClears=0;asPocketGateBlocked=false;asPocketGateBlockedPhase=0;asPocketGateRedFlash=0;asPocketTransitionStart=0;asPocketTransitionPlayerStart=null;asLastShot=0;asGravityPull=.10;
         asKeys=Object.create(null);asPointer={down:false,x:0,y:0,id:null};
         if(typeof arenaActive!=="undefined")arenaActive=false;
         if(typeof livingStoneActive!=="undefined")livingStoneActive=false;
@@ -4400,6 +4603,7 @@
     window.getAntiSpiralBossHp = function(){return asBossHp;};
     window.getAntiSpiralBossMaxHp = function(){return asBossMaxHp;};
     window.setAntiSpiralBossHp = function(v){
+        if(asCloneMode) return;
         if(asActive && asState==="fight" && asUnbrokenSealIndex()>=0){
             asText(200,120,"ЩИТ ПЕЧАТЕЙ БЛОКИРУЕТ УРОН!","#cba9ff",40);
             return;
