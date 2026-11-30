@@ -193,6 +193,21 @@
             ls2Stop(true); return;
         }
         var nativePhase=window.__mbLS2GreenPhase||"normal";
+        if (nativePhase==="escape" && (window.__mbLS2EscapeStage||"")==="puzzle") {
+            if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","w","W","a","A","s","S","d","D"].indexOf(key)>=0) {
+                ls2PuzzleKeys[key]=true;
+                ev.preventDefault(); ev.stopPropagation();
+                if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+                return;
+            }
+            if ((key===" " || key==="Spacebar" || key==="x" || key==="X") && !ev.repeat) {
+                ev.preventDefault(); ev.stopPropagation();
+                if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+                ls2TogglePuzzlePolarity();
+                return;
+            }
+            return;
+        }
         if (nativePhase==="chase" && window.__mbLS2RunnerActive) return;
         if (nativePhase!=="green" && nativePhase!=="chase") return;
         var map = { ArrowUp:0, w:0, W:0, ArrowRight:1, d:1, D:1,
@@ -205,6 +220,10 @@
         else if (map[key]===1) ls2MoveChaseLane(1);
         else if (map[key]===0) { ls2ChaseJumpTimer=Math.max(ls2ChaseJumpTimer,28); window.__mbLS2ChaseJumpTimer=ls2ChaseJumpTimer; }
         else { ls2ChaseSlideTimer=Math.max(ls2ChaseSlideTimer,28); window.__mbLS2ChaseSlideTimer=ls2ChaseSlideTimer; }
+    }
+    function ls2OnNativeKeyUp(ev) {
+        var key=ev&&ev.key||"";
+        if (Object.prototype.hasOwnProperty.call(ls2PuzzleKeys,key)) delete ls2PuzzleKeys[key];
     }
     function ls2SetControlVisibility() {
         if (!ls2Pad) return;
@@ -800,7 +819,9 @@
         }
         if (typeof window.MBUniqueBossFightStart === "function") window.MBUniqueBossFightStart("living_stone_super");
         ls2KeyHandler = ls2OnNativeKeyDown;
+        ls2KeyUpHandler = ls2OnNativeKeyUp;
         window.addEventListener("keydown", ls2KeyHandler, true);
+        window.addEventListener("keyup", ls2KeyUpHandler, true);
         ls2Phase = "native";
         window.livingStoneSuperActive = true;
         window.__mbLS2GreenPhase = "normal";
@@ -902,6 +923,7 @@
     var ls2EscapeBurstDone=false, ls2EscapeStage="idle", ls2EscapePrisonHp=9, ls2EscapePrisonMaxHp=9;
     var ls2EscapePrisonCenter={x:200,y:410}, ls2EscapePrisonStart={x:200,y:410}, ls2EscapeRunStart={x:200,y:410};
     var ls2EscapeShotFlash=0, ls2EscapeShotPoint={x:200,y:300}, ls2EscapeLastShotSound=0;
+    var ls2GravityPuzzle=null, ls2PuzzleKeys=Object.create(null), ls2PuzzlePolarityButton=null;
     var ls2StarAssistActive=false, ls2StarAssistCooldown=480, ls2StarAssistFlash=0;
     var LS2_CHASE_LANES=[70,200,330];
     var ls2OpenWindowPending = false;
@@ -1213,26 +1235,219 @@
         ls2SetControlVisibility();
     }
 
-    function ls2StartEscapeRun() {
-        if (ls2EscapeStage !== "breakBarrier") return;
-        var player = typeof livingStonePlayer !== "undefined" ? livingStonePlayer : null;
-        ls2EscapeRunStart = {
-            x: player ? Number(player.x)||200 : ls2EscapePrisonCenter.x,
-            y: player ? Number(player.y)||410 : ls2EscapePrisonCenter.y
+    function ls2CreatePuzzlePolarityButton() {
+        if (ls2PuzzlePolarityButton || typeof document === "undefined" || !document.body) return;
+        var btn=document.createElement("button");
+        btn.type="button";
+        btn.textContent="ГРАВИТАЦИЯ: ПРИТЯЖЕНИЕ";
+        btn.setAttribute("aria-label","Переключить полярность гравитации");
+        btn.style.cssText=[
+            "position:fixed","right:14px","bottom:calc(18px + env(safe-area-inset-bottom))",
+            "z-index:200010","min-width:190px","max-width:min(48vw,230px)",
+            "padding:12px 14px","border:2px solid rgba(208,177,255,.9)",
+            "border-radius:13px","background:linear-gradient(180deg,rgba(71,35,111,.96),rgba(22,12,43,.98))",
+            "color:#fff","font:900 12px Arial,sans-serif","letter-spacing:.3px",
+            "box-shadow:0 0 20px rgba(173,104,255,.42)","touch-action:manipulation",
+            "user-select:none","-webkit-user-select:none"
+        ].join(";");
+        btn.addEventListener("pointerdown",function(ev){
+            ev.preventDefault();ev.stopPropagation();ls2TogglePuzzlePolarity();
+        });
+        document.body.appendChild(btn);
+        ls2PuzzlePolarityButton=btn;
+        ls2RefreshPuzzleButton();
+    }
+
+    function ls2RemovePuzzlePolarityButton() {
+        if(ls2PuzzlePolarityButton&&ls2PuzzlePolarityButton.parentNode)
+            ls2PuzzlePolarityButton.parentNode.removeChild(ls2PuzzlePolarityButton);
+        ls2PuzzlePolarityButton=null;
+    }
+
+    function ls2RefreshPuzzleButton() {
+        if(!ls2PuzzlePolarityButton||!ls2GravityPuzzle)return;
+        var mode=ls2GravityPuzzle.polarity>0?"ПРИТЯЖЕНИЕ":"ОТТАЛКИВАНИЕ";
+        ls2PuzzlePolarityButton.textContent="ГРАВИТАЦИЯ: "+mode;
+        ls2PuzzlePolarityButton.style.borderColor=ls2GravityPuzzle.polarity>0?"rgba(208,177,255,.95)":"rgba(255,154,125,.95)";
+        ls2PuzzlePolarityButton.style.boxShadow=ls2GravityPuzzle.polarity>0
+            ?"0 0 20px rgba(173,104,255,.42)":"0 0 20px rgba(255,112,89,.38)";
+    }
+
+    function ls2TogglePuzzlePolarity() {
+        if(!ls2GravityPuzzle||ls2EscapeStage!=="puzzle")return;
+        ls2GravityPuzzle.polarity*=-1;
+        ls2RefreshPuzzleButton();
+        if(typeof playArenaSound==="function")
+            playArenaSound(ls2GravityPuzzle.polarity>0?570:310,"triangle",.1,.055);
+        ls2GravityPuzzle.polarityFlash=16;
+    }
+
+    function ls2InitGravityPuzzle() {
+        ls2PuzzleKeys=Object.create(null);
+        ls2GravityPuzzle={
+            frames:0,polarity:1,polarityFlash:0,locked:0,solved:false,
+            player:{x:200,y:444},
+            sockets:[
+                {x:65,y:132,r:22,index:0},
+                {x:335,y:132,r:22,index:1},
+                {x:200,y:390,r:22,index:2}
+            ],
+            cores:[
+                {x:125,y:224,vx:.25,vy:-.12,r:17,index:0,dock:0,locked:false,spin:0},
+                {x:275,y:224,vx:-.22,vy:.13,r:17,index:1,dock:0,locked:false,spin:1.9},
+                {x:200,y:315,vx:.12,vy:-.2,r:18,index:2,dock:0,locked:false,spin:3.8}
+            ],
+            platforms:[
+                {x:200,y:164,w:84,h:18,phase:0,period:230,on:142},
+                {x:104,y:315,w:64,h:16,phase:74,period:205,on:122},
+                {x:296,y:315,w:64,h:16,phase:145,period:215,on:128}
+            ],
+            lastTide:0
         };
-        ls2EscapePrisonHp = 0;
-        window.__mbLS2EscapePrisonHp = 0;
+        if(typeof livingStonePlayer!=="undefined"&&livingStonePlayer){
+            livingStonePlayer.x=200;livingStonePlayer.y=444;
+        }
+        window.__mbLS2EscapeHeartPos={x:200,y:444};
+        window.__mbLS2EscapePuzzleProgress=0;
+        ls2CreatePuzzlePolarityButton();
+    }
+
+    function ls2UpdateGravityPuzzle(step) {
+        var puzzle=ls2GravityPuzzle;
+        if(!puzzle||puzzle.solved)return;
+        puzzle.frames+=step;
+        if(puzzle.polarityFlash>0)puzzle.polarityFlash=Math.max(0,puzzle.polarityFlash-step);
+        var player=puzzle.player;
+        var mx=0,my=0;
+        if(ls2PuzzleKeys.ArrowLeft||ls2PuzzleKeys.a||ls2PuzzleKeys.A)mx--;
+        if(ls2PuzzleKeys.ArrowRight||ls2PuzzleKeys.d||ls2PuzzleKeys.D)mx++;
+        if(ls2PuzzleKeys.ArrowUp||ls2PuzzleKeys.w||ls2PuzzleKeys.W)my--;
+        if(ls2PuzzleKeys.ArrowDown||ls2PuzzleKeys.s||ls2PuzzleKeys.S)my++;
+        if(mx&&my){mx*=.7071;my*=.7071;}
+        if(typeof lsTouchActive!=="undefined"&&lsTouchActive&&
+            typeof lsTouchX!=="undefined"&&typeof lsTouchY!=="undefined"){
+            var joyX=(Number(lsTouchX)-player.x)/100;
+            var joyY=(Number(lsTouchY)-player.y)/100;
+            var joyLength=Math.hypot(joyX,joyY);
+            if(joyLength>.13){
+                mx=joyX/Math.max(1,joyLength);
+                my=joyY/Math.max(1,joyLength);
+            }
+        }
+        player.x=ls2Clamp(player.x+mx*3.35*step,24,376);
+        player.y=ls2Clamp(player.y+my*3.35*step,102,462);
+        if(typeof livingStonePlayer!=="undefined"&&livingStonePlayer){
+            livingStonePlayer.x=player.x;livingStonePlayer.y=player.y;
+        }
+        window.__mbLS2EscapeHeartPos={x:player.x,y:player.y};
+
+        var tideStep=Math.floor(puzzle.frames/480);
+        var tideSign=(tideStep%2===0)?1:-1;
+        if(tideStep!==puzzle.lastTide){
+            puzzle.lastTide=tideStep;
+            if(typeof playArenaSound==="function")playArenaSound(tideSign>0?240:440,"sine",.2,.045);
+        }
+        var effectiveSign=puzzle.polarity*tideSign;
+        for(var i=0;i<puzzle.cores.length;i++){
+            var core=puzzle.cores[i];
+            if(core.locked)continue;
+            core.spin+=.025*step;
+            var dx=player.x-core.x,dy=player.y-core.y;
+            var dist=Math.hypot(dx,dy)||1;
+            var influence=ls2Clamp(1-dist/255,0,1);
+            var force=.205*influence*effectiveSign;
+            core.vx+=(dx/dist)*force*step;
+            core.vy+=(dy/dist)*force*step;
+            var cx=200-core.x,cy=250-core.y,centerDist=Math.hypot(cx,cy)||1;
+            core.vx+=(cx/centerDist)*.018*tideSign*step;
+            core.vy+=(cy/centerDist)*.018*tideSign*step;
+            core.vx+=(-cy/centerDist)*.006*step;
+            core.vy+=(cx/centerDist)*.006*step;
+            core.vx*=Math.pow(.992,step);
+            core.vy*=Math.pow(.992,step);
+            var speed=Math.hypot(core.vx,core.vy);
+            if(speed>5.1){core.vx=core.vx/speed*5.1;core.vy=core.vy/speed*5.1;}
+            core.x+=core.vx*step;core.y+=core.vy*step;
+            if(core.x<25+core.r){core.x=25+core.r;core.vx=Math.abs(core.vx)*.72;}
+            if(core.x>375-core.r){core.x=375-core.r;core.vx=-Math.abs(core.vx)*.72;}
+            if(core.y<102+core.r){core.y=102+core.r;core.vy=Math.abs(core.vy)*.72;}
+            if(core.y>462-core.r){core.y=462-core.r;core.vy=-Math.abs(core.vy)*.72;}
+
+            for(var p=0;p<puzzle.platforms.length;p++){
+                var platform=puzzle.platforms[p];
+                var platformCycle=(puzzle.frames+platform.phase)%platform.period;
+                platform.active=platformCycle<platform.on;
+                platform.warning=platformCycle>=platform.on&&platformCycle<platform.on+24;
+                if(!platform.active)continue;
+                var ox=core.x-platform.x,oy=core.y-platform.y;
+                var overlapX=platform.w/2+core.r-Math.abs(ox);
+                var overlapY=platform.h/2+core.r-Math.abs(oy);
+                if(overlapX>0&&overlapY>0){
+                    if(overlapX<overlapY){
+                        core.x+=Math.sign(ox||1)*overlapX;core.vx=-core.vx*.72;
+                    }else{
+                        core.y+=Math.sign(oy||1)*overlapY;core.vy=-core.vy*.72;
+                    }
+                }
+            }
+
+            var socket=puzzle.sockets[core.index];
+            var socketDistance=Math.hypot(core.x-socket.x,core.y-socket.y);
+            var coreSpeed=Math.hypot(core.vx,core.vy);
+            if(socketDistance<socket.r+core.r*.35&&coreSpeed<2.65){
+                core.dock+=step;
+                if(core.dock>=22){
+                    core.locked=true;core.x=socket.x;core.y=socket.y;core.vx=0;core.vy=0;
+                    puzzle.locked++;
+                    if(typeof spawnLivingStoneParticles==="function")
+                        spawnLivingStoneParticles(socket.x,socket.y,24,"#c8a9ff",4);
+                    if(typeof playArenaSound==="function")playArenaSound(680+core.index*100,"triangle",.24,.08);
+                    window.__mbLS2EscapePuzzleProgress=puzzle.locked;
+                }
+            }else core.dock=Math.max(0,core.dock-step*1.5);
+        }
+        for(var a=0;a<puzzle.cores.length;a++){
+            for(var b=a+1;b<puzzle.cores.length;b++){
+                var one=puzzle.cores[a],two=puzzle.cores[b];
+                if(one.locked||two.locked)continue;
+                var sx=two.x-one.x,sy=two.y-one.y,sd=Math.hypot(sx,sy)||1;
+                var minDistance=one.r+two.r+2;
+                if(sd<minDistance){
+                    var overlap=(minDistance-sd)*.5,nx=sx/sd,ny=sy/sd;
+                    one.x-=nx*overlap;one.y-=ny*overlap;
+                    two.x+=nx*overlap;two.y+=ny*overlap;
+                    var av=(one.vx-two.vx)*nx+(one.vy-two.vy)*ny;
+                    if(av>0){
+                        one.vx-=av*nx*.62;one.vy-=av*ny*.62;
+                        two.vx+=av*nx*.62;two.vy+=av*ny*.62;
+                    }
+                }
+            }
+        }
+        if(puzzle.locked>=3){
+            puzzle.solved=true;ls2PuzzleKeys=Object.create(null);
+            ls2RemovePuzzlePolarityButton();ls2SetEscapeStage("puzzleSolved");
+            if(typeof livingStoneScreenFlash!=="undefined"){
+                livingStoneScreenFlash=18;livingStoneScreenFlashColor="#ddc3ff";
+            }
+            if(typeof playArenaSound==="function")playArenaSound(920,"sine",.55,.12);
+        }
+    }
+
+    function ls2StartEscapeRun() {
+        if (ls2EscapeStage !== "puzzleSolved" || !ls2GravityPuzzle || !ls2GravityPuzzle.solved) return;
+        ls2EscapeRunStart = {x:ls2GravityPuzzle.player.x,y:ls2GravityPuzzle.player.y};
         window.__mbLS2EscapeControls = false;
+        ls2PuzzleKeys=Object.create(null);ls2RemovePuzzlePolarityButton();
         if (typeof lsTouchActive !== "undefined") { lsTouchActive = false; lsTouchId = null; }
         if (typeof livingStoneBullets !== "undefined") livingStoneBullets.length = 0;
         ls2SetEscapeStage("runForward");
         if (typeof livingStoneScreenFlash !== "undefined") {
-            livingStoneScreenFlash = 18;
-            livingStoneScreenFlashColor = "#fff0d5";
+            livingStoneScreenFlash = 18;livingStoneScreenFlashColor = "#fff0d5";
         }
         if (typeof spawnLivingStoneParticles === "function") {
-            spawnLivingStoneParticles(ls2EscapePrisonCenter.x,ls2EscapePrisonCenter.y,44,"#c5b99f",5);
-            spawnLivingStoneParticles(ls2EscapePrisonCenter.x,ls2EscapePrisonCenter.y,24,"#ff5a47",4);
+            spawnLivingStoneParticles(ls2EscapePrisonCenter.x,ls2EscapePrisonCenter.y,54,"#c5b99f",5);
+            spawnLivingStoneParticles(ls2EscapePrisonCenter.x,ls2EscapePrisonCenter.y,30,"#caa4ff",4);
         }
         if (typeof playArenaSound === "function") {
             playArenaSound(118,"square",.32,.18);
@@ -1350,23 +1565,31 @@
                 boss.vx = 0;
             }
             if (f >= 125) {
-                window.__mbLS2EscapeControls = true;
-                ls2EscapePrisonHp = ls2EscapePrisonMaxHp;
-                window.__mbLS2EscapePrisonHp = ls2EscapePrisonHp;
+                window.__mbLS2EscapeControls = false;
                 if (typeof lsTouchActive !== "undefined") { lsTouchActive = false; lsTouchId = null; }
                 if (typeof livingStoneBullets !== "undefined") livingStoneBullets.length = 0;
-                ls2SetEscapeStage("breakBarrier");
-                ls2SetMessage("ОН УБЕЖАЛ! РАЗРУШЬ КАМЕННУЮ ТЮРЬМУ!",125);
+                ls2SetEscapeStage("puzzleIntro");
+                ls2SetMessage("ОН УБЕЖАЛ... НО ВЫХОД ЗАПЕРТ!",125);
                 return;
             }
-        } else if (stage === "breakBarrier") {
-            if (player) {
-                var center = ls2EscapePrisonCenter;
-                var px = player.x-center.x, py = player.y-center.y;
-                var pd = Math.hypot(px,py) || 1;
-                if (pd > 28) { player.x=center.x+px/pd*28; player.y=center.y+py/pd*28; }
-                window.__mbLS2EscapeHeartPos = {x:player.x,y:player.y};
+        } else if (stage === "puzzleIntro") {
+            if (player) { player.x=200;player.y=444;window.__mbLS2EscapeHeartPos={x:200,y:444}; }
+            if(f>=108){
+                ls2InitGravityPuzzle();
+                ls2SetEscapeStage("puzzle");
+                ls2SetMessage("ИЗНАНКА КАМНЯ: НАЙДИ ТРИ ГНЕЗДА",120);
+                return;
             }
+        } else if (stage === "puzzle") {
+            ls2UpdateGravityPuzzle(step);
+            if(player&&ls2GravityPuzzle){player.x=ls2GravityPuzzle.player.x;player.y=ls2GravityPuzzle.player.y;}
+            if(ls2GravityPuzzle)window.__mbLS2EscapeHeartPos={x:ls2GravityPuzzle.player.x,y:ls2GravityPuzzle.player.y};
+        } else if (stage === "puzzleSolved") {
+            if(player&&ls2GravityPuzzle){
+                player.x=ls2GravityPuzzle.player.x;player.y=ls2GravityPuzzle.player.y;
+                window.__mbLS2EscapeHeartPos={x:player.x,y:player.y};
+            }
+            if(f>=105){ls2StartEscapeRun();return;}
         } else if (stage === "runForward") {
             if (player) {
                 var runProgress = ls2Clamp(f/108,0,1);
@@ -1414,9 +1637,108 @@
         c.restore();
     }
 
+    function ls2DrawGravityPuzzle(c,now,stage) {
+        var puzzle=ls2GravityPuzzle,t=now*.001;
+        c.save();
+        var bg=c.createLinearGradient(0,0,0,500);
+        bg.addColorStop(0,"#090616");bg.addColorStop(.55,"#100923");bg.addColorStop(1,"#03030a");
+        c.fillStyle=bg;c.fillRect(0,0,400,500);
+        var nebula=c.createRadialGradient(200,250,10,200,250,255);
+        nebula.addColorStop(0,"rgba(125,69,178,.24)");nebula.addColorStop(.52,"rgba(49,31,86,.18)");nebula.addColorStop(1,"rgba(0,0,0,0)");
+        c.fillStyle=nebula;c.fillRect(0,70,400,430);
+        for(var star=0;star<20;star++){
+            var sx=(star*71+Math.sin(t*.7+star)*18)%400;
+            var sy=(star*47+t*(8+star%4))%500;
+            c.globalAlpha=.2+(star%4)*.12;c.fillStyle="#e9ddff";c.fillRect(sx,sy,1.3+(star%2),1.3+(star%2));
+        }
+        c.globalAlpha=1;
+        var holeR=34+Math.sin(t*2.2)*3;
+        var holeGlow=c.createRadialGradient(200,250,2,200,250,92);
+        holeGlow.addColorStop(0,"rgba(0,0,0,1)");holeGlow.addColorStop(.38,"rgba(10,4,22,.95)");
+        holeGlow.addColorStop(.65,"rgba(127,69,185,.24)");holeGlow.addColorStop(1,"rgba(127,69,185,0)");
+        c.fillStyle=holeGlow;c.beginPath();c.arc(200,250,92,0,Math.PI*2);c.fill();
+        c.strokeStyle="rgba(191,137,255,.62)";c.lineWidth=2;
+        c.beginPath();c.ellipse(200,250,holeR*1.48,holeR*.52,t*.55,0,Math.PI*2);c.stroke();
+        c.beginPath();c.ellipse(200,250,holeR*1.18,holeR*.39,-t*.7,0,Math.PI*2);c.stroke();
+        c.fillStyle="#000";c.beginPath();c.arc(200,250,holeR,0,Math.PI*2);c.fill();
+
+        if(stage==="puzzleIntro"){
+            var reveal=ls2Clamp((Number(window.__mbLS2PhaseFrames)||0)/108,0,1);
+            c.save();c.globalAlpha=.45+reveal*.55;c.fillStyle="rgba(3,3,10,.64)";c.fillRect(25,175,350,145);
+            c.strokeStyle="#b991e8";c.lineWidth=2;c.strokeRect(25,175,350,145);
+            c.fillStyle="#fff";c.font="900 22px Arial,sans-serif";c.textAlign="center";c.fillText("ИЗНАНКА КАМНЯ",200,220);
+            c.font="bold 13px Arial,sans-serif";c.fillStyle="#dfcaff";c.fillText("ТРИ ЯДРА. ТРИ ГНЕЗДА. ОДИН ВЫХОД.",200,250);
+            c.font="bold 11px Arial,sans-serif";c.fillStyle="#fff";c.fillText("УПРАВЛЯЙ ГРАВИТАЦИЕЙ, ЧТОБЫ ОСВОБОДИТЬСЯ",200,278);
+            c.restore();c.restore();return;
+        }
+        if(!puzzle){c.restore();return;}
+
+        var tide=Math.floor(puzzle.frames/480)%2===0?"ПРИТЯЖЕНИЕ":"ОТТАЛКИВАНИЕ";
+        for(var i=0;i<puzzle.platforms.length;i++){
+            var pl=puzzle.platforms[i],cycle=(puzzle.frames+pl.phase)%pl.period;
+            pl.active=cycle<pl.on;pl.warning=cycle>=pl.on&&cycle<pl.on+24;
+            var floatY=pl.y+Math.sin(t*.8+i*2)*4;
+            c.save();c.globalAlpha=pl.active?.78:(pl.warning?.38:.12);c.translate(pl.x,floatY);
+            c.fillStyle=pl.active?"#554865":"#392b4b";c.strokeStyle=pl.warning?"#d5a5ff":"#a88abe";
+            c.shadowColor=pl.warning?"#d39bff":"#805fa6";c.shadowBlur=pl.warning?15:7;
+            c.beginPath();c.moveTo(-pl.w/2,0);c.lineTo(-pl.w*.34,-pl.h/2);c.lineTo(pl.w*.33,-pl.h/2);
+            c.lineTo(pl.w/2,0);c.lineTo(pl.w*.32,pl.h/2);c.lineTo(-pl.w*.32,pl.h/2);c.closePath();c.fill();c.stroke();c.restore();
+        }
+        for(var s=0;s<puzzle.sockets.length;s++){
+            var socket=puzzle.sockets[s],core=puzzle.cores[s],pulse=1+Math.sin(t*2+s)*.08;
+            c.save();c.translate(socket.x,socket.y);c.scale(pulse,pulse);
+            c.strokeStyle=core.locked?"#c8a9ff":"rgba(190,157,224,.78)";
+            c.lineWidth=core.locked?4:2;c.shadowColor=core.locked?"#cba5ff":"#9973c7";c.shadowBlur=core.locked?18:8;
+            c.beginPath();c.arc(0,0,socket.r,0,Math.PI*2);c.stroke();
+            c.setLineDash([5,4]);c.lineWidth=1.2;c.beginPath();c.arc(0,0,socket.r+8,0,Math.PI*2);c.stroke();c.setLineDash([]);
+            if(core.dock>0&&!core.locked){
+                c.strokeStyle="#fff";c.lineWidth=3;c.beginPath();
+                c.arc(0,0,socket.r+12,-Math.PI/2,-Math.PI/2+Math.PI*2*ls2Clamp(core.dock/22,0,1));c.stroke();
+            }
+            if(core.locked){c.fillStyle="rgba(189,151,255,.18)";c.beginPath();c.arc(0,0,13,0,Math.PI*2);c.fill();}
+            c.restore();
+        }
+        for(var k=0;k<puzzle.cores.length;k++){
+            var stone=puzzle.cores[k];
+            c.save();c.translate(stone.x,stone.y);c.rotate(stone.spin);
+            c.shadowColor=stone.locked?"#d7b6ff":"#9d79c7";c.shadowBlur=stone.locked?17:10;
+            c.fillStyle=stone.locked?"#8b6ea9":"#62596e";c.strokeStyle=stone.locked?"#f0dfff":"#c7b5d9";c.lineWidth=2;
+            c.beginPath();c.moveTo(-stone.r*.9,-stone.r*.2);c.lineTo(-stone.r*.58,-stone.r*.9);
+            c.lineTo(stone.r*.12,-stone.r);c.lineTo(stone.r*.92,-stone.r*.4);
+            c.lineTo(stone.r*.8,stone.r*.58);c.lineTo(stone.r*.08,stone.r);
+            c.lineTo(-stone.r*.86,stone.r*.48);c.closePath();c.fill();c.stroke();
+            c.shadowBlur=0;c.strokeStyle="rgba(236,215,255,.7)";c.lineWidth=1.2;
+            c.beginPath();c.moveTo(-stone.r*.36,-stone.r*.55);c.lineTo(-stone.r*.08,-stone.r*.08);
+            c.lineTo(-stone.r*.32,stone.r*.48);c.moveTo(-stone.r*.08,-stone.r*.08);
+            c.lineTo(stone.r*.46,stone.r*.27);c.stroke();
+            c.fillStyle="#f1ddff";c.font="900 10px Arial,sans-serif";c.textAlign="center";c.fillText(String(stone.index+1),0,4);c.restore();
+            if(!stone.locked){
+                c.save();c.globalAlpha=.38+Math.sin(t*4+k)*.14;c.strokeStyle="#d3b1ff";c.lineWidth=1;
+                c.beginPath();c.arc(stone.x,stone.y,stone.r+7+Math.sin(t*3+k)*2,0,Math.PI*2);c.stroke();c.restore();
+            }
+        }
+        var heart=puzzle.player;
+        c.save();c.globalAlpha=.18;c.fillStyle="#ff3445";c.beginPath();c.arc(heart.x,heart.y,27,0,Math.PI*2);c.fill();c.restore();
+        ls2DrawChaseHeart(c,heart.x,heart.y,1.08);
+
+        c.save();c.fillStyle="rgba(3,3,11,.88)";c.fillRect(17,12,366,66);c.strokeStyle="#aa86ce";c.lineWidth=1.5;c.strokeRect(17,12,366,66);
+        c.fillStyle="#fff";c.font="900 15px Arial,sans-serif";c.textAlign="center";c.fillText("ИЗНАНКА КАМНЯ",200,32);
+        c.fillStyle="#e4d3ff";c.font="bold 10px Arial,sans-serif";c.fillText("ДОСТАВЬ КАЖДОЕ ЯДРО В ЕГО ГНЕЗДО",200,49);
+        c.fillStyle="#f1e7ff";c.font="900 11px Arial,sans-serif";
+        c.fillText("ЗАМКИ: "+puzzle.locked+"/3   ·   ПРИЛИВ: "+tide,200,66);c.restore();
+        c.save();c.fillStyle="rgba(3,3,10,.84)";c.fillRect(10,466,380,25);c.strokeStyle="rgba(186,155,220,.65)";c.strokeRect(10,466,380,25);
+        c.fillStyle="#f1e8ff";c.font="bold 10px Arial,sans-serif";c.textAlign="center";
+        c.fillText("WASD / СТРЕЛКИ: ДВИЖЕНИЕ   ·   ПРОБЕЛ / X: ПЕРЕКЛЮЧИТЬ ПОЛЯРНОСТЬ",200,482);c.restore();
+        if(puzzle.polarityFlash>0){c.save();c.globalAlpha=puzzle.polarityFlash/16*.32;c.fillStyle=puzzle.polarity>0?"#ba8dff":"#ff8b72";c.fillRect(0,80,400,420);c.restore();}
+        c.restore();
+    }
+
     function ls2DrawEscapeScene(c) {
         var f=ls2EscapeFrame,stage=ls2EscapeStage||"stoneBarrier";
         var now=typeof performance!=="undefined"?performance.now():Date.now();
+        if(stage==="puzzleIntro"||stage==="puzzle"||stage==="puzzleSolved"){
+            ls2DrawGravityPuzzle(c,now,stage);return;
+        }
         var boss=typeof livingStoneBoss!=="undefined"?livingStoneBoss:null;
         var player=typeof livingStonePlayer!=="undefined"?livingStonePlayer:null;
         var heartX=player?Number(player.x)||200:200,heartY=player?Number(player.y)||410:410;
@@ -1471,18 +1793,16 @@
             c.save();c.globalAlpha=cageFade;
             c.strokeStyle="#c8b99a";c.lineWidth=stage==="breakBarrier"?4:5;
             c.shadowColor="#a99271";c.shadowBlur=ls2ReduceEffects?1:12;
-            c.beginPath();c.ellipse(center.x,center.y,54*cageProgress,43*cageProgress,0,0,Math.PI*2);c.stroke();
+            c.beginPath();c.ellipse(center.x,center.y,108*cageProgress,86*cageProgress,0,0,Math.PI*2);c.stroke();
             c.strokeStyle="rgba(225,213,190,.72)";c.lineWidth=1.4;
-            c.beginPath();c.ellipse(center.x,center.y,46*cageProgress,35*cageProgress,0,0,Math.PI*2);c.stroke();
+            c.beginPath();c.ellipse(center.x,center.y,92*cageProgress,70*cageProgress,0,0,Math.PI*2);c.stroke();
             c.restore();
             for(var k=0;k<8;k++){
                 var ka=-Math.PI/2+k*Math.PI/4;
-                var px=center.x+Math.cos(ka)*54*cageProgress;
-                var py=center.y+Math.sin(ka)*43*cageProgress;
-                var crack=stage==="breakBarrier" && ls2EscapePrisonHp<ls2EscapePrisonMaxHp;
-                var crackStrength=1-ls2EscapePrisonHp/ls2EscapePrisonMaxHp;
-                ls2DrawEscapeBoulder(c,px,py,(26+(k%3)*4)*(.3+.7*cageProgress),ka*.22,
-                    stage==="prison"?.45+cageProgress*.55:1,crack||crackStrength>.32);
+                var px=center.x+Math.cos(ka)*108*cageProgress;
+                var py=center.y+Math.sin(ka)*86*cageProgress;
+                ls2DrawEscapeBoulder(c,px,py,(52+(k%3)*8)*(.3+.7*cageProgress),ka*.22,
+                    stage==="prison"?.45+cageProgress*.55:1,false);
             }
             if(stage==="breakBarrier"){
                 c.save();c.fillStyle="rgba(4,5,10,.88)";c.fillRect(45,76,310,47);
@@ -1553,9 +1873,6 @@
             c.save();c.fillStyle="rgba(4,5,9,.84)";c.fillRect(42,78,316,43);
             c.strokeStyle="#e4d1ad";c.strokeRect(42,78,316,43);c.fillStyle="#fff";
             c.font="900 16px Arial,sans-serif";c.textAlign="center";c.fillText("ПРАЙМ УБЕГАЕТ!",200,106);c.restore();
-        } else if(stage==="breakBarrier"){
-            c.save();c.fillStyle="#ffe2c9";c.font="bold 10px Arial,sans-serif";c.textAlign="center";
-            c.fillText("УПРАВЛЕНИЕ ВЕРНУЛОСЬ",200,145);c.restore();
         }
         if(ls2EscapeShotFlash>0 && stage==="stoneBarrier"){
             c.save();c.globalAlpha=Math.min(1,ls2EscapeShotFlash/12);c.strokeStyle="#fff0c8";c.lineWidth=3;
@@ -3108,6 +3425,9 @@
         window.__mbLS2EscapeStage = "idle";
         window.__mbLS2EscapePrisonHp = 0;
         ls2EscapeStage = "idle";
+        ls2RemovePuzzlePolarityButton();
+        ls2GravityPuzzle = null;
+        ls2PuzzleKeys = Object.create(null);
         ls2StopChaseMusic();
         ls2StopBossMusic();
         if (window.__mbExclusiveBossMusicOwner === "living_stone_super") {
