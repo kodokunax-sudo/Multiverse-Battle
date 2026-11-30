@@ -57,6 +57,12 @@
     let asMiniGravityIndex = 0;
     let asMiniCollected = 0;
     let asMiniSpirals = [];
+    let asMiniSealActive = false;
+    let asMiniSealArmed = false;
+    let asMiniSealX = 200;
+    let asMiniSealY = 260;
+    let asMiniSealRadius = 19;
+    let asMiniDeadline = 15000;
     let asMiniReturnPlayer = null;
     let asMiniLasers = [];
     let asMiniLaserHits = 0;
@@ -3091,6 +3097,12 @@
         asMiniNextLaserAt = 0;
         asMiniGravityIndex = 0;
         asMiniCollected = 0;
+        asMiniSealActive = false;
+        asMiniSealArmed = false;
+        asMiniSealX = 200;
+        asMiniSealY = 260;
+        asMiniSealRadius = 19;
+        asMiniDeadline = 15000;
         asMiniSpirals = [];
         asAimMode = false;
         asCharging = false;
@@ -3265,6 +3277,9 @@
         };
         asMiniReturnPlayer = null;
         asMiniSpirals = [];
+        asMiniSealActive = false;
+        asMiniSealArmed = false;
+        asMiniDeadline = 15000;
         asMiniLasers = [];asMiniLasersEnabled=false;asMiniLaserHits=0;asMiniNextLaserAt=0;
         asPlayerScaleMode=saved.scaleMode||1;
         asAttacks = [];
@@ -3340,7 +3355,31 @@
         asFlash = 3;
         asFlashColor = "#62eaff";
         asSound(380 + asMiniCollected * 65, "sine", 0.12, 0.07);
-        if (asMiniCollected >= 15) asFinishBrokenReality(true, Number(now) || asClockNow());
+        if (asMiniCollected >= 15 && !asMiniSealActive) {
+            asMiniSealActive = true;
+            asMiniSealArmed = false;
+            asMiniDeadline = 16500;
+            asMiniSealX = 200;
+            asMiniSealY = 260;
+            asMiniSealRadius = 19;
+            asText(200, 135, "ВСЕ КРУЖОЧКИ СОБРАНЫ · +1.5 СЕКУНДЫ", "#a9f7ff", 105);
+            asText(200, 154, "ПЕЧАТЬ ОТКРЫЛАСЬ В ЦЕНТРЕ!", "#e3c2ff", 92);
+            asFlash = Math.max(asFlash, 8);
+            asFlashColor = "#b88aff";
+            asShake = Math.max(asShake, 6);
+            for (let p = 0; p < 30; p++) {
+                const angle = Math.PI * 2 * p / 30;
+                const speed = 1.2 + Math.random() * 3.2;
+                asParticles.push({
+                    x: asMiniSealX, y: asMiniSealY,
+                    vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+                    life: 22 + Math.floor(Math.random() * 12), maxLife: 34,
+                    color: p % 3 === 0 ? "#ffffff" : (p % 2 ? "#79eaff" : "#c68aff"),
+                    size: 2 + Math.random() * 3
+                });
+            }
+            asSound(760, "triangle", .32, .12);
+        }
         return true;
     }
     window.collectAntiSpiralMiniSphere = function(index) {
@@ -3447,7 +3486,21 @@
                 if (asState !== "mini") return;
             }
         }
-        if (elapsed >= 15000) asFinishBrokenReality(false, now);
+
+        if (asMiniSealActive) {
+            const sealDistance = Math.hypot(asPlayer.x - asMiniSealX, asPlayer.y - asMiniSealY);
+            // Require a deliberate approach so the final collectible cannot instantly
+            // complete the newly spawned center seal from the same position.
+            if (!asMiniSealArmed && sealDistance > asMiniSealRadius + asPlayer.size + 20) {
+                asMiniSealArmed = true;
+                asText(asMiniSealX, asMiniSealY - 30, "ПЕЧАТЬ ЖДЁТ ТЕБЯ", "#d9b8ff", 55);
+            } else if (asMiniSealArmed && sealDistance <= asMiniSealRadius + asPlayer.size + 3) {
+                asFinishBrokenReality(true, now);
+                return;
+            }
+        }
+
+        if (elapsed >= asMiniDeadline) asFinishBrokenReality(false, now);
     }
     function asDrawBrokenReality(c, now) {
         const elapsed = Math.max(0, now - asMiniIntroUntil);
@@ -3537,6 +3590,54 @@
             c.stroke();
             c.restore();
         }
+        if (asMiniSealActive) {
+            const pulse = 1 + Math.sin(now * 0.009) * 0.09;
+            const spin = now * 0.0018;
+            c.save();
+            c.translate(asMiniSealX, asMiniSealY);
+            c.globalAlpha = .86 + Math.sin(now * .006) * .1;
+            c.strokeStyle = "#d6a0ff";
+            c.shadowColor = "#b65cff";
+            c.shadowBlur = reduceGraphics ? 4 : 24;
+            c.lineWidth = 2.8;
+            c.beginPath();
+            c.arc(0, 0, asMiniSealRadius * 1.55 * pulse, 0, Math.PI * 2);
+            c.stroke();
+            c.rotate(spin);
+            c.strokeStyle = "#8ff5ff";
+            c.lineWidth = 2.2;
+            c.beginPath();
+            c.moveTo(0, -asMiniSealRadius * pulse);
+            c.lineTo(asMiniSealRadius * pulse, 0);
+            c.lineTo(0, asMiniSealRadius * pulse);
+            c.lineTo(-asMiniSealRadius * pulse, 0);
+            c.closePath();
+            c.stroke();
+            c.rotate(-spin * 2.1);
+            c.strokeStyle = "#ffffff";
+            c.lineWidth = 1.3;
+            c.beginPath();
+            c.arc(0, 0, asMiniSealRadius * .72, .25, Math.PI * 1.78);
+            c.stroke();
+            c.fillStyle = "#b86cff";
+            c.beginPath();
+            c.arc(0, 0, 4.2 * pulse, 0, Math.PI * 2);
+            c.fill();
+            c.restore();
+            c.save();
+            c.textAlign = "center";
+            c.font = "bold 10px monospace";
+            c.fillStyle = "#ecd8ff";
+            c.shadowColor = "#b65cff";
+            c.shadowBlur = reduceGraphics ? 2 : 10;
+            c.fillText("ПЕЧАТЬ", asMiniSealX, asMiniSealY - 34);
+            if (!asMiniSealArmed) {
+                c.font = "bold 8px monospace";
+                c.fillStyle = "#b9f5ff";
+                c.fillText("ПОДОЙДИ К НЕЙ", asMiniSealX, asMiniSealY + 38);
+            }
+            c.restore();
+        }
         for (let i = asParticles.length - 1; i >= 0; i--) {
             const p = asParticles[i];
             p.x += p.vx; p.y += p.vy;
@@ -3591,12 +3692,12 @@
             c.fillText("ГРАВИТАЦИЯ: " + gravityLabels[asMiniGravityIndex], 200, 64);
             c.fillStyle = "#d8b8ff";
             c.fillText("ПЕЧАТЬ ПЕРЕХОДА: " + Math.min(3, asPocketDimensionClears + 1) + "/3", 200, 81);
-            c.fillStyle = "#8df5ff";
-            c.fillText("СОБРАНО: " + asMiniCollected + "/15", 200, 98);
+            c.fillStyle = asMiniSealActive ? "#d9b3ff" : "#8df5ff";
+            c.fillText(asMiniSealActive ? "ВСЕ КРУЖОЧКИ СОБРАНЫ · ИДИ К ЦЕНТРУ" : "СОБРАНО: " + asMiniCollected + "/15", 200, 98);
             if(asMiniLasersEnabled){c.fillStyle=asMiniLaserHits>=2?"#ff477f":"#ffb1ea";c.textAlign="right";c.font="bold 10px monospace";c.fillText("ЛАЗЕРЫ "+asMiniLaserHits+"/3",right-8,top-15);}
             c.fillStyle = "#ffffff";
             c.font = "bold 11px monospace";
-            c.fillText("РАЗРУШЬ ПЕЧАТЬ: " + Math.max(0, (15 - elapsed / 1000)).toFixed(1) + "с", 200, 115);
+            c.fillText((asMiniSealActive ? "ДО КОНЦА: " : "СОБЕРИ ВСЁ ЗА: ") + Math.max(0, ((asMiniDeadline - elapsed) / 1000)).toFixed(1) + "с", 200, 115);
         }
         c.fillStyle = "rgba(0,0,0,.72)";
         c.fillRect(42, 473, 316, 18);
@@ -4586,6 +4687,8 @@
                 gravityIndex: asMiniGravityIndex,
                 bounds: miniBounds,
                 spheres: miniSpheres,
+                seal: asMiniSealActive ? { x: asMiniSealX, y: asMiniSealY, radius: asMiniSealRadius, armed: asMiniSealArmed } : null,
+                timeRemaining: Math.max(0, (asMiniDeadline - Math.max(0, now - asMiniIntroUntil)) / 1000),
                 speedMultiplier: (asPlayerScaleMode === .5 ? 1.5 : (asPlayerScaleMode === 2 ? .62 : 1)) * asSuperSpeedMult
             } : null,
             timeScale: asTimeScale
