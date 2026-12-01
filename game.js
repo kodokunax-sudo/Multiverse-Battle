@@ -82,6 +82,8 @@ setInterval(function() {
 const MB_SAVE_SLOT_COUNT = 5;
 let currentSlot = -1;
 let slotData = {};
+let mbLoadedSlotOwner = -1;
+let mbSlotSwitchInProgress = false;
 
 let arenaSettings = {
     volume: 0.20,
@@ -342,6 +344,12 @@ function mbClearRecoveryArchivesForQuota() {
     return removed;
 }
 function saveGameToSlot(slot) {
+    if (slot !== currentSlot || mbLoadedSlotOwner !== slot) {
+        console.error("[MB save] Заблокирована запись: данные не принадлежат целевому слоту.", {
+            requestedSlot: slot, currentSlot: currentSlot, loadedSlotOwner: mbLoadedSlotOwner
+        });
+        return false;
+    }
     if (mbCloudRecoveryPendingSlot === slot) return false;
     try {
         localStorage.setItem(getSlotKey(slot), JSON.stringify(slotData));
@@ -494,7 +502,7 @@ function mbReadCurrentLocalSave(slot) {
     if (slot < 0 || slot >= MB_SAVE_SLOT_COUNT) return null;
     try {
         var raw = localStorage.getItem(getSlotKey(slot));
-        var data = raw ? JSON.parse(raw) : (slot === currentSlot ? slotData : null);
+        var data = raw ? JSON.parse(raw) : (slot === currentSlot && mbLoadedSlotOwner === slot ? slotData : null);
         return data && typeof data === 'object' && Array.isArray(data.myCards) ? data : null;
     } catch (_error) { return null; }
 }
@@ -869,12 +877,15 @@ function mbScheduleCloudSave() {
 }
 
 async function mbFlushCloudSave() {
-    if (currentSlot >= 0 && currentSlot < MB_SAVE_SLOT_COUNT && typeof saveAll === 'function') {
+    var targetSlot = currentSlot;
+    var targetUserId = mbCurrentCloudUserId();
+    if (targetSlot >= 0 && targetSlot < MB_SAVE_SLOT_COUNT &&
+        mbLoadedSlotOwner === targetSlot && typeof saveAll === 'function') {
         if (window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode() &&
             typeof window.MBFlushPendingPhoneSaveNow === "function") {
             window.MBFlushPendingPhoneSaveNow(true);
         } else {
-            saveAll();
+            saveAll(true);
         }
     }
     if (mbCloudSaveTimer) { clearTimeout(mbCloudSaveTimer); mbCloudSaveTimer = null; }
@@ -883,13 +894,22 @@ async function mbFlushCloudSave() {
         await new Promise(function (resolve) { window.setTimeout(resolve, 100); });
     }
     if (mbCloudSyncBusy) return false;
-    if (!mbCurrentCloudUserId() || currentSlot < 0 || currentSlot >= MB_SAVE_SLOT_COUNT) return true;
+
+    // A flush started by the old slot must never resume against the newly
+    // selected slot after a tab switch or a background/visibility event.
+    if (currentSlot !== targetSlot || mbCurrentCloudUserId() !== targetUserId) return false;
+    if (!targetUserId || targetSlot < 0 || targetSlot >= MB_SAVE_SLOT_COUNT) return true;
+    if (mbLoadedSlotOwner !== targetSlot) return false;
+
     await mbSyncCloudSave('auto');
     waitStarted = Date.now();
     while (mbCloudSyncBusy && Date.now() - waitStarted < 7000) {
         await new Promise(function (resolve) { window.setTimeout(resolve, 100); });
     }
-    return !mbCloudSyncBusy && mbCloudSyncReadyForUser === mbCurrentCloudUserId();
+    return !mbCloudSyncBusy &&
+        currentSlot === targetSlot &&
+        mbCurrentCloudUserId() === targetUserId &&
+        mbCloudSyncReadyForUser === targetUserId;
 }
 window.mbFlushCloudSave = mbFlushCloudSave;
 
@@ -995,6 +1015,7 @@ function selectSlot(slot) {
                     if (d.myCards && d.myCards.length > 0 && confirm("Найдено старое сохранение! Перенести в Слот 1?")) {
                         loadGameData(d);
                         slotData.nickname = meta.nickname || "Игрок";
+                        mbLoadedSlotOwner = slot;
                         saveGameToSlot(slot);
                         finishSlotLoad(slot);
                         return;
@@ -1005,12 +1026,18 @@ function selectSlot(slot) {
         if (saved) loadGameData(saved);
         else { initNewGame(); slotData.nickname = meta.nickname; }
         slotData.nickname = slotData.nickname || meta.nickname;
+        mbLoadedSlotOwner = slot;
         saveGameToSlot(slot);
     }
+    if (needsRecovery) mbLoadedSlotOwner = slot;
     finishSlotLoad(slot);
 }
 
 function finishSlotLoad(slot) {
+    if (slot !== currentSlot || mbLoadedSlotOwner !== slot) {
+        console.error("[MB slot] Загрузка интерфейса отменена: данные относятся к другому слоту.");
+        return false;
+    }
     let slotScreen = document.getElementById("slotSelectScreen");
     let gameScreen = document.getElementById("gameScreen");
     if (slotScreen) slotScreen.style.display = "none";
@@ -1769,6 +1796,12 @@ window.MBFlushPendingPhoneSaveNow = mbFlushPendingPhoneSaveNow;
 
 function saveAll(forceImmediate) {
     if (currentSlot < 0) return;
+    if (mbLoadedSlotOwner !== currentSlot) {
+        console.error("[MB save] Автосохранение заблокировано: активный слот не владеет загруженным игровым состоянием.", {
+            currentSlot: currentSlot, loadedSlotOwner: mbLoadedSlotOwner
+        });
+        return false;
+    }
     if (mbCloudRecoveryPendingSlot === currentSlot) return;
 
     // Save checkpoint progress independently before attempting the large slot write.
@@ -4511,56 +4544,91 @@ function showNicknamePrompt(slot) { let meta = loadSlotMeta(slot); let nickname 
 function renameSlot(slot) { let meta = loadSlotMeta(slot); let nickname = prompt("Новое имя для слота " + (slot + 1) + ":", meta.nickname); if (nickname === null) return; if (nickname.trim() === "") return; meta.nickname = nickname.trim(); saveSlotMeta(slot, meta); if (slot === currentSlot) { slotData.nickname = nickname.trim(); let el = document.getElementById("nicknameDisplay"); if (el) el.innerText = nickname.trim(); } renderSlotsInGame(); }
 function renderSlotsInGame() { let html = '<div style="display:flex;flex-direction:column;gap:10px;">'; for (let i = 0; i < MB_SAVE_SLOT_COUNT; i++) { let meta = loadSlotMeta(i); html += '<div class="slot-select ' + (i === currentSlot ? 'active' : '') + '"><div style="font-size:18px;font-weight:900;">' + meta.nickname + '</div><div style="font-size:12px;color:#aaa;">' + (meta.exists ? 'Есть сохранение' : 'Пустой слот') + (i === currentSlot ? ' ← Текущий' : '') + '</div><div style="display:flex;gap:8px;margin-top:8px;"><button class="btn" style="padding:4px 12px;font-size:11px;" onclick="event.stopPropagation();switchToSlot(' + i + ')">Загрузить</button><button class="btn" style="padding:4px 12px;font-size:11px;background:#9b59b6;" onclick="event.stopPropagation();renameSlot(' + i + ')">✏️ Имя</button></div></div>'; } html += '</div>'; let el = document.getElementById("slotsListInGame"); if (el) el.innerHTML = html; }
 async function switchToSlot(slot) {
-    if (slot === currentSlot || !Number.isInteger(Number(slot)) || Number(slot) < 0 || Number(slot) >= MB_SAVE_SLOT_COUNT) return;
     slot = Number(slot);
+    if (!Number.isInteger(slot) || slot < 0 || slot >= MB_SAVE_SLOT_COUNT || slot === currentSlot) return false;
+    if (mbSlotSwitchInProgress) {
+        if (typeof showFloatingText === "function") showFloatingText("⏳ Переключение слота уже выполняется.", "#f5af19");
+        return false;
+    }
+
+    mbSlotSwitchInProgress = true;
     var previousSlot = currentSlot;
-    saveAll();
-    var outgoingUserId = mbCurrentCloudUserId();
-    if (outgoingUserId) {
-        var waitStartedAt = Date.now();
-        while (mbCloudSyncBusy && currentSlot === previousSlot && Date.now() - waitStartedAt < 15000) {
-            await new Promise(function (resolve) { window.setTimeout(resolve, 75); });
+    try {
+        if (mbLoadedSlotOwner !== previousSlot) {
+            mbCloudStatus('Переключение отменено: текущий слот ещё не загружен полностью. Повтори попытку.', 'warning');
+            return false;
         }
-        if (mbCloudSyncBusy || currentSlot !== previousSlot) {
-            mbCloudStatus('Облачная синхронизация ещё выполняется. Повтори переключение через несколько секунд.', 'warning');
-            return;
+
+        // Do not leave a delayed phone-mode save that could fire after the slot changes.
+        if (window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode() &&
+            typeof window.MBFlushPendingPhoneSaveNow === "function") {
+            window.MBFlushPendingPhoneSaveNow(true);
+        } else {
+            saveAll(true);
         }
-        await mbSyncCloudSave('auto');
-        if (currentSlot !== previousSlot) return;
-        if (mbCloudReloadPending) return;
-        var flushStartedAt = Date.now();
-        while (mbCloudSyncBusy && currentSlot === previousSlot && Date.now() - flushStartedAt < 15000) {
-            await new Promise(function (resolve) { window.setTimeout(resolve, 75); });
+
+        var outgoingUserId = mbCurrentCloudUserId();
+        if (outgoingUserId) {
+            var waitStartedAt = Date.now();
+            while (mbCloudSyncBusy && currentSlot === previousSlot && Date.now() - waitStartedAt < 15000) {
+                await new Promise(function (resolve) { window.setTimeout(resolve, 75); });
+            }
+            if (mbCloudSyncBusy || currentSlot !== previousSlot) {
+                mbCloudStatus('Облачная синхронизация ещё выполняется. Повтори переключение через несколько секунд.', 'warning');
+                return false;
+            }
+            await mbSyncCloudSave('auto');
+            if (currentSlot !== previousSlot) return false;
+            if (mbCloudReloadPending) return false;
+
+            var flushStartedAt = Date.now();
+            while (mbCloudSyncBusy && currentSlot === previousSlot && Date.now() - flushStartedAt < 15000) {
+                await new Promise(function (resolve) { window.setTimeout(resolve, 75); });
+            }
+            if (mbCloudSyncBusy || currentSlot !== previousSlot || mbCloudReloadPending) {
+                mbCloudStatus('Сначала дождись завершения облачной синхронизации, затем переключай слот.', 'warning');
+                return false;
+            }
         }
-        if (mbCloudSyncBusy || currentSlot !== previousSlot || mbCloudReloadPending) {
-            mbCloudStatus('Сначала дождись завершения облачной синхронизации, затем переключай слот.', 'warning');
-            return;
+
+        if (currentSlot !== previousSlot || mbLoadedSlotOwner !== previousSlot) return false;
+        if (mbCloudSaveTimer) { clearTimeout(mbCloudSaveTimer); mbCloudSaveTimer = null; }
+        mbCloudSyncReadyForUser = null;
+        window.dispatchEvent(new CustomEvent('mb:slot-changing', { detail: { from: previousSlot, to: slot } }));
+        currentSlot = slot;
+
+        let saved = loadGameFromSlot(slot);
+        let meta = loadSlotMeta(slot);
+        let needsRecovery = !saved && mbSlotNeedsCloudRecovery(slot, meta);
+        if (needsRecovery) {
+            mbCloudRecoveryPendingSlot = slot;
+            initNewGame();
+            slotData.nickname = meta.nickname || ('Слот ' + (slot + 1));
+            window.setTimeout(function () {
+                if (currentSlot !== slot) return;
+                mbCloudStatus('Сохранение слота ' + (slot + 1) + ' отсутствует локально. Автосохранение заблокировано до восстановления.', 'warning');
+                window.alert('В слоте ' + (slot + 1) + ' не найдено исходное сохранение. Я не буду заменять его новой игрой. Войди в привязанный аккаунт во вкладке «Онлайн», чтобы восстановить облачный прогресс.');
+            }, 50);
+        } else {
+            mbCloudRecoveryPendingSlot = null;
+            if (saved) loadGameData(saved);
+            else { initNewGame(); slotData.nickname = meta.nickname; }
+            slotData.nickname = slotData.nickname || meta.nickname;
         }
+
+        mbLoadedSlotOwner = slot;
+        if (!needsRecovery) saveGameToSlot(slot);
+        finishSlotLoad(slot);
+        renderSlotsInGame();
+        return true;
+    } catch (error) {
+        console.error("[MB slot] Не удалось переключить слот:", error && error.message ? error.message : error);
+        mbCloudStatus('Не удалось переключить слот. Сохранение исходного слота оставлено без изменений.', 'error');
+        return false;
+    } finally {
+        mbSlotSwitchInProgress = false;
+        renderSlotsInGame();
     }
-    if (mbCloudSaveTimer) { clearTimeout(mbCloudSaveTimer); mbCloudSaveTimer = null; }
-    mbCloudSyncReadyForUser = null;
-    window.dispatchEvent(new CustomEvent('mb:slot-changing', { detail: { from: previousSlot, to: slot } }));
-    currentSlot = slot;
-    let saved = loadGameFromSlot(slot);
-    let meta = loadSlotMeta(slot);
-    let needsRecovery = !saved && mbSlotNeedsCloudRecovery(slot, meta);
-    if (needsRecovery) {
-        mbCloudRecoveryPendingSlot = slot;
-        initNewGame();
-        slotData.nickname = meta.nickname || ('Слот ' + (slot + 1));
-        window.setTimeout(function () {
-            mbCloudStatus('Сохранение слота ' + (slot + 1) + ' отсутствует локально. Автосохранение заблокировано до восстановления.', 'warning');
-            window.alert('В слоте ' + (slot + 1) + ' не найдено исходное сохранение. Я не буду заменять его новой игрой. Войди в привязанный аккаунт во вкладке «Онлайн», чтобы восстановить облачный прогресс.');
-        }, 50);
-    } else {
-        mbCloudRecoveryPendingSlot = null;
-        if (saved) loadGameData(saved);
-        else { initNewGame(); slotData.nickname = meta.nickname; }
-        slotData.nickname = slotData.nickname || meta.nickname;
-        saveGameToSlot(slot);
-    }
-    finishSlotLoad(slot);
-    renderSlotsInGame();
 }
 window.MBSetModeratorAccessFromServer = function (allowed) {
     moderUnlocked = allowed === true;
