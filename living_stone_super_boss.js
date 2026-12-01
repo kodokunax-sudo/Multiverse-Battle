@@ -17,7 +17,7 @@
     var ls2FloatingText = "", ls2FloatingTimer = 0;
     var ls2ExitButton = null, ls2Pad = null, ls2PreviousArenaActive = false;
     var ls2KeyHandler = null, ls2PointerHandler = null, ls2ReduceEffects = false;
-    var ls2BossMusic = null, ls2BossMusicRetryBound = false;
+    var ls2BossMusic = null, ls2BossMusicRetryBound = false, ls2BossMusicFade = null;
 
     var LS2_CENTER_X = 200, LS2_CENTER_Y = 366;
     var LS2_HEART_X = LS2_CENTER_X, LS2_HEART_Y = LS2_CENTER_Y;
@@ -1107,6 +1107,7 @@
         } catch (e) {}
     }
     function ls2StopBossMusic() {
+        ls2BossMusicFade = null;
         ls2RemoveBossMusicRetry();
         if (!ls2BossMusic) return;
         try {
@@ -1116,6 +1117,31 @@
             ls2BossMusic.load();
         } catch (e) {}
         ls2BossMusic = null;
+    }
+    function ls2BeginBossMusicFadeOut(durationMs) {
+        if (!ls2BossMusic) return;
+        ls2RemoveBossMusicRetry();
+        var currentVolume = Number(ls2BossMusic.volume);
+        if (!Number.isFinite(currentVolume) || currentVolume < 0) currentVolume = 0.78;
+        ls2BossMusicFade = {
+            audio: ls2BossMusic,
+            startVolume: currentVolume,
+            elapsed: 0,
+            duration: Math.max(1, Number(durationMs) || 10000)
+        };
+    }
+    function ls2UpdateBossMusicFade(step) {
+        var fade = ls2BossMusicFade;
+        if (!fade) return;
+        if (!ls2BossMusic || fade.audio !== ls2BossMusic) {
+            ls2BossMusicFade = null;
+            return;
+        }
+        fade.elapsed += Math.max(0, Number(step) || 0) * (1000 / 60);
+        var progress = ls2Clamp(fade.elapsed / fade.duration, 0, 1);
+        var eased = progress * progress * (3 - 2 * progress);
+        try { ls2BossMusic.volume = Math.max(0, fade.startVolume * (1 - eased)); } catch (e) {}
+        if (progress >= 1) ls2StopBossMusic();
     }
     function ls2StartBossMusic() {
         ls2StopBossMusic();
@@ -1165,7 +1191,7 @@
         ls2ChaseMusic=null;
     }
     function ls2StartChaseMusic() {
-        // Super Prime owns the soundtrack for the entire encounter, including the chase.
+        // During the chase, the story-specific runner track temporarily owns the music.
         if (ls2BossMusic || window.__mbExclusiveBossMusicOwner === "living_stone_super") return;
         ls2StopChaseMusic();
         if (typeof Audio==="undefined" || window.__mbChaseMusicMuted === true) return;
@@ -1198,6 +1224,8 @@
     function ls2BeginEscapeScene() {
         if (!ls2Live() || !ls2NativeMode || ls2EscapeTriggered || ls2ChaseTriggered) return;
         ls2EscapeTriggered = true;
+        // The Prime's OST fades out over exactly ten seconds from the 5% HP escape animation.
+        ls2BeginBossMusicFadeOut(10000);
         ls2EscapeFrame = 0;
         ls2EscapeBurstDone = false;
         ls2EscapeShotFlash = 0;
@@ -1689,6 +1717,7 @@
     }
 
     function ls2UpdateEscapeScene(step) {
+        ls2UpdateBossMusicFade(step);
         ls2EscapeFrame += step;
         var f = ls2EscapeFrame;
         var boss = typeof livingStoneBoss !== "undefined" ? livingStoneBoss : null;
@@ -2308,6 +2337,10 @@
         if (typeof livingStoneBoss!=="undefined") { livingStoneBoss.x=200; livingStoneBoss.y=95; livingStoneBoss.vx=0; }
         ls2BossStun=0;
         ls2StopChaseMusic();
+        // The 10-second cinematic fade may already have completed; stop any remaining tail
+        // before switching to the Star or standard chase theme.
+        ls2StopBossMusic();
+        window.__mbExclusiveBossMusicOwner = "living_stone_super_chase";
         var sharedRunnerStarted = false;
         if (typeof window.MBStartLivingStoneChase === "function") {
             sharedRunnerStarted = window.MBStartLivingStoneChase({
@@ -2322,13 +2355,14 @@
         if (!sharedRunnerStarted) {
             window.__mbLS2RunnerActive = false;
             if (ls2ChaseStarAid) {
-                ls2StartChaseMusic();
                 if (typeof spawnLivingStoneText==="function") spawnLivingStoneText(200,320,"ПУТЕВОДНАЯ ЗВЕЗДА: Я ПРИШЛА ВЕРНУТЬ ДОЛГ!","#aeeaff",120);
             } else {
-                ls2StartChaseMusic();
                 if (typeof spawnLivingStoneText==="function") spawnLivingStoneText(200,320,"ТЕБЕ ПРИДЁТСЯ БЕЖАТЬ САМОМУ!","#ff967d",100);
             }
         }
+        // The shared runner intentionally skips music in super mode. Start the selected
+        // theme here so both the shared and native fallback runners receive the same track.
+        ls2StartChaseMusic();
         if (typeof livingStoneScreenFlash!=="undefined") {
             livingStoneScreenFlash=14; livingStoneScreenFlashColor=ls2ChaseStarAid?"#9deaff":"#ff4c37";
         }
@@ -3835,7 +3869,8 @@
         ls2PuzzleKeys = Object.create(null);
         ls2StopChaseMusic();
         ls2StopBossMusic();
-        if (window.__mbExclusiveBossMusicOwner === "living_stone_super") {
+        if (window.__mbExclusiveBossMusicOwner === "living_stone_super" ||
+            window.__mbExclusiveBossMusicOwner === "living_stone_super_chase") {
             window.__mbExclusiveBossMusicOwner = null;
         }
         if (typeof window.MBStopLivingStoneChaseMusic === "function") {
