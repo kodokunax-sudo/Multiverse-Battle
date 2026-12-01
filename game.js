@@ -1612,6 +1612,8 @@ function loadGameData(d) {
         passData.currentTier = d.passData.currentTier || 1;
         passData.passExp = d.passData.passExp || 0;
         passData.claimedTiers = d.passData.claimedTiers || [];
+        passData.freeStarGachaSpins = Math.max(0, Math.floor(Number(d.passData.freeStarGachaSpins) || 0));
+        passData.freeSecretGachaSpins = Math.max(0, Math.floor(Number(d.passData.freeSecretGachaSpins) || 0));
     }
     mbLoadStatsFromSave(d);
 }
@@ -1729,7 +1731,7 @@ function initNewGame() {
         { name: "АФК 5", team: [] }
     ];
     dailyRewards = { currentDay: 1, lastClaimDate: null, claimedToday: false };
-    passData = { currentTier: 1, passExp: 0, claimedTiers: [] };
+    passData = { currentTier: 1, passExp: 0, claimedTiers: [], freeStarGachaSpins: 0, freeSecretGachaSpins: 0 };
     if (typeof setPowerPoints === 'function') setPowerPoints(0);
     if (typeof resetInventory === 'function') resetInventory();
     
@@ -3182,7 +3184,19 @@ function performGacha(type) {
     checkGachaReset();
     if (gachaAnimationActive) forceStopGachaAnimation();
 
-    if (type === "star" && mode !== "moder" && starGachaTokens <= 0) {
+    // Pass vouchers are true free spins: they do not consume regular permits,
+    // stars, or the normal daily gacha quota.
+    const passFreeSpinKey = type === "star"
+        ? "freeStarGachaSpins"
+        : (type === "secret" ? "freeSecretGachaSpins" : null);
+    const hasPassFreeSpin = !!(
+        passFreeSpinKey &&
+        typeof passData !== "undefined" &&
+        passData &&
+        Number(passData[passFreeSpinKey]) > 0
+    );
+
+    if (type === "star" && mode !== "moder" && starGachaTokens <= 0 && !hasPassFreeSpin) {
         alert("Нет разрешения на звёздную крутку. Победите босса на каждой 100-й волне: шанс получить токен — 10%.");
         return;
     }
@@ -3192,15 +3206,15 @@ function performGacha(type) {
             alert("Нет разрешений на легендарную крутку! Победите нового босса.");
             return;
         }
-        if (type === "secret" && secretGachaTokens <= 0) {
+        if (type === "secret" && secretGachaTokens <= 0 && !hasPassFreeSpin) {
             alert("Нет разрешений на секретную крутку! Победите нового босса.");
             return;
         }
-        if ((gachaDailyLimits[type] || 0) >= (gachaDailyMax[type] || 0)) {
+        if (!hasPassFreeSpin && (gachaDailyLimits[type] || 0) >= (gachaDailyMax[type] || 0)) {
             alert("Дневной лимит круток этого типа исчерпан!");
             return;
         }
-        if (points < (gachaPrices[type] || 0)) {
+        if (!hasPassFreeSpin && points < (gachaPrices[type] || 0)) {
             alert("Не хватает звёзд!");
             return;
         }
@@ -3209,7 +3223,7 @@ function performGacha(type) {
     let rarity = rollGachaRarity(type);
     let card = createCard(rarity);
 
-    // Если единственная звёздная карта уже есть, 10%-й результат превращается в секретную карту.
+    // Если единственная звёздная карта уже есть, звёздный результат превращается в секретную карту.
     if (!card && type === "star" && rarity === "Звёздная") {
         rarity = "Секретная";
         card = createCard(rarity);
@@ -3217,13 +3231,17 @@ function performGacha(type) {
     if (!card) return;
 
     if (mode !== "moder") {
-        points -= gachaPrices[type];
-        gachaDailyLimits[type] = (gachaDailyLimits[type] || 0) + 1;
-        if (type === "legendary") legendaryGachaTokens--;
-        if (type === "secret") secretGachaTokens--;
-        if (type === "star") starGachaTokens--;
-        if ((gachaDailyLimits[type] || 0) >= (gachaDailyMax[type] || 0) && !gachaLimitCooldownAt) {
-            gachaLimitCooldownAt = Date.now();
+        if (hasPassFreeSpin) {
+            passData[passFreeSpinKey] = Math.max(0, Math.floor(Number(passData[passFreeSpinKey]) || 0) - 1);
+        } else {
+            points -= gachaPrices[type];
+            gachaDailyLimits[type] = (gachaDailyLimits[type] || 0) + 1;
+            if (type === "legendary") legendaryGachaTokens--;
+            if (type === "secret") secretGachaTokens--;
+            if (type === "star") starGachaTokens--;
+            if ((gachaDailyLimits[type] || 0) >= (gachaDailyMax[type] || 0) && !gachaLimitCooldownAt) {
+                gachaLimitCooldownAt = Date.now();
+            }
         }
     }
 
@@ -4370,7 +4388,7 @@ function doRebirth() {
         if (typeof window.setEquipmentData === 'function') window.setEquipmentData({ weapon: null, armor: null });
     }
     resetDailyRewards();
-    passData = { currentTier: 1, passExp: 0, claimedTiers: [] };
+    passData = { currentTier: 1, passExp: 0, claimedTiers: [], freeStarGachaSpins: 0, freeSecretGachaSpins: 0 };
     for (let i = 0; i < 3; i++) { let c = createCard(getRandomRarity()); if (c) myCards.push(c); } 
     
     if (_level7CardSave) {
