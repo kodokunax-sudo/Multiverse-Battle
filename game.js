@@ -4809,8 +4809,10 @@ document.addEventListener("DOMContentLoaded", function () {
             if (saved) loadGameData(saved);
             else { initNewGame(); slotData.nickname = meta.nickname; }
             slotData.nickname = slotData.nickname || meta.nickname;
+            mbLoadedSlotOwner = lastSlot;
             saveGameToSlot(lastSlot);
         }
+        if (needsRecovery) mbLoadedSlotOwner = lastSlot;
         finishSlotLoad(lastSlot);
         checkFreeSpinReset();
         checkGachaReset();
