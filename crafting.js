@@ -657,16 +657,18 @@
         if (typeof window.switchToSlot !== 'function') return false;
         if (window._craftSwitchSlotPatched) return true;
         let original = window.switchToSlot;
-        window.switchToSlot = function(slot) {
-            // Сохраняем текущий слот
+        window.switchToSlot = async function(slot) {
+            // Сохраняем инвентарь исходного слота перед асинхронным переключением.
             saveCraftingToLocalStorage();
-            let result = original.apply(this, arguments);
-            // Загружаем новый слот из localStorage
-            loadCraftingFromLocalStorage();
-            if (typeof renderInventory === 'function') {
-                setTimeout(renderInventory, 100);
+            try {
+                return await original.apply(this, arguments);
+            } finally {
+                // Только после завершения загрузки currentSlot указывает на целевой слот.
+                loadCraftingFromLocalStorage();
+                if (typeof renderInventory === 'function') {
+                    setTimeout(renderInventory, 100);
+                }
             }
-            return result;
         };
         window._craftSwitchSlotPatched = true;
         return true;
