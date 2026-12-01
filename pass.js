@@ -5,8 +5,19 @@
 let passData = {
     currentTier: 1,
     passExp: 0,
-    claimedTiers: []
+    claimedTiers: [],
+    freeStarGachaSpins: 0,
+    freeSecretGachaSpins: 0
 };
+
+function passOwnsStarCharacter() {
+    if (typeof window !== "undefined" && typeof window.MBHasOwnedStarCharacter === "function") {
+        return window.MBHasOwnedStarCharacter();
+    }
+    return Array.isArray(myCards) && myCards.some(function(card) {
+        return card && card.rarity === "Звёздная";
+    });
+}
 
 const passRewards = [
     { name: "3 обычные карты", icon: "⚪⚪⚪", apply() { for (let i = 0; i < 3; i++) { let card = createCard("Обычная"); if (card) myCards.push(card); } saveAll(); renderMyCards(); showFloatingText("⚪ +3 обычные карты!", "#fff"); } },
@@ -70,7 +81,33 @@ const passRewards = [
     { name: "3 секретные карты", icon: "💎💎💎", apply() { for (let i = 0; i < 3; i++) { let card = createCard("Секретная"); if (card) myCards.push(card); } saveAll(); renderMyCards(); showFloatingText("💎 +3 секретные карты!", "#ff00ff"); } },
     { name: "20000 ⭐", icon: "⭐", apply() { points += Math.floor(20000 * getStarMult()); if (points > maxPoints) maxPoints = points; saveAll(); renderPoints(); showFloatingText("⭐ +20000 звёзд!", "#f5af19"); } },
     { name: "5 секретных + 10 лег. токенов", icon: "💎🎰", apply() { secretGachaTokens = (secretGachaTokens || 0) + 5; legendaryGachaTokens = (legendaryGachaTokens || 0) + 10; saveAll(); if (typeof renderGachaTab === 'function') renderGachaTab(); showFloatingText("💎🎰 +5 +10 токенов!", "#ff00ff"); } },
-    { name: "3 БЕСПЛАТНЫЕ СЕКРЕТНЫЕ КРУТКИ!", icon: "🎉", apply() { for (let i = 0; i < 3; i++) { let card = createCard("Секретная"); if (card) { myCards.push(card); sfxCardObtain(); setTimeout(() => { if (typeof startPassGachaAnimation === 'function') startPassGachaAnimation(card, "secret"); }, i * 2000); } } saveAll(); renderMyCards(); showFloatingText("🎉 3 СЕКРЕТНЫЕ КРУТКИ!", "#ff00ff"); setTimeout(() => { alert("🎉 ПОЗДРАВЛЯЕМ! 🎉\n\nВы завершили Мультиверс Пасс!\nПолучено 3 бесплатные секретные крутки!\n\nСпасибо за игру!"); }, 6500); } }
+    {
+        get name() {
+            return passOwnsStarCharacter()
+                ? "6 бесплатных секретных круток"
+                : "3 бесплатные звёздные крутки";
+        },
+        get icon() {
+            return passOwnsStarCharacter() ? "💎💎💎💎💎💎" : "🌟🌟🌟";
+        },
+        apply() {
+            const alreadyOwnsStar = passOwnsStarCharacter();
+            if (alreadyOwnsStar) {
+                passData.freeSecretGachaSpins = Math.max(0, Math.floor(Number(passData.freeSecretGachaSpins) || 0)) + 6;
+            } else {
+                passData.freeStarGachaSpins = Math.max(0, Math.floor(Number(passData.freeStarGachaSpins) || 0)) + 3;
+            }
+            saveAll();
+            if (typeof renderGachaTab === "function") renderGachaTab();
+            const message = alreadyOwnsStar
+                ? "💎 +6 бесплатных секретных круток!"
+                : "🌟 +3 бесплатные звёздные крутки!";
+            showFloatingText(message, alreadyOwnsStar ? "#ff00ff" : "#c9eaff");
+            return alreadyOwnsStar
+                ? "Получено 6 бесплатных секретных круток!"
+                : "Получено 3 бесплатные звёздные крутки!";
+        }
+    }
 ];
 
 // ★ ФИКС: сохраняем позицию скролла ДО перерисовки и восстанавливаем ПОСЛЕ ★
@@ -207,7 +244,7 @@ function claimPassReward(tier) {
     savePassScroll();
     
     let reward = passRewards[tier - 1];
-    reward.apply();
+    let claimedRewardDetail = reward.apply();
     passData.claimedTiers.push(tier);
     saveAll();
     renderPass();
@@ -217,7 +254,7 @@ function claimPassReward(tier) {
     
     if (tier === 60) {
         setTimeout(() => {
-            alert("🎉 ПОЗДРАВЛЯЕМ! 🎉\n\nВы завершили Мультиверс Пасс!\nВсе 60 этапов пройдены!\n\nВы настоящий герой мультивселенной!");
+            alert("🎉 ПОЗДРАВЛЯЕМ! 🎉\n\nВы завершили Мультиверс Пасс!\nВсе 60 этапов пройдены!\n\n" + (claimedRewardDetail || "Финальная награда получена.") + "\n\nСпасибо за игру!");
         }, 7000);
     }
 }
