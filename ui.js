@@ -1133,32 +1133,48 @@ function renderGachaTab() {
         html += '<button class="btn btn-primary gacha-btn legendary-btn" onclick="performGacha(\'legendary\')" ' + (!canBuy ? 'disabled' : '') + '>Крутить</button>';
         html += '</div>';
     }
-    if ((typeof secretGachaTokens !== 'undefined' && secretGachaTokens > 0) || (typeof mode !== 'undefined' && mode === "moder")) {
+    {
         let bought = (typeof gachaDailyLimits !== 'undefined' && gachaDailyLimits.secret) || 0;
         let max = (typeof gachaDailyMax !== 'undefined' && gachaDailyMax.secret) || 4;
-        let canBuy = (typeof mode !== 'undefined' && mode === "moder") || (bought < max && (typeof secretGachaTokens !== 'undefined' && secretGachaTokens > 0) && (typeof points !== 'undefined' && points >= (typeof gachaPrices !== 'undefined' ? gachaPrices.secret : 0)));
-        let displayPrice = (typeof mode !== 'undefined' && mode === "moder") ? "∞ БЕСПЛАТНО" : ((typeof gachaPrices !== 'undefined' ? gachaPrices.secret : 0) + "⭐");
-        let tokenDisplay = (typeof mode !== 'undefined' && mode === "moder") ? "∞" : (typeof secretGachaTokens !== 'undefined' ? secretGachaTokens : 0);
-        html += '<div class="shop-item gacha-item secret-gacha" style="border-left: 3px solid #ff00ff; background: rgba(255,0,255,0.1);">';
-        html += '<div><strong>🟣 Секретная крутка</strong>';
-        html += '<br><small>' + displayPrice + ' | Разрешений: ' + tokenDisplay + '</small>';
-        html += '<br><small style="color:#aaa;">Легендарная (80%) | Секретная (20%)</small></div>';
-        html += '<button class="btn btn-primary gacha-btn secret-btn" onclick="performGacha(\'secret\')" ' + (!canBuy ? 'disabled' : '') + '>Крутить</button>';
-        html += '</div>';
+        let tokens = (typeof secretGachaTokens !== 'undefined' ? secretGachaTokens : 0);
+        let freeSpins = (typeof passData !== 'undefined' && passData)
+            ? Math.max(0, Math.floor(Number(passData.freeSecretGachaSpins) || 0))
+            : 0;
+        let isModerator = (typeof mode !== 'undefined' && mode === "moder");
+        let hasFreeSpin = freeSpins > 0;
+        if (tokens > 0 || hasFreeSpin || isModerator) {
+            let canBuy = isModerator || hasFreeSpin ||
+                (bought < max && tokens > 0 && typeof points !== 'undefined' &&
+                 points >= (typeof gachaPrices !== 'undefined' ? gachaPrices.secret : 0));
+            let displayPrice = isModerator ? "∞ БЕСПЛАТНО" :
+                (hasFreeSpin ? "🎁 БЕСПЛАТНО" : ((typeof gachaPrices !== 'undefined' ? gachaPrices.secret : 0) + "⭐"));
+            let tokenDisplay = isModerator ? "∞" : (tokens + " | бесплатно: " + freeSpins);
+            html += '<div class="shop-item gacha-item secret-gacha" style="border-left: 3px solid #ff00ff; background: rgba(255,0,255,0.1);">';
+            html += '<div><strong>🟣 Секретная крутка</strong>';
+            html += '<br><small>' + displayPrice + ' | Разрешений: ' + tokenDisplay + '</small>';
+            html += '<br><small style="color:#aaa;">Легендарная (80%) | Секретная (20%)</small></div>';
+            html += '<button class="btn btn-primary gacha-btn secret-btn" onclick="performGacha(&#39;secret&#39;)" ' +
+                (!canBuy ? 'disabled' : '') + '>' + (isModerator ? 'Крутить' : (hasFreeSpin ? '🎁 Крутить бесплатно' : 'Крутить')) + '</button>';
+            html += '</div>';
+        }
     }
     {
         let bought = (typeof gachaDailyLimits !== "undefined" && gachaDailyLimits.star) || 0;
         let max = (typeof gachaDailyMax !== "undefined" && gachaDailyMax.star) || 2;
         let tokens = (typeof starGachaTokens !== "undefined" ? starGachaTokens : 0);
+        let freeSpins = (typeof passData !== 'undefined' && passData)
+            ? Math.max(0, Math.floor(Number(passData.freeStarGachaSpins) || 0))
+            : 0;
         let isModerator = (typeof mode !== "undefined" && mode === "moder");
         let alreadyOwnsStar = Array.isArray(myCards) && myCards.some(function(card) { return card && card.rarity === "Звёздная"; });
-        let canBuy = isModerator ||
+        let hasFreeSpin = freeSpins > 0;
+        let canBuy = isModerator || hasFreeSpin ||
             (tokens > 0 && bought < max && typeof points !== "undefined" &&
              points >= (typeof gachaPrices !== "undefined" ? gachaPrices.star : 50000));
         let displayPrice = isModerator
             ? "∞ БЕСПЛАТНО"
-            : ((typeof gachaPrices !== "undefined" ? gachaPrices.star : 50000) + "⭐");
-        let tokenDisplay = isModerator ? "∞" : tokens;
+            : (hasFreeSpin ? "🎁 БЕСПЛАТНО" : ((typeof gachaPrices !== "undefined" ? gachaPrices.star : 50000) + "⭐"));
+        let tokenDisplay = isModerator ? "∞" : (tokens + " | бесплатно: " + freeSpins);
         html += '<div class="shop-item gacha-item star-gacha" style="border-left:3px solid #9bdfff;background:rgba(145,205,255,.10);">';
         html += '<div><strong>🌟 Звёздная крутка</strong>';
         html += '<br><small>' + displayPrice + ' | ' + bought + '/' + max + ' за цикл | Разрешений: ' + tokenDisplay + '</small>';
@@ -1167,8 +1183,8 @@ function renderGachaTab() {
             ? '<br><small style="color:#c9eaff;">Звёздный персонаж уже есть: звёздный результат заменяется секретным</small>'
             : '<br><small style="color:#aaa;">Токен: 10% шанс за победу над боссом на каждой 100-й волне</small>';
         html += '</div>';
-        html += '<button class="btn btn-primary gacha-btn star-btn" onclick="performGacha(\'star\')" ' +
-            (!canBuy ? 'disabled' : '') + '>' + (canBuy ? 'Крутить' : (tokens <= 0 ? '🔒 Нет токена' : 'Недоступно')) + '</button>';
+        html += '<button class="btn btn-primary gacha-btn star-btn" onclick="performGacha(&#39;star&#39;)" ' +
+            (!canBuy ? 'disabled' : '') + '>' + (canBuy ? (isModerator ? 'Крутить' : (hasFreeSpin ? '🎁 Крутить бесплатно' : 'Крутить')) : (tokens <= 0 ? '🔒 Нет токена' : 'Недоступно')) + '</button>';
         html += '</div>';
     }
     if (!html) html = '<div style="text-align:center;color:#888;padding:20px;font-weight:bold;">🔒 Победите нового босса (каждые 50 волн) чтобы открыть легендарные и секретные крутки!</div>';
