@@ -855,11 +855,23 @@
                 }
             }
 
-            // Сюжетную награду не выдаём повторно, но обновляем редкость старых сохранений.
+            // Do not create or promote a second Star character.
+            if (typeof window.MBHasOwnedStarCharacter === "function" &&
+                window.MBHasOwnedStarCharacter(existingCard)) {
+                if (typeof showFloatingText === "function") {
+                    showFloatingText("🌟 Лимит звёздных персонажей уже занят. Белоус не выдан.", "#c9eaff");
+                }
+                return;
+            }
+
+            // Reuse an existing Whitebeard card instead of creating a duplicate.
             if (existingCard) {
                 existingCard.rarity = "Звёздная";
+                existingCard.preGroup = existingCard.preGroup || "Секретная";
                 existingCard.unsellable = true;
-                if (typeof showFloatingText === "function") showFloatingText("🌟 Белоус уже в команде!", "#b9eaff");
+                existingCard.sellPrice = 0;
+                if (typeof saveAll === "function") saveAll();
+                if (typeof showFloatingText === "function") showFloatingText("🌟 Белоус уже в коллекции!", "#b9eaff");
                 if (typeof renderMyCards === "function") setTimeout(renderMyCards, 100);
                 return;
             }
@@ -874,9 +886,9 @@
             if (!card) {
                 card = {
                     id: Date.now() + Math.random() * 10000, name: "Белоус", rarity: "Звёздная",
-                    damage: 400, hp: 250, sellPrice: 800, speed: 2.0,
+                    damage: 400, hp: 250, sellPrice: 0, speed: 2.0,
                     ability: { type: "whitebeardSpecial", desc: "Пассивно: 10% поглощения урона, 3% шанс воскреснуть, +1% HP за волну, бонус комбо и регенерация при 4★+." },
-                    universe: "One Piece", unsellable: true, minRebirth: 0,
+                    universe: "One Piece", unsellable: true, preGroup: "Секретная", minRebirth: 0,
                     statusAbility: null, extraStatus: null, superAbility: null,
                     mastery: 1, masteryExp: 0
                 };
@@ -885,8 +897,11 @@
             }
 
             card.rarity = "Звёздная";
+            card.preGroup = card.preGroup || "Секретная";
             card.unsellable = true;
+            card.sellPrice = 0;
             if (typeof myCards !== "undefined" && Array.isArray(myCards)) myCards.push(card);
+            if (typeof saveAll === "function") saveAll();
             if (typeof showFloatingText === "function") showFloatingText("🌟 СЮЖЕТНАЯ КАРТА: ЗВЁЗДНЫЙ БЕЛОУС!", "#b9eaff");
             if (typeof sfxCardObtain === "function") sfxCardObtain();
             if (typeof renderMyCards === "function") setTimeout(renderMyCards, 200);
