@@ -79,7 +79,7 @@ function renderMyCards() {
             + imgHTML 
             + '<div class="card-name">' + escapeHtml(cd.name) + '</div>' 
             + '<div class="rarity-tag ' + rarityColors[cd.rarity] + '">' + cd.rarity + '</div>' 
-            + (cd.rarity === "Звёздная" ? '<div style="font-size:9px;color:#c9eaff;font-weight:800;margin-top:2px;">Предгруппа: ' + escapeHtml(cd.preGroup || "Секретная") + '</div>' : '')
+            + (cd.rarity === "Звёздная" ? '<div class="rarity-tag ' + (rarityColors[cd.preGroup || "Секретная"] || rarityColors["Секретная"] || "") + '" style="font-size:9px;padding:3px 7px;margin-top:3px;">Предгруппа: ' + escapeHtml(cd.preGroup || "Секретная") + '</div>' : '')
             + giftEdition
             + '<div class="card-stats">💪' + dmg + ' ❤️' + hp + ' ⚡' + (cd.speed || 0.5).toFixed(1) + '</div>'
             + '<div style="font-size:10px;color:#9fdcff;margin-top:2px;">⚔️ Общая сила: ' + (typeof getCardOverallPower === 'function' ? getCardOverallPower(cd) : 0) + '</div>'
