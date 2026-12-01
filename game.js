@@ -1458,6 +1458,12 @@ function loadGameData(d) {
         if (card && card.name && balanceRarityByName[card.name]) {
             card.rarity = balanceRarityByName[card.name];
         }
+        // Star characters are unique and permanently non-sellable, including old saves.
+        if (card && card.rarity === "Звёздная") {
+            card.preGroup = typeof card.preGroup === "string" && card.preGroup.trim() ? card.preGroup : "Секретная";
+            card.unsellable = true;
+            card.sellPrice = 0;
+        }
     });
     team = d.team || []; 
     afkTeam = d.afkTeam || []; 
@@ -2760,8 +2766,17 @@ window.normalizeMainCard = normalizeMainCard;
 function setMainCard(idxInTeam) { if (idxInTeam >= 0 && idxInTeam < team.length) { mainCardIndex = idxInTeam; saveAll(); renderTeam(); showFloatingText("👑 Главный выбран!", "#f5af19"); } }
 window.setMainCard = setMainCard;
 
+function mbHasOwnedStarCharacter(exceptCard) {
+    return Array.isArray(myCards) && myCards.some(function(card) {
+        return !!card && card !== exceptCard && card.rarity === "Звёздная";
+    });
+}
+window.MBHasOwnedStarCharacter = mbHasOwnedStarCharacter;
+
 function createCard(r, options) {
     const isPreviewCard = !!(options && options.preview === true);
+    // A player may own only one Star character across the entire collection.
+    if (r === "Звёздная" && !isPreviewCard && mbHasOwnedStarCharacter()) return null;
     // Белоус остаётся только сюжетной наградой, ДИО и другие звёздные карты уникальны.
     let templates = (customCardTemplates[r] || []).filter(function(t) {
         if (!t || t.name === "Белоус") return false;
@@ -2792,15 +2807,15 @@ function createCard(r, options) {
         return { id: Date.now() + Math.random() * 10000, name: "???", rarity: r, damage: s.damage, hp: s.hp, sellPrice: s.sellPrice, speed: s.speed || 0.5, ability: null, universe: "?", unsellable: false, minRebirth: 0, statusAbility: null, extraStatus: null, mastery: 1, masteryExp: 0 };
     }
     let s = cardStats[r] || { damage: 5, hp: 10, sellPrice: 10, speed: 0.5 };
-    let n = template.name, d = template.damage ?? s.damage, hp = template.hp ?? s.hp, sp = template.sellPrice ?? s.sellPrice, spd = template.speed ?? s.speed ?? 0.5;
-    let a = template.ability || null, u = template.universe || "?", uns = template.unsellable || false;
+    let n = template.name, d = template.damage ?? s.damage, hp = template.hp ?? s.hp, sp = r === "Звёздная" ? 0 : (template.sellPrice ?? s.sellPrice), spd = template.speed ?? s.speed ?? 0.5;
+    let a = template.ability || null, u = template.universe || "?", uns = r === "Звёздная" || template.unsellable || false;
     if (!isPreviewCard && !discoveredCards.includes(n)) { discoveredCards.push(n); saveAll(); }
     if (!isPreviewCard) totalCardsObtained++;
     if (!isPreviewCard) {
         if (points > maxPoints) maxPoints = points;
         updateChallengeProgress("collectCards", 1);
     }
-    return { id: Date.now() + Math.random() * 10000, name: n, rarity: r, damage: d, hp: hp, sellPrice: sp, speed: spd, ability: a, universe: u, unsellable: uns, patchId: template.patchId || null, minRebirth: template.minRebirth || minRebirth, statusAbility: template.statusAbility || null, extraStatus: template.extraStatus || null, superAbility: template.superAbility || null, mastery: 1, masteryExp: 0 };
+    return { id: Date.now() + Math.random() * 10000, name: n, rarity: r, damage: d, hp: hp, sellPrice: sp, speed: spd, ability: a, universe: u, unsellable: uns, preGroup: r === "Звёздная" ? (template.preGroup || "Секретная") : (template.preGroup || null), patchId: template.patchId || null, minRebirth: template.minRebirth || minRebirth, statusAbility: template.statusAbility || null, extraStatus: template.extraStatus || null, superAbility: template.superAbility || null, mastery: 1, masteryExp: 0 };
 }
 function getRandomRarity() { let t = 0; for (let k in cardWeights) t += cardWeights[k]; let r = Math.random() * t, ac = 0; for (let k in cardWeights) { ac += cardWeights[k]; if (r <= ac) return k; } return "Обычная"; }
 function getBossRewardRarity(w) { let m = Math.min(3, 1 + Math.floor(w / 10) / 10), wg = { ...cardWeights }; for (let r in wg) { wg[r] *= (1 + rarities.indexOf(r) * m * 0.3); } let t = 0; for (let k in wg) t += wg[k]; let r = Math.random() * t, ac = 0; for (let k in wg) { ac += wg[k]; if (r <= ac) return k; } return "Обычная"; }
@@ -2834,10 +2849,11 @@ function updateClaimTimer() { let n = Date.now(), r = (mode !== "moder" && lastC
 function checkFreeSpinReset() { let n = Date.now(); if (!lastFreeSpinReset) { lastFreeSpinReset = n; saveAll(); return; } let p = (n - lastFreeSpinReset) / 3600000; if (p >= 24) { let rs = Math.floor(p / 24); freeSpins += rs * 3; lastFreeSpinReset += rs * 86400000; saveAll(); } }
 function useFreeSpin() { if (freeSpins <= 0) return; let c = createCard(getRandomRarity()); if (!c) return; myCards.push(c); freeSpins--; saveAll(); renderMyCards(); sfxCardObtain(); }
 function buySpin() { if (mode !== "moder" && points < 150) return; if (mode !== "moder") points -= 150; let c = createCard(getRandomRarity()); if (!c) return; myCards.push(c); saveAll(); renderMyCards(); renderPoints(); sfxCardObtain(); }
-function sellCard(idx) { let c = myCards[idx]; if (!c || c.unsellable) return; let requiresConfirmation = ["Мифическая", "Легендарная", "Секретная", "Босс"].includes(c.rarity); if (!requiresConfirmation) { doSellCard(idx); return; } if (confirm("⚠️ Вы точно хотите продать " + c.name + " (" + c.rarity + ")?")) doSellCard(idx); }
-function doSellCard(idx) { 
+function sellCard(idx) { let c = myCards[idx]; if (!c) return; if (c.rarity === "Звёздная") { if (typeof showFloatingText === "function") showFloatingText("🌟 Звёздных персонажей нельзя продавать!", "#c9eaff"); return; } if (c.unsellable) return; let requiresConfirmation = ["Мифическая", "Легендарная", "Секретная", "Босс"].includes(c.rarity); if (!requiresConfirmation) { doSellCard(idx); return; } if (confirm("⚠️ Вы точно хотите продать " + c.name + " (" + c.rarity + ")?")) doSellCard(idx); }
+function doSellCard(idx) {
+    let c = myCards[idx];
+    if (!c || c.rarity === "Звёздная" || c.unsellable) return;
     if (typeof sfxUISell === 'function') sfxUISell(); 
-    let c = myCards[idx]; 
     points += Math.floor((c.sellPrice || 0) * getStarMult()); 
     if (points > maxPoints) maxPoints = points; 
     totalCardsObtained--; 
@@ -3504,7 +3520,27 @@ function skipArenaFight() {
     if (skipBtn) skipBtn.style.display = "none"; 
     if (typeof showFloatingText === 'function') showFloatingText("⏭️ Арена пропущена!", "#ffaa00"); 
 }
-function createCardFromTemplate(tm, r) { if (r === "Звёздная" && tm && Array.isArray(myCards) && myCards.some(function(card) { return card && card.name === tm.name; })) return null; if (tm && tm.patchId && !(window.MBPatches && window.MBPatches.isUnlocked(tm.patchId))) return null; let s = cardStats[r]; let d = tm.damage ?? s.damage, hp = tm.hp ?? s.hp, sp = tm.sellPrice ?? s.sellPrice, spd = tm.speed ?? s.speed ?? 0.5; let n = tm.name, a = tm.ability || null, u = tm.universe || "?", uns = tm.unsellable || false; if (!discoveredCards.includes(n)) { discoveredCards.push(n); saveAll(); } totalCardsObtained++; if (points > maxPoints) maxPoints = points; return { id: Date.now() + Math.random() * 10000, name: n, rarity: r, damage: d, hp: hp, sellPrice: sp, speed: spd, ability: a, universe: u, unsellable: uns, patchId: tm.patchId || null, minRebirth: tm.minRebirth || 0, statusAbility: tm.statusAbility || null, extraStatus: tm.extraStatus || null, superAbility: tm.superAbility || null, mastery: 1, masteryExp: 0 }; }
+function createCardFromTemplate(tm, r) {
+    if (!tm) return null;
+    if (r === "Звёздная" && mbHasOwnedStarCharacter()) return null;
+    if (tm.patchId && !(window.MBPatches && window.MBPatches.isUnlocked(tm.patchId))) return null;
+    let s = cardStats[r] || { damage: 5, hp: 10, sellPrice: 0, speed: 0.5 };
+    let d = tm.damage ?? s.damage, hp = tm.hp ?? s.hp;
+    let sp = r === "Звёздная" ? 0 : (tm.sellPrice ?? s.sellPrice), spd = tm.speed ?? s.speed ?? 0.5;
+    let n = tm.name, a = tm.ability || null, u = tm.universe || "?";
+    let uns = r === "Звёздная" || tm.unsellable || false;
+    if (!discoveredCards.includes(n)) { discoveredCards.push(n); saveAll(); }
+    totalCardsObtained++;
+    if (points > maxPoints) maxPoints = points;
+    return {
+        id: Date.now() + Math.random() * 10000, name: n, rarity: r, damage: d, hp: hp,
+        sellPrice: sp, speed: spd, ability: a, universe: u, unsellable: uns,
+        preGroup: r === "Звёздная" ? (tm.preGroup || "Секретная") : (tm.preGroup || null),
+        patchId: tm.patchId || null, minRebirth: tm.minRebirth || 0,
+        statusAbility: tm.statusAbility || null, extraStatus: tm.extraStatus || null,
+        superAbility: tm.superAbility || null, mastery: 1, masteryExp: 0
+    };
+}
 
 // ========== ЭВОЛЮЦИИ ==========
 function checkEvolutionQuests() { 
