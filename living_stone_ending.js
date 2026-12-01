@@ -67,7 +67,8 @@
         var preserveSession = window.__mbLivingStoneChaseMusicPersistent === true;
         stopMusic(preserveSession);
         // Super Prime owns one dedicated OST for the entire boss encounter.
-        if (superMode || !musicAllowed()) return;
+        // Never start the Waystar rescue track while the Prime soundtrack lock is active.
+        if (superMode || window.__mbExclusiveBossMusicOwner === "living_stone_super" || !musicAllowed()) return;
         var trackPath = starAid ? "music/помощь звезды.mp3" :
             (superMode ? "music/Trap.mp3" : null);
         if (!trackPath) return;
@@ -1265,9 +1266,13 @@
         }
     }
     function start(options) {
-        if (active) return true;
         options = options || {};
         var requestedSuperMode = options.superMode === true;
+        // A leftover ordinary chase may still be active from an earlier encounter.
+        // Stop that session before starting Prime's chase, otherwise its old Waystar
+        // music/configuration survives because of the early active-session return.
+        if (active && requestedSuperMode && !superMode) stop();
+        if (active) return true;
         if (typeof livingStoneActive === "undefined" || !livingStoneActive ||
             (typeof window !== "undefined" &&
              ((!requestedSuperMode && window.livingStoneSuperActive) ||
