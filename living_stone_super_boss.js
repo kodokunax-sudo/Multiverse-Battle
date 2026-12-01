@@ -1165,7 +1165,8 @@
         ls2ChaseMusic=null;
     }
     function ls2StartChaseMusic() {
-        if (ls2BossMusic) return;
+        // Super Prime owns the soundtrack for the entire encounter, including the chase.
+        if (ls2BossMusic || window.__mbExclusiveBossMusicOwner === "living_stone_super") return;
         ls2StopChaseMusic();
         if (typeof Audio==="undefined" || window.__mbChaseMusicMuted === true) return;
         try {
