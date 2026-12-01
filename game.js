@@ -2852,7 +2852,7 @@ function buySpin() { if (mode !== "moder" && points < 150) return; if (mode !== 
 function sellCard(idx) { let c = myCards[idx]; if (!c) return; if (c.rarity === "Звёздная") { if (typeof showFloatingText === "function") showFloatingText("🌟 Звёздных персонажей нельзя продавать!", "#c9eaff"); return; } if (c.unsellable) return; let requiresConfirmation = ["Мифическая", "Легендарная", "Секретная", "Босс"].includes(c.rarity); if (!requiresConfirmation) { doSellCard(idx); return; } if (confirm("⚠️ Вы точно хотите продать " + c.name + " (" + c.rarity + ")?")) doSellCard(idx); }
 function doSellCard(idx) {
     let c = myCards[idx];
-    if (!c || c.rarity === "Звёздная" || c.unsellable) return;
+    if (!c || c.rarity === "Звёздная") return;
     if (typeof sfxUISell === 'function') sfxUISell(); 
     points += Math.floor((c.sellPrice || 0) * getStarMult()); 
     if (points > maxPoints) maxPoints = points; 
