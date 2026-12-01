@@ -79,6 +79,7 @@ function renderMyCards() {
             + imgHTML 
             + '<div class="card-name">' + escapeHtml(cd.name) + '</div>' 
             + '<div class="rarity-tag ' + rarityColors[cd.rarity] + '">' + cd.rarity + '</div>' 
+            + (cd.rarity === "Звёздная" ? '<div style="font-size:9px;color:#c9eaff;font-weight:800;margin-top:2px;">Предгруппа: ' + escapeHtml(cd.preGroup || "Секретная") + '</div>' : '')
             + giftEdition
             + '<div class="card-stats">💪' + dmg + ' ❤️' + hp + ' ⚡' + (cd.speed || 0.5).toFixed(1) + '</div>'
             + '<div style="font-size:10px;color:#9fdcff;margin-top:2px;">⚔️ Общая сила: ' + (typeof getCardOverallPower === 'function' ? getCardOverallPower(cd) : 0) + '</div>'
@@ -876,6 +877,7 @@ function bookInfoCard(rarity, name) {
     const stats = cardStats[rarity] || {};
     let info = "📄 " + t.name + "\n\n";
     info += "⭐ Редкость: " + (t.rarity || rarity || "Неизвестно") + "\n";
+    if ((t.rarity || rarity) === "Звёздная") info += "🔹 Предгруппа: " + (t.preGroup || "Секретная") + "\n";
     info += "🌌 Вселенная: " + (t.universe || "Неизвестно") + "\n";
     info += "💪 Урон: " + (t.damage ?? stats.damage ?? "?") + "\n";
     info += "❤️ Здоровье: " + (t.hp ?? stats.hp ?? "?") + "\n";
@@ -900,6 +902,10 @@ window.bookGet = function(r, n) {
         showModal("Разлом закрыт", "🔒 Сначала купи доступ к этому разлому.");
         return;
     }
+    if (r === "Звёздная" && typeof window.MBHasOwnedStarCharacter === "function" && window.MBHasOwnedStarCharacter()) {
+        showModal("Лимит звёздных персонажей", "🌟 У игрока может быть только один звёздный персонаж. Сначала уже имеющегося нельзя продать или заменить.");
+        return;
+    }
     const s = cardStats[r] || {};
     const c = {
         id: Date.now() + Math.random() * 10000,
@@ -907,11 +913,12 @@ window.bookGet = function(r, n) {
         rarity: r,
         damage: t.damage ?? s.damage,
         hp: t.hp ?? s.hp,
-        sellPrice: t.sellPrice ?? s.sellPrice,
+        sellPrice: r === "Звёздная" ? 0 : (t.sellPrice ?? s.sellPrice),
         speed: t.speed ?? s.speed ?? 0.5,
         ability: t.ability || null,
         universe: t.universe || "?",
-        unsellable: t.unsellable || false,
+        unsellable: r === "Звёздная" || t.unsellable || false,
+        preGroup: r === "Звёздная" ? (t.preGroup || "Секретная") : (t.preGroup || null),
         patchId: t.patchId || null,
         minRebirth: t.minRebirth || 0,
         statusAbility: t.statusAbility || null,
@@ -1144,6 +1151,7 @@ function renderGachaTab() {
         let max = (typeof gachaDailyMax !== "undefined" && gachaDailyMax.star) || 2;
         let tokens = (typeof starGachaTokens !== "undefined" ? starGachaTokens : 0);
         let isModerator = (typeof mode !== "undefined" && mode === "moder");
+        let alreadyOwnsStar = Array.isArray(myCards) && myCards.some(function(card) { return card && card.rarity === "Звёздная"; });
         let canBuy = isModerator ||
             (tokens > 0 && bought < max && typeof points !== "undefined" &&
              points >= (typeof gachaPrices !== "undefined" ? gachaPrices.star : 50000));
@@ -1155,7 +1163,10 @@ function renderGachaTab() {
         html += '<div><strong>🌟 Звёздная крутка</strong>';
         html += '<br><small>' + displayPrice + ' | ' + bought + '/' + max + ' за цикл | Разрешений: ' + tokenDisplay + '</small>';
         html += '<br><small style="color:#c9eaff;">Секретная (90%) | Звёздная (10%)</small>';
-        html += '<br><small style="color:#aaa;">Токен: 10% шанс за победу над боссом на каждой 100-й волне</small></div>';
+        html += alreadyOwnsStar
+            ? '<br><small style="color:#c9eaff;">Звёздный персонаж уже есть: звёздный результат заменяется секретным</small>'
+            : '<br><small style="color:#aaa;">Токен: 10% шанс за победу над боссом на каждой 100-й волне</small>';
+        html += '</div>';
         html += '<button class="btn btn-primary gacha-btn star-btn" onclick="performGacha(\'star\')" ' +
             (!canBuy ? 'disabled' : '') + '>' + (canBuy ? 'Крутить' : (tokens <= 0 ? '🔒 Нет токена' : 'Недоступно')) + '</button>';
         html += '</div>';
