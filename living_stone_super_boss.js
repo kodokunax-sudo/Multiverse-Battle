@@ -1126,7 +1126,7 @@
         ls2BossMusicFade = {
             audio: ls2BossMusic,
             startVolume: currentVolume,
-            elapsed: 0,
+            startedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
             duration: Math.max(1, Number(durationMs) || 10000)
         };
     }
@@ -1137,8 +1137,9 @@
             ls2BossMusicFade = null;
             return;
         }
-        fade.elapsed += Math.max(0, Number(step) || 0) * (1000 / 60);
-        var progress = ls2Clamp(fade.elapsed / fade.duration, 0, 1);
+        var now = typeof performance !== "undefined" ? performance.now() : Date.now();
+        var elapsed = Math.max(0, now - fade.startedAt);
+        var progress = ls2Clamp(elapsed / fade.duration, 0, 1);
         var eased = progress * progress * (3 - 2 * progress);
         try { ls2BossMusic.volume = Math.max(0, fade.startVolume * (1 - eased)); } catch (e) {}
         if (progress >= 1) ls2StopBossMusic();
