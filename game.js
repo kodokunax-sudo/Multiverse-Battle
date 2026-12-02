@@ -83,6 +83,7 @@ const MB_SAVE_SLOT_COUNT = 5;
 let currentSlot = -1;
 let slotData = {};
 let mbLoadedSlotOwner = -1;
+let mbLoadedSlotGeneration = null;
 let mbSlotSwitchInProgress = false;
 
 let arenaSettings = {
@@ -256,6 +257,71 @@ function loadSlotMeta(slot) {
     return { nickname: "Слот " + (slot + 1), exists: false };
 }
 function saveSlotMeta(slot, meta) { localStorage.setItem(getSlotKey(slot) + "_meta", JSON.stringify(meta)); }
+
+// A tab may keep an old slot in memory after another tab deletes it.
+// Generation + delete lock are shared through localStorage, so stale tabs cannot
+// recreate the removed save through core, crafting, or cloud autosaves.
+const MB_SLOT_GENERATION_KEY_PREFIX = "mb_slot_generation_v1_";
+const MB_SLOT_DELETE_LOCK_KEY_PREFIX = "mb_slot_delete_lock_v1_";
+function mbSlotGenerationStorageKey(slot) { return MB_SLOT_GENERATION_KEY_PREFIX + slot; }
+function mbSlotDeleteLockStorageKey(slot) { return MB_SLOT_DELETE_LOCK_KEY_PREFIX + slot; }
+function mbReadSlotGeneration(slot) {
+    try {
+        var value = Number(localStorage.getItem(mbSlotGenerationStorageKey(slot)));
+        return Number.isSafeInteger(value) && value >= 0 ? value : 0;
+    } catch (_error) { return 0; }
+}
+function mbCaptureLoadedSlotGeneration(slot) {
+    if (slot !== currentSlot || !Number.isInteger(slot) || slot < 0 || slot >= MB_SAVE_SLOT_COUNT) return false;
+    mbLoadedSlotGeneration = mbReadSlotGeneration(slot);
+    return true;
+}
+function mbSlotDeleteLockIsActive(slot) {
+    var key = mbSlotDeleteLockStorageKey(slot);
+    try {
+        var raw = localStorage.getItem(key);
+        if (!raw) return false;
+        var lock = JSON.parse(raw);
+        var createdAt = Number(lock && lock.createdAt) || 0;
+        if (!createdAt || Date.now() - createdAt > 300000) {
+            localStorage.removeItem(key);
+            return false;
+        }
+        return true;
+    } catch (_error) {
+        try { localStorage.removeItem(key); } catch (_ignored) {}
+        return false;
+    }
+}
+function mbSlotDeleteLockMatches(slot, token) {
+    try {
+        var lock = JSON.parse(localStorage.getItem(mbSlotDeleteLockStorageKey(slot)) || "null");
+        return !!lock && lock.token === token;
+    } catch (_error) { return false; }
+}
+function mbIsSlotGenerationCurrent(slot, generation) {
+    return Number.isInteger(slot) && slot >= 0 && slot < MB_SAVE_SLOT_COUNT &&
+        generation === mbReadSlotGeneration(slot) && !mbSlotDeleteLockIsActive(slot);
+}
+function mbIsSlotWriteAllowed(slot) {
+    return Number.isInteger(slot) && slot === currentSlot && mbLoadedSlotOwner === slot &&
+        mbLoadedSlotGeneration !== null &&
+        mbIsSlotGenerationCurrent(slot, mbLoadedSlotGeneration) &&
+        !(typeof mbSlotDeleteInProgress !== "undefined" && mbSlotDeleteInProgress);
+}
+window.MBIsSlotWriteAllowed = mbIsSlotWriteAllowed;
+
+window.addEventListener("storage", function (event) {
+    if (currentSlot < 0 || event.key !== mbSlotGenerationStorageKey(currentSlot)) return;
+    if (mbLoadedSlotGeneration !== null && mbReadSlotGeneration(currentSlot) !== mbLoadedSlotGeneration) {
+        var invalidatedSlot = currentSlot;
+        mbLoadedSlotOwner = -1;
+        mbCloudSyncReadyForUser = null;
+        mbCloudStatus("Слот " + (invalidatedSlot + 1) + " удалён в другой вкладке. Его старые данные больше не сохраняются.", "warning");
+        window.alert("Слот " + (invalidatedSlot + 1) + " был удалён в другой вкладке. Старая копия отключена, чтобы не восстановить удалённые данные. Обнови страницу, чтобы выбрать слот заново.");
+    }
+});
+
 function loadGameFromSlot(slot) {
     try {
         let raw = localStorage.getItem(getSlotKey(slot));
@@ -344,7 +410,7 @@ function mbClearRecoveryArchivesForQuota() {
     return removed;
 }
 function saveGameToSlot(slot) {
-    if (mbSlotDeleteInProgress) return false;
+    if (mbSlotDeleteInProgress || !mbIsSlotWriteAllowed(slot)) return false;
     if (slot !== currentSlot || mbLoadedSlotOwner !== slot) {
         console.error("[MB save] Заблокирована запись: данные не принадлежат целевому слоту.", {
             requestedSlot: slot, currentSlot: currentSlot, loadedSlotOwner: mbLoadedSlotOwner
@@ -488,6 +554,7 @@ function mbCurrentCloudUserId() {
         : null;
 }
 function mbWriteCloudMarker(slot, userId, saveData, cloudRow) {
+    if (!mbIsSlotWriteAllowed(slot)) return false;
     // This only records which account supplied the local copy; it does not lock the slot.
     var marker = {
         userId: userId,
@@ -578,6 +645,10 @@ function mbCloudClearlyHasMoreProgressLegacy(cloudData, localData) {
 }
 function mbPutCloudSaveInLocalSlot(saveData, userId, cloudRow, targetSlot, allowProgressRollback) {
     targetSlot = Number.isInteger(targetSlot) ? targetSlot : currentSlot;
+    if (!mbIsSlotWriteAllowed(targetSlot)) {
+        mbCloudStatus("Загрузка облака остановлена: этот слот уже удалён или открыт в другой вкладке.", "warning");
+        return false;
+    }
     if (!mbValidateCloudSave(saveData) || targetSlot < 0 || targetSlot >= MB_SAVE_SLOT_COUNT) {
         mbCloudStatus('Облачное сохранение повреждено или несовместимо. Локальный прогресс не изменён.', 'error');
         return false;
@@ -641,7 +712,13 @@ function mbPutCloudSaveInLocalSlot(saveData, userId, cloudRow, targetSlot, allow
 }
 async function mbWriteCurrentSaveToCloud(localSave, userId, expectedUpdatedAt, targetSlot) {
     targetSlot = Number.isInteger(targetSlot) ? targetSlot : currentSlot;
+    if (!mbIsSlotWriteAllowed(targetSlot)) return null;
+    var expectedGeneration = mbLoadedSlotGeneration;
     var result = await window.MBClans.writeCloudSave(localSave, expectedUpdatedAt || null, targetSlot);
+    if (!mbIsSlotGenerationCurrent(targetSlot, expectedGeneration) || mbLoadedSlotGeneration !== expectedGeneration) {
+        mbCloudSyncReadyForUser = null;
+        return null;
+    }
     var row = { save_data: localSave, updated_at: result.updated_at, revision: result.revision };
     mbWriteCloudMarker(targetSlot, userId, localSave, row);
     mbCloudSyncReadyForUser = targetSlot === currentSlot ? userId : null;
@@ -683,6 +760,11 @@ async function mbSyncCloudSave(action) {
         return;
     }
     var targetSlot = currentSlot;
+    if (!mbIsSlotWriteAllowed(targetSlot)) {
+        mbCloudSyncReadyForUser = null;
+        return;
+    }
+    var targetSlotGeneration = mbLoadedSlotGeneration;
     var retryAfterLocalChange = false;
     var selectedCheckpointAtRequest = null;
     mbCloudSyncBusy = true;
@@ -859,7 +941,12 @@ async function mbSyncCloudSave(action) {
         }
     } finally {
         mbCloudSyncBusy = false;
-        if (retryAfterLocalChange && currentSlot === targetSlot && mbCurrentCloudUserId() === userId) {
+        if (!mbIsSlotGenerationCurrent(targetSlot, targetSlotGeneration) ||
+            mbLoadedSlotGeneration !== targetSlotGeneration) {
+            mbCloudSyncReadyForUser = null;
+        }
+        if (retryAfterLocalChange && currentSlot === targetSlot && mbCurrentCloudUserId() === userId &&
+            mbIsSlotWriteAllowed(targetSlot)) {
             window.setTimeout(function () { mbSyncCloudSave('auto'); }, 120);
         } else if (currentSlot !== targetSlot && mbCurrentCloudUserId()) {
             window.setTimeout(function () { mbSyncCloudSave('auto'); }, 0);
@@ -997,6 +1084,7 @@ function selectSlot(slot) {
         window.dispatchEvent(new CustomEvent('mb:slot-changing', { detail: { from: currentSlot, to: slot } }));
     }
     currentSlot = slot;
+    mbCaptureLoadedSlotGeneration(slot);
     let saved = loadGameFromSlot(slot);
     let meta = loadSlotMeta(slot);
     let needsRecovery = !saved && mbSlotNeedsCloudRecovery(slot, meta);
@@ -1799,7 +1887,7 @@ window.MBFlushPendingPhoneSaveNow = mbFlushPendingPhoneSaveNow;
 
 function saveAll(forceImmediate) {
     if (mbSlotDeleteInProgress || currentSlot < 0) return false;
-    if (mbLoadedSlotOwner !== currentSlot) {
+    if (!mbIsSlotWriteAllowed(currentSlot)) {
         console.error("[MB save] Автосохранение заблокировано: активный слот не владеет загруженным игровым состоянием.", {
             currentSlot: currentSlot, loadedSlotOwner: mbLoadedSlotOwner
         });
@@ -4587,6 +4675,8 @@ async function deleteSaveSlot(slot) {
     }
 
     var slotKey = getSlotKey(slot);
+    var deleteLockKey = mbSlotDeleteLockStorageKey(slot);
+    var deleteLockToken = null;
     var meta = loadSlotMeta(slot);
     var marker = mbReadCloudMarker(slot);
     var hasLocalSave = localStorage.getItem("crafting_data_v1_slot" + slot) !== null;
@@ -4623,6 +4713,20 @@ async function deleteSaveSlot(slot) {
     );
     if (finalWord !== "УДАЛИТЬ") {
         alert("Секретный код не совпал. Удаление отменено.");
+        return false;
+    }
+
+    if (mbSlotDeleteLockIsActive(slot)) {
+        alert("Этот слот уже удаляется в другой вкладке. Дождись завершения операции.");
+        return false;
+    }
+    deleteLockToken = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+    try {
+        localStorage.setItem(deleteLockKey, JSON.stringify({ token: deleteLockToken, createdAt: Date.now() }));
+        if (!mbSlotDeleteLockMatches(slot, deleteLockToken)) throw new Error("Не удалось заблокировать слот в других вкладках.");
+    } catch (lockError) {
+        try { if (mbSlotDeleteLockMatches(slot, deleteLockToken)) localStorage.removeItem(deleteLockKey); } catch (_ignored) {}
+        alert("Удаление не началось: " + String(lockError && lockError.message || lockError));
         return false;
     }
 
@@ -4675,6 +4779,13 @@ async function deleteSaveSlot(slot) {
             deletedCloud = true;
         }
 
+        // Invalidate every other tab that loaded the previous version of this slot.
+        var nextSlotGeneration = mbReadSlotGeneration(slot) + 1;
+        localStorage.setItem(mbSlotGenerationStorageKey(slot), String(nextSlotGeneration));
+        if (mbReadSlotGeneration(slot) !== nextSlotGeneration) {
+            throw new Error("Не удалось обновить версию слота. Локальные данные не очищены.");
+        }
+
         // Remove the base save and all save-owned sidecars: metadata, checkpoints,
         // local recovery archives, and the cloud marker. Keep account login tokens.
         var keysToRemove = [];
@@ -4714,6 +4825,7 @@ async function deleteSaveSlot(slot) {
             mbCloudSyncReadyForUser = null;
             currentSlot = -1;
             mbLoadedSlotOwner = -1;
+            mbLoadedSlotGeneration = null;
             slotData = {};
             if (afkActive && typeof stopAfk === "function") stopAfk();
             window.dispatchEvent(new CustomEvent("mb:slot-changing", {
@@ -4742,6 +4854,9 @@ async function deleteSaveSlot(slot) {
     } finally {
         mbSlotDeleteInProgress = false;
         mbSlotSwitchInProgress = false;
+        if (deleteLockToken && mbSlotDeleteLockMatches(slot, deleteLockToken)) {
+            try { localStorage.removeItem(deleteLockKey); } catch (_error) {}
+        }
         if (currentSlot >= 0) renderSlotsInGame();
     }
 }
@@ -4799,6 +4914,7 @@ async function switchToSlot(slot) {
         mbCloudSyncReadyForUser = null;
         window.dispatchEvent(new CustomEvent('mb:slot-changing', { detail: { from: previousSlot, to: slot } }));
         currentSlot = slot;
+        mbCaptureLoadedSlotGeneration(slot);
 
         let saved = loadGameFromSlot(slot);
         let meta = loadSlotMeta(slot);
@@ -4996,6 +5112,7 @@ document.addEventListener("DOMContentLoaded", function () {
     let lastSlot = parseInt(localStorage.getItem("cgV20_lastSlot") || "-1");
     if (lastSlot >= 0 && lastSlot < MB_SAVE_SLOT_COUNT && loadSlotMeta(lastSlot).exists) {
         currentSlot = lastSlot;
+        mbCaptureLoadedSlotGeneration(lastSlot);
         let saved = loadGameFromSlot(lastSlot);
         let meta = loadSlotMeta(lastSlot);
         let needsRecovery = !saved && mbSlotNeedsCloudRecovery(lastSlot, meta);
