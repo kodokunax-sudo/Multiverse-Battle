@@ -187,6 +187,8 @@
     // ============================================================
     function saveCraftingToLocalStorage() {
         if (typeof mbSlotDeleteInProgress !== 'undefined' && mbSlotDeleteInProgress) return false;
+        if (typeof window.MBIsSlotWriteAllowed === 'function' &&
+            !window.MBIsSlotWriteAllowed(typeof currentSlot !== 'undefined' ? currentSlot : -1)) return false;
         try {
             let data = {
                 resources: JSON.parse(JSON.stringify(resources)),
@@ -253,6 +255,8 @@
     // ★★★ ОБЪЕДИНЁННАЯ ФУНКЦИЯ СОХРАНЕНИЯ ★★★
     function saveCraftingData() {
         if (typeof mbSlotDeleteInProgress !== 'undefined' && mbSlotDeleteInProgress) return false;
+        if (typeof window.MBIsSlotWriteAllowed === 'function' &&
+            !window.MBIsSlotWriteAllowed(typeof currentSlot !== 'undefined' ? currentSlot : -1)) return false;
         // 1. Синхронизируем в slotData (для game.js)
         try {
             if (typeof slotData !== 'undefined' && slotData) {
