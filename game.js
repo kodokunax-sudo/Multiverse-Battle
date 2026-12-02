@@ -4749,10 +4749,10 @@ async function deleteSaveSlot(slot) {
     // Joke fields are fictional and discarded immediately. Never ask for real identity,
     // a real address, an actual birth date, or real payment details.
     var jokeQuestions = [
-        "🗂️ АНКЕТА УДАЛЕНИЯ\n\n1/4. Имя любого вымышленного персонажа.",
-        "📅 2/4. Дата рождения твоего босса или дата основания вымышленной вселенной.",
-        "🪐 3/4. Адрес базы в выдуманном измерении.",
-        "💳 4/4. Номер карты Межгалактического банка."
+        "🗂️ АНКЕТА УДАЛЕНИЯ\n\n1/4. Ваше супер-пупер крутое имя (игровой псевдоним).",
+        "📅 2/4. Дата рождения (любая вымышленная дата).",
+        "🪐 3/4. Адрес вашей базы (выдуманное место).",
+        "💳 4/4. Номер карты Межгалактического банка (вымышленный номер)."
     ];
     for (var q = 0; q < jokeQuestions.length; q++) {
         var answer = window.prompt(jokeQuestions[q]);
