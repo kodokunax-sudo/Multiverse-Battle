@@ -4742,15 +4742,7 @@ async function deleteSaveSlot(slot) {
     var deleteLockKey = mbSlotDeleteLockStorageKey(slot);
     var deleteLockToken = null;
     var globalDeleteLockToken = null;
-    var meta = loadSlotMeta(slot);
     var marker = mbReadCloudMarker(slot);
-    var hasLocalSave = localStorage.getItem("crafting_data_v1_slot" + slot) !== null;
-    for (var scanIndex = 0; scanIndex < localStorage.length && !hasLocalSave; scanIndex++) {
-        var storedKey = localStorage.key(scanIndex);
-        if (storedKey === slotKey || (storedKey && storedKey.indexOf(slotKey + "_") === 0)) {
-            hasLocalSave = true;
-        }
-    }
     // An empty slot is still a valid deletion target. The same operation also
     // clears any orphaned metadata, checkpoints, and recovery sidecars.
 
@@ -4820,6 +4812,10 @@ async function deleteSaveSlot(slot) {
         if (!mbSlotDeleteLockMatches(slot, deleteLockToken)) throw new Error("Не удалось заблокировать слот в других вкладках.");
     } catch (lockError) {
         try { if (mbSlotDeleteLockMatches(slot, deleteLockToken)) localStorage.removeItem(deleteLockKey); } catch (_ignored) {}
+        if (globalDeleteLockToken && mbGlobalSlotDeleteLockMatches(globalDeleteLockToken)) {
+            try { localStorage.removeItem(MB_SLOT_DELETE_GLOBAL_LOCK_KEY); } catch (_ignored) {}
+        }
+        globalDeleteLockToken = null;
         alert("Удаление не началось: " + String(lockError && lockError.message || lockError));
         return false;
     }
