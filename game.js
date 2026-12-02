@@ -4673,7 +4673,8 @@ async function deleteSaveSlot(slot) {
             var fallbackRaw = localStorage.getItem("crafting_data_v1");
             if (fallbackRaw) {
                 var fallbackData = JSON.parse(fallbackRaw);
-                if (fallbackData && Number(fallbackData.slot) === slot) {
+                if (fallbackData && (Number(fallbackData.slot) === slot ||
+                    (!Object.prototype.hasOwnProperty.call(fallbackData, "slot") && slot === 0))) {
                     localStorage.removeItem("crafting_data_v1");
                 }
             }
@@ -4694,6 +4695,7 @@ async function deleteSaveSlot(slot) {
             currentSlot = -1;
             mbLoadedSlotOwner = -1;
             slotData = {};
+            if (afkActive && typeof stopAfk === "function") stopAfk();
             window.dispatchEvent(new CustomEvent("mb:slot-changing", {
                 detail: { from: slot, to: -1, deleted: true }
             }));
