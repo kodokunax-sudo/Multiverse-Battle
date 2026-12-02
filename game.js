@@ -4635,12 +4635,19 @@ async function deleteSaveSlot(slot) {
     try {
         var markerUserId = marker && typeof marker.userId === "string" ? marker.userId : null;
         var activeCloudUserId = mbCurrentCloudUserId();
+        var slotHasStoredOnlineIdentity = localStorage.getItem("mb-multiverse-battle-auth-slot-" + slot) !== null;
         var needsCloudDelete = !!markerUserId || (wasCurrentSlot && !!activeCloudUserId);
 
         // A cloud marker proves which account owns the remote slot. Never delete
         // another account's cloud data through whichever account happens to be active.
         if (markerUserId && (!activeCloudUserId || markerUserId !== activeCloudUserId)) {
             throw new Error("Для этого слота сохранена облачная копия другого аккаунта. Сначала открой этот слот и войди в аккаунт, которому он принадлежит. Ничего не удалено.");
+        }
+        // If this slot has a saved online login but its cloud marker is missing,
+        // its remote owner cannot be verified from another slot's active account.
+        if (slotHasStoredOnlineIdentity && !markerUserId &&
+            (!wasCurrentSlot || !activeCloudUserId)) {
+            throw new Error("У слота сохранён вход в онлайн, но нет отметки о владельце облачной копии. Сначала открой этот слот и войди в его аккаунт, затем повтори удаление. Пока ничего не удалено.");
         }
 
         if (mbCloudSaveTimer) {
