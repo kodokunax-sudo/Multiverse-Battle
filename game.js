@@ -384,6 +384,7 @@ function saveGameToSlot(slot) {
 let mbCloudSyncReadyForUser = null;
 let mbCloudRecoveryPendingSlot = null;
 let mbCloudSyncBusy = false;
+let mbSlotDeleteInProgress = false;
 let mbCloudSaveTimer = null;
 let mbCloudReloadPending = false;
 
@@ -667,7 +668,7 @@ async function mbResolveCloudConflict(localSave, cloudRow, userId, localFingerpr
 }
 async function mbSyncCloudSave(action) {
     action = action || 'auto';
-    if (mbCloudSyncBusy) return;
+    if (mbSlotDeleteInProgress || mbCloudSyncBusy) return;
     var api = window.MBClans;
     var userId = mbCurrentCloudUserId();
     if (!api || !userId) {
@@ -865,6 +866,7 @@ async function mbSyncCloudSave(action) {
     }
 }
 function mbScheduleCloudSave() {
+    if (mbSlotDeleteInProgress) return;
     var userId = mbCurrentCloudUserId();
     if (!userId || mbCloudSyncReadyForUser !== userId || currentSlot < 0 || mbCloudSyncBusy) return;
     if (mbCloudSaveTimer) clearTimeout(mbCloudSaveTimer);
@@ -4539,10 +4541,189 @@ function renderPoints() {
     if (ppEl && typeof getPowerPoints === 'function') ppEl.innerText = getPowerPoints().toLocaleString();
 }
 function escapeHtml(s) { return s ? s.replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m])) : ''; }
-function showSlotSelectScreen() { let slotScreen = document.getElementById("slotSelectScreen"); let gameScreen = document.getElementById("gameScreen"); if (slotScreen) slotScreen.style.display = "block"; if (gameScreen) gameScreen.style.display = "none"; let html = ''; for (let i = 0; i < MB_SAVE_SLOT_COUNT; i++) { let meta = loadSlotMeta(i); html += '<div class="slot-select" onclick="showNicknamePrompt(' + i + ')"><div style="font-size:20px;font-weight:900;">' + meta.nickname + '</div><div style="font-size:12px;color:#aaa;">' + (meta.exists ? 'Есть сохранение' : 'Пустой слот') + '</div></div>'; } let el = document.getElementById("slotList"); if (el) el.innerHTML = html; }
+function showSlotSelectScreen() {
+    let slotScreen = document.getElementById("slotSelectScreen");
+    let gameScreen = document.getElementById("gameScreen");
+    if (slotScreen) slotScreen.style.display = "block";
+    if (gameScreen) gameScreen.style.display = "none";
+    let html = '';
+    for (let i = 0; i < MB_SAVE_SLOT_COUNT; i++) {
+        let meta = loadSlotMeta(i);
+        html += '<div class="slot-select" onclick="showNicknamePrompt(' + i + ')">' +
+            '<div style="font-size:20px;font-weight:900;">' + escapeHtml(meta.nickname) + '</div>' +
+            '<div style="font-size:12px;color:#aaa;">' + (meta.exists ? 'Есть сохранение' : 'Пустой слот') + '</div>' +
+            '<button class="btn" style="margin-top:9px;padding:5px 12px;font-size:11px;background:#a93232;" onclick="event.stopPropagation();deleteSaveSlot(' + i + ')">🗑 Удалить сохранение</button>' +
+            '</div>';
+    }
+    let el = document.getElementById("slotList");
+    if (el) el.innerHTML = html;
+}
 function showNicknamePrompt(slot) { let meta = loadSlotMeta(slot); let nickname = prompt("Введите ник для слота " + (slot + 1) + ":", meta.nickname); if (nickname === null) return; if (nickname.trim() === "" && !meta.exists) return; if (nickname.trim() !== "") { meta.nickname = nickname.trim(); } saveSlotMeta(slot, meta); selectSlot(slot); }
 function renameSlot(slot) { let meta = loadSlotMeta(slot); let nickname = prompt("Новое имя для слота " + (slot + 1) + ":", meta.nickname); if (nickname === null) return; if (nickname.trim() === "") return; meta.nickname = nickname.trim(); saveSlotMeta(slot, meta); if (slot === currentSlot) { slotData.nickname = nickname.trim(); let el = document.getElementById("nicknameDisplay"); if (el) el.innerText = nickname.trim(); } renderSlotsInGame(); }
-function renderSlotsInGame() { let html = '<div style="display:flex;flex-direction:column;gap:10px;">'; for (let i = 0; i < MB_SAVE_SLOT_COUNT; i++) { let meta = loadSlotMeta(i); html += '<div class="slot-select ' + (i === currentSlot ? 'active' : '') + '"><div style="font-size:18px;font-weight:900;">' + meta.nickname + '</div><div style="font-size:12px;color:#aaa;">' + (meta.exists ? 'Есть сохранение' : 'Пустой слот') + (i === currentSlot ? ' ← Текущий' : '') + '</div><div style="display:flex;gap:8px;margin-top:8px;"><button class="btn" style="padding:4px 12px;font-size:11px;" onclick="event.stopPropagation();switchToSlot(' + i + ')">Загрузить</button><button class="btn" style="padding:4px 12px;font-size:11px;background:#9b59b6;" onclick="event.stopPropagation();renameSlot(' + i + ')">✏️ Имя</button></div></div>'; } html += '</div>'; let el = document.getElementById("slotsListInGame"); if (el) el.innerHTML = html; }
+function renderSlotsInGame() {
+    let html = '<div style="display:flex;flex-direction:column;gap:10px;">';
+    for (let i = 0; i < MB_SAVE_SLOT_COUNT; i++) {
+        let meta = loadSlotMeta(i);
+        html += '<div class="slot-select ' + (i === currentSlot ? 'active' : '') + '">' +
+            '<div style="font-size:18px;font-weight:900;">' + escapeHtml(meta.nickname) + '</div>' +
+            '<div style="font-size:12px;color:#aaa;">' + (meta.exists ? 'Есть сохранение' : 'Пустой слот') + (i === currentSlot ? ' ← Текущий' : '') + '</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">' +
+            '<button class="btn" style="padding:4px 12px;font-size:11px;" onclick="event.stopPropagation();switchToSlot(' + i + ')">Загрузить</button>' +
+            '<button class="btn" style="padding:4px 12px;font-size:11px;background:#9b59b6;" onclick="event.stopPropagation();renameSlot(' + i + ')">✏️ Имя</button>' +
+            '<button class="btn" style="padding:4px 12px;font-size:11px;background:#a93232;" onclick="event.stopPropagation();deleteSaveSlot(' + i + ')">🗑 Удалить</button>' +
+            '</div></div>';
+    }
+    html += '</div>';
+    let el = document.getElementById("slotsListInGame");
+    if (el) el.innerHTML = html;
+}
+async function deleteSaveSlot(slot) {
+    slot = Number(slot);
+    if (!Number.isInteger(slot) || slot < 0 || slot >= MB_SAVE_SLOT_COUNT) return false;
+    if (mbSlotSwitchInProgress || mbSlotDeleteInProgress) {
+        alert("⏳ Сейчас уже выполняется операция со слотами. Попробуй чуть позже.");
+        return false;
+    }
+
+    var slotKey = getSlotKey(slot);
+    var meta = loadSlotMeta(slot);
+    var marker = mbReadCloudMarker(slot);
+    var hasLocalSave = localStorage.getItem(slotKey) !== null ||
+        localStorage.getItem("crafting_data_v1_slot" + slot) !== null;
+    if (!hasLocalSave && !meta.exists && !marker) {
+        alert("Этот слот уже пуст. Удалять нечего 🙂");
+        return false;
+    }
+
+    // Joke fields are fictional and discarded immediately. Never ask for real identity,
+    // a real address, an actual birth date, or real payment details.
+    var jokeQuestions = [
+        "🗂️ АНКЕТА УДАЛЕНИЯ\n\n1/4. Имя любого вымышленного персонажа. Не вводи своё настоящее имя.",
+        "📅 2/4. Дата рождения твоего босса или дата основания вымышленной вселенной. Не настоящую дату рождения.",
+        "🪐 3/4. Адрес базы в выдуманном измерении. Не домашний адрес.",
+        "💳 4/4. Номер карты Межгалактического банка. Введи любое выдуманное число. Не вводи реальные банковские данные."
+    ];
+    for (var q = 0; q < jokeQuestions.length; q++) {
+        var answer = window.prompt(jokeQuestions[q]);
+        if (answer === null) {
+            alert("Анкета уничтожения отменена. Слот не изменён.");
+            return false;
+        }
+    }
+    var finalWord = window.prompt(
+        "🧨 ПОСЛЕДНЯЯ ПРОВЕРКА\n\nБудет удалён слот " + (slot + 1) +
+        ", его локальные резервные копии и облачная копия (если она привязана к этому аккаунту).\n\n" +
+        "Это действие нельзя отменить. Напиши УДАЛИТЬ заглавными буквами:"
+    );
+    if (finalWord !== "УДАЛИТЬ") {
+        alert("Секретный код не совпал. Удаление отменено.");
+        return false;
+    }
+
+    mbSlotDeleteInProgress = true;
+    mbSlotSwitchInProgress = true;
+    var wasCurrentSlot = slot === currentSlot;
+    var deletedCloud = false;
+    try {
+        var markerUserId = marker && typeof marker.userId === "string" ? marker.userId : null;
+        var activeCloudUserId = mbCurrentCloudUserId();
+        var needsCloudDelete = !!markerUserId || (wasCurrentSlot && !!activeCloudUserId);
+
+        // A cloud marker proves which account owns the remote slot. Never delete
+        // another account's cloud data through whichever account happens to be active.
+        if (markerUserId && (!activeCloudUserId || markerUserId !== activeCloudUserId)) {
+            throw new Error("Для этого слота сохранена облачная копия другого аккаунта. Сначала открой этот слот и войди в аккаунт, которому он принадлежит. Ничего не удалено.");
+        }
+
+        if (mbCloudSaveTimer) {
+            clearTimeout(mbCloudSaveTimer);
+            mbCloudSaveTimer = null;
+        }
+
+        if (needsCloudDelete) {
+            if (!window.MBClans || typeof window.MBClans.deleteCloudSave !== "function") {
+                throw new Error("Облачное удаление ещё не подключено. Локальный слот сохранён без изменений.");
+            }
+            var waitStarted = Date.now();
+            while (mbCloudSyncBusy && Date.now() - waitStarted < 15000) {
+                await new Promise(function (resolve) { window.setTimeout(resolve, 75); });
+            }
+            if (mbCloudSyncBusy) {
+                throw new Error("Облачная синхронизация не завершилась. Ничего не удалено, попробуй ещё раз.");
+            }
+            await window.MBClans.deleteCloudSave(slot);
+            deletedCloud = true;
+        }
+
+        // Remove the base save and all save-owned sidecars: metadata, checkpoints,
+        // local recovery archives, and the cloud marker. Keep account login tokens.
+        var keysToRemove = [];
+        for (var k = 0; k < localStorage.length; k++) {
+            var key = localStorage.key(k);
+            if (key === slotKey || (key && key.indexOf(slotKey + "_") === 0)) {
+                keysToRemove.push(key);
+            }
+        }
+        keysToRemove.forEach(function (key) { localStorage.removeItem(key); });
+        localStorage.removeItem("crafting_data_v1_slot" + slot);
+
+        // The global crafting fallback contains its owning slot. Remove it only
+        // when it belongs to the slot being deleted.
+        try {
+            var fallbackRaw = localStorage.getItem("crafting_data_v1");
+            if (fallbackRaw) {
+                var fallbackData = JSON.parse(fallbackRaw);
+                if (fallbackData && Number(fallbackData.slot) === slot) {
+                    localStorage.removeItem("crafting_data_v1");
+                }
+            }
+        } catch (_fallbackError) {}
+
+        if (Number(localStorage.getItem("cgV20_lastSlot")) === slot) {
+            localStorage.removeItem("cgV20_lastSlot");
+        }
+        if (mbCloudRecoveryPendingSlot === slot) mbCloudRecoveryPendingSlot = null;
+
+        if (wasCurrentSlot) {
+            if (mbPhoneSaveTimer !== null) {
+                clearTimeout(mbPhoneSaveTimer);
+                mbPhoneSaveTimer = null;
+            }
+            window._needSave = false;
+            mbCloudSyncReadyForUser = null;
+            currentSlot = -1;
+            mbLoadedSlotOwner = -1;
+            slotData = {};
+            window.dispatchEvent(new CustomEvent("mb:slot-changing", {
+                detail: { from: slot, to: -1, deleted: true }
+            }));
+            showSlotSelectScreen();
+        } else {
+            if (mbCurrentCloudUserId() && typeof mbScheduleCloudSave === "function") {
+                mbScheduleCloudSave();
+            }
+            renderSlotsInGame();
+            var slotScreen = document.getElementById("slotSelectScreen");
+            if (slotScreen && slotScreen.style.display !== "none") showSlotSelectScreen();
+        }
+
+        alert("🗑 Слот " + (slot + 1) + " удалён." +
+            (deletedCloud ? "\nЛокальные данные и облачная копия удалены." : "\nЛокальные данные и резервные копии удалены."));
+        return true;
+    } catch (error) {
+        var message = String(error && (error.message || error.error_description) || error);
+        if (typeof mbCloudStatus === "function") {
+            mbCloudStatus("Удаление слота отменено: " + message, "warning");
+        }
+        alert("Удаление не выполнено.\n\n" + message + "\n\nЛокальное сохранение оставлено без изменений.");
+        return false;
+    } finally {
+        mbSlotDeleteInProgress = false;
+        mbSlotSwitchInProgress = false;
+        if (currentSlot >= 0) renderSlotsInGame();
+    }
+}
+
 async function switchToSlot(slot) {
     slot = Number(slot);
     if (!Number.isInteger(slot) || slot < 0 || slot >= MB_SAVE_SLOT_COUNT || slot === currentSlot) return false;
