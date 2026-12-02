@@ -186,6 +186,7 @@
     // ★★★ ПРЯМОЕ СОХРАНЕНИЕ / ЗАГРУЗКА localStorage ★★★
     // ============================================================
     function saveCraftingToLocalStorage() {
+        if (typeof mbSlotDeleteInProgress !== 'undefined' && mbSlotDeleteInProgress) return false;
         try {
             let data = {
                 resources: JSON.parse(JSON.stringify(resources)),
@@ -251,6 +252,7 @@
 
     // ★★★ ОБЪЕДИНЁННАЯ ФУНКЦИЯ СОХРАНЕНИЯ ★★★
     function saveCraftingData() {
+        if (typeof mbSlotDeleteInProgress !== 'undefined' && mbSlotDeleteInProgress) return false;
         // 1. Синхронизируем в slotData (для game.js)
         try {
             if (typeof slotData !== 'undefined' && slotData) {
