@@ -344,6 +344,7 @@ function mbClearRecoveryArchivesForQuota() {
     return removed;
 }
 function saveGameToSlot(slot) {
+    if (mbSlotDeleteInProgress) return false;
     if (slot !== currentSlot || mbLoadedSlotOwner !== slot) {
         console.error("[MB save] Заблокирована запись: данные не принадлежат целевому слоту.", {
             requestedSlot: slot, currentSlot: currentSlot, loadedSlotOwner: mbLoadedSlotOwner
@@ -1797,7 +1798,7 @@ function mbFlushPendingPhoneSaveNow(force) {
 window.MBFlushPendingPhoneSaveNow = mbFlushPendingPhoneSaveNow;
 
 function saveAll(forceImmediate) {
-    if (currentSlot < 0) return;
+    if (mbSlotDeleteInProgress || currentSlot < 0) return false;
     if (mbLoadedSlotOwner !== currentSlot) {
         console.error("[MB save] Автосохранение заблокировано: активный слот не владеет загруженным игровым состоянием.", {
             currentSlot: currentSlot, loadedSlotOwner: mbLoadedSlotOwner
@@ -4623,6 +4624,13 @@ async function deleteSaveSlot(slot) {
     mbSlotDeleteInProgress = true;
     mbSlotSwitchInProgress = true;
     var wasCurrentSlot = slot === currentSlot;
+    if (wasCurrentSlot) {
+        if (mbPhoneSaveTimer !== null) {
+            clearTimeout(mbPhoneSaveTimer);
+            mbPhoneSaveTimer = null;
+        }
+        window._needSave = false;
+    }
     var deletedCloud = false;
     try {
         var markerUserId = marker && typeof marker.userId === "string" ? marker.userId : null;
