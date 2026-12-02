@@ -4589,8 +4589,13 @@ async function deleteSaveSlot(slot) {
     var slotKey = getSlotKey(slot);
     var meta = loadSlotMeta(slot);
     var marker = mbReadCloudMarker(slot);
-    var hasLocalSave = localStorage.getItem(slotKey) !== null ||
-        localStorage.getItem("crafting_data_v1_slot" + slot) !== null;
+    var hasLocalSave = localStorage.getItem("crafting_data_v1_slot" + slot) !== null;
+    for (var scanIndex = 0; scanIndex < localStorage.length && !hasLocalSave; scanIndex++) {
+        var storedKey = localStorage.key(scanIndex);
+        if (storedKey === slotKey || (storedKey && storedKey.indexOf(slotKey + "_") === 0)) {
+            hasLocalSave = true;
+        }
+    }
     if (!hasLocalSave && !meta.exists && !marker) {
         alert("Этот слот уже пуст. Удалять нечего 🙂");
         return false;
