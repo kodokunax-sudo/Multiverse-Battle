@@ -3337,6 +3337,20 @@
         return { updated_at: row.updated_at, revision: row.revision };
     }
 
+    async function deleteCloudSave(slotIndex) {
+        if (!db || !currentUser) throw new Error('auth_required');
+        if (accountSessionBlocked || activeAccountSessionUserId !== currentUser.id || !activeAccountSessionId) {
+            throw new Error('active_session_required');
+        }
+        var result = await db.rpc('delete_player_cloud_save', {
+            p_session_id: activeAccountSessionId,
+            p_slot_index: normalizeCloudSlotIndex(slotIndex)
+        });
+        if (result.error) throw result.error;
+        if (result.data !== true) throw new Error('cloud_save_delete_failed');
+        return true;
+    }
+
     function bindEvents() {
         if (initialized) return;
         initialized = true;
@@ -4001,6 +4015,7 @@
         },
         getCloudSave: getCloudSave,
         writeCloudSave: writeCloudSave,
+        deleteCloudSave: deleteCloudSave,
         setCloudSaveStatus: setCloudSaveStatus
     };
 })();
