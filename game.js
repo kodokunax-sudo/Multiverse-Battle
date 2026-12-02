@@ -4776,6 +4776,12 @@ async function deleteSaveSlot(slot) {
                 throw new Error("Облачная синхронизация не завершилась. Ничего не удалено, попробуй ещё раз.");
             }
             await window.MBClans.deleteCloudSave(slot);
+            if (typeof window.MBClans.getCloudSave === "function") {
+                var cloudAfterDelete = await window.MBClans.getCloudSave(slot);
+                if (cloudAfterDelete) {
+                    throw new Error("Облачная копия всё ещё существует. Локальный слот не очищен.");
+                }
+            }
             deletedCloud = true;
         }
 
@@ -4797,6 +4803,17 @@ async function deleteSaveSlot(slot) {
         }
         keysToRemove.forEach(function (key) { localStorage.removeItem(key); });
         localStorage.removeItem("crafting_data_v1_slot" + slot);
+
+        var leftoverSlotKeys = [];
+        for (var verifyIndex = 0; verifyIndex < localStorage.length; verifyIndex++) {
+            var verifyKey = localStorage.key(verifyIndex);
+            if (verifyKey === slotKey || (verifyKey && verifyKey.indexOf(slotKey + "_") === 0)) {
+                leftoverSlotKeys.push(verifyKey);
+            }
+        }
+        if (localStorage.getItem("crafting_data_v1_slot" + slot) !== null || leftoverSlotKeys.length) {
+            throw new Error("Проверка не пройдена: часть локальных данных слота осталась. Сообщение об успешном удалении не показано.");
+        }
 
         // The global crafting fallback contains its owning slot. Remove it only
         // when it belongs to the slot being deleted.
