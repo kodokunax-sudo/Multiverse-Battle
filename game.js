@@ -263,6 +263,10 @@ function saveSlotMeta(slot, meta) { localStorage.setItem(getSlotKey(slot) + "_me
 // recreate the removed save through core, crafting, or cloud autosaves.
 const MB_SLOT_GENERATION_KEY_PREFIX = "mb_slot_generation_v1_";
 const MB_SLOT_DELETE_LOCK_KEY_PREFIX = "mb_slot_delete_lock_v1_";
+const MB_SLOT_DELETE_GLOBAL_LOCK_KEY = "mb_slot_delete_global_lock_v1";
+const MB_SLOT_DELETE_COOLDOWN_KEY = "mb_slot_delete_cooldown_until_v1";
+const MB_SLOT_DELETE_COOLDOWN_MS = 10 * 60 * 1000;
+let mbSlotDeleteCooldownUntil = 0;
 function mbSlotGenerationStorageKey(slot) { return MB_SLOT_GENERATION_KEY_PREFIX + slot; }
 function mbSlotDeleteLockStorageKey(slot) { return MB_SLOT_DELETE_LOCK_KEY_PREFIX + slot; }
 function mbReadSlotGeneration(slot) {
@@ -299,6 +303,56 @@ function mbSlotDeleteLockMatches(slot, token) {
         return !!lock && lock.token === token;
     } catch (_error) { return false; }
 }
+function mbGetSlotDeleteCooldownRemaining() {
+    try {
+        var storedUntil = Number(localStorage.getItem(MB_SLOT_DELETE_COOLDOWN_KEY)) || 0;
+        mbSlotDeleteCooldownUntil = Math.max(mbSlotDeleteCooldownUntil, storedUntil);
+    } catch (_error) {}
+    var remaining = Math.max(0, mbSlotDeleteCooldownUntil - Date.now());
+    if (!remaining) {
+        mbSlotDeleteCooldownUntil = 0;
+        try { localStorage.removeItem(MB_SLOT_DELETE_COOLDOWN_KEY); } catch (_error) {}
+    }
+    return remaining;
+}
+function mbFormatSlotDeleteCooldown(remaining) {
+    var totalSeconds = Math.ceil(Math.max(0, remaining) / 1000);
+    var minutes = Math.floor(totalSeconds / 60);
+    var seconds = totalSeconds % 60;
+    return String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
+}
+function mbGlobalSlotDeleteLockIsActive() {
+    try {
+        var raw = localStorage.getItem(MB_SLOT_DELETE_GLOBAL_LOCK_KEY);
+        if (!raw) return false;
+        var lock = JSON.parse(raw);
+        var createdAt = Number(lock && lock.createdAt) || 0;
+        if (!createdAt || Date.now() - createdAt > 300000) {
+            localStorage.removeItem(MB_SLOT_DELETE_GLOBAL_LOCK_KEY);
+            return false;
+        }
+        return true;
+    } catch (_error) {
+        try { localStorage.removeItem(MB_SLOT_DELETE_GLOBAL_LOCK_KEY); } catch (_ignored) {}
+        return false;
+    }
+}
+function mbGlobalSlotDeleteLockMatches(token) {
+    try {
+        var lock = JSON.parse(localStorage.getItem(MB_SLOT_DELETE_GLOBAL_LOCK_KEY) || "null");
+        return !!lock && lock.token === token;
+    } catch (_error) { return false; }
+}
+function mbRefreshSlotDeleteButtons() {
+    var remaining = mbGetSlotDeleteCooldownRemaining();
+    document.querySelectorAll("[data-mb-slot-delete-button]").forEach(function (button) {
+        var label = button.getAttribute("data-ready-label") || "🗑 Удалить";
+        button.disabled = remaining > 0;
+        button.textContent = remaining > 0
+            ? "⏳ КД " + mbFormatSlotDeleteCooldown(remaining)
+            : label;
+    });
+}
 function mbIsSlotGenerationCurrent(slot, generation) {
     return Number.isInteger(slot) && slot >= 0 && slot < MB_SAVE_SLOT_COUNT &&
         generation === mbReadSlotGeneration(slot) && !mbSlotDeleteLockIsActive(slot);
@@ -312,6 +366,9 @@ function mbIsSlotWriteAllowed(slot) {
 window.MBIsSlotWriteAllowed = mbIsSlotWriteAllowed;
 
 window.addEventListener("storage", function (event) {
+    if (event.key === MB_SLOT_DELETE_COOLDOWN_KEY || event.key === MB_SLOT_DELETE_GLOBAL_LOCK_KEY) {
+        mbRefreshSlotDeleteButtons();
+    }
     if (currentSlot < 0 || event.key !== mbSlotGenerationStorageKey(currentSlot)) return;
     if (mbLoadedSlotGeneration !== null && mbReadSlotGeneration(currentSlot) !== mbLoadedSlotGeneration) {
         var invalidatedSlot = currentSlot;
@@ -4641,11 +4698,12 @@ function showSlotSelectScreen() {
         html += '<div class="slot-select" onclick="showNicknamePrompt(' + i + ')">' +
             '<div style="font-size:20px;font-weight:900;">' + escapeHtml(meta.nickname) + '</div>' +
             '<div style="font-size:12px;color:#aaa;">' + (meta.exists ? 'Есть сохранение' : 'Пустой слот') + '</div>' +
-            '<button class="btn" style="margin-top:9px;padding:5px 12px;font-size:11px;background:#a93232;" onclick="event.stopPropagation();deleteSaveSlot(' + i + ')">🗑 Удалить сохранение</button>' +
+            '<button class="btn" data-mb-slot-delete-button="1" data-ready-label="🗑 Удалить сохранение" style="margin-top:9px;padding:5px 12px;font-size:11px;background:#a93232;" onclick="event.stopPropagation();deleteSaveSlot(' + i + ')">🗑 Удалить сохранение</button>' +
             '</div>';
     }
     let el = document.getElementById("slotList");
     if (el) el.innerHTML = html;
+    mbRefreshSlotDeleteButtons();
 }
 function showNicknamePrompt(slot) { let meta = loadSlotMeta(slot); let nickname = prompt("Введите ник для слота " + (slot + 1) + ":", meta.nickname); if (nickname === null) return; if (nickname.trim() === "" && !meta.exists) return; if (nickname.trim() !== "") { meta.nickname = nickname.trim(); } saveSlotMeta(slot, meta); selectSlot(slot); }
 function renameSlot(slot) { let meta = loadSlotMeta(slot); let nickname = prompt("Новое имя для слота " + (slot + 1) + ":", meta.nickname); if (nickname === null) return; if (nickname.trim() === "") return; meta.nickname = nickname.trim(); saveSlotMeta(slot, meta); if (slot === currentSlot) { slotData.nickname = nickname.trim(); let el = document.getElementById("nicknameDisplay"); if (el) el.innerText = nickname.trim(); } renderSlotsInGame(); }
@@ -4659,12 +4717,13 @@ function renderSlotsInGame() {
             '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">' +
             '<button class="btn" style="padding:4px 12px;font-size:11px;" onclick="event.stopPropagation();switchToSlot(' + i + ')">Загрузить</button>' +
             '<button class="btn" style="padding:4px 12px;font-size:11px;background:#9b59b6;" onclick="event.stopPropagation();renameSlot(' + i + ')">✏️ Имя</button>' +
-            '<button class="btn" style="padding:4px 12px;font-size:11px;background:#a93232;" onclick="event.stopPropagation();deleteSaveSlot(' + i + ')">🗑 Удалить</button>' +
+            '<button class="btn" data-mb-slot-delete-button="1" data-ready-label="🗑 Удалить" style="padding:4px 12px;font-size:11px;background:#a93232;" onclick="event.stopPropagation();deleteSaveSlot(' + i + ')">🗑 Удалить</button>' +
             '</div></div>';
     }
     html += '</div>';
     let el = document.getElementById("slotsListInGame");
     if (el) el.innerHTML = html;
+    mbRefreshSlotDeleteButtons();
 }
 async function deleteSaveSlot(slot) {
     slot = Number(slot);
@@ -4673,10 +4732,16 @@ async function deleteSaveSlot(slot) {
         alert("⏳ Сейчас уже выполняется операция со слотами. Попробуй чуть позже.");
         return false;
     }
+    var cooldownRemaining = mbGetSlotDeleteCooldownRemaining();
+    if (cooldownRemaining > 0) {
+        alert("⏳ Удаление слотов на перезарядке. Осталось " + mbFormatSlotDeleteCooldown(cooldownRemaining) + ".\n\nКД общий для всех 5 слотов.");
+        return false;
+    }
 
     var slotKey = getSlotKey(slot);
     var deleteLockKey = mbSlotDeleteLockStorageKey(slot);
     var deleteLockToken = null;
+    var globalDeleteLockToken = null;
     var meta = loadSlotMeta(slot);
     var marker = mbReadCloudMarker(slot);
     var hasLocalSave = localStorage.getItem("crafting_data_v1_slot" + slot) !== null;
@@ -4686,10 +4751,8 @@ async function deleteSaveSlot(slot) {
             hasLocalSave = true;
         }
     }
-    if (!hasLocalSave && !meta.exists && !marker) {
-        alert("Этот слот уже пуст. Удалять нечего 🙂");
-        return false;
-    }
+    // An empty slot is still a valid deletion target. The same operation also
+    // clears any orphaned metadata, checkpoints, and recovery sidecars.
 
     // Joke fields are fictional and discarded immediately. Never ask for real identity,
     // a real address, an actual birth date, or real payment details.
@@ -4716,7 +4779,38 @@ async function deleteSaveSlot(slot) {
         return false;
     }
 
+    cooldownRemaining = mbGetSlotDeleteCooldownRemaining();
+    if (cooldownRemaining > 0) {
+        alert("⏳ Пока ты заполнял анкету, включилась перезарядка. Осталось " + mbFormatSlotDeleteCooldown(cooldownRemaining) + ".");
+        return false;
+    }
+    if (mbGlobalSlotDeleteLockIsActive()) {
+        alert("⏳ Удаление другого слота уже выполняется в соседней вкладке. Попробуй после завершения.");
+        return false;
+    }
+    globalDeleteLockToken = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+    try {
+        localStorage.setItem(MB_SLOT_DELETE_GLOBAL_LOCK_KEY, JSON.stringify({
+            token: globalDeleteLockToken,
+            createdAt: Date.now()
+        }));
+        if (!mbGlobalSlotDeleteLockMatches(globalDeleteLockToken)) {
+            throw new Error("Не удалось установить общую блокировку удаления.");
+        }
+    } catch (globalLockError) {
+        if (mbGlobalSlotDeleteLockMatches(globalDeleteLockToken)) {
+            try { localStorage.removeItem(MB_SLOT_DELETE_GLOBAL_LOCK_KEY); } catch (_ignored) {}
+        }
+        globalDeleteLockToken = null;
+        alert("Удаление не началось: " + String(globalLockError && globalLockError.message || globalLockError));
+        return false;
+    }
+
     if (mbSlotDeleteLockIsActive(slot)) {
+        if (mbGlobalSlotDeleteLockMatches(globalDeleteLockToken)) {
+            localStorage.removeItem(MB_SLOT_DELETE_GLOBAL_LOCK_KEY);
+        }
+        globalDeleteLockToken = null;
         alert("Этот слот уже удаляется в другой вкладке. Дождись завершения операции.");
         return false;
     }
@@ -4749,14 +4843,14 @@ async function deleteSaveSlot(slot) {
 
         // A cloud marker proves which account owns the remote slot. Never delete
         // another account's cloud data through whichever account happens to be active.
+        var cloudDeletionSkippedReason = null;
         if (markerUserId && (!activeCloudUserId || markerUserId !== activeCloudUserId)) {
-            throw new Error("Для этого слота сохранена облачная копия другого аккаунта. Сначала открой этот слот и войди в аккаунт, которому он принадлежит. Ничего не удалено.");
-        }
-        // If this slot has a saved online login but its cloud marker is missing,
-        // its remote owner cannot be verified from another slot's active account.
-        if (slotHasStoredOnlineIdentity && !markerUserId &&
+            cloudDeletionSkippedReason = "Облачная копия принадлежит другому аккаунту. Она оставлена нетронутой; локальный слот всё равно очищен.";
+            needsCloudDelete = false;
+        } else if (slotHasStoredOnlineIdentity && !markerUserId &&
             (!wasCurrentSlot || !activeCloudUserId)) {
-            throw new Error("У слота сохранён вход в онлайн, но нет отметки о владельце облачной копии. Сначала открой этот слот и войди в его аккаунт, затем повтори удаление. Пока ничего не удалено.");
+            cloudDeletionSkippedReason = "Не удалось подтвердить владельца облачной копии. Локальный слот очищен, но облако не тронуто. Для полного удаления войди в аккаунт этого слота и удали его ещё раз.";
+            needsCloudDelete = false;
         }
 
         if (mbCloudSaveTimer) {
@@ -4833,6 +4927,14 @@ async function deleteSaveSlot(slot) {
         }
         if (mbCloudRecoveryPendingSlot === slot) mbCloudRecoveryPendingSlot = null;
 
+        // Start one shared ten-minute cooldown only after the local deletion
+        // has passed verification. Empty-slot deletions count as well.
+        mbSlotDeleteCooldownUntil = Date.now() + MB_SLOT_DELETE_COOLDOWN_MS;
+        try {
+            localStorage.setItem(MB_SLOT_DELETE_COOLDOWN_KEY, String(mbSlotDeleteCooldownUntil));
+        } catch (_cooldownError) {}
+        mbRefreshSlotDeleteButtons();
+
         if (wasCurrentSlot) {
             if (mbPhoneSaveTimer !== null) {
                 clearTimeout(mbPhoneSaveTimer);
@@ -4858,8 +4960,10 @@ async function deleteSaveSlot(slot) {
             if (slotScreen && slotScreen.style.display !== "none") showSlotSelectScreen();
         }
 
-        alert("🗑 Слот " + (slot + 1) + " удалён." +
-            (deletedCloud ? "\nЛокальные данные и облачная копия удалены." : "\nЛокальные данные и резервные копии удалены."));
+        alert("🗑 Слот " + (slot + 1) + " очищен." +
+            (deletedCloud ? "\nЛокальные данные и облачная копия удалены." : "\nЛокальные данные и резервные копии удалены.") +
+            (cloudDeletionSkippedReason ? "\n\n⚠️ " + cloudDeletionSkippedReason : "") +
+            "\n\nСледующее удаление будет доступно через 10 минут.");
         return true;
     } catch (error) {
         var message = String(error && (error.message || error.error_description) || error);
@@ -4874,7 +4978,11 @@ async function deleteSaveSlot(slot) {
         if (deleteLockToken && mbSlotDeleteLockMatches(slot, deleteLockToken)) {
             try { localStorage.removeItem(deleteLockKey); } catch (_error) {}
         }
+        if (globalDeleteLockToken && mbGlobalSlotDeleteLockMatches(globalDeleteLockToken)) {
+            try { localStorage.removeItem(MB_SLOT_DELETE_GLOBAL_LOCK_KEY); } catch (_error) {}
+        }
         if (currentSlot >= 0) renderSlotsInGame();
+        mbRefreshSlotDeleteButtons();
     }
 }
 
@@ -5088,6 +5196,10 @@ window.MBGameCards = {
 };
 
 document.addEventListener("DOMContentLoaded", function () {
+    // Keep every visible slot-delete button in sync with the shared cooldown.
+    mbRefreshSlotDeleteButtons();
+    window.setInterval(mbRefreshSlotDeleteButtons, 1000);
+
     // Реванш с Живым Камнем Прайм после победы: основной прогресс сохранения не сбрасывается.
     (function installLivingStonePrimeRematch() {
         var oldAntiSpiralRematch = document.getElementById("antiSpiralRematchBtn");
