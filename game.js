@@ -633,13 +633,13 @@ function mbReadCurrentLocalSave(slot) {
     } catch (_error) { return null; }
 }
 function mbSlotNeedsCloudRecovery(slot, meta) {
-    // If a slot was previously used, never silently turn a missing or malformed save into a new game.
+    // The old cloud-slot binding table was removed. Use only current, slot-owned
+    // evidence so empty slots can open normally without a missing helper call.
     var rawExists = localStorage.getItem(getSlotKey(slot)) !== null;
     var marker = mbReadCloudMarker(slot);
-    var bindings = mbReadCloudBindings();
+    var storedOnlineSession = localStorage.getItem("mb-multiverse-battle-auth-slot-" + slot) !== null;
     return rawExists || !!(meta && meta.exists) ||
-        !!(marker && marker.userId) ||
-        !!(bindings.bySlot && bindings.bySlot[String(slot)]);
+        !!(marker && marker.userId) || storedOnlineSession;
 }
 function mbValidateCloudSave(data) {
     return !!data && typeof data === 'object' && !Array.isArray(data) &&
@@ -4992,6 +4992,10 @@ async function switchToSlot(slot) {
 
     mbSlotSwitchInProgress = true;
     var previousSlot = currentSlot;
+    var previousLoadedSlotOwner = mbLoadedSlotOwner;
+    var previousLoadedSlotGeneration = mbLoadedSlotGeneration;
+    var previousCloudRecoveryPendingSlot = mbCloudRecoveryPendingSlot;
+    var previousSlotState = null;
     try {
         if (mbLoadedSlotOwner !== previousSlot) {
             mbCloudStatus('Переключение отменено: текущий слот ещё не загружен полностью. Повтори попытку.', 'warning');
@@ -5005,6 +5009,8 @@ async function switchToSlot(slot) {
         } else {
             saveAll(true);
         }
+        try { previousSlotState = JSON.parse(JSON.stringify(slotData || {})); }
+        catch (_snapshotError) { previousSlotState = null; }
 
         var outgoingUserId = mbCurrentCloudUserId();
         if (outgoingUserId) {
@@ -5063,7 +5069,41 @@ async function switchToSlot(slot) {
         return true;
     } catch (error) {
         console.error("[MB slot] Не удалось переключить слот:", error && error.message ? error.message : error);
-        mbCloudStatus('Не удалось переключить слот. Сохранение исходного слота оставлено без изменений.', 'error');
+        if (currentSlot !== previousSlot) {
+            var failedTargetSlot = currentSlot;
+            window.dispatchEvent(new CustomEvent("mb:slot-changing", {
+                detail: { from: failedTargetSlot, to: previousSlot, rollback: true }
+            }));
+            currentSlot = previousSlot;
+            mbLoadedSlotOwner = previousLoadedSlotOwner;
+            mbLoadedSlotGeneration = previousLoadedSlotGeneration;
+            mbCloudRecoveryPendingSlot = previousCloudRecoveryPendingSlot;
+            if (previousSlot >= 0 && previousSlotState) {
+                try {
+                    loadGameData(previousSlotState);
+                    if (typeof window.loadCraftingFromLocalStorage === "function") {
+                        window.loadCraftingFromLocalStorage();
+                    }
+                } catch (restoreError) {
+                    console.error("[MB slot] Не удалось восстановить исходное состояние:", restoreError);
+                    currentSlot = -1;
+                    mbLoadedSlotOwner = -1;
+                    mbLoadedSlotGeneration = null;
+                    slotData = {};
+                    showSlotSelectScreen();
+                    mbCloudStatus("Переключение отменено. Исходный слот нужно открыть заново.", 'error');
+                    return false;
+                }
+                finishSlotLoad(previousSlot);
+            } else {
+                currentSlot = -1;
+                mbLoadedSlotOwner = -1;
+                mbLoadedSlotGeneration = null;
+                slotData = {};
+                showSlotSelectScreen();
+            }
+        }
+        mbCloudStatus('Не удалось переключить слот. Исходное сохранение восстановлено.', 'error');
         return false;
     } finally {
         mbSlotSwitchInProgress = false;
