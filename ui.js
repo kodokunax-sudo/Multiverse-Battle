@@ -980,15 +980,20 @@ function renderEvoTab() {
     } 
     
     let tNames = team.map(idx => myCards[idx]?.name).filter(Boolean);
-    let luffyForms = ["Луффи", "Луффи (2 гир)", "Луффи (Таймскип)", "Луффи (4 гир)", "Луффи: Ника, Бог Солнца"];
-    let hasAllLuffys = luffyForms.every(form => tNames.includes(form));
-    let onlyFive = team.length === 5;
-    let allAreLuffys = team.every(idx => luffyForms.includes(myCards[idx]?.name));
+    let luffyForms = ["Луффи", "Луффи (2 гир)", "Луффи (Таймскип)", "Луффи (4 гир: боусман)", "Луффи (Гир 4: Снейкмен)", "Луффи: Ника, Бог Солнца"];
+    let teamLuffyForms = team.map(idx => {
+        let name = myCards[idx]?.name;
+        return name === "Луффи (4 гир)" ? "Луффи (4 гир: боусман)" : name;
+    }).filter(Boolean);
+    let matchedLuffyForms = luffyForms.filter(form => teamLuffyForms.includes(form)).length;
+    let hasAllLuffys = matchedLuffyForms === luffyForms.length;
+    let onlySix = team.length === 6;
+    let allAreLuffys = teamLuffyForms.length === 6 && teamLuffyForms.every(form => luffyForms.includes(form));
     let luffyDone = evoProgress.luffyKingUnlocked;
     
     let html = "";
-    html += '<div class="evo-quest ' + (luffyDone ? 'done' : '') + '"><b>👑 Луффи : Король пиратов</b><br>Соберите 5 Луффи в команду (только они) и победите босса 500 волны.<br>';
-    html += '<small>Луффи: ' + (hasAllLuffys ? '✅' : '❌') + ' | 5 карт: ' + (onlyFive ? '✅' : '❌ (' + team.length + ')') + ' | Все Луффи: ' + (allAreLuffys ? '✅' : '❌') + '</small><br>';
+    html += '<div class="evo-quest ' + (luffyDone ? 'done' : '') + '"><b>👑 Луффи : Король пиратов</b><br>Соберите все 6 форм Луффи (по одной каждой, только они) и победите босса 500 волны.<br>';
+    html += '<small>Формы: ' + matchedLuffyForms + '/6 ' + (hasAllLuffys ? '✅' : '❌') + ' | 6 карт: ' + (onlySix ? '✅' : '❌ (' + team.length + ')') + ' | Только Луффи: ' + (allAreLuffys ? '✅' : '❌') + '</small><br>';
     html += '<b>Статус:</b> ' + (luffyDone ? '✅' : '❌') + '</div>';
     
     let hasSaitama = tNames.includes("Сайтама");
