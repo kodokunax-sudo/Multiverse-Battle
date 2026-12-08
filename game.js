@@ -3757,20 +3757,24 @@ function checkEvolutionQuests() {
     if (!evolutionUnlocked) return; 
     
     let tNames = team.map(idx => myCards[idx]?.name).filter(Boolean); 
-    let luffyForms = ["Луффи", "Луффи (2 гир)", "Луффи (Таймскип)", "Луффи (4 гир)", "Луффи: Ника, Бог Солнца"]; 
+    let luffyForms = ["Луффи", "Луффи (2 гир)", "Луффи (Таймскип)", "Луффи (4 гир: боусман)", "Луффи (Гир 4: Снейкмен)", "Луффи: Ника, Бог Солнца"];
+    let teamLuffyForms = team.map(idx => {
+        let name = myCards[idx]?.name;
+        return name === "Луффи (4 гир)" ? "Луффи (4 гир: боусман)" : name;
+    }).filter(Boolean);
     
     if (wave === 500 && !evoProgress.luffyKingUnlocked && currentEnemy && currentEnemy.hp <= 0) { 
-        let hasAllLuffys = luffyForms.every(form => tNames.includes(form)); 
-        let onlyFiveCards = team.length === 5; 
-        let allAreLuffys = team.every(idx => luffyForms.includes(myCards[idx]?.name)); 
-        if (hasAllLuffys && onlyFiveCards && allAreLuffys) { 
+        let hasAllLuffys = luffyForms.every(form => teamLuffyForms.includes(form));
+        let onlySixCards = team.length === 6;
+        let allAreLuffys = teamLuffyForms.length === 6 && teamLuffyForms.every(form => luffyForms.includes(form));
+        if (hasAllLuffys && onlySixCards && allAreLuffys) {
             evoProgress.luffyKingUnlocked = true; 
             let template = customCardTemplates["Эволюционная"].find(t => t.name === "Луффи : Король пиратов"); 
             if (template) { 
                 let c = createCardFromTemplate(template, "Эволюционная"); 
                 c.unsellable = true; 
                 myCards.push(c); 
-                alert("🧬 Эволюция: Луффи : Король пиратов!\n\n5 Луффи победили Короля Пиратов!"); 
+                alert("🧬 Эволюция: Луффи : Король пиратов!\n\nВсе 6 форм Луффи победили Короля Пиратов!");
                 sfxRebirth(); 
                 saveAll(); 
             } 
