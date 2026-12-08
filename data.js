@@ -2102,7 +2102,7 @@ const customCardTemplates = {
             masteryTitle: "Обнулил даже свой будильник", masteryTitleId: "mastery_character_96ba4ab3", masteryTitleIcon: "✦"}
     ],
     "Эволюционная": [
-        { name: "Луффи : Король пиратов", universe: "One Piece", damage: 1200, hp: 2000, speed: 4.5, minRebirth: 5, ability: { type: "bossDamage", value: 0.50, desc: "+50% боссам", bossReduction: 0.40 }, unsellable: true, desc: "Король пиратов. +50% урона боссам и -40% получаемого урона при битве с боссом. Чтобы получить: соберите 5 разных Луффи в команду (ровно 5 карт) и победите босса 500 волны.",
+        { name: "Луффи : Король пиратов", universe: "One Piece", damage: 1200, hp: 2000, speed: 4.5, minRebirth: 5, ability: { type: "bossDamage", value: 0.50, desc: "+50% боссам", bossReduction: 0.40 }, unsellable: true, desc: "Король пиратов. +50% урона боссам и -40% получаемого урона при битве с боссом. Чтобы получить: соберите все 6 разных форм Луффи в команду (ровно 6 карт) и победите босса 500 волны.",
             masteryTitle: "Король пиратов, но сначала поесть", masteryTitleId: "mastery_character_04b0528f", masteryTitleIcon: "✦" },
         { name: "Сайтама/Гароу", universe: "Эволюция", damage: 1500, hp: 2500, speed: 5.0, minRebirth: 5, ability: { type: "oneShot", chance: 0.15, desc: "15% ваншот" }, statusAbility: { type: "scaleWithWins", value: 0.03, desc: "+3% силы/волна" }, unsellable: true, desc: "Слияние сильнейших. 15% шанс ваншота и +3% силы за каждую волну. Чтобы получить: ваншотните 2000 врагов способностью Сайтамы (Сайтама + Космический Гароу в команде).",
             masteryTitle: "Один бьёт с одного удара, второй ищет патч", masteryTitleId: "mastery_character_73126a34", masteryTitleIcon: "✦" },
