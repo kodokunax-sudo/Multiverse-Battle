@@ -695,41 +695,122 @@ function renderDuplicateSellSettings() {
 
     const oldMode = document.getElementById("autoDuplicateRuleMode");
     const oldTarget = document.getElementById("autoDuplicateRuleTarget");
+    const oldKeep = document.getElementById("autoDuplicateRuleKeep");
     const mode = oldMode && oldMode.value === "card" ? "card" : "rarity";
     const previousTarget = oldTarget ? oldTarget.value : "";
+    const keepValue = oldKeep ? oldKeep.value : "1";
     const eligible = (Array.isArray(myCards) ? myCards : []).filter(function(card) {
         return card && !card.unsellable && card.rarity !== "Звёздная" && card.name;
     });
 
+    const rarityMeta = {
+        "Обычная": { icon: "⚪", color: "#b9c3d0" },
+        "Редкая": { icon: "🔵", color: "#55a8ff" },
+        "Сверх редкая": { icon: "🟢", color: "#55dfad" },
+        "Эпик": { icon: "🟣", color: "#c27bff" },
+        "Мифическая": { icon: "🔴", color: "#ff6969" },
+        "Легендарная": { icon: "🟡", color: "#ffd166" },
+        "Секретная": { icon: "🌌", color: "#dc83ff" },
+        "Эволюционная": { icon: "✨", color: "#ff9f54" },
+        "Босс": { icon: "👑", color: "#ff8066" },
+        "Пасхалка": { icon: "🥚", color: "#80e4df" }
+    };
+    function getArt(name) {
+        if (typeof getCardImage !== "function") return null;
+        const path = getCardImage(name);
+        return typeof path === "string" && path.trim() ? path : null;
+    }
+    function getRarityInfo(rarity) {
+        return rarityMeta[rarity] || { icon: "🎴", color: "#8bcfff" };
+    }
+
     let options = [];
+    let characterCards = new Map();
     if (mode === "rarity") {
         const counts = new Map();
         eligible.forEach(function(card) {
             counts.set(card.rarity, (counts.get(card.rarity) || 0) + 1);
         });
         options = Array.from(counts.entries()).map(function(entry) {
-            return { value: entry[0], label: entry[0] + " · карт: " + entry[1] };
-        }).sort(function(a, b) { return a.label.localeCompare(b.label, "ru"); });
+            return { value: entry[0], count: entry[1] };
+        }).sort(function(a, b) { return String(a.value).localeCompare(String(b.value), "ru"); });
     } else {
-        const counts = new Map();
         eligible.forEach(function(card) {
-            counts.set(card.name, (counts.get(card.name) || 0) + 1);
+            if (!characterCards.has(card.name)) characterCards.set(card.name, { count: 0, card: card });
+            characterCards.get(card.name).count++;
         });
-        options = Array.from(counts.entries()).map(function(entry) {
-            return { value: entry[0], label: entry[0] + " · копий: " + entry[1] };
+        options = Array.from(characterCards.entries()).map(function(entry) {
+            return { value: entry[0], count: entry[1].count, card: entry[1].card };
         }).sort(function(a, b) { return a.value.localeCompare(b.value, "ru"); });
     }
 
     const targetValue = options.some(function(option) { return option.value === previousTarget; })
         ? previousTarget
         : (options[0] ? options[0].value : "");
-    const targetOptions = options.length
-        ? options.map(function(option) {
-            return '<option value="' + mbAutoProgressEscape(option.value) + '"' +
-                (option.value === targetValue ? ' selected' : '') + '>' +
-                mbAutoProgressEscape(option.label) + '</option>';
-        }).join("")
-        : '<option value="" selected disabled>Нет подходящих карт</option>';
+    const selectedOption = options.find(function(option) { return option.value === targetValue; }) || null;
+    const targetInputValue = mbAutoProgressEscape(targetValue);
+    const hiddenInputs = '<input type="hidden" id="autoDuplicateRuleMode" value="' + mode + '">' +
+        '<input type="hidden" id="autoDuplicateRuleTarget" value="' + targetInputValue + '">';
+
+    let targetGridHtml = "";
+    if (mode === "rarity") {
+        targetGridHtml = options.length ? options.map(function(option) {
+            const info = getRarityInfo(option.value);
+            const selected = option.value === targetValue;
+            return '<button class="auto-duplicate-rarity-pick' + (selected ? ' is-selected' : '') + '" type="button" ' +
+                'data-duplicate-target="' + mbAutoProgressEscape(option.value) + '" style="--duplicate-pick-accent:' + info.color + '" ' +
+                'aria-pressed="' + selected + '">' +
+                '<span class="auto-duplicate-rarity-icon">' + info.icon + '</span>' +
+                '<strong>' + mbAutoProgressEscape(option.value) + '</strong>' +
+                '<small>' + option.count + ' карт в коллекции</small>' +
+                '<span class="auto-duplicate-pick-check">✓</span></button>';
+        }).join("") : '<div class="auto-duplicate-no-options">Нет доступных редкостей для настройки.</div>';
+    } else {
+        targetGridHtml = options.length ? options.map(function(option) {
+            const art = getArt(option.value);
+            const selected = option.value === targetValue;
+            const rarity = option.card ? option.card.rarity : "";
+            const info = getRarityInfo(rarity);
+            const portrait = art
+                ? '<img class="auto-duplicate-character-art" src="' + mbAutoProgressEscape(art) + '" alt="' + mbAutoProgressEscape(option.value) + '" loading="lazy" decoding="async">' +
+                    '<span class="auto-duplicate-character-fallback">' + mbAutoProgressEscape(option.value.slice(0, 1).toUpperCase()) + '</span>'
+                : '<span class="auto-duplicate-character-fallback is-placeholder">🎴</span>';
+            return '<button class="auto-duplicate-character-pick' + (selected ? ' is-selected' : '') + '" type="button" ' +
+                'data-duplicate-target="' + mbAutoProgressEscape(option.value) + '" data-character-name="' + mbAutoProgressEscape(option.value.toLowerCase()) + '" ' +
+                'style="--duplicate-pick-accent:' + info.color + '" aria-pressed="' + selected + '">' +
+                '<span class="auto-duplicate-character-portrait' + (art ? ' has-art' : '') + '">' + portrait + '</span>' +
+                '<strong>' + mbAutoProgressEscape(option.value) + '</strong>' +
+                '<small>' + option.count + ' копий</small>' +
+                '<span class="auto-duplicate-pick-check">✓</span></button>';
+        }).join("") : '<div class="auto-duplicate-no-options">Нет доступных персонажей для настройки.</div>';
+    }
+
+    let selectedPreviewHtml = "";
+    if (selectedOption) {
+        if (mode === "card") {
+            const art = getArt(selectedOption.value);
+            const info = getRarityInfo(selectedOption.card ? selectedOption.card.rarity : "");
+            const portrait = art
+                ? '<img class="auto-duplicate-preview-art" src="' + mbAutoProgressEscape(art) + '" alt="' + mbAutoProgressEscape(selectedOption.value) + '" loading="lazy" decoding="async">' +
+                    '<span class="auto-duplicate-preview-fallback">' + mbAutoProgressEscape(selectedOption.value.slice(0, 1).toUpperCase()) + '</span>'
+                : '<span class="auto-duplicate-preview-fallback is-placeholder">🎴</span>';
+            selectedPreviewHtml = '<div class="auto-duplicate-selected-preview">' +
+                '<div class="auto-duplicate-preview-portrait' + (art ? ' has-art' : '') + '" style="--duplicate-pick-accent:' + info.color + '">' + portrait + '</div>' +
+                '<div class="auto-duplicate-preview-copy"><span>ВЫБРАН ПЕРСОНАЖ</span><strong>' + mbAutoProgressEscape(selectedOption.value) + '</strong>' +
+                '<small>' + mbAutoProgressEscape(selectedOption.card ? selectedOption.card.rarity : "Персонаж") + ' · найдено копий: ' + selectedOption.count + '</small></div>' +
+                '<div class="auto-duplicate-preview-total"><strong>' + selectedOption.count + '</strong><small>КОПИЙ</small></div></div>';
+        } else {
+            const info = getRarityInfo(selectedOption.value);
+            selectedPreviewHtml = '<div class="auto-duplicate-selected-preview">' +
+                '<div class="auto-duplicate-preview-rarity" style="--duplicate-pick-accent:' + info.color + '">' + info.icon + '</div>' +
+                '<div class="auto-duplicate-preview-copy"><span>ВЫБРАНА РЕДКОСТЬ</span><strong>' + mbAutoProgressEscape(selectedOption.value) + '</strong>' +
+                '<small>Лимит применяется отдельно к каждому персонажу этой редкости.</small></div>' +
+                '<div class="auto-duplicate-preview-total"><strong>' + selectedOption.count + '</strong><small>КАРТ</small></div></div>';
+        }
+    } else {
+        selectedPreviewHtml = '<div class="auto-duplicate-selected-preview is-empty"><div class="auto-duplicate-preview-rarity">🎴</div>' +
+            '<div class="auto-duplicate-preview-copy"><span>НЕТ ВЫБОРА</span><strong>Добавь подходящую карту</strong><small>После этого здесь появится выбранная редкость или персонаж.</small></div></div>';
+    }
 
     const rules = Array.isArray(window.autoDuplicateSellRules) ? window.autoDuplicateSellRules : [];
     const rulesHtml = rules.length ? rules.map(function(rule, index) {
@@ -741,7 +822,12 @@ function renderDuplicateSellSettings() {
         const active = rule.active !== false;
         const label = isCard ? "Персонаж" : "Редкость";
         const countLabel = isCard ? "копий персонажа" : "карт этой редкости";
+        const art = isCard ? getArt(rule.target) : null;
+        const thumb = art
+            ? '<img src="' + mbAutoProgressEscape(art) + '" alt="" loading="lazy" decoding="async">'
+            : '<span>' + (isCard ? '🎴' : getRarityInfo(rule.target).icon) + '</span>';
         return '<div class="auto-duplicate-rule ' + (active ? 'is-active' : 'is-off') + '">' +
+            '<div class="auto-duplicate-rule-thumb">' + thumb + '</div>' +
             '<div class="auto-duplicate-rule-info"><strong>' + label + ': ' + target + '</strong>' +
             '<small>Оставлять ' + Math.max(1, Number(rule.keep) || 1) + ' лучших · сейчас ' + countLabel + ': ' + count + '</small>' +
             '<small>' + (active ? '🟢 Правило включено' : '⚪ Правило выключено') + '</small></div>' +
@@ -752,16 +838,68 @@ function renderDuplicateSellSettings() {
     }).join("") : '<div class="auto-duplicate-empty">Пока нет правил. Например: выбрать Луффи и оставить 3 лучшие копии.</div>';
 
     root.innerHTML = '<div class="auto-duplicate-box">' +
-        '<div class="auto-duplicate-title">🧬 Продажа дубликатов</div>' +
-        '<div class="auto-duplicate-hint">Можно настроить правило для редкости или одного персонажа. Для редкости лимит считается отдельно по каждому персонажу. Система оставит самые прокачанные копии, а лишние слабые продаст.</div>' +
-        '<div class="auto-duplicate-form">' +
-        '<label>Что отслеживать<select id="autoDuplicateRuleMode" onchange="renderDuplicateSellSettings()">' +
-        '<option value="rarity"' + (mode === "rarity" ? ' selected' : '') + '>По редкости</option>' +
-        '<option value="card"' + (mode === "card" ? ' selected' : '') + '>По персонажу</option></select></label>' +
-        '<label>Выбрать<select id="autoDuplicateRuleTarget">' + targetOptions + '</select></label>' +
-        '<label>Сколько лучших копий оставить<input id="autoDuplicateRuleKeep" type="number" min="1" max="999" step="1" value="1" inputmode="numeric"></label>' +
-        '<button class="btn btn-primary auto-duplicate-add" type="button" onclick="mbAddDuplicateSellRuleFromUI()" ' + (options.length ? '' : 'disabled') + '>＋ Добавить правило</button>' +
-        '</div><div class="auto-duplicate-rules">' + rulesHtml + '</div></div>';
+        '<div class="auto-duplicate-title"><span class="auto-duplicate-title-icon">🧬</span><span>Продажа дубликатов</span><span class="auto-duplicate-title-tag">НАСТРОЙКА</span></div>' +
+        '<div class="auto-duplicate-hint">Выбери, что отслеживать. Для редкости лимит считается отдельно по каждому персонажу. При продаже система оставит самые прокачанные копии.</div>' +
+        '<div class="auto-duplicate-modebar" role="group" aria-label="Тип правила">' +
+        '<button class="auto-duplicate-mode-btn' + (mode === "rarity" ? ' is-active' : '') + '" type="button" data-duplicate-mode="rarity" aria-pressed="' + (mode === "rarity") + '"><span>✦</span><span><strong>По редкости</strong><small>Все персонажи выбранной редкости</small></span></button>' +
+        '<button class="auto-duplicate-mode-btn' + (mode === "card" ? ' is-active' : '') + '" type="button" data-duplicate-mode="card" aria-pressed="' + (mode === "card") + '"><span>♟</span><span><strong>По персонажу</strong><small>Только выбранный персонаж</small></span></button>' +
+        '</div>' + hiddenInputs +
+        '<div class="auto-duplicate-picker">' +
+        '<div class="auto-duplicate-picker-heading"><span>ШАГ 1 · ' + (mode === "card" ? 'ВЫБЕРИ ПЕРСОНАЖА' : 'ВЫБЕРИ РЕДКОСТЬ') + '</span><small>' + options.length + ' вариантов</small></div>' +
+        (mode === "card" ? '<input id="autoDuplicateCharacterSearch" class="auto-duplicate-search" type="search" placeholder="⌕ Найти персонажа..." autocomplete="off">' : '') +
+        '<div class="' + (mode === "card" ? 'auto-duplicate-character-grid' : 'auto-duplicate-rarity-grid') + '">' + targetGridHtml + '</div>' +
+        selectedPreviewHtml +
+        '</div>' +
+        '<div class="auto-duplicate-config">' +
+        '<div class="auto-duplicate-config-heading">ШАГ 2 · СКОЛЬКО КОПИЙ СОХРАНИТЬ?</div>' +
+        '<div class="auto-duplicate-config-row">' +
+        '<div class="auto-duplicate-keep-control"><button class="auto-duplicate-keep-step" type="button" data-keep-change="-1" aria-label="Уменьшить количество">−</button>' +
+        '<input id="autoDuplicateRuleKeep" type="number" min="1" max="999" step="1" value="' + mbAutoProgressEscape(keepValue) + '" inputmode="numeric">' +
+        '<button class="auto-duplicate-keep-step" type="button" data-keep-change="1" aria-label="Увеличить количество">＋</button></div>' +
+        '<button class="btn btn-primary auto-duplicate-add" type="button" onclick="mbAddDuplicateSellRuleFromUI()" ' + (options.length ? '' : 'disabled') + '>＋ СОЗДАТЬ ПРАВИЛО</button>' +
+        '</div><div class="auto-duplicate-config-note">Останутся копии с самой высокой прокачкой. Более слабые дубликаты будут продаваться автоматически.</div>' +
+        '</div><div class="auto-duplicate-rules-heading">АКТИВНЫЕ ПРАВИЛА <span>' + rules.length + '</span></div>' +
+        '<div class="auto-duplicate-rules">' + rulesHtml + '</div></div>';
+
+    root.querySelectorAll("[data-duplicate-mode]").forEach(function(button) {
+        button.addEventListener("click", function() {
+            const modeInput = document.getElementById("autoDuplicateRuleMode");
+            const targetInput = document.getElementById("autoDuplicateRuleTarget");
+            if (modeInput) modeInput.value = button.getAttribute("data-duplicate-mode") === "card" ? "card" : "rarity";
+            if (targetInput) targetInput.value = "";
+            renderDuplicateSellSettings();
+        });
+    });
+    root.querySelectorAll("[data-duplicate-target]").forEach(function(button) {
+        button.addEventListener("click", function() {
+            const targetInput = document.getElementById("autoDuplicateRuleTarget");
+            if (targetInput) targetInput.value = button.getAttribute("data-duplicate-target") || "";
+            renderDuplicateSellSettings();
+        });
+    });
+    root.querySelectorAll("[data-keep-change]").forEach(function(button) {
+        button.addEventListener("click", function() {
+            const input = document.getElementById("autoDuplicateRuleKeep");
+            if (!input) return;
+            const current = Math.max(1, Math.min(999, Math.floor(Number(input.value) || 1)));
+            input.value = Math.max(1, Math.min(999, current + Number(button.getAttribute("data-keep-change") || 0)));
+        });
+    });
+    root.querySelectorAll(".auto-duplicate-character-art, .auto-duplicate-preview-art").forEach(function(image) {
+        image.addEventListener("error", function() {
+            if (this.parentElement) this.parentElement.classList.add("is-missing");
+        });
+    });
+    const searchInput = document.getElementById("autoDuplicateCharacterSearch");
+    if (searchInput) {
+        searchInput.addEventListener("input", function() {
+            const query = this.value.trim().toLocaleLowerCase("ru");
+            root.querySelectorAll(".auto-duplicate-character-pick").forEach(function(button) {
+                const name = button.getAttribute("data-character-name") || "";
+                button.hidden = query !== "" && name.indexOf(query) === -1;
+            });
+        });
+    }
 }
 
 function renderBulkSell() {
