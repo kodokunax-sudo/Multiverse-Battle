@@ -8,7 +8,12 @@ function matchesCardRarityFilter(card, selectedRarity) {
 }
 
 // ========== ОТРИСОВКА КАРТОЧЕК ==========
-function renderMyCards() { 
+function renderMyCards() {
+    if (typeof checkAutoSell === "function" &&
+        typeof rebirthCount !== "undefined" && rebirthCount >= 1 &&
+        typeof window !== "undefined" && !window.__mbAutoSellRunning) {
+        checkAutoSell();
+    }
     let c = document.getElementById("collectionGrid"); 
     let totalEl = document.getElementById("totalCards");
     let shownEl = document.getElementById("shownCards");
