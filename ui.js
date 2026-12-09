@@ -644,9 +644,167 @@ function renderActiveBuffs() {
 
 function renderFreeSpins() { let el = document.getElementById("freeSpinsCount"); if (el) el.innerText = freeSpins; }
 
-function renderBulkSell() { let c = document.getElementById("bulkSellItems"); if (rebirthCount < 1) { c.innerHTML = '<div class="shop-item"><div style="color:#888;font-weight:bold;text-align:center;width:100%;">🔒 Авто-продажа откроется после 1 ребиртха</div></div>'; return; } c.innerHTML = bulkSellOptions.map(o => { let cost = getAutoSellCost(o.rarity); let pur = purchasedAutoSell[o.rarity] || false; let act = autoSellSettings[o.rarity] || false; let desc = !pur ? '<span style="color:var(--gold);">Купить за ' + cost + '⭐</span>' : (act ? '<span style="color:var(--green);">Активна</span>' : 'Куплена'); let btn; if (!pur) { btn = '<button class="btn btn-primary" style="padding:6px 12px;" onclick="purchaseAutoSell(\'' + o.rarity + '\')">Купить</button>'; } else if (act) { btn = '<button class="btn" style="padding:6px 12px;border-color:var(--green);" onclick="toggleAutoSell(\'' + o.rarity + '\')">Выкл</button>'; } else { btn = '<button class="btn" style="padding:6px 12px;" onclick="toggleAutoSell(\'' + o.rarity + '\')">Выкл ▶</button>'; } return '<div class="shop-item ' + (act ? 'auto-active' : '') + '"><div><strong>' + o.name + '</strong><br><small>' + desc + '</small></div><div>' + btn + '</div></div>'; }).join(''); }
+function mbAutoProgressEscape(value) {
+    return String(value == null ? "" : value)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
 
-function renderAutoRest() { let c = document.getElementById("autoRestItems"); if (rebirthCount < 3) { c.innerHTML = '<div class="shop-item"><div style="color:#888;font-weight:bold;text-align:center;width:100%;">🔒 Авто-отдых откроется после 3 ребиртха</div></div>'; return; } c.innerHTML = autoRestOptions.map(o => { let cost = getAutoRestCost(o.threshold); let pur = autoRest.purchased && autoRest.threshold === o.threshold; let act = autoRest.active && autoRest.threshold === o.threshold; let desc = !pur ? '<span style="color:var(--gold);">Купить за ' + cost + '⭐</span>' : (act ? '<span style="color:var(--green);">Активен</span>' : 'Куплен'); let btn; if (!pur) { btn = '<button class="btn btn-primary" style="padding:6px 12px;" onclick="purchaseAutoRest(' + o.threshold + ')">Купить</button>'; } else if (act) { btn = '<button class="btn" style="padding:6px 12px;border-color:var(--green);" onclick="toggleAutoRest(' + o.threshold + ')">Выкл</button>'; } else { btn = '<button class="btn" style="padding:6px 12px;" onclick="toggleAutoRest(' + o.threshold + ')">Выкл ▶</button>'; } return '<div class="shop-item ' + (act ? 'auto-active' : '') + '"><div><strong>' + o.name + ' усталости</strong><br><small>' + desc + '</small></div><div>' + btn + '</div></div>'; }).join(''); }
+window.mbScrollAutoProgress = function(containerId, direction) {
+    const viewport = document.getElementById(containerId);
+    if (!viewport) return;
+    const distance = Math.max(220, Math.floor(viewport.clientWidth * 0.82));
+    if (typeof viewport.scrollBy === "function") {
+        viewport.scrollBy({ left: distance * (direction < 0 ? -1 : 1), behavior: "smooth" });
+    } else {
+        viewport.scrollLeft += distance * (direction < 0 ? -1 : 1);
+    }
+};
+
+window.mbAddDuplicateSellRuleFromUI = function() {
+    const modeEl = document.getElementById("autoDuplicateRuleMode");
+    const targetEl = document.getElementById("autoDuplicateRuleTarget");
+    const keepEl = document.getElementById("autoDuplicateRuleKeep");
+    if (!modeEl || !targetEl || !keepEl) return;
+    const added = typeof window.mbAddDuplicateSellRule === "function" &&
+        window.mbAddDuplicateSellRule(modeEl.value, targetEl.value, keepEl.value);
+    if (!added && typeof showFloatingText === "function") {
+        showFloatingText("Не удалось добавить правило. Проверь выбранный тип и количество.", "#ff7777");
+    } else if (added && typeof showFloatingText === "function") {
+        showFloatingText("✅ Правило дубликатов сохранено", "#2ecc71");
+    }
+};
+
+function renderDuplicateSellSettings() {
+    const root = document.getElementById("duplicateSellSettings");
+    if (!root) return;
+    if (rebirthCount < 1) {
+        root.innerHTML = '<div class="auto-duplicate-locked">🔒 Правила дубликатов откроются вместе с авто-продажей после 1 ребиртха.</div>';
+        return;
+    }
+
+    const oldMode = document.getElementById("autoDuplicateRuleMode");
+    const oldTarget = document.getElementById("autoDuplicateRuleTarget");
+    const mode = oldMode && oldMode.value === "card" ? "card" : "rarity";
+    const previousTarget = oldTarget ? oldTarget.value : "";
+    const eligible = (Array.isArray(myCards) ? myCards : []).filter(function(card) {
+        return card && !card.unsellable && card.rarity !== "Звёздная" && card.name;
+    });
+
+    let options = [];
+    if (mode === "rarity") {
+        const counts = new Map();
+        eligible.forEach(function(card) {
+            counts.set(card.rarity, (counts.get(card.rarity) || 0) + 1);
+        });
+        options = Array.from(counts.entries()).map(function(entry) {
+            return { value: entry[0], label: entry[0] + " · карт: " + entry[1] };
+        }).sort(function(a, b) { return a.label.localeCompare(b.label, "ru"); });
+    } else {
+        const counts = new Map();
+        eligible.forEach(function(card) {
+            counts.set(card.name, (counts.get(card.name) || 0) + 1);
+        });
+        options = Array.from(counts.entries()).map(function(entry) {
+            return { value: entry[0], label: entry[0] + " · копий: " + entry[1] };
+        }).sort(function(a, b) { return a.value.localeCompare(b.value, "ru"); });
+    }
+
+    const targetValue = options.some(function(option) { return option.value === previousTarget; })
+        ? previousTarget
+        : (options[0] ? options[0].value : "");
+    const targetOptions = options.length
+        ? options.map(function(option) {
+            return '<option value="' + mbAutoProgressEscape(option.value) + '"' +
+                (option.value === targetValue ? ' selected' : '') + '>' +
+                mbAutoProgressEscape(option.label) + '</option>';
+        }).join("")
+        : '<option value="" selected disabled>Нет подходящих карт</option>';
+
+    const rules = Array.isArray(window.autoDuplicateSellRules) ? window.autoDuplicateSellRules : [];
+    const rulesHtml = rules.length ? rules.map(function(rule, index) {
+        const target = mbAutoProgressEscape(rule.target);
+        const isCard = rule.mode === "card";
+        const count = eligible.filter(function(card) {
+            return isCard ? card.name === rule.target : card.rarity === rule.target;
+        }).length;
+        const active = rule.active !== false;
+        const label = isCard ? "Персонаж" : "Редкость";
+        return '<div class="auto-duplicate-rule ' + (active ? 'is-active' : 'is-off') + '">' +
+            '<div class="auto-duplicate-rule-info"><strong>' + label + ': ' + target + '</strong>' +
+            '<small>Оставлять ' + Math.max(1, Number(rule.keep) || 1) + ' лучших · сейчас копий: ' + count + '</small>' +
+            '<small>' + (active ? '🟢 Правило включено' : '⚪ Правило выключено') + '</small></div>' +
+            '<div class="auto-duplicate-rule-actions">' +
+            '<button class="btn" type="button" onclick="mbToggleDuplicateSellRule(' + index + ')">' + (active ? 'Выкл' : 'Вкл') + '</button>' +
+            '<button class="btn" type="button" onclick="mbRemoveDuplicateSellRule(' + index + ')" aria-label="Удалить правило">✖</button>' +
+            '</div></div>';
+    }).join("") : '<div class="auto-duplicate-empty">Пока нет правил. Например: выбрать Луффи и оставить 3 лучшие копии.</div>';
+
+    root.innerHTML = '<div class="auto-duplicate-box">' +
+        '<div class="auto-duplicate-title">🧬 Продажа дубликатов</div>' +
+        '<div class="auto-duplicate-hint">Можно настроить правило для целой редкости или одного персонажа. Система оставит самые прокачанные копии, а лишние слабые продаст.</div>' +
+        '<div class="auto-duplicate-form">' +
+        '<label>Что отслеживать<select id="autoDuplicateRuleMode" onchange="renderDuplicateSellSettings()">' +
+        '<option value="rarity"' + (mode === "rarity" ? ' selected' : '') + '>По редкости</option>' +
+        '<option value="card"' + (mode === "card" ? ' selected' : '') + '>По персонажу</option></select></label>' +
+        '<label>Выбрать<select id="autoDuplicateRuleTarget">' + targetOptions + '</select></label>' +
+        '<label>Сколько лучших копий оставить<input id="autoDuplicateRuleKeep" type="number" min="1" max="999" step="1" value="1" inputmode="numeric"></label>' +
+        '<button class="btn btn-primary auto-duplicate-add" type="button" onclick="mbAddDuplicateSellRuleFromUI()" ' + (options.length ? '' : 'disabled') + '>＋ Добавить правило</button>' +
+        '</div><div class="auto-duplicate-rules">' + rulesHtml + '</div></div>';
+}
+
+function renderBulkSell() {
+    const container = document.getElementById("bulkSellItems");
+    if (container) {
+        const previousScroll = container.scrollLeft;
+        if (rebirthCount < 1) {
+            container.innerHTML = '<div class="auto-progress-slide"><div class="auto-progress-locked">🔒 Авто-продажа откроется после 1 ребиртха</div></div>';
+        } else {
+            container.innerHTML = bulkSellOptions.map(function(option) {
+                const cost = getAutoSellCost(option.rarity);
+                const purchased = purchasedAutoSell[option.rarity] || false;
+                const active = autoSellSettings[option.rarity] || false;
+                const desc = !purchased
+                    ? '<span style="color:var(--gold);">Купить за ' + cost + '⭐</span>'
+                    : (active ? '<span style="color:var(--green);">Активна</span>' : 'Куплена');
+                const button = !purchased
+                    ? '<button class="btn btn-primary" type="button" onclick="purchaseAutoSell(\'' + option.rarity + '\')">Купить</button>'
+                    : '<button class="btn" type="button" onclick="toggleAutoSell(\'' + option.rarity + '\')">' + (active ? 'Выкл' : 'Вкл') + '</button>';
+                return '<div class="auto-progress-slide"><div class="auto-progress-item ' + (active ? 'auto-active' : '') + '">' +
+                    '<strong>' + mbAutoProgressEscape(option.name) + '</strong><small>Продажа всех обычных карт этой редкости</small>' +
+                    '<small>' + desc + '</small>' + button + '</div></div>';
+            }).join("");
+        }
+        container.scrollLeft = previousScroll;
+    }
+    renderDuplicateSellSettings();
+}
+
+function renderAutoRest() {
+    const container = document.getElementById("autoRestItems");
+    if (!container) return;
+    const previousScroll = container.scrollLeft;
+    if (rebirthCount < 3) {
+        container.innerHTML = '<div class="auto-progress-slide"><div class="auto-progress-locked">🔒 Авто-отдых откроется после 3 ребиртха</div></div>';
+    } else {
+        container.innerHTML = autoRestOptions.map(function(option) {
+            const cost = getAutoRestCost(option.threshold);
+            const purchased = autoRest.purchased && autoRest.threshold === option.threshold;
+            const active = autoRest.active && autoRest.threshold === option.threshold;
+            const desc = !purchased
+                ? '<span style="color:var(--gold);">Купить за ' + cost + '⭐</span>'
+                : (active ? '<span style="color:var(--green);">Активен</span>' : 'Куплен');
+            const button = !purchased
+                ? '<button class="btn btn-primary" type="button" onclick="purchaseAutoRest(' + option.threshold + ')">Купить</button>'
+                : '<button class="btn" type="button" onclick="toggleAutoRest(' + option.threshold + ')">' + (active ? 'Выкл' : 'Вкл') + '</button>';
+            return '<div class="auto-progress-slide"><div class="auto-progress-item ' + (active ? 'auto-active' : '') + '">' +
+                '<strong>Порог ' + mbAutoProgressEscape(option.name) + ' усталости</strong>' +
+                '<small>' + desc + '</small>' + button + '</div></div>';
+        }).join("");
+    }
+    container.scrollLeft = previousScroll;
+}
 
 function renderUpgrades() {
     if (typeof renderAfkFarmUpgrades === "function") renderAfkFarmUpgrades();
