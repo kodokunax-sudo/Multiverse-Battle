@@ -1696,7 +1696,7 @@ function loadGameData(d) {
     autoSellSettings = d.autoSellSettings || {}; 
     purchasedAutoSell = d.purchasedAutoSell || {}; 
     autoRest = d.autoRest || {active:false,threshold:90,purchased:false};
-    window.autoDuplicateSellRules = Array.isArray(d.autoDuplicateSellRules) ? d.autoDuplicateSellRules.filter(function(rule) { return rule && (rule.mode === "rarity" || rule.mode === "card") && typeof rule.target === "string" && Number(rule.keep) >= 1; }).map(function(rule) { return { mode: rule.mode, target: rule.target, keep: Math.max(1, Math.floor(Number(rule.keep) || 1)), active: rule.active !== false }; }) : []; 
+    window.autoDuplicateSellRules = Array.isArray(d.autoDuplicateSellRules) ? d.autoDuplicateSellRules.filter(function(rule) { return rule && (rule.mode === "rarity" || rule.mode === "card") && typeof rule.target === "string" && Number.isFinite(Number(rule.keep)) && Number(rule.keep) >= 1; }).map(function(rule) { return { mode: rule.mode, target: rule.target, keep: Math.max(1, Math.floor(Number(rule.keep) || 1)), active: rule.active !== false }; }) : []; 
     
     afkFarmUpgradeLevel = mbRestoreAfkFarmUpgradeBackup(d.afkFarmUpgradeLevel, rebirthCount);
     if (slotData) slotData.afkFarmUpgradeLevel = afkFarmUpgradeLevel;
