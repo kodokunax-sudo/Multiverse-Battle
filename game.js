@@ -1695,7 +1695,8 @@ function loadGameData(d) {
     activeCheckpoint = Math.max(0, Math.min(highestCheckpoint, Math.floor(Number(activeCheckpoint) || 0))); 
     autoSellSettings = d.autoSellSettings || {}; 
     purchasedAutoSell = d.purchasedAutoSell || {}; 
-    autoRest = d.autoRest || {active:false,threshold:90,purchased:false}; 
+    autoRest = d.autoRest || {active:false,threshold:90,purchased:false};
+    window.autoDuplicateSellRules = Array.isArray(d.autoDuplicateSellRules) ? d.autoDuplicateSellRules.filter(function(rule) { return rule && (rule.mode === "rarity" || rule.mode === "card") && typeof rule.target === "string" && Number(rule.keep) >= 1; }).map(function(rule) { return { mode: rule.mode, target: rule.target, keep: Math.max(1, Math.floor(Number(rule.keep) || 1)), active: rule.active !== false }; }) : []; 
     
     afkFarmUpgradeLevel = mbRestoreAfkFarmUpgradeBackup(d.afkFarmUpgradeLevel, rebirthCount);
     if (slotData) slotData.afkFarmUpgradeLevel = afkFarmUpgradeLevel;
@@ -1851,7 +1852,8 @@ function initNewGame() {
     activeCheckpoint = 0; 
     autoSellSettings = {"Обычная":false,"Редкая":false,"Сверх редкая":false,"Эпик":false,"Мифическая":false,"Легендарная":false}; 
     purchasedAutoSell = {"Обычная":false,"Редкая":false,"Сверх редкая":false,"Эпик":false,"Мифическая":false,"Легендарная":false}; 
-    autoRest = {active:false,threshold:90,purchased:false}; 
+    autoRest = {active:false,threshold:90,purchased:false};
+    window.autoDuplicateSellRules = []; 
     
     afkFarmUpgradeLevel = 0;
     if (typeof slotData !== "undefined" && slotData) slotData.afkFarmUpgradeLevel = 0;
@@ -2032,7 +2034,8 @@ function saveAll(forceImmediate) {
     slotData.activeCheckpoint = activeCheckpoint; 
     slotData.autoSellSettings = autoSellSettings; 
     slotData.purchasedAutoSell = purchasedAutoSell; 
-    slotData.autoRest = autoRest; 
+    slotData.autoRest = autoRest;
+    slotData.autoDuplicateSellRules = Array.isArray(window.autoDuplicateSellRules) ? window.autoDuplicateSellRules.map(function(rule) { return { mode: rule.mode, target: rule.target, keep: rule.keep, active: rule.active !== false }; }) : []; 
     delete slotData.abilityUpgradeLevel;
     slotData.afkFarmUpgradeLevel = afkFarmUpgradeLevel;
     slotData.cosmicGarouRetainedWins = cosmicGarouRetainedWins;
@@ -4318,7 +4321,155 @@ function defeat() {
     updatePlayerStats(); 
 }
 function resetGame() { wave = 1; playerHp = window.playerMaxHp || 100; clicksSinceLastCounter = 0; generateEnemy(); fatigue = 0; updateFatigue(); updateRestBtn(); saveAll(); renderEnemy(); }
-function checkAutoSell() { if (rebirthCount < 1) return; let anyActive = false; for (let r in autoSellSettings) { if (autoSellSettings[r]) { anyActive = true; break; } } if (!anyActive) return; for (let i = myCards.length - 1; i >= 0; i--) { let c = myCards[i]; if (!c.unsellable && autoSellSettings[c.rarity]) { points += Math.floor((c.sellPrice || 0) * getStarMult()); if (points > maxPoints) maxPoints = points; removeCard(i); } } saveAll(); renderMyCards(); renderPoints(); }
+function mbGetAutoDuplicateSellRules() {
+    if (!Array.isArray(window.autoDuplicateSellRules)) window.autoDuplicateSellRules = [];
+    return window.autoDuplicateSellRules.filter(function(rule) {
+        return rule && rule.active !== false &&
+            (rule.mode === "rarity" || rule.mode === "card") &&
+            typeof rule.target === "string" && rule.target.length > 0 &&
+            Number.isFinite(Number(rule.keep)) && Number(rule.keep) >= 1;
+    });
+}
+
+window.mbAddDuplicateSellRule = function(ruleMode, target, keepCount) {
+    if (rebirthCount < 1) return false;
+    ruleMode = ruleMode === "card" ? "card" : (ruleMode === "rarity" ? "rarity" : "");
+    target = String(target || "").trim();
+    keepCount = Math.floor(Number(keepCount));
+    if (!ruleMode || !target || !Number.isFinite(keepCount) || keepCount < 1 || keepCount > 999) return false;
+
+    const eligible = (Array.isArray(myCards) ? myCards : []).filter(function(card) {
+        return card && !card.unsellable && card.rarity !== "Звёздная";
+    });
+    const targetExists = ruleMode === "rarity"
+        ? eligible.some(function(card) { return card.rarity === target; })
+        : eligible.some(function(card) { return card.name === target; });
+    if (!targetExists) return false;
+
+    if (!Array.isArray(window.autoDuplicateSellRules)) window.autoDuplicateSellRules = [];
+    const existing = window.autoDuplicateSellRules.find(function(rule) {
+        return rule && rule.mode === ruleMode && rule.target === target;
+    });
+    if (existing) {
+        existing.keep = keepCount;
+        existing.active = true;
+    } else {
+        window.autoDuplicateSellRules.push({
+            mode: ruleMode,
+            target: target,
+            keep: keepCount,
+            active: true
+        });
+    }
+    saveAll();
+    if (typeof renderBulkSell === "function") renderBulkSell();
+    return true;
+};
+
+window.mbToggleDuplicateSellRule = function(ruleIndex) {
+    const rules = window.autoDuplicateSellRules;
+    if (!Array.isArray(rules) || !rules[ruleIndex]) return;
+    rules[ruleIndex].active = rules[ruleIndex].active === false;
+    saveAll();
+    if (typeof renderBulkSell === "function") renderBulkSell();
+};
+
+window.mbRemoveDuplicateSellRule = function(ruleIndex) {
+    const rules = window.autoDuplicateSellRules;
+    if (!Array.isArray(rules) || !rules[ruleIndex]) return;
+    rules.splice(ruleIndex, 1);
+    saveAll();
+    if (typeof renderBulkSell === "function") renderBulkSell();
+};
+
+function checkAutoSell() {
+    if (rebirthCount < 1 || !Array.isArray(myCards) || !myCards.length) return;
+
+    let soldAny = false;
+    for (let i = myCards.length - 1; i >= 0; i--) {
+        const card = myCards[i];
+        if (card && !card.unsellable && card.rarity !== "Звёздная" && autoSellSettings[card.rarity]) {
+            points += Math.floor((card.sellPrice || 0) * getStarMult());
+            if (points > maxPoints) maxPoints = points;
+            removeCard(i);
+            soldAny = true;
+        }
+    }
+
+    // Duplicate rules are applied per character. Higher mastery copies survive;
+    // the weakest copies above the configured keep-count are sold first.
+    const activeRules = mbGetAutoDuplicateSellRules();
+    if (activeRules.length) {
+        const keepByName = new Map();
+        const eligibleCards = myCards.map(function(card, index) {
+            return { card: card, index: index };
+        }).filter(function(entry) {
+            return entry.card && !entry.card.unsellable && entry.card.rarity !== "Звёздная";
+        });
+
+        activeRules.forEach(function(rule) {
+            const matchedByName = new Map();
+            eligibleCards.forEach(function(entry) {
+                const matches = rule.mode === "rarity"
+                    ? entry.card.rarity === rule.target
+                    : entry.card.name === rule.target;
+                if (!matches) return;
+                const name = String(entry.card.name || "");
+                if (!matchedByName.has(name)) matchedByName.set(name, []);
+                matchedByName.get(name).push(entry);
+            });
+
+            matchedByName.forEach(function(entries, name) {
+                // A character-specific rule may narrow a broader rarity rule.
+                const current = keepByName.has(name) ? keepByName.get(name) : Infinity;
+                keepByName.set(name, Math.min(current, Math.max(1, Math.floor(Number(rule.keep) || 1))));
+            });
+        });
+
+        const sellIndexes = [];
+        keepByName.forEach(function(keepCount, name) {
+            const copies = eligibleCards.filter(function(entry) {
+                return String(entry.card.name || "") === name;
+            });
+            if (copies.length <= keepCount) return;
+
+            copies.sort(function(a, b) {
+                const masteryA = Math.max(1, Number(a.card.mastery) || 1);
+                const masteryB = Math.max(1, Number(b.card.mastery) || 1);
+                if (masteryA !== masteryB) return masteryB - masteryA;
+
+                const expA = Math.max(0, Number(a.card.masteryExp) || 0);
+                const expB = Math.max(0, Number(b.card.masteryExp) || 0);
+                if (expA !== expB) return expB - expA;
+
+                const powerA = typeof getCardOverallPower === "function" ? getCardOverallPower(a.card) : 0;
+                const powerB = typeof getCardOverallPower === "function" ? getCardOverallPower(b.card) : 0;
+                return powerB - powerA || a.index - b.index;
+            });
+
+            copies.slice(keepCount).forEach(function(entry) {
+                sellIndexes.push(entry.index);
+            });
+        });
+
+        // Descending indexes keep the remaining original indexes stable as cards are removed.
+        sellIndexes.sort(function(a, b) { return b - a; });
+        sellIndexes.forEach(function(index) {
+            const card = myCards[index];
+            if (!card || card.unsellable || card.rarity === "Звёздная") return;
+            points += Math.floor((card.sellPrice || 0) * getStarMult());
+            if (points > maxPoints) maxPoints = points;
+            removeCard(index);
+            soldAny = true;
+        });
+    }
+
+    if (soldAny) {
+        saveAll();
+        renderMyCards();
+        renderPoints();
+    }
+}
 function startAfk() { if (afkActive || !afkTeam.length) return; afkActive = true; afkCurrentWave = wave; let el = document.getElementById("afkStatus"); if (el) { el.innerText = "Активен"; el.className = "afk-active"; } el = document.getElementById("toggleAfkBtn"); if (el) el.innerText = "⏹ Остановить"; runAfkTick(); saveAll(); }
 function stopAfk() { afkActive = false; if (afkTimer) clearTimeout(afkTimer); let el = document.getElementById("afkStatus"); if (el) { el.innerText = "Неактивен"; el.className = "afk-inactive"; } el = document.getElementById("toggleAfkBtn"); if (el) el.innerText = "▶ Запустить"; saveAll(); }
 function runAfkTick() {
@@ -4597,7 +4748,8 @@ function doRebirth() {
     sukunaExpireTime = 0; 
     autoSellSettings = {"Обычная":false,"Редкая":false,"Сверх редкая":false,"Эпик":false,"Мифическая":false,"Легендарная":false}; 
     purchasedAutoSell = {"Обычная":false,"Редкая":false,"Сверх редкая":false,"Эпик":false,"Мифическая":false,"Легендарная":false}; 
-    autoRest = {active:false,threshold:90,purchased:false}; 
+    autoRest = {active:false,threshold:90,purchased:false};
+    window.autoDuplicateSellRules = []; 
     upgrades = {damage:{level:0,baseCost:25,increment:2,name:"💪 Сила",reqLevel:1},hp:{level:0,baseCost:25,increment:5,name:"❤️ Живучесть",reqLevel:1},crit:{level:0,baseCost:8,increment:0.001,name:"⚡ Крит",reqLevel:5},fatigueResist:{level:0,baseCost:10,increment:0.001,name:"💪 Усталость",reqLevel:10}}; 
     rebirthCount++;
     mbPersistAfkFarmUpgradeBackup(0, rebirthCount);
