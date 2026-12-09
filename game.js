@@ -3574,8 +3574,10 @@ function generateEnemy() {
         if (livingBtn) livingBtn.style.display = "none";
         if (waystarBtn) waystarBtn.style.display = (alreadyDefeatedWaystar || !hasWaystarLuffyTeam) ? "none" : "block";
         if (rwbBtn) rwbBtn.style.display = "none";
-        if (!alreadyDefeatedWaystar && !hasWaystarLuffyTeam) {
-            currentEnemy.name = "🔒 Путеводная Звезда 2.0 — нужны все 6 Луффи";
+        if (!alreadyDefeatedWaystar) {
+            currentEnemy.name = hasWaystarLuffyTeam
+                ? "🌟 Путеводная Звезда 2.0"
+                : "🔒 Путеводная Звезда 2.0 — нужны все 6 Луффи";
         }
         if (alreadyDefeatedWaystar) {
             currentEnemy.hp = Math.floor(currentEnemy.hp * 0.5);
