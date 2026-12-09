@@ -29,6 +29,10 @@ function isWaystarModerActive() {
 }
 
 var waystarActive = false;
+var waystarEvolutionChallenge = false;
+function waystarChallengeFrames(baseFrames) {
+    return waystarEvolutionChallenge ? Math.max(1, Math.floor(baseFrames / 1.25)) : baseFrames;
+}
 var waystarState = "dialogue";
 var waystarBoss = { x: 200, y: 100, size: 55, vx: 1.5, rotation: 0, pulse: 0, time: 0, alpha: 1 };
 var waystarBoss2 = { x: 200, y: 100, size: 40, vx: -1.5, rotation: 0, pulse: 0, alpha: 1, active: false };
@@ -305,6 +309,14 @@ window.MBGERTrainingSkipWaystarScenes = function () {
  
 function startWaystarFight(graphicsModeChoice) {
     var waystarOnlineMode = !!(window.MBOnlineWaystar && window.MBOnlineWaystar.active);
+    var waystarBossTestMode = !!(window.__mbBossTestMode && window.__mbBossTestMode.kind === "unique" && Number(window.__mbBossTestMode.bossWave) === 500);
+    waystarEvolutionChallenge = !waystarBossTestMode && !waystarIsCoopSimpleMode() && typeof wave !== "undefined" && Number(wave) === 500;
+    if (waystarEvolutionChallenge &&
+        (typeof window.MBHasWaystarLuffyTeam !== "function" || !window.MBHasWaystarLuffyTeam())) {
+        waystarEvolutionChallenge = false;
+        if (typeof showFloatingText === "function") showFloatingText("🔒 Для боя нужны все 6 разных форм Луффи в отряде!", "#ffd700");
+        return;
+    }
     if (typeof window !== 'undefined' && window.waystarDefeatedThisRun === true && !waystarOnlineMode) {
         if (typeof showFloatingText === 'function') showFloatingText("⏭️ Путеводная Звезда уже побеждена в этой жизни!", "#ffaa00");
         return;
@@ -354,10 +366,10 @@ function startWaystarFight(graphicsModeChoice) {
     waystarBlindUsed = false;
 
     waystarPlayerSpeedMult = 1.0;
-    waystarSpeedMult = 1.3;
+    waystarSpeedMult = 1.3 * (waystarEvolutionChallenge ? 1.25 : 1);
 
     var playerDmg = (typeof window.playerFinalDamage !== 'undefined') ? window.playerFinalDamage : 100;
-    waystarBossMaxHp = Math.round(Math.max(25000, playerDmg * 120) * getWaystarCoopHpMultiplier());
+    waystarBossMaxHp = Math.round(Math.max(25000, playerDmg * 120) * getWaystarCoopHpMultiplier() * (waystarEvolutionChallenge ? 1.25 : 1));
     waystarBossHp = waystarBossMaxHp;
     waystarBoss = { x: 200, y: 100, size: 55, vx: 1.5, rotation: 0, pulse: 0, time: 0, alpha: 1 };
     waystarBoss2 = { x: 200, y: 100, size: 40, vx: -1.5, rotation: 0, pulse: 0, alpha: 1, active: false };
@@ -391,7 +403,7 @@ function startWaystarFight(graphicsModeChoice) {
 
     ['superBtn', 'superBtn2', 'superBtnDeactivate', 'startArenaBtn', 'skipBossBtn', 'spareBtn', 'startLivingStoneBtn', 'startWaystarBtn'].forEach(function(id) { var el = document.getElementById(id); if (el) el.style.display = "none"; });
     var overlay = document.getElementById("arenaOverlay"); if (overlay) overlay.style.display = "flex";
-    var bossNameEl = document.getElementById("arenaBossName"); if (bossNameEl) bossNameEl.innerText = "🌟 ПУТЕВОДНАЯ ЗВЕЗДА";
+    var bossNameEl = document.getElementById("arenaBossName"); if (bossNameEl) bossNameEl.innerText = waystarEvolutionChallenge ? "🌟 ПУТЕВОДНАЯ ЗВЕЗДА 2.0" : "🌟 ПУТЕВОДНАЯ ЗВЕЗДА";
     var arenaHpEl = document.getElementById("arenaHP"); if (arenaHpEl) arenaHpEl.innerText = waystarPlayerHp;
     var timerEl = document.getElementById("arenaTimer"); if (timerEl) timerEl.innerText = "∞";
     if (typeof initArena === 'function') initArena();
@@ -420,6 +432,18 @@ function startWaystarFight(graphicsModeChoice) {
         waystarShootCooldown = 0;
         var simpleName = document.getElementById("arenaBossName");
         if (simpleName) simpleName.innerText = "👹 ОБЫЧНЫЙ БОСС";
+    } else if (waystarEvolutionChallenge) {
+        waystarState = "phase3";
+        waystarDialogActive = false;
+        waystarDialogQueue = [];
+        waystarDialogStep = 0;
+        waystarChoiceActive = false;
+        waystarChoiceResolved = true;
+        waystarDialogOnComplete = null;
+        waystarStartPhase3();
+        var challengeName = document.getElementById("arenaBossName");
+        if (challengeName) challengeName.innerText = "🌟 ПУТЕВОДНАЯ ЗВЕЗДА 2.0";
+        if (typeof showFloatingText === "function") showFloatingText("🌟 ПУТЕВОДНАЯ ЗВЕЗДА 2.0", "#ffd700");
     } else {
         startWaystarDialog();
     }
@@ -931,7 +955,7 @@ function waystarStartReturning() {
 function waystarStartPhase3() {
     waystarState = "phase3"; waystarDialogActive = false;
     // Phase 3 starts a fresh HP bar, so it must reuse the room's co-op multiplier too.
-    waystarBossMaxHp = Math.round(Math.max(15000, (window.playerFinalDamage || 80) * 60) * getWaystarCoopHpMultiplier());
+    waystarBossMaxHp = Math.round(Math.max(15000, (window.playerFinalDamage || 80) * 60) * getWaystarCoopHpMultiplier() * (waystarEvolutionChallenge ? 1.25 : 1));
     waystarBossHp = waystarBossMaxHp;
     waystarSmallBoss.alpha = 0; waystarSmallBoss.size = 28; waystarSmallBoss.x = 200; waystarSmallBoss.y = 100; waystarSmallBoss.trail = [];
     waystarAttackTimer = 0; waystarAttackType = 0; waystarTypeTimer = 600;
@@ -963,8 +987,8 @@ function spawnSingleWaystarBomb(isSmall, nearPlayer) {
     }
     waystarBombs.push({
         x: bx, y: by,
-        timer: isSmall ? 160 : 220,
-        maxTimer: isSmall ? 160 : 220,
+        timer: waystarChallengeFrames(isSmall ? 160 : 220),
+        maxTimer: waystarChallengeFrames(isSmall ? 160 : 220),
         radius: isSmall ? 40 : 70,
         damage: isSmall ? 12 : 25,
         exploded: false,
@@ -990,19 +1014,19 @@ function waystarSpawnPhase3Attack() {
         var bombCount = 1 + Math.floor(waystarEscalationLevel / 2); if (waystarRageMode) bombCount += 1;
         for (var k = 0; k < bombCount; k++) {
             var nearPlayer = Math.random() < 0.5;
-            waystarBombQueue.push({ isSmall: false, nearPlayer: nearPlayer, delay: k * 55 });
+            waystarBombQueue.push({ isSmall: false, nearPlayer: nearPlayer, delay: waystarChallengeFrames(k * 55) });
         }
         wsPlaySound(500, 'sine', 0.3, 0.15);
     } else if (type === 2) {
-        if (!waystarDash) { var dx = waystarPlayer.x - waystarSmallBoss.x; var dy = waystarPlayer.y - waystarSmallBoss.y; var len = Math.sqrt(dx * dx + dy * dy) || 1; waystarDash = { x: waystarSmallBoss.x, y: waystarSmallBoss.y, startX: waystarSmallBoss.x, startY: waystarSmallBoss.y, targetX: waystarPlayer.x, targetY: waystarPlayer.y, dirX: dx / len, dirY: dy / len, progress: 0, duration: 80, damage: 20, hit: false }; }
+        if (!waystarDash) { var dx = waystarPlayer.x - waystarSmallBoss.x; var dy = waystarPlayer.y - waystarSmallBoss.y; var len = Math.sqrt(dx * dx + dy * dy) || 1; waystarDash = { x: waystarSmallBoss.x, y: waystarSmallBoss.y, startX: waystarSmallBoss.x, startY: waystarSmallBoss.y, targetX: waystarPlayer.x, targetY: waystarPlayer.y, dirX: dx / len, dirY: dy / len, progress: 0, duration: waystarChallengeFrames(80), damage: 20, hit: false }; }
         wsPlaySound(150, 'sawtooth', 0.5, 0.25);
     } else if (type === 3) {
-        waystarAttacks.push({ type: "giant_laser", state: "warning", x: waystarSmallBoss.x, y: waystarSmallBoss.y, angle: Math.atan2(waystarPlayer.y - waystarSmallBoss.y, waystarPlayer.x - waystarSmallBoss.x), width: 55, warningTimer: 100, activeTimer: 0, maxActive: 40, damage: 25, hit: false, trackTimer: 60 });
+        waystarAttacks.push({ type: "giant_laser", state: "warning", x: waystarSmallBoss.x, y: waystarSmallBoss.y, angle: Math.atan2(waystarPlayer.y - waystarSmallBoss.y, waystarPlayer.x - waystarSmallBoss.x), width: 55, warningTimer: waystarChallengeFrames(100), activeTimer: 0, maxActive: 40, damage: 25, hit: false, trackTimer: waystarChallengeFrames(60) });
         wsPlaySound(400, 'square', 0.4, 0.2);
     } else if (type === 4) {
         var count = 14 + waystarEscalationLevel * 2; if (waystarRageMode) count += 3;
         for (var i = 0; i < count; i++) {
-            var baseAng = (i / count) * Math.PI * 4; var delay = i * 9;
+            var baseAng = (i / count) * Math.PI * 4; var delay = waystarChallengeFrames(i * 9);
             (function(a, d) { setTimeout(function() { if (!waystarActive || waystarState !== "phase3") return; waystarAttacks.push({ type: "spiral", x: waystarSmallBoss.x, y: waystarSmallBoss.y, vx: Math.cos(a) * 1.8 * s, vy: Math.sin(a) * 1.8 * s, size: 6, damage: 9, life: 350, trail: [] }); }, d); })(baseAng, delay);
             (function(a, d) { setTimeout(function() { if (!waystarActive || waystarState !== "phase3") return; waystarAttacks.push({ type: "spiral", x: waystarSmallBoss.x, y: waystarSmallBoss.y, vx: Math.cos(-a) * 1.8 * s, vy: Math.sin(-a) * 1.8 * s, size: 6, damage: 9, life: 350, trail: [] }); }, d); })(baseAng, delay);
         }
@@ -1011,7 +1035,7 @@ function waystarSpawnPhase3Attack() {
         var mineCount = 3 + Math.floor(waystarEscalationLevel / 2); if (waystarRageMode) mineCount += 1;
         for (var i = 0; i < mineCount; i++) {
             var nearPlayer = Math.random() < 0.5;
-            waystarBombQueue.push({ isSmall: true, nearPlayer: nearPlayer, delay: i * 42 });
+            waystarBombQueue.push({ isSmall: true, nearPlayer: nearPlayer, delay: waystarChallengeFrames(i * 42) });
         }
         wsPlaySound(450, 'sine', 0.2, 0.12);
     }
@@ -1257,6 +1281,7 @@ function applyWaystarHit(dmg, textMsg, sourceAction, damageCategory) {
         dmg=window.MBBossTestModifyIncomingDamage(dmg,"waystar");
         if(dmg<=0)return;
     }
+    if (waystarEvolutionChallenge) dmg = Math.ceil((Number(dmg) || 0) * 1.25);
     // ★ БЕЛОУС: 10% поглощение урона ★
     if (typeof applyWhitebeardPassiveReduction === 'function') {
         dmg = applyWhitebeardPassiveReduction(dmg);
@@ -1334,6 +1359,24 @@ function updateWaystarHpBar() {
     if (el) { if (isWaystarModerActive()) { el.innerText = "∞"; } else { el.innerText = Math.max(0, Math.ceil(waystarPlayerHp)); } }
 }
 
+function completeWaystarEvolutionChallenge() {
+    if (!waystarEvolutionChallenge) return;
+    if (typeof window !== "undefined") {
+        window.waystarDefeatedThisRun = true;
+        window.waystarOwesDebt = false;
+    }
+    if (typeof slotData !== "undefined" && slotData) {
+        slotData.waystarDefeatedThisRun = true;
+        slotData.waystarOwesDebt = false;
+        slotData.waystarMercyDecisionVersion = 1;
+        slotData.evolutionUnlocked = true;
+    }
+    if (typeof defeatedBosses !== "undefined" && Array.isArray(defeatedBosses) && !defeatedBosses.includes(500)) defeatedBosses.push(500);
+    if (typeof saveAll === "function") saveAll();
+    if (typeof window.MBNotifyEvolutionTabUnlocked === "function") window.MBNotifyEvolutionTabUnlocked();
+    if (typeof showFloatingText === "function") showFloatingText("🌟 Путь открыт. Путеводная Звезда признала твою силу.", "#ffd700");
+}
+
 function waystarVictory() {
     if (waystarIsCoopSimpleMode()) {
         var simpleApi = window.MBOnlineWaystar;
@@ -1364,7 +1407,7 @@ function waystarVictory() {
     waystarChoiceActive = false;
     waystarChoiceResolved = false;
     waystarFinalActive = true;
-    waystarFinalPhase = "choice";
+    waystarFinalPhase = waystarEvolutionChallenge ? "evolution_resonance" : "choice";
     waystarFinalTimer = 0;
     waystarFinalWatchdog = 0;
     waystarChoiceSelection = null;
@@ -1483,6 +1526,32 @@ function updateWaystarFinalScene() {
             return;
         }
         if (waystarFinalPhase === "choice") { }
+        else if (waystarFinalPhase === "evolution_resonance") {
+            waystarSmallBoss.pulse += 0.14;
+            waystarSmallBoss.alpha = Math.min(1, waystarSmallBoss.alpha + 0.015);
+            if (waystarFinalTimer % 5 === 0) spawnWaystarParticles(waystarSmallBoss.x + (Math.random() - 0.5) * 55, waystarSmallBoss.y + (Math.random() - 0.5) * 55, 2, ["#ffd700", "#ffffff", "#ffb5ff"][Math.floor(Math.random() * 3)], 3);
+            if (waystarFinalTimer >= 105) {
+                completeWaystarEvolutionChallenge();
+                waystarFinalPhase = "evolution_departure";
+                waystarFinalTimer = 0;
+                wsPlaySound(600, "sine", 0.9, 0.25);
+            }
+        }
+        else if (waystarFinalPhase === "evolution_departure") {
+            waystarSmallBoss.alpha = Math.max(0, waystarSmallBoss.alpha - 0.009);
+            waystarSmallBoss.size *= 0.996;
+            if (waystarFinalTimer % 6 === 0) spawnWaystarParticles(waystarSmallBoss.x + (Math.random() - 0.5) * 45, waystarSmallBoss.y + (Math.random() - 0.5) * 45, 2, ["#ffd700", "#ffffff", "#88ddff"][Math.floor(Math.random() * 3)], 4);
+            if (waystarFinalTimer >= 150 || waystarSmallBoss.alpha <= 0) {
+                waystarSmallBoss.alpha = 0;
+                waystarFinalPhase = "blackout";
+                waystarFinalTimer = 0;
+                waystarWakeText = "Путеводная Звезда завершила испытание.\n\nОна осталась цела, но больше не преграждает путь.\n\nТвой путь открыт.";
+                waystarScreenFlash = 30;
+                waystarScreenFlashColor = "#ffd700";
+                addWaystarShockwave(200, 150, "#ffd700", 320, 35, 5);
+                wsPlaySound(900, "sine", 1.1, 0.22);
+            }
+        }
         else if (waystarFinalPhase === "kill_flash") {
             if (waystarFinalTimer > 40) {
                 waystarFinalPhase = "kill_reward"; waystarFinalTimer = 0;
@@ -2032,6 +2101,14 @@ function renderWaystarFinalScene() {
         if (waystarSmallBoss.alpha > 0) { drawWaystarSmallBoss(); }
         if (waystarFinalPhase !== "blackout" && waystarFinalPhase !== "wakeup" && waystarFinalPhase !== "done" && waystarFinalPhase !== "spare_dialog" && waystarFinalPhase !== "spare_blessing" && waystarFinalPhase !== "spare_farewell") { drawWaystarPlayer(); }
         if (waystarFinalPhase === "choice") { drawWaystarFinalChoice(); }
+        if (waystarFinalPhase === "evolution_resonance" && waystarFinalTimer > 30) {
+            ctx.save(); ctx.textAlign = "center"; ctx.font = "bold 18px monospace"; ctx.fillStyle = "#ffd700"; ctx.shadowColor = "#ffd700"; ctx.shadowBlur = 14;
+            ctx.fillText("ИСПЫТАНИЕ ЗАВЕРШЕНО", 200, 405); ctx.restore();
+        }
+        if (waystarFinalPhase === "evolution_departure" && waystarFinalTimer > 25) {
+            ctx.save(); ctx.textAlign = "center"; ctx.font = "bold 17px monospace"; ctx.fillStyle = "#ffffff"; ctx.shadowColor = "#ffd700"; ctx.shadowBlur = 12;
+            ctx.fillText("ПУТЬ ОТКРЫТ", 200, 405); ctx.restore();
+        }
         if (waystarFinalPhase === "spare_dialog") { drawWaystarSpareDialog(); }
         if (waystarFinalPhase === "spare_blessing" && waystarFinalTimer > 40) { ctx.save(); ctx.font = "italic bold 14px monospace"; ctx.textAlign = "center"; ctx.fillStyle = "#88ddff"; ctx.shadowColor = "#88ddff"; ctx.shadowBlur = 12; ctx.globalAlpha = 0.85 + Math.abs(Math.sin(waystarFinalTimer / 20)) * 0.15; ctx.fillText("«Иди, герой. Путь открыт...»", 200, 400); ctx.restore(); }
         if (waystarFinalPhase === "spare_farewell" && waystarFinalTimer > 40) { ctx.save(); ctx.font = "italic bold 14px monospace"; ctx.textAlign = "center"; ctx.fillStyle = "#ffd700"; ctx.shadowColor = "#ffd700"; ctx.shadowBlur = 12; var fadeAlpha = Math.min(1, (waystarFinalTimer - 40) / 50); ctx.globalAlpha = fadeAlpha * 0.9; ctx.fillText("«Прощай...»", 200, 400); ctx.restore(); }
