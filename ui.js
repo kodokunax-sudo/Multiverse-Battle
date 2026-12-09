@@ -740,9 +740,10 @@ function renderDuplicateSellSettings() {
         }).length;
         const active = rule.active !== false;
         const label = isCard ? "Персонаж" : "Редкость";
+        const countLabel = isCard ? "копий персонажа" : "карт этой редкости";
         return '<div class="auto-duplicate-rule ' + (active ? 'is-active' : 'is-off') + '">' +
             '<div class="auto-duplicate-rule-info"><strong>' + label + ': ' + target + '</strong>' +
-            '<small>Оставлять ' + Math.max(1, Number(rule.keep) || 1) + ' лучших · сейчас копий: ' + count + '</small>' +
+            '<small>Оставлять ' + Math.max(1, Number(rule.keep) || 1) + ' лучших · сейчас ' + countLabel + ': ' + count + '</small>' +
             '<small>' + (active ? '🟢 Правило включено' : '⚪ Правило выключено') + '</small></div>' +
             '<div class="auto-duplicate-rule-actions">' +
             '<button class="btn" type="button" onclick="mbToggleDuplicateSellRule(' + index + ')">' + (active ? 'Выкл' : 'Вкл') + '</button>' +
@@ -752,7 +753,7 @@ function renderDuplicateSellSettings() {
 
     root.innerHTML = '<div class="auto-duplicate-box">' +
         '<div class="auto-duplicate-title">🧬 Продажа дубликатов</div>' +
-        '<div class="auto-duplicate-hint">Можно настроить правило для целой редкости или одного персонажа. Система оставит самые прокачанные копии, а лишние слабые продаст.</div>' +
+        '<div class="auto-duplicate-hint">Можно настроить правило для редкости или одного персонажа. Для редкости лимит считается отдельно по каждому персонажу. Система оставит самые прокачанные копии, а лишние слабые продаст.</div>' +
         '<div class="auto-duplicate-form">' +
         '<label>Что отслеживать<select id="autoDuplicateRuleMode" onchange="renderDuplicateSellSettings()">' +
         '<option value="rarity"' + (mode === "rarity" ? ' selected' : '') + '>По редкости</option>' +
