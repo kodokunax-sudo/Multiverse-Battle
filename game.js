@@ -3587,7 +3587,14 @@ function generateEnemy() {
         currentEnemy.__mbWaystarBaseName = currentEnemy.name;
         if (btn) btn.style.display = "none";
         if (livingBtn) livingBtn.style.display = "none";
-        if (waystarBtn) waystarBtn.style.display = (alreadyDefeatedWaystar || !waystarChallengeReady) ? "none" : "block";
+        // Без активного квеста доступен обычный бой. Принятый квест переключает кнопку на испытание 2.0.
+        if (waystarBtn) {
+            let canStartWaystar = !alreadyDefeatedWaystar && (!questActive || waystarChallengeReady);
+            waystarBtn.style.display = canStartWaystar ? "block" : "none";
+            waystarBtn.textContent = questActive
+                ? "🌟 СРАЗИТЬСЯ С ПУТЕВОДНОЙ ЗВЕЗДОЙ 2.0!"
+                : "🌟 СРАЗИТЬСЯ С ПУТЕВОДНОЙ ЗВЕЗДОЙ!";
+        }
         if (rwbBtn) rwbBtn.style.display = "none";
         if (!alreadyDefeatedWaystar && questActive) {
             currentEnemy.name = waystarChallengeReady
@@ -3808,12 +3815,18 @@ function mbUpdateWaystarChallengeAccess() {
         (typeof window !== "undefined" && window.waystarDefeatedThisRun === true)) return;
     if (!currentEnemy.__mbWaystarBaseName) currentEnemy.__mbWaystarBaseName = currentEnemy.name;
     const questActive = mbIsWaystarLuffyQuestActive();
-    const ready = questActive && mbHasWaystarLuffyTeam();
+    const hasLuffyTeam = mbHasWaystarLuffyTeam();
+    const ready = !questActive || hasLuffyTeam;
     const button = document.getElementById("startWaystarBtn");
-    if (button) button.style.display = ready && !(typeof waystarActive !== "undefined" && waystarActive) ? "block" : "none";
+    if (button) {
+        button.style.display = ready && !(typeof waystarActive !== "undefined" && waystarActive) ? "block" : "none";
+        button.textContent = questActive
+            ? "🌟 СРАЗИТЬСЯ С ПУТЕВОДНОЙ ЗВЕЗДОЙ 2.0!"
+            : "🌟 СРАЗИТЬСЯ С ПУТЕВОДНОЙ ЗВЕЗДОЙ!";
+    }
     currentEnemy.name = !questActive
         ? currentEnemy.__mbWaystarBaseName
-        : (ready ? "🌟 Путеводная Звезда 2.0" : "🔒 Испытание Луффи — нужны все 6 разных форм");
+        : (hasLuffyTeam ? "🌟 Путеводная Звезда 2.0" : "🔒 Испытание Луффи — нужны все 6 разных форм");
     if (typeof renderEnemy === "function") renderEnemy();
 }
 if (typeof window !== "undefined") {
