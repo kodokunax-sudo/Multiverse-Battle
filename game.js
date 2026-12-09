@@ -3569,10 +3569,14 @@ function generateEnemy() {
     } 
     else if (wave === 500 && isUniqueBoss) {
         let alreadyDefeatedWaystar = (typeof window !== 'undefined' && window.waystarDefeatedThisRun === true);
+        let hasWaystarLuffyTeam = mbHasWaystarLuffyTeam();
         if (btn) btn.style.display = "none";
         if (livingBtn) livingBtn.style.display = "none";
-        if (waystarBtn) waystarBtn.style.display = alreadyDefeatedWaystar ? "none" : "block";
+        if (waystarBtn) waystarBtn.style.display = (alreadyDefeatedWaystar || !hasWaystarLuffyTeam) ? "none" : "block";
         if (rwbBtn) rwbBtn.style.display = "none";
+        if (!alreadyDefeatedWaystar && !hasWaystarLuffyTeam) {
+            currentEnemy.name = "🔒 Путеводная Звезда 2.0 — нужны все 6 Луффи";
+        }
         if (alreadyDefeatedWaystar) {
             currentEnemy.hp = Math.floor(currentEnemy.hp * 0.5);
             currentEnemy.maxHp = currentEnemy.hp;
@@ -3742,6 +3746,18 @@ function createCardFromTemplate(tm, r) {
 }
 
 // ========== ЭВОЛЮЦИИ ==========
+function mbHasWaystarLuffyTeam() {
+    const required = ["Луффи", "Луффи (2 гир)", "Луффи (Таймскип)", "Луффи (4 гир: боусман)", "Луффи (Гир 4: Снейкмен)", "Луффи: Ника, Бог Солнца"];
+    if (!Array.isArray(team) || !Array.isArray(myCards) || team.length !== required.length) return false;
+    const names = team.map(function(idx) {
+        const name = myCards[idx] && myCards[idx].name;
+        return name === "Луффи (4 гир)" ? "Луффи (4 гир: боусман)" : name;
+    });
+    return names.length === 6 && required.every(function(name) { return names.includes(name); }) &&
+        names.every(function(name) { return required.includes(name); });
+}
+if (typeof window !== "undefined") window.MBHasWaystarLuffyTeam = mbHasWaystarLuffyTeam;
+
 function checkEvolutionQuests() { 
     let evolutionUnlocked = false;
     try {
@@ -3858,6 +3874,10 @@ function mbHasPendingBossStart() {
     if (typeof currentEnemy === "undefined" || !currentEnemy ||
         !currentEnemy.isBoss || currentEnemy.hp <= 0) return false;
 
+    if (Number(wave) === 500 &&
+        !(typeof window !== "undefined" && window.waystarDefeatedThisRun === true) &&
+        !mbHasWaystarLuffyTeam()) return true;
+
     var startButtonIds = [
         "startArenaBtn",
         "startLivingStoneBtn",
@@ -3907,7 +3927,11 @@ function handleClick() {
         if (hintNow - mbBossStartHintAt > 900) {
             mbBossStartHintAt = hintNow;
             if (typeof showFloatingText === "function") {
-                showFloatingText("⚔️ Сначала начни битву с боссом!", "#ffcc66");
+                if (Number(wave) === 500 && !mbHasWaystarLuffyTeam()) {
+                    showFloatingText("🔒 Для боя нужны все 6 разных форм Луффи в отряде!", "#ffd700");
+                } else {
+                    showFloatingText("⚔️ Сначала начни битву с боссом!", "#ffcc66");
+                }
             }
         }
         return;
