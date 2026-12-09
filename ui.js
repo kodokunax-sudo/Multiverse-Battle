@@ -1,3 +1,12 @@
+// Звёздная карта сохраняет собственную редкость, но участвует в фильтре своей предгруппы.
+function matchesCardRarityFilter(card, selectedRarity) {
+    if (!selectedRarity || selectedRarity === "all") return true;
+    if (!card) return false;
+    if (card.rarity === selectedRarity) return true;
+    return card.rarity === "Звёздная" &&
+        (card.preGroup || "Секретная") === selectedRarity;
+}
+
 // ========== ОТРИСОВКА КАРТОЧЕК ==========
 function renderMyCards() { 
     let c = document.getElementById("collectionGrid"); 
@@ -16,7 +25,7 @@ function renderMyCards() {
             filtered = filtered.filter(item => item.cd.name.toLowerCase().includes(cardFilter.search));
         }
         if (cardFilter.rarity && cardFilter.rarity !== 'all') {
-            filtered = filtered.filter(item => item.cd.rarity === cardFilter.rarity);
+            filtered = filtered.filter(item => matchesCardRarityFilter(item.cd, cardFilter.rarity));
         }
         if (cardFilter.sort !== 'default') {
             filtered.sort((a, b) => {
@@ -29,7 +38,7 @@ function renderMyCards() {
                     case 'hp_desc': return cb.hp - ca.hp;
                     case 'speed_desc': return (cb.speed || 0.5) - (ca.speed || 0.5);
                     case 'rarity_desc': {
-                        let order = ["Обычная","Редкая","Сверх редкая","Эпик","Мифическая","Легендарная","Секретная","Эволюционная","Босс"];
+                        let order = ["Обычная","Редкая","Сверх редкая","Эпик","Мифическая","Легендарная","Секретная","Звёздная","Эволюционная","Босс"];
                         return order.indexOf(cb.rarity) - order.indexOf(ca.rarity);
                     }
                     case 'mastery_desc': return (cb.mastery || 1) - (ca.mastery || 1);
@@ -768,7 +777,7 @@ function renderBook() {
         const t = entry.t;
         if (universeSelect && universeSelect.value !== "all" &&
             entry.universe !== universeSelect.value) return false;
-        if (raritySelect && raritySelect.value !== "all" && t.rarity !== raritySelect.value) return false;
+        if (raritySelect && raritySelect.value !== "all" && !matchesCardRarityFilter(t, raritySelect.value)) return false;
         if (statusSelect) {
             if (statusSelect.value === "obtained" && !entry.obtained) return false;
             if (statusSelect.value === "missing" && entry.obtained) return false;
