@@ -57,6 +57,46 @@ let arenaComboText = "";
 let arenaComboTimer = 0;
 let arenaTrail = [];
 let keys = { w: false, a: false, s: false, d: false, up: false, left: false, down: false, right: false, jump: false };
+
+// Единый capture-обработчик клавиатуры. Регистрируется сразу при загрузке battle.js,
+// а не при каждом запуске арены, поэтому другие обработчики не успевают съесть WASD.
+function mbIsArenaTypingTarget(target) {
+    if (!target) return false;
+    if (target.isContentEditable) return true;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(String(target.tagName || "").toUpperCase())) return true;
+    return typeof target.closest === "function" &&
+        !!target.closest('input, textarea, select, [contenteditable="true"]');
+}
+function mbHandleArenaKeyboard(ev, isDown) {
+    if (!ev) return;
+    var k = mbGetPhysicalKey(ev);
+    if (isDown && mbIsArenaTypingTarget(ev.target)) return;
+
+    var handled = false;
+    if (Object.prototype.hasOwnProperty.call(keys, k)) {
+        keys[k] = isDown;
+        handled = true;
+    }
+    var arrows = { arrowup: "up", arrowdown: "down", arrowleft: "left", arrowright: "right" };
+    if (Object.prototype.hasOwnProperty.call(arrows, k)) {
+        keys[arrows[k]] = isDown;
+        handled = true;
+    }
+    if (k === " ") {
+        keys.jump = isDown;
+        handled = true;
+    }
+    if (handled && arenaActive && ev.cancelable) ev.preventDefault();
+}
+function mbClearArenaKeyboard() {
+    Object.keys(keys).forEach(function (key) { keys[key] = false; });
+}
+if (typeof window !== "undefined" && !window.__mbArenaKeyboardBound) {
+    window.__mbArenaKeyboardBound = true;
+    window.addEventListener("keydown", function (ev) { mbHandleArenaKeyboard(ev, true); }, true);
+    window.addEventListener("keyup", function (ev) { mbHandleArenaKeyboard(ev, false); }, true);
+    window.addEventListener("blur", mbClearArenaKeyboard);
+}
 let heartSpeed = 1.2;
 let joystickActive = false;
 let joystickX = 0;
@@ -359,27 +399,6 @@ function initArena() {
     if (!canvas) return;
     ctx = canvas.getContext("2d");
 
-    var handleKey = function(ev, isDown) {
-        // Не перехватываем игровые клавиши, пока игрок печатает текст.
-        // Иначе пробел блокируется даже в поле ввода промокода.
-        var target = ev.target;
-        if (target && (
-            target.isContentEditable ||
-            /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || "") ||
-            (typeof target.closest === "function" &&
-                target.closest('input, textarea, select, [contenteditable="true"]'))
-        )) return;
-
-        var k = mbGetPhysicalKey(ev);
-        if (k in keys) { keys[k] = isDown; ev.preventDefault(); }
-        if (k === " ") { keys.jump = isDown; ev.preventDefault(); }
-        if (k === "arrowup") { keys.up = isDown; ev.preventDefault(); }
-        if (k === "arrowdown") { keys.down = isDown; ev.preventDefault(); }
-        if (k === "arrowleft") { keys.left = isDown; ev.preventDefault(); }
-        if (k === "arrowright") { keys.right = isDown; ev.preventDefault(); }
-    };
-    window.addEventListener("keydown", function(ev) { handleKey(ev, true); });
-    window.addEventListener("keyup", function(ev) { handleKey(ev, false); });
 
     canvas.addEventListener("touchstart", function(ev) {
         if (!arenaActive) return;
