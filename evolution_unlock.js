@@ -1,8 +1,8 @@
 // ============================================================
 // EVOLUTION UNLOCK v2.0 — Разблокировка вкладки «Эволюция»
 // ============================================================
-// ЧИСТЫЕ УСЛОВИЯ: победа над Путеводной Звездой (500) ИЛИ её пощада
-// НЕ зависит от ребиртхов
+// УСЛОВИЕ: победа над Путеводной Звездой (500) ИЛИ её пощада в текущем забеге
+// Каждый ребёртх сбрасывает доступ к вкладке и требует открыть её заново.
 // НЕ делает флаг "залипающим"
 // Автоматически чистит устаревший флаг
 // ============================================================
@@ -189,43 +189,59 @@
     }
 
     // ========== ПАТЧ doRebirth ==========
-    // Сохраняем постоянный доступ к вкладке, но НЕ переносим победу над боссом в новый забег.
+    // Каждый успешный ребёртх начинает доступ к «Эволюции» заново.
     function patchDoRebirth() {
         if (typeof window.doRebirth !== 'function') return false;
         if (window._evolutionRebirthPatched) return true;
 
         let originalRebirth = window.doRebirth;
 
-        window.doRebirth = function() {
-            let hadEvolutionUnlocked = false;
-            try {
-                hadEvolutionUnlocked = isEvolutionUnlocked() ||
-                    (typeof defeatedBosses !== 'undefined' &&
-                     Array.isArray(defeatedBosses) && defeatedBosses.includes(500));
-            } catch(e) {}
-
-            originalRebirth.apply(this, arguments);
-
-            // Волна 500 очищена самим ребёрном. Сохраняем только постоянное открытие раздела.
+        function resetEvolutionForNewRebirth() {
             try {
                 if (typeof slotData !== 'undefined' && slotData) {
-                    slotData.evolutionUnlocked = hadEvolutionUnlocked;
+                    slotData.evolutionUnlocked = false;
+                    slotData.waystarOwesDebt = false;
                     slotData.waystarDefeatedThisRun = false;
+                    slotData.waystarLuffyQuestActive = false;
+                    slotData.waystarLuffyQuestCompleted = false;
+                    slotData.evolutionUnlockNotificationVersion = 0;
+                    slotData.waystarMercyDecisionVersion = 1;
                 }
-                if (typeof window !== 'undefined') window.waystarDefeatedThisRun = false;
+                if (typeof window !== 'undefined') {
+                    window.waystarDefeatedThisRun = false;
+                    window.waystarOwesDebt = false;
+                }
             } catch(e) {}
+        }
+
+        window.doRebirth = function() {
+            let rebirthBefore = typeof rebirthCount !== 'undefined'
+                ? (Number(rebirthCount) || 0)
+                : null;
+            let result = originalRebirth.apply(this, arguments);
+            let rebirthAfter = typeof rebirthCount !== 'undefined'
+                ? (Number(rebirthCount) || 0)
+                : null;
+
+            // Если требования не выполнены, базовая функция не увеличит счётчик.
+            if (rebirthBefore === null || rebirthAfter === null || rebirthAfter <= rebirthBefore) {
+                return result;
+            }
+
+            // Основной doRebirth уже очистил wave 500 и evoProgress.
+            // Здесь сбрасываем сохранённые флаги, которые могли пережить ребёртх.
+            resetEvolutionForNewRebirth();
 
             setTimeout(function() {
-                try {
-                    if (typeof slotData !== 'undefined' && slotData) {
-                        slotData.evolutionUnlocked = hadEvolutionUnlocked || isEvolutionUnlocked();
-                        slotData.waystarDefeatedThisRun = false;
-                    }
-                    if (typeof window !== 'undefined') window.waystarDefeatedThisRun = false;
-                } catch(e) {}
-                if (typeof window.renderEvoTab === 'function') window.renderEvoTab();
+                // Не трогаем состояние, если после этого уже начался другой ребёртх.
+                if (typeof rebirthCount === 'undefined' || Number(rebirthCount) !== rebirthAfter) return;
+                resetEvolutionForNewRebirth();
                 if (typeof saveAll === 'function') saveAll();
+                if (typeof window.renderEvoTab === 'function') window.renderEvoTab();
+                if (typeof mbUpdateWaystarChallengeAccess === 'function') mbUpdateWaystarChallengeAccess();
             }, 200);
+
+            return result;
         };
 
         window._evolutionRebirthPatched = true;
