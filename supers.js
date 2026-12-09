@@ -4792,6 +4792,84 @@ if (document.readyState === "complete" || document.readyState === "interactive")
 }
 setInterval(patchSuperButtons, 1000);
 
+// ========== ГОРЯЧИЕ КЛАВИШИ СПОСОБНОСТЕЙ ==========
+(function () {
+    if (typeof window === "undefined" || window.__mbSkillHotkeysBound) return;
+    window.__mbSkillHotkeysBound = true;
+
+    var slotKeys = { 1: "e", 2: "r", 3: "f", 4: "g", 5: "c" };
+    var legacySlotIds = {
+        1: "superBtn",
+        2: "whitebeardSkillBtn",
+        3: "superBtn2",
+        4: "superBtnDeactivate"
+    };
+
+    function getSlotButton(slot) {
+        var marked = document.querySelector('[data-mb-skill-slot="' + slot + '"]');
+        if (marked) return marked;
+        var id = legacySlotIds[slot];
+        return id ? document.getElementById(id) : null;
+    }
+
+    function isButtonUsable(button) {
+        if (!button || button.disabled) return false;
+        if (button.getAttribute && button.getAttribute("aria-hidden") === "true") return false;
+        try {
+            var style = window.getComputedStyle(button);
+            if (style.display === "none" || style.visibility === "hidden") return false;
+        } catch (_error) {}
+        return !!(button.getClientRects && button.getClientRects().length);
+    }
+
+    function isPrimarySkillToggleable() {
+        var card = typeof getMainCard === "function" ? getMainCard() : null;
+        if (!card) return false;
+        try {
+            if (typeof window.MBIsStandUserCard === "function" && window.MBIsStandUserCard(card)) return true;
+        } catch (_error) {}
+        var ability = typeof superAbilities !== "undefined" && superAbilities
+            ? superAbilities[card.name] : null;
+        return !!(ability && ability.toggleable);
+    }
+
+    function isTypingTarget(target) {
+        if (!target) return false;
+        if (target.isContentEditable) return true;
+        var tag = String(target.tagName || "").toUpperCase();
+        if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return true;
+        return typeof target.closest === "function" &&
+            !!target.closest('input, textarea, select, [contenteditable="true"]');
+    }
+
+    function onSkillHotkey(ev) {
+        if (!ev || ev.defaultPrevented || ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+        if (isTypingTarget(ev.target)) return;
+        var key = typeof window.MBGetPhysicalKey === "function"
+            ? window.MBGetPhysicalKey(ev) : String(ev.key || "").toLowerCase();
+        var toggleable = isPrimarySkillToggleable();
+        var slot = 0;
+
+        if (key === "q") {
+            if (!toggleable) return;
+            slot = 1;
+        } else {
+            for (var n = 1; n <= 5; n++) {
+                if (slotKeys[n] === key) { slot = n; break; }
+            }
+            if (!slot) return;
+            if (slot === 1 && toggleable) return;
+        }
+
+        var button = getSlotButton(slot);
+        if (!isButtonUsable(button)) return;
+        ev.preventDefault();
+        button.click();
+    }
+
+    window.addEventListener("keydown", onSkillHotkey, true);
+})();
+
 // ========== ЭКСПОРТ ==========
 window.toggleSuper = toggleSuper;
 window.activateDekuDashSmash = activateDekuDashSmash;
