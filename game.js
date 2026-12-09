@@ -3767,7 +3767,7 @@ function mbUpdateWaystarChallengeAccess() {
     const ready = mbHasWaystarLuffyTeam();
     const button = document.getElementById("startWaystarBtn");
     if (button) button.style.display = ready && !(typeof waystarActive !== "undefined" && waystarActive) ? "block" : "none";
-    currentEnemy.name = ready ? "🌟 Путеводная Звезда" : "🔒 Путеводная Звезда 2.0 — нужны все 6 Луффи";
+    currentEnemy.name = ready ? "🌟 Путеводная Звезда 2.0" : "🔒 Путеводная Звезда 2.0 — нужны все 6 Луффи";
     if (typeof renderEnemy === "function") renderEnemy();
 }
 if (typeof window !== "undefined") window.MBHasWaystarLuffyTeam = mbHasWaystarLuffyTeam;
