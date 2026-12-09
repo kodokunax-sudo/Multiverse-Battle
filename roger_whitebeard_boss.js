@@ -1695,7 +1695,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
 
     function handleRWBKeyDown(ev) {
         if (!window.rwbActive) return;
-        var key = String(ev.key || "").toLowerCase();
+        var key = typeof window.MBGetPhysicalKey === "function" ? window.MBGetPhysicalKey(ev) : String(ev.key || "").toLowerCase();
         if (rwbDialogActive && rwbDialogType === "oden_offer") {
             if (key === "enter" || key === "y") { ev.preventDefault(); resolveRWBOdenOffer(true); }
             else if (key === "escape" || key === "n") { ev.preventDefault(); resolveRWBOdenOffer(false); }
@@ -1709,7 +1709,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         }
         rwbKeys[key] = true;
     }
-    function handleRWBKeyUp(ev) { if (!window.rwbActive) return; rwbKeys[ev.key.toLowerCase()] = false; }
+    function handleRWBKeyUp(ev) { if (!window.rwbActive) return; var key = typeof window.MBGetPhysicalKey === "function" ? window.MBGetPhysicalKey(ev) : String(ev.key || "").toLowerCase(); rwbKeys[key] = false; }
 
     function handleRWBTouchStart(ev) {
         if (!window.rwbActive) return;
