@@ -101,13 +101,42 @@
             font-size: 11px;
             touch-action: manipulation;
         }
-        .auto-progress-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
-        .auto-progress-column, .auto-progress-section { min-width: 0; margin-top: 0; }
-        .auto-progress-tab .auto-progress-list { display: flex; flex-direction: column; gap: 8px; }
-        .auto-progress-tab .auto-progress-list .shop-item { width: 100%; min-width: 0; box-sizing: border-box; align-items: flex-start; gap: 10px; }
-        .auto-progress-hint { margin: -4px 0 12px; color: #aaa; font-size: 12px; line-height: 1.5; }
-        .auto-progress-tab .auto-progress-card { height: 100%; min-width: 0; box-sizing: border-box; margin-bottom: 0; }
-        @media (max-width: 700px) { .auto-progress-layout { grid-template-columns: minmax(0, 1fr); } }
+        .auto-progress-panel { min-width: 0; margin-bottom: 15px; padding: 16px; }
+        .auto-progress-panel .card-title { margin-bottom: 10px; }
+        .auto-progress-panel .points { font-size: 22px; margin: 0 0 12px; padding: 7px 10px; }
+        .auto-progress-hint { margin: 0 0 12px; color: #aaa; font-size: 12px; line-height: 1.5; }
+        .auto-progress-carousel { display: flex; align-items: center; gap: 7px; min-width: 0; }
+        .auto-progress-viewport { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: row; align-items: stretch; gap: 10px; overflow-x: auto; overflow-y: hidden; padding: 5px 2px 13px; scroll-snap-type: x mandatory; scroll-behavior: smooth; overscroll-behavior-x: contain; scrollbar-width: thin; touch-action: pan-x; }
+        .auto-progress-slide { flex: 0 0 min(82%, 280px); min-width: 210px; max-width: 280px; scroll-snap-align: start; }
+        .auto-progress-item { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; height: 100%; min-height: 132px; box-sizing: border-box; padding: 13px; border-radius: 15px; border: 1px solid rgba(255,255,255,.09); background: rgba(15,15,31,.72); }
+        .auto-progress-item.auto-active { border-color: rgba(46,204,113,.65); box-shadow: inset 0 0 18px rgba(46,204,113,.08); }
+        .auto-progress-item strong { font-size: 14px; }
+        .auto-progress-item small { color: #aaa; font-size: 11px; line-height: 1.4; }
+        .auto-progress-item button { margin-top: auto; }
+        .auto-progress-arrow { flex: 0 0 36px; width: 36px; min-width: 36px; padding: 8px 0; border-radius: 11px; font-size: 17px; }
+        .auto-progress-locked { width: 100%; box-sizing: border-box; padding: 18px 12px; text-align: center; border: 1px dashed rgba(255,255,255,.18); border-radius: 14px; color: #aaa; }
+        .auto-duplicate-box { margin-top: 14px; padding: 14px; border: 1px solid rgba(145,205,255,.18); border-radius: 16px; background: rgba(10,18,34,.38); }
+        .auto-duplicate-title { font-weight: 900; color: #c9eaff; font-size: 14px; margin-bottom: 6px; }
+        .auto-duplicate-hint { font-size: 11px; color: #aaa; line-height: 1.5; margin-bottom: 11px; }
+        .auto-duplicate-form { display: grid; grid-template-columns: repeat(auto-fit,minmax(155px,1fr)); gap: 9px; align-items: end; }
+        .auto-duplicate-form label { display: flex; flex-direction: column; gap: 5px; font-size: 11px; font-weight: 800; color: #ddd; min-width: 0; }
+        .auto-duplicate-form select, .auto-duplicate-form input { width: 100%; min-width: 0; box-sizing: border-box; padding: 9px; border-radius: 9px; border: 1px solid rgba(255,255,255,.15); background: #19192b; color: #fff; font: inherit; }
+        .auto-duplicate-add { min-height: 37px; }
+        .auto-duplicate-rules { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; }
+        .auto-duplicate-rule { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px; border-radius: 11px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.08); }
+        .auto-duplicate-rule.is-off { opacity: .58; }
+        .auto-duplicate-rule-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+        .auto-duplicate-rule-info strong { overflow-wrap: anywhere; font-size: 12px; }
+        .auto-duplicate-rule-info small { font-size: 10px; color: #aaa; }
+        .auto-duplicate-rule-actions { display: flex; flex: 0 0 auto; gap: 5px; }
+        .auto-duplicate-rule-actions .btn { padding: 6px 9px; font-size: 10px; }
+        .auto-duplicate-empty, .auto-duplicate-locked { color: #999; font-size: 11px; line-height: 1.5; padding: 9px 2px; }
+        @media (max-width: 520px) {
+            .auto-progress-panel { padding: 12px; }
+            .auto-progress-arrow { flex-basis: 30px; width: 30px; min-width: 30px; }
+            .auto-progress-slide { flex-basis: 84%; min-width: 190px; }
+            .auto-duplicate-rule { align-items: flex-start; }
+        }
         .sub-tab-btn.active {
             background: #f5af19;
             color: #1a1a2e;
@@ -1112,14 +1141,25 @@
                 </div>
             </div>
             <div id="autoRestSubTab" class="sub-tab-content auto-progress-tab">
-                <div class="auto-progress-layout">
-                    <div class="auto-progress-column">
-                        <div class="points">⭐ <span id="pointsAmountRest">0</span></div>
-                        <div class="card auto-progress-card"><div class="card-title">💤 Авто-отдых</div><p class="auto-progress-hint">Автоматически снижает усталость во время игры. Выбери порог срабатывания и включи подходящий уровень.</p><div id="autoRestItems" class="shop-grid auto-progress-list"></div></div>
+                <div class="card auto-progress-panel">
+                    <div class="card-title">💰 Авто-продажа</div>
+                    <div class="points">⭐ <span id="pointsAmountBulk">0</span></div>
+                    <p class="auto-progress-hint">Переключай карточки вправо и влево, чтобы выбрать редкость для автоматической продажи.</p>
+                    <div class="auto-progress-carousel">
+                        <button class="btn auto-progress-arrow" type="button" aria-label="Предыдущая редкость авто-продажи" onclick="mbScrollAutoProgress('bulkSellItems',-1)">‹</button>
+                        <div id="bulkSellItems" class="auto-progress-list auto-progress-viewport"></div>
+                        <button class="btn auto-progress-arrow" type="button" aria-label="Следующая редкость авто-продажи" onclick="mbScrollAutoProgress('bulkSellItems',1)">›</button>
                     </div>
-                    <div id="bulkSellPanel" class="auto-progress-section">
-                        <div class="points">⭐ <span id="pointsAmountBulk">0</span></div>
-                        <div class="card auto-progress-card"><div class="card-title">💰 Авто-продажа</div><p class="auto-progress-hint">Настрой автоматическую продажу ненужных карт по редкости. Купленные настройки можно включать и выключать.</p><div id="bulkSellItems" class="shop-grid auto-progress-list"></div></div>
+                    <div id="duplicateSellSettings"></div>
+                </div>
+                <div class="card auto-progress-panel">
+                    <div class="card-title">💤 Авто-отдых</div>
+                    <div class="points">⭐ <span id="pointsAmountRest">0</span></div>
+                    <p class="auto-progress-hint">Выбери порог усталости. Карточки можно листать в обе стороны.</p>
+                    <div class="auto-progress-carousel">
+                        <button class="btn auto-progress-arrow" type="button" aria-label="Предыдущий порог авто-отдыха" onclick="mbScrollAutoProgress('autoRestItems',-1)">‹</button>
+                        <div id="autoRestItems" class="auto-progress-list auto-progress-viewport"></div>
+                        <button class="btn auto-progress-arrow" type="button" aria-label="Следующий порог авто-отдыха" onclick="mbScrollAutoProgress('autoRestItems',1)">›</button>
                     </div>
                 </div>
             </div>
@@ -1769,7 +1809,7 @@
 <script src="daily.js?v=10" defer></script>
 <script src="pass.js?v=12" defer></script>
 <script src="dandy.js?v=9" defer></script>
-<script src="game.js?v=154" defer></script>
+<script src="game.js?v=155" defer></script>
 <script src="battle.js?v=58" defer></script>
 <script src="supers.js?v=72" defer></script>
 <script src="dio.js?v=27" defer></script>
@@ -1787,7 +1827,7 @@
 <script src="cooking_minigame.js?v=2" defer></script>
 <script src="crafting.js?v=7" defer></script>
 <script src="equipment_combat.js?v=15" defer></script>
-<script src="ui.js?v=42" defer></script>
+<script src="ui.js?v=43" defer></script>
 <script src="patches.js?v=10" defer></script>
 <script src="help.js?v=5" defer></script>
 <script src="evolution_unlock.js?v=3" defer></script>
