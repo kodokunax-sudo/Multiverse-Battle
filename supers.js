@@ -4799,19 +4799,13 @@ setInterval(patchSuperButtons, 1000);
 
     var slotKeys = { 1: "e", 2: "r", 3: "f", 4: "g", 5: "c" };
     var legacySlotIds = {
-        1: "superBtn",
-        2: "whitebeardSkillBtn",
-        3: "superBtn2",
-        4: "superBtnDeactivate"
+        1: ["superBtn"],
+        2: ["whitebeardSkillBtn", "superBtn2"]
     };
 
-    function getSlotButton(slot) {
-        var marked = document.querySelector('[data-mb-skill-slot="' + slot + '"]');
-        if (marked) return marked;
-        var id = legacySlotIds[slot];
-        return id ? document.getElementById(id) : null;
+    function getArenaRoot() {
+        return document.getElementById("arenaOverlay") || document;
     }
-
     function isButtonUsable(button) {
         if (!button || button.disabled) return false;
         if (button.getAttribute && button.getAttribute("aria-hidden") === "true") return false;
@@ -4821,7 +4815,19 @@ setInterval(patchSuperButtons, 1000);
         } catch (_error) {}
         return !!(button.getClientRects && button.getClientRects().length);
     }
-
+    function getSlotButton(slot) {
+        var root = getArenaRoot();
+        var marked = root.querySelectorAll('[data-mb-skill-slot="' + slot + '"]');
+        for (var i = 0; i < marked.length; i++) {
+            if (isButtonUsable(marked[i])) return marked[i];
+        }
+        var ids = legacySlotIds[slot] || [];
+        for (var j = 0; j < ids.length; j++) {
+            var button = document.getElementById(ids[j]);
+            if (isButtonUsable(button)) return button;
+        }
+        return null;
+    }
     function isPrimarySkillToggleable() {
         var card = typeof getMainCard === "function" ? getMainCard() : null;
         if (!card) return false;
@@ -4832,41 +4838,48 @@ setInterval(patchSuperButtons, 1000);
             ? superAbilities[card.name] : null;
         return !!(ability && ability.toggleable);
     }
-
+    function getToggleButton() {
+        var root = getArenaRoot();
+        var marked = root.querySelectorAll('[data-mb-skill-toggleable="true"]');
+        for (var i = 0; i < marked.length; i++) {
+            if (isButtonUsable(marked[i])) return marked[i];
+        }
+        if (isPrimarySkillToggleable()) {
+            var deactivate = document.getElementById("superBtnDeactivate");
+            if (isButtonUsable(deactivate)) return deactivate;
+            var primary = document.getElementById("superBtn");
+            if (isButtonUsable(primary)) return primary;
+        }
+        return null;
+    }
     function isTypingTarget(target) {
         if (!target) return false;
         if (target.isContentEditable) return true;
-        var tag = String(target.tagName || "").toUpperCase();
-        if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return true;
+        if (/^(INPUT|TEXTAREA|SELECT)$/.test(String(target.tagName || "").toUpperCase())) return true;
         return typeof target.closest === "function" &&
             !!target.closest('input, textarea, select, [contenteditable="true"]');
     }
-
     function onSkillHotkey(ev) {
-        if (!ev || ev.defaultPrevented || ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey) return;
-        if (isTypingTarget(ev.target)) return;
+        if (!ev || ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey || isTypingTarget(ev.target)) return;
         var key = typeof window.MBGetPhysicalKey === "function"
             ? window.MBGetPhysicalKey(ev) : String(ev.key || "").toLowerCase();
-        var toggleable = isPrimarySkillToggleable();
-        var slot = 0;
-
+        var button = null;
         if (key === "q") {
-            if (!toggleable) return;
-            slot = 1;
+            button = getToggleButton();
         } else {
+            var slot = 0;
             for (var n = 1; n <= 5; n++) {
                 if (slotKeys[n] === key) { slot = n; break; }
             }
             if (!slot) return;
-            if (slot === 1 && toggleable) return;
+            if (slot === 1 && isPrimarySkillToggleable()) return;
+            button = getSlotButton(slot);
+            if (button && button.getAttribute("data-mb-skill-toggleable") === "true") return;
         }
-
-        var button = getSlotButton(slot);
         if (!isButtonUsable(button)) return;
-        ev.preventDefault();
+        if (ev.cancelable) ev.preventDefault();
         button.click();
     }
-
     window.addEventListener("keydown", onSkillHotkey, true);
 })();
 
