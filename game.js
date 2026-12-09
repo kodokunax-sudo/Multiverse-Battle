@@ -4391,6 +4391,7 @@ function checkAutoSell() {
         if (card && !card.unsellable && card.rarity !== "Звёздная" && autoSellSettings[card.rarity]) {
             points += Math.floor((card.sellPrice || 0) * getStarMult());
             if (points > maxPoints) maxPoints = points;
+            totalCardsObtained = Math.max(0, (Number(totalCardsObtained) || 0) - 1);
             removeCard(i);
             soldAny = true;
         }
@@ -4459,6 +4460,7 @@ function checkAutoSell() {
             if (!card || card.unsellable || card.rarity === "Звёздная") return;
             points += Math.floor((card.sellPrice || 0) * getStarMult());
             if (points > maxPoints) maxPoints = points;
+            totalCardsObtained = Math.max(0, (Number(totalCardsObtained) || 0) - 1);
             removeCard(index);
             soldAny = true;
         });
