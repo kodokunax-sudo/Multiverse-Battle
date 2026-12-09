@@ -2051,6 +2051,8 @@ function saveAll(forceImmediate) {
     slotData.evolutionUnlocked = (typeof defeatedBosses !== 'undefined' && Array.isArray(defeatedBosses) && defeatedBosses.includes(500));
     slotData.waystarOwesDebt = (typeof window !== 'undefined' && window.waystarOwesDebt === true);
     slotData.waystarDefeatedThisRun = (typeof window !== 'undefined' && window.waystarDefeatedThisRun === true);
+    slotData.waystarLuffyQuestActive = slotData.waystarLuffyQuestActive === true;
+    slotData.waystarLuffyQuestCompleted = slotData.waystarLuffyQuestCompleted === true;
     slotData.waystarMercyDecisionVersion = 1;
     slotData.level7CardId = (typeof window !== 'undefined' && window._level7CardId) || null;
     
@@ -3569,15 +3571,18 @@ function generateEnemy() {
     } 
     else if (wave === 500 && isUniqueBoss) {
         let alreadyDefeatedWaystar = (typeof window !== 'undefined' && window.waystarDefeatedThisRun === true);
+        let questActive = mbIsWaystarLuffyQuestActive();
         let hasWaystarLuffyTeam = mbHasWaystarLuffyTeam();
+        let waystarChallengeReady = questActive && hasWaystarLuffyTeam;
+        currentEnemy.__mbWaystarBaseName = currentEnemy.name;
         if (btn) btn.style.display = "none";
         if (livingBtn) livingBtn.style.display = "none";
-        if (waystarBtn) waystarBtn.style.display = (alreadyDefeatedWaystar || !hasWaystarLuffyTeam) ? "none" : "block";
+        if (waystarBtn) waystarBtn.style.display = (alreadyDefeatedWaystar || !waystarChallengeReady) ? "none" : "block";
         if (rwbBtn) rwbBtn.style.display = "none";
-        if (!alreadyDefeatedWaystar) {
-            currentEnemy.name = hasWaystarLuffyTeam
+        if (!alreadyDefeatedWaystar && questActive) {
+            currentEnemy.name = waystarChallengeReady
                 ? "🌟 Путеводная Звезда 2.0"
-                : "🔒 Путеводная Звезда 2.0 — нужны все 6 Луффи";
+                : "🔒 Испытание Луффи — нужны все 6 разных форм";
         }
         if (alreadyDefeatedWaystar) {
             currentEnemy.hp = Math.floor(currentEnemy.hp * 0.5);
@@ -3758,21 +3763,54 @@ function mbHasWaystarLuffyTeam() {
     return names.length === 6 && required.every(function(name) { return names.includes(name); }) &&
         names.every(function(name) { return required.includes(name); });
 }
+function mbIsWaystarLuffyQuestActive() {
+    return typeof slotData !== "undefined" && !!slotData && slotData.waystarLuffyQuestActive === true;
+}
+function mbToggleWaystarLuffyQuest() {
+    if (typeof slotData === "undefined" || !slotData) return false;
+    if (typeof evoProgress !== "undefined" && evoProgress && evoProgress.luffyKingUnlocked) {
+        if (typeof showFloatingText === "function") showFloatingText("✅ Квест Луффи уже завершён!", "#2ecc71");
+        return true;
+    }
+    if (typeof waystarActive !== "undefined" && waystarActive) {
+        if (typeof showFloatingText === "function") showFloatingText("Нельзя отменить квест во время боя!", "#ffaa00");
+        return mbIsWaystarLuffyQuestActive();
+    }
+    const nextActive = !mbIsWaystarLuffyQuestActive();
+    slotData.waystarLuffyQuestActive = nextActive;
+    if (!nextActive) slotData.waystarLuffyQuestCompleted = false;
+    if (typeof saveAll === "function") saveAll();
+    if (typeof mbUpdateWaystarChallengeAccess === "function") mbUpdateWaystarChallengeAccess();
+    if (typeof window !== "undefined" && typeof window.renderEvoTab === "function") window.renderEvoTab();
+    if (typeof showFloatingText === "function") {
+        showFloatingText(nextActive ? "👑 Квест Луффи начат! Соберите все 6 разных форм." : "Квест Луффи отменён. Проверка команды и испытание Путеводной Звезды отключены.", nextActive ? "#ffd700" : "#aaaaaa");
+    }
+    return nextActive;
+}
 function mbIsWaystarChallengeLocked() {
     return Number(wave) === 500 && currentEnemy && currentEnemy.isBoss &&
+        mbIsWaystarLuffyQuestActive() &&
         !(typeof window !== "undefined" && window.waystarDefeatedThisRun === true) &&
         !mbHasWaystarLuffyTeam();
 }
 function mbUpdateWaystarChallengeAccess() {
     if (Number(wave) !== 500 || !currentEnemy || !currentEnemy.isBoss ||
         (typeof window !== "undefined" && window.waystarDefeatedThisRun === true)) return;
-    const ready = mbHasWaystarLuffyTeam();
+    if (!currentEnemy.__mbWaystarBaseName) currentEnemy.__mbWaystarBaseName = currentEnemy.name;
+    const questActive = mbIsWaystarLuffyQuestActive();
+    const ready = questActive && mbHasWaystarLuffyTeam();
     const button = document.getElementById("startWaystarBtn");
     if (button) button.style.display = ready && !(typeof waystarActive !== "undefined" && waystarActive) ? "block" : "none";
-    currentEnemy.name = ready ? "🌟 Путеводная Звезда 2.0" : "🔒 Путеводная Звезда 2.0 — нужны все 6 Луффи";
+    currentEnemy.name = !questActive
+        ? currentEnemy.__mbWaystarBaseName
+        : (ready ? "🌟 Путеводная Звезда 2.0" : "🔒 Испытание Луффи — нужны все 6 разных форм");
     if (typeof renderEnemy === "function") renderEnemy();
 }
-if (typeof window !== "undefined") window.MBHasWaystarLuffyTeam = mbHasWaystarLuffyTeam;
+if (typeof window !== "undefined") {
+    window.MBHasWaystarLuffyTeam = mbHasWaystarLuffyTeam;
+    window.MBIsWaystarLuffyQuestActive = mbIsWaystarLuffyQuestActive;
+    window.MBToggleWaystarLuffyQuest = mbToggleWaystarLuffyQuest;
+}
 
 function checkEvolutionQuests() { 
     let evolutionUnlocked = false;
@@ -3795,7 +3833,10 @@ function checkEvolutionQuests() {
         return name === "Луффи (4 гир)" ? "Луффи (4 гир: боусман)" : name;
     }).filter(Boolean);
     
-    if (wave === 500 && !evoProgress.luffyKingUnlocked && currentEnemy && currentEnemy.hp <= 0) { 
+    let waystarLuffyQuestQualified = (mbIsWaystarLuffyQuestActive() ||
+        (typeof slotData !== "undefined" && slotData && slotData.waystarLuffyQuestCompleted === true)) &&
+        typeof window !== "undefined" && window.waystarDefeatedThisRun === true;
+    if (wave === 500 && waystarLuffyQuestQualified && !evoProgress.luffyKingUnlocked && currentEnemy && currentEnemy.hp <= 0) { 
         let hasAllLuffys = luffyForms.every(form => teamLuffyForms.includes(form));
         let onlySixCards = team.length === 6;
         let allAreLuffys = teamLuffyForms.length === 6 && teamLuffyForms.every(form => luffyForms.includes(form));
