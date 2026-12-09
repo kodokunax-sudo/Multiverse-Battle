@@ -772,7 +772,7 @@ function renderBulkSell() {
                     ? '<button class="btn btn-primary" type="button" onclick="purchaseAutoSell(\'' + option.rarity + '\')">Купить</button>'
                     : '<button class="btn" type="button" onclick="toggleAutoSell(\'' + option.rarity + '\')">' + (active ? 'Выкл' : 'Вкл') + '</button>';
                 return '<div class="auto-progress-slide"><div class="auto-progress-item ' + (active ? 'auto-active' : '') + '">' +
-                    '<strong>' + mbAutoProgressEscape(option.name) + '</strong><small>Продажа всех обычных карт этой редкости</small>' +
+                    '<strong>' + mbAutoProgressEscape(option.name) + '</strong><small>Продажа всех карт этой редкости</small>' +
                     '<small>' + desc + '</small>' + button + '</div></div>';
             }).join("");
         }
