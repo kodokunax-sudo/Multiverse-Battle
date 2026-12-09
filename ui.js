@@ -771,19 +771,33 @@ function renderBulkSell() {
         if (rebirthCount < 1) {
             container.innerHTML = '<div class="auto-progress-slide"><div class="auto-progress-locked">🔒 Авто-продажа откроется после 1 ребиртха</div></div>';
         } else {
+            const rarityIcons = {
+                "Обычная": "⚪",
+                "Редкая": "🔵",
+                "Сверх редкая": "🟢",
+                "Эпик": "🟣",
+                "Мифическая": "🔴",
+                "Легендарная": "🟡"
+            };
             container.innerHTML = bulkSellOptions.map(function(option) {
                 const cost = getAutoSellCost(option.rarity);
                 const purchased = purchasedAutoSell[option.rarity] || false;
                 const active = autoSellSettings[option.rarity] || false;
                 const desc = !purchased
-                    ? '<span style="color:var(--gold);">Купить за ' + cost + '⭐</span>'
-                    : (active ? '<span style="color:var(--green);">Активна</span>' : 'Куплена');
+                    ? '<span class="auto-progress-item-price">Цена: ' + cost.toLocaleString("ru-RU") + ' ⭐</span>'
+                    : '';
+                const status = active
+                    ? '<div class="auto-progress-item-status is-active">● Авто-продажа включена</div>'
+                    : (purchased
+                        ? '<div class="auto-progress-item-status is-owned">Куплена · выключена</div>'
+                        : '<div class="auto-progress-item-status">Не куплена</div>');
                 const button = !purchased
-                    ? '<button class="btn btn-primary" type="button" onclick="purchaseAutoSell(\'' + option.rarity + '\')">Купить</button>'
-                    : '<button class="btn" type="button" onclick="toggleAutoSell(\'' + option.rarity + '\')">' + (active ? 'Выкл' : 'Вкл') + '</button>';
+                    ? '<button class="btn btn-primary" type="button" onclick="purchaseAutoSell(\'' + option.rarity + '\')">Открыть авто-продажу</button>'
+                    : '<button class="btn" type="button" onclick="toggleAutoSell(\'' + option.rarity + '\')">' + (active ? 'Выключить' : 'Включить') + '</button>';
                 return '<div class="auto-progress-slide"><div class="auto-progress-item ' + (active ? 'auto-active' : '') + '">' +
-                    '<strong>' + mbAutoProgressEscape(option.name) + '</strong><small>Продажа всех карт этой редкости</small>' +
-                    '<small>' + desc + '</small>' + button + '</div></div>';
+                    '<div class="auto-progress-item-head"><span class="auto-progress-item-icon">' + (rarityIcons[option.rarity] || "🎴") + '</span>' +
+                    '<div class="auto-progress-item-name"><strong>' + mbAutoProgressEscape(option.name) + '</strong><small>Редкость персонажей</small></div></div>' +
+                    status + desc + button + '</div></div>';
             }).join("");
         }
         container.scrollLeft = previousScroll;
@@ -803,14 +817,20 @@ function renderAutoRest() {
             const purchased = autoRest.purchased && autoRest.threshold === option.threshold;
             const active = autoRest.active && autoRest.threshold === option.threshold;
             const desc = !purchased
-                ? '<span style="color:var(--gold);">Купить за ' + cost + '⭐</span>'
-                : (active ? '<span style="color:var(--green);">Активен</span>' : 'Куплен');
+                ? '<span class="auto-progress-item-price">Цена: ' + cost.toLocaleString("ru-RU") + ' ⭐</span>'
+                : '';
+            const status = active
+                ? '<div class="auto-progress-item-status is-active">● Авто-отдых включён</div>'
+                : (purchased
+                    ? '<div class="auto-progress-item-status is-owned">Куплен · выключен</div>'
+                    : '<div class="auto-progress-item-status">Не куплен</div>');
             const button = !purchased
-                ? '<button class="btn btn-primary" type="button" onclick="purchaseAutoRest(' + option.threshold + ')">Купить</button>'
-                : '<button class="btn" type="button" onclick="toggleAutoRest(' + option.threshold + ')">' + (active ? 'Выкл' : 'Вкл') + '</button>';
+                ? '<button class="btn btn-primary" type="button" onclick="purchaseAutoRest(' + option.threshold + ')">Выбрать порог</button>'
+                : '<button class="btn" type="button" onclick="toggleAutoRest(' + option.threshold + ')">' + (active ? 'Выключить' : 'Включить') + '</button>';
             return '<div class="auto-progress-slide"><div class="auto-progress-item ' + (active ? 'auto-active' : '') + '">' +
-                '<strong>Порог ' + mbAutoProgressEscape(option.name) + ' усталости</strong>' +
-                '<small>' + desc + '</small>' + button + '</div></div>';
+                '<div class="auto-progress-item-head"><span class="auto-progress-item-icon">💤</span>' +
+                '<div class="auto-progress-item-name"><strong>Порог ' + mbAutoProgressEscape(option.name) + '</strong><small>Уровень усталости для отдыха</small></div></div>' +
+                status + desc + button + '</div></div>';
         }).join("");
     }
     container.scrollLeft = previousScroll;
