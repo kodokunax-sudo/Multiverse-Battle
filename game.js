@@ -4401,7 +4401,7 @@ function checkAutoSell() {
     // the weakest copies above the configured keep-count are sold first.
     const activeRules = mbGetAutoDuplicateSellRules();
     if (activeRules.length) {
-        const keepByName = new Map();
+        const duplicateGroups = new Map();
         const eligibleCards = myCards.map(function(card, index) {
             return { card: card, index: index };
         }).filter(function(entry) {
@@ -4421,18 +4421,28 @@ function checkAutoSell() {
             });
 
             matchedByName.forEach(function(entries, name) {
-                // A character-specific rule may narrow a broader rarity rule.
-                const current = keepByName.has(name) ? keepByName.get(name) : Infinity;
-                keepByName.set(name, Math.min(current, Math.max(1, Math.floor(Number(rule.keep) || 1))));
+                // Keep each rule scoped to its exact rarity/name selection.
+                // If two rules overlap, combine their candidates and enforce
+                // the smaller keep-count for that character.
+                const keepCount = Math.max(1, Math.floor(Number(rule.keep) || 1));
+                if (!duplicateGroups.has(name)) {
+                    duplicateGroups.set(name, { keep: keepCount, entries: entries.slice() });
+                    return;
+                }
+                const group = duplicateGroups.get(name);
+                group.keep = Math.min(group.keep, keepCount);
+                entries.forEach(function(entry) {
+                    if (!group.entries.some(function(existing) { return existing.index === entry.index; })) {
+                        group.entries.push(entry);
+                    }
+                });
             });
         });
 
         const sellIndexes = [];
-        keepByName.forEach(function(keepCount, name) {
-            const copies = eligibleCards.filter(function(entry) {
-                return String(entry.card.name || "") === name;
-            });
-            if (copies.length <= keepCount) return;
+        duplicateGroups.forEach(function(group) {
+            const copies = group.entries.slice();
+            if (copies.length <= group.keep) return;
 
             copies.sort(function(a, b) {
                 const masteryA = Math.max(1, Number(a.card.mastery) || 1);
@@ -4448,7 +4458,7 @@ function checkAutoSell() {
                 return powerB - powerA || a.index - b.index;
             });
 
-            copies.slice(keepCount).forEach(function(entry) {
+            copies.slice(group.keep).forEach(function(entry) {
                 sellIndexes.push(entry.index);
             });
         });
