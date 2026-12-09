@@ -211,8 +211,8 @@
         }
         if (nativePhase==="chase" && window.__mbLS2RunnerActive) return;
         if (nativePhase!=="green" && nativePhase!=="chase") return;
-        var map = { ArrowUp:0, w:0, W:0, ArrowRight:1, d:1, D:1,
-            ArrowDown:2, s:2, S:2, ArrowLeft:3, a:3, A:3 };
+        var map = { arrowup:0, w:0, arrowright:1, d:1,
+            arrowdown:2, s:2, arrowleft:3, a:3 };
         if (!Object.prototype.hasOwnProperty.call(map,key)) return;
         ev.preventDefault(); ev.stopPropagation();
         if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
