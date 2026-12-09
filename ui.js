@@ -9,7 +9,11 @@ function matchesCardRarityFilter(card, selectedRarity) {
 
 // ========== ОТРИСОВКА КАРТОЧЕК ==========
 function renderMyCards() {
-    if (typeof checkAutoSell === "function" &&
+    const hasActiveAutoSell =
+        (typeof autoSellSettings !== "undefined" && Object.keys(autoSellSettings || {}).some(function(rarity) { return autoSellSettings[rarity] === true; })) ||
+        (typeof window !== "undefined" && Array.isArray(window.autoDuplicateSellRules) &&
+            window.autoDuplicateSellRules.some(function(rule) { return rule && rule.active !== false; }));
+    if (hasActiveAutoSell && typeof checkAutoSell === "function" &&
         typeof rebirthCount !== "undefined" && rebirthCount >= 1 &&
         typeof window !== "undefined" && !window.__mbAutoSellRunning) {
         checkAutoSell();
