@@ -310,7 +310,11 @@ window.MBGERTrainingSkipWaystarScenes = function () {
 function startWaystarFight(graphicsModeChoice) {
     var waystarOnlineMode = !!(window.MBOnlineWaystar && window.MBOnlineWaystar.active);
     var waystarBossTestMode = !!(window.__mbBossTestMode && window.__mbBossTestMode.kind === "unique" && Number(window.__mbBossTestMode.bossWave) === 500);
-    waystarEvolutionChallenge = !waystarBossTestMode && !waystarIsCoopSimpleMode() && typeof wave !== "undefined" && Number(wave) === 500;
+    // Обычная Звезда остаётся доступной на 500-й волне. Версия 2.0 запускается только из активного квеста Луффи.
+    waystarEvolutionChallenge = !waystarBossTestMode && !waystarIsCoopSimpleMode() &&
+        typeof wave !== "undefined" && Number(wave) === 500 &&
+        typeof window.MBIsWaystarLuffyQuestActive === "function" &&
+        window.MBIsWaystarLuffyQuestActive();
     if (waystarEvolutionChallenge) {
         var luffyQuestAccepted = typeof window.MBIsWaystarLuffyQuestActive === "function" &&
             window.MBIsWaystarLuffyQuestActive();
