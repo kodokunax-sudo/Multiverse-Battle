@@ -3043,8 +3043,8 @@ function doSellCard(idx) {
     removeCard(idx); 
     if (!achievements.sellCard100 && myCards.length <= 0) { achievements.sellCard100 = true; points += Math.floor(200 * getStarMult()); saveAll(); renderAchievements(); } 
 }
-function removeCard(idx) { let p = team.indexOf(idx); if (p !== -1) { team.splice(p, 1); normalizeMainCard(); } p = afkTeam.indexOf(idx); if (p !== -1) afkTeam.splice(p, 1); myCards.splice(idx, 1); for (let i = 0; i < team.length; i++) if (team[i] > idx) team[i]--; for (let i = 0; i < afkTeam.length; i++) if (afkTeam[i] > idx) afkTeam[i]--; normalizeMainCard(); saveAll(); renderMyCards(); renderTeam(); renderAfkTeam(); updatePlayerStats(); }
-function toggleTeam(idx) { let p = team.indexOf(idx); if (p !== -1) { team.splice(p, 1); } else { if (afkTeam.includes(idx)) return; if (team.length >= 6) return; team.push(idx); } normalizeMainCard(); saveAll(); renderMyCards(); renderTeam(); updatePlayerStats(); checkAchievements(); }
+function removeCard(idx) { let p = team.indexOf(idx); if (p !== -1) { team.splice(p, 1); normalizeMainCard(); } p = afkTeam.indexOf(idx); if (p !== -1) afkTeam.splice(p, 1); myCards.splice(idx, 1); for (let i = 0; i < team.length; i++) if (team[i] > idx) team[i]--; for (let i = 0; i < afkTeam.length; i++) if (afkTeam[i] > idx) afkTeam[i]--; normalizeMainCard(); saveAll(); renderMyCards(); renderTeam(); renderAfkTeam(); updatePlayerStats(); mbUpdateWaystarChallengeAccess(); }
+function toggleTeam(idx) { let p = team.indexOf(idx); if (p !== -1) { team.splice(p, 1); } else { if (afkTeam.includes(idx)) return; if (team.length >= 6) return; team.push(idx); } normalizeMainCard(); saveAll(); renderMyCards(); renderTeam(); updatePlayerStats(); checkAchievements(); mbUpdateWaystarChallengeAccess(); }
 function toggleAfk(idx) { let p = afkTeam.indexOf(idx); if (p !== -1) afkTeam.splice(p, 1); else { if (team.includes(idx)) return; if (afkTeam.length >= 6) return; afkTeam.push(idx); } saveAll(); renderMyCards(); renderAfkTeam(); }
 function countTeamDuplicates() { let counts = {}; team.forEach(idx => { let cd = myCards[idx]; if (cd) { counts[cd.name] = (counts[cd.name] || 0) + 1; } }); return counts; }
 
@@ -3226,7 +3226,7 @@ function closeModal() {
     let el = document.getElementById("modalOverlay"); 
     if (el) el.style.display = "none"; 
 }
-function startFireEffectPassive(damage, durationMs) { if (fireInterval) { clearInterval(fireInterval); fireInterval = null; } let elapsed = 0; fireInterval = setInterval(() => { if (!currentEnemy || currentEnemy.hp <= 0) { if (fireInterval) { clearInterval(fireInterval); fireInterval = null; } return; } currentEnemy.hp -= damage; showFloatingText("🔥 -" + damage, "#ff6b6b"); renderEnemy(); elapsed += 2000; if (elapsed >= durationMs || currentEnemy.hp <= 0) { if (fireInterval) { clearInterval(fireInterval); fireInterval = null; } if (currentEnemy && currentEnemy.hp <= 0) victory(); } }, 2000); }
+function startFireEffectPassive(damage, durationMs) { if (fireInterval) { clearInterval(fireInterval); fireInterval = null; } let elapsed = 0; fireInterval = setInterval(() => { if (!currentEnemy || currentEnemy.hp <= 0 || (typeof mbIsWaystarChallengeLocked === "function" && mbIsWaystarChallengeLocked())) { if (fireInterval) { clearInterval(fireInterval); fireInterval = null; } return; } currentEnemy.hp -= damage; showFloatingText("🔥 -" + damage, "#ff6b6b"); renderEnemy(); elapsed += 2000; if (elapsed >= durationMs || currentEnemy.hp <= 0) { if (fireInterval) { clearInterval(fireInterval); fireInterval = null; } if (currentEnemy && currentEnemy.hp <= 0) victory(); } }, 2000); }
 
 // ========== ОФЛАЙН-ПРОГРЕСС ==========
 function processOfflineProgress() { 
@@ -3756,6 +3756,20 @@ function mbHasWaystarLuffyTeam() {
     return names.length === 6 && required.every(function(name) { return names.includes(name); }) &&
         names.every(function(name) { return required.includes(name); });
 }
+function mbIsWaystarChallengeLocked() {
+    return Number(wave) === 500 && currentEnemy && currentEnemy.isBoss &&
+        !(typeof window !== "undefined" && window.waystarDefeatedThisRun === true) &&
+        !mbHasWaystarLuffyTeam();
+}
+function mbUpdateWaystarChallengeAccess() {
+    if (Number(wave) !== 500 || !currentEnemy || !currentEnemy.isBoss ||
+        (typeof window !== "undefined" && window.waystarDefeatedThisRun === true)) return;
+    const ready = mbHasWaystarLuffyTeam();
+    const button = document.getElementById("startWaystarBtn");
+    if (button) button.style.display = ready && !(typeof waystarActive !== "undefined" && waystarActive) ? "block" : "none";
+    currentEnemy.name = ready ? "🌟 Путеводная Звезда" : "🔒 Путеводная Звезда 2.0 — нужны все 6 Луффи";
+    if (typeof renderEnemy === "function") renderEnemy();
+}
 if (typeof window !== "undefined") window.MBHasWaystarLuffyTeam = mbHasWaystarLuffyTeam;
 
 function checkEvolutionQuests() { 
@@ -3874,9 +3888,7 @@ function mbHasPendingBossStart() {
     if (typeof currentEnemy === "undefined" || !currentEnemy ||
         !currentEnemy.isBoss || currentEnemy.hp <= 0) return false;
 
-    if (Number(wave) === 500 &&
-        !(typeof window !== "undefined" && window.waystarDefeatedThisRun === true) &&
-        !mbHasWaystarLuffyTeam()) return true;
+    if (mbIsWaystarChallengeLocked()) return true;
 
     var startButtonIds = [
         "startArenaBtn",
@@ -3927,7 +3939,7 @@ function handleClick() {
         if (hintNow - mbBossStartHintAt > 900) {
             mbBossStartHintAt = hintNow;
             if (typeof showFloatingText === "function") {
-                if (Number(wave) === 500 && !mbHasWaystarLuffyTeam()) {
+                if (mbIsWaystarChallengeLocked()) {
                     showFloatingText("🔒 Для боя нужны все 6 разных форм Луффи в отряде!", "#ffd700");
                 } else {
                     showFloatingText("⚔️ Сначала начни битву с боссом!", "#ffcc66");
