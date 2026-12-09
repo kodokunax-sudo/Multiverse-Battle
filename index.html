@@ -101,41 +101,288 @@
             font-size: 11px;
             touch-action: manipulation;
         }
-        .auto-progress-panel { min-width: 0; margin-bottom: 15px; padding: 16px; }
-        .auto-progress-panel .card-title { margin-bottom: 10px; }
-        .auto-progress-panel .points { font-size: 22px; margin: 0 0 12px; padding: 7px 10px; }
-        .auto-progress-hint { margin: 0 0 12px; color: #aaa; font-size: 12px; line-height: 1.5; }
-        .auto-progress-carousel { display: flex; align-items: center; gap: 7px; min-width: 0; }
-        .auto-progress-viewport { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: row; align-items: stretch; gap: 10px; overflow-x: auto; overflow-y: hidden; padding: 5px 2px 13px; scroll-snap-type: x mandatory; scroll-behavior: smooth; overscroll-behavior-x: contain; scrollbar-width: thin; touch-action: pan-x; }
-        .auto-progress-slide { flex: 0 0 min(82%, 280px); min-width: 210px; max-width: 280px; scroll-snap-align: start; }
-        .auto-progress-item { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; height: 100%; min-height: 132px; box-sizing: border-box; padding: 13px; border-radius: 15px; border: 1px solid rgba(255,255,255,.09); background: rgba(15,15,31,.72); }
-        .auto-progress-item.auto-active { border-color: rgba(46,204,113,.65); box-shadow: inset 0 0 18px rgba(46,204,113,.08); }
-        .auto-progress-item strong { font-size: 14px; }
-        .auto-progress-item small { color: #aaa; font-size: 11px; line-height: 1.4; }
-        .auto-progress-item button { margin-top: auto; }
-        .auto-progress-arrow { flex: 0 0 36px; width: 36px; min-width: 36px; padding: 8px 0; border-radius: 11px; font-size: 17px; }
-        .auto-progress-locked { width: 100%; box-sizing: border-box; padding: 18px 12px; text-align: center; border: 1px dashed rgba(255,255,255,.18); border-radius: 14px; color: #aaa; }
-        .auto-duplicate-box { margin-top: 14px; padding: 14px; border: 1px solid rgba(145,205,255,.18); border-radius: 16px; background: rgba(10,18,34,.38); }
-        .auto-duplicate-title { font-weight: 900; color: #c9eaff; font-size: 14px; margin-bottom: 6px; }
-        .auto-duplicate-hint { font-size: 11px; color: #aaa; line-height: 1.5; margin-bottom: 11px; }
-        .auto-duplicate-form { display: grid; grid-template-columns: repeat(auto-fit,minmax(155px,1fr)); gap: 9px; align-items: end; }
-        .auto-duplicate-form label { display: flex; flex-direction: column; gap: 5px; font-size: 11px; font-weight: 800; color: #ddd; min-width: 0; }
-        .auto-duplicate-form select, .auto-duplicate-form input { width: 100%; min-width: 0; box-sizing: border-box; padding: 9px; border-radius: 9px; border: 1px solid rgba(255,255,255,.15); background: #19192b; color: #fff; font: inherit; }
-        .auto-duplicate-add { min-height: 37px; }
-        .auto-duplicate-rules { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; }
-        .auto-duplicate-rule { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px; border-radius: 11px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.08); }
-        .auto-duplicate-rule.is-off { opacity: .58; }
-        .auto-duplicate-rule-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-        .auto-duplicate-rule-info strong { overflow-wrap: anywhere; font-size: 12px; }
-        .auto-duplicate-rule-info small { font-size: 10px; color: #aaa; }
-        .auto-duplicate-rule-actions { display: flex; flex: 0 0 auto; gap: 5px; }
-        .auto-duplicate-rule-actions .btn { padding: 6px 9px; font-size: 10px; }
-        .auto-duplicate-empty, .auto-duplicate-locked { color: #999; font-size: 11px; line-height: 1.5; padding: 9px 2px; }
+        .auto-progress-panel {
+            --auto-accent: #f5af19;
+            min-width: 0;
+            margin-bottom: 22px;
+            padding: 24px;
+            border: 1px solid rgba(245,175,25,.24);
+            border-radius: 28px;
+            background: radial-gradient(ellipse at 92% 0%, rgba(245,175,25,.13), transparent 42%),
+                        linear-gradient(145deg, rgba(35,35,57,.98), rgba(15,16,31,.98) 72%);
+            box-shadow: 0 15px 34px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.07);
+            isolation: isolate;
+            animation: autoProgressPanelIn .65s cubic-bezier(.2,.8,.2,1) both;
+        }
+        #autoRestSubTab > .auto-progress-panel:nth-child(2) {
+            --auto-accent: #48d597;
+            border-color: rgba(72,213,151,.24);
+            background: radial-gradient(ellipse at 92% 0%, rgba(72,213,151,.13), transparent 42%),
+                        linear-gradient(145deg, rgba(27,43,48,.98), rgba(14,20,31,.98) 72%);
+            animation-delay: .12s;
+        }
+        .auto-progress-panel.card:hover { transform: translateY(-4px); border-color: var(--auto-accent); box-shadow: 0 20px 42px rgba(0,0,0,.4), 0 0 22px color-mix(in srgb, var(--auto-accent) 18%, transparent); }
+        .auto-progress-panel::before {
+            content: "";
+            position: absolute;
+            z-index: -1;
+            top: -90px;
+            right: -80px;
+            width: 260px;
+            height: 260px;
+            border-radius: 50%;
+            background: radial-gradient(circle, color-mix(in srgb, var(--auto-accent) 19%, transparent), transparent 68%);
+            opacity: .72;
+            pointer-events: none;
+            animation: autoProgressOrb 7s ease-in-out infinite alternate;
+        }
+        .auto-progress-panel::after {
+            content: "";
+            position: absolute;
+            z-index: -1;
+            top: 0;
+            left: -70%;
+            width: 42%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--auto-accent) 80%, white), transparent);
+            box-shadow: 0 0 18px var(--auto-accent);
+            opacity: .6;
+            pointer-events: none;
+            animation: autoProgressSweep 8s ease-in-out infinite;
+        }
+        .auto-progress-panel-heading { display: flex; align-items: center; gap: 18px; margin-bottom: 18px; position: relative; }
+        .auto-progress-panel-symbol {
+            width: 66px;
+            height: 66px;
+            flex: 0 0 66px;
+            display: grid;
+            place-items: center;
+            border-radius: 20px;
+            border: 1px solid color-mix(in srgb, var(--auto-accent) 48%, transparent);
+            background: linear-gradient(145deg, color-mix(in srgb, var(--auto-accent) 23%, #24243a), rgba(10,12,24,.92));
+            box-shadow: 0 7px 20px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.13), 0 0 22px color-mix(in srgb, var(--auto-accent) 15%, transparent);
+            font-size: 34px;
+            animation: autoProgressIconFloat 4s ease-in-out infinite;
+        }
+        .auto-progress-panel-heading-copy { flex: 1; min-width: 0; }
+        .auto-progress-eyebrow { color: var(--auto-accent); font-size: 12px; font-weight: 1000; letter-spacing: 2.4px; margin-bottom: 3px; text-shadow: 0 0 12px color-mix(in srgb, var(--auto-accent) 34%, transparent); }
+        .auto-progress-panel .card-title {
+            border: 0;
+            padding: 0;
+            margin: 0;
+            font-size: 27px;
+            line-height: 1.12;
+            letter-spacing: 1px;
+            color: #fff;
+            text-shadow: 0 2px 12px rgba(0,0,0,.4);
+        }
+        .auto-progress-panel-state {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            flex: 0 0 auto;
+            padding: 9px 13px;
+            border: 1px solid color-mix(in srgb, var(--auto-accent) 35%, transparent);
+            border-radius: 99px;
+            background: color-mix(in srgb, var(--auto-accent) 10%, rgba(0,0,0,.3));
+            color: var(--auto-accent);
+            font-size: 12px;
+            font-weight: 1000;
+            letter-spacing: 1px;
+        }
+        .auto-progress-state-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--auto-accent); box-shadow: 0 0 12px var(--auto-accent); animation: autoProgressDot 1.8s ease-in-out infinite; }
+        .auto-progress-panel .points {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            width: fit-content;
+            min-height: 60px;
+            font-size: 33px;
+            line-height: 1;
+            margin: 0 0 15px;
+            padding: 13px 22px;
+            border: 1px solid color-mix(in srgb, var(--auto-accent) 32%, transparent);
+            border-radius: 17px;
+            background: linear-gradient(110deg, color-mix(in srgb, var(--auto-accent) 13%, rgba(0,0,0,.45)), rgba(0,0,0,.24));
+            color: var(--auto-accent);
+            text-shadow: 0 0 16px color-mix(in srgb, var(--auto-accent) 30%, transparent);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+        }
+        .auto-progress-hint { margin: 0 0 18px; color: #c2c2d0; font-size: 18px; line-height: 1.5; max-width: 850px; }
+        .auto-progress-carousel { display: flex; align-items: stretch; gap: 11px; min-width: 0; }
+        .auto-progress-viewport {
+            flex: 1 1 auto;
+            min-width: 0;
+            display: flex;
+            flex-direction: row;
+            align-items: stretch;
+            gap: 15px;
+            overflow-x: auto;
+            overflow-y: hidden;
+            padding: 8px 4px 19px;
+            scroll-snap-type: x mandatory;
+            scroll-behavior: smooth;
+            overscroll-behavior-x: contain;
+            scrollbar-width: thin;
+            scrollbar-color: color-mix(in srgb, var(--auto-accent) 55%, #555) rgba(0,0,0,.22);
+            touch-action: pan-x;
+        }
+        .auto-progress-viewport::-webkit-scrollbar { height: 10px; }
+        .auto-progress-viewport::-webkit-scrollbar-track { background: rgba(0,0,0,.26); border-radius: 99px; }
+        .auto-progress-viewport::-webkit-scrollbar-thumb { background: linear-gradient(90deg, color-mix(in srgb, var(--auto-accent) 60%, #777), var(--auto-accent)); border-radius: 99px; }
+        .auto-progress-slide { flex: 0 0 min(82%, 420px); min-width: 315px; max-width: 420px; scroll-snap-align: start; }
+        .auto-progress-item {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 13px;
+            height: 100%;
+            min-height: 198px;
+            box-sizing: border-box;
+            padding: 20px;
+            overflow: hidden;
+            border-radius: 22px;
+            border: 1px solid rgba(255,255,255,.11);
+            background: linear-gradient(150deg, rgba(42,43,65,.96), rgba(16,18,35,.98) 76%);
+            box-shadow: 0 9px 23px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.07);
+            animation: autoProgressCardIn .52s cubic-bezier(.2,.8,.2,1) both;
+            transition: transform .24s ease, border-color .24s ease, box-shadow .24s ease, background .24s ease;
+        }
+        .auto-progress-slide:nth-child(2) .auto-progress-item { animation-delay: .06s; }
+        .auto-progress-slide:nth-child(3) .auto-progress-item { animation-delay: .12s; }
+        .auto-progress-slide:nth-child(4) .auto-progress-item { animation-delay: .18s; }
+        .auto-progress-slide:nth-child(5) .auto-progress-item { animation-delay: .24s; }
+        .auto-progress-item::after {
+            content: "";
+            position: absolute;
+            top: -70%;
+            left: -80%;
+            width: 48%;
+            height: 240%;
+            transform: rotate(24deg);
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,.07), transparent);
+            pointer-events: none;
+            transition: left .65s ease;
+        }
+        .auto-progress-item:hover { transform: translateY(-5px) scale(1.015); border-color: color-mix(in srgb, var(--auto-accent) 58%, rgba(255,255,255,.12)); box-shadow: 0 15px 30px rgba(0,0,0,.36), 0 0 18px color-mix(in srgb, var(--auto-accent) 14%, transparent); }
+        .auto-progress-item:hover::after { left: 140%; }
+        .auto-progress-item.auto-active {
+            border-color: color-mix(in srgb, var(--auto-accent) 75%, white);
+            background: linear-gradient(145deg, color-mix(in srgb, var(--auto-accent) 15%, #24253c), rgba(16,20,34,.98) 78%);
+            box-shadow: 0 0 0 1px color-mix(in srgb, var(--auto-accent) 18%, transparent), 0 10px 24px rgba(0,0,0,.27), 0 0 22px color-mix(in srgb, var(--auto-accent) 16%, transparent), inset 0 1px 0 rgba(255,255,255,.09);
+            animation: autoProgressCardIn .52s ease both, autoProgressActiveGlow 3.2s ease-in-out .55s infinite;
+        }
+        .auto-progress-item-head { display: flex; align-items: center; gap: 14px; width: 100%; }
+        .auto-progress-item-icon {
+            width: 57px;
+            height: 57px;
+            flex: 0 0 57px;
+            display: grid;
+            place-items: center;
+            border-radius: 17px;
+            background: rgba(255,255,255,.065);
+            border: 1px solid rgba(255,255,255,.12);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
+            font-size: 27px;
+        }
+        .auto-progress-item-name { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+        .auto-progress-item-name strong { color: #fff; font-size: 21px; line-height: 1.16; overflow-wrap: anywhere; }
+        .auto-progress-item-name small { color: #a9a9bd; font-size: 15px; }
+        .auto-progress-item strong { font-size: 21px; }
+        .auto-progress-item small { color: #aaa; font-size: 16px; line-height: 1.42; }
+        .auto-progress-item-status { display: inline-flex; align-items: center; gap: 7px; padding: 7px 11px; border: 1px solid rgba(255,255,255,.10); border-radius: 99px; color: #b7b7c8; background: rgba(0,0,0,.22); font-size: 13px; font-weight: 900; }
+        .auto-progress-item-status.is-active { color: #7df0ad; border-color: rgba(72,213,151,.34); background: rgba(72,213,151,.09); }
+        .auto-progress-item-status.is-owned { color: #e8ca76; border-color: rgba(245,175,25,.28); background: rgba(245,175,25,.07); }
+        .auto-progress-item-price { color: var(--gold); font-size: 17px; font-weight: 1000; }
+        .auto-progress-item button { margin-top: auto; min-height: 48px; padding: 10px 19px; border-radius: 13px; font-size: 15px; font-weight: 1000; box-shadow: 0 5px 14px rgba(0,0,0,.22); }
+        .auto-progress-arrow {
+            flex: 0 0 54px;
+            width: 54px;
+            min-width: 54px;
+            align-self: center;
+            padding: 11px 0;
+            border-radius: 16px;
+            border: 1px solid color-mix(in srgb, var(--auto-accent) 32%, transparent);
+            background: linear-gradient(145deg, color-mix(in srgb, var(--auto-accent) 17%, #28283b), rgba(14,16,31,.95));
+            color: var(--auto-accent);
+            font-size: 26px;
+            font-weight: 1000;
+            box-shadow: 0 7px 18px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.08);
+            transition: transform .2s ease, box-shadow .2s ease, background .2s ease;
+        }
+        .auto-progress-arrow:hover { transform: scale(1.08); box-shadow: 0 0 20px color-mix(in srgb, var(--auto-accent) 26%, transparent); }
+        .auto-progress-arrow:active { transform: scale(.94); }
+        .auto-progress-locked { width: 100%; box-sizing: border-box; padding: 27px 18px; text-align: center; border: 1px dashed rgba(255,255,255,.2); border-radius: 18px; color: #aaa; font-size: 17px; background: rgba(0,0,0,.18); }
+        .auto-duplicate-box { margin-top: 21px; padding: 21px; border: 1px solid rgba(145,205,255,.24); border-radius: 22px; background: radial-gradient(ellipse at 100% 0%, rgba(145,205,255,.10), transparent 48%), linear-gradient(140deg, rgba(19,28,47,.88), rgba(12,17,31,.92)); box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 9px 22px rgba(0,0,0,.2); animation: autoProgressCardIn .55s .18s both; }
+        .auto-duplicate-title { display: flex; align-items: center; gap: 10px; font-weight: 1000; color: #c9eaff; font-size: 21px; margin-bottom: 9px; }
+        .auto-duplicate-hint { font-size: 16px; color: #b5bdcc; line-height: 1.5; margin-bottom: 16px; }
+        .auto-duplicate-form { display: grid; grid-template-columns: repeat(auto-fit,minmax(232px,1fr)); gap: 14px; align-items: end; }
+        .auto-duplicate-form label { display: flex; flex-direction: column; gap: 8px; font-size: 16px; font-weight: 900; color: #e4e6f0; min-width: 0; }
+        .auto-duplicate-form select, .auto-duplicate-form input { width: 100%; min-width: 0; box-sizing: border-box; padding: 13px 14px; min-height: 52px; border-radius: 13px; border: 1px solid rgba(255,255,255,.16); background: linear-gradient(145deg, #202238, #15172a); color: #fff; font: inherit; font-size: 16px; box-shadow: inset 0 1px 3px rgba(0,0,0,.3); transition: border-color .2s ease, box-shadow .2s ease; }
+        .auto-duplicate-form select:focus, .auto-duplicate-form input:focus { outline: none; border-color: #8bcfff; box-shadow: 0 0 0 3px rgba(139,207,255,.13), 0 0 16px rgba(139,207,255,.12); }
+        .auto-duplicate-add { min-height: 55px; border-radius: 13px; font-size: 16px; font-weight: 1000; }
+        .auto-duplicate-rules { display: flex; flex-direction: column; gap: 10px; margin-top: 17px; }
+        .auto-duplicate-rule { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 15px; border-radius: 16px; background: linear-gradient(110deg, rgba(255,255,255,.06), rgba(255,255,255,.025)); border: 1px solid rgba(255,255,255,.10); transition: border-color .2s ease, transform .2s ease, background .2s ease; animation: autoProgressCardIn .4s both; }
+        .auto-duplicate-rule:hover { border-color: rgba(139,207,255,.42); transform: translateX(3px); }
+        .auto-duplicate-rule.is-off { opacity: .58; filter: saturate(.55); }
+        .auto-duplicate-rule-info { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+        .auto-duplicate-rule-info strong { overflow-wrap: anywhere; font-size: 18px; color: #f3f5ff; }
+        .auto-duplicate-rule-info small { font-size: 15px; color: #aeb5c6; }
+        .auto-duplicate-rule-actions { display: flex; flex: 0 0 auto; gap: 8px; }
+        .auto-duplicate-rule-actions .btn { padding: 9px 14px; font-size: 15px; border-radius: 11px; }
+        .auto-duplicate-empty, .auto-duplicate-locked { color: #aeb5c6; font-size: 16px; line-height: 1.5; padding: 14px 3px; }
+        @keyframes autoProgressPanelIn { from { opacity: 0; transform: translateY(24px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        @keyframes autoProgressCardIn { from { opacity: 0; transform: translateY(17px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes autoProgressOrb { from { transform: translate3d(0,0,0) scale(.88); opacity: .42; } to { transform: translate3d(-24px,19px,0) scale(1.14); opacity: .88; } }
+        @keyframes autoProgressSweep { 0%, 62% { left: -70%; opacity: 0; } 75% { opacity: .68; } 100% { left: 135%; opacity: 0; } }
+        @keyframes autoProgressIconFloat { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-4px) rotate(2deg); } }
+        @keyframes autoProgressDot { 0%,100% { opacity: .65; transform: scale(.86); } 50% { opacity: 1; transform: scale(1.12); } }
+        @keyframes autoProgressActiveGlow { 0%,100% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--auto-accent) 14%, transparent), 0 10px 24px rgba(0,0,0,.27), 0 0 15px color-mix(in srgb, var(--auto-accent) 10%, transparent); } 50% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--auto-accent) 28%, transparent), 0 10px 25px rgba(0,0,0,.27), 0 0 27px color-mix(in srgb, var(--auto-accent) 23%, transparent); } }
+        @media (max-width: 700px) {
+            .auto-progress-panel { padding: 20px; border-radius: 24px; }
+            .auto-progress-panel .card-title { font-size: 24px; }
+            .auto-progress-hint { font-size: 16px; }
+            .auto-progress-slide { flex-basis: 86%; min-width: 285px; }
+            .auto-progress-item { min-height: 186px; }
+            .auto-progress-panel-state { font-size: 10px; padding: 7px 9px; }
+        }
         @media (max-width: 520px) {
-            .auto-progress-panel { padding: 12px; }
-            .auto-progress-arrow { flex-basis: 30px; width: 30px; min-width: 30px; }
-            .auto-progress-slide { flex-basis: 84%; min-width: 190px; }
-            .auto-duplicate-rule { align-items: flex-start; }
+            .auto-progress-panel { padding: 17px; margin-bottom: 18px; }
+            .auto-progress-panel-heading { gap: 12px; }
+            .auto-progress-panel-symbol { width: 54px; height: 54px; flex-basis: 54px; border-radius: 16px; font-size: 28px; }
+            .auto-progress-panel .card-title { font-size: 21px; }
+            .auto-progress-eyebrow { font-size: 10px; letter-spacing: 1.6px; }
+            .auto-progress-panel-state { padding: 6px 8px; font-size: 9px; gap: 5px; }
+            .auto-progress-state-dot { width: 7px; height: 7px; }
+            .auto-progress-panel .points { min-height: 53px; font-size: 29px; }
+            .auto-progress-hint { font-size: 15px; }
+            .auto-progress-arrow { flex-basis: 42px; width: 42px; min-width: 42px; font-size: 22px; }
+            .auto-progress-slide { flex-basis: 88%; min-width: 270px; }
+            .auto-progress-item { padding: 17px; min-height: 186px; gap: 11px; }
+            .auto-progress-item-name strong, .auto-progress-item strong { font-size: 19px; }
+            .auto-progress-item small { font-size: 14px; }
+            .auto-progress-item button { min-height: 44px; font-size: 14px; }
+            .auto-duplicate-box { padding: 17px; }
+            .auto-duplicate-title { font-size: 19px; }
+            .auto-duplicate-hint { font-size: 14px; }
+            .auto-duplicate-form { grid-template-columns: minmax(0,1fr); }
+            .auto-duplicate-form label { font-size: 14px; }
+            .auto-duplicate-form select, .auto-duplicate-form input { min-height: 48px; font-size: 14px; }
+            .auto-duplicate-add { font-size: 14px; }
+            .auto-duplicate-rule { align-items: flex-start; gap: 10px; padding: 12px; }
+            .auto-duplicate-rule-info strong { font-size: 16px; }
+            .auto-duplicate-rule-info small { font-size: 13px; }
+            .auto-duplicate-rule-actions .btn { padding: 7px 10px; font-size: 12px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .auto-progress-panel, .auto-progress-panel::before, .auto-progress-panel::after,
+            .auto-progress-panel-symbol, .auto-progress-state-dot, .auto-progress-item,
+            .auto-progress-item.auto-active, .auto-duplicate-box, .auto-duplicate-rule {
+                animation: none !important;
+                transition: none !important;
+            }
         }
         .sub-tab-btn.active {
             background: #f5af19;
@@ -1142,7 +1389,14 @@
             </div>
             <div id="autoRestSubTab" class="sub-tab-content auto-progress-tab">
                 <div class="card auto-progress-panel">
-                    <div class="card-title">💰 Авто-продажа</div>
+                    <div class="auto-progress-panel-heading">
+                        <div class="auto-progress-panel-symbol">💰</div>
+                        <div class="auto-progress-panel-heading-copy">
+                            <div class="auto-progress-eyebrow">MULTIVERSE · ECONOMY</div>
+                            <div class="card-title">Авто-продажа</div>
+                        </div>
+                        <div class="auto-progress-panel-state"><span class="auto-progress-state-dot"></span> СИСТЕМА</div>
+                    </div>
                     <div class="points">⭐ <span id="pointsAmountBulk">0</span></div>
                     <p class="auto-progress-hint">Переключай карточки вправо и влево, чтобы выбрать редкость для автоматической продажи.</p>
                     <div class="auto-progress-carousel">
@@ -1153,7 +1407,14 @@
                     <div id="duplicateSellSettings"></div>
                 </div>
                 <div class="card auto-progress-panel">
-                    <div class="card-title">💤 Авто-отдых</div>
+                    <div class="auto-progress-panel-heading">
+                        <div class="auto-progress-panel-symbol">💤</div>
+                        <div class="auto-progress-panel-heading-copy">
+                            <div class="auto-progress-eyebrow">MULTIVERSE · SURVIVAL</div>
+                            <div class="card-title">Авто-отдых</div>
+                        </div>
+                        <div class="auto-progress-panel-state"><span class="auto-progress-state-dot"></span> СИСТЕМА</div>
+                    </div>
                     <div class="points">⭐ <span id="pointsAmountRest">0</span></div>
                     <p class="auto-progress-hint">Выбери порог усталости. Карточки можно листать в обе стороны.</p>
                     <div class="auto-progress-carousel">
