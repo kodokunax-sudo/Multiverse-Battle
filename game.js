@@ -4383,6 +4383,9 @@ window.mbRemoveDuplicateSellRule = function(ruleIndex) {
 };
 
 function checkAutoSell() {
+    if (window.__mbAutoSellRunning) return;
+    window.__mbAutoSellRunning = true;
+    try {
     if (rebirthCount < 1 || !Array.isArray(myCards) || !myCards.length) return;
 
     let soldAny = false;
@@ -4480,6 +4483,9 @@ function checkAutoSell() {
         saveAll();
         renderMyCards();
         renderPoints();
+    }
+    } finally {
+        window.__mbAutoSellRunning = false;
     }
 }
 function startAfk() { if (afkActive || !afkTeam.length) return; afkActive = true; afkCurrentWave = wave; let el = document.getElementById("afkStatus"); if (el) { el.innerText = "Активен"; el.className = "afk-active"; } el = document.getElementById("toggleAfkBtn"); if (el) el.innerText = "⏹ Остановить"; runAfkTick(); saveAll(); }
