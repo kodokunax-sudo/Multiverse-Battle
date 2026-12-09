@@ -1519,6 +1519,8 @@ function loadGameData(d) {
     // intermediate build wrote waystarOwesDebt=false into the slot.
     var legacyWaystarCompleted = d.waystarDefeatedThisRun === true ||
         d.waystarDefeatedThisRun === 1 || d.waystarDefeatedThisRun === "true";
+    var savedRunHighestWave = Math.max(Number(d.wave) || 0, Number(d.highestWaveReached) || 0);
+    var waystarDefeatedThisRunForLoadedRun = legacyWaystarCompleted && savedRunHighestWave >= 500;
     var mercyDecisionVersion = Number(d.waystarMercyDecisionVersion) || 0;
     var explicitWaystarMercy = d.waystarOwesDebt === true ||
         d.waystarOwesDebt === 1 || d.waystarOwesDebt === "true";
@@ -1529,7 +1531,8 @@ function loadGameData(d) {
     }
     // New saves preserve the explicit choice, including "killed".
     slotData.waystarMercyDecisionVersion = 1;
-    window.waystarDefeatedThisRun = legacyWaystarCompleted;
+    window.waystarDefeatedThisRun = waystarDefeatedThisRunForLoadedRun;
+    slotData.waystarDefeatedThisRun = waystarDefeatedThisRunForLoadedRun;
     window.waystarOwesDebt = sparedWaystar;
     if (window.MBPatches) window.MBPatches.load(Array.isArray(d.unlockedPatches) ? d.unlockedPatches : []);
     myCards = d.myCards || [];
@@ -1714,7 +1717,8 @@ function loadGameData(d) {
     defeatedBosses = d.defeatedBosses || []; 
     
     if (typeof window !== 'undefined') {
-        window.waystarDefeatedThisRun = d.waystarDefeatedThisRun === true;
+        window.waystarDefeatedThisRun = waystarDefeatedThisRunForLoadedRun;
+        slotData.waystarDefeatedThisRun = waystarDefeatedThisRunForLoadedRun;
     }
     
     if (typeof window !== 'undefined') {
@@ -2051,7 +2055,10 @@ function saveAll(forceImmediate) {
     slotData.gameCompleted = gameCompleted; 
     slotData.defeatedBosses = defeatedBosses; 
     
-    slotData.evolutionUnlocked = (typeof defeatedBosses !== 'undefined' && Array.isArray(defeatedBosses) && defeatedBosses.includes(500));
+    slotData.evolutionUnlocked = slotData.evolutionUnlocked === true ||
+        (typeof defeatedBosses !== 'undefined' && Array.isArray(defeatedBosses) && defeatedBosses.includes(500)) ||
+        (typeof window !== 'undefined' && window.waystarOwesDebt === true) ||
+        slotData.waystarOwesDebt === true;
     slotData.waystarOwesDebt = (typeof window !== 'undefined' && window.waystarOwesDebt === true);
     slotData.waystarDefeatedThisRun = (typeof window !== 'undefined' && window.waystarDefeatedThisRun === true);
     slotData.waystarLuffyQuestActive = slotData.waystarLuffyQuestActive === true;
@@ -3696,7 +3703,7 @@ function generateEnemy() {
     }
     
     if (skipBtn) {
-        let alreadyDefeated = isUniqueBoss && typeof defeatedBosses !== 'undefined' && Array.isArray(defeatedBosses) && defeatedBosses.includes(wave);
+        let alreadyDefeated = isUniqueBoss && mbWasUniqueBossDefeatedForAutoSkip(wave);
         // Wave 1000 uses a separate guarded control. Avoid showing two skip buttons.
         skipBtn.style.display = Number(wave) === 1000 ? "none" : (alreadyDefeated ? "block" : "none");
     }
@@ -3710,7 +3717,7 @@ function skipArenaFight() {
     if (!currentEnemy || !currentEnemy.isBoss) return; 
     let isUniqueBoss = (typeof bossTemplates !== 'undefined' && bossTemplates[wave] !== undefined); 
     if (!isUniqueBoss) return; 
-    let alreadyDefeated = typeof defeatedBosses !== 'undefined' && Array.isArray(defeatedBosses) && defeatedBosses.includes(wave); 
+    let alreadyDefeated = mbWasUniqueBossDefeatedForAutoSkip(wave);
     if (!alreadyDefeated) return; 
     currentEnemy.isBoss = false; 
     currentEnemy.damage = Math.floor((15 + wave * 6) * 1); 
@@ -4842,7 +4849,7 @@ function doRebirth() {
     renderAll(); 
     startMainMusic(); 
     
-    let rebirthMsg = '🔄 Ребёрн ' + rebirthCount + '! Множитель x' + getRebirthMult().toFixed(1) + '\n\n💡 Эволюция снова закрыта — победи Путеводную Звезду (500) заново!\n\n🌟 БОНУС: Звёзды x2 на ' + NEWCOMER_BONUS_MINUTES + ' минут!';
+    let rebirthMsg = '🔄 Ребёрн ' + rebirthCount + '! Множитель x' + getRebirthMult().toFixed(1) + '\n\n🧬 Вкладка «Эволюция» остаётся открытой. Путеводную Звезду на 500-й волне нужно победить заново в этом забеге.\n\n🌟 БОНУС: Звёзды x2 на ' + NEWCOMER_BONUS_MINUTES + ' минут!';
     if (_level7CardSave) {
         rebirthMsg += '\n\n⭐ Level 7 карта "' + _level7CardSave.name + '" перешла с тобой! Следующий ребиртх её потеряет.';
     }
