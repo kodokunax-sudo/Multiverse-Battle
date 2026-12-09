@@ -1120,8 +1120,8 @@ function handleWaystarTouchStart(ev) {
 }
 function handleWaystarTouchMove(ev) { if (!waystarActive || !waystarTouchActive) return; ev.preventDefault(); var rect = canvas.getBoundingClientRect(); for (var i = 0; i < ev.touches.length; i++) if (ev.touches[i].identifier === waystarTouchId) { waystarTouchX = ev.touches[i].clientX - rect.left; waystarTouchY = ev.touches[i].clientY - rect.top; break; } }
 function handleWaystarTouchEnd(ev) { if (!waystarTouchActive) return; var still = false; for (var i = 0; i < ev.touches.length; i++) if (ev.touches[i].identifier === waystarTouchId) { still = true; break; } if (!still) { waystarTouchActive = false; waystarTouchId = null; } }
-function handleWaystarKeyDown(ev) { if (!waystarActive) return; waystarKeys[ev.key.toLowerCase()] = true; }
-function handleWaystarKeyUp(ev) { if (!waystarActive) return; waystarKeys[ev.key.toLowerCase()] = false; }
+function handleWaystarKeyDown(ev) { if (!waystarActive) return; var key = typeof window.MBGetPhysicalKey === "function" ? window.MBGetPhysicalKey(ev) : String(ev.key || "").toLowerCase(); waystarKeys[key] = true; }
+function handleWaystarKeyUp(ev) { if (!waystarActive) return; var key = typeof window.MBGetPhysicalKey === "function" ? window.MBGetPhysicalKey(ev) : String(ev.key || "").toLowerCase(); waystarKeys[key] = false; }
 
 function setupWaystarSpareDialog() {
     waystarSpareDialog = [
