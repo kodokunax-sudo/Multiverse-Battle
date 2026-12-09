@@ -999,11 +999,25 @@ function renderEvoTab() {
     let onlySix = team.length === 6;
     let allAreLuffys = teamLuffyForms.length === 6 && teamLuffyForms.every(form => luffyForms.includes(form));
     let luffyDone = evoProgress.luffyKingUnlocked;
+    let luffyQuestActive = typeof window.MBIsWaystarLuffyQuestActive === "function"
+        ? window.MBIsWaystarLuffyQuestActive()
+        : !!(typeof slotData !== "undefined" && slotData && slotData.waystarLuffyQuestActive === true);
+    let luffyTeamReady = hasAllLuffys && onlySix && allAreLuffys;
     
     let html = "";
-    html += '<div class="evo-quest ' + (luffyDone ? 'done' : '') + '"><b>👑 Луффи : Король пиратов</b><br>Соберите все 6 форм Луффи (по одной каждой, только они) и победите босса 500 волны.<br>';
-    html += '<small>Формы: ' + matchedLuffyForms + '/6 ' + (hasAllLuffys ? '✅' : '❌') + ' | 6 карт: ' + (onlySix ? '✅' : '❌ (' + team.length + ')') + ' | Только Луффи: ' + (allAreLuffys ? '✅' : '❌') + '</small><br>';
-    html += '<b>Статус:</b> ' + (luffyDone ? '✅' : '❌') + '</div>';
+    html += '<div class="evo-quest ' + (luffyDone ? 'done' : '') + '"><b>👑 Луффи : Король пиратов</b><br>Начните квест кнопкой ниже. После этого соберите все 6 разных форм Луффи (ровно 6 карт) и победите Путеводную Звезду 2.0 на 500-й волне.<br>';
+    html += '<small>Формы в команде: ' + matchedLuffyForms + '/6 ' + (hasAllLuffys ? '✅' : '❌') + ' | Всего карт: ' + (onlySix ? '6 ✅' : '❌ (' + team.length + ')') + ' | Только Луффи: ' + (allAreLuffys ? '✅' : '❌') + '</small><br>';
+    html += '<b>Статус:</b> ' + (luffyDone ? '✅' : (luffyQuestActive ? '👑 Квест активен' : 'Не начат')) + '<br>';
+    if (luffyDone) {
+        html += '<div style="margin-top:9px;color:#2ecc71;font-weight:900;">✅ КВЕСТ ЗАВЕРШЁН</div>';
+    } else if (luffyQuestActive) {
+        html += '<small>' + (luffyTeamReady ? 'Состав готов! Достигните 500-й волны, чтобы открыть бой.' : 'Соберите в активный отряд все 6 разных форм Луффи. До этого бой закрыт.') + '</small><br>';
+        html += '<button type="button" class="btn" onclick="window.MBToggleWaystarLuffyQuest()" style="margin-top:10px;width:100%;padding:11px;background:linear-gradient(135deg,#733c91,#44255f);border:1px solid #c18cff;color:#fff;font-weight:900;">✖ ОТКАЗАТЬСЯ ОТ КВЕСТА</button>';
+    } else {
+        html += '<div style="margin-top:9px;color:#aaa;">Квест не начат. Проверка шести Луффи и доступ к испытанию пока отключены.</div>';
+        html += '<button type="button" class="btn btn-primary" onclick="window.MBToggleWaystarLuffyQuest()" style="margin-top:10px;width:100%;padding:12px;background:linear-gradient(135deg,#b77b13,#8a4c08);border:1px solid #ffd36a;color:#fff;font-weight:900;">▶ НАЧАТЬ КВЕСТ</button>';
+    }
+    html += '</div>';
     
     let hasSaitama = tNames.includes("Сайтама");
     let hasGarou = tNames.includes("Космический Гароу");
