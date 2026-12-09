@@ -311,11 +311,24 @@ function startWaystarFight(graphicsModeChoice) {
     var waystarOnlineMode = !!(window.MBOnlineWaystar && window.MBOnlineWaystar.active);
     var waystarBossTestMode = !!(window.__mbBossTestMode && window.__mbBossTestMode.kind === "unique" && Number(window.__mbBossTestMode.bossWave) === 500);
     waystarEvolutionChallenge = !waystarBossTestMode && !waystarIsCoopSimpleMode() && typeof wave !== "undefined" && Number(wave) === 500;
-    if (waystarEvolutionChallenge &&
-        (typeof window.MBHasWaystarLuffyTeam !== "function" || !window.MBHasWaystarLuffyTeam())) {
-        waystarEvolutionChallenge = false;
-        if (typeof showFloatingText === "function") showFloatingText("🔒 Для боя нужны все 6 разных форм Луффи в отряде!", "#ffd700");
-        return;
+    if (waystarEvolutionChallenge) {
+        var luffyQuestAccepted = typeof window.MBIsWaystarLuffyQuestActive === "function" &&
+            window.MBIsWaystarLuffyQuestActive();
+        var luffyTeamReady = typeof window.MBHasWaystarLuffyTeam === "function" &&
+            window.MBHasWaystarLuffyTeam();
+        if (!luffyQuestAccepted || !luffyTeamReady) {
+            waystarEvolutionChallenge = false;
+            if (typeof window !== "undefined") {
+                window.__mbWaystarForceNikaSuper = false;
+                window.__mbWaystarNikaCard = null;
+            }
+            if (typeof showFloatingText === "function") {
+                showFloatingText(!luffyQuestAccepted
+                    ? "🔒 Сначала начните квест Луффи во вкладке «Эволюция»!"
+                    : "🔒 Для боя нужны все 6 разных форм Луффи в отряде!", "#ffd700");
+            }
+            return;
+        }
     }
     if (typeof window !== 'undefined' && window.waystarDefeatedThisRun === true && !waystarOnlineMode) {
         if (typeof showFloatingText === 'function') showFloatingText("⏭️ Путеводная Звезда уже побеждена в этой жизни!", "#ffaa00");
@@ -334,6 +347,14 @@ function startWaystarFight(graphicsModeChoice) {
     }
     console.log("[WAYSTAR] Старт боя v14.0. Модер:", isWaystarModerActive());
     waystarActive = true;
+    window.__mbWaystarForceNikaSuper = !!waystarEvolutionChallenge;
+    window.__mbWaystarNikaCard = null;
+    if (waystarEvolutionChallenge && Array.isArray(team) && Array.isArray(myCards)) {
+        var waystarNikaIndex = team.find(function(idx) {
+            return myCards[idx] && myCards[idx].name === "Луффи: Ника, Бог Солнца";
+        });
+        if (waystarNikaIndex !== undefined) window.__mbWaystarNikaCard = myCards[waystarNikaIndex] || null;
+    }
     if (typeof window.MBUniqueBossFightStart === "function") window.MBUniqueBossFightStart("waystar");
     waystarState = "dialogue";
     waystarRageMode = false;
@@ -366,10 +387,10 @@ function startWaystarFight(graphicsModeChoice) {
     waystarBlindUsed = false;
 
     waystarPlayerSpeedMult = 1.0;
-    waystarSpeedMult = 1.3 * (waystarEvolutionChallenge ? 1.25 : 1);
+    waystarSpeedMult = 1.3 * (waystarEvolutionChallenge ? 1.55 : 1);
 
     var playerDmg = (typeof window.playerFinalDamage !== 'undefined') ? window.playerFinalDamage : 100;
-    waystarBossMaxHp = Math.round(Math.max(25000, playerDmg * 120) * getWaystarCoopHpMultiplier() * (waystarEvolutionChallenge ? 1.25 : 1));
+    waystarBossMaxHp = Math.round(Math.max(25000, playerDmg * 120) * getWaystarCoopHpMultiplier() * (waystarEvolutionChallenge ? 1.55 : 1));
     waystarBossHp = waystarBossMaxHp;
     waystarBoss = { x: 200, y: 100, size: 55, vx: 1.5, rotation: 0, pulse: 0, time: 0, alpha: 1 };
     waystarBoss2 = { x: 200, y: 100, size: 40, vx: -1.5, rotation: 0, pulse: 0, alpha: 1, active: false };
@@ -455,6 +476,8 @@ function stopWaystarFight() {
     console.log("[WAYSTAR] Стоп боя");
     waystarActive = false;
     waystarFinalActive = false;
+    window.__mbWaystarForceNikaSuper = false;
+    window.__mbWaystarNikaCard = null;
     stopWaystarMusic();
 
     if (typeof resetAllSupers === 'function') {
@@ -955,7 +978,7 @@ function waystarStartReturning() {
 function waystarStartPhase3() {
     waystarState = "phase3"; waystarDialogActive = false;
     // Phase 3 starts a fresh HP bar, so it must reuse the room's co-op multiplier too.
-    waystarBossMaxHp = Math.round(Math.max(15000, (window.playerFinalDamage || 80) * 60) * getWaystarCoopHpMultiplier() * (waystarEvolutionChallenge ? 1.25 : 1));
+    waystarBossMaxHp = Math.round(Math.max(15000, (window.playerFinalDamage || 80) * 60) * getWaystarCoopHpMultiplier() * (waystarEvolutionChallenge ? 1.55 : 1));
     waystarBossHp = waystarBossMaxHp;
     waystarSmallBoss.alpha = 0; waystarSmallBoss.size = 28; waystarSmallBoss.x = 200; waystarSmallBoss.y = 100; waystarSmallBoss.trail = [];
     waystarAttackTimer = 0; waystarAttackType = 0; waystarTypeTimer = 600;
@@ -1369,6 +1392,8 @@ function completeWaystarEvolutionChallenge() {
         slotData.waystarDefeatedThisRun = true;
         slotData.waystarOwesDebt = false;
         slotData.waystarMercyDecisionVersion = 1;
+        slotData.waystarLuffyQuestActive = false;
+        slotData.waystarLuffyQuestCompleted = true;
         slotData.evolutionUnlocked = true;
     }
     if (typeof defeatedBosses !== "undefined" && Array.isArray(defeatedBosses) && !defeatedBosses.includes(500)) defeatedBosses.push(500);
