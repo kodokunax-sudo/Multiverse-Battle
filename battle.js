@@ -8,6 +8,25 @@ function isJoystickTrainingMode() {
     return typeof window !== "undefined" && window.__mbJoystickTrainingMode === true;
 }
 
+function mbGetPhysicalKey(ev) {
+    if (!ev) return "";
+    var code = String(ev.code || "");
+    if (/^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase();
+    if (/^Arrow(Up|Down|Left|Right)$/.test(code)) return code.toLowerCase();
+    if (code === "Space") return " ";
+    if (code === "Escape") return "escape";
+    if (code === "Enter") return "enter";
+    if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+    var key = String(ev.key || "").toLowerCase();
+    var layoutMap = {
+        "ц":"w", "ф":"a", "ы":"s", "в":"d",
+        "у":"e", "к":"r", "а":"f", "п":"g",
+        "с":"c", "й":"q", "я":"z", "ч":"x"
+    };
+    return layoutMap[key] || key;
+}
+window.MBGetPhysicalKey = mbGetPhysicalKey;
+
 let arenaActive = false;
 let arenaBoss = null;
 let arenaHP = 70;
@@ -351,7 +370,7 @@ function initArena() {
                 target.closest('input, textarea, select, [contenteditable="true"]'))
         )) return;
 
-        var k = ev.key.toLowerCase();
+        var k = mbGetPhysicalKey(ev);
         if (k in keys) { keys[k] = isDown; ev.preventDefault(); }
         if (k === " ") { keys.jump = isDown; ev.preventDefault(); }
         if (k === "arrowup") { keys.up = isDown; ev.preventDefault(); }
