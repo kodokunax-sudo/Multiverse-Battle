@@ -28,8 +28,8 @@
     var LS2_BOX = { x: 38, y: 242, w: 324, h: 222 };
     var LS2_DIR_NAMES = ["↑ ВВЕРХ", "→ ВПРАВО", "↓ ВНИЗ", "← ВЛЕВО"];
     var LS2_DIR_KEYS = {
-        ArrowUp: 0, w: 0, W: 0, ArrowRight: 1, d: 1, D: 1,
-        ArrowDown: 2, s: 2, S: 2, ArrowLeft: 3, a: 3, A: 3
+        arrowup: 0, w: 0, arrowright: 1, d: 1,
+        arrowdown: 2, s: 2, arrowleft: 3, a: 3
     };
     var LS2_ATTACK_SEQUENCE = [0, 3, 0, 1, 2, 3, 1, 0, 2, 1, 3, 2];
 
@@ -166,8 +166,8 @@
 
     function ls2OnKeyDown(ev) {
         if (!ls2Active) return;
-        var key = ev.key || "";
-        if (key === "Escape") {
+        var key = typeof window.MBGetPhysicalKey === "function" ? window.MBGetPhysicalKey(ev) : String(ev.key || "").toLowerCase();
+        if (key === "escape") {
             ev.preventDefault(); ev.stopPropagation();
             if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
             ls2Stop(true); return;
@@ -181,13 +181,13 @@
         }
     }
     function ls2OnKeyUp(ev) {
-        var key = ev && ev.key || "";
+        var key = typeof window.MBGetPhysicalKey === "function" ? window.MBGetPhysicalKey(ev) : String(ev && ev.key || "").toLowerCase();
         if (Object.prototype.hasOwnProperty.call(ls2HeldKeys, key)) delete ls2HeldKeys[key];
     }
     function ls2OnNativeKeyDown(ev) {
         if (!ls2NativeMode || !window.livingStoneSuperActive) return;
         var key = ev.key || "";
-        if (key === "Escape") {
+        if (key === "escape") {
             ev.preventDefault(); ev.stopPropagation();
             if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
             ls2Stop(true); return;
@@ -195,7 +195,7 @@
         var nativePhase=window.__mbLS2GreenPhase||"normal";
         if (nativePhase==="escape" && ["puzzle","collapseRun"].indexOf(window.__mbLS2EscapeStage||"")>=0) {
             var escapeStageNow=window.__mbLS2EscapeStage||"";
-            if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","w","W","a","A","s","S","d","D"].indexOf(key)>=0) {
+            if (["arrowup","arrowdown","arrowleft","arrowright","w","W","a","A","s","S","d","D"].indexOf(key)>=0) {
                 ls2PuzzleKeys[key]=true;
                 ev.preventDefault(); ev.stopPropagation();
                 if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
@@ -223,7 +223,7 @@
         else { ls2ChaseSlideTimer=Math.max(ls2ChaseSlideTimer,28); window.__mbLS2ChaseSlideTimer=ls2ChaseSlideTimer; }
     }
     function ls2OnNativeKeyUp(ev) {
-        var key=ev&&ev.key||"";
+        var key=typeof window.MBGetPhysicalKey === "function" ? window.MBGetPhysicalKey(ev) : String(ev && ev.key || "").toLowerCase();
         if (Object.prototype.hasOwnProperty.call(ls2PuzzleKeys,key)) delete ls2PuzzleKeys[key];
     }
     function ls2SetControlVisibility() {
@@ -424,10 +424,10 @@
         }
         if (ls2Phase === "normal") {
             var mx = 0, my = 0;
-            if (ls2HeldKeys.ArrowLeft || ls2HeldKeys.a || ls2HeldKeys.A) mx--;
-            if (ls2HeldKeys.ArrowRight || ls2HeldKeys.d || ls2HeldKeys.D) mx++;
-            if (ls2HeldKeys.ArrowUp || ls2HeldKeys.w || ls2HeldKeys.W) my--;
-            if (ls2HeldKeys.ArrowDown || ls2HeldKeys.s || ls2HeldKeys.S) my++;
+            if (ls2HeldKeys.arrowleft || ls2HeldKeys.a || ls2HeldKeys.A) mx--;
+            if (ls2HeldKeys.arrowright || ls2HeldKeys.d || ls2HeldKeys.D) mx++;
+            if (ls2HeldKeys.arrowup || ls2HeldKeys.w || ls2HeldKeys.W) my--;
+            if (ls2HeldKeys.arrowdown || ls2HeldKeys.s || ls2HeldKeys.S) my++;
             if (mx && my) { mx *= 0.7071; my *= 0.7071; }
             LS2_HEART_X += mx * 3.3 * dt;
             LS2_HEART_Y += my * 3.3 * dt;
@@ -1357,10 +1357,10 @@
         if(puzzle.polarityFlash>0)puzzle.polarityFlash=Math.max(0,puzzle.polarityFlash-step);
         var player=puzzle.player;
         var mx=0,my=0;
-        if(ls2PuzzleKeys.ArrowLeft||ls2PuzzleKeys.a||ls2PuzzleKeys.A)mx--;
-        if(ls2PuzzleKeys.ArrowRight||ls2PuzzleKeys.d||ls2PuzzleKeys.D)mx++;
-        if(ls2PuzzleKeys.ArrowUp||ls2PuzzleKeys.w||ls2PuzzleKeys.W)my--;
-        if(ls2PuzzleKeys.ArrowDown||ls2PuzzleKeys.s||ls2PuzzleKeys.S)my++;
+        if(ls2PuzzleKeys.arrowleft||ls2PuzzleKeys.a||ls2PuzzleKeys.A)mx--;
+        if(ls2PuzzleKeys.arrowright||ls2PuzzleKeys.d||ls2PuzzleKeys.D)mx++;
+        if(ls2PuzzleKeys.arrowup||ls2PuzzleKeys.w||ls2PuzzleKeys.W)my--;
+        if(ls2PuzzleKeys.arrowdown||ls2PuzzleKeys.s||ls2PuzzleKeys.S)my++;
         if(mx&&my){mx*=.7071;my*=.7071;}
         if(typeof lsTouchActive!=="undefined"&&lsTouchActive&&
             typeof lsTouchX!=="undefined"&&typeof lsTouchY!=="undefined"){
@@ -1648,10 +1648,10 @@
         }
         run.timeLeft-=step;
         var player=puzzle.player,mx=0,my=0;
-        if(ls2PuzzleKeys.ArrowLeft||ls2PuzzleKeys.a||ls2PuzzleKeys.A)mx--;
-        if(ls2PuzzleKeys.ArrowRight||ls2PuzzleKeys.d||ls2PuzzleKeys.D)mx++;
-        if(ls2PuzzleKeys.ArrowUp||ls2PuzzleKeys.w||ls2PuzzleKeys.W)my--;
-        if(ls2PuzzleKeys.ArrowDown||ls2PuzzleKeys.s||ls2PuzzleKeys.S)my++;
+        if(ls2PuzzleKeys.arrowleft||ls2PuzzleKeys.a||ls2PuzzleKeys.A)mx--;
+        if(ls2PuzzleKeys.arrowright||ls2PuzzleKeys.d||ls2PuzzleKeys.D)mx++;
+        if(ls2PuzzleKeys.arrowup||ls2PuzzleKeys.w||ls2PuzzleKeys.W)my--;
+        if(ls2PuzzleKeys.arrowdown||ls2PuzzleKeys.s||ls2PuzzleKeys.S)my++;
         if(mx&&my){mx*=.7071;my*=.7071;}
         if(typeof lsTouchActive!=="undefined"&&lsTouchActive&&
             typeof lsTouchX!=="undefined"&&typeof lsTouchY!=="undefined"){
