@@ -18,6 +18,11 @@
 
     // ========== ЧИСТАЯ ПРОВЕРКА РАЗБЛОКИРОВКИ ==========
     function isEvolutionUnlocked() {
+        // Постоянный флаг хранит открытие вкладки отдельно от победы в текущем забеге.
+        try {
+            if (typeof slotData !== "undefined" && slotData && slotData.evolutionUnlocked === true) return true;
+        } catch(e) {}
+
         // Условие 1: победа над Путеводной Звездой (500) — есть в defeatedBosses
         try {
             if (typeof defeatedBosses !== 'undefined' && Array.isArray(defeatedBosses)) {
@@ -183,7 +188,8 @@
         return true;
     }
 
-    // ========== ПАТЧ doRebirth (сохраняем 500 в defeatedBosses) ==========
+    // ========== ПАТЧ doRebirth ==========
+    // Сохраняем постоянный доступ к вкладке, но НЕ переносим победу над боссом в новый забег.
     function patchDoRebirth() {
         if (typeof window.doRebirth !== 'function') return false;
         if (window._evolutionRebirthPatched) return true;
@@ -191,30 +197,31 @@
         let originalRebirth = window.doRebirth;
 
         window.doRebirth = function() {
-            let hadWaystar = false;
+            let hadEvolutionUnlocked = false;
             try {
-                hadWaystar = typeof defeatedBosses !== 'undefined'
-                    && Array.isArray(defeatedBosses)
-                    && defeatedBosses.includes(500);
+                hadEvolutionUnlocked = isEvolutionUnlocked() ||
+                    (typeof defeatedBosses !== 'undefined' &&
+                     Array.isArray(defeatedBosses) && defeatedBosses.includes(500));
             } catch(e) {}
 
             originalRebirth.apply(this, arguments);
 
-            // Восстанавливаем 500 после очистки
-            if (hadWaystar) {
-                try {
-                    if (typeof defeatedBosses !== 'undefined' && Array.isArray(defeatedBosses)) {
-                        if (!defeatedBosses.includes(500)) defeatedBosses.push(500);
-                    }
-                } catch(e) {}
-            }
+            // Волна 500 очищена самим ребёрном. Сохраняем только постоянное открытие раздела.
+            try {
+                if (typeof slotData !== 'undefined' && slotData) {
+                    slotData.evolutionUnlocked = hadEvolutionUnlocked;
+                    slotData.waystarDefeatedThisRun = false;
+                }
+                if (typeof window !== 'undefined') window.waystarDefeatedThisRun = false;
+            } catch(e) {}
 
-            // Обновляем флаг и перерисовываем
             setTimeout(function() {
                 try {
                     if (typeof slotData !== 'undefined' && slotData) {
-                        slotData.evolutionUnlocked = isEvolutionUnlocked();
+                        slotData.evolutionUnlocked = hadEvolutionUnlocked || isEvolutionUnlocked();
+                        slotData.waystarDefeatedThisRun = false;
                     }
+                    if (typeof window !== 'undefined') window.waystarDefeatedThisRun = false;
                 } catch(e) {}
                 if (typeof window.renderEvoTab === 'function') window.renderEvoTab();
                 if (typeof saveAll === 'function') saveAll();
