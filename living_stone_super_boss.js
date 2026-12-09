@@ -186,7 +186,7 @@
     }
     function ls2OnNativeKeyDown(ev) {
         if (!ls2NativeMode || !window.livingStoneSuperActive) return;
-        var key = ev.key || "";
+        var key = typeof window.MBGetPhysicalKey === "function" ? window.MBGetPhysicalKey(ev) : String(ev.key || "").toLowerCase();
         if (key === "escape") {
             ev.preventDefault(); ev.stopPropagation();
             if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
