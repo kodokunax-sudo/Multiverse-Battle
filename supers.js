@@ -2526,6 +2526,15 @@ function notifyWaystarSuperAction(superName) {
     } catch (_error) {}
 }
 
+function isWaystarNikaSuperForced() {
+    return typeof window !== "undefined" &&
+        window.__mbWaystarForceNikaSuper === true &&
+        !!window.__mbWaystarNikaCard;
+}
+function getSuperMainCardForCurrentFight() {
+    return isWaystarNikaSuperForced() ? window.__mbWaystarNikaCard : getMainCard();
+}
+
 function toggleSuper() {
     var isBossTestUltimate = typeof window !== "undefined" && !!window.__mbBossTestMode &&
         window.__mbBossTestAbilityMode === "ultimate";
@@ -2544,7 +2553,8 @@ function toggleSuper() {
         return;
     }
 
-    var mainCard = getMainCard();
+    var forceWaystarNikaSuper = isWaystarNikaSuperForced();
+    var mainCard = getSuperMainCardForCurrentFight();
     if (mainCard && mainCard.name === "Белоус" &&
         ((isUnique && bossType === "rwb") || isBossTestUltimate)) {
         try { useWhitebeardSkill(); } catch(e) {}
@@ -2556,12 +2566,12 @@ function toggleSuper() {
         return;
     }
 
-    if (isUnique && !(typeof window !== "undefined" && window.__mbBossTestMode)) {
+    if (isUnique && !forceWaystarNikaSuper && !(typeof window !== "undefined" && window.__mbBossTestMode)) {
         if (typeof hasMasteryUniqueSuper === 'function' && !hasMasteryUniqueSuper(mainCard)) {
             if (typeof showFloatingText === 'function') showFloatingText("Нужно мастерство 6★ для уникального босса!", "#ff3333");
             return;
         }
-    } else if (!(typeof window !== "undefined" && window.__mbBossTestMode) &&
+    } else if (!forceWaystarNikaSuper && !(typeof window !== "undefined" && window.__mbBossTestMode) &&
         typeof hasMasterySuper === 'function' && !hasMasterySuper(mainCard)) {
         if (typeof showFloatingText === 'function') showFloatingText("Нужно мастерство 5★!", "#ff3333");
         return;
@@ -2727,7 +2737,8 @@ function updateSuperButton() {
     var btnDeact = document.getElementById("superBtnDeactivate");
     if (!btn) return;
 
-    var mainCard = getMainCard();
+    var forceWaystarNikaSuper = isWaystarNikaSuperForced();
+    var mainCard = getSuperMainCardForCurrentFight();
     var bossType = isUniqueBossActive();
     var isUnique = bossType !== null;
     var isArena = (typeof arenaActive !== 'undefined' && arenaActive);
@@ -2841,14 +2852,14 @@ function updateSuperButton() {
         return;
     }
 
-    if (isUnique && !(typeof window !== "undefined" && window.__mbBossTestMode)) {
+    if (isUnique && !forceWaystarNikaSuper && !(typeof window !== "undefined" && window.__mbBossTestMode)) {
         if (typeof hasMasteryUniqueSuper === 'function' && !hasMasteryUniqueSuper(mainCard)) {
             btn.style.display = "none";
             if (btn2) btn2.style.display = "none";
             if (btnDeact) btnDeact.style.display = "none";
             return;
         }
-    } else if (!(typeof window !== "undefined" && window.__mbBossTestMode) &&
+    } else if (!forceWaystarNikaSuper && !(typeof window !== "undefined" && window.__mbBossTestMode) &&
         typeof hasMasterySuper === 'function' && !hasMasterySuper(mainCard)) {
         btn.style.display = "none";
         if (btn2) btn2.style.display = "none";
