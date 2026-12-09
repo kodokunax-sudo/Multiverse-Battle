@@ -2179,7 +2179,7 @@
     }
     function asKeyDown(ev) {
         if (!asActive) return;
-        const k = ev.key.toLowerCase();
+        const k = typeof window.MBGetPhysicalKey === "function" ? window.MBGetPhysicalKey(ev) : String(ev.key || "").toLowerCase();
         if (["arrowleft","arrowright","arrowup","arrowdown"," ","w","a","s","d","enter","z","x"].includes(k)) ev.preventDefault();
         if ((k === "z" || k === "x") && !asKeys[k]) asStartCharge();
         asKeys[k] = true;
@@ -2193,7 +2193,7 @@
         if (k === "escape" && asState === "intro") { asStop(); asRestoreStartButton(); }
     }
     function asKeyUp(ev) {
-        const k = ev.key.toLowerCase();
+        const k = typeof window.MBGetPhysicalKey === "function" ? window.MBGetPhysicalKey(ev) : String(ev.key || "").toLowerCase();
         asKeys[k] = false;
         if (k === "z" || k === "x") asReleaseCharge();
     }
