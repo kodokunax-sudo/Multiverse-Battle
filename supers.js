@@ -4872,7 +4872,12 @@ setInterval(patchSuperButtons, 1000);
                 if (slotKeys[n] === key) { slot = n; break; }
             }
             if (!slot) return;
-            if (slot === 1 && isPrimarySkillToggleable()) return;
+            // Пока переключаемый режим выключен, его запуск назначен на Q.
+            // Когда режим активен и показана отдельная кнопка деактивации,
+            // E снова запускает первый обычный приём (например, Разлом Деку).
+            var primaryToggleFollowup = isPrimarySkillToggleable() &&
+                isButtonUsable(document.getElementById("superBtnDeactivate"));
+            if (slot === 1 && isPrimarySkillToggleable() && !primaryToggleFollowup) return;
             button = getSlotButton(slot);
             if (button && button.getAttribute("data-mb-skill-toggleable") === "true") return;
         }
