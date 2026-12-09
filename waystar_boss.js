@@ -387,7 +387,7 @@ function startWaystarFight(graphicsModeChoice) {
     waystarBlindUsed = false;
 
     waystarPlayerSpeedMult = 1.0;
-    waystarSpeedMult = 1.3 * (waystarEvolutionChallenge ? 1.55 : 1);
+    waystarSpeedMult = 1.3 * (waystarEvolutionChallenge ? 1.25 : 1);
 
     var playerDmg = (typeof window.playerFinalDamage !== 'undefined') ? window.playerFinalDamage : 100;
     waystarBossMaxHp = Math.round(Math.max(25000, playerDmg * 120) * getWaystarCoopHpMultiplier() * (waystarEvolutionChallenge ? 1.55 : 1));
