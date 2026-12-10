@@ -12,10 +12,17 @@
         { level: 8, name: "Супер Тенген Топпа Гуррен-Лаганн", rarity: "Звёздная", stage: "Сохранение после ребирта", note: "После покупки восьмого уровня Гуррен сохраняется после ребирта." }
     ];
 
-    const GURREN_SKILL_DESCRIPTION = "Q — СПИРАЛЬНАЯ ФОРМА: размер ×1,5, скорость +35%, урон +10%, поглощение 70% входящего урона. Повторное нажатие Q возвращает обычную форму. E — БУРОВОЙ РЫВОК: скорость ×2 на 1,2 секунды. Движение продолжается вперёд, направление задаётся управлением; на пройденном пути остаются 3 камня, каждый может остановить один вражеский снаряд. Перезарядка E — 20 секунд.";
+    const GURREN_SKILL_DESCRIPTION = "Q — СПИРАЛЬНАЯ ФОРМА: размер ×1,5, скорость +35%, урон +10%, поглощение 70% входящего урона. Повторное нажатие Q возвращает обычную форму. E — БУРОВОЙ РЫВОК: скорость ×2 на 1,2 секунды. Гуррен ныряет под землю, по пути летят комья земли и камни, слышен буровой гул; направление задаётся управлением. На пройденном пути остаются 3 камня, каждый может остановить один вражеский снаряд. Перезарядка E — 20 секунд."; 
     const GURREN_SKILL_DATA = { name: "СПИРАЛЬНАЯ ФОРМА / БУРОВОЙ РЫВОК", desc: GURREN_SKILL_DESCRIPTION, passive: false };
 
-    // Для Гуррена секретная и звёздная формы имеют собственные усиленные характеристики.
+    // Скорость первых четырёх ступеней Гуррена задаётся отдельно.
+    // Секретная и звёздная формы используют прежние значения ниже.
+    const GURREN_SPEED_BY_RARITY = {
+        "Обычная": 1.5,
+        "Эпик": 2.5,
+        "Мифическая": 3,
+        "Легендарная": 3
+    };
     const GURREN_RARITY_STATS = {
         "Секретная": { damage: 420, hp: 670, speed: 4.5, sellPrice: 0 },
         "Звёздная": { damage: 890, hp: 1000, speed: 6, sellPrice: 0 }
@@ -75,6 +82,10 @@
                 ? cardStats[config.rarity]
                 : { damage: card.damage || 3, hp: card.hp || 5, speed: card.speed || 0.4, sellPrice: 0 });
 
+        const selectedSpeed = Object.prototype.hasOwnProperty.call(GURREN_SPEED_BY_RARITY, config.rarity)
+            ? GURREN_SPEED_BY_RARITY[config.rarity]
+            : (Number(stats.speed) || 0.4);
+
         const values = {
             gurrenUnlockedLevel: unlocked,
             gurrenLevel: selected,
@@ -82,7 +93,7 @@
             rarity: config.rarity,
             damage: Number(stats.damage) || 0,
             hp: Number(stats.hp) || 0,
-            speed: Number(stats.speed) || 0.4,
+            speed: selectedSpeed,
             sellPrice: Number(stats.sellPrice) || 0,
             unsellable: true,
             desc: config.note + "\n\n" + GURREN_SKILL_DESCRIPTION
