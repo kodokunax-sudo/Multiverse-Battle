@@ -4602,19 +4602,40 @@ function runAfkTick() {
 
 // ========== ЧЕКПОИНТЫ ==========
 function toggleCheckpoint(cp) { if (activeCheckpoint === cp) { activeCheckpoint = 0; saveAll(); renderCheckpoints(); return; } let action = confirm("🚩 Чекпоинт " + cp + " волна\n\nOK — перейти СЕЙЧАС\nОтмена — использовать при смерти"); if (action) { activeCheckpoint = cp; wave = cp; playerHp = window.playerMaxHp || 100; clicksSinceLastCounter = 0; fatigue = Math.max(0, fatigue - 30); updateFatigue(); updateRestBtn(); resurrectedThisFight = false; generateEnemy(); saveAll(); renderAll(); updatePlayerStats(); renderCheckpoints(); showFloatingText("🚩 Телепорт на волну " + cp + "!", "#ffdd00"); } else { activeCheckpoint = cp; saveAll(); renderCheckpoints(); } }
+function pickWeightedShopItem(items) {
+    if (!Array.isArray(items) || !items.length) return null;
+    const validItems = items.filter(function(item) { return item && typeof item === "object"; });
+    if (!validItems.length) return null;
+    const totalWeight = validItems.reduce(function(total, item) {
+        const weight = Number(item.dropWeight);
+        return total + (Number.isFinite(weight) && weight > 0 ? weight : 1);
+    }, 0);
+    if (totalWeight <= 0) return validItems[0];
+    let roll = Math.random() * totalWeight;
+    for (let i = 0; i < validItems.length; i++) {
+        const rawWeight = Number(validItems[i].dropWeight);
+        const weight = Number.isFinite(rawWeight) && rawWeight > 0 ? rawWeight : 1;
+        roll -= weight;
+        if (roll < 0) return validItems[i];
+    }
+    return validItems[validItems.length - 1];
+}
+
 function genShopItem() {
     const roll = Math.random();
     const premiumRarity = roll < 0.08 ? "Секретная" : (roll < 0.28 ? "Легендарная" : null);
     if (premiumRarity) {
         const premiumPool = specialPotions.filter(function(item) { return item && item.rarity === premiumRarity; });
-        if (premiumPool.length) {
-            return { ...premiumPool[Math.floor(Math.random() * premiumPool.length)], type: "buff", id: Date.now() + "_" + Math.random() };
+        const selectedPremium = pickWeightedShopItem(premiumPool);
+        if (selectedPremium) {
+            return { ...selectedPremium, type: "buff", id: Date.now() + "_" + Math.random() };
         }
     }
     const poolKeys = Object.keys(shopItemsPool);
     const key = poolKeys[Math.floor(Math.random() * poolKeys.length)];
     const items = shopItemsPool[key];
-    return { ...items[Math.floor(Math.random() * items.length)], id: Date.now() + "_" + Math.random() };
+    const selected = pickWeightedShopItem(items);
+    return selected ? { ...selected, id: Date.now() + "_" + Math.random() } : null;
 }
 function refreshShop() { for (let i = 0; i < 3; i++) shopItems[i] = genShopItem(); shopRefreshTime = Date.now(); saveAll(); renderShop(); }
 function refreshShopNow() { if (mode !== "moder" && points < 1000) return; if (mode !== "moder") points -= 1000; refreshShop(); renderPoints(); }
