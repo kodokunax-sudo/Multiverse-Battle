@@ -738,6 +738,7 @@
             return;
         }
         if (typeof window.MBKarsApplyDamageBonus === "function") damage = window.MBKarsApplyDamageBonus(damage);
+        if (typeof window.MBGurrenBoostOutgoingDamage === "function") damage = window.MBGurrenBoostOutgoingDamage(damage);
         let amount = Math.max(1, Math.floor(Number(damage) || 1));
         if (isModerator) {
             asSeals.forEach(function (seal) {
@@ -789,6 +790,8 @@
             damage=window.MBBossTestModifyIncomingDamage(damage,"antispiral");
             if(damage<=0)return;
         }
+        if (typeof window.MBGurrenBlockSourceAttack === "function" && window.MBGurrenBlockSourceAttack(sourceAction)) return;
+        if (typeof window.MBGurrenReduceIncomingDamage === "function") damage = window.MBGurrenReduceIncomingDamage(damage);
         if (!asActive || asPlayer.invuln > 0 || asState !== "fight" || asState === "victory" || asDefeatPending) return;
         // Boss damage is reduced by 1.5x while keeping every hit at least 1 HP.
         if (typeof _superState !== "undefined" && _superState.markBuffActive &&
@@ -4143,6 +4146,7 @@
         c.strokeStyle = "#e8ffff";
         c.lineWidth = 1;
         c.stroke();
+        if (typeof window.MBDrawGurrenHeadDrill === "function") window.MBDrawGurrenHeadDrill(c, 0, 0, 1);
         c.restore();
         c.save();
         c.globalAlpha = 0.48 + Math.sin(now * 0.012) * 0.22;
