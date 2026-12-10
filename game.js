@@ -3010,7 +3010,7 @@ function createCard(r, options) {
         if (points > maxPoints) maxPoints = points;
         updateChallengeProgress("collectCards", 1);
     }
-    return { id: Date.now() + Math.random() * 10000, name: n, rarity: r, damage: d, hp: hp, sellPrice: sp, speed: spd, ability: a, universe: u, unsellable: uns, preGroup: r === "Звёздная" ? (template.preGroup || "Секретная") : (template.preGroup || null), patchId: template.patchId || null, minRebirth: template.minRebirth || minRebirth, statusAbility: template.statusAbility || null, extraStatus: template.extraStatus || null, superAbility: template.superAbility || null, mastery: 1, masteryExp: 0 };
+    return { id: Date.now() + Math.random() * 10000, name: n, rarity: r, damage: d, hp: hp, sellPrice: sp, speed: spd, ability: a, universe: u, unsellable: uns, preGroup: r === "Звёздная" ? (template.preGroup || "Секретная") : (template.preGroup || null), patchId: template.patchId || null, minRebirth: template.minRebirth || minRebirth, statusAbility: template.statusAbility || null, extraStatus: template.extraStatus || null, superAbility: template.superAbility || null, mastery: 1, masteryExp: 0, gurrenCard: template.gurrenCard === true, gurrenLevel: template.gurrenCard === true ? Math.max(1, Math.min(8, Number(template.gurrenLevel) || 1)) : null };
 }
 function getRandomRarity() { let t = 0; for (let k in cardWeights) t += cardWeights[k]; let r = Math.random() * t, ac = 0; for (let k in cardWeights) { ac += cardWeights[k]; if (r <= ac) return k; } return "Обычная"; }
 function getBossRewardRarity(w) { let m = Math.min(3, 1 + Math.floor(w / 10) / 10), wg = { ...cardWeights }; for (let r in wg) { wg[r] *= (1 + rarities.indexOf(r) * m * 0.3); } let t = 0; for (let k in wg) t += wg[k]; let r = Math.random() * t, ac = 0; for (let k in wg) { ac += wg[k]; if (r <= ac) return k; } return "Обычная"; }
@@ -3765,7 +3765,9 @@ function createCardFromTemplate(tm, r) {
         preGroup: r === "Звёздная" ? (tm.preGroup || "Секретная") : (tm.preGroup || null),
         patchId: tm.patchId || null, minRebirth: tm.minRebirth || 0,
         statusAbility: tm.statusAbility || null, extraStatus: tm.extraStatus || null,
-        superAbility: tm.superAbility || null, mastery: 1, masteryExp: 0
+        superAbility: tm.superAbility || null, mastery: 1, masteryExp: 0,
+        gurrenCard: tm.gurrenCard === true,
+        gurrenLevel: tm.gurrenCard === true ? Math.max(1, Math.min(8, Number(tm.gurrenLevel) || 1)) : null
     };
 }
 
@@ -4762,7 +4764,21 @@ function doRebirth() {
             console.log("[REBIRTH] Level 7 карта сохранена:", _level7CardSave.name);
         }
     }
-    
+
+    // Уровень развития Гуррена 8/8 даёт отдельное постоянное сохранение после ребирта.
+    let _gurrenLevel8CardSave = null;
+    let _gurrenLevel8Card = myCards.find(c => c && c.gurrenCard === true && Number(c.gurrenLevel) >= 8);
+    if (_gurrenLevel8Card) {
+        _gurrenLevel8CardSave = JSON.parse(JSON.stringify(_gurrenLevel8Card));
+        console.log("[REBIRTH] Гуррен 8/8 сохранён:", _gurrenLevel8CardSave.name);
+    }
+
+    let _rebirthCarriedCards = [];
+    if (_level7CardSave) _rebirthCarriedCards.push(_level7CardSave);
+    if (_gurrenLevel8CardSave && !_rebirthCarriedCards.some(c => c && c.id === _gurrenLevel8CardSave.id)) {
+        _rebirthCarriedCards.push(_gurrenLevel8CardSave);
+    }
+
     cosmicGarouRetainedWins = 0;
     recentCosmicGarouTeam = [];
     myCards = []; 
@@ -4792,7 +4808,7 @@ function doRebirth() {
     rebirthCount++;
     mbPersistAfkFarmUpgradeBackup(0, rebirthCount);
     if (typeof slotData !== "undefined" && slotData) slotData.afkFarmUpgradeLevel = 0;
-    mbResetStatsForNextRebirth(_level7CardSave ? [_level7CardSave] : []);
+    mbResetStatsForNextRebirth(_rebirthCarriedCards);
     highestCheckpoint = 1; 
     highestWaveReached = 1;
     mainCardIndex = 0; 
@@ -4852,7 +4868,12 @@ function doRebirth() {
     } else {
         if (typeof window !== 'undefined') window._level7CardId = null;
     }
-    
+
+    if (_gurrenLevel8CardSave && !myCards.some(c => c && c.id === _gurrenLevel8CardSave.id)) {
+        myCards.push(_gurrenLevel8CardSave);
+        console.log("[REBIRTH] Гуррен 8/8 возвращён в коллекцию:", _gurrenLevel8CardSave.name);
+    }
+
     team = [0, 1, 2]; 
     normalizeMainCard(); 
     sfxRebirth(); 
@@ -4864,7 +4885,14 @@ function doRebirth() {
     
     let rebirthMsg = '🔄 Ребёрн ' + rebirthCount + '! Множитель x' + getRebirthMult().toFixed(1) + '\n\n🧬 Вкладка «Эволюция» остаётся открытой. Путеводную Звезду на 500-й волне нужно победить заново в этом забеге.\n\n🌟 БОНУС: Звёзды x2 на ' + NEWCOMER_BONUS_MINUTES + ' минут!';
     if (_level7CardSave) {
-        rebirthMsg += '\n\n⭐ Level 7 карта "' + _level7CardSave.name + '" перешла с тобой! Следующий ребиртх её потеряет.';
+        if (_level7CardSave.gurrenCard === true && Number(_level7CardSave.gurrenLevel) >= 8) {
+            rebirthMsg += '\n\n🌀 Гуррен "' + _level7CardSave.name + '" сохранён благодаря 8 уровню развития и останется после следующих ребиртов.';
+        } else {
+            rebirthMsg += '\n\n⭐ Level 7 карта "' + _level7CardSave.name + '" перешла с тобой! Следующий ребиртх её потеряет.';
+        }
+    }
+    if (_gurrenLevel8CardSave && (!_level7CardSave || _gurrenLevel8CardSave.id !== _level7CardSave.id)) {
+        rebirthMsg += '\n\n🌀 Гуррен "' + _gurrenLevel8CardSave.name + '" сохранён благодаря 8 уровню развития и останется после следующих ребиртов.';
     }
     alert(rebirthMsg);
 }
