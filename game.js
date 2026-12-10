@@ -80,6 +80,8 @@ setInterval(function() {
 
 
 const MB_SAVE_SLOT_COUNT = 5;
+let mbCharacterDropPotion = null;
+let mbRarityDropPotion = null;
 let currentSlot = -1;
 let slotData = {};
 let mbLoadedSlotOwner = -1;
@@ -1649,6 +1651,10 @@ function loadGameData(d) {
     wave = d.wave || 1; 
     playerHp = d.playerHp || 100; 
     activeBuffs = d.activeBuffs || {};
+    mbCharacterDropPotion = d.characterDropPotion && typeof d.characterDropPotion.name === "string" && typeof d.characterDropPotion.rarity === "string" && Number(d.characterDropPotion.expiresAt) > Date.now()
+        ? { name: d.characterDropPotion.name, rarity: d.characterDropPotion.rarity, expiresAt: Number(d.characterDropPotion.expiresAt), multiplier: 2 } : null;
+    mbRarityDropPotion = d.rarityDropPotion && typeof d.rarityDropPotion.rarity === "string" && Number(d.rarityDropPotion.expiresAt) > Date.now()
+        ? { rarity: d.rarityDropPotion.rarity, expiresAt: Number(d.rarityDropPotion.expiresAt), multiplier: 2 } : null;
     if (activeBuffs && typeof activeBuffs === "object") delete activeBuffs["afkWavesX100"]; 
     // Never restore privileged mode from a local save. It starts disabled until the server verifies the account.
     mode = "normal";
@@ -1813,6 +1819,8 @@ function initNewGame() {
     wave = 1; 
     playerHp = 100; 
     activeBuffs = {}; 
+    mbCharacterDropPotion = null;
+    mbRarityDropPotion = null;
     mode = "normal"; 
     defeatHistory = []; 
     shopItems = [null, null, null]; 
@@ -2001,6 +2009,8 @@ function saveAll(forceImmediate) {
     slotData.playerHp = playerHp; 
     if (activeBuffs && typeof activeBuffs === "object") delete activeBuffs["afkWavesX100"];
     slotData.activeBuffs = activeBuffs; 
+    slotData.characterDropPotion = mbCharacterDropPotion;
+    slotData.rarityDropPotion = mbRarityDropPotion;
     slotData.mode = mode; 
     slotData.defeatHistory = defeatHistory; 
     slotData.shopItems = shopItems; 
@@ -2978,6 +2988,70 @@ function mbHasOwnedStarCharacter(exceptCard) {
 }
 window.MBHasOwnedStarCharacter = mbHasOwnedStarCharacter;
 
+function mbGetActiveCharacterDropPotion() {
+    if (!mbCharacterDropPotion || typeof mbCharacterDropPotion.name !== "string" ||
+        typeof mbCharacterDropPotion.rarity !== "string" ||
+        !Number.isFinite(Number(mbCharacterDropPotion.expiresAt)) ||
+        Number(mbCharacterDropPotion.expiresAt) <= Date.now()) {
+        mbCharacterDropPotion = null;
+        return null;
+    }
+    return mbCharacterDropPotion;
+}
+function mbGetActiveRarityDropPotion() {
+    if (!mbRarityDropPotion || typeof mbRarityDropPotion.rarity !== "string" ||
+        !Number.isFinite(Number(mbRarityDropPotion.expiresAt)) ||
+        Number(mbRarityDropPotion.expiresAt) <= Date.now()) {
+        mbRarityDropPotion = null;
+        return null;
+    }
+    return mbRarityDropPotion;
+}
+function mbApplyRarityDropPotion(weights) {
+    const result = Object.assign({}, weights || {});
+    const potion = mbGetActiveRarityDropPotion();
+    if (!potion || !Object.prototype.hasOwnProperty.call(result, potion.rarity)) return result;
+    const baseWeight = Number(result[potion.rarity]) || 0;
+    if (baseWeight <= 0) return result;
+    result[potion.rarity] = baseWeight * 2;
+    return result;
+}
+function mbRollWeightedRarity(weights) {
+    const adjusted = mbApplyRarityDropPotion(weights);
+    let total = 0;
+    Object.keys(adjusted).forEach(function(rarity) {
+        const weight = Number(adjusted[rarity]);
+        if (Number.isFinite(weight) && weight > 0) total += weight;
+    });
+    if (total <= 0) return "Обычная";
+    let roll = Math.random() * total;
+    for (const rarity of Object.keys(adjusted)) {
+        const weight = Number(adjusted[rarity]);
+        if (!Number.isFinite(weight) || weight <= 0) continue;
+        roll -= weight;
+        if (roll < 0) return rarity;
+    }
+    return Object.keys(adjusted).find(function(rarity) {
+        return Number(adjusted[rarity]) > 0;
+    }) || "Обычная";
+}
+function mbChooseDropPotionTemplate(templates, rarity) {
+    if (!Array.isArray(templates) || !templates.length) return null;
+    const potion = mbGetActiveCharacterDropPotion();
+    const targetIndex = potion && potion.rarity === rarity
+        ? templates.findIndex(function(template) { return template && template.name === potion.name; })
+        : -1;
+    if (targetIndex < 0) return templates[Math.floor(Math.random() * templates.length)];
+    // The chosen card has weight 2, every other card has weight 1.
+    let roll = Math.random() * (templates.length + 1);
+    for (let i = 0; i < templates.length; i++) {
+        const weight = i === targetIndex ? 2 : 1;
+        roll -= weight;
+        if (roll < 0) return templates[i];
+    }
+    return templates[targetIndex];
+}
+
 function createCard(r, options) {
     const isPreviewCard = !!(options && options.preview === true);
     // A player may own only one Star character across the entire collection.
@@ -3000,7 +3074,7 @@ function createCard(r, options) {
             return mode === "moder" || (t.minRebirth || minRebirth) <= rebirthCount;
         });
         if (validTemplates.length > 0) {
-            template = validTemplates[Math.floor(Math.random() * validTemplates.length)];
+            template = mbChooseDropPotionTemplate(validTemplates, r);
         } else if (r === "Звёздная") {
             return null;
         } else {
@@ -3022,8 +3096,8 @@ function createCard(r, options) {
     }
     return { id: Date.now() + Math.random() * 10000, name: n, rarity: r, damage: d, hp: hp, sellPrice: sp, speed: spd, ability: a, universe: u, unsellable: uns, preGroup: r === "Звёздная" ? (template.preGroup || "Секретная") : (template.preGroup || null), patchId: template.patchId || null, minRebirth: template.minRebirth || minRebirth, statusAbility: template.statusAbility || null, extraStatus: template.extraStatus || null, superAbility: template.superAbility || null, mastery: 1, masteryExp: 0, gurrenCard: template.gurrenCard === true, gurrenLevel: template.gurrenCard === true ? Math.max(1, Math.min(8, Number(template.gurrenLevel) || 1)) : null, gurrenUnlockedLevel: template.gurrenCard === true ? 1 : null, gurrenProgressionVersion: template.gurrenCard === true ? 1 : null };
 }
-function getRandomRarity() { let t = 0; for (let k in cardWeights) t += cardWeights[k]; let r = Math.random() * t, ac = 0; for (let k in cardWeights) { ac += cardWeights[k]; if (r <= ac) return k; } return "Обычная"; }
-function getBossRewardRarity(w) { let m = Math.min(3, 1 + Math.floor(w / 10) / 10), wg = { ...cardWeights }; for (let r in wg) { wg[r] *= (1 + rarities.indexOf(r) * m * 0.3); } let t = 0; for (let k in wg) t += wg[k]; let r = Math.random() * t, ac = 0; for (let k in wg) { ac += wg[k]; if (r <= ac) return k; } return "Обычная"; }
+function getRandomRarity() { return mbRollWeightedRarity(cardWeights); }
+function getBossRewardRarity(w) { let m = Math.min(3, 1 + Math.floor(w / 10) / 10), wg = { ...cardWeights }; for (let r in wg) { wg[r] *= (1 + rarities.indexOf(r) * m * 0.3); } return mbRollWeightedRarity(wg); }
 function getExpNeeded(l) { return 150 * l; }
 function addExp(a) { playerExp += a; let lu = false; while (playerExp >= getExpNeeded(playerLevel)) { playerExp -= getExpNeeded(playerLevel); playerLevel++; lu = true; points += Math.floor(50 * playerLevel * getStarMult()); if (playerLevel >= 20 && !achievements.level20) { achievements.level20 = true; points += Math.floor(500 * getStarMult()); } if (playerLevel >= 50 && !achievements.level50) { achievements.level50 = true; points += Math.floor(2000 * getStarMult()); } } if (lu) { renderUpgrades(); sfxLevelUp(); showFloatingText("🎉 УРОВЕНЬ " + playerLevel + "!", "#f5af19"); } updateLevelDisplay(); saveAll(); updateChallengeProgress("levelUp", 0); }
 function updateLevelDisplay() { let el = document.getElementById("playerLevel"); if (el) el.innerText = playerLevel; el = document.getElementById("playerExp"); if (el) el.innerText = Math.floor(playerExp); let n = getExpNeeded(playerLevel); el = document.getElementById("expToNext"); if (el) el.innerText = n; el = document.getElementById("expBar"); if (el) el.style.width = (playerExp / n) * 100 + "%"; }
@@ -3463,7 +3537,19 @@ function performGacha(type) {
     renderPoints();
     startGachaAnimation(card, type);
 }
-function rollGachaRarity(type) { let luckBonus = 0; let roll = Math.random() * 100; switch(type) { case "common": if (roll < 1) return "Мифическая"; if (roll < 3) return "Эпик"; if (roll < 11) return "Сверх редкая"; if (roll < 31) return "Редкая"; return "Обычная"; case "rare": if (roll < 3) return "Мифическая"; if (roll < 10) return "Эпик"; if (roll < 30) return "Сверх редкая"; if (roll < 90) return "Редкая"; return "Обычная"; case "superRare": if (roll < 2) return "Легендарная"; if (roll < 7) return "Мифическая"; if (roll < 25) return "Эпик"; if (roll < 80) return "Сверх редкая"; return "Редкая"; case "epic": if (roll < 0.2) return "Секретная"; if (roll < 8) return "Легендарная"; if (roll < 30) return "Мифическая"; if (roll < 80) return "Эпик"; return "Сверх редкая"; case "mythic": if (roll < 0.8) return "Секретная"; if (roll < 30) return "Легендарная"; if (roll < 80) return "Мифическая"; return "Эпик"; case "legendary": if (roll < 2) return "Секретная"; if (roll < 80) return "Легендарная"; return "Мифическая"; case "secret": if (roll < 20) return "Секретная"; return "Легендарная"; case "star": return roll < 10 ? "Звёздная" : "Секретная"; default: return "Обычная"; } }
+function rollGachaRarity(type) {
+    const distributions = {
+        common: { "Мифическая": 1, "Эпик": 2, "Сверх редкая": 8, "Редкая": 20, "Обычная": 69 },
+        rare: { "Мифическая": 3, "Эпик": 7, "Сверх редкая": 20, "Редкая": 60, "Обычная": 10 },
+        superRare: { "Легендарная": 2, "Мифическая": 5, "Эпик": 18, "Сверх редкая": 55, "Редкая": 20 },
+        epic: { "Секретная": 0.2, "Легендарная": 7.8, "Мифическая": 22, "Эпик": 50, "Сверх редкая": 20 },
+        mythic: { "Секретная": 0.8, "Легендарная": 29.2, "Мифическая": 50, "Эпик": 20 },
+        legendary: { "Секретная": 2, "Легендарная": 78, "Мифическая": 20 },
+        secret: { "Секретная": 20, "Легендарная": 80 },
+        star: { "Звёздная": 10, "Секретная": 90 }
+    };
+    return mbRollWeightedRarity(distributions[type] || { "Обычная": 100 });
+}
 function getRarityColor(rarity) { let colors = { "Обычная": "#ffffff", "Редкая": "#17a2b8", "Сверх редкая": "#28a745", "Эпик": "#9b59b6", "Мифическая": "#e74c3c", "Легендарная": "#ffd700", "Секретная": "#ff6b6b", "Звёздная": "#f3f9ff" }; return colors[rarity] || "#ffffff"; }
 function getRarityEmoji(rarity) { let emojis = { "Обычная": "⚪", "Редкая": "🔵", "Сверх редкая": "🟢", "Эпик": "🟣", "Мифическая": "🔴", "Легендарная": "🟡", "Секретная": "💎", "Звёздная": "🌟" }; return emojis[rarity] || "❓"; }
 function getCardResultHTML(card) { let rarityColor = getRarityColor(card.rarity); let rarityEmoji = getRarityEmoji(card.rarity); let cardImg = typeof getCardImage === 'function' ? getCardImage(card.name) : null; let imgHTML = cardImg ? '<img src="' + cardImg + '" style="width:100px;height:100px;border-radius:12px;object-fit:cover;margin-bottom:10px;">' : ''; return '<div style="text-align:center;">' + '<div style="font-size:64px;margin-bottom:10px;">' + rarityEmoji + '</div>' + imgHTML + '<div style="font-size:32px;font-weight:900;color:' + rarityColor + ';text-shadow: 0 0 30px ' + rarityColor + ';margin-bottom:8px;">' + card.name + '</div>' + '<div class="rarity-tag ' + rarityColors[card.rarity] + '" style="font-size:18px;padding:10px 25px;">' + card.rarity + '</div>' + '<div style="margin-top:15px;font-size:18px;">💪 ' + card.damage + ' ❤️ ' + card.hp + '</div>' + (card.ability ? '<div style="margin-top:10px;color:#f5af19;font-weight:bold;">✨ ' + card.ability.desc + '</div>' : '') + '</div>'; }
@@ -4686,9 +4772,109 @@ function stackBuffBundle(effects) {
     return true;
 }
 
+function mbGetDropLuckPotionOptions(selectionType) {
+    if (selectionType === "characterDropLuck") {
+        const choices = [];
+        const seen = new Set();
+        Object.keys(customCardTemplates || {}).forEach(function(rarity) {
+            if (rarity === "Звёздная" || rarity === "Босс") return;
+            (customCardTemplates[rarity] || []).forEach(function(template) {
+                if (!template || !template.name || template.name === "Белоус" || seen.has(rarity + "|" + template.name)) return;
+                if (template.patchId && !(window.MBPatches && window.MBPatches.isUnlocked(template.patchId))) return;
+                const minRebirth = Number(template.minRebirth || (rarity === "Секретная" ? 1 : 0));
+                if (mode !== "moder" && minRebirth > rebirthCount) return;
+                seen.add(rarity + "|" + template.name);
+                choices.push({ name: template.name, rarity: rarity });
+            });
+        });
+        return choices;
+    }
+    if (selectionType === "rarityDropLuck") {
+        const choices = Object.keys(cardWeights || {}).filter(function(rarity) {
+            return rarity !== "Босс" && Number(cardWeights[rarity]) > 0;
+        });
+        if (starGachaUnlocked && choices.indexOf("Звёздная") === -1) choices.push("Звёздная");
+        return choices.map(function(rarity) { return { name: rarity, rarity: rarity }; });
+    }
+    return [];
+}
+function showDropLuckPotionSelection(shopIndex, selectionType) {
+    const item = shopItems[shopIndex];
+    if (!item || item.selectionType !== selectionType) return;
+    if (mode !== "moder" && points < Number(item.cost || 0)) {
+        if (typeof showFloatingText === "function") showFloatingText("Не хватает ⭐!", "#ff4444");
+        return;
+    }
+    const options = mbGetDropLuckPotionOptions(selectionType);
+    const isCharacter = selectionType === "characterDropLuck";
+    const title = isCharacter ? "🧪 Выбор персонажа" : "🍀 Выбор редкости";
+    const description = isCharacter
+        ? "Следующие 30 минут выбранный персонаж получит двойной вес при выпадении своей редкости. Остальные персонажи этой редкости тоже могут выпасть."
+        : "Следующие 30 минут выбранная редкость получит двойной вес в гаче и в наградах за волны. Базовые шансы остальных редкостей сохраняются.";
+    let content = '<h2>' + title + '</h2><p style="margin:8px 0 12px;color:#bbb;font-size:13px;line-height:1.45;">' + description + '</p>';
+    if (isCharacter) {
+        content += '<input id="mbDropPotionSearch" type="text" placeholder="🔎 Найти персонажа..." oninput="mbFilterDropPotionOptions()" style="width:100%;box-sizing:border-box;margin-bottom:10px;padding:10px;border-radius:9px;border:1px solid rgba(255,255,255,.15);background:#171727;color:#fff;">';
+    }
+    content += '<div id="mbDropPotionOptionList" style="max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">';
+    if (!options.length) {
+        content += '<div style="padding:14px;color:#888;text-align:center;">Нет доступных вариантов.</div>';
+    } else {
+        options.forEach(function(option, index) {
+            const label = isCharacter ? option.name + " · " + option.rarity : getRarityEmoji(option.rarity) + " " + option.rarity;
+            const searchText = option.name + " " + option.rarity;
+            content += '<button type="button" class="team-select-item mb-drop-potion-option" data-search="' + escapeHtml(searchText.toLowerCase()) + '" onclick="applyDropLuckPotion(' + shopIndex + ',\'' + selectionType + '\',' + index + ')"><span>' + escapeHtml(label) + '</span><span>×2</span></button>';
+        });
+    }
+    content += '</div><button class="btn" style="width:100%;margin-top:10px;background:#555;" onclick="closeModal()">Отмена</button>';
+    const modal = document.getElementById("modalContent");
+    const overlay = document.getElementById("modalOverlay");
+    if (modal) modal.innerHTML = content;
+    if (overlay) overlay.style.display = "flex";
+}
+window.showDropLuckPotionSelection = showDropLuckPotionSelection;
+window.mbFilterDropPotionOptions = function() {
+    const input = document.getElementById("mbDropPotionSearch");
+    const query = input ? input.value.trim().toLowerCase() : "";
+    document.querySelectorAll(".mb-drop-potion-option").forEach(function(option) {
+        const label = String(option.getAttribute("data-search") || "");
+        option.style.display = !query || label.indexOf(query) !== -1 ? "flex" : "none";
+    });
+};
+window.applyDropLuckPotion = function(shopIndex, selectionType, optionIndex) {
+    const item = shopItems[shopIndex];
+    if (!item || item.selectionType !== selectionType) return;
+    if (mode !== "moder" && points < Number(item.cost || 0)) {
+        closeModal();
+        if (typeof showFloatingText === "function") showFloatingText("Не хватает ⭐!", "#ff4444");
+        return;
+    }
+    const options = mbGetDropLuckPotionOptions(selectionType);
+    const target = options[Number(optionIndex)];
+    if (!target) return;
+    const expiresAt = Date.now() + Math.max(1000, Number(item.duration) || 1800000);
+    if (mode !== "moder") points -= Number(item.cost || 0);
+    if (selectionType === "characterDropLuck") {
+        mbCharacterDropPotion = { name: target.name, rarity: target.rarity, expiresAt: expiresAt, multiplier: 2 };
+        if (typeof showFloatingText === "function") showFloatingText("🧪 Шанс персонажа ×2: " + target.name, "#d3a6ff");
+    } else {
+        mbRarityDropPotion = { rarity: target.rarity, expiresAt: expiresAt, multiplier: 2 };
+        if (typeof showFloatingText === "function") showFloatingText("🍀 Шанс редкости ×2: " + target.rarity, "#d3a6ff");
+    }
+    shopItems[shopIndex] = null;
+    closeModal();
+    saveAll();
+    renderShop();
+    renderPoints();
+    renderActiveBuffs();
+    if (typeof updatePlayerStats === "function") updatePlayerStats();
+    if (typeof sfxUIBuy === "function") sfxUIBuy();
+};
+
 window.buyShopItem = function (i) { 
     let it = shopItems[i]; 
-    if (!it || (mode !== "moder" && points < it.cost)) return; 
+    if (!it) return;
+    if (it.selectionType) { showDropLuckPotionSelection(i, it.selectionType); return; }
+    if (mode !== "moder" && points < it.cost) return; 
     if (mode !== "moder") points -= it.cost; 
     if (it.type === "card") { let c = createCard(it.rarity); if (!c) return; myCards.push(c); renderMyCards(); sfxCardObtain(); } 
     else if (it.type === "buff") {
@@ -4969,6 +5155,8 @@ function doRebirth() {
     if (typeof slotData !== "undefined" && slotData) slotData.afkFarmUpgradeLevel = 0;
     fatigue = 0; 
     activeBuffs = {}; 
+    mbCharacterDropPotion = null;
+    mbRarityDropPotion = null;
     deathNoteTarget = null; 
     skipUsed = false; 
     hasFireArtifact = false; 
