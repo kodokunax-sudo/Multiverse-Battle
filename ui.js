@@ -679,6 +679,20 @@ function renderActiveBuffs() {
             l.push('<span style="color:var(--gold);">' + name + '</span> (' + timeStr + ')'); 
         } else delete activeBuffs[id]; 
     } 
+    const characterDropPotion = typeof mbGetActiveCharacterDropPotion === "function" ? mbGetActiveCharacterDropPotion() : null;
+    if (characterDropPotion) {
+        const remaining = Math.max(0, Number(characterDropPotion.expiresAt) - n);
+        const mins = Math.floor(remaining / 60000);
+        const secs = Math.floor((remaining % 60000) / 1000);
+        l.push('<span style="color:#d3a6ff;">🧪 Шанс персонажа ×2: ' + escapeHtml(characterDropPotion.name) + ' (' + escapeHtml(characterDropPotion.rarity) + ')</span> (' + mins + 'м ' + secs + 'с)');
+    }
+    const rarityDropPotion = typeof mbGetActiveRarityDropPotion === "function" ? mbGetActiveRarityDropPotion() : null;
+    if (rarityDropPotion) {
+        const remaining = Math.max(0, Number(rarityDropPotion.expiresAt) - n);
+        const mins = Math.floor(remaining / 60000);
+        const secs = Math.floor((remaining % 60000) / 1000);
+        l.push('<span style="color:#d3a6ff;">🍀 Шанс редкости ×2: ' + escapeHtml(rarityDropPotion.rarity) + '</span> (' + mins + 'м ' + secs + 'с)');
+    }
     if (hasSukunaFingers && sukunaTarget && sukunaExpireTime > Date.now()) {
         let remaining = Math.max(0, sukunaExpireTime - Date.now());
         let mins = Math.floor(remaining / 60000);
