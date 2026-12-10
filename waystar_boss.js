@@ -1308,6 +1308,8 @@ function applyWaystarHit(dmg, textMsg, sourceAction, damageCategory) {
         dmg=window.MBBossTestModifyIncomingDamage(dmg,"waystar");
         if(dmg<=0)return;
     }
+    if (typeof window.MBGurrenBlockSourceAttack === "function" && window.MBGurrenBlockSourceAttack(sourceAction)) return;
+    if (typeof window.MBGurrenReduceIncomingDamage === "function") dmg = window.MBGurrenReduceIncomingDamage(dmg);
     if (waystarEvolutionChallenge) dmg = Math.ceil((Number(dmg) || 0) * 1.25);
     // ★ БЕЛОУС: 10% поглощение урона ★
     if (typeof applyWhitebeardPassiveReduction === 'function') {
@@ -1760,6 +1762,7 @@ function renderWaystarSimpleCoopFrame() {
                 if (moderatorBulletDamage !== null) hitDamage = moderatorBulletDamage;
                 else if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") hitDamage=window.MBBossTestModifyOutgoingDamage(hitDamage,1);
                 if (typeof window.MBKarsApplyDamageBonus === "function") hitDamage = window.MBKarsApplyDamageBonus(hitDamage);
+                if (typeof window.MBGurrenBoostOutgoingDamage === "function") hitDamage = window.MBGurrenBoostOutgoingDamage(hitDamage);
                 waystarBossHp = Math.max(0, waystarBossHp - hitDamage);
                 waystarBossFlash = 5;
                 api.onBossDamage(hitDamage, "phase1");
@@ -1950,6 +1953,7 @@ function waystarRenderLoop() {
                         if (moderatorBulletDamage !== null) testBossDamage = moderatorBulletDamage;
                         else if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") testBossDamage=window.MBBossTestModifyOutgoingDamage(testBossDamage,1);
                         if (typeof window.MBKarsApplyDamageBonus === "function") testBossDamage = window.MBKarsApplyDamageBonus(testBossDamage);
+                        if (typeof window.MBGurrenBoostOutgoingDamage === "function") testBossDamage = window.MBGurrenBoostOutgoingDamage(testBossDamage);
                         waystarBossHp -= testBossDamage; waystarBossFlash = 6;
                         if (window.MBOnlineWaystar && window.MBOnlineWaystar.active) window.MBOnlineWaystar.onBossDamage(testBossDamage, waystarState);
                         spawnWaystarParticles(b.x, b.y, 6, "#ffd700", 4); addWaystarFlash(b.x, b.y, 12);
@@ -1986,6 +1990,7 @@ function waystarRenderLoop() {
                     if (moderatorBulletDamage !== null) testBossDamage = moderatorBulletDamage;
                     else if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") testBossDamage=window.MBBossTestModifyOutgoingDamage(testBossDamage,1);
                     if (typeof window.MBKarsApplyDamageBonus === "function") testBossDamage = window.MBKarsApplyDamageBonus(testBossDamage);
+                    if (typeof window.MBGurrenBoostOutgoingDamage === "function") testBossDamage = window.MBGurrenBoostOutgoingDamage(testBossDamage);
                     waystarBossHp -= testBossDamage; waystarBossFlash = 6;
                     if (window.MBOnlineWaystar && window.MBOnlineWaystar.active) window.MBOnlineWaystar.onBossDamage(testBossDamage, waystarState);
                     spawnWaystarParticles(b.x, b.y, 8, "#ff00ff", 4); addWaystarFlash(b.x, b.y, 18);
@@ -2256,6 +2261,7 @@ function drawWaystarPlayer() {
     if (window.__mbGERTrainingMode) return;
     if (waystarInvulnTimer > 0 && Math.floor(waystarInvulnTimer / 3) % 2 === 0) return;
     ctx.save(); ctx.translate(waystarPlayer.x, waystarPlayer.y);
+    if (typeof _superState !== "undefined" && _superState.gurrenTransformed) ctx.scale(1.5, 1.5);
     var glow = ctx.createRadialGradient(0,0,1,0,0,22);
     glow.addColorStop(0,"rgba(255,100,100,0.5)"); glow.addColorStop(1,"transparent");
     ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(0,0,22,0,Math.PI*2); ctx.fill();
@@ -2264,6 +2270,7 @@ function drawWaystarPlayer() {
         ctx.beginPath(); ctx.moveTo(0,hs*.7); ctx.bezierCurveTo(-hs*1.4,-hs*.2,-hs*.7,-hs*1.1,0,-hs*.4); ctx.bezierCurveTo(hs*.7,-hs*1.1,hs*1.4,-hs*.2,0,hs*.7); ctx.closePath(); ctx.fill();
         ctx.strokeStyle="#ffffff";ctx.lineWidth=1.5;ctx.stroke();
     }
+    if (typeof window.MBDrawGurrenHeadDrill === "function") window.MBDrawGurrenHeadDrill(ctx, 0, 0, 1);
     ctx.restore();
 }
 function drawWaystarPlayerBullets() { for (var i = 0; i < waystarPlayerBullets.length; i++) { var b = waystarPlayerBullets[i]; if (typeof window.drawEquipmentProjectile === 'function' && window.drawEquipmentProjectile(ctx, b)) continue; if (b.trail) { for (var j = 0; j < b.trail.length; j++) { var tr = b.trail[j], alpha = (1 - j / b.trail.length) * 0.5; ctx.globalAlpha = alpha; ctx.fillStyle = b.color || "#00d4ff"; ctx.beginPath(); ctx.arc(tr.x, tr.y, b.size * (1 - j / b.trail.length) * 0.7, 0, Math.PI * 2); ctx.fill(); } ctx.globalAlpha = 1; } var bulletColor = b.color || "#00d4ff"; var glow = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.size * 1.8); glow.addColorStop(0, "#ffffff"); glow.addColorStop(0.5, bulletColor); glow.addColorStop(1, "transparent"); ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(b.x, b.y, b.size * 1.8, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(b.x, b.y, b.size * 0.6, 0, Math.PI * 2); ctx.fill(); } }
