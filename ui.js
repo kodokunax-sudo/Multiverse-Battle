@@ -582,7 +582,24 @@ function renderShop() {
     
     let c = document.getElementById("shopItems");
     if (!c) return;
-    c.innerHTML = shopItems.map((it, i) => it ? '<div class="shop-item"><div><strong>' + it.name + '</strong>' + (it.desc ? '<br><small>' + it.desc + '</small>' : '') + '</div><div><span class="shop-price">' + it.cost + '⭐</span><button class="btn btn-primary" style="padding:6px 12px;" onclick="buyShopItem(' + i + ')">Купить</button></div></div>' : '<div class="shop-item"><div style="color:#888;">Пусто</div></div>').join(''); 
+    c.innerHTML = shopItems.map(function(it, i) {
+        if (!it) return '<div class="shop-item"><div style="color:#888;">Пусто</div></div>';
+        if (it.type === "buff") {
+            const rarityClass = ["common", "epic", "legendary", "secret"].indexOf(it.rarityClass) >= 0 ? it.rarityClass : "common";
+            const rarityName = it.rarity || "Зелье";
+            const icon = it.icon || "🧪";
+            return '<div class="shop-item potion-shop-item potion-rarity-' + rarityClass + '">' +
+                '<div class="potion-shop-copy"><span class="potion-shop-icon">' + icon + '</span>' +
+                '<div class="potion-shop-details"><div class="potion-shop-title"><strong>' + escapeHtml(it.name || "Зелье") + '</strong>' +
+                '<span class="potion-rarity-tag">' + escapeHtml(rarityName) + '</span></div>' +
+                (it.desc ? '<small>' + escapeHtml(it.desc) + '</small>' : '') +
+                '</div></div><div class="potion-shop-buy"><span class="shop-price">' + Number(it.cost || 0).toLocaleString("ru-RU") + '⭐</span>' +
+                '<button class="btn btn-primary" style="padding:6px 12px;" onclick="buyShopItem(' + i + ')">Купить</button></div></div>';
+        }
+        return '<div class="shop-item"><div><strong>' + escapeHtml(it.name || "Предмет") + '</strong>' +
+            (it.desc ? '<br><small>' + escapeHtml(it.desc) + '</small>' : '') + '</div><div><span class="shop-price">' +
+            Number(it.cost || 0).toLocaleString("ru-RU") + '⭐</span><button class="btn btn-primary" style="padding:6px 12px;" onclick="buyShopItem(' + i + ')">Купить</button></div></div>';
+    }).join(''); 
     
     let timeLeft = shopRefreshTime ? Math.max(0, 3600000 - (Date.now() - shopRefreshTime)) : 0;
     let timerHtml = '';
@@ -630,13 +647,17 @@ function renderActiveBuffs() {
             let r = exp - n, h = Math.floor(r / 3600000), m = Math.floor((r % 3600000) / 60000);
             let s = Math.floor((r % 60000) / 1000);
             let name = id;
-            if (id === "dmg13") name = "Урон x1.3";
-            else if (id === "dmg15") name = "Урон +50%";
+            if (id === "dmg115") name = "Урон x1.15";
+            else if (id === "dmg13") name = "Урон x1.3";
+            else if (id === "dmg15") name = "Урон x1.5";
             else if (id === "doubleDamage") name = "Урон x2";
+            else if (id === "tripleDamage") name = "Урон x3";
             else if (id === "quadDamage") name = "Урон x4";
             else if (id === "doubleStars") name = "🌟 Звёзды x2";
             else if (id === "tripleStars") name = "🌟 Звёзды x3";
             else if (id === "starsX10000") name = "🌟 Звёзды x10000";
+            else if (id === "hp125") name = "HP x1.25";
+            else if (id === "hp150") name = "HP x1.5";
             else if (id === "doubleHp") name = "HP x2";
             else if (id === "tripleHp") name = "HP x3";
             else if (id === "arenaSpeedX3") name = "Скорость арены x3";
