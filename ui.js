@@ -91,7 +91,9 @@ function renderMyCards() {
             superHTML = '<div style="font-size:9px;color:#ffd700;font-weight:bold;margin-top:3px;text-align:center;line-height:1.2;background:rgba(0,0,0,0.3);border-radius:8px;padding:2px 4px;">' + cd.superAbility.name + '</div>';
         }
         let sukunaIndicator = skFinger ? '<div style="font-size:9px;color:#ff4444;font-weight:bold;margin-top:2px;">🗿 Сукуна</div>' : '';
-        let masteryHTML = typeof getMasteryHTML === 'function' ? getMasteryHTML(cd) : '';
+        let masteryHTML = cd.gurrenCard === true
+            ? '<div style="font-size:10px;color:#9fdcff;font-weight:900;margin-top:4px;">🌀 ЭВОЛЮЦИЯ ' + Math.max(1, Math.min(8, Number(cd.gurrenLevel) || 1)) + ' / 8</div>'
+            : (typeof getMasteryHTML === 'function' ? getMasteryHTML(cd) : '');
         return '<div class="card-item ' + (isDioGift ? 'dio-gift-card ' : '') + (team.includes(idx) ? 'team-selected' : '') + ' ' + (afkTeam.includes(idx) ? 'afk-selected' : '') + '" onclick="toggleTeam(' + idx + ')">' 
             + giftRibbon
             + imgHTML 
@@ -109,8 +111,9 @@ function renderMyCards() {
             + (cd.statusAbility ? '<div style="font-size:9px;color:#f5af19;margin-top:2px;">' + cd.statusAbility.desc + '</div>' : '') 
             + giftSeal
             + '<div style="display:flex;gap:4px;justify-content:center;margin-top:6px;flex-wrap:wrap;">' 
-            + (cd.gurrenCard === true ? '<div class="remove-icon" onclick="event.stopPropagation();showGurrenLevelModal(' + idx + ')" style="background:linear-gradient(135deg,#245b9b,#6b3db5);color:#fff;" title="Уровень развития Гуррена">🌀</div>' : '')
-            + '<div class="remove-icon" onclick="event.stopPropagation();showMasteryModal(' + idx + ')" style="background:#ffd700;color:#000;">⭐</div>' 
+            + (cd.gurrenCard === true
+                ? '<div class="remove-icon" onclick="event.stopPropagation();showGurrenLevelModal(' + idx + ')" style="background:linear-gradient(135deg,#245b9b,#6b3db5);color:#fff;" title="8 уровней развития Гуррена">🌀</div>'
+                : '<div class="remove-icon" onclick="event.stopPropagation();showMasteryModal(' + idx + ')" style="background:#ffd700;color:#000;">⭐</div>') 
             + '<div class="remove-icon" onclick="event.stopPropagation();toggleTeam(' + idx + ')" style="background:#f5af19;color:#000;">⚔️</div>' 
             + '<div class="remove-icon" onclick="event.stopPropagation();toggleAfk(' + idx + ')" style="background:#2ecc71;color:#000;">💤</div>' 
             + (!cd.unsellable ? '<div class="remove-icon" onclick="event.stopPropagation();sellCard(' + idx + ')">💰</div>' : '') 
@@ -156,9 +159,11 @@ function renderTeam() {
         let lvl = cd.mastery || 1;
         let mStars = "";
         for (let i = 1; i <= 7; i++) mStars += (i <= lvl ? "★" : "☆");
-        let masteryTeam = '<div style="font-size:9px;color:' + (lvl >= 7 ? "#ff00ff" : lvl >= 6 ? "#ff8800" : lvl >= 5 ? "#ffd700" : lvl >= 4 ? "#e056fd" : lvl >= 3 ? "#9b59b6" : lvl >= 2 ? "#3498db" : "#95a5a6") + ';font-weight:bold;margin-top:2px;">' + mStars + '</div>';
+        let masteryTeam = cd.gurrenCard === true
+            ? '<div style="font-size:9px;color:#9fdcff;font-weight:900;margin-top:2px;">🌀 РАЗВИТИЕ ' + Math.max(1, Math.min(8, Number(cd.gurrenLevel) || 1)) + '/8</div>'
+            : '<div style="font-size:9px;color:' + (lvl >= 7 ? "#ff00ff" : lvl >= 6 ? "#ff8800" : lvl >= 5 ? "#ffd700" : lvl >= 4 ? "#e056fd" : lvl >= 3 ? "#9b59b6" : lvl >= 2 ? "#3498db" : "#95a5a6") + ';font-weight:bold;margin-top:2px;">' + mStars + '</div>';
         let expTeam = '';
-        if (lvl < 7 && typeof getMasteryExpNeeded === 'function') {
+        if (cd.gurrenCard !== true && lvl < 7 && typeof getMasteryExpNeeded === 'function') {
             let expNeeded = getMasteryExpNeeded(cd, lvl + 1);
             let currentExp = cd.masteryExp || 0;
             let expPct = Math.min(100, (currentExp / expNeeded) * 100);
