@@ -2276,7 +2276,9 @@ const shopItemsPool = {
         { name: "Эпик карта", type: "card", rarity: "Эпик", cost: 180 },
         { name: "Зелье двойного удара", icon: "🧪", type: "buff", rarity: "Эпическая", rarityClass: "epic", desc: "Урон ×2 · 45 минут", buffId: "doubleDamage", duration: 2700000, cost: 1200 },
         { name: "Эликсир титана", icon: "🧪", type: "buff", rarity: "Эпическая", rarityClass: "epic", desc: "Максимальное HP ×2 · 45 минут", buffId: "doubleHp", duration: 2700000, cost: 1100 },
-        { name: "Зелье берсерка", icon: "🧪", type: "buff", rarity: "Эпическая", rarityClass: "epic", desc: "Урон ×2 + HP ×1.5 · 25 минут", effects: [{ buffId: "doubleDamage", duration: 1500000 }, { buffId: "hp150", duration: 1500000 }], dropWeight: 0.4, cost: 2200 }
+        { name: "Зелье берсерка", icon: "🧪", type: "buff", rarity: "Эпическая", rarityClass: "epic", desc: "Урон ×2 + HP ×1.5 · 25 минут", effects: [{ buffId: "doubleDamage", duration: 1500000 }, { buffId: "hp150", duration: 1500000 }], dropWeight: 0.4, cost: 2200 },
+        { name: "Зелье выбора персонажа", icon: "🧪", type: "buff", rarity: "Эпическая", rarityClass: "epic", desc: "Выбери персонажа: вес его карты в своей редкости ×2 · 30 минут", selectionType: "characterDropLuck", duration: 1800000, multiplier: 2, cost: 2500 },
+        { name: "Зелье удачи редкости", icon: "🍀", type: "buff", rarity: "Эпическая", rarityClass: "epic", desc: "Выбери редкость: её вес в гаче и наградах волн ×2 · 30 минут", selectionType: "rarityDropLuck", duration: 1800000, multiplier: 2, cost: 2500 }
     ]
 };
 const specialPotions = [
