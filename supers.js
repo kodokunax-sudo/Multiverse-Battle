@@ -687,7 +687,7 @@ function getBossContext() {
             getHeartY: function() { var p=window.getAntiSpiralBossPlayer&&window.getAntiSpiralBossPlayer(); return p?p.y:430; },
             setHeartY: function(v) { var p=window.getAntiSpiralBossPlayer&&window.getAntiSpiralBossPlayer(); if(p)p.y=Math.max(65,Math.min(486,Number(v)||430)); },
             getHeartSize: function() { var p=window.getAntiSpiralBossPlayer&&window.getAntiSpiralBossPlayer(); return p?p.size:12; },
-            setHeartSize: function(v) { var p=window.getAntiSpiralBossPlayer&&window.getAntiSpiralBossPlayer(); if(p)p.size=Math.max(5,Math.min(25,Number(v)||12)); },
+            setHeartSize: function(v) { var p=window.getAntiSpiralBossPlayer&&window.getAntiSpiralBossPlayer(); if(p)p.size=Math.max(5,Math.min(40,Number(v)||12)); },
             getHeartHitbox: function() { var p=window.getAntiSpiralBossPlayer&&window.getAntiSpiralBossPlayer(); return p?(Number(p.hitbox)||6):6; },
             setHeartHitbox: function(v) { var p=window.getAntiSpiralBossPlayer&&window.getAntiSpiralBossPlayer(); if(p)p.hitbox=Math.max(2,Math.min(30,Number(v)||6)); },
             getHeartSpeed: function() { return 3.5*(window.getAntiSpiralBossSpeedMult?window.getAntiSpiralBossSpeedMult():1); },
@@ -2730,12 +2730,7 @@ function tickGurrenDrill(ctxB, dt) {
 function mbGurrenAutoTargetList(ctxB) {
     var list=[];
     try { list=ctxB&&typeof ctxB.getAttacks==="function"?ctxB.getAttacks():[]; } catch(e) { list=[]; }
-    if (!Array.isArray(list)) list=[];
-    if (ctxB && ctxB.type==="antispiral" && typeof window.getAntiSpiralBossMugannBullets==="function") {
-        var mugann=window.getAntiSpiralBossMugannBullets();
-        if (Array.isArray(mugann)) list=list.concat(mugann);
-    }
-    return list;
+    return Array.isArray(list)?list:[];
 }
 function mbGurrenIsAutoTarget(a) {
     if (!a || typeof a!=="object" || !Number.isFinite(Number(a.x)) || !Number.isFinite(Number(a.y))) return false;
@@ -4417,7 +4412,7 @@ function renderSuperVisuals() {
         ctx.restore();
     }
 
-    if (_superState.gurrenTransformed && mbGurrenSelectedLevel() >= 2) {
+    if (_superState.gurrenTransformed && mbGurrenSelectedLevel() >= 2 && Number(_superState.gurrenBurrowUntil) <= Date.now()) {
         ctx.save();
         ctx.translate(hx,hy);
         ctx.scale(2.5,2.5);
