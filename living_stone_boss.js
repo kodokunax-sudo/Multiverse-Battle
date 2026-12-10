@@ -1379,6 +1379,7 @@ function damageLivingStone(dmg) {
     if (livingStoneState !== "phase1" && livingStoneState !== "phase2") return;
     if (livingStoneState === "phase2" && livingStoneBossHp <= 0) return;
     if (typeof window.MBKarsApplyDamageBonus === "function") dmg = window.MBKarsApplyDamageBonus(dmg);
+    if (typeof window.MBGurrenBoostOutgoingDamage === "function") dmg = window.MBGurrenBoostOutgoingDamage(dmg);
     if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") dmg=window.MBBossTestModifyOutgoingDamage(dmg,1);
     livingStoneBossHp -= dmg;
     livingStoneBossFlash = 5;
@@ -2539,6 +2540,8 @@ function damageLivingStonePlayer(dmg, sourceAction, damageCategory) {
         dmg=window.MBBossTestModifyIncomingDamage(dmg, window.livingStoneSuperActive ? "stoneSuper" : "stone");
         if(dmg<=0)return;
     }
+    if (typeof window.MBGurrenBlockSourceAttack === "function" && window.MBGurrenBlockSourceAttack(sourceAction)) return;
+    if (typeof window.MBGurrenReduceIncomingDamage === "function") dmg = window.MBGurrenReduceIncomingDamage(dmg);
     if (livingStoneInvulnTimer > 0) return;
     if (typeof window.gojoTryNegateIncoming === "function" && window.gojoTryNegateIncoming(dmg, "stone")) return;
     
@@ -3918,9 +3921,11 @@ function drawLivingStonePlayer() {
     }
     ctx.save();
     ctx.translate(p.x, p.y);
+    if (typeof _superState !== "undefined" && _superState.gurrenTransformed) ctx.scale(1.5, 1.5);
     var markCardName = typeof getSecretHeartMainCardName === "function" ? getSecretHeartMainCardName() : "";
     if (markCardName === "Император Марк" && typeof drawSecretHeartTexture === "function" &&
         drawSecretHeartTexture(ctx, 0, 0, 12, markCardName, {rotation:0})) {
+        if (typeof window.MBDrawGurrenHeadDrill === "function") window.MBDrawGurrenHeadDrill(ctx, 0, 0, 1);
         ctx.restore();
         return;
     }
@@ -3982,6 +3987,7 @@ function drawLivingStonePlayer() {
         }
         ctx.fill();
     }
+    if (typeof window.MBDrawGurrenHeadDrill === "function") window.MBDrawGurrenHeadDrill(ctx, 0, 0, 1);
     ctx.restore();
 }
 
