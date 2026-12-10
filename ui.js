@@ -92,14 +92,21 @@ function renderMyCards() {
         }
         let sukunaIndicator = skFinger ? '<div style="font-size:9px;color:#ff4444;font-weight:bold;margin-top:2px;">🗿 Сукуна</div>' : '';
         let masteryHTML = cd.gurrenCard === true
-            ? '<div style="font-size:10px;color:#9fdcff;font-weight:900;margin-top:4px;">🌀 ЭВОЛЮЦИЯ ' + Math.max(1, Math.min(8, Number(cd.gurrenLevel) || 1)) + ' / 8</div>'
+            ? (function () {
+                let level = Math.max(1, Math.min(8, Number(cd.gurrenLevel) || 1));
+                let cells = '';
+                for (let step = 1; step <= 8; step++) {
+                    cells += '<span style="display:block;flex:1;height:5px;border-radius:4px;background:' +
+                        (step <= level ? 'linear-gradient(90deg,#48caff,#9b7bff)' : 'rgba(255,255,255,.12)') + ';"></span>';
+                }
+                return '<div style="margin-top:5px;"><div style="display:flex;justify-content:space-between;font-size:9px;color:#9fdcff;font-weight:900;margin-bottom:4px;"><span>🌀 РАЗВИТИЕ ГУРРЕНА</span><span>' + level + ' / 8</span></div><div style="display:flex;gap:3px;">' + cells + '</div></div>';
+            })()
             : (typeof getMasteryHTML === 'function' ? getMasteryHTML(cd) : '');
         return '<div class="card-item ' + (isDioGift ? 'dio-gift-card ' : '') + (team.includes(idx) ? 'team-selected' : '') + ' ' + (afkTeam.includes(idx) ? 'afk-selected' : '') + '" onclick="toggleTeam(' + idx + ')">' 
             + giftRibbon
             + imgHTML 
             + '<div class="card-name">' + escapeHtml(cd.name) + '</div>' 
             + '<div class="rarity-tag ' + rarityColors[cd.rarity] + '">' + cd.rarity + '</div>' 
-            + (cd.gurrenCard === true ? '<div style="font-size:9px;color:#a8e8ff;font-weight:900;margin-top:3px;">🌀 РАЗВИТИЕ ' + Math.max(1, Math.min(8, Number(cd.gurrenLevel) || 1)) + '/8</div>' : '')
             + (cd.rarity === "Звёздная" ? '<div class="rarity-tag ' + (rarityColors[cd.preGroup || "Секретная"] || rarityColors["Секретная"] || "") + '" style="font-size:9px;padding:3px 7px;margin-top:3px;">Предгруппа: ' + escapeHtml(cd.preGroup || "Секретная") + '</div>' : '')
             + giftEdition
             + '<div class="card-stats">💪' + dmg + ' ❤️' + hp + ' ⚡' + (cd.speed || 0.5).toFixed(1) + '</div>'
