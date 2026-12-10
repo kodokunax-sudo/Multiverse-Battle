@@ -624,6 +624,21 @@ function renderShop() {
                 '</div></div><div class="potion-shop-buy"><span class="shop-price">' + Number(it.cost || 0).toLocaleString("ru-RU") + '⭐</span>' +
                 '<button class="btn btn-primary" style="padding:6px 12px;" onclick="buyShopItem(' + i + ')">Купить</button></div></div>';
         }
+        if (it.type === "shopCard") {
+            const rarityClass = rarityColors[it.rarity] || "common";
+            const cardImage = typeof getCardImage === "function" ? getCardImage(it.cardName) : null;
+            const imageHtml = cardImage
+                ? '<img src="' + escapeHtml(cardImage) + '" alt="' + escapeHtml(it.cardName) + '" loading="lazy" decoding="async" style="width:58px;height:68px;object-fit:cover;border-radius:9px;border:1px solid rgba(255,255,255,.2);">'
+                : '<div style="width:58px;height:68px;display:grid;place-items:center;border-radius:9px;background:rgba(255,255,255,.07);font-size:26px;">🃏</div>';
+            return '<div class="shop-item mb-shop-card-offer" style="display:flex;align-items:center;gap:11px;padding:10px;border:1px solid rgba(255,255,255,.14);border-left:4px solid var(--rarity-color,#aaa);background:linear-gradient(110deg,rgba(255,255,255,.07),rgba(0,0,0,.2));border-radius:12px;">' +
+                imageHtml +
+                '<div style="flex:1;min-width:0;"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><strong style="font-size:14px;">' + escapeHtml(it.name) + '</strong>' +
+                '<span class="rarity-tag ' + rarityClass + '" style="font-size:9px;">' + escapeHtml(it.rarity) + '</span></div>' +
+                '<small style="color:#aaa;">' + escapeHtml(it.universe || "Неизвестная вселенная") + '</small></div>' +
+                '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;"><button type="button" class="btn" aria-label="Информация о карте" title="Что умеет карта?" style="padding:5px 9px;border-radius:50%;min-width:30px;" onclick="showShopCardInfo(\'' + escapeHtml(it.rarity) + '\',\'' + escapeHtml(it.cardName).replace(/'/g,"&#39;") + '\')">?</button>' +
+                '<div style="text-align:right;"><div class="shop-price">' + Number(it.cost || 0).toLocaleString("ru-RU") + '⭐</div>' +
+                '<button class="btn btn-primary" style="padding:6px 10px;margin-top:3px;" onclick="buyShopItem(' + i + ')">Купить</button></div></div></div>';
+        }
         return '<div class="shop-item"><div><strong>' + escapeHtml(it.name || "Предмет") + '</strong>' +
             (it.desc ? '<br><small>' + escapeHtml(it.desc) + '</small>' : '') + '</div><div><span class="shop-price">' +
             Number(it.cost || 0).toLocaleString("ru-RU") + '⭐</span><button class="btn btn-primary" style="padding:6px 12px;" onclick="buyShopItem(' + i + ')">Купить</button></div></div>';
@@ -666,6 +681,23 @@ window.buyFruitFromTreasure = function(fruitId, cost) {
     if (typeof renderPoints === 'function') renderPoints();
     if (typeof renderShop === 'function') renderShop();
     if (typeof showFloatingText === 'function') showFloatingText("🍎 Куплено!", "#2ecc71");
+};
+
+window.showShopCardInfo = function(rarity, name) {
+    const template = (customCardTemplates[rarity] || []).find(function(entry) { return entry && entry.name === name; });
+    if (!template) return;
+    const stats = cardStats[rarity] || {};
+    let info = "📄 " + template.name + "\n\n";
+    info += "⭐ Редкость: " + rarity + "\n";
+    info += "🌌 Вселенная: " + (template.universe || "Неизвестно") + "\n";
+    info += "💪 Урон: " + (template.damage ?? stats.damage ?? "?") + "\n";
+    info += "❤️ Здоровье: " + (template.hp ?? stats.hp ?? "?") + "\n";
+    info += "⚡ Скорость: " + (template.speed ?? stats.speed ?? "?") + "\n";
+    if (template.desc) info += "\n📝 Описание:\n" + template.desc + "\n";
+    if (template.ability) info += "\n✨ Способность (ур.4): " + (template.ability.desc || template.ability.name || "") + "\n";
+    if (template.statusAbility) info += "\n🌀 Статус-эффект (ур.3): " + (template.statusAbility.desc || template.statusAbility.name || "") + "\n";
+    if (template.superAbility) info += "\n⚡ " + template.superAbility.name + " (ур.5)\n" + (template.superAbility.desc || "") + "\n";
+    showModal("📄 Информация о карте", info);
 };
 
 function renderActiveBuffs() { 
