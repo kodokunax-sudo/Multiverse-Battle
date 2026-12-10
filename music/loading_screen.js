@@ -17,39 +17,49 @@
     // ============================================================
     // ★ СПИСОК МУЗЫКИ ★
     // ============================================================
-    const MUSIC_FILES = {
-        // Четыре звука эволюции Гуррена загружаются первыми, ещё до остальных треков.
-        "gurrenForm1":     "sound/Gurren!.mp3",
-        "gurrenForm2":     "sound/Laggan!.mp3",
-        "gurrenForm3":     "sound/Ark-Gurren-Laggan.mp3",
-        "gurrenForm4":     "sound/Сверхгалактический Gurren Laggan.mp3",
-        "menu":           "music/меню.mp3",
-        "main":           "music/main.mp3",
-        "menuFallenDown": "music/Fallen Down (Reprise).mp3",
-        "menuMiceOnVenus":"music/Minecraft Volume Alpha - 11 - Mice on Venus.mp3",
-        "menuSweden":     "music/C418 Sweden Minecraft Volume Alpha.mp3",
-        "menuAriaMath":   "music/C418 Aria Math Minecraft Volume Beta.mp3",
-        "menuCeleste":    "music/[Official] Celeste Original Soundtrack - 02 - First Steps.mp3",
-        "waystar":        "music/Звезда.mp3",
-        "waystarHelp":    "music/помощь звезды.mp3",
-        "qte":             "music/стендзи хер ай реалзайз.mp3",
-        "rwb":             "music/Dark_Souls_-_Ornstein_Smough_66400273.mp3",
-        "antispiral":      "music/анти спираль.mp3",
-        "dioTimeStop":     "sound/za-warudo-time-stop-louder.mp3",
-        "dioTeleport":     "sound/dios-time-stop-teleportation-sound-effect-1.mp3",
-        "dioTimeResume":   "sound/time-resumes.mp3",
-        "dioMuda":         "sound/dio_muda_muda_muda.mp3",
-        "dioMudaVoice":    "sound/Voicy_Dio Brando muda muda.mp3",
-        // Дополнительные пользовательские треки: заранее кладём в стартовый кэш.
-        "trap":            "music/Trap.mp3",
-        "susmanz":         "sound/susmanz.mp3",
-        "pucciOst":        "music/Ost пуччи.mp3",
-        "madeInHeaven":    "music/майден хевен.mp3",
-        "superLivingStone": "СУПЕР-ЖИВОЙ-КАМЕНЬ-OST.mp4"
-    };
+    // Все аудиофайлы определяются автоматически по содержимому папок sound/ и music/.
+    // Имена файлов больше не нужно добавлять вручную в загрузчик.
+    const MUSIC_FILES = Object.create(null);
+    const AUDIO_FILES = [];
+    const AUDIO_FILE_BY_PATH = Object.create(null);
+    const AUDIO_FILE_BY_KEY = Object.create(null);
+    const AUDIO_MANIFEST_CACHE_KEY = "mb_audio_folder_manifest_v1";
+    const AUDIO_MANIFEST_TTL = 10 * 60 * 1000;
+    const AUDIO_API_BASE = "https://api.github.com/repos/kodokunax-sudo/Multiverse-Battle/contents/";
+    const AUDIO_FILE_EXTENSIONS = /[.](?:mp3|wav|ogg|oga|m4a|aac|flac|opus|aiff?|wma|mp4|webm)$/i;
+    let audioDiscoveryPromise = null;
 
-    // Эти звуки обязательны для игрового процесса и всегда скачиваются первыми,
-    // даже если обычная музыка будет отключена.
+    // Эти ключи оставлены только как совместимые псевдонимы для игровых модулей.
+    // Список скачиваемых файлов формируется отдельно и всегда включает все найденные аудиофайлы.
+    const LEGACY_AUDIO_KEY_MATCHERS = [
+        { key: "gurrenForm1", match: /^gurren!?[.]/i },
+        { key: "gurrenForm2", match: /^laggan!?[.]/i },
+        { key: "gurrenForm3", match: /^ark[-_ ]?gurren[-_ ]?laggan/i },
+        { key: "gurrenForm4", match: /^сверхгалактический.*gurren.*laggan/i },
+        { key: "menu", match: /^меню[.]/i },
+        { key: "main", match: /^main[.]/i },
+        { key: "menuFallenDown", match: /fallen\\s*down/i },
+        { key: "menuMiceOnVenus", match: /mice\\s*on\\s*venus/i },
+        { key: "menuSweden", match: /sweden/i },
+        { key: "menuAriaMath", match: /aria\\s*math/i },
+        { key: "menuCeleste", match: /celeste|first\\s*steps/i },
+        { key: "waystar", match: /^звезда[.]/i },
+        { key: "waystarHelp", match: /помощь.*звезд|звезд.*помощь/i },
+        { key: "qte", match: /стендзи|standing.?here|qte/i },
+        { key: "rwb", match: /ornstein|smough|dark.?souls/i },
+        { key: "antispiral", match: /анти.?спираль|anti.?spiral/i },
+        { key: "dioTimeStop", match: /za.?warudo|time.?stop.*louder/i },
+        { key: "dioTeleport", match: /teleportation.*sound|dios?.*teleport/i },
+        { key: "dioTimeResume", match: /time.?resumes/i },
+        { key: "dioMuda", match: /dio.*muda.*muda/i },
+        { key: "dioMudaVoice", match: /voicy.*dio.*muda/i },
+        { key: "trap", match: /^trap[.]/i },
+        { key: "susmanz", match: /^susmanz[.]/i },
+        { key: "pucciOst", match: /ost.*пуччи/i },
+        { key: "madeInHeaven", match: /майден.*хевен|made.?in.?heaven/i },
+        { key: "superLivingStone", match: /супер.*живой.*камень.*ost/i }
+    ];
+
     const PRIORITY_GURREN_SOUND_KEYS = [
         "gurrenForm1",
         "gurrenForm2",
@@ -57,7 +67,140 @@
         "gurrenForm4"
     ];
 
-    // Пути берутся из images.js — единого реестра игровых изображений.
+    function getAudioFileName(path) {
+        return String(path || "").split("/").pop() || String(path || "");
+    }
+
+    function registerAudioFile(path) {
+        path = String(path || "").split("/").filter(Boolean).join("/");
+        if (!path || !AUDIO_FILE_EXTENSIONS.test(path) || AUDIO_FILE_BY_PATH[path]) return null;
+
+        var fileName = getAudioFileName(path);
+        var safePath = path.toLowerCase()
+            .replace(/[^a-z0-9а-яё_-]+/gi, "_")
+            .replace(/^_+|_+$/g, "")
+            .slice(0, 90) || "track";
+        var key = "auto_" + safePath;
+        var suffix = 2;
+        while (Object.prototype.hasOwnProperty.call(AUDIO_FILE_BY_KEY, key)) {
+            key = "auto_" + safePath + "_" + suffix++;
+        }
+
+        var descriptor = {
+            key: key,
+            primaryKey: key,
+            path: path,
+            aliases: [],
+            priority: false
+        };
+        AUDIO_FILES.push(descriptor);
+        AUDIO_FILE_BY_PATH[path] = descriptor;
+        AUDIO_FILE_BY_KEY[key] = descriptor;
+        MUSIC_FILES[key] = path;
+
+        LEGACY_AUDIO_KEY_MATCHERS.forEach(function(alias) {
+            if (!alias.match.test(fileName) || AUDIO_FILE_BY_KEY[alias.key]) return;
+            descriptor.aliases.push(alias.key);
+            AUDIO_FILE_BY_KEY[alias.key] = descriptor;
+            MUSIC_FILES[alias.key] = path;
+            if (descriptor.primaryKey === descriptor.key) descriptor.primaryKey = alias.key;
+        });
+        descriptor.priority = PRIORITY_GURREN_SOUND_KEYS.indexOf(descriptor.primaryKey) !== -1;
+        return descriptor;
+    }
+
+    function readSavedAudioManifest() {
+        try {
+            var saved = JSON.parse(localStorage.getItem(AUDIO_MANIFEST_CACHE_KEY) || "null");
+            if (saved && Array.isArray(saved.paths)) return saved;
+        } catch (e) {}
+        return null;
+    }
+
+    async function fetchAudioDirectory(path) {
+        var encodedPath = String(path || "").split("/").filter(Boolean).map(encodeURIComponent).join("/");
+        var url = AUDIO_API_BASE + encodedPath + "?per_page=1000";
+        var response = await fetch(url, {
+            method: "GET",
+            headers: { "Accept": "application/vnd.github+json" }
+        });
+        if (!response.ok) throw new Error("GitHub API " + response.status + " для " + (path || "корня репозитория"));
+        var entries = await response.json();
+        if (!Array.isArray(entries)) throw new Error("Некорректный список файлов: " + (path || "корень"));
+        return entries;
+    }
+
+    async function collectAudioFilesFromDirectory(directory, output) {
+        var entries = await fetchAudioDirectory(directory);
+        for (var i = 0; i < entries.length; i++) {
+            var entry = entries[i];
+            if (!entry || typeof entry.path !== "string") continue;
+            if (entry.type === "file" && AUDIO_FILE_EXTENSIONS.test(entry.name || entry.path)) {
+                output.push(entry.path);
+            } else if (entry.type === "dir") {
+                await collectAudioFilesFromDirectory(entry.path, output);
+            }
+        }
+    }
+
+    async function discoverAudioFiles() {
+        if (audioDiscoveryPromise) return audioDiscoveryPromise;
+        audioDiscoveryPromise = (async function() {
+            var saved = readSavedAudioManifest();
+            var freshCache = saved && Date.now() - Number(saved.updatedAt || 0) < AUDIO_MANIFEST_TTL;
+            var paths = [];
+
+            if (freshCache) {
+                paths = saved.paths.slice();
+                addLog("📂 Список звуков и песен взят из локального манифеста.", "ok");
+            } else {
+                try {
+                    // Корень проверяем только для отдельных OST-файлов, лежащих рядом с index.html.
+                    var rootEntries = await fetchAudioDirectory("");
+                    rootEntries.forEach(function(entry) {
+                        if (entry && entry.type === "file" && AUDIO_FILE_EXTENSIONS.test(entry.name || entry.path)) {
+                            paths.push(entry.path);
+                        }
+                    });
+
+                    await Promise.all([
+                        collectAudioFilesFromDirectory("sound", paths),
+                        collectAudioFilesFromDirectory("music", paths)
+                    ]);
+
+                    paths = Array.from(new Set(paths));
+                    if (!paths.length) throw new Error("В sound/ и music/ не найдено аудиофайлов");
+                    try {
+                        localStorage.setItem(AUDIO_MANIFEST_CACHE_KEY, JSON.stringify({
+                            updatedAt: Date.now(),
+                            paths: paths
+                        }));
+                    } catch (e) {}
+                    addLog("📂 Автоматически найдено аудиофайлов: " + paths.length + " (sound/ + music/).", "ok");
+                } catch (error) {
+                    if (saved && Array.isArray(saved.paths) && saved.paths.length) {
+                        paths = saved.paths.slice();
+                        addLog("⚠️ Не удалось обновить список папок. Использую последний сохранённый список: " + error.message, "err");
+                    } else {
+                        addLog("❌ Не удалось прочитать папки sound/ и music/: " + error.message, "err");
+                        addLog("Игровые звуки смогут запускаться напрямую, но предварительная загрузка аудио недоступна.", "err");
+                    }
+                }
+            }
+
+            paths.forEach(registerAudioFile);
+            AUDIO_FILES.sort(function(a, b) {
+                var aOrder = PRIORITY_GURREN_SOUND_KEYS.indexOf(a.primaryKey);
+                var bOrder = PRIORITY_GURREN_SOUND_KEYS.indexOf(b.primaryKey);
+                return (aOrder < 0 ? 999 : aOrder) - (bOrder < 0 ? 999 : bOrder);
+            });
+            window.__musicLoadProgress.total = AUDIO_FILES.length;
+            return AUDIO_FILES;
+        })();
+        return audioDiscoveryPromise;
+    }
+
+        // Пути берутся из images.js — единого реестра игровых изображений.
     const IMAGE_FILES = {
         "dio": window.getCharacterImage ? window.getCharacterImage("dio") : null,
         "whitebeard": window.getCharacterImage ? window.getCharacterImage("whitebeard") : null,
@@ -148,10 +291,14 @@
     };
     window.__musicLoaded = false;
     window.__musicLoadFailed = {};
-    window.__musicLoadProgress = { loaded: 0, total: Object.keys(MUSIC_FILES).length, failed: 0 };
+    window.__musicLoadProgress = { loaded: 0, total: 0, failed: 0 };
 
     window.getLoadedMusic = function(key) {
-        return window.__loadedMusic[key] || null;
+        var directEntry = window.__loadedMusic[key];
+        if (directEntry) return directEntry;
+        var descriptor = AUDIO_FILE_BY_KEY[key];
+        if (!descriptor && MUSIC_FILES[key]) descriptor = AUDIO_FILE_BY_PATH[MUSIC_FILES[key]];
+        return descriptor ? (window.__loadedMusic[descriptor.primaryKey] || null) : null;
     };
     window.onMusicLoaded = function(cb) {
         if (window.__musicLoaded) { cb(); return; }
@@ -662,15 +809,18 @@
     // ★ ГЛАВНАЯ ФУНКЦИЯ ★
     // ============================================================
     async function loadAllMusic(includeMusic) {
-        const priorityMusicKeys = PRIORITY_GURREN_SOUND_KEYS.filter(function(key) {
-            return Object.prototype.hasOwnProperty.call(MUSIC_FILES, key);
-        });
-        const priorityKeySet = new Set(priorityMusicKeys);
-        const regularMusicKeys = includeMusic
-            ? Object.keys(MUSIC_FILES).filter(function(key) { return !priorityKeySet.has(key); })
+        await discoverAudioFiles();
+
+        const priorityMusicFiles = PRIORITY_GURREN_SOUND_KEYS
+            .map(function(key) { return AUDIO_FILE_BY_KEY[key]; })
+            .filter(function(file, index, list) { return !!file && list.indexOf(file) === index; });
+        const priorityFileSet = new Set(priorityMusicFiles);
+        const regularMusicFiles = includeMusic
+            ? AUDIO_FILES.filter(function(file) { return !priorityFileSet.has(file); })
             : [];
-        // При пропуске музыки звуки трансформаций всё равно загружаются.
-        const musicKeys = priorityMusicKeys.concat(regularMusicKeys);
+        // Загружаем каждый обнаруженный аудиофайл ровно один раз.
+        const musicFiles = priorityMusicFiles.concat(regularMusicFiles);
+        const musicKeys = musicFiles.map(function(file) { return file.primaryKey; });
         let imageKeys = Object.keys(IMAGE_FILES).filter(function(key) { return !!IMAGE_FILES[key]; });
         let total = musicKeys.length + imageKeys.length;
         window.__musicLoadProgress.total = musicKeys.length;
@@ -713,8 +863,8 @@
                 if (backgroundLoadingMode && workerIndex > 0) return;
                 let index = musicCursor++;
                 if (index >= regularMusicKeys.length) return;
-                let key = regularMusicKeys[index];
-                let result = await loadOneTrack(key, MUSIC_FILES[key]);
+                let file = regularMusicFiles[index];
+                let result = await loadOneTrack(file.primaryKey, file.path);
                 recordMusicResult(result);
                 if (backgroundLoadingMode && workerIndex === 0) await waitForBackgroundIdle();
             }
@@ -744,9 +894,9 @@
 
         // Критические звуки скачиваются до обычной музыки и изображений.
         // Этот этап не прерывается при переходе игрока в фоновый режим.
-        for (let i = 0; i < priorityMusicKeys.length; i++) {
-            const key = priorityMusicKeys[i];
-            const result = await loadOneTrack(key, MUSIC_FILES[key]);
+        for (let i = 0; i < priorityMusicFiles.length; i++) {
+            const file = priorityMusicFiles[i];
+            const result = await loadOneTrack(file.primaryKey, file.path);
             recordMusicResult(result);
         }
 
@@ -1049,6 +1199,7 @@
     // Экспорт
     window.loadingScreen = {
         MUSIC_FILES: MUSIC_FILES,
+        AUDIO_FILES: AUDIO_FILES,
         IMAGE_FILES: IMAGE_FILES,
         reload: function() {
             window.__loadedMusic = {};
@@ -1065,11 +1216,11 @@
         },
         getLoadedList: function() {
             let list = [];
-            for (let key in MUSIC_FILES) {
-                let e = window.__loadedMusic[key];
-                if (e) list.push({ key, path: e.path, size: e.size, fromCache: e.fromCache });
-                else list.push({ key, path: MUSIC_FILES[key], missing: true, error: window.__musicLoadFailed[key] });
-            }
+            AUDIO_FILES.forEach(function(file) {
+                var e = window.__loadedMusic[file.primaryKey];
+                if (e) list.push({ key: file.primaryKey, path: e.path, size: e.size, fromCache: e.fromCache });
+                else list.push({ key: file.primaryKey, path: file.path, missing: true, error: window.__musicLoadFailed[file.primaryKey] });
+            });
             return list;
         }
     };
