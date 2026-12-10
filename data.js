@@ -2277,8 +2277,6 @@ const shopItemsPool = {
         { name: "Зелье двойного удара", icon: "🧪", type: "buff", rarity: "Эпическая", rarityClass: "epic", desc: "Урон ×2 · 45 минут", buffId: "doubleDamage", duration: 2700000, cost: 1200 },
         { name: "Эликсир титана", icon: "🧪", type: "buff", rarity: "Эпическая", rarityClass: "epic", desc: "Максимальное HP ×2 · 45 минут", buffId: "doubleHp", duration: 2700000, cost: 1100 },
         { name: "Зелье берсерка", icon: "🧪", type: "buff", rarity: "Эпическая", rarityClass: "epic", desc: "Урон ×2 + HP ×1.5 · 25 минут", effects: [{ buffId: "doubleDamage", duration: 1500000 }, { buffId: "hp150", duration: 1500000 }], dropWeight: 0.4, cost: 2200 },
-        { name: "Зелье выбора персонажа", icon: "🧪", type: "buff", rarity: "Эпическая", rarityClass: "epic", desc: "Выбери персонажа: вес его карты в своей редкости ×2 · 30 минут", selectionType: "characterDropLuck", duration: 1800000, multiplier: 2, cost: 2500 },
-        { name: "Зелье удачи редкости", icon: "🍀", type: "buff", rarity: "Эпическая", rarityClass: "epic", desc: "Выбери редкость: её вес в гаче и наградах волн ×2 · 30 минут", selectionType: "rarityDropLuck", duration: 1800000, multiplier: 2, cost: 2500 }
     ]
 };
 const specialPotions = [
@@ -2287,12 +2285,16 @@ const specialPotions = [
     { name: "Настой стойкости", icon: "🧪", type: "buff", rarity: "Легендарная", rarityClass: "legendary", desc: "Урон ×2 + HP ×2 · 15 минут", effects: [{ buffId: "doubleDamage", duration: 900000 }, { buffId: "doubleHp", duration: 900000 }], dropWeight: 0.4, cost: 7500 },
     { name: "Зелье несгибаемости", icon: "🧪", type: "buff", rarity: "Легендарная", rarityClass: "legendary", desc: "Иммунитет к усталости · 15 минут", buffId: "fatigueImmune", duration: 900000, cost:  7500 },
     { name: "Эликсир звёзд", icon: "🧪", type: "buff", rarity: "Легендарная", rarityClass: "legendary", desc: "Получение звёзд ×2 · 30 минут", buffId: "doubleStars", duration: 1800000, cost:  10000 },
+    { name: "Настой выбора персонажа", icon: "🧪", type: "buff", rarity: "Легендарная", rarityClass: "legendary", desc: "Выбери персонажа: вес его карты в своей редкости ×1,5 · 30 минут", selectionType: "characterDropLuck", duration: 1800000, multiplier: 1.5, cost: 5000 },
+    { name: "Настой удачи редкости", icon: "🍀", type: "buff", rarity: "Легендарная", rarityClass: "legendary", desc: "Выбери редкость: её вес в гаче и наградах волн ×1,5 · 30 минут", selectionType: "rarityDropLuck", duration: 1800000, multiplier: 1.5, cost: 5000 },
 
     { name: "Эликсир абсолютной силы", icon: "🧪", type: "buff", rarity: "Секретная", rarityClass: "secret", desc: "Урон ×4 · 15 минут", buffId: "quadDamage", duration: 900000, cost: 20000 },
     { name: "Зелье вечного титана", icon: "🧪", type: "buff", rarity: "Секретная", rarityClass: "secret", desc: "Максимальное HP ×3 · 15 минут", buffId: "tripleHp", duration: 900000, cost: 20000 },
     { name: "Зелье верховного бога", icon: "🧪", type: "buff", rarity: "Секретная", rarityClass: "secret", desc: "Урон ×4 + HP ×3 · 10 минут", effects: [{ buffId: "quadDamage", duration: 600000 }, { buffId: "tripleHp", duration: 600000 }], dropWeight: 0.4, cost:  15000 },
     { name: "Зелье абсолютной стойкости", icon: "🧪", type: "buff", rarity: "Секретная", rarityClass: "secret", desc: "Иммунитет к усталости · 30 минут", buffId: "fatigueImmune", duration: 1800000, cost:  18000 },
-    { name: "Эликсир звёздного владыки", icon: "🧪", type: "buff", rarity: "Секретная", rarityClass: "secret", desc: "Получение звёзд ×3 · 30 минут", buffId: "tripleStars", duration: 1800000, cost:  20000 }
+    { name: "Эликсир звёздного владыки", icon: "🧪", type: "buff", rarity: "Секретная", rarityClass: "secret", desc: "Получение звёзд ×3 · 30 минут", buffId: "tripleStars", duration: 1800000, cost:  20000 },
+    { name: "Секретное зелье выбора персонажа", icon: "🧪", type: "buff", rarity: "Секретная", rarityClass: "secret", desc: "Выбери персонажа: вес его карты в своей редкости ×2 · 30 минут", selectionType: "characterDropLuck", duration: 1800000, multiplier: 2, cost: 8000 },
+    { name: "Секретное зелье удачи редкости", icon: "🍀", type: "buff", rarity: "Секретная", rarityClass: "secret", desc: "Выбери редкость: её вес в гаче и наградах волн ×2 · 30 минут", selectionType: "rarityDropLuck", duration: 1800000, multiplier: 2, cost: 8000 }
 ];
 const bulkSellOptions = [{ name: "Обычные", rarity: "Обычная" }, { name: "Редкие", rarity: "Редкая" }, { name: "Сверхредкие", rarity: "Сверх редкая" }, { name: "Эпики", rarity: "Эпик" }, { name: "Мифические", rarity: "Мифическая" }, { name: "Легендарные", rarity: "Легендарная" }];
 const autoRestOptions = [{ name: "90%", threshold: 90 }, { name: "80%", threshold: 80 }, { name: "70%", threshold: 70 }, { name: "60%", threshold: 60 }, { name: "50%", threshold: 50 }, { name: "40%", threshold: 40 }, { name: "35%", threshold: 35 }, { name: "30%", threshold: 30 }, { name: "25%", threshold: 25 }, { name: "20%", threshold: 20 }, { name: "15%", threshold: 15 }, { name: "10%", threshold: 10 }, { name: "5%", threshold: 5 }, { name: "1%", threshold: 1 }];
