@@ -3430,10 +3430,49 @@ function processOfflineProgress() {
 }
 
 // ========== ПАЛЬЦЫ СУКУНЫ ==========
-function showSukunaModal() { if (rebirthCount < 4 || (mode !== "moder" && points < 15000)) return; if (!hasSukunaFingers && mode !== "moder") return; let html = '<h2>🗿 Выберите героя для Пальцев Сукуны</h2><div style="max-height:300px;overflow-y:auto;">'; if (!team.length) { html += '<p style="color:#888;">Нет героев в команде.</p>'; } else { team.forEach((idx, s) => { let cd = myCards[idx]; if (!cd) return; let isTarget = (sukunaTarget === cd.name && sukunaExpireTime > Date.now()); html += '<div class="team-select-item ' + (isTarget ? 'disabled' : '') + '" onclick="' + (isTarget ? '' : 'applySukuna(\'' + cd.name.replace(/'/g, "\\'") + '\')') + '"><span>' + escapeHtml(cd.name) + '</span><span>' + (isTarget ? '✅ Активен' : '▶ Выбрать') + '</span></div>'; }); } html += '</div><button class="btn" style="width:100%;margin-top:10px;background:#e74c3c;" onclick="closeModal()">Отмена</button>'; let el = document.getElementById("modalContent"); if (el) el.innerHTML = html; el = document.getElementById("modalOverlay"); if (el) el.style.display = "flex"; }
-function applySukuna(name) { if (!hasSukunaFingers) return; sukunaTarget = name; sukunaExpireTime = Date.now() + 3600000; saveAll(); renderAll(); updatePlayerStats(); closeModal(); showFloatingText("🗿 Пальцы Сукуны: " + name + " усилен на 1 час!", "#ff4444"); }
-window.buySukuna = function () { if (rebirthCount < 4 || (mode !== "moder" && points < 15000)) return; if (mode !== "moder") points -= 15000; hasSukunaFingers = true; saveAll(); renderShop(); renderPoints(); updatePlayerStats(); showSukunaModal(); };
-
+function showSukunaModal() {
+    if (rebirthCount < 4 || (!hasSukunaFingers && mode !== "moder")) return;
+    let html = '<h2>🗿 Выберите героя для Пальцев Сукуны</h2><div style="max-height:300px;overflow-y:auto;">';
+    if (!team.length) {
+        html += '<p style="color:#888;">Нет героев в команде.</p>';
+    } else {
+        team.forEach(function(idx) {
+            const cd = myCards[idx];
+            if (!cd) return;
+            const isTarget = sukunaTarget === cd.name && sukunaExpireTime > Date.now();
+            const safeName = cd.name.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+            const call = isTarget ? "" : "applySukuna('" + safeName + "')";
+            html += '<div class="team-select-item ' + (isTarget ? "disabled" : "") + '" onclick="' + call + '"><span>' +
+                escapeHtml(cd.name) + '</span><span>' + (isTarget ? "✅ Активен" : "▶ Выбрать") + '</span></div>';
+        });
+    }
+    html += '</div><button class="btn" style="width:100%;margin-top:10px;background:#e74c3c;" onclick="closeModal()">Отмена</button>';
+    let el = document.getElementById("modalContent");
+    if (el) el.innerHTML = html;
+    el = document.getElementById("modalOverlay");
+    if (el) el.style.display = "flex";
+}
+function applySukuna(name) {
+    if (!hasSukunaFingers) return;
+    sukunaTarget = name;
+    sukunaExpireTime = Date.now() + 3600000;
+    saveAll();
+    renderAll();
+    updatePlayerStats();
+    closeModal();
+    showFloatingText("🗿 Пальцы Сукуны: " + name + " усилен на 1 час!", "#ff4444");
+}
+window.buySukuna = function () {
+    const cost = 21000;
+    if (rebirthCount < 4 || hasSukunaFingers || (mode !== "moder" && points < cost)) return;
+    if (mode !== "moder") points -= cost;
+    hasSukunaFingers = true;
+    saveAll();
+    renderShop();
+    renderPoints();
+    updatePlayerStats();
+    showSukunaModal();
+};
 // ========== ГАЧА ==========
 const gachaPrices = { common: 200, rare: 400, superRare: 800, epic: 1600, mythic: 3200, legendary: 10000, secret: 20000, star: 50000 };
 function resetGachaLimits() {
@@ -4725,17 +4764,45 @@ function pickWeightedShopItem(items) {
 }
 
 function mbGenerateShopCardOffer() {
-    const roll = Math.random();
-    // Chance per shop slot: Common 2%, Rare 1%, Super Rare 0.5%,
-    // Epic 0.25%, Mythic 0.15%, Legendary 0.1%, Secret 0.1%.
+    let roll = Math.random();
+
+    // Редкие артефакты доступны после 4-го ребёрна.
+    // Вероятность на один товар: Препарат V — 1%, Пальцы Сукуны — 0,1%.
+    if (rebirthCount >= 4) {
+        if (roll < 0.001 && !hasSukunaFingers) {
+            return {
+                type: "sukunaFingers",
+                name: "Пальцы Сукуны",
+                icon: "🗿",
+                desc: "Выбери героя: +50% урона и +40% HP на 1 час.",
+                cost: 21000,
+                id: Date.now() + "_sukuna_" + Math.random()
+            };
+        }
+        if (roll >= 0.001 && roll < 0.011) {
+            return {
+                type: "compoundV",
+                name: "Препарат V",
+                icon: "💉",
+                desc: "Выбери героя: +20% урона и +30% HP.",
+                cost: 7000,
+                id: Date.now() + "_compound_v_" + Math.random()
+            };
+        }
+        roll -= 0.011;
+    }
+
+    // Вероятности карт на один товар: обычная 2%, редкая 1%,
+    // сверхредкая 0,5%, эпик 0,25%, мифическая 0,15%,
+    // легендарная 0,1%, секретная 0,07%.
     const tiers = [
-        { rarity: "Секретная", limit: 0.001, cost: 35000 },
-        { rarity: "Легендарная", limit: 0.002, cost: 10000 },
-        { rarity: "Мифическая", limit: 0.0035, cost: 5000 },
-        { rarity: "Эпик", limit: 0.006, cost: 2000 },
-        { rarity: "Сверх редкая", limit: 0.011, cost: 1000 },
-        { rarity: "Редкая", limit: 0.021, cost: 550 },
-        { rarity: "Обычная", limit: 0.041, cost: 100 }
+        { rarity: "Секретная", limit: 0.0007, cost: 35000 },
+        { rarity: "Легендарная", limit: 0.0017, cost: 10000 },
+        { rarity: "Мифическая", limit: 0.0032, cost: 5000 },
+        { rarity: "Эпик", limit: 0.0057, cost: 2000 },
+        { rarity: "Сверх редкая", limit: 0.0107, cost: 1000 },
+        { rarity: "Редкая", limit: 0.0207, cost: 550 },
+        { rarity: "Обычная", limit: 0.0407, cost: 100 }
     ];
     const tier = tiers.find(function(entry) { return roll < entry.limit; });
     if (!tier) return null;
@@ -4953,6 +5020,25 @@ window.buyShopItem = function (i) {
     let it = shopItems[i];
     if (!it) return;
     if (it.selectionType) { showDropLuckPotionSelection(i, it.selectionType); return; }
+    if (it.type === "compoundV") {
+        if (rebirthCount < 4 || (mode !== "moder" && points < Number(it.cost || 7000))) return;
+        showCompoundVModal(i);
+        return;
+    }
+    if (it.type === "sukunaFingers") {
+        const cost = Number(it.cost) || 21000;
+        if (rebirthCount < 4 || hasSukunaFingers || (mode !== "moder" && points < cost)) return;
+        if (mode !== "moder") points -= cost;
+        hasSukunaFingers = true;
+        shopItems[i] = null;
+        saveAll();
+        renderShop();
+        renderPoints();
+        updatePlayerStats();
+        showSukunaModal();
+        if (typeof sfxUIBuy === "function") sfxUIBuy();
+        return;
+    }
     if (mode !== "moder" && points < Number(it.cost || 0)) return;
     let purchasedCard = null;
     if (it.type === "shopCard") {
@@ -4981,8 +5067,49 @@ window.buyShopItem = function (i) {
     updatePlayerStats();
     if (typeof sfxUIBuy === "function") sfxUIBuy();
 };
-function showCompoundVModal() { if (rebirthCount < 4 || (mode !== "moder" && points < 5000)) return; let html = '<h2>💉 Выберите героя</h2><div style="max-height:300px;overflow-y:auto;">'; if (!team.length) { html += '<p style="color:#888;">Нет героев в команде.</p>'; } else { team.forEach((idx, s) => { let cd = myCards[idx]; if (!cd) return; let hasV = hasCompoundV[cd.name] || false; html += '<div class="team-select-item ' + (hasV ? 'disabled' : '') + '" onclick="' + (hasV ? '' : 'applyCompoundV(\'' + cd.name.replace(/'/g, "\\'") + '\')') + '"><span>' + escapeHtml(cd.name) + '</span><span>' + (hasV ? '✅ Куплен' : '▶ Выбрать') + '</span></div>'; }); } html += '</div><button class="btn" style="width:100%;margin-top:10px;background:#e74c3c;" onclick="closeModal()">Отмена</button>'; let el = document.getElementById("modalContent"); if (el) el.innerHTML = html; el = document.getElementById("modalOverlay"); if (el) el.style.display = "flex"; }
-function applyCompoundV(name) { if (mode !== "moder" && points < 5000) return; if (hasCompoundV[name]) return; if (mode !== "moder") points -= 5000; hasCompoundV[name] = true; saveAll(); renderAll(); updatePlayerStats(); closeModal(); }
+
+function showCompoundVModal(shopIndex) {
+    const shopItem = Number.isInteger(Number(shopIndex)) && shopItems[Number(shopIndex)] &&
+        shopItems[Number(shopIndex)].type === "compoundV" ? shopItems[Number(shopIndex)] : null;
+    const cost = shopItem ? (Number(shopItem.cost) || 7000) : 7000;
+    if (rebirthCount < 4 || (mode !== "moder" && points < cost)) return;
+    const indexArg = shopItem ? Number(shopIndex) : null;
+    let html = '<h2>💉 Выберите героя</h2><div style="max-height:300px;overflow-y:auto;">';
+    if (!team.length) {
+        html += '<p style="color:#888;">Нет героев в команде.</p>';
+    } else {
+        team.forEach(function(idx) {
+            const cd = myCards[idx];
+            if (!cd) return;
+            const hasV = hasCompoundV[cd.name] || false;
+            const safeName = cd.name.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+            const call = hasV ? "" : "applyCompoundV('" + safeName + "'" + (indexArg === null ? "" : ", " + indexArg) + ")";
+            html += '<div class="team-select-item ' + (hasV ? "disabled" : "") + '" onclick="' + call + '"><span>' +
+                escapeHtml(cd.name) + '</span><span>' + (hasV ? "✅ Уже усилен" : "▶ Выбрать") + '</span></div>';
+        });
+    }
+    html += '</div><button class="btn" style="width:100%;margin-top:10px;background:#e74c3c;" onclick="closeModal()">Отмена</button>';
+    let el = document.getElementById("modalContent");
+    if (el) el.innerHTML = html;
+    el = document.getElementById("modalOverlay");
+    if (el) el.style.display = "flex";
+}
+function applyCompoundV(name, shopIndex) {
+    const index = Number.isInteger(Number(shopIndex)) && shopItems[Number(shopIndex)] &&
+        shopItems[Number(shopIndex)].type === "compoundV" ? Number(shopIndex) : null;
+    const cost = index === null ? 7000 : (Number(shopItems[index].cost) || 7000);
+    if (rebirthCount < 4 || (mode !== "moder" && points < cost) || hasCompoundV[name]) return;
+    if (mode !== "moder") points -= cost;
+    hasCompoundV[name] = true;
+    if (index !== null) shopItems[index] = null;
+    saveAll();
+    renderAll();
+    updatePlayerStats();
+    closeModal();
+    renderShop();
+    renderPoints();
+    if (typeof sfxUIBuy === "function") sfxUIBuy();
+}
 window.buyDeathNote = function () { if (rebirthCount < 4 || (mode !== "moder" && points < 500000)) return; let v = parseInt(document.getElementById("dnInput").value); if (!v || v < 1) return; if (mode !== "moder") points -= 500000; deathNoteTarget = v; skipUsed = false; saveAll(); renderShop(); renderPoints(); };
 function useFireArtifact() { if (!hasFireArtifact) return; if (mode !== "moder" && points < 100000) { alert("Не хватает звёзд!"); return; } if (mode !== "moder") points -= 100000; hasFireArtifact = false; startFireEffectPassive(Math.floor(currentEnemy.maxHp / 5), 10000); saveAll(); }
 function getAutoSellCost(rarity) { let idx = rarities.indexOf(rarity); return 100 * Math.pow(2, idx); }
