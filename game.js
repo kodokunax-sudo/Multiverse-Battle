@@ -2981,12 +2981,24 @@ window.normalizeMainCard = normalizeMainCard;
 function setMainCard(idxInTeam) { if (idxInTeam >= 0 && idxInTeam < team.length) { mainCardIndex = idxInTeam; saveAll(); renderTeam(); showFloatingText("👑 Главный выбран!", "#f5af19"); } }
 window.setMainCard = setMainCard;
 
+// Возвращает true, если в коллекции уже есть хотя бы одна звёздная карта.
+// Количество разных звёздных персонажей не ограничивается.
 function mbHasOwnedStarCharacter(exceptCard) {
     return Array.isArray(myCards) && myCards.some(function(card) {
         return !!card && card !== exceptCard && card.rarity === "Звёздная";
     });
 }
 window.MBHasOwnedStarCharacter = mbHasOwnedStarCharacter;
+
+// Проверяет именно дубликат выбранного персонажа, независимо от редкости его текущей формы.
+function mbHasDuplicateStarCharacter(characterName, exceptCard) {
+    const targetName = String(characterName == null ? "" : characterName).trim();
+    if (!targetName || !Array.isArray(myCards)) return false;
+    return myCards.some(function(card) {
+        return !!card && card !== exceptCard && String(card.name || "").trim() === targetName;
+    });
+}
+window.MBHasDuplicateStarCharacter = mbHasDuplicateStarCharacter;
 
 function mbGetActiveCharacterDropPotion() {
     if (!mbCharacterDropPotion || typeof mbCharacterDropPotion.name !== "string" ||
@@ -3054,14 +3066,12 @@ function mbChooseDropPotionTemplate(templates, rarity) {
 
 function createCard(r, options) {
     const isPreviewCard = !!(options && options.preview === true);
-    // A player may own only one Star character across the entire collection.
-    if (r === "Звёздная" && !isPreviewCard && mbHasOwnedStarCharacter()) return null;
-    // Белоус остаётся только сюжетной наградой, ДИО и другие звёздные карты уникальны.
+    // Звёздных карт может быть сколько угодно, но один и тот же персонаж не выдаётся повторно.
+    // Белоус остаётся только сюжетной наградой.
     let templates = (customCardTemplates[r] || []).filter(function(t) {
         if (!t || t.name === "Белоус") return false;
         if (t.patchId && !(window.MBPatches && window.MBPatches.isUnlocked(t.patchId))) return false;
-        if (r === "Звёздная" && !isPreviewCard &&
-            Array.isArray(myCards) && myCards.some(function(card) { return card && card.name === t.name; })) return false;
+        if (r === "Звёздная" && !isPreviewCard && mbHasDuplicateStarCharacter(t.name)) return false;
         return true;
     });
     if (r === "Босс") return null;
@@ -3505,7 +3515,7 @@ function performGacha(type) {
     let rarity = rollGachaRarity(type);
     let card = createCard(rarity);
 
-    // Если единственная звёздная карта уже есть, звёздный результат превращается в секретную карту.
+    // Если все доступные звёздные персонажи уже собраны, звёздный результат заменяется секретным.
     if (!card && type === "star" && rarity === "Звёздная") {
         rarity = "Секретная";
         card = createCard(rarity);
