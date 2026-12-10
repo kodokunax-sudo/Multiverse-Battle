@@ -2855,6 +2855,31 @@ function deactivateGurrenForm(contextOverride, resetCooldown) {
     _superState.gurrenStoneUntil=0;_superState.gurrenStoneCharges=0;
     if(resetCooldown)_superState.gurrenDrillReadyAt=0;
 }
+const GURREN_TRANSFORM_SOUND_PATHS = {
+    1: "sound/Gurren!.mp3",
+    2: "sound/Laggan!.mp3",
+    3: "sound/Ark-Gurren-Laggan.mp3",
+    4: "sound/Сверхгалактический Gurren Laggan.mp3"
+};
+function mbGurrenPlayTransformSound(level) {
+    var path=GURREN_TRANSFORM_SOUND_PATHS[Math.floor(Number(level)||0)];
+    if(!path)return false;
+    try {
+        if(typeof window.dioPlaySound==="function") {
+            var sharedAudio=window.dioPlaySound(path,0.86);
+            if(sharedAudio)return true;
+        }
+    } catch(e) {}
+    try {
+        var audio=new Audio(path);
+        audio.preload="auto";
+        audio.volume=0.86;
+        var result=audio.play();
+        if(result&&typeof result.catch==="function")result.catch(function(){});
+        return true;
+    } catch(e) { return false; }
+}
+
 function mbGurrenApplyCombatLevel(targetLevel, contextOverride) {
     var card=typeof getMainCard==="function"?getMainCard():null;
     if(!isGurrenMainCard(card))return false;
@@ -2897,6 +2922,7 @@ function mbGurrenApplyCombatLevel(targetLevel, contextOverride) {
     ctxB.setHeartSpeed(_superState.gurrenOriginalSpeed*speedBonus);
     window._currentHeartSpeed=_superState.gurrenOriginalSpeed*speedBonus;
     _superState.gurrenActiveLevel=nextLevel;
+    mbGurrenPlayTransformSound(nextLevel);
     _superState.gurrenAutoDrills=[];
     _superState.gurrenAutoDrillReadyAt=nextLevel>=2?Date.now()+1500:0;
     _superState.gurrenTrailStones=[];
@@ -2905,7 +2931,6 @@ function mbGurrenApplyCombatLevel(targetLevel, contextOverride) {
     if(typeof ctxB.addFlash==="function")ctxB.addFlash(nextLevel>=2?7:5,nextLevel>=2?"#52dfff":"#ff8c35");
     var formName=nextLevel>=2?"ГУРРЕН ЛАГАНН":"ГУРРЕН";
     if(typeof ctxB.spawnFloatingText==="function")ctxB.spawnFloatingText(ctxB.getHeartX(),ctxB.getHeartY()-38,"🔥 "+formName+"!","#ffb347");
-    if(typeof playArenaSound==="function")playArenaSound(nextLevel>=2?260:190,"sawtooth",0.35,0.14);
     if(typeof sfxUIMastery==="function")sfxUIMastery();
     updateSuperButton();
     return true;
