@@ -142,7 +142,7 @@ let _superState = {
     gurrenTransformed: false, gurrenContextType: null,
     gurrenOriginalSize: null, gurrenOriginalHitbox: null, gurrenOriginalSpeed: null,
     gurrenBurrowUntil: 0, gurrenStoneUntil: 0, gurrenStoneCharges: 0, gurrenDrillReadyAt: 0,
-    gurrenDrill: null, gurrenTrailStones: [], gurrenInputKeys: {}, gurrenInputBound: false
+    gurrenDrill: null, gurrenTrailStones: [], gurrenDigParticles: [], gurrenInputKeys: {}, gurrenInputBound: false
 };
 
 function mbZenoEraseNow() {
@@ -2647,10 +2647,21 @@ function getGurrenSteeringDirection(ctxB, dash) {
 
 function tickGurrenDrill(ctxB, dt) {
     var dash = _superState.gurrenDrill;
-    if (!dash || !dash.active || !_superState.gurrenTransformed) return;
     var now = Date.now();
+    var particleDt = Math.min(0.05,Math.max(0.001,Number(dt)||0.016));
+    var dirtParticles = Array.isArray(_superState.gurrenDigParticles) ? _superState.gurrenDigParticles : (_superState.gurrenDigParticles=[]);
+    for (var pi=dirtParticles.length-1;pi>=0;pi--) {
+        var dust=dirtParticles[pi];
+        dust.life-=particleDt;
+        dust.x+=dust.vx*60*particleDt; dust.y+=dust.vy*60*particleDt;
+        dust.vy+=9*particleDt; dust.vx*=Math.pow(0.975,particleDt*60);
+        dust.rotation+=dust.spin*particleDt;
+        if(dust.life<=0)dirtParticles.splice(pi,1);
+    }
+    if (!dash || !dash.active || !_superState.gurrenTransformed) return;
     if (now >= dash.endsAt) {
         _superState.gurrenDrill = null;
+        _superState.gurrenBurrowUntil = 0;
         updateSuperButton();
         return;
     }
@@ -2676,6 +2687,26 @@ function tickGurrenDrill(ctxB, dt) {
         dash.placed++;
     }
     _superState.gurrenStoneCharges=_superState.gurrenTrailStones.length;
+    // Комья земли вылетают вокруг игрока, который проходит под поверхностью.
+    var lowEffects=!!(window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects());
+    var particleCap=lowEffects?18:42;
+    if(now>=Number(dash.nextDustAt||0)&&dirtParticles.length<particleCap){
+        var burst=lowEffects?2:4;
+        for(var di=0;di<burst&&dirtParticles.length<particleCap;di++){
+            var angle=Math.random()*Math.PI*2, kick=1.2+Math.random()*3.4;
+            dirtParticles.push({x:nextX+Math.cos(angle)*(5+Math.random()*9),y:nextY+Math.sin(angle)*(4+Math.random()*7),
+                vx:Math.cos(angle)*kick-dash.dirX*1.3,vy:Math.sin(angle)*kick-1.6,
+                size:2.5+Math.random()*4.5,life:0.22+Math.random()*0.22,maxLife:0.44,
+                rotation:Math.random()*Math.PI*2,spin:(Math.random()-0.5)*7,
+                color:["#79502f","#a87545","#c49a68","#57402d"][Math.floor(Math.random()*4)]});
+        }
+        dash.nextDustAt=now+(lowEffects?75:42);
+    }
+    if(now>=Number(dash.nextSoundAt||0)&&typeof playArenaSound==="function"){
+        playArenaSound(55+Math.random()*18,"sawtooth",0.16,0.045);
+        playArenaSound(105+Math.random()*30,"triangle",0.10,0.025);
+        dash.nextSoundAt=now+245;
+    }
     dash.lastX=nextX;dash.lastY=nextY;
 }
 
@@ -2692,6 +2723,7 @@ function deactivateGurrenForm(contextOverride, resetCooldown) {
     _superState.gurrenTransformed=false;_superState.gurrenContextType=null;
     _superState.gurrenOriginalSize=null;_superState.gurrenOriginalHitbox=null;_superState.gurrenOriginalSpeed=null;
     _superState.gurrenBurrowUntil=0;_superState.gurrenDrill=null;_superState.gurrenTrailStones=[];
+    _superState.gurrenDigParticles=[];
     _superState.gurrenStoneUntil=0;_superState.gurrenStoneCharges=0;
     if(resetCooldown)_superState.gurrenDrillReadyAt=0;
 }
@@ -2738,12 +2770,17 @@ function useGurrenDrillSkill() {
     }
     var speed=Number(ctxB.getHeartSpeed())||1.2;
     var x=Number(ctxB.getHeartX())||0,y=Number(ctxB.getHeartY())||0;
-    _superState.gurrenDrill={active:true,startedAt:now,endsAt:now+1200,originalSpeed:speed,lastX:x,lastY:y,dirX:0,dirY:-1,distance:0,placed:0};
-    _superState.gurrenTrailStones=[];_superState.gurrenStoneCharges=0;_superState.gurrenDrillReadyAt=now+20000;
+    _superState.gurrenDrill={active:true,startedAt:now,endsAt:now+1200,originalSpeed:speed,lastX:x,lastY:y,dirX:0,dirY:-1,distance:0,placed:0,nextDustAt:now,nextSoundAt:now};
+    _superState.gurrenTrailStones=[];_superState.gurrenDigParticles=[];_superState.gurrenStoneCharges=0;_superState.gurrenDrillReadyAt=now+20000;
+    _superState.gurrenBurrowUntil=now+1200;
     if(typeof ctxB.addShake==="function")ctxB.addShake(13);
     if(typeof ctxB.addFlash==="function")ctxB.addFlash(5,"#d18b4e");
-    if(typeof ctxB.spawnFloatingText==="function")ctxB.spawnFloatingText(x,y-38,"⛏ БУРОВОЙ РЫВОК!","#e6b278");
-    if(typeof playArenaSound==="function")playArenaSound(85,"triangle",0.5,0.18);
+    if(typeof ctxB.spawnFloatingText==="function")ctxB.spawnFloatingText(x,y-38,"⛏ ГУРРЕН УХОДИТ ПОД ЗЕМЛЮ!","#e6b278");
+    if(typeof playArenaSound==="function"){
+        playArenaSound(58,"sawtooth",0.42,0.13);
+        playArenaSound(92,"triangle",0.24,0.10);
+        setTimeout(function(){playArenaSound(145,"sawtooth",0.18,0.07);},95);
+    }
     updateSuperButton();return true;
 }
 function toggleSuper() {
@@ -4234,6 +4271,22 @@ function renderSuperVisuals() {
             ctx.lineWidth = 1.3;
             ctx.beginPath(); ctx.moveTo(-5, -5); ctx.lineTo(3, 4); ctx.stroke();
             ctx.restore();
+        });
+        ctx.restore();
+    }
+
+    var gurrenDirt = Array.isArray(_superState.gurrenDigParticles) ? _superState.gurrenDigParticles : [];
+    if (gurrenDirt.length) {
+        ctx.save();
+        ctx.globalCompositeOperation = "source-over";
+        gurrenDirt.forEach(function (piece) {
+            var alpha = Math.max(0,Math.min(1,piece.life/Math.max(0.01,piece.maxLife)));
+            ctx.save(); ctx.translate(piece.x,piece.y); ctx.rotate(piece.rotation);
+            ctx.globalAlpha = alpha; ctx.fillStyle = piece.color; ctx.strokeStyle = "rgba(235,195,145,.65)";
+            ctx.lineWidth = 0.8; ctx.shadowColor = "#9c6a3d"; ctx.shadowBlur = 4;
+            ctx.beginPath(); ctx.moveTo(-piece.size,-piece.size*0.25); ctx.lineTo(-piece.size*0.25,-piece.size);
+            ctx.lineTo(piece.size,piece.size*0.1); ctx.lineTo(piece.size*0.2,piece.size*0.8);
+            ctx.lineTo(-piece.size*0.8,piece.size*0.55); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
         });
         ctx.restore();
     }
