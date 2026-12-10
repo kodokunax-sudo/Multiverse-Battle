@@ -142,7 +142,8 @@ let _superState = {
     gurrenTransformed: false, gurrenContextType: null,
     gurrenOriginalSize: null, gurrenOriginalHitbox: null, gurrenOriginalSpeed: null,
     gurrenBurrowUntil: 0, gurrenStoneUntil: 0, gurrenStoneCharges: 0, gurrenDrillReadyAt: 0,
-    gurrenDrill: null, gurrenTrailStones: [], gurrenDigParticles: [], gurrenInputKeys: {}, gurrenInputBound: false
+    gurrenDrill: null, gurrenTrailStones: [], gurrenDigParticles: [], gurrenInputKeys: {}, gurrenInputBound: false,
+    gurrenAutoDrills: [], gurrenAutoDrillReadyAt: 0
 };
 
 function mbZenoEraseNow() {
@@ -691,7 +692,11 @@ function getBossContext() {
             setHeartHitbox: function(v) { var p=window.getAntiSpiralBossPlayer&&window.getAntiSpiralBossPlayer(); if(p)p.hitbox=Math.max(2,Math.min(30,Number(v)||6)); },
             getHeartSpeed: function() { return 3.5*(window.getAntiSpiralBossSpeedMult?window.getAntiSpiralBossSpeedMult():1); },
             setHeartSpeed: function(v) { if(window.setAntiSpiralBossSpeedMult)window.setAntiSpiralBossSpeedMult((Number(v)||3.5)/3.5); },
-            getAttacks: function() { return window.getAntiSpiralBossAttacks?window.getAntiSpiralBossAttacks():[]; },
+            getAttacks: function() {
+                var list=window.getAntiSpiralBossAttacks?window.getAntiSpiralBossAttacks().slice():[];
+                if(typeof window.getAntiSpiralBossMugannBullets==="function"){var mugann=window.getAntiSpiralBossMugannBullets();if(Array.isArray(mugann))list=list.concat(mugann);}
+                return list;
+            },
             getBlasters: function() { return []; },
             getParticles: function() { return window.getAntiSpiralBossParticles?window.getAntiSpiralBossParticles():[]; },
             getBossMaxHp: function() { return window.getAntiSpiralBossMaxHp?window.getAntiSpiralBossMaxHp():1; },
@@ -2571,17 +2576,29 @@ function getGurrenStonePositions() {
 }
 window.MBGurrenGetStonePositions = getGurrenStonePositions;
 
+function mbGurrenSelectedLevel() {
+    var card=typeof getMainCard==="function"?getMainCard():null;
+    return card&&card.gurrenCard===true?Math.max(1,Math.floor(Number(card.gurrenLevel)||1)):1;
+}
 function mbGurrenIsEmpowered() {
     var card=typeof getMainCard==="function"?getMainCard():null;
     return !!(_superState&&_superState.gurrenTransformed&&card&&card.gurrenCard===true);
 }
+function mbGurrenIsLevelTwo() {
+    return mbGurrenIsEmpowered() && mbGurrenSelectedLevel() >= 2;
+}
+window.MBGurrenGetTransformScale = function() { return mbGurrenSelectedLevel() >= 2 ? 2.5 : 1.5; };
+window.MBGurrenGetSelectedLevel = mbGurrenSelectedLevel;
 function mbGurrenReduceIncomingDamage(amount) {
     var value=Math.max(0,Number(amount)||0);
-    return mbGurrenIsEmpowered()&&value>0?Math.max(1,Math.floor(value*0.30)):value;
+    if (!mbGurrenIsEmpowered() || value <= 0) return value;
+    // Level 1 absorbs 70%; Gurren-Lagann (level 2+) absorbs 25%.
+    return Math.max(1,Math.floor(value*(mbGurrenIsLevelTwo()?0.75:0.30)));
 }
 function mbGurrenBoostOutgoingDamage(amount) {
     var value=Math.max(0,Number(amount)||0);
-    return mbGurrenIsEmpowered()&&value>0?Math.max(1,Math.floor(value*1.10)):value;
+    if (!mbGurrenIsEmpowered() || value <= 0) return value;
+    return Math.max(1,Math.floor(value*(mbGurrenIsLevelTwo()?1.75:1.10)));
 }
 function mbGurrenBlockSourceAttack(sourceAction) {
     if(!mbGurrenIsEmpowered()||!sourceAction||typeof sourceAction!=="object"||sourceAction._mbGurrenBlocked)return false;
@@ -2710,6 +2727,107 @@ function tickGurrenDrill(ctxB, dt) {
     dash.lastX=nextX;dash.lastY=nextY;
 }
 
+function mbGurrenAutoTargetList(ctxB) {
+    var list=[];
+    try { list=ctxB&&typeof ctxB.getAttacks==="function"?ctxB.getAttacks():[]; } catch(e) { list=[]; }
+    if (!Array.isArray(list)) list=[];
+    if (ctxB && ctxB.type==="antispiral" && typeof window.getAntiSpiralBossMugannBullets==="function") {
+        var mugann=window.getAntiSpiralBossMugannBullets();
+        if (Array.isArray(mugann)) list=list.concat(mugann);
+    }
+    return list;
+}
+function mbGurrenIsAutoTarget(a) {
+    if (!a || typeof a!=="object" || !Number.isFinite(Number(a.x)) || !Number.isFinite(Number(a.y))) return false;
+    if (a.oneshot || a.dioAggroNoPlayer || a.hit || a.destroyed || a._mbGurrenAutoDestroyed) return false;
+    if (a.state==="warning" || a.state==="done" || Number(a.warningTimer)>0 || Number(a.warning)>0) return false;
+    var kind=String(a.type||a.kind||"").toLowerCase();
+    if (/wall|barrier|laser|beam|field|zone|mark|trace|platform|floor|heal|warning|telegraph|dome|bomb|explosion/.test(kind)) return false;
+    var vx=Number(a.vx)||0, vy=Number(a.vy)||0;
+    return Math.hypot(vx,vy)>0.08;
+}
+function mbGurrenRemoveAutoTarget(ctxB,target) {
+    if (!target) return false;
+    var arrays=[];
+    function add(arr) { if(Array.isArray(arr)&&arrays.indexOf(arr)<0)arrays.push(arr); }
+    var type=ctxB&&ctxB.type;
+    if (type==="arena") {
+        if(typeof attacks!=="undefined")add(attacks);
+        add(window.__mbGERUniqueTrainingAttacks);
+    } else if (type==="stone") {
+        if(typeof livingStoneAttacks!=="undefined")add(livingStoneAttacks);
+        if(typeof livingStoneBullets!=="undefined")add(livingStoneBullets);
+    } else if (type==="stoneSuper") {
+        if(typeof window.getLivingStoneSuperAttacks==="function")add(window.getLivingStoneSuperAttacks());
+    } else if (type==="waystar") {
+        if(typeof waystarAttacks!=="undefined")add(waystarAttacks);
+        if(typeof waystarEnemyBullets!=="undefined")add(waystarEnemyBullets);
+    } else if (type==="antispiral") {
+        if(typeof window.getAntiSpiralBossAttacks==="function")add(window.getAntiSpiralBossAttacks());
+        if(typeof window.getAntiSpiralBossMugannBullets==="function")add(window.getAntiSpiralBossMugannBullets());
+    } else if (type==="rwb") {
+        if(typeof window.getRWBAttacks==="function")add(window.getRWBAttacks());
+    }
+    var removed=false;
+    arrays.forEach(function(arr){var at=arr.indexOf(target);if(at>=0){arr.splice(at,1);removed=true;}});
+    target._mbGurrenAutoDestroyed=true;
+    target.destroyed=true;
+    target.hit=true;
+    target.life=0;
+    return removed;
+}
+function tickGurrenAutoDrills(ctxB,dt) {
+    if (!mbGurrenIsLevelTwo() || !_superState.gurrenTransformed) {
+        _superState.gurrenAutoDrills=[];
+        _superState.gurrenAutoDrillReadyAt=0;
+        return;
+    }
+    var now=Date.now();
+    var drills=Array.isArray(_superState.gurrenAutoDrills)?_superState.gurrenAutoDrills:(_superState.gurrenAutoDrills=[]);
+    var list=mbGurrenAutoTargetList(ctxB);
+    if (now>=Number(_superState.gurrenAutoDrillReadyAt||0)) {
+        var hx=Number(ctxB.getHeartX())||0, hy=Number(ctxB.getHeartY())||0;
+        var nearest=null, nearestDist=Infinity;
+        for(var ti=0;ti<list.length;ti++){
+            var candidate=list[ti];
+            if(!mbGurrenIsAutoTarget(candidate))continue;
+            var dist=Math.hypot((Number(candidate.x)||0)-hx,(Number(candidate.y)||0)-hy);
+            if(dist<nearestDist){nearest=candidate;nearestDist=dist;}
+        }
+        if(nearest){
+            drills.push({x:hx,y:hy-9,target:nearest,angle:0,life:2.5,trail:[]});
+            if(typeof playArenaSound==="function")playArenaSound(360,"triangle",0.12,0.045);
+        }
+        _superState.gurrenAutoDrillReadyAt=now+1500;
+    }
+    var dtSafe=Math.min(0.06,Math.max(0.001,Number(dt)||0.016));
+    for(var i=drills.length-1;i>=0;i--){
+        var drill=drills[i], target=drill.target;
+        if(!target||target._mbGurrenAutoDestroyed||list.indexOf(target)<0){drills.splice(i,1);continue;}
+        var tx=Number(target.x)||0, ty=Number(target.y)||0;
+        var dx=tx-drill.x, dy=ty-drill.y, dist=Math.hypot(dx,dy)||1;
+        var radius=Math.max(5,Number(target.radius)||((Number(target.size)||12)*0.45));
+        var step=520*dtSafe;
+        drill.trail=drill.trail||[];
+        drill.trail.push({x:drill.x,y:drill.y});
+        if(drill.trail.length>5)drill.trail.shift();
+        drill.angle=Math.atan2(dy,dx)+Math.PI/2;
+        if(dist<=step+radius+4){
+            mbGurrenRemoveAutoTarget(ctxB,target);
+            var particles=typeof ctxB.getParticles==="function"?ctxB.getParticles():null;
+            if(Array.isArray(particles))for(var p=0;p<8;p++){var ang=Math.random()*Math.PI*2;var sp=1.2+Math.random()*2.8;particles.push({x:tx,y:ty,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:15,maxLife:15,color:p%2?"#ffd17a":"#e7f4ff",size:2+Math.random()*2});}
+            if(typeof ctxB.addShake==="function")ctxB.addShake(3);
+            if(typeof playArenaSound==="function")playArenaSound(185,"square",0.13,0.055);
+            drills.splice(i,1);
+            continue;
+        }
+        drill.x+=dx/dist*step;
+        drill.y+=dy/dist*step;
+        drill.life-=dtSafe;
+        if(drill.life<=0)drills.splice(i,1);
+    }
+}
+
 function deactivateGurrenForm(contextOverride, resetCooldown) {
     var ctxB=contextOverride||(typeof getBossContext==="function"?getBossContext():null);
     if(_superState.gurrenTransformed&&ctxB&&(!_superState.gurrenContextType||ctxB.type===_superState.gurrenContextType)){
@@ -2724,6 +2842,7 @@ function deactivateGurrenForm(contextOverride, resetCooldown) {
     _superState.gurrenOriginalSize=null;_superState.gurrenOriginalHitbox=null;_superState.gurrenOriginalSpeed=null;
     _superState.gurrenBurrowUntil=0;_superState.gurrenDrill=null;_superState.gurrenTrailStones=[];
     _superState.gurrenDigParticles=[];
+    _superState.gurrenAutoDrills=[];_superState.gurrenAutoDrillReadyAt=0;
     _superState.gurrenStoneUntil=0;_superState.gurrenStoneCharges=0;
     if(resetCooldown)_superState.gurrenDrillReadyAt=0;
 }
@@ -2745,13 +2864,18 @@ function toggleGurrenForm() {
         _superState.gurrenOriginalSpeed=Number(ctxB.getHeartSpeed())||1.2;
         _superState.gurrenContextType=ctxB.type||"arena";
         _superState.gurrenTransformed=true;
-        ctxB.setHeartSize(_superState.gurrenOriginalSize*1.5);
-        if(typeof ctxB.setHeartHitbox==="function"&&Number.isFinite(_superState.gurrenOriginalHitbox))ctxB.setHeartHitbox(_superState.gurrenOriginalHitbox*1.5);
-        ctxB.setHeartSpeed(_superState.gurrenOriginalSpeed*1.35);
-        window._currentHeartSpeed=_superState.gurrenOriginalSpeed*1.35;
+        var gurrenLevel=mbGurrenSelectedLevel();
+        var formScale=gurrenLevel>=2?2.5:1.5;
+        var speedBonus=gurrenLevel>=2?1.15:1.35;
+        ctxB.setHeartSize(_superState.gurrenOriginalSize*formScale);
+        if(typeof ctxB.setHeartHitbox==="function"&&Number.isFinite(_superState.gurrenOriginalHitbox))ctxB.setHeartHitbox(_superState.gurrenOriginalHitbox*formScale);
+        ctxB.setHeartSpeed(_superState.gurrenOriginalSpeed*speedBonus);
+        window._currentHeartSpeed=_superState.gurrenOriginalSpeed*speedBonus;
+        _superState.gurrenAutoDrills=[];
+        _superState.gurrenAutoDrillReadyAt=gurrenLevel>=2?Date.now()+1500:0;
         if(typeof ctxB.addShake==="function")ctxB.addShake(9);
         if(typeof ctxB.addFlash==="function")ctxB.addFlash(5,"#ff8c35");
-        if(typeof ctxB.spawnFloatingText==="function")ctxB.spawnFloatingText(ctxB.getHeartX(),ctxB.getHeartY()-38,"🌀 СПИРАЛЬНАЯ ФОРМА!","#ffb347");
+        if(typeof ctxB.spawnFloatingText==="function")ctxB.spawnFloatingText(ctxB.getHeartX(),ctxB.getHeartY()-38,mbGurrenSelectedLevel()>=2?"🔥 ГУРРЕН ЛАГАНН!":"🌀 СПИРАЛЬНАЯ ФОРМА!","#ffb347");
         if(typeof playArenaSound==="function")playArenaSound(190,"sawtooth",0.35,0.14);
     }
     updateSuperButton();return true;
@@ -3029,7 +3153,8 @@ function updateSuperButton() {
         if (gurrenToggleBtn) {
             gurrenToggleBtn.style.display = "block";
             gurrenToggleBtn.disabled = false;
-            gurrenToggleBtn.textContent = _superState.gurrenTransformed ? "↩ ВЕРНУТЬ ОБЫЧНУЮ ФОРМУ [Q]" : "🌀 СПИРАЛЬНАЯ ФОРМА [Q]";
+            var gurrenLevelTwo = Number(mainCard.gurrenLevel) >= 2;
+            gurrenToggleBtn.textContent = _superState.gurrenTransformed ? "↩ ВЕРНУТЬ ОБЫЧНУЮ ФОРМУ [Q]" : (gurrenLevelTwo ? "🔥 ГУРРЕН ЛАГАНН [Q]" : "🌀 СПИРАЛЬНАЯ ФОРМА [Q]");
             gurrenToggleBtn.style.background = _superState.gurrenTransformed
                 ? "linear-gradient(135deg,#b34d23,#6f1c25)"
                 : "linear-gradient(135deg,#b74723,#e28a25)";
@@ -3912,6 +4037,7 @@ function tickSupers() {
     if (dt > 0.1) dt = 0.1;
     _superLastTick = now;
     tickGurrenDrill(ctxB, dt);
+    tickGurrenAutoDrills(ctxB, dt);
 
     // ★ DIO OVER HEAVEN: энергия, кулдауны, время, история позиции.
     updateDioSkillCooldowns(dt);
@@ -4287,6 +4413,41 @@ function renderSuperVisuals() {
             ctx.beginPath(); ctx.moveTo(-piece.size,-piece.size*0.25); ctx.lineTo(-piece.size*0.25,-piece.size);
             ctx.lineTo(piece.size,piece.size*0.1); ctx.lineTo(piece.size*0.2,piece.size*0.8);
             ctx.lineTo(-piece.size*0.8,piece.size*0.55); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+        });
+        ctx.restore();
+    }
+
+    if (_superState.gurrenTransformed && mbGurrenSelectedLevel() >= 2) {
+        ctx.save();
+        ctx.translate(hx,hy);
+        ctx.scale(2.5,2.5);
+        // Signature Gurren-Lagann shades: dark lenses, bright cyan glints and a sturdy red frame.
+        ctx.shadowColor="#21d9ff";ctx.shadowBlur=8;
+        ctx.fillStyle="#151b29";ctx.strokeStyle="#f1c48b";ctx.lineWidth=1.05;
+        ctx.beginPath();ctx.moveTo(-10,-5);ctx.lineTo(-2,-5);ctx.lineTo(-1,1);ctx.lineTo(-4,3);ctx.lineTo(-9,1);ctx.closePath();ctx.fill();ctx.stroke();
+        ctx.beginPath();ctx.moveTo(2,-5);ctx.lineTo(10,-5);ctx.lineTo(9,1);ctx.lineTo(4,3);ctx.lineTo(1,1);ctx.closePath();ctx.fill();ctx.stroke();
+        ctx.strokeStyle="#e95b3a";ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(-2,-3);ctx.lineTo(2,-3);ctx.stroke();
+        ctx.strokeStyle="rgba(116,239,255,.95)";ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(-8,-3.5);ctx.lineTo(-5,-3.5);ctx.moveTo(4,-3.5);ctx.lineTo(7,-3.5);ctx.stroke();
+        if (ctxB.type!=="arena") {
+            ctx.save();ctx.translate(0,-12);ctx.rotate(Math.sin(performance.now()/90)*0.08);
+            ctx.shadowColor="#c9f4ff";ctx.shadowBlur=7;
+            var miniDrill=ctx.createLinearGradient(-2,0,2,-10);miniDrill.addColorStop(0,"#6b7079");miniDrill.addColorStop(.5,"#e8edf0");miniDrill.addColorStop(1,"#fff");
+            ctx.fillStyle=miniDrill;ctx.strokeStyle="#a94b32";ctx.lineWidth=.75;
+            ctx.beginPath();ctx.moveTo(-2.2,2);ctx.lineTo(0,-10);ctx.lineTo(2.2,2);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+        }
+        ctx.restore();
+    }
+    var autoDrills=Array.isArray(_superState.gurrenAutoDrills)?_superState.gurrenAutoDrills:[];
+    if(autoDrills.length){
+        ctx.save();ctx.globalCompositeOperation="lighter";
+        autoDrills.forEach(function(drill){
+            if(!drill)return;
+            (drill.trail||[]).forEach(function(point,index){ctx.globalAlpha=(index+1)/(Math.max(1,drill.trail.length+1))*.35;ctx.fillStyle="#ffc06c";ctx.beginPath();ctx.arc(point.x,point.y,1.4,0,Math.PI*2);ctx.fill();});
+            ctx.globalAlpha=1;ctx.save();ctx.translate(drill.x,drill.y);ctx.rotate(drill.angle||0);ctx.shadowColor="#ffd18a";ctx.shadowBlur=10;
+            var autoGrad=ctx.createLinearGradient(-4,0,4,-14);autoGrad.addColorStop(0,"#7b583d");autoGrad.addColorStop(.45,"#e4e9ef");autoGrad.addColorStop(1,"#fff");
+            ctx.fillStyle=autoGrad;ctx.strokeStyle="#a7472d";ctx.lineWidth=1;
+            ctx.beginPath();ctx.moveTo(-3.2,4);ctx.lineTo(-2,-3);ctx.lineTo(0,-13);ctx.lineTo(2,-3);ctx.lineTo(3.2,4);ctx.closePath();ctx.fill();ctx.stroke();
+            ctx.strokeStyle="#c65a39";ctx.lineWidth=1.1;ctx.beginPath();ctx.moveTo(-2.4,3);ctx.quadraticCurveTo(2,-1,-1,-5);ctx.quadraticCurveTo(2,-9,0,-12);ctx.stroke();ctx.restore();
         });
         ctx.restore();
     }
