@@ -2746,14 +2746,37 @@ function mbGurrenAutoTargetList(ctxB) {
     if(ctxB&&ctxB.type==="stone"&&typeof livingStoneBullets!=="undefined"&&Array.isArray(livingStoneBullets))list=list.concat(livingStoneBullets);
     return list;
 }
+function mbGurrenAutoTargetVelocity(a) {
+    if (!a || typeof a !== "object") return {x:0,y:0,speed:0};
+    function readVelocity(keys) {
+        for (var i=0;i<keys.length;i++) {
+            var raw=a[keys[i]];
+            if (raw!==undefined && raw!==null && raw!=="" && Number.isFinite(Number(raw))) return Number(raw);
+        }
+        return 0;
+    }
+    // Разные боевые системы используют разные имена для одной и той же скорости.
+    var vx=readVelocity(["vx","spd","speedX","velX","dx"]);
+    var vy=readVelocity(["vy","spdY","speedY","velY","dy"]);
+    var speed=Math.hypot(vx,vy);
+    // Поддержка снарядов, у которых скорость задана числом и углом.
+    if(speed<=0.08) {
+        var scalar=Number(a.speed), angle=Number(a.angle);
+        if(Number.isFinite(scalar)&&Number.isFinite(angle)&&Math.abs(scalar)>0.08) {
+            vx=Math.cos(angle)*scalar;
+            vy=Math.sin(angle)*scalar;
+            speed=Math.hypot(vx,vy);
+        }
+    }
+    return {x:vx,y:vy,speed:speed};
+}
 function mbGurrenIsAutoTarget(a) {
     if (!a || typeof a!=="object" || !Number.isFinite(Number(a.x)) || !Number.isFinite(Number(a.y))) return false;
     if (a.oneshot || a.dioAggroNoPlayer || a.hit || a.destroyed || a._mbGurrenAutoDestroyed) return false;
     if (a.state==="warning" || a.state==="done" || Number(a.warningTimer)>0 || Number(a.warning)>0) return false;
     var kind=String(a.type||a.kind||"").toLowerCase();
     if (/wall|barrier|laser|beam|field|zone|mark|trace|platform|floor|heal|warning|telegraph|dome|bomb|explosion/.test(kind)) return false;
-    var vx=Number(a.vx)||0, vy=Number(a.vy)||0;
-    return Math.hypot(vx,vy)>0.08;
+    return mbGurrenAutoTargetVelocity(a).speed>0.08;
 }
 function mbGurrenRemoveAutoTarget(ctxB,target) {
     if (!target) return false;
