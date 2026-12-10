@@ -7,10 +7,13 @@
         { level: 3, name: "Арк-Гуррен-Лаганн", rarity: "Мифическая", stage: "Мифическая форма", note: "Третья ступень развития." },
         { level: 4, name: "Сверхгалактический Гуррен-Лаганн", rarity: "Легендарная", stage: "Легендарная форма", note: "С этого этапа открывается уникальный интерфейс развития." },
         { level: 5, name: "Пронзающий небеса Гуррен-Лаганн", rarity: "Секретная", stage: "Секретная форма", note: "Пятая ступень развития." },
-        { level: 6, name: "Супер Тенген Топпа Гуррен-Лаганн", rarity: "Звёздная", stage: "Звёздная форма", note: "Шестая ступень развития. Требует свободный слот звёздной карты." },
+        { level: 6, name: "Супер Тенген Топпа Гуррен-Лаганн", rarity: "Звёздная", stage: "Звёздная форма", note: "Шестая ступень развития." },
         { level: 7, name: "Супер Тенген Топпа Гуррен-Лаганн", rarity: "Звёздная", stage: "Специализация", note: "Седьмая ступень. Специализация будет добавлена отдельно." },
         { level: 8, name: "Супер Тенген Топпа Гуррен-Лаганн", rarity: "Звёздная", stage: "Сохранение после ребирта", note: "После покупки восьмого уровня Гуррен сохраняется после ребирта." }
     ];
+
+    const GURREN_SKILL_DESCRIPTION = "Q — СПИРАЛЬНАЯ ФОРМА: размер ×1,5, скорость +35%, урон +10%, поглощение входящего урона 70%. Повторное нажатие Q полностью снимает усиления. E — БУРОВОЙ УХОД: на 2 секунды Гуррен уходит под землю и становится неуязвимым; два камня уничтожают по одному вражескому снаряду. Перезарядка E — 20 секунд.";
+    const GURREN_SKILL_DATA = { name: "СПИРАЛЬНАЯ ФОРМА / БУРОВОЙ УХОД", desc: GURREN_SKILL_DESCRIPTION, passive: false };
 
     // Для Гуррена секретная и звёздная формы имеют собственные усиленные характеристики.
     const GURREN_RARITY_STATS = {
@@ -82,8 +85,7 @@
             speed: Number(stats.speed) || 0.4,
             sellPrice: Number(stats.sellPrice) || 0,
             unsellable: true,
-            preGroup: config.rarity === "Звёздная" ? "Секретная" : null,
-            desc: config.note
+            desc: config.note + "\n\n" + GURREN_SKILL_DESCRIPTION
         };
         Object.keys(values).forEach(function (key) {
             if (card[key] !== values[key]) {
@@ -91,6 +93,14 @@
                 changed = true;
             }
         });
+        if (Object.prototype.hasOwnProperty.call(card, "preGroup")) {
+            delete card.preGroup;
+            changed = true;
+        }
+        if (!card.superAbility || card.superAbility.name !== GURREN_SKILL_DATA.name || card.superAbility.desc !== GURREN_SKILL_DATA.desc) {
+            card.superAbility = Object.assign({}, GURREN_SKILL_DATA);
+            changed = true;
+        }
         return changed;
     }
 
@@ -168,7 +178,7 @@
         html += '</div>';
         html += '<div style="font-size:10px;color:#aab8ca;text-align:center;margin:9px 0;">Опыт карты: ' + formatNumber(exp) + ' / ' + formatNumber(cost.exp) + '</div>';
         if (hasStarConflict(card, nextLevel)) {
-            html += '<div style="font-size:11px;color:#ff9999;text-align:center;margin:8px 0;">У тебя уже есть другая звёздная карта. Для шестого уровня нужен свободный звёздный слот.</div>';
+            html += '<div style="font-size:11px;color:#ff9999;text-align:center;margin:8px 0;">Такая звёздная форма Гуррена уже есть в коллекции. Повторные экземпляры запрещены.</div>';
         }
         html += '<button class="btn btn-primary" type="button" onclick="upgradeGurrenNext(' + cardIndex + ')" ' +
             (!enough ? "disabled" : "") +
