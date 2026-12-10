@@ -92,6 +92,18 @@ const customCardTemplates = {
             },
             "desc": "Подруга детства Джонатана. Не боец, но её поддержка помогает пережить следующий бой.",
             masteryTitle: "Жду принца на белом коне", masteryTitleId: "mastery_character_b093031f", masteryTitleIcon: "✦"
+        },
+        {
+            name: "Гуррен",
+            universe: "Гуррен-Лаганн",
+            damage: 4,
+            hp: 8,
+            speed: 0.6,
+            sellPrice: 20,
+            unsellable: true,
+            gurrenCard: true,
+            gurrenLevel: 1,
+            desc: "Первая форма карты Гуррен-Лаганна. У карты предусмотрено 8 отдельных уровней развития."
         }
     ],
     "Редкая": [
