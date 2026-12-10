@@ -657,7 +657,7 @@ n        }
         if (ls2Invulnerable > 0 && Math.floor(now / 60) % 2 === 0) return;
         var greenSoul = ls2Phase === "green" || (ls2Phase === "gravity" && ls2PhaseTimer > ls2GravityDuration * 0.55);
         c.save(); c.translate(LS2_HEART_X, LS2_HEART_Y);
-        if (typeof _superState !== "undefined" && _superState.gurrenTransformed) c.scale(1.5, 1.5);
+        if (typeof _superState !== "undefined" && _superState.gurrenTransformed) { var gurrenScale = typeof window.MBGurrenGetTransformScale === "function" ? window.MBGurrenGetTransformScale() : 1.5; c.scale(gurrenScale, gurrenScale); }
         var markCardName = typeof window.getSecretHeartMainCardName === "function" ? window.getSecretHeartMainCardName() : "";
         if (markCardName === "Император Марк" && typeof window.drawSecretHeartTexture === "function" &&
             window.drawSecretHeartTexture(c, 0, 0, 13, markCardName, {rotation:0})) {
