@@ -862,7 +862,7 @@
                 // After entering the game, keep one worker and give the main thread idle gaps.
                 if (backgroundLoadingMode && workerIndex > 0) return;
                 let index = musicCursor++;
-                if (index >= regularMusicKeys.length) return;
+                if (index >= regularMusicFiles.length) return;
                 let file = regularMusicFiles[index];
                 let result = await loadOneTrack(file.primaryKey, file.path);
                 recordMusicResult(result);
@@ -903,7 +903,7 @@
         // После четырёх звуков обычные треки и изображения загружаются параллельно.
         let concurrency = LOW_MEMORY_MODE ? 3 : 4;
         let musicWorkers = [];
-        for (let i = 0; i < Math.min(concurrency, regularMusicKeys.length); i++) {
+        for (let i = 0; i < Math.min(concurrency, regularMusicFiles.length); i++) {
             musicWorkers.push(musicWorker(i));
         }
 
