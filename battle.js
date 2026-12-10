@@ -1140,7 +1140,11 @@ function applyArenaDamage() {
     var baseDmg = typeof window !== 'undefined' && window.playerFinalDamage ? window.playerFinalDamage : 20;
     var finalDmg = Math.floor(baseDmg * dmgMult);
     if (typeof _superState !== 'undefined') {
-        if (_superState.gurrenTransformed && typeof getMainCard === "function" && getMainCard() && getMainCard().gurrenCard === true) finalDmg = Math.floor(finalDmg * 1.10);
+        if (_superState.gurrenTransformed && typeof getMainCard === "function" && getMainCard() && getMainCard().gurrenCard === true) {
+            finalDmg = typeof window.MBGurrenBoostOutgoingDamage === "function"
+                ? window.MBGurrenBoostOutgoingDamage(finalDmg)
+                : Math.floor(finalDmg * 1.10);
+        }
         if (_superState.dekusDmgMult && _superState.dekusDmgMult > 1) finalDmg = Math.floor(finalDmg * _superState.dekusDmgMult);
         if (_superState.nikaDmgMult && _superState.nikaDmgMult > 1) finalDmg = Math.floor(finalDmg * _superState.nikaDmgMult);
         if (_superState.kaidoBuffActive && _superState.kaidoDmgBonus > 1) finalDmg = Math.floor(finalDmg * _superState.kaidoDmgBonus);
