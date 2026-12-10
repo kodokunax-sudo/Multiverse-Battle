@@ -3431,7 +3431,7 @@ function processOfflineProgress() {
 
 // ========== ПАЛЬЦЫ СУКУНЫ ==========
 function showSukunaModal() {
-    if (rebirthCount < 4 || (!hasSukunaFingers && mode !== "moder")) return;
+    if (!hasSukunaFingers && mode !== "moder") return;
     let html = '<h2>🗿 Выберите героя для Пальцев Сукуны</h2><div style="max-height:300px;overflow-y:auto;">';
     if (!team.length) {
         html += '<p style="color:#888;">Нет героев в команде.</p>';
@@ -3464,7 +3464,7 @@ function applySukuna(name) {
 }
 window.buySukuna = function () {
     const cost = 21000;
-    if (rebirthCount < 4 || hasSukunaFingers || (mode !== "moder" && points < cost)) return;
+    if (hasSukunaFingers || (mode !== "moder" && points < cost)) return;
     if (mode !== "moder") points -= cost;
     hasSukunaFingers = true;
     saveAll();
@@ -4766,32 +4766,30 @@ function pickWeightedShopItem(items) {
 function mbGenerateShopCardOffer() {
     let roll = Math.random();
 
-    // Редкие артефакты доступны после 4-го ребёрна.
+    // Редкие артефакты могут появиться в обычных товарах на любом ребёрне.
     // Вероятность на один товар: Препарат V — 1%, Пальцы Сукуны — 0,1%.
-    if (rebirthCount >= 4) {
-        if (roll < 0.001) {
-            if (hasSukunaFingers) return null;
-            return {
-                type: "sukunaFingers",
-                name: "Пальцы Сукуны",
-                icon: "🗿",
-                desc: "Выбери героя: +50% урона и +40% HP на 1 час.",
-                cost: 21000,
-                id: Date.now() + "_sukuna_" + Math.random()
-            };
-        }
-        if (roll < 0.011) {
-            return {
-                type: "compoundV",
-                name: "Препарат V",
-                icon: "💉",
-                desc: "Выбери героя: +20% урона и +30% HP.",
-                cost: 7000,
-                id: Date.now() + "_compound_v_" + Math.random()
-            };
-        }
-        roll -= 0.011;
+    if (roll < 0.001) {
+        if (hasSukunaFingers) return null;
+        return {
+            type: "sukunaFingers",
+            name: "Пальцы Сукуны",
+            icon: "🗿",
+            desc: "Выбери героя: +50% урона и +40% HP на 1 час.",
+            cost: 21000,
+            id: Date.now() + "_sukuna_" + Math.random()
+        };
     }
+    if (roll < 0.011) {
+        return {
+            type: "compoundV",
+            name: "Препарат V",
+            icon: "💉",
+            desc: "Выбери героя: +20% урона и +30% HP.",
+            cost: 7000,
+            id: Date.now() + "_compound_v_" + Math.random()
+        };
+    }
+    roll -= 0.011;
 
     // Вероятности карт на один товар: обычная 2%, редкая 1%,
     // сверхредкая 0,5%, эпик 0,25%, мифическая 0,15%,
@@ -5073,7 +5071,7 @@ function showCompoundVModal(shopIndex) {
     const shopItem = Number.isInteger(Number(shopIndex)) && shopItems[Number(shopIndex)] &&
         shopItems[Number(shopIndex)].type === "compoundV" ? shopItems[Number(shopIndex)] : null;
     const cost = shopItem ? (Number(shopItem.cost) || 7000) : 7000;
-    if (rebirthCount < 4 || (mode !== "moder" && points < cost)) return;
+    if (mode !== "moder" && points < cost) return;
     const indexArg = shopItem ? Number(shopIndex) : null;
     let html = '<h2>💉 Выберите героя</h2><div style="max-height:300px;overflow-y:auto;">';
     if (!team.length) {
@@ -5099,7 +5097,7 @@ function applyCompoundV(name, shopIndex) {
     const index = Number.isInteger(Number(shopIndex)) && shopItems[Number(shopIndex)] &&
         shopItems[Number(shopIndex)].type === "compoundV" ? Number(shopIndex) : null;
     const cost = index === null ? 7000 : (Number(shopItems[index].cost) || 7000);
-    if (rebirthCount < 4 || (mode !== "moder" && points < cost) || hasCompoundV[name]) return;
+    if ((mode !== "moder" && points < cost) || hasCompoundV[name]) return;
     if (mode !== "moder") points -= cost;
     hasCompoundV[name] = true;
     if (index !== null) shopItems[index] = null;
