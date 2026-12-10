@@ -4826,21 +4826,45 @@ function showDropLuckPotionSelection(shopIndex, selectionType) {
     const description = isCharacter
         ? "Следующие 30 минут выбранный персонаж получит вес ×" + multiplierLabel + " при выпадении своей редкости. Остальные персонажи этой редкости тоже могут выпасть."
         : "Следующие 30 минут выбранная редкость получит вес ×" + multiplierLabel + " в гаче и наградах за волны. Базовые шансы остальных редкостей сохраняются.";
-    let content = '<h2>' + title + '</h2><p style="margin:8px 0 12px;color:#bbb;font-size:13px;line-height:1.45;">' + description + '</p>';
+    let content = "";
     if (isCharacter) {
-        content += '<input id="mbDropPotionSearch" type="text" placeholder="🔎 Найти персонажа..." oninput="mbFilterDropPotionOptions()" style="width:100%;box-sizing:border-box;margin-bottom:10px;padding:10px;border-radius:9px;border:1px solid rgba(255,255,255,.15);background:#171727;color:#fff;">';
-    }
-    content += '<div id="mbDropPotionOptionList" style="max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">';
-    if (!options.length) {
-        content += '<div style="padding:14px;color:#888;text-align:center;">Нет доступных вариантов.</div>';
+        content = '<div class="mb-drop-potion-modal">';
+        content += '<div class="mb-drop-potion-heading"><div><span class="mb-drop-potion-eyebrow">ЗЕЛЬЕ ВЫБОРА ПЕРСОНАЖА</span><strong>Кого усиливаем?</strong></div><span class="mb-drop-potion-multiplier">×' + multiplierLabel + '</span></div>';
+        content += '<p class="mb-drop-potion-description">' + description + '</p>';
+        content += '<div class="mb-drop-potion-search-wrap"><span aria-hidden="true">⌕</span><input id="mbDropPotionSearch" class="mb-drop-potion-search" type="text" placeholder="Найти персонажа..." oninput="mbFilterDropPotionOptions()" autocomplete="off"></div>';
+        content += '<div id="mbDropPotionOptionList" class="mb-drop-potion-option-list">';
+        if (!options.length) {
+            content += '<div class="mb-drop-potion-empty">Нет доступных персонажей.</div>';
+        } else {
+            options.forEach(function(option, index) {
+                const searchText = option.name + " " + option.rarity;
+                const image = typeof getCardImage === "function" ? getCardImage(option.name) : null;
+                const initial = Array.from(option.name || "🎴")[0] || "🎴";
+                const rarityClass = option.rarity === "Секретная" ? "secret" : (option.rarity === "Легендарная" ? "legendary" : (option.rarity === "Мифическая" ? "mythic" : (option.rarity === "Эпик" ? "epic" : "default")));
+                const chooseAction = "applyDropLuckPotion(" + shopIndex + "," + String.fromCharCode(39) + selectionType + String.fromCharCode(39) + "," + index + ")";
+                content += '<button type="button" class="mb-drop-potion-option" data-search="' + escapeHtml(searchText.toLowerCase()) + '" onclick="' + chooseAction + '">';
+                content += '<span class="mb-drop-potion-option-main"><span class="mb-drop-potion-avatar" data-initial="' + escapeHtml(initial) + '">';
+                if (image) content += '<img src="' + escapeHtml(image) + '" alt="' + escapeHtml(option.name) + '" loading="lazy" onerror="this.remove()">';
+                content += '</span><span class="mb-drop-potion-option-info"><span class="mb-drop-potion-character-name">' + escapeHtml(option.name) + '</span><span class="mb-drop-potion-rarity ' + rarityClass + '">' + escapeHtml(option.rarity) + '</span></span></span>';
+                content += '<span class="mb-drop-potion-pick">Выбрать <b>×' + multiplierLabel + '</b></span></button>';
+            });
+        }
+        content += '</div><button class="mb-drop-potion-cancel" type="button" onclick="closeModal()">Отмена</button></div>';
     } else {
-        options.forEach(function(option, index) {
-            const label = isCharacter ? option.name + " · " + option.rarity : getRarityEmoji(option.rarity) + " " + option.rarity;
-            const searchText = option.name + " " + option.rarity;
-            content += '<button type="button" class="team-select-item mb-drop-potion-option" data-search="' + escapeHtml(searchText.toLowerCase()) + '" onclick="applyDropLuckPotion(' + shopIndex + ',\'' + selectionType + '\',' + index + ')"><span>' + escapeHtml(label) + '</span><span>×' + multiplierLabel + '</span></button>';
-        });
+        content = '<h2>' + title + '</h2><p style="margin:8px 0 12px;color:#fff;font-size:13px;line-height:1.45;">' + description + '</p>';
+        content += '<div id="mbDropPotionOptionList" style="max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">';
+        if (!options.length) {
+            content += '<div style="padding:14px;color:#fff;text-align:center;">Нет доступных вариантов.</div>';
+        } else {
+            options.forEach(function(option, index) {
+                const label = getRarityEmoji(option.rarity) + " " + option.rarity;
+                const searchText = option.name + " " + option.rarity;
+                const chooseAction = "applyDropLuckPotion(" + shopIndex + "," + String.fromCharCode(39) + selectionType + String.fromCharCode(39) + "," + index + ")";
+                content += '<button type="button" class="team-select-item mb-drop-potion-option" data-search="' + escapeHtml(searchText.toLowerCase()) + '" onclick="' + chooseAction + '"><span style="color:#fff;">' + escapeHtml(label) + '</span><span style="color:#fff;">×' + multiplierLabel + '</span></button>';
+            });
+        }
+        content += '</div><button class="btn" style="width:100%;margin-top:10px;background:#555;color:#fff;" onclick="closeModal()">Отмена</button>';
     }
-    content += '</div><button class="btn" style="width:100%;margin-top:10px;background:#555;" onclick="closeModal()">Отмена</button>';
     const modal = document.getElementById("modalContent");
     const overlay = document.getElementById("modalOverlay");
     if (modal) modal.innerHTML = content;
