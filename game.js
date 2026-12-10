@@ -4769,7 +4769,8 @@ function mbGenerateShopCardOffer() {
     // Редкие артефакты доступны после 4-го ребёрна.
     // Вероятность на один товар: Препарат V — 1%, Пальцы Сукуны — 0,1%.
     if (rebirthCount >= 4) {
-        if (roll < 0.001 && !hasSukunaFingers) {
+        if (roll < 0.001) {
+            if (hasSukunaFingers) return null;
             return {
                 type: "sukunaFingers",
                 name: "Пальцы Сукуны",
@@ -4779,7 +4780,7 @@ function mbGenerateShopCardOffer() {
                 id: Date.now() + "_sukuna_" + Math.random()
             };
         }
-        if (roll >= 0.001 && roll < 0.011) {
+        if (roll < 0.011) {
             return {
                 type: "compoundV",
                 name: "Препарат V",
