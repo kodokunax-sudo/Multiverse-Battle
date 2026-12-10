@@ -18,6 +18,11 @@
     // ★ СПИСОК МУЗЫКИ ★
     // ============================================================
     const MUSIC_FILES = {
+        // Четыре звука эволюции Гуррена загружаются первыми, ещё до остальных треков.
+        "gurrenForm1":     "sound/Gurren!.mp3",
+        "gurrenForm2":     "sound/Laggan!.mp3",
+        "gurrenForm3":     "sound/Ark-Gurren-Laggan.mp3",
+        "gurrenForm4":     "sound/Сверхгалактический Gurren Laggan.mp3",
         "menu":           "music/меню.mp3",
         "main":           "music/main.mp3",
         "menuFallenDown": "music/Fallen Down (Reprise).mp3",
@@ -35,10 +40,6 @@
         "dioTimeResume":   "sound/time-resumes.mp3",
         "dioMuda":         "sound/dio_muda_muda_muda.mp3",
         "dioMudaVoice":    "sound/Voicy_Dio Brando muda muda.mp3",
-        "gurrenForm1":     "sound/Gurren!.mp3",
-        "gurrenForm2":     "sound/Laggan!.mp3",
-        "gurrenForm3":     "sound/Ark-Gurren-Laggan.mp3",
-        "gurrenForm4":     "sound/Сверхгалактический Gurren Laggan.mp3",
         // Дополнительные пользовательские треки: заранее кладём в стартовый кэш.
         "trap":            "music/Trap.mp3",
         "susmanz":         "sound/susmanz.mp3",
@@ -113,7 +114,9 @@
             key === "main" || key === "menu" ||
             key === "menuFallenDown" || key === "menuMiceOnVenus" ||
             key === "menuSweden" || key === "menuAriaMath" || key === "menuCeleste" ||
-            key === "antispiral" || key === "susmanz" || key === "superLivingStone";
+            key === "antispiral" || key === "susmanz" || key === "superLivingStone" ||
+            key === "gurrenForm1" || key === "gurrenForm2" ||
+            key === "gurrenForm3" || key === "gurrenForm4";
     }
 
     window.__loadedMusic = {};
