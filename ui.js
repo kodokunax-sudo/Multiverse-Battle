@@ -9,6 +9,7 @@ function matchesCardRarityFilter(card, selectedRarity) {
 
 // ========== ОТРИСОВКА КАРТОЧЕК ==========
 function renderMyCards() {
+    if (typeof window !== "undefined" && typeof window.MBNormalizeGurrenCollection === "function" && window.MBNormalizeGurrenCollection() && typeof saveAll === "function") saveAll();
     if (typeof window !== "undefined" && typeof window.syncGurrenCardData === "function" && Array.isArray(myCards)) {
         myCards.forEach(function(card) { if (card && card.gurrenCard === true) window.syncGurrenCardData(card); });
     }
@@ -139,6 +140,7 @@ function renderMyCards() {
 }
 
 function renderTeam() { 
+    if (typeof window !== "undefined" && typeof window.MBNormalizeGurrenCollection === "function" && window.MBNormalizeGurrenCollection() && typeof saveAll === "function") saveAll();
     if (typeof window !== "undefined" && typeof window.syncGurrenCardData === "function" && Array.isArray(myCards)) {
         myCards.forEach(function(card) { if (card && card.gurrenCard === true) window.syncGurrenCardData(card); });
     }
@@ -1300,6 +1302,10 @@ window.bookGet = function(r, n) {
         showModal("Разлом закрыт", "🔒 Сначала купи доступ к этому разлому.");
         return;
     }
+    if (t.gurrenCard === true && typeof window.MBHasGurrenCard === "function" && window.MBHasGurrenCard()) {
+        showModal("Гуррен уже в коллекции", "🌀 В коллекции может быть только один Гуррен. Развивай уже полученную карту, вместо получения копии.");
+        return;
+    }
     if (r === "Звёздная" && typeof window.MBHasDuplicateStarCharacter === "function" && window.MBHasDuplicateStarCharacter(t.name)) {
         showModal("Персонаж уже получен", "🌟 Разных звёздных персонажей можно собирать сколько угодно, но повтор одного и того же персонажа запрещён.");
         return;
@@ -1323,7 +1329,11 @@ window.bookGet = function(r, n) {
         extraStatus: t.extraStatus || null,
         superAbility: t.superAbility || null,
         mastery: 1,
-        masteryExp: 0
+        masteryExp: 0,
+        gurrenCard: t.gurrenCard === true,
+        gurrenLevel: t.gurrenCard === true ? Math.max(1, Math.min(8, Number(t.gurrenLevel) || 1)) : null,
+        gurrenUnlockedLevel: t.gurrenCard === true ? 1 : null,
+        gurrenProgressionVersion: t.gurrenCard === true ? 1 : null
     };
     if (!Array.isArray(discoveredCards)) discoveredCards = [];
     if (!discoveredCards.includes(t.name)) discoveredCards.push(t.name);
