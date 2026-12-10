@@ -2816,7 +2816,11 @@ function applyHit(dmg, textMsg, isTrueOneshot, ignoreInvulnerability, sourceActi
     if (typeof _superState !== 'undefined' && _superState.dandyVulnerable && _superState.dandyVulnerable.timer > 0) dmg = Math.floor(dmg * _superState.dandyVulnerable.mult);
     if (typeof _superState !== 'undefined' && _superState.markBuffActive && _superState.markDmgReduction > 1) dmg = Math.floor(dmg / _superState.markDmgReduction);
     if(typeof getTakabaCombatModifiers==="function"){try{dmg=Math.max(1,Math.floor(dmg*getTakabaCombatModifiers().damageTakenMult));}catch(e){}}
-    if (typeof _superState !== "undefined" && _superState.gurrenTransformed) dmg = Math.max(1, Math.floor(dmg * 0.30));
+    if (typeof _superState !== "undefined" && _superState.gurrenTransformed) {
+        dmg = typeof window.MBGurrenReduceIncomingDamage === "function"
+            ? window.MBGurrenReduceIncomingDamage(dmg)
+            : Math.max(1, Math.floor(dmg * 0.30));
+    }
     if (invulnTimer > 0 && !ignoreInvulnerability) return;
     if (typeof window.gojoTryNegateIncoming === "function" && window.gojoTryNegateIncoming(dmg, "arena")) return;
     if (typeof window.MBGERTryNullifyDamage === "function" &&
@@ -3710,7 +3714,8 @@ function renderArena() {
             ctx.restore();
         } else if (gurrenTransformedNow) {
             var gurrenBaseSize = Math.max(7, Number(_superState.gurrenOriginalSize) || 14);
-            var gurrenScale = Math.max(0.7, (gurrenBaseSize / 14) * 1.5);
+            var gurrenFormScale = typeof window.MBGurrenGetTransformScale === "function" ? window.MBGurrenGetTransformScale() : 1.5;
+            var gurrenScale = Math.max(0.7, (gurrenBaseSize / 14) * gurrenFormScale);
             ctx.save();
             ctx.scale(gurrenScale, gurrenScale);
             ctx.shadowColor = "#ff672d"; ctx.shadowBlur = 13;
@@ -3729,14 +3734,15 @@ function renderArena() {
             ctx.strokeStyle = "#ffe0a6"; ctx.lineWidth = 1.2; ctx.stroke();
             // Бур закреплён по центру головы, поэтому увеличивается вместе с моделью.
             ctx.save(); ctx.translate(0,-8);
+            var gurrenDrillHeight = typeof window.MBGurrenGetSelectedLevel === "function" && window.MBGurrenGetSelectedLevel() >= 2 ? 11 : 18;
             ctx.shadowColor = "#e7d4b7"; ctx.shadowBlur = 9;
-            var gurrenDrillGrad = ctx.createLinearGradient(-4,0,4,-18);
+            var gurrenDrillGrad = ctx.createLinearGradient(-3,0,3,-gurrenDrillHeight);
             gurrenDrillGrad.addColorStop(0,"#6b7079"); gurrenDrillGrad.addColorStop(0.48,"#e8edf0"); gurrenDrillGrad.addColorStop(1,"#ffffff");
             ctx.fillStyle = gurrenDrillGrad; ctx.strokeStyle = "#6b392c"; ctx.lineWidth = 1.1;
-            ctx.beginPath(); ctx.moveTo(-4,1); ctx.lineTo(0,-18); ctx.lineTo(4,1); ctx.closePath(); ctx.fill(); ctx.stroke();
-            ctx.strokeStyle = "#b74723"; ctx.lineWidth = 1.5; ctx.beginPath();
-            ctx.moveTo(-3,0); ctx.quadraticCurveTo(3,-5,-2,-9); ctx.quadraticCurveTo(2,-13,0,-17); ctx.stroke();
-            ctx.fillStyle = "#ffd08b"; ctx.beginPath(); ctx.arc(0,1,4,0,Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(-3,1); ctx.lineTo(0,-gurrenDrillHeight); ctx.lineTo(3,1); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = "#b74723"; ctx.lineWidth = 1.2; ctx.beginPath();
+            ctx.moveTo(-2.4,0); ctx.quadraticCurveTo(2,-4,-1.5,-6); ctx.quadraticCurveTo(1.7,-8,0,-gurrenDrillHeight); ctx.stroke();
+            ctx.fillStyle = "#ffd08b"; ctx.beginPath(); ctx.arc(0,1,3,0,Math.PI*2); ctx.fill();
             ctx.restore();
             ctx.restore();
         } else if (dioMainHeart) {
