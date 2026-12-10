@@ -91,7 +91,7 @@ function renderMyCards() {
         let giftEdition = isDioGift ? '<div class="dio-gift-edition">ОСЛАБЛЕННАЯ ВЕРСИЯ</div>' : '';
         let giftSeal = isDioGift ? '<div class="dio-gift-seal">🔒 НЕ ПРОДАЁТСЯ</div>' : ''; 
         let superHTML = '';
-        if (cd.superAbility && (typeof hasMasterySuper === 'function' ? hasMasterySuper(cd) : true)) {
+        if (cd.superAbility && (cd.gurrenCard === true || (typeof hasMasterySuper === 'function' ? hasMasterySuper(cd) : true))) {
             superHTML = '<div style="font-size:9px;color:#ffd700;font-weight:bold;margin-top:3px;text-align:center;line-height:1.2;background:rgba(0,0,0,0.3);border-radius:8px;padding:2px 4px;">' + cd.superAbility.name + '</div>';
         }
         let sukunaIndicator = skFinger ? '<div style="font-size:9px;color:#ff4444;font-weight:bold;margin-top:2px;">🗿 Сукуна</div>' : '';
@@ -174,7 +174,7 @@ function renderTeam() {
         } 
         d += cDmg; h += cHp; 
         let superInfo = '';
-        if (cd.superAbility && (typeof hasMasterySuper === 'function' ? hasMasterySuper(cd) : true)) {
+        if (cd.superAbility && (cd.gurrenCard === true || (typeof hasMasterySuper === 'function' ? hasMasterySuper(cd) : true))) {
             superInfo = '<div style="font-size:10px;color:#ffd700;margin-top:2px;font-weight:bold;">' + cd.superAbility.name + '</div>';
         }
         let sukunaTag = skFinger ? ' <span style="color:#ff4444;font-size:10px;">🗿</span>' : '';
