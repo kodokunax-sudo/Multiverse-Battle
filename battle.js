@@ -3706,7 +3706,8 @@ function renderArena() {
             }
             ctx.restore();
         } else if (gurrenTransformedNow) {
-            var gurrenScale = Math.max(1, Number(heart.size) / 14);
+            var gurrenBaseSize = Math.max(7, Number(_superState.gurrenOriginalSize) || 14);
+            var gurrenScale = Math.max(0.7, (gurrenBaseSize / 14) * 1.5);
             ctx.save();
             ctx.scale(gurrenScale, gurrenScale);
             ctx.shadowColor = "#ff672d"; ctx.shadowBlur = 13;
