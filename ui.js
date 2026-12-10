@@ -1235,8 +1235,8 @@ window.bookGet = function(r, n) {
         showModal("Разлом закрыт", "🔒 Сначала купи доступ к этому разлому.");
         return;
     }
-    if (r === "Звёздная" && typeof window.MBHasOwnedStarCharacter === "function" && window.MBHasOwnedStarCharacter()) {
-        showModal("Лимит звёздных персонажей", "🌟 У игрока может быть только один звёздный персонаж. Сначала уже имеющегося нельзя продать или заменить.");
+    if (r === "Звёздная" && typeof window.MBHasDuplicateStarCharacter === "function" && window.MBHasDuplicateStarCharacter(t.name)) {
+        showModal("Персонаж уже получен", "🌟 Разных звёздных персонажей можно собирать сколько угодно, но повтор одного и того же персонажа запрещён.");
         return;
     }
     const s = cardStats[r] || {};
@@ -1518,7 +1518,7 @@ function renderGachaTab() {
             ? Math.max(0, Math.floor(Number(passData.freeStarGachaSpins) || 0))
             : 0;
         let isModerator = (typeof mode !== "undefined" && mode === "moder");
-        let alreadyOwnsStar = Array.isArray(myCards) && myCards.some(function(card) { return card && card.rarity === "Звёздная"; });
+        let ownedStarCount = Array.isArray(myCards) ? myCards.filter(function(card) { return card && card.rarity === "Звёздная"; }).length : 0;
         let hasFreeSpin = freeSpins > 0;
         let canBuy = isModerator || hasFreeSpin ||
             (tokens > 0 && bought < max && typeof points !== "undefined" &&
@@ -1531,8 +1531,8 @@ function renderGachaTab() {
         html += '<div><strong>🌟 Звёздная крутка</strong>';
         html += '<br><small>' + displayPrice + ' | ' + bought + '/' + max + ' за цикл | Разрешений: ' + tokenDisplay + '</small>';
         html += '<br><small style="color:#c9eaff;">Секретная (90%) | Звёздная (10%)</small>';
-        html += alreadyOwnsStar
-            ? '<br><small style="color:#c9eaff;">Звёздный персонаж уже есть: звёздный результат заменяется секретным</small>'
+        html += ownedStarCount > 0
+            ? '<br><small style="color:#c9eaff;">В коллекции уже ' + ownedStarCount + ' звёздных карт. Крутка продолжает выдавать новых персонажей без повторов.</small>'
             : '<br><small style="color:#aaa;">Токен: 10% шанс за победу над боссом на каждой 100-й волне</small>';
         html += '</div>';
         html += '<button class="btn btn-primary gacha-btn star-btn" onclick="performGacha(&#39;star&#39;)" ' +
