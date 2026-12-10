@@ -139,7 +139,7 @@ let _superState = {
     dioMudaTotalDamage: 0, dioMudaStandX: null, dioMudaStandY: null, dioMudaLastHitAt: 0,
     dioMudaImpactX: 0, dioMudaImpactY: 0, dioStandAttackUntil: 0,
     dioStandAttackSourceX: 0, dioStandAttackSourceY: 0, dioStandAttackX: 0, dioStandAttackY: 0,
-    gurrenTransformed: false, gurrenContextType: null,
+    gurrenTransformed: false, gurrenActiveLevel: 0, gurrenContextType: null,
     gurrenOriginalSize: null, gurrenOriginalHitbox: null, gurrenOriginalSpeed: null,
     gurrenBurrowUntil: 0, gurrenStoneUntil: 0, gurrenStoneCharges: 0, gurrenDrillReadyAt: 0,
     gurrenDrill: null, gurrenTrailStones: [], gurrenDigParticles: [], gurrenInputKeys: {}, gurrenInputBound: false,
@@ -2578,17 +2578,28 @@ window.MBGurrenGetStonePositions = getGurrenStonePositions;
 
 function mbGurrenSelectedLevel() {
     var card=typeof getMainCard==="function"?getMainCard():null;
-    return card&&card.gurrenCard===true?Math.max(1,Math.floor(Number(card.gurrenLevel)||1)):1;
+    if(!card||card.gurrenCard!==true)return 1;
+    var unlocked=Math.max(1,Math.min(8,Math.floor(Number(card.gurrenUnlockedLevel)||1)));
+    return Math.max(1,Math.min(unlocked,Math.floor(Number(card.gurrenLevel)||1)));
+}
+function mbGurrenMaxUnlockedLevel() {
+    var card=typeof getMainCard==="function"?getMainCard():null;
+    return card&&card.gurrenCard===true?Math.max(1,Math.min(8,Math.floor(Number(card.gurrenUnlockedLevel)||1))):1;
+}
+function mbGurrenActiveLevel() {
+    return _superState&&_superState.gurrenTransformed
+        ? Math.max(1,Math.min(8,Math.floor(Number(_superState.gurrenActiveLevel)||1))) : 0;
 }
 function mbGurrenIsEmpowered() {
     var card=typeof getMainCard==="function"?getMainCard():null;
     return !!(_superState&&_superState.gurrenTransformed&&card&&card.gurrenCard===true);
 }
 function mbGurrenIsLevelTwo() {
-    return mbGurrenIsEmpowered() && mbGurrenSelectedLevel() >= 2;
+    return mbGurrenIsEmpowered() && mbGurrenActiveLevel() >= 2;
 }
-window.MBGurrenGetTransformScale = function() { return mbGurrenSelectedLevel() >= 2 ? 2.5 : 1.5; };
+window.MBGurrenGetTransformScale = function() { return mbGurrenActiveLevel() >= 2 ? 2.5 : 1.5; };
 window.MBGurrenGetSelectedLevel = mbGurrenSelectedLevel;
+window.MBGurrenGetActiveLevel = mbGurrenActiveLevel;
 function mbGurrenReduceIncomingDamage(amount) {
     var value=Math.max(0,Number(amount)||0);
     if (!mbGurrenIsEmpowered() || value <= 0) return value;
@@ -2772,7 +2783,7 @@ function mbGurrenRemoveAutoTarget(ctxB,target) {
     return removed;
 }
 function tickGurrenAutoDrills(ctxB,dt) {
-    if (!mbGurrenIsLevelTwo() || !_superState.gurrenTransformed) {
+    if (!mbGurrenIsLevelTwo()) {
         _superState.gurrenAutoDrills=[];
         _superState.gurrenAutoDrillReadyAt=0;
         return;
@@ -2833,7 +2844,7 @@ function deactivateGurrenForm(contextOverride, resetCooldown) {
             window._currentHeartSpeed=_superState.gurrenOriginalSpeed;
         }
     }
-    _superState.gurrenTransformed=false;_superState.gurrenContextType=null;
+    _superState.gurrenTransformed=false;_superState.gurrenActiveLevel=0;_superState.gurrenContextType=null;
     _superState.gurrenOriginalSize=null;_superState.gurrenOriginalHitbox=null;_superState.gurrenOriginalSpeed=null;
     _superState.gurrenBurrowUntil=0;_superState.gurrenDrill=null;_superState.gurrenTrailStones=[];
     _superState.gurrenDigParticles=[];
@@ -2841,39 +2852,81 @@ function deactivateGurrenForm(contextOverride, resetCooldown) {
     _superState.gurrenStoneUntil=0;_superState.gurrenStoneCharges=0;
     if(resetCooldown)_superState.gurrenDrillReadyAt=0;
 }
-function toggleGurrenForm() {
+function mbGurrenApplyCombatLevel(targetLevel, contextOverride) {
     var card=typeof getMainCard==="function"?getMainCard():null;
     if(!isGurrenMainCard(card))return false;
-    var ctxB=typeof getBossContext==="function"?getBossContext():null;
-    if(!ctxB||typeof ctxB.getHeartSize!=="function"||typeof ctxB.setHeartSize!=="function"||typeof ctxB.getHeartSpeed!=="function"||typeof ctxB.setHeartSpeed!=="function"){
-        if(typeof showFloatingText==="function")showFloatingText("Спиральная форма сейчас недоступна в этом режиме боя.","#ff7777");
+    var ctxB=contextOverride||(typeof getBossContext==="function"?getBossContext():null);
+    if(!ctxB||typeof ctxB.getHeartSize!=="function"||typeof ctxB.setHeartSize!=="function"||
+        typeof ctxB.getHeartSpeed!=="function"||typeof ctxB.setHeartSpeed!=="function"){
+        if(typeof showFloatingText==="function")showFloatingText("Эволюция сейчас недоступна в этом режиме боя.","#ff7777");
         return false;
     }
-    if(_superState.gurrenTransformed){
+    if(_superState.gurrenDrill&&_superState.gurrenDrill.active){
+        if(typeof showFloatingText==="function")showFloatingText("Сначала закончи буровой рывок!","#ffb347");
+        return false;
+    }
+    var maxLevel=mbGurrenMaxUnlockedLevel();
+    var nextLevel=Math.max(0,Math.min(maxLevel,Math.floor(Number(targetLevel)||0)));
+    var currentLevel=mbGurrenActiveLevel();
+    if(nextLevel===currentLevel)return true;
+    if(nextLevel<=0){
         deactivateGurrenForm(ctxB,false);
-        if(typeof ctxB.spawnFloatingText==="function")ctxB.spawnFloatingText(ctxB.getHeartX(),ctxB.getHeartY()-34,"СПИРАЛЬ ОТКЛЮЧЕНА","#ffb36b");
+        if(typeof ctxB.spawnFloatingText==="function")ctxB.spawnFloatingText(ctxB.getHeartX(),ctxB.getHeartY()-34,"ОБЫЧНОЕ СЕРДЕЧКО","#ffb36b");
         if(typeof sfxUIMastery==="function")sfxUIMastery();
-    }else{
+        updateSuperButton();
+        return true;
+    }
+    if(!_superState.gurrenTransformed){
         _superState.gurrenOriginalSize=Number(ctxB.getHeartSize())||14;
         _superState.gurrenOriginalHitbox=typeof ctxB.getHeartHitbox==="function"?Number(ctxB.getHeartHitbox()):null;
         _superState.gurrenOriginalSpeed=Number(ctxB.getHeartSpeed())||1.2;
         _superState.gurrenContextType=ctxB.type||"arena";
         _superState.gurrenTransformed=true;
-        var gurrenLevel=mbGurrenSelectedLevel();
-        var formScale=gurrenLevel>=2?2.5:1.5;
-        var speedBonus=gurrenLevel>=2?1.15:1.35;
-        ctxB.setHeartSize(_superState.gurrenOriginalSize*formScale);
-        if(typeof ctxB.setHeartHitbox==="function"&&Number.isFinite(_superState.gurrenOriginalHitbox))ctxB.setHeartHitbox(_superState.gurrenOriginalHitbox*formScale);
-        ctxB.setHeartSpeed(_superState.gurrenOriginalSpeed*speedBonus);
-        window._currentHeartSpeed=_superState.gurrenOriginalSpeed*speedBonus;
-        _superState.gurrenAutoDrills=[];
-        _superState.gurrenAutoDrillReadyAt=gurrenLevel>=2?Date.now()+1500:0;
-        if(typeof ctxB.addShake==="function")ctxB.addShake(9);
-        if(typeof ctxB.addFlash==="function")ctxB.addFlash(5,"#ff8c35");
-        if(typeof ctxB.spawnFloatingText==="function")ctxB.spawnFloatingText(ctxB.getHeartX(),ctxB.getHeartY()-38,mbGurrenSelectedLevel()>=2?"🔥 ГУРРЕН ЛАГАНН!":"🌀 СПИРАЛЬНАЯ ФОРМА!","#ffb347");
-        if(typeof playArenaSound==="function")playArenaSound(190,"sawtooth",0.35,0.14);
+    } else if(_superState.gurrenContextType&&ctxB.type&&ctxB.type!==_superState.gurrenContextType) {
+        if(typeof showFloatingText==="function")showFloatingText("Сначала верни обычную форму в предыдущем бою.","#ff7777");
+        return false;
     }
-    updateSuperButton();return true;
+    var formScale=nextLevel>=2?2.5:1.5;
+    var speedBonus=nextLevel>=2?1.15:1.35;
+    ctxB.setHeartSize(_superState.gurrenOriginalSize*formScale);
+    if(typeof ctxB.setHeartHitbox==="function"&&Number.isFinite(_superState.gurrenOriginalHitbox))
+        ctxB.setHeartHitbox(_superState.gurrenOriginalHitbox*formScale);
+    ctxB.setHeartSpeed(_superState.gurrenOriginalSpeed*speedBonus);
+    window._currentHeartSpeed=_superState.gurrenOriginalSpeed*speedBonus;
+    _superState.gurrenActiveLevel=nextLevel;
+    _superState.gurrenAutoDrills=[];
+    _superState.gurrenAutoDrillReadyAt=nextLevel>=2?Date.now()+1500:0;
+    _superState.gurrenTrailStones=[];
+    _superState.gurrenStoneCharges=0;
+    if(typeof ctxB.addShake==="function")ctxB.addShake(nextLevel>=2?14:9);
+    if(typeof ctxB.addFlash==="function")ctxB.addFlash(nextLevel>=2?7:5,nextLevel>=2?"#52dfff":"#ff8c35");
+    var formName=nextLevel>=2?"ГУРРЕН ЛАГАНН":"ГУРРЕН";
+    if(typeof ctxB.spawnFloatingText==="function")ctxB.spawnFloatingText(ctxB.getHeartX(),ctxB.getHeartY()-38,"🔥 "+formName+"!","#ffb347");
+    if(typeof playArenaSound==="function")playArenaSound(nextLevel>=2?260:190,"sawtooth",0.35,0.14);
+    if(typeof sfxUIMastery==="function")sfxUIMastery();
+    updateSuperButton();
+    return true;
+}
+function toggleGurrenForm() {
+    var card=typeof getMainCard==="function"?getMainCard():null;
+    if(!isGurrenMainCard(card))return false;
+    var currentLevel=mbGurrenActiveLevel();
+    var maxLevel=mbGurrenMaxUnlockedLevel();
+    var targetLevel=currentLevel<=0?mbGurrenSelectedLevel():currentLevel+1;
+    if(targetLevel>maxLevel){
+        if(typeof showFloatingText==="function")showFloatingText("Открыты все доступные формы Гуррена!","#8edbff");
+        return false;
+    }
+    return mbGurrenApplyCombatLevel(targetLevel);
+}
+function stepGurrenFormDown() {
+    if(!isGurrenMainCard())return false;
+    var currentLevel=mbGurrenActiveLevel();
+    if(currentLevel<=0){
+        if(typeof showFloatingText==="function")showFloatingText("Ты уже в обычной форме.","#ffb36b");
+        return false;
+    }
+    return mbGurrenApplyCombatLevel(currentLevel-1);
 }
 function useGurrenDrillSkill() {
     if(!isGurrenMainCard()||!_superState.gurrenTransformed){
@@ -3094,7 +3147,7 @@ function resetAllCooldowns() {
 function updateSuperButton() {
     updateWhitebeardSkillButton();
     if (typeof window !== "undefined" && window.__mbBossTestMode && window.__mbBossTestAbilityMode === "passive") {
-        ["superBtn","superBtn2","superBtnDeactivate","whitebeardSkillBtn","gurrenToggleBtn","gurrenDrillBtn"].forEach(function(id){
+        ["superBtn","superBtn2","superBtnDeactivate","whitebeardSkillBtn","gurrenToggleBtn","gurrenBackBtn","gurrenDrillBtn"].forEach(function(id){
             var hiddenBtn=document.getElementById(id); if(hiddenBtn)hiddenBtn.style.display="none";
         });
         return;
@@ -3138,6 +3191,7 @@ function updateSuperButton() {
     }
 
     var gurrenToggleBtn = document.getElementById("gurrenToggleBtn");
+    var gurrenBackBtn = document.getElementById("gurrenBackBtn");
     var gurrenDrillBtn = document.getElementById("gurrenDrillBtn");
     if (mainCard && mainCard.gurrenCard === true && (isUnique || isArena)) {
         btn.style.display = "none";
@@ -3145,29 +3199,44 @@ function updateSuperButton() {
         if (btnDeact) btnDeact.style.display = "none";
         var wbHiddenForGurren = document.getElementById("whitebeardSkillBtn");
         if (wbHiddenForGurren) wbHiddenForGurren.style.display = "none";
+        var activeFormLevel=mbGurrenActiveLevel();
+        var maxFormLevel=mbGurrenMaxUnlockedLevel();
+        var startFormLevel=mbGurrenSelectedLevel();
         if (gurrenToggleBtn) {
             gurrenToggleBtn.style.display = "block";
             gurrenToggleBtn.disabled = false;
-            var gurrenLevelTwo = Number(mainCard.gurrenLevel) >= 2;
-            gurrenToggleBtn.textContent = _superState.gurrenTransformed ? "↩ ВЕРНУТЬ ОБЫЧНУЮ ФОРМУ [Q]" : (gurrenLevelTwo ? "🔥 ГУРРЕН ЛАГАНН [Q]" : "🌀 СПИРАЛЬНАЯ ФОРМА [Q]");
-            gurrenToggleBtn.style.background = _superState.gurrenTransformed
-                ? "linear-gradient(135deg,#b34d23,#6f1c25)"
-                : "linear-gradient(135deg,#b74723,#e28a25)";
+            if(activeFormLevel<=0){
+                gurrenToggleBtn.textContent=startFormLevel>=2?"🔥 ГУРРЕН ЛАГАНН [Q]":"🌀 ГУРРЕН [Q]";
+            }else if(activeFormLevel<maxFormLevel){
+                gurrenToggleBtn.textContent="⬆ СЛЕДУЮЩАЯ ФОРМА [Q]";
+            }else{
+                gurrenToggleBtn.textContent="🔥 "+(activeFormLevel>=2?"ГУРРЕН ЛАГАНН":"ГУРРЕН")+" · MAX";
+            }
+            gurrenToggleBtn.style.background = activeFormLevel>=2
+                ? "linear-gradient(135deg,#176c9a,#3a2a82)"
+                : (activeFormLevel===1?"linear-gradient(135deg,#b34d23,#6f1c25)":"linear-gradient(135deg,#b74723,#e28a25)");
+        }
+        if (gurrenBackBtn) {
+            gurrenBackBtn.style.display=activeFormLevel>0?"block":"none";
+            gurrenBackBtn.disabled=activeFormLevel<=0||!!(_superState.gurrenDrill&&_superState.gurrenDrill.active);
+            gurrenBackBtn.textContent=activeFormLevel>=2?"⬇ ГУРРЕН [E]":"⬇ ОБЫЧНОЕ СЕРДЕЧКО [E]";
+            gurrenBackBtn.style.background=gurrenBackBtn.disabled?"#555":"linear-gradient(135deg,#505b70,#303846)";
         }
         if (gurrenDrillBtn) {
             var gurrenReadyIn = Math.max(0, Number(_superState.gurrenDrillReadyAt || 0) - Date.now());
             var gurrenActive = !!(_superState.gurrenDrill && _superState.gurrenDrill.active);
-            gurrenDrillBtn.style.display = _superState.gurrenTransformed ? "block" : "none";
-            gurrenDrillBtn.disabled = !_superState.gurrenTransformed || gurrenReadyIn > 0 || gurrenActive;
+            gurrenDrillBtn.style.display = activeFormLevel>0 ? "block" : "none";
+            gurrenDrillBtn.disabled = activeFormLevel<=0 || gurrenReadyIn > 0 || gurrenActive;
             gurrenDrillBtn.textContent = gurrenActive
                 ? "⛏ РЫВОК ×2 · " + Math.max(0, (_superState.gurrenDrill.endsAt - Date.now()) / 1000).toFixed(1) + "с"
-                : (gurrenReadyIn > 0 ? "⏳ БУРОВОЙ РЫВОК (" + Math.ceil(gurrenReadyIn / 1000) + "с)" : "⛏ БУРОВОЙ РЫВОК [E]");
+                : (gurrenReadyIn > 0 ? "⏳ БУРОВОЙ РЫВОК (" + Math.ceil(gurrenReadyIn / 1000) + "с)" : "⛏ БУРОВОЙ РЫВОК [R]");
             gurrenDrillBtn.style.background = gurrenDrillBtn.disabled ? "#555" : "linear-gradient(135deg,#8b6037,#c58c4c)";
             gurrenDrillBtn.style.animation = gurrenDrillBtn.disabled ? "none" : "superPulse 2s infinite";
         }
         return;
     }
     if (gurrenToggleBtn) gurrenToggleBtn.style.display = "none";
+    if (gurrenBackBtn) gurrenBackBtn.style.display = "none";
     if (gurrenDrillBtn) gurrenDrillBtn.style.display = "none";
     if (_superState.gurrenTransformed) deactivateGurrenForm(getBossContext(), false);
 
@@ -4412,7 +4481,7 @@ function renderSuperVisuals() {
         ctx.restore();
     }
 
-    if (_superState.gurrenTransformed && mbGurrenSelectedLevel() >= 2 && Number(_superState.gurrenBurrowUntil) <= Date.now()) {
+    if (_superState.gurrenTransformed && mbGurrenActiveLevel() >= 2 && Number(_superState.gurrenBurrowUntil) <= Date.now()) {
         ctx.save();
         ctx.translate(hx,hy);
         ctx.scale(2.5,2.5);
@@ -5386,6 +5455,7 @@ setInterval(patchSuperButtons, 1000);
 // ========== ЭКСПОРТ ==========
 window.toggleSuper = toggleSuper;
 window.toggleGurrenForm = toggleGurrenForm;
+window.stepGurrenFormDown = stepGurrenFormDown;
 window.useGurrenDrillSkill = useGurrenDrillSkill;
 window.activateDekuDashSmash = activateDekuDashSmash;
 window.activateDekuEarthShatter = activateDekuEarthShatter;
