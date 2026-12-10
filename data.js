@@ -2260,8 +2260,30 @@ const cardStats = {
 let cardWeights = { "Обычная":45,"Редкая":25,"Сверх редкая":12,"Эпик":8,"Мифическая":5,"Легендарная":3,"Секретная":1.5,"Эволюционная":0.0001,"Босс":0 };
 const enemyNames = ["Эльф-лучник","Голем","Орк-берсерк","Слизь-убийца","Гоблин-шаман","Скелет-воин","Тёмный маг","Вампир-князь","Драконий прихвостень","Лесной дух","Кровавый берсерк","Ледяной элементаль"];
 const enemyStatusPool = [null, null, null, { type: "freezeStacks", value: 1 }, { type: "bleed", value: 0.1 }, { type: "shock", chance: 0.1 }];
-const shopItemsPool = { common: [{ name: "Обычная карта", type: "card", rarity: "Обычная", cost: 25 }, { name: "Зелье урона x1.3", type: "buff", buffId: "dmg13", duration: 7200000, cost: 150 }], rare: [{ name: "Редкая карта", type: "card", rarity: "Редкая", cost: 55 }, { name: "Зелье удачи", type: "buff", buffId: "luck13", duration: 7200000, cost: 150 }], epic: [{ name: "Эпик карта", type: "card", rarity: "Эпик", cost: 180 }, { name: "Зелье урона x2", type: "buff", buffId: "doubleDamage", duration: 14400000, cost: 800 }] };
-const specialPotions = [{ name: "🧪 Зелье урона x4", desc: "12 часов", buffId: "quadDamage", duration: 43200000, cost: 3000 }, { name: "🧪 Зелье звёзд x2", desc: "6 часов", buffId: "doubleStars", duration: 21600000, cost: 5000 }, { name: "🧪 Зелье HP x3", desc: "4 часа", buffId: "tripleHp", duration: 14400000, cost: 2000 }];
+const shopItemsPool = {
+    common: [
+        { name: "Обычная карта", type: "card", rarity: "Обычная", cost: 25 },
+        { name: "Зелье силы", icon: "🧪", type: "buff", rarity: "Обычная", rarityClass: "common", desc: "Урон ×1.3 · 1 час", buffId: "dmg13", duration: 3600000, cost: 250 },
+        { name: "Малое зелье жизни", icon: "🧪", type: "buff", rarity: "Обычная", rarityClass: "common", desc: "Максимальное HP ×1.25 · 1 час", buffId: "hp125", duration: 3600000, cost: 250 }
+    ],
+    rare: [
+        { name: "Редкая карта", type: "card", rarity: "Редкая", cost: 55 }
+    ],
+    epic: [
+        { name: "Эпик карта", type: "card", rarity: "Эпик", cost: 180 },
+        { name: "Зелье двойного удара", icon: "🧪", type: "buff", rarity: "Эпическая", rarityClass: "epic", desc: "Урон ×2 · 45 минут", buffId: "doubleDamage", duration: 2700000, cost: 1200 },
+        { name: "Эликсир титана", icon: "🧪", type: "buff", rarity: "Эпическая", rarityClass: "epic", desc: "Максимальное HP ×2 · 45 минут", buffId: "doubleHp", duration: 2700000, cost: 1100 },
+        { name: "Зелье берсерка", icon: "🧪", type: "buff", rarity: "Эпическая", rarityClass: "epic", desc: "Урон ×2 + HP ×1.5 · 25 минут", effects: [{ buffId: "doubleDamage", duration: 1500000 }, { buffId: "hp150", duration: 1500000 }], cost: 2200 }
+    ]
+};
+const specialPotions = [
+    { name: "Зелье ярости", icon: "🧪", type: "buff", rarity: "Легендарная", rarityClass: "legendary", desc: "Урон ×3 · 20 минут", buffId: "tripleDamage", duration: 1200000, cost: 5000 },
+    { name: "Эликсир колосса", icon: "🧪", type: "buff", rarity: "Легендарная", rarityClass: "legendary", desc: "Максимальное HP ×3 · 20 минут", buffId: "tripleHp", duration: 1200000, cost: 4500 },
+    { name: "Зелье боевого духа", icon: "🧪", type: "buff", rarity: "Легендарная", rarityClass: "legendary", desc: "Урон ×2 + HP ×2 + иммунитет к усталости · 15 минут", effects: [{ buffId: "doubleDamage", duration: 900000 }, { buffId: "doubleHp", duration: 900000 }, { buffId: "fatigueImmune", duration: 900000 }], cost: 7500 },
+    { name: "Эликсир абсолютной силы", icon: "🧪", type: "buff", rarity: "Секретная", rarityClass: "secret", desc: "Урон ×4 + максимальное HP ×3 · 15 минут", effects: [{ buffId: "quadDamage", duration: 900000 }, { buffId: "tripleHp", duration: 900000 }], cost: 20000 },
+    { name: "Зелье верховного бога", icon: "🧪", type: "buff", rarity: "Секретная", rarityClass: "secret", desc: "Урон ×4 + HP ×3 + иммунитет к усталости · 10 минут", effects: [{ buffId: "quadDamage", duration: 600000 }, { buffId: "tripleHp", duration: 600000 }, { buffId: "fatigueImmune", duration: 600000 }], cost: 35000 },
+    { name: "Зелье звёздного владыки", icon: "🧪", type: "buff", rarity: "Секретная", rarityClass: "secret", desc: "Урон ×2 + HP ×3 + звёзды ×3 · 12 минут", effects: [{ buffId: "doubleDamage", duration: 720000 }, { buffId: "tripleHp", duration: 720000 }, { buffId: "tripleStars", duration: 720000 }], cost: 28000 }
+];
 const bulkSellOptions = [{ name: "Обычные", rarity: "Обычная" }, { name: "Редкие", rarity: "Редкая" }, { name: "Сверхредкие", rarity: "Сверх редкая" }, { name: "Эпики", rarity: "Эпик" }, { name: "Мифические", rarity: "Мифическая" }, { name: "Легендарные", rarity: "Легендарная" }];
 const autoRestOptions = [{ name: "90%", threshold: 90 }, { name: "80%", threshold: 80 }, { name: "70%", threshold: 70 }, { name: "60%", threshold: 60 }, { name: "50%", threshold: 50 }, { name: "40%", threshold: 40 }, { name: "35%", threshold: 35 }, { name: "30%", threshold: 30 }, { name: "25%", threshold: 25 }, { name: "20%", threshold: 20 }, { name: "15%", threshold: 15 }, { name: "10%", threshold: 10 }, { name: "5%", threshold: 5 }, { name: "1%", threshold: 1 }];
 
