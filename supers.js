@@ -2897,7 +2897,15 @@ function mbGurrenApplyCombatLevel(targetLevel, contextOverride) {
     var nextLevel=Math.max(0,Math.min(maxLevel,Math.floor(Number(targetLevel)||0)));
     var currentLevel=mbGurrenActiveLevel();
     if(nextLevel===currentLevel)return true;
+    var switchNow=Date.now();
+    var switchReadyAt=Number(_superState.gurrenSwitchReadyAt)||0;
+    if(switchNow<switchReadyAt){
+        var switchRemain=((switchReadyAt-switchNow)/1000).toFixed(1);
+        if(typeof showFloatingText==="function")showFloatingText("Переключение форм: "+switchRemain+" сек.","#8edbff");
+        return false;
+    }
     if(nextLevel<=0){
+        _superState.gurrenSwitchReadyAt=switchNow+1500;
         deactivateGurrenForm(ctxB,false);
         if(typeof ctxB.spawnFloatingText==="function")ctxB.spawnFloatingText(ctxB.getHeartX(),ctxB.getHeartY()-34,"ОБЫЧНОЕ СЕРДЕЧКО","#ffb36b");
         if(typeof sfxUIMastery==="function")sfxUIMastery();
@@ -2914,6 +2922,7 @@ function mbGurrenApplyCombatLevel(targetLevel, contextOverride) {
         if(typeof showFloatingText==="function")showFloatingText("Сначала верни обычную форму в предыдущем бою.","#ff7777");
         return false;
     }
+    _superState.gurrenSwitchReadyAt=switchNow+1500;
     var formScale=nextLevel>=2?2.5:1.5;
     var speedBonus=nextLevel>=2?1.15:1.35;
     ctxB.setHeartSize(_superState.gurrenOriginalSize*formScale);
