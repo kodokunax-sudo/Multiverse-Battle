@@ -123,7 +123,7 @@
             '</div>';
     }
 
-    function renderFormTabs(card, maxVisible) {
+    function renderFormTabs(card, maxVisible, cardIndex) {
         const unlocked = getUnlockedLevel(card);
         const selected = getSelectedLevel(card);
         let html = '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:10px 0 14px;">';
@@ -131,7 +131,7 @@
             const config = getConfig(level);
             const active = selected === level;
             const color = typeof getRarityColor === "function" ? getRarityColor(config.rarity) : "#9edfff";
-            html += '<button type="button" class="btn" onclick="setGurrenLevel(' + level + ')" style="padding:8px 12px;min-width:42px;border:1px solid ' +
+            html += '<button type="button" class="btn" onclick="setGurrenLevel(' + cardIndex + ',' + level + ')" style="padding:8px 12px;min-width:42px;border:1px solid ' +
                 (active ? "#80e3ff" : "rgba(255,255,255,.13)") + ';background:' +
                 (active ? "rgba(43,146,197,.35)" : "rgba(0,0,0,.25)") + ';color:' + (active ? "#fff" : color) + ';">' +
                 (active ? "● " : "") + level + '</button>';
@@ -140,7 +140,7 @@
         return html;
     }
 
-    function renderCostPanel(card, nextLevel, unique) {
+    function renderCostPanel(card, nextLevel, unique, cardIndex) {
         const config = getConfig(nextLevel);
         const cost = getCost(nextLevel);
         const exp = Math.max(0, Number(card.masteryExp) || 0);
@@ -164,7 +164,7 @@
         if (hasStarConflict(card, nextLevel)) {
             html += '<div style="font-size:11px;color:#ff9999;text-align:center;margin:8px 0;">У тебя уже есть другая звёздная карта. Для шестого уровня нужен свободный звёздный слот.</div>';
         }
-        html += '<button class="btn btn-primary" type="button" onclick="upgradeGurrenNext()" ' +
+        html += '<button class="btn btn-primary" type="button" onclick="upgradeGurrenNext(' + cardIndex + ')" ' +
             (!enough ? "disabled" : "") +
             ' style="width:100%;margin-top:8px;padding:13px;font-weight:900;">' +
             (unique ? "🌀 ПРОДОЛЖИТЬ ЭВОЛЮЦИЮ" : "⬆️ ПРОКАЧАТЬ ДО " + nextLevel + " УРОВНЯ") + '</button>';
@@ -172,7 +172,7 @@
         return html;
     }
 
-    function showNormalUpgrade(card) {
+    function showNormalUpgrade(card, cardIndex) {
         const selected = getSelectedLevel(card);
         const unlocked = getUnlockedLevel(card);
         let html = '<h2 style="margin:0 0 5px;text-align:center;">⭐ ПРОКАЧКА КАРТЫ</h2>';
@@ -189,14 +189,14 @@
         }
         html += '</div>';
         html += '<div style="text-align:center;font-size:10px;color:#aab8ca;">ПРОГРЕСС ПЕРВОЙ СТАДИИ · ' + Math.min(unlocked, 3) + '/3</div>';
-        html += renderFormTabs(card, 3);
-        if (unlocked < 8) html += renderCostPanel(card, unlocked + 1, false);
+        html += renderFormTabs(card, 3, cardIndex);
+        if (unlocked < 8) html += renderCostPanel(card, unlocked + 1, false, cardIndex);
         html += '<div style="font-size:10px;color:#8f9caf;text-align:center;margin-top:10px;">Покупка открывает только следующий уровень. Переключение между уже открытыми формами бесплатное.</div>';
         html += '<button class="btn" type="button" onclick="closeModal()" style="width:100%;padding:10px;margin-top:10px;background:#555;">Закрыть</button>';
         return html;
     }
 
-    function showUniqueUpgrade(card) {
+    function showUniqueUpgrade(card, cardIndex) {
         const selected = getSelectedLevel(card);
         const unlocked = getUnlockedLevel(card);
         const current = getConfig(selected);
@@ -210,7 +210,7 @@
             const open = entry.level <= unlocked;
             const active = entry.level === selected;
             const color = typeof getRarityColor === "function" ? getRarityColor(entry.rarity) : "#9edfff";
-            html += '<button type="button" ' + (open ? 'onclick="setGurrenLevel(' + entry.level + ')"' : "disabled") +
+            html += '<button type="button" ' + (open ? 'onclick="setGurrenLevel(' + cardIndex + ',' + entry.level + ')"' : "disabled") +
                 ' style="min-width:0;text-align:left;padding:10px 9px;border-radius:11px;border:1px solid ' +
                 (active ? "#8de5ff" : open ? "rgba(130,190,255,.25)" : "rgba(255,255,255,.08)") +
                 ';background:' + (active ? "linear-gradient(135deg,rgba(24,113,166,.55),rgba(86,55,142,.5))" : open ? "rgba(16,35,57,.7)" : "rgba(0,0,0,.28)") +
@@ -228,7 +228,7 @@
         html += '<div style="font-size:11px;color:#9fdcff;margin-top:3px;">' + current.rarity + ' · ' + current.stage + '</div>';
         html += renderStats(card);
         html += '</div>';
-        if (unlocked < 8) html += renderCostPanel(card, unlocked + 1, true);
+        if (unlocked < 8) html += renderCostPanel(card, unlocked + 1, true, cardIndex);
         else html += '<div style="padding:15px;text-align:center;color:#8ef0c2;font-weight:900;border:1px solid rgba(100,230,180,.3);border-radius:12px;margin-top:10px;">🏆 ВСЕ 8 УРОВНЕЙ ОТКРЫТЫ</div>';
         html += '<div style="font-size:10px;color:#9ba9bd;text-align:center;margin-top:10px;">Закрытые формы нельзя выбрать или купить в обход предыдущих. Переключение между открытыми формами бесплатное.</div>';
         html += '<button class="btn" type="button" onclick="closeModal()" style="width:100%;padding:10px;margin-top:10px;background:#555;">Закрыть</button>';
@@ -246,15 +246,14 @@
         if (!content || !overlay) return;
 
         content.innerHTML = getUnlockedLevel(card) >= 4
-            ? showUniqueUpgrade(card)
-            : showNormalUpgrade(card);
+            ? showUniqueUpgrade(card, Number(cardIndex))
+            : showNormalUpgrade(card, Number(cardIndex));
         overlay.style.display = "flex";
     }
 
-    function setGurrenLevel(targetValue) {
-        const card = Array.isArray(myCards) ? myCards.find(function (item) { return item && item.gurrenCard === true; }) : null;
-        if (!card) return false;
-        const cardIndex = myCards.indexOf(card);
+    function setGurrenLevel(cardIndex, targetValue) {
+        const card = Array.isArray(myCards) ? myCards[Number(cardIndex)] : null;
+        if (!card || card.gurrenCard !== true) return false;
         const target = clampLevel(targetValue);
         const unlocked = getUnlockedLevel(card);
 
@@ -277,10 +276,9 @@
         return true;
     }
 
-    function upgradeGurrenNext() {
-        const card = Array.isArray(myCards) ? myCards.find(function (item) { return item && item.gurrenCard === true; }) : null;
-        if (!card) return false;
-        const cardIndex = myCards.indexOf(card);
+    function upgradeGurrenNext(cardIndex) {
+        const card = Array.isArray(myCards) ? myCards[Number(cardIndex)] : null;
+        if (!card || card.gurrenCard !== true) return false;
         syncGurrenCardData(card);
 
         const unlocked = getUnlockedLevel(card);
