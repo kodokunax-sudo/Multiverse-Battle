@@ -2914,7 +2914,7 @@ function useGurrenDrillThrowSkill() {
         travelled:0,maxDistance:720,life:1.15,trail:[],
         uniqueHoming:unique,bossHit:false,contextType:ctxB.type||"arena"
     };
-    _superState.gurrenThrowReadyAt=now+12000;
+    _superState.gurrenThrowReadyAt=now+20000;
     if(typeof ctxB.addShake==="function")ctxB.addShake(8);
     if(typeof ctxB.addFlash==="function")ctxB.addFlash(3,unique?"#48dcff":"#ff9b43");
     if(typeof ctxB.spawnFloatingText==="function"){
@@ -2983,7 +2983,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
             if(mbGurrenDistanceToSegment(Number(bossPos.x),Number(bossPos.y),oldX,oldY,nextX,nextY)<=bossRadius+drill.hitRadius){
                 drill.bossHit=true;
                 var maxHp=Math.max(0,Number(ctxB.getBossMaxHp&&ctxB.getBossMaxHp())||0);
-                var fraction=drill.uniqueHoming?0.05:0.03;
+                var fraction=0.10;
                 var amount=Math.max(1,Math.floor(maxHp*fraction));
                 var dealt=typeof window.MBApplyBossDamage==="function"
                     ? Number(window.MBApplyBossDamage(ctxB,amount,"Гуррен-Лаганн: Бросок бура"))||0
