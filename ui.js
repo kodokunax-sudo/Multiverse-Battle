@@ -624,12 +624,22 @@ function renderShop() {
                 '</div></div><div class="potion-shop-buy"><span class="shop-price">' + Number(it.cost || 0).toLocaleString("ru-RU") + '⭐</span>' +
                 '<button class="btn btn-primary" style="padding:6px 12px;" onclick="buyShopItem(' + i + ')">Купить</button></div></div>';
         }
+        if (it.type === "compoundV" || it.type === "sukunaFingers") {
+            const isSukuna = it.type === "sukunaFingers";
+            const accent = isSukuna ? "#ff5b67" : "#b77bff";
+            return '<div class="shop-item" style="display:flex;align-items:center;gap:11px;padding:11px;border:1px solid ' + accent + '55;border-left:4px solid ' + accent + ';border-radius:12px;background:linear-gradient(110deg,' + accent + '18,rgba(0,0,0,.2));">' +
+                '<div style="width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:10px;background:' + accent + '20;font-size:25px;">' + escapeHtml(it.icon || (isSukuna ? "🗿" : "💉")) + '</div>' +
+                '<div style="flex:1;min-width:0;"><strong style="font-size:14px;">' + escapeHtml(it.name || "Редкий товар") + '</strong>' +
+                '<br><small style="color:#aaa;">' + escapeHtml(it.desc || "") + '</small></div>' +
+                '<div style="text-align:right;flex:0 0 auto;"><div class="shop-price">' + Number(it.cost || 0).toLocaleString("ru-RU") + '⭐</div>' +
+                '<button class="btn btn-primary" style="padding:6px 10px;margin-top:3px;" onclick="buyShopItem(' + i + ')">Купить</button></div></div>';
+        }
         if (it.type === "shopCard") {
             const rarityClass = rarityColors[it.rarity] || "common";
             const cardImage = typeof getCardImage === "function" ? getCardImage(it.cardName) : null;
             const imageHtml = cardImage
                 ? '<img src="' + escapeHtml(cardImage) + '" alt="' + escapeHtml(it.cardName) + '" loading="lazy" decoding="async" style="width:58px;height:68px;object-fit:cover;border-radius:9px;border:1px solid rgba(255,255,255,.2);">'
-                : '<div style="width:58px;height:68px;display:grid;place-items:center;border-radius:9px;background:rgba(255,255,255,.07);font-size:26px;">🃏</div>';
+                : '';
             return '<div class="shop-item mb-shop-card-offer" style="display:flex;align-items:center;gap:11px;padding:10px;border:1px solid rgba(255,255,255,.14);border-left:4px solid var(--rarity-color,#aaa);background:linear-gradient(110deg,rgba(255,255,255,.07),rgba(0,0,0,.2));border-radius:12px;">' +
                 imageHtml +
                 '<div style="flex:1;min-width:0;"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><strong style="font-size:14px;">' + escapeHtml(it.name) + '</strong>' +
@@ -658,8 +668,6 @@ function renderShop() {
     
     let artHtml = ''; 
     if (rebirthCount >= 4) { 
-        artHtml += '<div class="shop-item"><div><b>🗿 Пальцы Сукуны</b><br><small>Усиливает одного героя на 1 час: +50% урона, +40% HP.</small></div><div><span class="shop-price">15000⭐</span><button class="btn" style="padding:6px 12px;" onclick="' + (hasSukunaFingers ? 'showSukunaModal()' : 'buySukuna()') + '">' + (hasSukunaFingers ? 'Выбрать героя' : 'Купить') + '</button></div></div>'; 
-        artHtml += '<div class="shop-item"><div><b>💉 Препарат V</b><br><small>Баффает героя: +20% урона, +30% HP.</small></div><div><span class="shop-price">5000⭐</span><button class="btn" style="padding:6px 12px;" onclick="showCompoundVModal()">Купить</button></div></div>'; 
         artHtml += '<div class="shop-item"><div><b>📓 Тетрадь смерти</b></div><div><input id="dnInput" type="number" min="1" style="width:60px;background:rgba(0,0,0,0.5);color:white;border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:4px;text-align:center;" value="' + (deathNoteTarget || '') + '" placeholder="Волна"><span class="shop-price">500к⭐</span><button class="btn" style="padding:4px 10px;" onclick="buyDeathNote()">Купить</button></div></div>'; 
         artHtml += '<div class="shop-item"><div><b>🔥 Огонь Дома</b></div><div><button class="btn use-artifact-btn" onclick="useFireArtifact()" ' + (hasFireArtifact ? '' : 'disabled') + '>' + (hasFireArtifact ? '🔥 Исп.' : 'Купить (100к)') + '</button></div></div>'; 
     } else { 
