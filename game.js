@@ -2955,7 +2955,17 @@ startMainMusic();
 
 // ========== ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ==========
 function getRebirthMult() { return 1 + rebirthCount * 0.3; }
-function getStarMult() { let mult = 1 + rebirthCount * 0.3; if (newcomerBonus && Date.now() < newcomerBonusEnd) mult += 2; if (activeBuffs && activeBuffs["starsX10000"] > Date.now()) mult *= 10000; return mult; }
+function getStarMult() {
+    let mult = 1 + rebirthCount * 0.3;
+    const now = Date.now();
+    // Стартовый бонус новичка остаётся приоритетным, чтобы не складывать его
+    // случайно с временными зельями звёзд.
+    if (newcomerBonus && now < newcomerBonusEnd) mult += 2;
+    else if (activeBuffs && activeBuffs["tripleStars"] > now) mult *= 3;
+    else if (activeBuffs && activeBuffs["doubleStars"] > now) mult *= 2;
+    if (activeBuffs && activeBuffs["starsX10000"] > now) mult *= 10000;
+    return mult;
+}
 function normalizeMainCard() { if (team.length === 0) { mainCardIndex = -1; } else { if (mainCardIndex < 0 || mainCardIndex >= team.length) { mainCardIndex = 0; } } }
 window.normalizeMainCard = normalizeMainCard;
 function setMainCard(idxInTeam) { if (idxInTeam >= 0 && idxInTeam < team.length) { mainCardIndex = idxInTeam; saveAll(); renderTeam(); showFloatingText("👑 Главный выбран!", "#f5af19"); } }
@@ -3134,11 +3144,14 @@ function updatePlayerStats() {
     let fm = 1 - fatigue / 100; 
     let base = 5 + getUpgradeTotalValue('damage'); 
     let total = (base + (window.teamDamage || 0)) * fm; 
-    let db = 1.0; 
-    if (activeBuffs["doubleDamage"] && activeBuffs["doubleDamage"] > Date.now()) db = 2.0; 
-    else if (activeBuffs["dmg13"] && activeBuffs["dmg13"] > Date.now()) db = 1.3; 
-    else if (activeBuffs["dmg15"] && activeBuffs["dmg15"] > Date.now()) db = 1.5; 
-    else if (activeBuffs["quadDamage"] && activeBuffs["quadDamage"] > Date.now()) db = 4.0; 
+    let db = 1.0;
+    const buffNow = Date.now();
+    if (activeBuffs["quadDamage"] && activeBuffs["quadDamage"] > buffNow) db = 4.0;
+    else if (activeBuffs["tripleDamage"] && activeBuffs["tripleDamage"] > buffNow) db = 3.0;
+    else if (activeBuffs["doubleDamage"] && activeBuffs["doubleDamage"] > buffNow) db = 2.0;
+    else if (activeBuffs["dmg15"] && activeBuffs["dmg15"] > buffNow) db = 1.5;
+    else if (activeBuffs["dmg13"] && activeBuffs["dmg13"] > buffNow) db = 1.3;
+    else if (activeBuffs["dmg115"] && activeBuffs["dmg115"] > buffNow) db = 1.15; 
     let fd = Math.floor(total * m.dmgMult * db);
     let newcomerDamageBonusActive = typeof newcomerDamageBonusEnd === "number" &&
         newcomerDamageBonusEnd > Date.now() && currentSlot >= 0;
@@ -3148,9 +3161,11 @@ function updatePlayerStats() {
     let baseHp = 50 + upgrades.hp.level * upgrades.hp.increment; 
     let totalHp = (baseHp + (window.teamHpBonus || 0)) * fm * m.hpMult; 
     if (hasSukunaFingers && sukunaTarget && sukunaExpireTime > Date.now()) totalHp *= 1.4; 
-    let hb = 1.0; 
-    if (activeBuffs["doubleHp"] && activeBuffs["doubleHp"] > Date.now()) hb = 2.0; 
-    else if (activeBuffs["tripleHp"] && activeBuffs["tripleHp"] > Date.now()) hb = 3.0; 
+    let hb = 1.0;
+    if (activeBuffs["tripleHp"] && activeBuffs["tripleHp"] > buffNow) hb = 3.0;
+    else if (activeBuffs["doubleHp"] && activeBuffs["doubleHp"] > buffNow) hb = 2.0;
+    else if (activeBuffs["hp150"] && activeBuffs["hp150"] > buffNow) hb = 1.5;
+    else if (activeBuffs["hp125"] && activeBuffs["hp125"] > buffNow) hb = 1.25; 
     let hungerMult = (typeof getHungerHpMult === 'function') ? getHungerHpMult() : 1.0;
     let maxHp = Math.floor(totalHp * hb * hungerMult); 
     if (playerHp > maxHp && !hpDecayInterval) { 
@@ -4587,28 +4602,65 @@ function runAfkTick() {
 
 // ========== ЧЕКПОИНТЫ ==========
 function toggleCheckpoint(cp) { if (activeCheckpoint === cp) { activeCheckpoint = 0; saveAll(); renderCheckpoints(); return; } let action = confirm("🚩 Чекпоинт " + cp + " волна\n\nOK — перейти СЕЙЧАС\nОтмена — использовать при смерти"); if (action) { activeCheckpoint = cp; wave = cp; playerHp = window.playerMaxHp || 100; clicksSinceLastCounter = 0; fatigue = Math.max(0, fatigue - 30); updateFatigue(); updateRestBtn(); resurrectedThisFight = false; generateEnemy(); saveAll(); renderAll(); updatePlayerStats(); renderCheckpoints(); showFloatingText("🚩 Телепорт на волну " + cp + "!", "#ffdd00"); } else { activeCheckpoint = cp; saveAll(); renderCheckpoints(); } }
-function genShopItem() { let r = Math.random(); if (r < 0.3) { return { ...specialPotions[Math.floor(Math.random() * specialPotions.length)], type: "buff", id: Date.now() + "_" + Math.random() }; } let poolKeys = Object.keys(shopItemsPool); let key = poolKeys[Math.floor(Math.random() * poolKeys.length)]; let items = shopItemsPool[key]; return { ...items[Math.floor(Math.random() * items.length)], id: Date.now() + "_" + Math.random() }; }
+function genShopItem() {
+    const roll = Math.random();
+    const premiumRarity = roll < 0.08 ? "Секретная" : (roll < 0.28 ? "Легендарная" : null);
+    if (premiumRarity) {
+        const premiumPool = specialPotions.filter(function(item) { return item && item.rarity === premiumRarity; });
+        if (premiumPool.length) {
+            return { ...premiumPool[Math.floor(Math.random() * premiumPool.length)], type: "buff", id: Date.now() + "_" + Math.random() };
+        }
+    }
+    const poolKeys = Object.keys(shopItemsPool);
+    const key = poolKeys[Math.floor(Math.random() * poolKeys.length)];
+    const items = shopItemsPool[key];
+    return { ...items[Math.floor(Math.random() * items.length)], id: Date.now() + "_" + Math.random() };
+}
 function refreshShop() { for (let i = 0; i < 3; i++) shopItems[i] = genShopItem(); shopRefreshTime = Date.now(); saveAll(); renderShop(); }
 function refreshShopNow() { if (mode !== "moder" && points < 1000) return; if (mode !== "moder") points -= 1000; refreshShop(); renderPoints(); }
 
-function stackBuff(buffId, duration) { 
-    if (buffId === "dmg13" || buffId === "dmg15" || buffId === "doubleDamage" || buffId === "quadDamage") {
-        delete activeBuffs["dmg13"];
-        delete activeBuffs["dmg15"];
-        delete activeBuffs["doubleDamage"];
-        delete activeBuffs["quadDamage"];
-    }
-    if (buffId === "doubleStars" || buffId === "tripleStars") {
-        delete activeBuffs["doubleStars"];
-        delete activeBuffs["tripleStars"];
-    }
-    if (buffId === "doubleHp" || buffId === "tripleHp") {
-        delete activeBuffs["doubleHp"];
-        delete activeBuffs["tripleHp"];
-    }
-    activeBuffs[buffId] = Date.now() + duration; 
-    saveAll(); 
-    renderActiveBuffs(); 
+function clearConflictingBuff(buffId) {
+    const groups = [
+        ["dmg115", "dmg13", "dmg15", "doubleDamage", "tripleDamage", "quadDamage"],
+        ["hp125", "hp150", "doubleHp", "tripleHp"],
+        ["doubleStars", "tripleStars"]
+    ];
+    groups.forEach(function(group) {
+        if (group.indexOf(buffId) !== -1) {
+            group.forEach(function(id) { delete activeBuffs[id]; });
+        }
+    });
+}
+
+function stackBuff(buffId, duration) {
+    if (!buffId || !Number.isFinite(Number(duration)) || Number(duration) <= 0) return;
+    clearConflictingBuff(buffId);
+    activeBuffs[buffId] = Date.now() + Number(duration);
+    saveAll();
+    renderActiveBuffs();
+}
+
+function stackBuffBundle(effects) {
+    if (!Array.isArray(effects) || !effects.length) return false;
+    const now = Date.now();
+    const prepared = effects.map(function(effect) {
+        return {
+            id: effect && (effect.buffId || effect.id),
+            duration: Number(effect && effect.duration)
+        };
+    }).filter(function(effect) {
+        return typeof effect.id === "string" && effect.id &&
+            Number.isFinite(effect.duration) && effect.duration > 0;
+    });
+    if (!prepared.length) return false;
+    prepared.forEach(function(effect) {
+        clearConflictingBuff(effect.id);
+        activeBuffs[effect.id] = now + effect.duration;
+    });
+    saveAll();
+    renderActiveBuffs();
+    if (typeof updatePlayerStats === "function") updatePlayerStats();
+    return true;
 }
 
 window.buyShopItem = function (i) { 
@@ -4616,7 +4668,10 @@ window.buyShopItem = function (i) {
     if (!it || (mode !== "moder" && points < it.cost)) return; 
     if (mode !== "moder") points -= it.cost; 
     if (it.type === "card") { let c = createCard(it.rarity); if (!c) return; myCards.push(c); renderMyCards(); sfxCardObtain(); } 
-    else if (it.type === "buff") { stackBuff(it.buffId, it.duration); } 
+    else if (it.type === "buff") {
+        if (Array.isArray(it.effects) && it.effects.length) stackBuffBundle(it.effects);
+        else stackBuff(it.buffId, it.duration);
+    } 
     shopItems[i] = null; 
     saveAll(); 
     renderShop(); 
