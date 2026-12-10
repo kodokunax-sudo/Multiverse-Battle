@@ -2576,19 +2576,20 @@ function getGurrenStonePositions() {
 }
 window.MBGurrenGetStonePositions = getGurrenStonePositions;
 
+const GURREN_COMBAT_FORM_MAX = 2; // Сейчас в бою реализованы только Гуррен и Гуррен Лаганн.
 function mbGurrenSelectedLevel() {
     var card=typeof getMainCard==="function"?getMainCard():null;
     if(!card||card.gurrenCard!==true)return 1;
-    var unlocked=Math.max(1,Math.min(8,Math.floor(Number(card.gurrenUnlockedLevel)||1)));
+    var unlocked=Math.max(1,Math.min(GURREN_COMBAT_FORM_MAX,Math.floor(Number(card.gurrenUnlockedLevel)||1)));
     return Math.max(1,Math.min(unlocked,Math.floor(Number(card.gurrenLevel)||1)));
 }
 function mbGurrenMaxUnlockedLevel() {
     var card=typeof getMainCard==="function"?getMainCard():null;
-    return card&&card.gurrenCard===true?Math.max(1,Math.min(8,Math.floor(Number(card.gurrenUnlockedLevel)||1))):1;
+    return card&&card.gurrenCard===true?Math.max(1,Math.min(GURREN_COMBAT_FORM_MAX,Math.floor(Number(card.gurrenUnlockedLevel)||1))):1;
 }
 function mbGurrenActiveLevel() {
     return _superState&&_superState.gurrenTransformed
-        ? Math.max(1,Math.min(8,Math.floor(Number(_superState.gurrenActiveLevel)||1))) : 0;
+        ? Math.max(1,Math.min(GURREN_COMBAT_FORM_MAX,Math.floor(Number(_superState.gurrenActiveLevel)||1))) : 0;
 }
 function mbGurrenIsEmpowered() {
     var card=typeof getMainCard==="function"?getMainCard():null;
