@@ -692,8 +692,7 @@ function checkClickTarget(mx, my) {
 
 function mbGurrenTryBlockArenaAttack(projectile) {
     if (!_superState || !_superState.gurrenTransformed ||
-        Number(_superState.gurrenStoneUntil) <= Date.now() ||
-        Number(_superState.gurrenStoneCharges) <= 0 ||
+        !Array.isArray(_superState.gurrenTrailStones) || !_superState.gurrenTrailStones.length ||
         !projectile || projectile.type === "wall" || projectile.type === "healCircle" ||
         projectile.oneshot || projectile.dioAggroNoPlayer) return false;
     var ctxB = typeof getBossContext === "function" ? getBossContext() : null;
@@ -718,7 +717,9 @@ function mbGurrenTryBlockArenaAttack(projectile) {
     for (var i = 0; i < stones.length; i++) {
         var stone = stones[i];
         if (Math.hypot(px - stone.x, py - stone.y) > stone.radius + pr) continue;
-        _superState.gurrenStoneCharges = Math.max(0, Number(_superState.gurrenStoneCharges) - 1);
+        var markerIndex = _superState.gurrenTrailStones.indexOf(stone);
+        if (markerIndex >= 0) _superState.gurrenTrailStones.splice(markerIndex, 1);
+        _superState.gurrenStoneCharges = _superState.gurrenTrailStones.length;
         for (var p = 0; p < 14; p++) {
             var angle = Math.random() * Math.PI * 2;
             var speed = 1.5 + Math.random() * 4;
@@ -3713,15 +3714,7 @@ function renderArena() {
             ctx.bezierCurveTo(9, -1, 3, 4, 0, 7);
             ctx.closePath(); ctx.fill();
             ctx.strokeStyle = "#ffe0a6"; ctx.lineWidth = 1.2; ctx.stroke();
-            ctx.save();
-            ctx.translate(7, -2);
-            ctx.rotate(0.22 + Math.sin(now / 90) * 0.05);
-            ctx.shadowColor = "#ffd06d"; ctx.shadowBlur = 10;
-            ctx.fillStyle = "#d6dbe2"; ctx.strokeStyle = "#fff2c2"; ctx.lineWidth = 1.2;
-            ctx.beginPath(); ctx.moveTo(-2, -5); ctx.lineTo(17, 0); ctx.lineTo(-2, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
-            ctx.strokeStyle = "#a9c2d8"; ctx.lineWidth = 1.5;
-            ctx.beginPath(); ctx.moveTo(0, -3); ctx.lineTo(11, 0); ctx.lineTo(0, 3); ctx.stroke();
-            ctx.restore();
+            if (typeof window.MBDrawGurrenHeadDrill === "function") window.MBDrawGurrenHeadDrill(ctx, 0, 0, 1);
             ctx.restore();
         } else if (dioMainHeart) {
             // Сердце DIO: классический красный SOUL-силуэт с тёмной окантовкой и золотым бликом.
