@@ -59,7 +59,11 @@ function preloadDioSounds() {
         "sound/za-warudo-time-stop-louder.mp3",
         "sound/dios-time-stop-teleportation-sound-effect-1.mp3",
         "sound/dio_muda_muda_muda.mp3",
-        "sound/Voicy_Dio Brando muda muda.mp3"
+        "sound/Voicy_Dio Brando muda muda.mp3",
+        "sound/Gurren!.mp3",
+        "sound/Laggan!.mp3",
+        "sound/Ark-Gurren-Laggan.mp3",
+        "sound/Сверхгалактический Gurren Laggan.mp3"
     ];
     for (var i = 0; i < files.length; i++) {
         try {
