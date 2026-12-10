@@ -2264,7 +2264,8 @@ const shopItemsPool = {
     common: [
         { name: "Обычная карта", type: "card", rarity: "Обычная", cost: 25 },
         { name: "Зелье силы", icon: "🧪", type: "buff", rarity: "Обычная", rarityClass: "common", desc: "Урон ×1.3 · 1 час", buffId: "dmg13", duration: 3600000, cost: 250 },
-        { name: "Малое зелье жизни", icon: "🧪", type: "buff", rarity: "Обычная", rarityClass: "common", desc: "Максимальное HP ×1.25 · 1 час", buffId: "hp125", duration: 3600000, cost: 250 }
+        { name: "Малое зелье жизни", icon: "🧪", type: "buff", rarity: "Обычная", rarityClass: "common", desc: "Максимальное HP ×1.25 · 1 час", buffId: "hp125", duration: 3600000, cost: 250 },
+        { name: "Зелье равновесия", icon: "🧪", type: "buff", rarity: "Обычная", rarityClass: "common", desc: "Урон ×1.3 + HP ×1.25 · 30 минут", effects: [{ buffId: "dmg13", duration: 1800000 }, { buffId: "hp125", duration: 1800000 }], dropWeight: 0.4, cost: 700 }
     ],
     rare: [
         { name: "Редкая карта", type: "card", rarity: "Редкая", cost: 55 }
@@ -2273,16 +2274,21 @@ const shopItemsPool = {
         { name: "Эпик карта", type: "card", rarity: "Эпик", cost: 180 },
         { name: "Зелье двойного удара", icon: "🧪", type: "buff", rarity: "Эпическая", rarityClass: "epic", desc: "Урон ×2 · 45 минут", buffId: "doubleDamage", duration: 2700000, cost: 1200 },
         { name: "Эликсир титана", icon: "🧪", type: "buff", rarity: "Эпическая", rarityClass: "epic", desc: "Максимальное HP ×2 · 45 минут", buffId: "doubleHp", duration: 2700000, cost: 1100 },
-        { name: "Зелье берсерка", icon: "🧪", type: "buff", rarity: "Эпическая", rarityClass: "epic", desc: "Урон ×2 + HP ×1.5 · 25 минут", effects: [{ buffId: "doubleDamage", duration: 1500000 }, { buffId: "hp150", duration: 1500000 }], cost: 2200 }
+        { name: "Зелье берсерка", icon: "🧪", type: "buff", rarity: "Эпическая", rarityClass: "epic", desc: "Урон ×2 + HP ×1.5 · 25 минут", effects: [{ buffId: "doubleDamage", duration: 1500000 }, { buffId: "hp150", duration: 1500000 }], dropWeight: 0.4, cost: 2200 }
     ]
 };
 const specialPotions = [
     { name: "Зелье ярости", icon: "🧪", type: "buff", rarity: "Легендарная", rarityClass: "legendary", desc: "Урон ×3 · 20 минут", buffId: "tripleDamage", duration: 1200000, cost: 5000 },
     { name: "Эликсир колосса", icon: "🧪", type: "buff", rarity: "Легендарная", rarityClass: "legendary", desc: "Максимальное HP ×3 · 20 минут", buffId: "tripleHp", duration: 1200000, cost: 4500 },
-    { name: "Зелье боевого духа", icon: "🧪", type: "buff", rarity: "Легендарная", rarityClass: "legendary", desc: "Урон ×2 + HP ×2 + иммунитет к усталости · 15 минут", effects: [{ buffId: "doubleDamage", duration: 900000 }, { buffId: "doubleHp", duration: 900000 }, { buffId: "fatigueImmune", duration: 900000 }], cost: 7500 },
-    { name: "Эликсир абсолютной силы", icon: "🧪", type: "buff", rarity: "Секретная", rarityClass: "secret", desc: "Урон ×4 + максимальное HP ×3 · 15 минут", effects: [{ buffId: "quadDamage", duration: 900000 }, { buffId: "tripleHp", duration: 900000 }], cost: 20000 },
-    { name: "Зелье верховного бога", icon: "🧪", type: "buff", rarity: "Секретная", rarityClass: "secret", desc: "Урон ×4 + HP ×3 + иммунитет к усталости · 10 минут", effects: [{ buffId: "quadDamage", duration: 600000 }, { buffId: "tripleHp", duration: 600000 }, { buffId: "fatigueImmune", duration: 600000 }], cost: 35000 },
-    { name: "Зелье звёздного владыки", icon: "🧪", type: "buff", rarity: "Секретная", rarityClass: "secret", desc: "Урон ×2 + HP ×3 + звёзды ×3 · 12 минут", effects: [{ buffId: "doubleDamage", duration: 720000 }, { buffId: "tripleHp", duration: 720000 }, { buffId: "tripleStars", duration: 720000 }], cost: 28000 }
+    { name: "Настой стойкости", icon: "🧪", type: "buff", rarity: "Легендарная", rarityClass: "legendary", desc: "Урон ×2 + HP ×2 · 15 минут", effects: [{ buffId: "doubleDamage", duration: 900000 }, { buffId: "doubleHp", duration: 900000 }], dropWeight: 0.4, cost: 7500 },
+    { name: "Зелье несгибаемости", icon: "🧪", type: "buff", rarity: "Легендарная", rarityClass: "legendary", desc: "Иммунитет к усталости · 15 минут", buffId: "fatigueImmune", duration: 900000, cost: 35000 },
+    { name: "Эликсир звёзд", icon: "🧪", type: "buff", rarity: "Легендарная", rarityClass: "legendary", desc: "Получение звёзд ×2 · 30 минут", buffId: "doubleStars", duration: 1800000, cost: 100000 },
+
+    { name: "Эликсир абсолютной силы", icon: "🧪", type: "buff", rarity: "Секретная", rarityClass: "secret", desc: "Урон ×4 · 15 минут", buffId: "quadDamage", duration: 900000, cost: 20000 },
+    { name: "Зелье вечного титана", icon: "🧪", type: "buff", rarity: "Секретная", rarityClass: "secret", desc: "Максимальное HP ×3 · 15 минут", buffId: "tripleHp", duration: 900000, cost: 20000 },
+    { name: "Зелье верховного бога", icon: "🧪", type: "buff", rarity: "Секретная", rarityClass: "secret", desc: "Урон ×4 + HP ×3 · 10 минут", effects: [{ buffId: "quadDamage", duration: 600000 }, { buffId: "tripleHp", duration: 600000 }], dropWeight: 0.4, cost: 35000 },
+    { name: "Зелье абсолютной стойкости", icon: "🧪", type: "buff", rarity: "Секретная", rarityClass: "secret", desc: "Иммунитет к усталости · 30 минут", buffId: "fatigueImmune", duration: 1800000, cost: 150000 },
+    { name: "Эликсир звёздного владыки", icon: "🧪", type: "buff", rarity: "Секретная", rarityClass: "secret", desc: "Получение звёзд ×3 · 30 минут", buffId: "tripleStars", duration: 1800000, cost: 500000 }
 ];
 const bulkSellOptions = [{ name: "Обычные", rarity: "Обычная" }, { name: "Редкие", rarity: "Редкая" }, { name: "Сверхредкие", rarity: "Сверх редкая" }, { name: "Эпики", rarity: "Эпик" }, { name: "Мифические", rarity: "Мифическая" }, { name: "Легендарные", rarity: "Легендарная" }];
 const autoRestOptions = [{ name: "90%", threshold: 90 }, { name: "80%", threshold: 80 }, { name: "70%", threshold: 70 }, { name: "60%", threshold: 60 }, { name: "50%", threshold: 50 }, { name: "40%", threshold: 40 }, { name: "35%", threshold: 35 }, { name: "30%", threshold: 30 }, { name: "25%", threshold: 25 }, { name: "20%", threshold: 20 }, { name: "15%", threshold: 15 }, { name: "10%", threshold: 10 }, { name: "5%", threshold: 5 }, { name: "1%", threshold: 1 }];
