@@ -5190,6 +5190,7 @@
     window.getAntiSpiralBossTarget = function(){return asBoss;};
     window.getAntiSpiralBossPosition = function(){return {x:Number(asBoss.x)||200,y:Number(asBoss.y)||135};};
     window.getAntiSpiralBossAttacks = function(){return asAttacks;};
+    window.getAntiSpiralBossMugannBullets = function(){return asMugannBullets;};
     window.getAntiSpiralBossParticles = function(){return asParticles;};
     window.getAntiSpiralBossHp = function(){return asBossHp;};
     window.getAntiSpiralBossMaxHp = function(){return asBossMaxHp;};
