@@ -304,7 +304,9 @@
         if(typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyIncomingDamage==="function") {
             incoming=window.MBBossTestModifyIncomingDamage(incoming,"stoneSuper");
             if(incoming<=0){ls2SetMessage("ПАССИВКА ЗАЩИТИЛА СЕРДЦЕ",35);return;}
-        }
+n        }
+        if (typeof window.MBGurrenBlockSourceAttack === "function" && window.MBGurrenBlockSourceAttack(sourceAction)) return;
+        if (typeof window.MBGurrenReduceIncomingDamage === "function") incoming = window.MBGurrenReduceIncomingDamage(incoming);
         if (typeof _superState !== "undefined" && _superState.markBuffActive &&
             Number(_superState.markDmgReduction) > 1) {
             incoming = Math.max(1, Math.floor(incoming / _superState.markDmgReduction));
@@ -655,9 +657,11 @@
         if (ls2Invulnerable > 0 && Math.floor(now / 60) % 2 === 0) return;
         var greenSoul = ls2Phase === "green" || (ls2Phase === "gravity" && ls2PhaseTimer > ls2GravityDuration * 0.55);
         c.save(); c.translate(LS2_HEART_X, LS2_HEART_Y);
+        if (typeof _superState !== "undefined" && _superState.gurrenTransformed) c.scale(1.5, 1.5);
         var markCardName = typeof window.getSecretHeartMainCardName === "function" ? window.getSecretHeartMainCardName() : "";
         if (markCardName === "Император Марк" && typeof window.drawSecretHeartTexture === "function" &&
             window.drawSecretHeartTexture(c, 0, 0, 13, markCardName, {rotation:0})) {
+            if (typeof window.MBDrawGurrenHeadDrill === "function") window.MBDrawGurrenHeadDrill(c, 0, 0, 1);
             c.restore();
             return;
         }
@@ -682,6 +686,7 @@
         c.bezierCurveTo(15,1,4,10,0,13); c.closePath(); c.fill(); c.stroke();
         c.shadowBlur=0; c.fillStyle="rgba(255,255,255,.92)";
         c.beginPath(); c.ellipse(-5,-8,2.2,3.3,-.35,0,Math.PI*2); c.fill();
+        if (typeof window.MBDrawGurrenHeadDrill === "function") window.MBDrawGurrenHeadDrill(c, 0, 0, 1);
         c.restore();
     }
 
@@ -4051,6 +4056,7 @@
     function ls2DamageBoss(amount) {
         if (!ls2Active || !(Number(amount)>0)) return false;
         if (typeof window.MBKarsApplyDamageBonus === "function") amount = window.MBKarsApplyDamageBonus(amount);
+        if (typeof window.MBGurrenBoostOutgoingDamage === "function") amount = window.MBGurrenBoostOutgoingDamage(amount);
         if (ls2NativeMode) {
             if ((window.__mbLS2GreenPhase || "normal") === "escape") return true;
             amount = Number(amount);
