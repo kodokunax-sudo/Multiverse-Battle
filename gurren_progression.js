@@ -3,7 +3,7 @@
 
     const GURREN_LEVELS = [
         { level: 1, name: "Гуррен", rarity: "Обычная", stage: "Начальная форма", note: "Базовая форма Гуррена." },
-        { level: 2, name: "Гуррен-Лаганн", rarity: "Эпик", stage: "Эпическая форма", note: "Вторая ступень развития." },
+        { level: 2, name: "Гуррен-Лаганн", rarity: "Эпик", stage: "Эпическая форма", note: "Вторая ступень: полноценное превращение в Гуррен Лаганна." },
         { level: 3, name: "Арк-Гуррен-Лаганн", rarity: "Мифическая", stage: "Мифическая форма", note: "Третья ступень развития." },
         { level: 4, name: "Сверхгалактический Гуррен-Лаганн", rarity: "Легендарная", stage: "Легендарная форма", note: "С этого этапа открывается уникальный интерфейс развития." },
         { level: 5, name: "Пронзающий небеса Гуррен-Лаганн", rarity: "Секретная", stage: "Секретная форма", note: "Пятая ступень развития." },
@@ -12,8 +12,13 @@
         { level: 8, name: "Супер Тенген Топпа Гуррен-Лаганн", rarity: "Звёздная", stage: "Сохранение после ребирта", note: "После покупки восьмого уровня Гуррен сохраняется после ребирта." }
     ];
 
-    const GURREN_SKILL_DESCRIPTION = "Q — СПИРАЛЬНАЯ ФОРМА: размер ×1,5, скорость +35%, урон +10%, поглощение 70% входящего урона. Повторное нажатие Q возвращает обычную форму. E — БУРОВОЙ РЫВОК: скорость ×2 на 1,2 секунды. Гуррен ныряет под землю, по пути летят комья земли и камни, слышен буровой гул; направление задаётся управлением. На пройденном пути остаются 3 камня, каждый может остановить один вражеский снаряд. Перезарядка E — 20 секунд."; 
-    const GURREN_SKILL_DATA = { name: "СПИРАЛЬНАЯ ФОРМА / БУРОВОЙ РЫВОК", desc: GURREN_SKILL_DESCRIPTION, passive: false };
+    function getGurrenSkillDescription(level) {
+        const formDescription = Number(level) >= 2
+            ? "Q — ПРЕВРАЩЕНИЕ В ГУРРЕН ЛАГАННА: размер ×2,5, скорость +15%, поглощение 25% входящего урона, урон +75%. Каждые 1,5 секунды появляется небольшой бур, который наводится на ближайшую вражескую пулю и уничтожает её. Повторное нажатие Q возвращает обычную форму."
+            : "Q — СПИРАЛЬНАЯ ФОРМА: размер ×1,5, скорость +35%, урон +10%, поглощение 70% входящего урона. Повторное нажатие Q возвращает обычную форму.";
+        return formDescription + " E — БУРОВОЙ РЫВОК: скорость ×2 на 1,2 секунды. Гуррен ныряет под землю, по пути летят комья земли и камни, слышен буровой гул; направление задаётся управлением. На пройденном пути остаются 3 камня, каждый может остановить один вражеский снаряд. Перезарядка E — 20 секунд.";
+    }
+    const GURREN_SKILL_DATA = { name: "ПРЕВРАЩЕНИЕ / БУРОВОЙ РЫВОК", desc: "", passive: false };
 
     // Скорость первых четырёх ступеней Гуррена задаётся отдельно.
     // Секретная и звёздная формы используют прежние значения ниже.
@@ -96,7 +101,7 @@
             speed: selectedSpeed,
             sellPrice: Number(stats.sellPrice) || 0,
             unsellable: true,
-            desc: config.note + "\n\n" + GURREN_SKILL_DESCRIPTION
+            desc: config.note + "\n\n" + getGurrenSkillDescription(selected)
         };
         Object.keys(values).forEach(function (key) {
             if (card[key] !== values[key]) {
@@ -108,8 +113,9 @@
             delete card.preGroup;
             changed = true;
         }
-        if (!card.superAbility || card.superAbility.name !== GURREN_SKILL_DATA.name || card.superAbility.desc !== GURREN_SKILL_DATA.desc) {
-            card.superAbility = Object.assign({}, GURREN_SKILL_DATA);
+        const currentSkillData = Object.assign({}, GURREN_SKILL_DATA, { desc: getGurrenSkillDescription(selected) });
+        if (!card.superAbility || card.superAbility.name !== currentSkillData.name || card.superAbility.desc !== currentSkillData.desc) {
+            card.superAbility = currentSkillData;
             changed = true;
         }
         return changed;
