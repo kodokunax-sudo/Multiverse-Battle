@@ -3085,7 +3085,10 @@ function createCard(r, options) {
         let validTemplates = templates.filter(function(t) {
             return mode === "moder" || (t.minRebirth || minRebirth) <= rebirthCount;
         });
-        if (validTemplates.length > 0) {
+        if (options && options.templateName) {
+            template = validTemplates.find(function(t) { return t && t.name === options.templateName; }) || null;
+            if (!template) return null;
+        } else if (validTemplates.length > 0) {
             template = mbChooseDropPotionTemplate(validTemplates, r);
         } else if (r === "Звёздная") {
             return null;
@@ -4721,20 +4724,55 @@ function pickWeightedShopItem(items) {
     return validItems[validItems.length - 1];
 }
 
+function mbGenerateShopCardOffer() {
+    const roll = Math.random();
+    // Chance per shop slot: Common 2%, Rare 1%, Super Rare 0.5%,
+    // Epic 0.25%, Mythic 0.15%, Legendary 0.1%, Secret 0.1%.
+    const tiers = [
+        { rarity: "Секретная", limit: 0.001, cost: 35000 },
+        { rarity: "Легендарная", limit: 0.002, cost: 10000 },
+        { rarity: "Мифическая", limit: 0.0035, cost: 5000 },
+        { rarity: "Эпик", limit: 0.006, cost: 2000 },
+        { rarity: "Сверх редкая", limit: 0.011, cost: 1000 },
+        { rarity: "Редкая", limit: 0.021, cost: 550 },
+        { rarity: "Обычная", limit: 0.041, cost: 100 }
+    ];
+    const tier = tiers.find(function(entry) { return roll < entry.limit; });
+    if (!tier) return null;
+    const templates = (customCardTemplates[tier.rarity] || []).filter(function(template) {
+        if (!template || !template.name || template.name === "Белоус") return false;
+        if (template.patchId && !(window.MBPatches && window.MBPatches.isUnlocked(template.patchId))) return false;
+        const minRebirth = Number(template.minRebirth || (tier.rarity === "Секретная" ? 1 : 0));
+        return mode === "moder" || minRebirth <= rebirthCount;
+    });
+    if (!templates.length) return null;
+    const template = templates[Math.floor(Math.random() * templates.length)];
+    return {
+        type: "shopCard",
+        name: template.name,
+        cardName: template.name,
+        rarity: tier.rarity,
+        universe: template.universe || "?",
+        cost: tier.cost,
+        id: Date.now() + "_card_" + Math.random()
+    };
+}
 function genShopItem() {
+    const cardOffer = mbGenerateShopCardOffer();
+    if (cardOffer) return cardOffer;
     const roll = Math.random();
     const premiumRarity = roll < 0.08 ? "Секретная" : (roll < 0.28 ? "Легендарная" : null);
     if (premiumRarity) {
         const premiumPool = specialPotions.filter(function(item) { return item && item.rarity === premiumRarity; });
         const selectedPremium = pickWeightedShopItem(premiumPool);
-        if (selectedPremium) {
-            return { ...selectedPremium, type: "buff", id: Date.now() + "_" + Math.random() };
-        }
+        if (selectedPremium) return { ...selectedPremium, type: "buff", id: Date.now() + "_" + Math.random() };
     }
-    const poolKeys = Object.keys(shopItemsPool);
+    const poolKeys = Object.keys(shopItemsPool).filter(function(key) {
+        return Array.isArray(shopItemsPool[key]) && shopItemsPool[key].length > 0;
+    });
+    if (!poolKeys.length) return null;
     const key = poolKeys[Math.floor(Math.random() * poolKeys.length)];
-    const items = shopItemsPool[key];
-    const selected = pickWeightedShopItem(items);
+    const selected = pickWeightedShopItem(shopItemsPool[key]);
     return selected ? { ...selected, id: Date.now() + "_" + Math.random() } : null;
 }
 function refreshShop() { for (let i = 0; i < 3; i++) shopItems[i] = genShopItem(); shopRefreshTime = Date.now(); saveAll(); renderShop(); }
@@ -4804,7 +4842,7 @@ function mbGetDropLuckPotionOptions(selectionType) {
     }
     if (selectionType === "rarityDropLuck") {
         const choices = Object.keys(cardWeights || {}).filter(function(rarity) {
-            return rarity !== "Босс" && Number(cardWeights[rarity]) > 0;
+            return rarity !== "Босс" && rarity !== "Эволюционная" && Number(cardWeights[rarity]) > 0;
         });
         if (starGachaUnlocked && choices.indexOf("Звёздная") === -1) choices.push("Звёздная");
         return choices.map(function(rarity) { return { name: rarity, rarity: rarity }; });
@@ -4911,24 +4949,37 @@ window.applyDropLuckPotion = function(shopIndex, selectionType, optionIndex) {
     if (typeof sfxUIBuy === "function") sfxUIBuy();
 };
 
-window.buyShopItem = function (i) { 
-    let it = shopItems[i]; 
+window.buyShopItem = function (i) {
+    let it = shopItems[i];
     if (!it) return;
     if (it.selectionType) { showDropLuckPotionSelection(i, it.selectionType); return; }
-    if (mode !== "moder" && points < it.cost) return; 
-    if (mode !== "moder") points -= it.cost; 
-    if (it.type === "card") { let c = createCard(it.rarity); if (!c) return; myCards.push(c); renderMyCards(); sfxCardObtain(); } 
-    else if (it.type === "buff") {
+    if (mode !== "moder" && points < Number(it.cost || 0)) return;
+    let purchasedCard = null;
+    if (it.type === "shopCard") {
+        purchasedCard = createCard(it.rarity, { templateName: it.cardName });
+        if (!purchasedCard) {
+            if (typeof showFloatingText === "function") showFloatingText("Эта карта сейчас недоступна.", "#ff4444");
+            return;
+        }
+    }
+    if (mode !== "moder") points -= Number(it.cost || 0);
+    if (it.type === "shopCard" || it.type === "card") {
+        const card = purchasedCard || createCard(it.rarity);
+        if (!card) { if (mode !== "moder") points += Number(it.cost || 0); return; }
+        myCards.push(card);
+        renderMyCards();
+        sfxCardObtain();
+    } else if (it.type === "buff") {
         if (Array.isArray(it.effects) && it.effects.length) stackBuffBundle(it.effects);
         else stackBuff(it.buffId, it.duration);
-    } 
-    shopItems[i] = null; 
-    saveAll(); 
-    renderShop(); 
-    renderPoints(); 
-    renderActiveBuffs(); 
-    updatePlayerStats(); 
-    if (typeof sfxUIBuy === 'function') sfxUIBuy(); 
+    }
+    shopItems[i] = null;
+    saveAll();
+    renderShop();
+    renderPoints();
+    renderActiveBuffs();
+    updatePlayerStats();
+    if (typeof sfxUIBuy === "function") sfxUIBuy();
 };
 function showCompoundVModal() { if (rebirthCount < 4 || (mode !== "moder" && points < 5000)) return; let html = '<h2>💉 Выберите героя</h2><div style="max-height:300px;overflow-y:auto;">'; if (!team.length) { html += '<p style="color:#888;">Нет героев в команде.</p>'; } else { team.forEach((idx, s) => { let cd = myCards[idx]; if (!cd) return; let hasV = hasCompoundV[cd.name] || false; html += '<div class="team-select-item ' + (hasV ? 'disabled' : '') + '" onclick="' + (hasV ? '' : 'applyCompoundV(\'' + cd.name.replace(/'/g, "\\'") + '\')') + '"><span>' + escapeHtml(cd.name) + '</span><span>' + (hasV ? '✅ Куплен' : '▶ Выбрать') + '</span></div>'; }); } html += '</div><button class="btn" style="width:100%;margin-top:10px;background:#e74c3c;" onclick="closeModal()">Отмена</button>'; let el = document.getElementById("modalContent"); if (el) el.innerHTML = html; el = document.getElementById("modalOverlay"); if (el) el.style.display = "flex"; }
 function applyCompoundV(name) { if (mode !== "moder" && points < 5000) return; if (hasCompoundV[name]) return; if (mode !== "moder") points -= 5000; hasCompoundV[name] = true; saveAll(); renderAll(); updatePlayerStats(); closeModal(); }
