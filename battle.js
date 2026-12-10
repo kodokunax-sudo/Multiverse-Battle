@@ -689,6 +689,57 @@ function checkClickTarget(mx, my) {
     }
 }
 
+
+function mbGurrenTryBlockArenaAttack(projectile) {
+    if (!_superState || !_superState.gurrenTransformed ||
+        Number(_superState.gurrenStoneUntil) <= Date.now() ||
+        Number(_superState.gurrenStoneCharges) <= 0 ||
+        !projectile || projectile.type === "wall" || projectile.type === "healCircle" ||
+        projectile.oneshot || projectile.dioAggroNoPlayer) return false;
+    var ctxB = typeof getBossContext === "function" ? getBossContext() : null;
+    var stones = typeof window.MBGurrenGetStonePositions === "function"
+        ? window.MBGurrenGetStonePositions(ctxB) : [];
+    if (!stones.length) return false;
+
+    var px = Number(projectile.x) || 0;
+    var py = Number(projectile.y) || 0;
+    var pr = 8;
+    if (projectile.type === "circle" || projectile.type === "rainbow" || projectile.type === "bomb") {
+        pr = Math.max(7, Number(projectile.radius) || 11);
+    } else if (projectile.type === "sword") {
+        pr = Math.max(8, Number(projectile.size) / 2 || 10, Number(projectile.width) / 2 || 0);
+    } else {
+        var size = Math.max(8, Number(projectile.size) || 20);
+        px += size / 2;
+        py += size / 2;
+        pr = Math.max(8, size * 0.42);
+    }
+
+    for (var i = 0; i < stones.length; i++) {
+        var stone = stones[i];
+        if (Math.hypot(px - stone.x, py - stone.y) > stone.radius + pr) continue;
+        _superState.gurrenStoneCharges = Math.max(0, Number(_superState.gurrenStoneCharges) - 1);
+        for (var p = 0; p < 14; p++) {
+            var angle = Math.random() * Math.PI * 2;
+            var speed = 1.5 + Math.random() * 4;
+            arenaParticles.push({
+                x: stone.x, y: stone.y,
+                vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+                life: 22, maxLife: 22,
+                color: p % 2 ? "#c99b69" : "#ffe0ad",
+                size: 2 + Math.random() * 3
+            });
+        }
+        arenaShockwaves.push({ x: stone.x, y: stone.y, r: 5, v: 4, life: 12, maxLife: 12, color: "#e5bd89" });
+        if (typeof showFloatingText === "function") {
+            showFloatingText(_superState.gurrenStoneCharges > 0 ? "🪨 КАМЕНЬ РАЗБИТ · 1 ОСТАЛСЯ" : "🪨 ОБА КАМНЯ РАЗБИТЫ", "#e7c39a");
+        }
+        if (typeof playArenaSound === "function") playArenaSound(120, "square", 0.12, 0.1);
+        return true;
+    }
+    return false;
+}
+
 function calculateArenaHP() {
     var bonus = 0;
     var cards = window.myCards || (typeof myCards !== 'undefined' ? myCards : null);
@@ -1088,6 +1139,7 @@ function applyArenaDamage() {
     var baseDmg = typeof window !== 'undefined' && window.playerFinalDamage ? window.playerFinalDamage : 20;
     var finalDmg = Math.floor(baseDmg * dmgMult);
     if (typeof _superState !== 'undefined') {
+        if (_superState.gurrenTransformed && typeof getMainCard === "function" && getMainCard() && getMainCard().gurrenCard === true) finalDmg = Math.floor(finalDmg * 1.10);
         if (_superState.dekusDmgMult && _superState.dekusDmgMult > 1) finalDmg = Math.floor(finalDmg * _superState.dekusDmgMult);
         if (_superState.nikaDmgMult && _superState.nikaDmgMult > 1) finalDmg = Math.floor(finalDmg * _superState.nikaDmgMult);
         if (_superState.kaidoBuffActive && _superState.kaidoDmgBonus > 1) finalDmg = Math.floor(finalDmg * _superState.kaidoDmgBonus);
@@ -2752,6 +2804,7 @@ function applyHit(dmg, textMsg, isTrueOneshot, ignoreInvulnerability, sourceActi
     }
     
     if (textMsg === undefined) textMsg = null; if (isTrueOneshot === undefined) isTrueOneshot = false;
+    if (typeof _superState !== 'undefined' && _superState.gurrenTransformed && Number(_superState.gurrenBurrowUntil) > Date.now()) return;
     if (typeof _superState !== 'undefined' && _superState.usoppInvuln) return;
     if (typeof _superState !== 'undefined' && _superState.garouInvulnTimer > 0) return;
     if (typeof _superState !== 'undefined' && _superState.dandyInvuln) return;
@@ -2762,6 +2815,7 @@ function applyHit(dmg, textMsg, isTrueOneshot, ignoreInvulnerability, sourceActi
     if (typeof _superState !== 'undefined' && _superState.dandyVulnerable && _superState.dandyVulnerable.timer > 0) dmg = Math.floor(dmg * _superState.dandyVulnerable.mult);
     if (typeof _superState !== 'undefined' && _superState.markBuffActive && _superState.markDmgReduction > 1) dmg = Math.floor(dmg / _superState.markDmgReduction);
     if(typeof getTakabaCombatModifiers==="function"){try{dmg=Math.max(1,Math.floor(dmg*getTakabaCombatModifiers().damageTakenMult));}catch(e){}}
+    if (typeof _superState !== "undefined" && _superState.gurrenTransformed) dmg = Math.max(1, Math.floor(dmg * 0.30));
     if (invulnTimer > 0 && !ignoreInvulnerability) return;
     if (typeof window.gojoTryNegateIncoming === "function" && window.gojoTryNegateIncoming(dmg, "arena")) return;
     if (typeof window.MBGERTryNullifyDamage === "function" &&
@@ -3569,6 +3623,7 @@ function renderArena() {
             // или наносить урон касанием до возобновления времени.
             if (a.type !== "rainbow" && !attackTimeStopped && typeof _superState !== 'undefined' && _superState.imAuraActive && invulnTimer <= 0) { var ax = a.x + (a.size || a.radius || 20) / 2, ay = a.y + (a.size || a.radius || 20) / 2; var dist = Math.hypot(ax - heart.x, ay - heart.y); if (dist < 55) { if (Math.random() < 0.5) { attacks.splice(i, 1); arenaParticles.push({ x: ax, y: ay, vx: 0, vy: 0, life: 15, maxLife: 15, color: "#ff00ff", size: 5 }); continue; } } }
             if (a.type !== "rainbow" && !attackTimeStopped && typeof _superState !== 'undefined' && _superState.dandyAura > 0) { var ax = a.x + (a.size || a.radius || 20) / 2, ay = a.y + (a.size || a.radius || 20) / 2; if (Math.hypot(ax - heart.x, ay - heart.y) < 60) { attacks.splice(i, 1); arenaParticles.push({ x: ax, y: ay, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 6, life: 15, maxLife: 15, color: "#ff3300", size: 3 }); continue; } }
+            if (mbGurrenTryBlockArenaAttack(a)) { attacks.splice(i, 1); continue; }
             if (a.type === "bomb") { if (!frozen && !attackTimeStopped) a.timer--; if (attackTimeStopped && a.timer <= 0) { ctx.save(); ctx.globalAlpha = 0.55; ctx.fillStyle = "#ff8800"; ctx.beginPath(); ctx.arc(a.x, a.y, Math.max(1, Math.min(a.maxRadius || 40, 18)), 0, Math.PI * 2); ctx.fill(); ctx.restore(); continue; } if (a.timer > 0) { ctx.save(); var isFlashing = Math.floor(a.timer / 6) % 2 === 0, bombX = a.x, bombY = a.y; var bombRadius = Math.max(1, 11 + Math.abs(Math.sin(a.timer * 0.45)) * 4); ctx.shadowColor = "#ff3333"; ctx.shadowBlur = isFlashing ? 25 : 10; var gradient = ctx.createRadialGradient(bombX, bombY, Math.max(0.1, bombRadius * 0.2), bombX, bombY, bombRadius); gradient.addColorStop(0, '#ffffff'); gradient.addColorStop(0.3, '#ff6600'); gradient.addColorStop(0.7, '#ff0000'); gradient.addColorStop(1, '#990000'); ctx.fillStyle = gradient; ctx.beginPath(); ctx.arc(bombX, bombY, bombRadius, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#8B4513"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(bombX, bombY - bombRadius - 2); ctx.quadraticCurveTo(bombX + 5, bombY - bombRadius - 16, bombX + 3, bombY - bombRadius - 20); ctx.stroke(); ctx.fillStyle = isFlashing ? "#ffff00" : "#ff8800"; ctx.shadowColor = isFlashing ? "#ffff00" : "#ff6600"; ctx.shadowBlur = isFlashing ? 12 : 6; ctx.beginPath(); ctx.arc(bombX + 3, bombY - bombRadius - 20, Math.max(1, isFlashing ? 5 : 4), 0, Math.PI * 2); ctx.fill(); ctx.restore(); } else if (a.timer > -35) { var progress = Math.abs(a.timer) / 35, cr = Math.max(1, a.maxRadius * progress); if (!a.particlesSpawned && progress > 0.05) { a.particlesSpawned = true; sfxArenaBombExplosion(); a.shakeTime = 25; } if (a.shakeTime > 0) { arenaShake = Math.max(arenaShake, 20); a.shakeTime--; } ctx.save(); ctx.globalCompositeOperation = 'lighter'; var grad = ctx.createRadialGradient(a.x, a.y, Math.max(0.1, cr * 0.1), a.x, a.y, cr); grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.15, '#ffff00'); grad.addColorStop(0.4, '#ff8800'); grad.addColorStop(0.7, '#ff0000'); grad.addColorStop(1, 'rgba(139,0,0,0)'); ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(a.x, a.y, cr, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = Math.max(0.1, 3 * (1 - progress)); for (var r = 0; r < 12; r++) { var angle = (r / 12) * Math.PI * 2; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(a.x + Math.cos(angle) * cr * 0.8, a.y + Math.sin(angle) * cr * 0.8); ctx.stroke(); } ctx.fillStyle = "#ffffff"; for (var ep = 0; ep < 50; ep++) { var eAngle = Math.random() * Math.PI * 2; ctx.beginPath(); ctx.arc(a.x + Math.cos(eAngle) * Math.random() * cr, a.y + Math.sin(eAngle) * Math.random() * cr, Math.max(0.1, 1 + Math.random() * 3), 0, Math.PI * 2); ctx.fill(); } ctx.restore(); if (!a.hit && invulnTimer <= 0 && !attackTimeStopped) { var dioBombStandHit=false;var dioBombCtx=(typeof getBossContext==="function")?getBossContext():null;if(typeof window.dioAttackTouchesStand==="function"&&dioBombCtx)dioBombStandHit=window.dioAttackTouchesStand(dioBombCtx,{type:"bomb",x:a.x,y:a.y,radius:cr,timer:-1});var dx=heart.x-a.x,dy=heart.y-a.y;if(dioBombStandHit){a.dioStandHitOnce=true;var geBombDamage=(typeof window.MBIsGoldExperienceNpcActive==="function"&&window.MBIsGoldExperienceNpcActive()&&typeof window.scaleStandBlockedDamage==="function")?window.scaleStandBlockedDamage(a.damage||30):Math.max(1,Math.floor((a.damage||30)*.4));applyHit(geBombDamage,"удар по стенду. Джорно получает 50% урона",false,false,a);}else if(Math.sqrt(dx*dx+dy*dy)<(cr+heart.hitbox)){applyHit(a.damage||30,"ВЗРЫВ!",false,false,a);a.hit=true;} } } else { attacks.splice(i, 1); } continue; }
             if (a.type !== "wall" && a.type !== "rainbow" && a.bouncesLeft !== undefined && a.bouncesLeft > 0 && !frozen && !attackTimeStopped) { var sz = a.size || (a.radius ? a.radius * 2 : 20); if (a.x < 4 && a.spd < 0) { a.spd = -a.spd; if (a.bouncesLeft !== Infinity) a.bouncesLeft--; sfxBounce(); } else if (a.x + sz > 396 && a.spd > 0) { a.spd = -a.spd; if (a.bouncesLeft !== Infinity) a.bouncesLeft--; sfxBounce(); } if (a.y < 4 && a.spdY < 0) { a.spdY = -a.spdY; if (a.bouncesLeft !== Infinity) a.bouncesLeft--; sfxBounce(); } else if (a.y + sz > 496 && a.spdY > 0) { a.spdY = -a.spdY; if (a.bouncesLeft !== Infinity) a.bouncesLeft--; sfxBounce(); } }
             var hit = false;
@@ -3626,7 +3681,49 @@ function renderArena() {
         ctx.translate(heart.x, heart.y - 2);
         ctx.rotate(heartRotation * 0.3);
         var dioMainHeart = arenaCurrentWave !== 1500 && typeof isDioOverHeavenMain === "function" && isDioOverHeavenMain();
-        if (dioMainHeart) {
+        var gurrenBurrowedNow = typeof _superState !== "undefined" && _superState.gurrenTransformed && Number(_superState.gurrenBurrowUntil) > Date.now();
+        var gurrenTransformedNow = typeof _superState !== "undefined" && _superState.gurrenTransformed;
+        if (gurrenBurrowedNow) {
+            ctx.save();
+            ctx.globalAlpha = 0.85;
+            ctx.shadowColor = "#b98b5b"; ctx.shadowBlur = 13;
+            ctx.fillStyle = "#382719";
+            ctx.beginPath(); ctx.ellipse(0, 3, 17, 7, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = "#d7ac77"; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.ellipse(0, 2, 22, 10, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.globalAlpha = 0.55;
+            ctx.strokeStyle = "#f4d5a5"; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.ellipse(0, 2, 29, 13, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+        } else if (gurrenTransformedNow) {
+            var gurrenScale = Math.max(0.7, heart.size / 14);
+            ctx.save();
+            ctx.scale(gurrenScale, gurrenScale);
+            ctx.shadowColor = "#ff672d"; ctx.shadowBlur = 13;
+            var gurrenHeartGrad = ctx.createLinearGradient(-9, -11, 12, 10);
+            gurrenHeartGrad.addColorStop(0, "#ffb15c");
+            gurrenHeartGrad.addColorStop(0.48, "#e33c28");
+            gurrenHeartGrad.addColorStop(1, "#751b24");
+            ctx.fillStyle = gurrenHeartGrad;
+            ctx.beginPath();
+            ctx.moveTo(0, 7);
+            ctx.bezierCurveTo(-3, 4, -10, -1, -9, -6);
+            ctx.bezierCurveTo(-8, -12, -2, -12, 0, -7);
+            ctx.bezierCurveTo(3, -12, 9, -11, 9, -5);
+            ctx.bezierCurveTo(9, -1, 3, 4, 0, 7);
+            ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = "#ffe0a6"; ctx.lineWidth = 1.2; ctx.stroke();
+            ctx.save();
+            ctx.translate(7, -2);
+            ctx.rotate(0.22 + Math.sin(now / 90) * 0.05);
+            ctx.shadowColor = "#ffd06d"; ctx.shadowBlur = 10;
+            ctx.fillStyle = "#d6dbe2"; ctx.strokeStyle = "#fff2c2"; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.moveTo(-2, -5); ctx.lineTo(17, 0); ctx.lineTo(-2, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = "#a9c2d8"; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(0, -3); ctx.lineTo(11, 0); ctx.lineTo(0, 3); ctx.stroke();
+            ctx.restore();
+            ctx.restore();
+        } else if (dioMainHeart) {
             // Сердце DIO: классический красный SOUL-силуэт с тёмной окантовкой и золотым бликом.
             var hs = Math.max(0.7, heart.size / 14);
             ctx.save();
