@@ -2551,7 +2551,7 @@ function deactivateGurrenForm(contextOverride, resetCooldown) {
         if (typeof ctxB.setHeartSize === "function" && Number.isFinite(Number(_superState.gurrenOriginalSize))) {
             ctxB.setHeartSize(_superState.gurrenOriginalSize);
         }
-        if (typeof ctxB.setHeartHitbox === "function" && Number.isFinite(Number(_superState.gurrenOriginalHitbox))) {
+        if (typeof ctxB.setHeartHitbox === "function" && _superState.gurrenOriginalHitbox !== null && Number.isFinite(Number(_superState.gurrenOriginalHitbox))) {
             ctxB.setHeartHitbox(_superState.gurrenOriginalHitbox);
         }
         if (typeof ctxB.setHeartSpeed === "function" && Number.isFinite(Number(_superState.gurrenOriginalSpeed))) {
