@@ -96,13 +96,15 @@ const customCardTemplates = {
         {
             name: "Гуррен",
             universe: "Гуррен-Лаганн",
-            damage: 4,
-            hp: 8,
-            speed: 0.6,
+            damage: 3,
+            hp: 5,
+            speed: 0.4,
             sellPrice: 20,
             unsellable: true,
             gurrenCard: true,
             gurrenLevel: 1,
+            gurrenUnlockedLevel: 1,
+            gurrenProgressionVersion: 1,
             desc: "Первая форма карты Гуррен-Лаганна. У карты предусмотрено 8 отдельных уровней развития."
         }
     ],
