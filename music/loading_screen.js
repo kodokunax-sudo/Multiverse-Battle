@@ -35,6 +35,10 @@
         "dioTimeResume":   "sound/time-resumes.mp3",
         "dioMuda":         "sound/dio_muda_muda_muda.mp3",
         "dioMudaVoice":    "sound/Voicy_Dio Brando muda muda.mp3",
+        "gurrenForm1":     "sound/Gurren!.mp3",
+        "gurrenForm2":     "sound/Laggan!.mp3",
+        "gurrenForm3":     "sound/Ark-Gurren-Laggan.mp3",
+        "gurrenForm4":     "sound/Сверхгалактический Gurren Laggan.mp3",
         // Дополнительные пользовательские треки: заранее кладём в стартовый кэш.
         "trap":            "music/Trap.mp3",
         "susmanz":         "sound/susmanz.mp3",
