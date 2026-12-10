@@ -3738,7 +3738,7 @@ function renderArena() {
             ctx.strokeStyle = "#ffe0a6"; ctx.lineWidth = 1.2; ctx.stroke();
             // Бур закреплён по центру головы, поэтому увеличивается вместе с моделью.
             ctx.save(); ctx.translate(0,-8);
-            var gurrenDrillHeight = typeof window.MBGurrenGetSelectedLevel === "function" && window.MBGurrenGetSelectedLevel() >= 2 ? 11 : 18;
+            var gurrenDrillHeight = typeof window.MBGurrenGetActiveLevel === "function" && window.MBGurrenGetActiveLevel() >= 2 ? 11 : 18;
             ctx.shadowColor = "#e7d4b7"; ctx.shadowBlur = 9;
             var gurrenDrillGrad = ctx.createLinearGradient(-3,0,3,-gurrenDrillHeight);
             gurrenDrillGrad.addColorStop(0,"#6b7079"); gurrenDrillGrad.addColorStop(0.48,"#e8edf0"); gurrenDrillGrad.addColorStop(1,"#ffffff");
