@@ -3353,6 +3353,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                         }
                         if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") dmg=window.MBBossTestModifyOutgoingDamage(dmg,1);
                         if (typeof window.MBKarsApplyDamageBonus === "function") dmg = window.MBKarsApplyDamageBonus(dmg);
+                        if (typeof window.MBGurrenBoostOutgoingDamage === "function") dmg = window.MBGurrenBoostOutgoingDamage(dmg);
                         boss.hp = Math.max(0, boss.hp - dmg);
                         if (rwbState === "fight1") rwbPlayerFocusTargetId = boss.id;
                         // During the two-boss opening phase there is no single active boss HP
@@ -3394,6 +3395,8 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             dmg=window.MBBossTestModifyIncomingDamage(dmg,"rwb");
             if(dmg<=0)return;
         }
+        if (typeof window.MBGurrenBlockSourceAttack === "function" && window.MBGurrenBlockSourceAttack(sourceAction)) return;
+        if (typeof window.MBGurrenReduceIncomingDamage === "function") dmg = window.MBGurrenReduceIncomingDamage(dmg);
         if (isModerActive()) return;
 
         // ★ 1. Проверка неуязвимости (ДО всего остального) ★
@@ -6062,6 +6065,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         if (!drawSecretHeartTexture(ctx, rwbPlayer.x, rwbPlayer.y, rwbPlayer.size, (typeof getSecretHeartMainCardName === "function" ? getSecretHeartMainCardName() : ""), {rotation:0})) {
             drawHeartShape(rwbPlayer.x, rwbPlayer.y, rwbPlayer.size, color, color);
         }
+        if (typeof window.MBDrawGurrenHeadDrill === "function") window.MBDrawGurrenHeadDrill(ctx, rwbPlayer.x, rwbPlayer.y, rwbPlayer.size / 12);
     }
     function drawAttack(a) {
         const potatoGraphics = isRWBPotatoGraphics();
