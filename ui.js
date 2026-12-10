@@ -9,6 +9,9 @@ function matchesCardRarityFilter(card, selectedRarity) {
 
 // ========== ОТРИСОВКА КАРТОЧЕК ==========
 function renderMyCards() {
+    if (typeof window !== "undefined" && typeof window.syncGurrenCardData === "function" && Array.isArray(myCards)) {
+        myCards.forEach(function(card) { if (card && card.gurrenCard === true) window.syncGurrenCardData(card); });
+    }
     const hasActiveAutoSell =
         (typeof autoSellSettings !== "undefined" && Object.keys(autoSellSettings || {}).some(function(rarity) { return autoSellSettings[rarity] === true; })) ||
         (typeof window !== "undefined" && Array.isArray(window.autoDuplicateSellRules) &&
@@ -93,13 +96,15 @@ function renderMyCards() {
         let sukunaIndicator = skFinger ? '<div style="font-size:9px;color:#ff4444;font-weight:bold;margin-top:2px;">🗿 Сукуна</div>' : '';
         let masteryHTML = cd.gurrenCard === true
             ? (function () {
-                let level = Math.max(1, Math.min(8, Number(cd.gurrenLevel) || 1));
+                let selected = Math.max(1, Math.min(8, Number(cd.gurrenLevel) || 1));
+                let unlocked = Math.max(1, Math.min(8, Number(cd.gurrenUnlockedLevel) || 1));
                 let cells = '';
                 for (let step = 1; step <= 8; step++) {
                     cells += '<span style="display:block;flex:1;height:5px;border-radius:4px;background:' +
-                        (step <= level ? 'linear-gradient(90deg,#48caff,#9b7bff)' : 'rgba(255,255,255,.12)') + ';"></span>';
+                        (step <= unlocked ? 'linear-gradient(90deg,#48caff,#9b7bff)' : 'rgba(255,255,255,.12)') +
+                        ';outline:' + (step === selected ? '1px solid #fff' : 'none') + ';"></span>';
                 }
-                return '<div style="margin-top:5px;"><div style="display:flex;justify-content:space-between;font-size:9px;color:#9fdcff;font-weight:900;margin-bottom:4px;"><span>🌀 РАЗВИТИЕ ГУРРЕНА</span><span>' + level + ' / 8</span></div><div style="display:flex;gap:3px;">' + cells + '</div></div>';
+                return '<div style="margin-top:5px;"><div style="display:flex;justify-content:space-between;font-size:9px;color:#9fdcff;font-weight:900;margin-bottom:4px;"><span>🌀 ГУРРЕН · ВЫБРАН ' + selected + '</span><span>ОТКРЫТО ' + unlocked + '/8</span></div><div style="display:flex;gap:3px;">' + cells + '</div></div>';
             })()
             : (typeof getMasteryHTML === 'function' ? getMasteryHTML(cd) : '');
         return '<div class="card-item ' + (isDioGift ? 'dio-gift-card ' : '') + (team.includes(idx) ? 'team-selected' : '') + ' ' + (afkTeam.includes(idx) ? 'afk-selected' : '') + '" onclick="toggleTeam(' + idx + ')">' 
@@ -119,7 +124,7 @@ function renderMyCards() {
             + giftSeal
             + '<div style="display:flex;gap:4px;justify-content:center;margin-top:6px;flex-wrap:wrap;">' 
             + (cd.gurrenCard === true
-                ? '<div class="remove-icon" onclick="event.stopPropagation();showGurrenLevelModal(' + idx + ')" style="background:linear-gradient(135deg,#245b9b,#6b3db5);color:#fff;" title="8 уровней развития Гуррена">🌀</div>'
+                ? '<div class="remove-icon" onclick="event.stopPropagation();showGurrenLevelModal(' + idx + ')" style="background:linear-gradient(135deg,#245b9b,#6b3db5);color:#fff;" title="Прокачка Гуррена">' + (Number(cd.gurrenUnlockedLevel) >= 4 ? '🌀' : '⭐') + '</div>'
                 : '<div class="remove-icon" onclick="event.stopPropagation();showMasteryModal(' + idx + ')" style="background:#ffd700;color:#000;">⭐</div>') 
             + '<div class="remove-icon" onclick="event.stopPropagation();toggleTeam(' + idx + ')" style="background:#f5af19;color:#000;">⚔️</div>' 
             + '<div class="remove-icon" onclick="event.stopPropagation();toggleAfk(' + idx + ')" style="background:#2ecc71;color:#000;">💤</div>' 
@@ -129,6 +134,9 @@ function renderMyCards() {
 }
 
 function renderTeam() { 
+    if (typeof window !== "undefined" && typeof window.syncGurrenCardData === "function" && Array.isArray(myCards)) {
+        myCards.forEach(function(card) { if (card && card.gurrenCard === true) window.syncGurrenCardData(card); });
+    }
     let c = document.getElementById("teamList"), d = 0, h = 0, html = ""; 
     if (!team.length) { c.innerHTML = "<div style='padding:10px;text-align:center;color:#888;'>Пусто</div>"; 
         document.getElementById("totalDamage").innerText = 0; 
@@ -167,7 +175,7 @@ function renderTeam() {
         let mStars = "";
         for (let i = 1; i <= 7; i++) mStars += (i <= lvl ? "★" : "☆");
         let masteryTeam = cd.gurrenCard === true
-            ? '<div style="font-size:9px;color:#9fdcff;font-weight:900;margin-top:2px;">🌀 РАЗВИТИЕ ' + Math.max(1, Math.min(8, Number(cd.gurrenLevel) || 1)) + '/8</div>'
+            ? '<div style="font-size:9px;color:#9fdcff;font-weight:900;margin-top:2px;">🌀 ВЫБРАН ' + Math.max(1, Math.min(8, Number(cd.gurrenLevel) || 1)) + ' · ОТКРЫТО ' + Math.max(1, Math.min(8, Number(cd.gurrenUnlockedLevel) || 1)) + '/8</div>'
             : '<div style="font-size:9px;color:' + (lvl >= 7 ? "#ff00ff" : lvl >= 6 ? "#ff8800" : lvl >= 5 ? "#ffd700" : lvl >= 4 ? "#e056fd" : lvl >= 3 ? "#9b59b6" : lvl >= 2 ? "#3498db" : "#95a5a6") + ';font-weight:bold;margin-top:2px;">' + mStars + '</div>';
         let expTeam = '';
         if (cd.gurrenCard !== true && lvl < 7 && typeof getMasteryExpNeeded === 'function') {
