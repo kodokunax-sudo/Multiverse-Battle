@@ -138,7 +138,10 @@ let _superState = {
     dioMudaStartedAt: 0, dioMudaTargetType: null, dioMudaTargetId: null, dioMudaHitIndex: 0,
     dioMudaTotalDamage: 0, dioMudaStandX: null, dioMudaStandY: null, dioMudaLastHitAt: 0,
     dioMudaImpactX: 0, dioMudaImpactY: 0, dioStandAttackUntil: 0,
-    dioStandAttackSourceX: 0, dioStandAttackSourceY: 0, dioStandAttackX: 0, dioStandAttackY: 0
+    dioStandAttackSourceX: 0, dioStandAttackSourceY: 0, dioStandAttackX: 0, dioStandAttackY: 0,
+    gurrenTransformed: false, gurrenContextType: null,
+    gurrenOriginalSize: null, gurrenOriginalHitbox: null, gurrenOriginalSpeed: null,
+    gurrenBurrowUntil: 0, gurrenStoneUntil: 0, gurrenStoneCharges: 0, gurrenDrillReadyAt: 0
 };
 
 function mbZenoEraseNow() {
@@ -2535,6 +2538,126 @@ function getSuperMainCardForCurrentFight() {
     return isWaystarNikaSuperForced() ? window.__mbWaystarNikaCard : getMainCard();
 }
 
+
+function isGurrenMainCard(card) {
+    var selected = card || (typeof getMainCard === "function" ? getMainCard() : null);
+    return !!(selected && selected.gurrenCard === true);
+}
+
+function deactivateGurrenForm(contextOverride, resetCooldown) {
+    var ctxB = contextOverride || (typeof getBossContext === "function" ? getBossContext() : null);
+    if (_superState.gurrenTransformed && ctxB &&
+        (!_superState.gurrenContextType || ctxB.type === _superState.gurrenContextType)) {
+        if (typeof ctxB.setHeartSize === "function" && Number.isFinite(Number(_superState.gurrenOriginalSize))) {
+            ctxB.setHeartSize(_superState.gurrenOriginalSize);
+        }
+        if (typeof ctxB.setHeartHitbox === "function" && Number.isFinite(Number(_superState.gurrenOriginalHitbox))) {
+            ctxB.setHeartHitbox(_superState.gurrenOriginalHitbox);
+        }
+        if (typeof ctxB.setHeartSpeed === "function" && Number.isFinite(Number(_superState.gurrenOriginalSpeed))) {
+            ctxB.setHeartSpeed(_superState.gurrenOriginalSpeed);
+            window._currentHeartSpeed = _superState.gurrenOriginalSpeed;
+        }
+    }
+    _superState.gurrenTransformed = false;
+    _superState.gurrenContextType = null;
+    _superState.gurrenOriginalSize = null;
+    _superState.gurrenOriginalHitbox = null;
+    _superState.gurrenOriginalSpeed = null;
+    _superState.gurrenBurrowUntil = 0;
+    _superState.gurrenStoneUntil = 0;
+    _superState.gurrenStoneCharges = 0;
+    if (resetCooldown) _superState.gurrenDrillReadyAt = 0;
+}
+
+function toggleGurrenForm() {
+    var card = typeof getMainCard === "function" ? getMainCard() : null;
+    if (!isGurrenMainCard(card)) return false;
+    var ctxB = typeof getBossContext === "function" ? getBossContext() : null;
+    if (!ctxB || typeof ctxB.getHeartSize !== "function" ||
+        typeof ctxB.setHeartSize !== "function" ||
+        typeof ctxB.getHeartSpeed !== "function" ||
+        typeof ctxB.setHeartSpeed !== "function") {
+        if (typeof showFloatingText === "function") showFloatingText("Спиральная форма сейчас недоступна в этом режиме боя.", "#ff7777");
+        return false;
+    }
+
+    if (_superState.gurrenTransformed) {
+        deactivateGurrenForm(ctxB, false);
+        if (typeof ctxB.spawnFloatingText === "function") ctxB.spawnFloatingText(ctxB.getHeartX(), ctxB.getHeartY() - 34, "СПИРАЛЬ ОТКЛЮЧЕНА", "#ffb36b");
+        if (typeof sfxUIMastery === "function") sfxUIMastery();
+    } else {
+        _superState.gurrenOriginalSize = Number(ctxB.getHeartSize()) || 14;
+        _superState.gurrenOriginalHitbox = typeof ctxB.getHeartHitbox === "function" ? Number(ctxB.getHeartHitbox()) : null;
+        _superState.gurrenOriginalSpeed = Number(ctxB.getHeartSpeed()) || 1.2;
+        _superState.gurrenContextType = ctxB.type || "arena";
+        _superState.gurrenTransformed = true;
+        ctxB.setHeartSize(_superState.gurrenOriginalSize * 1.5);
+        if (typeof ctxB.setHeartHitbox === "function" && Number.isFinite(_superState.gurrenOriginalHitbox)) {
+            ctxB.setHeartHitbox(_superState.gurrenOriginalHitbox * 1.5);
+        }
+        ctxB.setHeartSpeed(_superState.gurrenOriginalSpeed * 1.35);
+        window._currentHeartSpeed = _superState.gurrenOriginalSpeed * 1.35;
+        if (typeof ctxB.addShake === "function") ctxB.addShake(9);
+        if (typeof ctxB.addFlash === "function") ctxB.addFlash(5, "#ff8c35");
+        if (typeof ctxB.spawnFloatingText === "function") {
+            ctxB.spawnFloatingText(ctxB.getHeartX(), ctxB.getHeartY() - 38, "🌀 СПИРАЛЬНАЯ ФОРМА!", "#ffb347");
+        }
+        if (typeof playArenaSound === "function") playArenaSound(190, "sawtooth", 0.35, 0.14);
+    }
+    updateSuperButton();
+    return true;
+}
+
+function useGurrenDrillSkill() {
+    if (!isGurrenMainCard() || !_superState.gurrenTransformed) {
+        if (typeof showFloatingText === "function") showFloatingText("Сначала включи Спиральную форму клавишей Q.", "#ff7777");
+        return false;
+    }
+    var ctxB = typeof getBossContext === "function" ? getBossContext() : null;
+    if (!ctxB) return false;
+    if (ctxB.type === "arena" && typeof arenaPhase !== "undefined" && arenaPhase !== "dodge") {
+        if (typeof showFloatingText === "function") showFloatingText("Буровой уход доступен во время уклонения.", "#ffb347");
+        return false;
+    }
+    var now = Date.now();
+    var readyAt = Math.max(0, Number(_superState.gurrenDrillReadyAt) || 0);
+    if (readyAt > now) {
+        if (typeof showFloatingText === "function") showFloatingText("Бур перезаряжается: " + Math.ceil((readyAt - now) / 1000) + "с", "#ffb347");
+        updateSuperButton();
+        return false;
+    }
+    _superState.gurrenBurrowUntil = now + 2000;
+    _superState.gurrenStoneUntil = now + 8000;
+    _superState.gurrenStoneCharges = 2;
+    _superState.gurrenDrillReadyAt = now + 20000;
+    if (typeof ctxB.addShake === "function") ctxB.addShake(13);
+    if (typeof ctxB.addFlash === "function") ctxB.addFlash(5, "#d18b4e");
+    if (typeof ctxB.spawnFloatingText === "function") {
+        ctxB.spawnFloatingText(ctxB.getHeartX(), ctxB.getHeartY() - 38, "⛏ БУРОВОЙ УХОД!", "#e6b278");
+    }
+    if (typeof playArenaSound === "function") playArenaSound(85, "triangle", 0.5, 0.18);
+    updateSuperButton();
+    return true;
+}
+
+function getGurrenStonePositions(ctxB) {
+    if (!_superState.gurrenTransformed ||
+        Number(_superState.gurrenStoneUntil) <= Date.now() ||
+        Number(_superState.gurrenStoneCharges) <= 0) return [];
+    var x = ctxB && typeof ctxB.getHeartX === "function" ? Number(ctxB.getHeartX()) : (typeof heart !== "undefined" ? Number(heart.x) : 200);
+    var y = ctxB && typeof ctxB.getHeartY === "function" ? Number(ctxB.getHeartY()) : (typeof heart !== "undefined" ? Number(heart.y) : 300);
+    var angle = Date.now() / 760;
+    var count = Math.max(0, Math.min(2, Math.floor(Number(_superState.gurrenStoneCharges) || 0)));
+    var stones = [];
+    for (var i = 0; i < count; i++) {
+        var a = angle + i * Math.PI;
+        stones.push({ x: x + Math.cos(a) * 29, y: y + Math.sin(a) * 20, radius: 11, side: i });
+    }
+    return stones;
+}
+window.MBGurrenGetStonePositions = getGurrenStonePositions;
+
 function toggleSuper() {
     var isBossTestUltimate = typeof window !== "undefined" && !!window.__mbBossTestMode &&
         window.__mbBossTestAbilityMode === "ultimate";
@@ -2727,7 +2850,7 @@ function resetAllCooldowns() {
 function updateSuperButton() {
     updateWhitebeardSkillButton();
     if (typeof window !== "undefined" && window.__mbBossTestMode && window.__mbBossTestAbilityMode === "passive") {
-        ["superBtn","superBtn2","superBtnDeactivate","whitebeardSkillBtn"].forEach(function(id){
+        ["superBtn","superBtn2","superBtnDeactivate","whitebeardSkillBtn","gurrenToggleBtn","gurrenDrillBtn"].forEach(function(id){
             var hiddenBtn=document.getElementById(id); if(hiddenBtn)hiddenBtn.style.display="none";
         });
         return;
@@ -2769,6 +2892,40 @@ function updateSuperButton() {
         }
         return;
     }
+
+    var gurrenToggleBtn = document.getElementById("gurrenToggleBtn");
+    var gurrenDrillBtn = document.getElementById("gurrenDrillBtn");
+    if (mainCard && mainCard.gurrenCard === true && (isUnique || isArena)) {
+        btn.style.display = "none";
+        if (btn2) btn2.style.display = "none";
+        if (btnDeact) btnDeact.style.display = "none";
+        var wbHiddenForGurren = document.getElementById("whitebeardSkillBtn");
+        if (wbHiddenForGurren) wbHiddenForGurren.style.display = "none";
+        if (gurrenToggleBtn) {
+            gurrenToggleBtn.style.display = "block";
+            gurrenToggleBtn.disabled = false;
+            gurrenToggleBtn.textContent = _superState.gurrenTransformed ? "↩ ВЕРНУТЬ ОБЫЧНУЮ ФОРМУ [Q]" : "🌀 СПИРАЛЬНАЯ ФОРМА [Q]";
+            gurrenToggleBtn.style.background = _superState.gurrenTransformed
+                ? "linear-gradient(135deg,#b34d23,#6f1c25)"
+                : "linear-gradient(135deg,#b74723,#e28a25)";
+        }
+        if (gurrenDrillBtn) {
+            var gurrenReadyIn = Math.max(0, Number(_superState.gurrenDrillReadyAt || 0) - Date.now());
+            var gurrenPhaseLocked = typeof arenaActive !== "undefined" && arenaActive &&
+                typeof arenaPhase !== "undefined" && arenaPhase === "attack";
+            gurrenDrillBtn.style.display = _superState.gurrenTransformed ? "block" : "none";
+            gurrenDrillBtn.disabled = !_superState.gurrenTransformed || gurrenReadyIn > 0 || gurrenPhaseLocked;
+            gurrenDrillBtn.textContent = gurrenReadyIn > 0
+                ? "⏳ БУРОВОЙ УХОД (" + Math.ceil(gurrenReadyIn / 1000) + "с)"
+                : (gurrenPhaseLocked ? "⛏ БУР ДОСТУПЕН ПРИ УКЛОНЕНИИ" : "⛏ БУРОВОЙ УХОД [E]");
+            gurrenDrillBtn.style.background = gurrenDrillBtn.disabled ? "#555" : "linear-gradient(135deg,#8b6037,#c58c4c)";
+            gurrenDrillBtn.style.animation = gurrenDrillBtn.disabled ? "none" : "superPulse 2s infinite";
+        }
+        return;
+    }
+    if (gurrenToggleBtn) gurrenToggleBtn.style.display = "none";
+    if (gurrenDrillBtn) gurrenDrillBtn.style.display = "none";
+    if (_superState.gurrenTransformed) deactivateGurrenForm(getBossContext(), false);
 
     if (!isUnique && !isArena) {
         btn.style.display = "none";
@@ -3031,6 +3188,7 @@ function updateSuperButton() {
 function resetAllSupers() {
     if (typeof window.gojoReset === "function") window.gojoReset();
     var ctxB = getBossContext();
+    deactivateGurrenForm(ctxB, true);
     if (_activeSuperName && superAbilities[_activeSuperName] && superAbilities[_activeSuperName].onDeactivate) {
         superAbilities[_activeSuperName].onDeactivate();
     }
@@ -3962,6 +4120,35 @@ function renderSuperVisuals() {
     var hx = ctxB.getHeartX();
     var hy = ctxB.getHeartY();
     var hSize = ctxB.getHeartSize();
+
+    var gurrenStones = getGurrenStonePositions(ctxB);
+    if (gurrenStones.length) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        gurrenStones.forEach(function (stone, index) {
+            ctx.save();
+            ctx.translate(stone.x, stone.y);
+            ctx.rotate(performance.now() / 520 + index * 1.7);
+            ctx.shadowColor = "#d5a26c";
+            ctx.shadowBlur = 12;
+            var rock = ctx.createLinearGradient(-12, -9, 12, 9);
+            rock.addColorStop(0, "#f3d09a");
+            rock.addColorStop(0.45, "#9d7650");
+            rock.addColorStop(1, "#49382b");
+            ctx.fillStyle = rock;
+            ctx.strokeStyle = "#ffe0aa";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(-11, -3); ctx.lineTo(-5, -10); ctx.lineTo(6, -8);
+            ctx.lineTo(12, -1); ctx.lineTo(7, 9); ctx.lineTo(-5, 8); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = "rgba(255,235,195,.8)";
+            ctx.lineWidth = 1.3;
+            ctx.beginPath(); ctx.moveTo(-5, -5); ctx.lineTo(3, 4); ctx.stroke();
+            ctx.restore();
+        });
+        ctx.restore();
+    }
 
     renderDioVisuals(ctxB);
     if(ctxB.type!=="arena"&&typeof window.dioRenderPlayerAndStand==="function")window.dioRenderPlayerAndStand(ctxB);
@@ -4901,6 +5088,8 @@ setInterval(patchSuperButtons, 1000);
 
 // ========== ЭКСПОРТ ==========
 window.toggleSuper = toggleSuper;
+window.toggleGurrenForm = toggleGurrenForm;
+window.useGurrenDrillSkill = useGurrenDrillSkill;
 window.activateDekuDashSmash = activateDekuDashSmash;
 window.activateDekuEarthShatter = activateDekuEarthShatter;
 window.deactivateDeku100 = deactivateDeku100;
