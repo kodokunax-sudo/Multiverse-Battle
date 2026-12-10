@@ -2267,6 +2267,7 @@ const autoRestOptions = [{ name: "90%", threshold: 90 }, { name: "80%", threshol
 
 // ========== КОДЫ (промокоды) ==========
 const codeList = {
+    "ГУРРЕН ЛАГАНН": { type: "gurrenReplace" },
     "PELMESHKA": { type: "card", rarity: "Пасхалка", tpl: "Пельмешка", points: 1000 },
     "Хочу Звезды": { type: "points", amount: 5000 },
     "Сила": { type: "buff", buffId: "dmg13", duration: 86400000 },
