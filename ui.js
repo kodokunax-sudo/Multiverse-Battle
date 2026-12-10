@@ -673,6 +673,7 @@ function renderActiveBuffs() {
             else if (id === "arenaSpeedX2") name = "Скорость арены x2";
             else if (id === "fatigueImmune") name = "Иммунитет к усталости";
             else if (id === "doubleExp") name = "Двойной опыт";
+            else if (id === "tripleExp") name = "Тройной опыт";
             else if (id === "arenaInvuln") name = "Неуязвимость (арена)";
             else if (id === "pepperSpeed") name = "🌶️ Перец (+30% скорости)";
             let timeStr = h > 0 ? h + 'ч ' + m + 'м' : (m > 0 ? m + 'м ' + s + 'с' : s + 'с');
