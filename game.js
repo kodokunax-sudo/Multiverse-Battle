@@ -3111,7 +3111,7 @@ function createCard(r, options) {
 function getRandomRarity() { return mbRollWeightedRarity(cardWeights); }
 function getBossRewardRarity(w) { let m = Math.min(3, 1 + Math.floor(w / 10) / 10), wg = { ...cardWeights }; for (let r in wg) { wg[r] *= (1 + rarities.indexOf(r) * m * 0.3); } return mbRollWeightedRarity(wg); }
 function getExpNeeded(l) { return 150 * l; }
-function addExp(a) { playerExp += a; let lu = false; while (playerExp >= getExpNeeded(playerLevel)) { playerExp -= getExpNeeded(playerLevel); playerLevel++; lu = true; points += Math.floor(50 * playerLevel * getStarMult()); if (playerLevel >= 20 && !achievements.level20) { achievements.level20 = true; points += Math.floor(500 * getStarMult()); } if (playerLevel >= 50 && !achievements.level50) { achievements.level50 = true; points += Math.floor(2000 * getStarMult()); } } if (lu) { renderUpgrades(); sfxLevelUp(); showFloatingText("🎉 УРОВЕНЬ " + playerLevel + "!", "#f5af19"); } updateLevelDisplay(); saveAll(); updateChallengeProgress("levelUp", 0); }
+function addExp(a) { const baseExp = Number(a) || 0; const now = Date.now(); const expMultiplier = activeBuffs["tripleExp"] > now ? 3 : (activeBuffs["doubleExp"] > now ? 2 : 1); playerExp += baseExp * expMultiplier; let lu = false; while (playerExp >= getExpNeeded(playerLevel)) { playerExp -= getExpNeeded(playerLevel); playerLevel++; lu = true; points += Math.floor(50 * playerLevel * getStarMult()); if (playerLevel >= 20 && !achievements.level20) { achievements.level20 = true; points += Math.floor(500 * getStarMult()); } if (playerLevel >= 50 && !achievements.level50) { achievements.level50 = true; points += Math.floor(2000 * getStarMult()); } } if (lu) { renderUpgrades(); sfxLevelUp(); showFloatingText("🎉 УРОВЕНЬ " + playerLevel + "!", "#f5af19"); } updateLevelDisplay(); saveAll(); updateChallengeProgress("levelUp", 0); }
 function updateLevelDisplay() { let el = document.getElementById("playerLevel"); if (el) el.innerText = playerLevel; el = document.getElementById("playerExp"); if (el) el.innerText = Math.floor(playerExp); let n = getExpNeeded(playerLevel); el = document.getElementById("expToNext"); if (el) el.innerText = n; el = document.getElementById("expBar"); if (el) el.style.width = (playerExp / n) * 100 + "%"; }
 function isUpgradeUnlocked(k) { return upgrades[k] && playerLevel >= upgrades[k].reqLevel; }
 function getRestCost() { return Math.min(200, Math.floor(30 + fatigue * 2.5)); }
@@ -4744,7 +4744,8 @@ function clearConflictingBuff(buffId) {
     const groups = [
         ["dmg115", "dmg13", "dmg15", "doubleDamage", "tripleDamage", "quadDamage"],
         ["hp125", "hp150", "doubleHp", "tripleHp"],
-        ["doubleStars", "tripleStars"]
+        ["doubleStars", "tripleStars"],
+        ["doubleExp", "tripleExp"]
     ];
     groups.forEach(function(group) {
         if (group.indexOf(buffId) !== -1) {
