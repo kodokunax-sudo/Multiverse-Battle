@@ -143,7 +143,8 @@ let _superState = {
     gurrenOriginalSize: null, gurrenOriginalHitbox: null, gurrenOriginalSpeed: null,
     gurrenBurrowUntil: 0, gurrenStoneUntil: 0, gurrenStoneCharges: 0, gurrenDrillReadyAt: 0,
     gurrenDrill: null, gurrenTrailStones: [], gurrenDigParticles: [], gurrenInputKeys: {}, gurrenInputBound: false,
-    gurrenAutoDrills: [], gurrenAutoDrillReadyAt: 0
+    gurrenAutoDrills: [], gurrenAutoDrillReadyAt: 0,
+    gurrenThrownDrill: null, gurrenThrowReadyAt: 0
 };
 
 function mbZenoEraseNow() {
@@ -2860,6 +2861,157 @@ function tickGurrenAutoDrills(ctxB,dt) {
     }
 }
 
+
+function mbGurrenDistanceToSegment(px,py,x1,y1,x2,y2) {
+    var dx=x2-x1,dy=y2-y1;
+    var lengthSq=dx*dx+dy*dy;
+    if(lengthSq<=0.0001)return Math.hypot(px-x1,py-y1);
+    var t=Math.max(0,Math.min(1,((px-x1)*dx+(py-y1)*dy)/lengthSq));
+    return Math.hypot(px-(x1+dx*t),py-(y1+dy*t));
+}
+function mbGurrenDrillBurst(ctxB,x,y,strong) {
+    var particles=null;
+    try { particles=ctxB&&typeof ctxB.getParticles==="function"?ctxB.getParticles():null; } catch(e) {}
+    if(!Array.isArray(particles))return;
+    var count=strong?18:7;
+    var cap=window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects()?90:180;
+    for(var i=0;i<count&&particles.length<cap;i++){
+        var angle=Math.random()*Math.PI*2;
+        var speed=(strong?2.2:1.2)+Math.random()*(strong?4.2:2.6);
+        particles.push({
+            x:x,y:y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
+            life:strong?22:14,maxLife:strong?22:14,
+            color:i%3===0?"#57eaff":(i%2?"#ffd18a":"#f2f6ff"),
+            size:strong?2.5+Math.random()*2.5:1.8+Math.random()*1.8
+        });
+    }
+}
+function useGurrenDrillThrowSkill() {
+    if(!isGurrenMainCard()||!_superState.gurrenTransformed||mbGurrenActiveLevel()<2){
+        if(typeof showFloatingText==="function")showFloatingText("Бросок бура доступен только во 2-й форме — Гуррен-Лаганн.","#ff7777");
+        return false;
+    }
+    var ctxB=typeof getBossContext==="function"?getBossContext():null;
+    if(!ctxB)return false;
+    var now=Date.now(),readyAt=Math.max(0,Number(_superState.gurrenThrowReadyAt)||0);
+    if(readyAt>now){
+        if(typeof showFloatingText==="function")showFloatingText("Бросок бура перезаряжается: "+Math.ceil((readyAt-now)/1000)+"с","#ffb347");
+        updateSuperButton();return false;
+    }
+    var x=Number(ctxB.getHeartX())||0,y=Number(ctxB.getHeartY())||0;
+    var unique=ctxB.type!=="arena";
+    var bossPos=null;
+    try { bossPos=typeof ctxB.getBossPosition==="function"?ctxB.getBossPosition():null; } catch(e) {}
+    var dx=0,dy=-1;
+    if(unique&&bossPos&&Number.isFinite(Number(bossPos.x))&&Number.isFinite(Number(bossPos.y))){
+        dx=Number(bossPos.x)-x;dy=Number(bossPos.y)-y;
+        var length=Math.hypot(dx,dy)||1;dx/=length;dy/=length;
+    }
+    var angle=Math.atan2(dy,dx);
+    _superState.gurrenThrownDrill={
+        x:x+dx*18,y:y+dy*18,prevX:x+dx*18,prevY:y+dy*18,
+        dirX:dx,dirY:dy,angle:angle,speed:760,hitRadius:17,
+        travelled:0,maxDistance:720,life:1.15,trail:[],
+        uniqueHoming:unique,bossHit:false,contextType:ctxB.type||"arena"
+    };
+    _superState.gurrenThrowReadyAt=now+12000;
+    if(typeof ctxB.addShake==="function")ctxB.addShake(8);
+    if(typeof ctxB.addFlash==="function")ctxB.addFlash(3,unique?"#48dcff":"#ff9b43");
+    if(typeof ctxB.spawnFloatingText==="function"){
+        ctxB.spawnFloatingText(x,y-38,unique?"🌀 СПИРАЛЬНЫЙ БУР — ЦЕЛЬ ЗАХВАЧЕНА!":"🌀 СПИРАЛЬНЫЙ БУР!","#8feaff");
+    }
+    if(typeof playArenaSound==="function"){
+        playArenaSound(145,"sawtooth",0.18,0.11);
+        playArenaSound(310,"triangle",0.22,0.09);
+        setTimeout(function(){playArenaSound(520,"sawtooth",0.12,0.055);},85);
+    }
+    updateSuperButton();
+    return true;
+}
+function tickGurrenThrownDrill(ctxB,dt) {
+    var drill=_superState.gurrenThrownDrill;
+    if(!drill)return;
+    if(!ctxB||ctxB.type!==drill.contextType){
+        _superState.gurrenThrownDrill=null;
+        return;
+    }
+    var dtSafe=Math.min(0.08,Math.max(0.001,Number(dt)||0.016));
+    if(drill.uniqueHoming&&typeof ctxB.getBossPosition==="function"){
+        var boss=null;
+        try { boss=ctxB.getBossPosition(); } catch(e) {}
+        if(boss&&Number.isFinite(Number(boss.x))&&Number.isFinite(Number(boss.y))){
+            var desired=Math.atan2(Number(boss.y)-drill.y,Number(boss.x)-drill.x);
+            var current=Math.atan2(drill.dirY,drill.dirX);
+            var delta=Math.atan2(Math.sin(desired-current),Math.cos(desired-current));
+            var turn=Math.max(-7.5*dtSafe,Math.min(7.5*dtSafe,delta));
+            current+=turn;
+            drill.dirX=Math.cos(current);drill.dirY=Math.sin(current);drill.angle=current;
+        }
+    }
+    var oldX=drill.x,oldY=drill.y;
+    var step=drill.speed*dtSafe;
+    var nextX=oldX+drill.dirX*step,nextY=oldY+drill.dirY*step;
+    drill.trail=drill.trail||[];
+    drill.trail.push({x:oldX,y:oldY});
+    if(drill.trail.length>8)drill.trail.shift();
+
+    // Бур физически проходит сквозь дорожку снарядов и уничтожает каждый, которого касается.
+    var list=mbGurrenAutoTargetList(ctxB);
+    var removed=0;
+    for(var i=list.length-1;i>=0;i--){
+        var target=list[i];
+        if(!mbGurrenIsAutoTarget(target))continue;
+        var tx=Number(target.x)||0,ty=Number(target.y)||0;
+        var targetRadius=Math.max(5,Number(target.radius)||((Number(target.size)||12)*0.45));
+        if(mbGurrenDistanceToSegment(tx,ty,oldX,oldY,nextX,nextY)<=drill.hitRadius+targetRadius){
+            if(mbGurrenRemoveAutoTarget(ctxB,target)){
+                removed++;
+                mbGurrenDrillBurst(ctxB,tx,ty,false);
+            }
+        }
+    }
+    if(removed>0&&typeof playArenaSound==="function")playArenaSound(205,"square",0.11,0.045);
+
+    // In a unique battle the drill homes on the boss; in the standard arena it keeps
+    // flying straight forward and only hits a boss that is actually in its path.
+    if(!drill.bossHit&&typeof ctxB.getBossPosition==="function"&&typeof ctxB.getBossHp==="function"){
+        var bossPos=null;
+        try { bossPos=ctxB.getBossPosition(); } catch(e) {}
+        var bossHp=Number(ctxB.getBossHp())||0;
+        if(bossPos&&bossHp>0&&Number.isFinite(Number(bossPos.x))&&Number.isFinite(Number(bossPos.y))){
+            var bossRadius=drill.uniqueHoming?46:32;
+            if(mbGurrenDistanceToSegment(Number(bossPos.x),Number(bossPos.y),oldX,oldY,nextX,nextY)<=bossRadius+drill.hitRadius){
+                drill.bossHit=true;
+                var maxHp=Math.max(0,Number(ctxB.getBossMaxHp&&ctxB.getBossMaxHp())||0);
+                var fraction=drill.uniqueHoming?0.05:0.03;
+                var amount=Math.max(1,Math.floor(maxHp*fraction));
+                var dealt=typeof window.MBApplyBossDamage==="function"
+                    ? Number(window.MBApplyBossDamage(ctxB,amount,"Гуррен-Лаганн: Бросок бура"))||0
+                    : (typeof ctxB.damageBoss==="function"&&ctxB.damageBoss(amount)?amount:0);
+                if(dealt>0){
+                    mbGurrenDrillBurst(ctxB,Number(bossPos.x),Number(bossPos.y),true);
+                    if(typeof ctxB.addShake==="function")ctxB.addShake(drill.uniqueHoming?16:10);
+                    if(typeof ctxB.addFlash==="function")ctxB.addFlash(7,"#52eaff");
+                    if(typeof ctxB.spawnFloatingText==="function")ctxB.spawnFloatingText(Number(bossPos.x),Number(bossPos.y)-42,"🌀 БУР ПРОБИВАЕТ! -"+dealt,"#8feaff");
+                    if(typeof playArenaSound==="function"){
+                        playArenaSound(95,"sawtooth",0.24,0.12);
+                        playArenaSound(240,"triangle",0.28,0.09);
+                    }
+                }
+                _superState.gurrenThrownDrill=null;
+                updateSuperButton();
+                return;
+            }
+        }
+    }
+    drill.x=nextX;drill.y=nextY;
+    drill.travelled+=step;
+    drill.life-=dtSafe;
+    if(drill.travelled>=drill.maxDistance||drill.life<=0||drill.x<-55||drill.x>455||drill.y<-55||drill.y>555){
+        _superState.gurrenThrownDrill=null;
+    }
+}
+
 function deactivateGurrenForm(contextOverride, resetCooldown) {
     var ctxB=contextOverride||(typeof getBossContext==="function"?getBossContext():null);
     if(_superState.gurrenTransformed&&ctxB&&(!_superState.gurrenContextType||ctxB.type===_superState.gurrenContextType)){
@@ -2875,6 +3027,7 @@ function deactivateGurrenForm(contextOverride, resetCooldown) {
     _superState.gurrenBurrowUntil=0;_superState.gurrenDrill=null;_superState.gurrenTrailStones=[];
     _superState.gurrenDigParticles=[];
     _superState.gurrenAutoDrills=[];_superState.gurrenAutoDrillReadyAt=0;
+    _superState.gurrenThrownDrill=null;_superState.gurrenThrowReadyAt=0;
     _superState.gurrenStoneUntil=0;_superState.gurrenStoneCharges=0;
     if(resetCooldown)_superState.gurrenDrillReadyAt=0;
 }
@@ -3207,7 +3360,7 @@ function resetAllCooldowns() {
 function updateSuperButton() {
     updateWhitebeardSkillButton();
     if (typeof window !== "undefined" && window.__mbBossTestMode && window.__mbBossTestAbilityMode === "passive") {
-        ["superBtn","superBtn2","superBtnDeactivate","whitebeardSkillBtn","gurrenToggleBtn","gurrenBackBtn","gurrenDrillBtn"].forEach(function(id){
+        ["superBtn","superBtn2","superBtnDeactivate","whitebeardSkillBtn","gurrenToggleBtn","gurrenBackBtn","gurrenDrillBtn","gurrenThrowBtn"].forEach(function(id){
             var hiddenBtn=document.getElementById(id); if(hiddenBtn)hiddenBtn.style.display="none";
         });
         return;
@@ -3253,6 +3406,7 @@ function updateSuperButton() {
     var gurrenToggleBtn = document.getElementById("gurrenToggleBtn");
     var gurrenBackBtn = document.getElementById("gurrenBackBtn");
     var gurrenDrillBtn = document.getElementById("gurrenDrillBtn");
+    var gurrenThrowBtn = document.getElementById("gurrenThrowBtn");
     if (mainCard && mainCard.gurrenCard === true && (isUnique || isArena)) {
         btn.style.display = "none";
         if (btn2) btn2.style.display = "none";
@@ -3261,7 +3415,7 @@ function updateSuperButton() {
         if (wbHiddenForGurren) wbHiddenForGurren.style.display = "none";
         var activeFormLevel=mbGurrenActiveLevel();
         var skillHint=document.getElementById("arenaSkillHint");
-        if(skillHint)skillHint.textContent="⌨️ Q — следующая форма · E — предыдущая форма · R — буровой рывок";
+        if(skillHint)skillHint.textContent="⌨️ Q — следующая форма · E — предыдущая форма · R — буровой рывок · F — бросок бура";
         var maxFormLevel=mbGurrenMaxUnlockedLevel();
         var startFormLevel=mbGurrenSelectedLevel();
         if (gurrenToggleBtn) {
@@ -3295,6 +3449,16 @@ function updateSuperButton() {
             gurrenDrillBtn.style.background = gurrenDrillBtn.disabled ? "#555" : "linear-gradient(135deg,#8b6037,#c58c4c)";
             gurrenDrillBtn.style.animation = gurrenDrillBtn.disabled ? "none" : "superPulse 2s infinite";
         }
+        if (gurrenThrowBtn) {
+            var throwReadyIn=Math.max(0,Number(_superState.gurrenThrowReadyAt||0)-Date.now());
+            var throwInFlight=!!_superState.gurrenThrownDrill;
+            gurrenThrowBtn.style.display=activeFormLevel>=2?"block":"none";
+            gurrenThrowBtn.disabled=activeFormLevel<2||throwReadyIn>0||throwInFlight;
+            gurrenThrowBtn.textContent=throwInFlight?"🌀 БУР В ПОЛЁТЕ"
+                :(throwReadyIn>0?"⏳ БРОСОК БУРА ("+Math.ceil(throwReadyIn/1000)+"с)":"🌀 БРОСОК БУРА [F]");
+            gurrenThrowBtn.style.background=gurrenThrowBtn.disabled?"#555":"linear-gradient(135deg,#176c9a,#3a2a82)";
+            gurrenThrowBtn.style.animation=gurrenThrowBtn.disabled?"none":"superPulse 2s infinite";
+        }
         return;
     }
     if (gurrenToggleBtn) gurrenToggleBtn.style.display = "none";
@@ -3302,6 +3466,7 @@ function updateSuperButton() {
     var defaultSkillHint=document.getElementById("arenaSkillHint");
     if(defaultSkillHint)defaultSkillHint.textContent="⚡ Навыки: 1 E · 2 R · 3 F · 4 G · 5 C | Q — переключаемый навык";
     if (gurrenDrillBtn) gurrenDrillBtn.style.display = "none";
+    if (gurrenThrowBtn) gurrenThrowBtn.style.display = "none";
     if (_superState.gurrenTransformed) deactivateGurrenForm(getBossContext(), false);
 
     if (!isUnique && !isArena) {
@@ -4166,6 +4331,7 @@ function tickSupers() {
     _superLastTick = now;
     tickGurrenDrill(ctxB, dt);
     tickGurrenAutoDrills(ctxB, dt);
+    tickGurrenThrownDrill(ctxB, dt);
 
     // ★ DIO OVER HEAVEN: энергия, кулдауны, время, история позиции.
     updateDioSkillCooldowns(dt);
@@ -4564,6 +4730,22 @@ function renderSuperVisuals() {
             ctx.beginPath();ctx.moveTo(-2.2,2);ctx.lineTo(0,-10);ctx.lineTo(2.2,2);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
         }
         ctx.restore();
+    }
+    var thrownDrill=_superState.gurrenThrownDrill;
+    if(thrownDrill){
+        ctx.save();ctx.globalCompositeOperation="lighter";
+        (thrownDrill.trail||[]).forEach(function(point,index){
+            ctx.globalAlpha=(index+1)/(Math.max(1,thrownDrill.trail.length+1))*.42;
+            ctx.fillStyle="#55eaff";ctx.beginPath();ctx.arc(point.x,point.y,2.4,0,Math.PI*2);ctx.fill();
+        });
+        ctx.globalAlpha=1;ctx.save();ctx.translate(thrownDrill.x,thrownDrill.y);ctx.rotate(thrownDrill.angle||0);
+        ctx.shadowColor="#4deaff";ctx.shadowBlur=20;
+        var thrownGrad=ctx.createLinearGradient(-7,0,7,0);
+        thrownGrad.addColorStop(0,"#8a452e");thrownGrad.addColorStop(.38,"#e7edf2");thrownGrad.addColorStop(.72,"#f7ffff");thrownGrad.addColorStop(1,"#38dfff");
+        ctx.fillStyle=thrownGrad;ctx.strokeStyle="#8c3d2c";ctx.lineWidth=1.5;
+        ctx.beginPath();ctx.moveTo(-6,8);ctx.lineTo(-4,-5);ctx.lineTo(0,-23);ctx.lineTo(4,-5);ctx.lineTo(6,8);ctx.closePath();ctx.fill();ctx.stroke();
+        ctx.strokeStyle="#32d9ff";ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(-5,5);ctx.quadraticCurveTo(5,-2,-3,-9);ctx.quadraticCurveTo(5,-16,0,-22);ctx.stroke();
+        ctx.restore();ctx.restore();
     }
     var autoDrills=Array.isArray(_superState.gurrenAutoDrills)?_superState.gurrenAutoDrills:[];
     if(autoDrills.length){
@@ -5523,6 +5705,7 @@ window.toggleSuper = toggleSuper;
 window.toggleGurrenForm = toggleGurrenForm;
 window.stepGurrenFormDown = stepGurrenFormDown;
 window.useGurrenDrillSkill = useGurrenDrillSkill;
+window.useGurrenDrillThrowSkill = useGurrenDrillThrowSkill;
 window.activateDekuDashSmash = activateDekuDashSmash;
 window.activateDekuEarthShatter = activateDekuEarthShatter;
 window.deactivateDeku100 = deactivateDeku100;
