@@ -1652,9 +1652,9 @@ function loadGameData(d) {
     playerHp = d.playerHp || 100; 
     activeBuffs = d.activeBuffs || {};
     mbCharacterDropPotion = d.characterDropPotion && typeof d.characterDropPotion.name === "string" && typeof d.characterDropPotion.rarity === "string" && Number(d.characterDropPotion.expiresAt) > Date.now()
-        ? { name: d.characterDropPotion.name, rarity: d.characterDropPotion.rarity, expiresAt: Number(d.characterDropPotion.expiresAt), multiplier: 2 } : null;
+        ? { name: d.characterDropPotion.name, rarity: d.characterDropPotion.rarity, expiresAt: Number(d.characterDropPotion.expiresAt), multiplier: Number(d.characterDropPotion.multiplier) === 1.5 ? 1.5 : 2 } : null;
     mbRarityDropPotion = d.rarityDropPotion && typeof d.rarityDropPotion.rarity === "string" && Number(d.rarityDropPotion.expiresAt) > Date.now()
-        ? { rarity: d.rarityDropPotion.rarity, expiresAt: Number(d.rarityDropPotion.expiresAt), multiplier: 2 } : null;
+        ? { rarity: d.rarityDropPotion.rarity, expiresAt: Number(d.rarityDropPotion.expiresAt), multiplier: Number(d.rarityDropPotion.multiplier) === 1.5 ? 1.5 : 2 } : null;
     if (activeBuffs && typeof activeBuffs === "object") delete activeBuffs["afkWavesX100"]; 
     // Never restore privileged mode from a local save. It starts disabled until the server verifies the account.
     mode = "normal";
@@ -3025,7 +3025,8 @@ function mbApplyRarityDropPotion(weights) {
     if (!potion || !Object.prototype.hasOwnProperty.call(result, potion.rarity)) return result;
     const baseWeight = Number(result[potion.rarity]) || 0;
     if (baseWeight <= 0) return result;
-    result[potion.rarity] = baseWeight * 2;
+    const multiplier = Number(potion.multiplier) === 1.5 ? 1.5 : 2;
+    result[potion.rarity] = baseWeight * multiplier;
     return result;
 }
 function mbRollWeightedRarity(weights) {
@@ -3054,10 +3055,11 @@ function mbChooseDropPotionTemplate(templates, rarity) {
         ? templates.findIndex(function(template) { return template && template.name === potion.name; })
         : -1;
     if (targetIndex < 0) return templates[Math.floor(Math.random() * templates.length)];
-    // The chosen card has weight 2, every other card has weight 1.
-    let roll = Math.random() * (templates.length + 1);
+    // The chosen card gets the potion multiplier; all other cards keep weight 1.
+    const targetWeight = Number(potion.multiplier) === 1.5 ? 1.5 : 2;
+    let roll = Math.random() * (templates.length - 1 + targetWeight);
     for (let i = 0; i < templates.length; i++) {
-        const weight = i === targetIndex ? 2 : 1;
+        const weight = i === targetIndex ? targetWeight : 1;
         roll -= weight;
         if (roll < 0) return templates[i];
     }
@@ -4818,9 +4820,11 @@ function showDropLuckPotionSelection(shopIndex, selectionType) {
     const options = mbGetDropLuckPotionOptions(selectionType);
     const isCharacter = selectionType === "characterDropLuck";
     const title = isCharacter ? "🧪 Выбор персонажа" : "🍀 Выбор редкости";
+    const multiplier = Number(item.multiplier) === 1.5 ? 1.5 : 2;
+    const multiplierLabel = String(multiplier).replace(".", ",");
     const description = isCharacter
-        ? "Следующие 30 минут выбранный персонаж получит двойной вес при выпадении своей редкости. Остальные персонажи этой редкости тоже могут выпасть."
-        : "Следующие 30 минут выбранная редкость получит двойной вес в гаче и в наградах за волны. Базовые шансы остальных редкостей сохраняются.";
+        ? "Следующие 30 минут выбранный персонаж получит вес ×" + multiplierLabel + " при выпадении своей редкости. Остальные персонажи этой редкости тоже могут выпасть."
+        : "Следующие 30 минут выбранная редкость получит вес ×" + multiplierLabel + " в гаче и наградах за волны. Базовые шансы остальных редкостей сохраняются.";
     let content = '<h2>' + title + '</h2><p style="margin:8px 0 12px;color:#bbb;font-size:13px;line-height:1.45;">' + description + '</p>';
     if (isCharacter) {
         content += '<input id="mbDropPotionSearch" type="text" placeholder="🔎 Найти персонажа..." oninput="mbFilterDropPotionOptions()" style="width:100%;box-sizing:border-box;margin-bottom:10px;padding:10px;border-radius:9px;border:1px solid rgba(255,255,255,.15);background:#171727;color:#fff;">';
@@ -4832,7 +4836,7 @@ function showDropLuckPotionSelection(shopIndex, selectionType) {
         options.forEach(function(option, index) {
             const label = isCharacter ? option.name + " · " + option.rarity : getRarityEmoji(option.rarity) + " " + option.rarity;
             const searchText = option.name + " " + option.rarity;
-            content += '<button type="button" class="team-select-item mb-drop-potion-option" data-search="' + escapeHtml(searchText.toLowerCase()) + '" onclick="applyDropLuckPotion(' + shopIndex + ',\'' + selectionType + '\',' + index + ')"><span>' + escapeHtml(label) + '</span><span>×2</span></button>';
+            content += '<button type="button" class="team-select-item mb-drop-potion-option" data-search="' + escapeHtml(searchText.toLowerCase()) + '" onclick="applyDropLuckPotion(' + shopIndex + ',\'' + selectionType + '\',' + index + ')"><span>' + escapeHtml(label) + '</span><span>×' + multiplierLabel + '</span></button>';
         });
     }
     content += '</div><button class="btn" style="width:100%;margin-top:10px;background:#555;" onclick="closeModal()">Отмена</button>';
@@ -4864,11 +4868,13 @@ window.applyDropLuckPotion = function(shopIndex, selectionType, optionIndex) {
     const expiresAt = Date.now() + Math.max(1000, Number(item.duration) || 1800000);
     if (mode !== "moder") points -= Number(item.cost || 0);
     if (selectionType === "characterDropLuck") {
-        mbCharacterDropPotion = { name: target.name, rarity: target.rarity, expiresAt: expiresAt, multiplier: 2 };
-        if (typeof showFloatingText === "function") showFloatingText("🧪 Шанс персонажа ×2: " + target.name, "#d3a6ff");
+        const multiplier = Number(item.multiplier) === 1.5 ? 1.5 : 2;
+        mbCharacterDropPotion = { name: target.name, rarity: target.rarity, expiresAt: expiresAt, multiplier: multiplier };
+        if (typeof showFloatingText === "function") showFloatingText("🧪 Шанс персонажа ×" + String(multiplier).replace(".", ",") + ": " + target.name, "#d3a6ff");
     } else {
-        mbRarityDropPotion = { rarity: target.rarity, expiresAt: expiresAt, multiplier: 2 };
-        if (typeof showFloatingText === "function") showFloatingText("🍀 Шанс редкости ×2: " + target.rarity, "#d3a6ff");
+        const multiplier = Number(item.multiplier) === 1.5 ? 1.5 : 2;
+        mbRarityDropPotion = { rarity: target.rarity, expiresAt: expiresAt, multiplier: multiplier };
+        if (typeof showFloatingText === "function") showFloatingText("🍀 Шанс редкости ×" + String(multiplier).replace(".", ",") + ": " + target.rarity, "#d3a6ff");
     }
     shopItems[shopIndex] = null;
     closeModal();
