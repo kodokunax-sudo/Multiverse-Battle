@@ -110,9 +110,8 @@
     function hasStarConflict(card, targetLevel) {
         const config = getConfig(targetLevel);
         return config.rarity === "Звёздная" &&
-            card.rarity !== "Звёздная" &&
-            typeof window.MBHasOwnedStarCharacter === "function" &&
-            window.MBHasOwnedStarCharacter(card);
+            typeof window.MBHasDuplicateStarCharacter === "function" &&
+            window.MBHasDuplicateStarCharacter(config.name, card);
     }
 
     function resourceHeader() {
