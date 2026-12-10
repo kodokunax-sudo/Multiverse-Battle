@@ -2261,7 +2261,7 @@ function drawWaystarPlayer() {
     if (window.__mbGERTrainingMode) return;
     if (waystarInvulnTimer > 0 && Math.floor(waystarInvulnTimer / 3) % 2 === 0) return;
     ctx.save(); ctx.translate(waystarPlayer.x, waystarPlayer.y);
-    if (typeof _superState !== "undefined" && _superState.gurrenTransformed) ctx.scale(1.5, 1.5);
+    if (typeof _superState !== "undefined" && _superState.gurrenTransformed) { var gurrenScale = typeof window.MBGurrenGetTransformScale === "function" ? window.MBGurrenGetTransformScale() : 1.5; ctx.scale(gurrenScale, gurrenScale); }
     var glow = ctx.createRadialGradient(0,0,1,0,0,22);
     glow.addColorStop(0,"rgba(255,100,100,0.5)"); glow.addColorStop(1,"transparent");
     ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(0,0,22,0,Math.PI*2); ctx.fill();
