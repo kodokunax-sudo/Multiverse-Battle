@@ -12,6 +12,12 @@
         { level: 8, name: "Супер Тенген Топпа Гуррен-Лаганн", rarity: "Звёздная", stage: "Сохранение после ребирта", note: "После покупки восьмого уровня Гуррен сохраняется после ребирта." }
     ];
 
+    // Для Гуррена секретная и звёздная формы имеют собственные усиленные характеристики.
+    const GURREN_RARITY_STATS = {
+        "Секретная": { damage: 420, hp: 670, speed: 4.5, sellPrice: 0 },
+        "Звёздная": { damage: 890, hp: 1000, speed: 6, sellPrice: 0 }
+    };
+
     // Стоимость следующей ступени. Все значения оплачиваются отдельно.
     const GURREN_COSTS = {
         2: { stars: 25000, power: 100, exp: 100 },
@@ -61,9 +67,10 @@
         const unlocked = getUnlockedLevel(card);
         const selected = Math.min(unlocked, clampLevel(card.gurrenLevel));
         const config = getConfig(selected);
-        const stats = (typeof cardStats !== "undefined" && cardStats && cardStats[config.rarity])
-            ? cardStats[config.rarity]
-            : { damage: card.damage || 3, hp: card.hp || 5, speed: card.speed || 0.4, sellPrice: 0 };
+        const stats = GURREN_RARITY_STATS[config.rarity] ||
+            ((typeof cardStats !== "undefined" && cardStats && cardStats[config.rarity])
+                ? cardStats[config.rarity]
+                : { damage: card.damage || 3, hp: card.hp || 5, speed: card.speed || 0.4, sellPrice: 0 });
 
         const values = {
             gurrenUnlockedLevel: unlocked,
