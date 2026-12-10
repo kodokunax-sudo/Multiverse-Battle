@@ -4711,7 +4711,105 @@ window.buyUpgrade = function (k) {
 };
 
 function goToWave() { if (mode !== "moder" || !moderUnlocked) return; let w = parseInt(prompt("Введите номер волны:")); if (!w || w < 1) return; wave = w; playerHp = window.playerMaxHp || 100; generateEnemy(); saveAll(); renderAll(); }
-function submitCode() { let inp = document.getElementById("codeInput").value.trim(); let cd = codeList[inp]; if (!cd) { document.getElementById("codeResult").innerHTML = "❌ Неверный код"; return; } if (usedCodes.includes(inp)) { document.getElementById("codeResult").innerHTML = "⚠️ Код уже использован"; return; } usedCodes.push(inp); switch (cd.type) { case "points": points += cd.amount; if (points > maxPoints) maxPoints = points; break; case "card": let t = customCardTemplates[cd.rarity].find(t => t.name === cd.tpl); if (t) { let c = createCardFromTemplate(t, cd.rarity); if (c) myCards.push(c); if (cd.points) { points += cd.points; if (points > maxPoints) maxPoints = points; } } break; case "buff": stackBuff(cd.buffId, cd.duration); break;  } document.getElementById("codeResult").innerHTML = "✅ Успешно активировано!"; saveAll(); renderAll(); renderActiveBuffs(); updatePlayerStats(); }
+function submitCode() {
+    const input = document.getElementById("codeInput");
+    const result = document.getElementById("codeResult");
+    const inp = input ? input.value.trim() : "";
+    const codeKey = codeList[inp] ? inp : Object.keys(codeList).find(function(key) {
+        return key.toLocaleLowerCase() === inp.toLocaleLowerCase();
+    });
+    const cd = codeKey ? codeList[codeKey] : null;
+
+    if (!cd) {
+        if (result) result.innerHTML = "❌ Неверный код";
+        return;
+    }
+    if (usedCodes.includes(codeKey) || usedCodes.includes(inp)) {
+        if (result) result.innerHTML = "⚠️ Код уже использован";
+        return;
+    }
+
+    let successMessage = "✅ Успешно активировано!";
+    switch (cd.type) {
+        case "points":
+            points += cd.amount;
+            if (points > maxPoints) maxPoints = points;
+            break;
+
+        case "card": {
+            const templates = customCardTemplates[cd.rarity] || [];
+            const template = templates.find(function(item) { return item.name === cd.tpl; });
+            if (template) {
+                const card = createCardFromTemplate(template, cd.rarity);
+                if (card) myCards.push(card);
+                if (cd.points) {
+                    points += cd.points;
+                    if (points > maxPoints) maxPoints = points;
+                }
+            }
+            break;
+        }
+
+        case "buff":
+            stackBuff(cd.buffId, cd.duration);
+            break;
+
+        case "gurrenReplace": {
+            const ordinaryTemplates = customCardTemplates && customCardTemplates["Обычная"];
+            const gurrenTemplate = Array.isArray(ordinaryTemplates)
+                ? ordinaryTemplates.find(function(item) {
+                    return item && item.name === "Гуррен" && item.gurrenCard === true;
+                })
+                : null;
+
+            if (!gurrenTemplate) {
+                if (result) result.innerHTML = "❌ Не удалось найти шаблон карты Гуррен";
+                return;
+            }
+
+            // Фабрика создаёт чистую карту первого уровня с новым ID и базовыми характеристиками.
+            const freshGurren = createCardFromTemplate(gurrenTemplate, "Обычная");
+            if (!freshGurren) {
+                if (result) result.innerHTML = "❌ Не удалось создать новую карту Гуррен";
+                return;
+            }
+
+            const gurrenFormNames = new Set([
+                "Гуррен",
+                "Гуррен-Лаганн",
+                "Арк-Гуррен-Лаганн",
+                "Сверхгалактический Гуррен-Лаганн",
+                "Пронзающий небеса Гуррен-Лаганн",
+                "Супер Тенген Топпа Гуррен-Лаганн"
+            ]);
+            const existingIndex = Array.isArray(myCards)
+                ? myCards.findIndex(function(card) {
+                    return card && (
+                        card.gurrenCard === true ||
+                        (card.universe === "Гуррен-Лаганн" && gurrenFormNames.has(card.name))
+                    );
+                })
+                : -1;
+
+            if (existingIndex >= 0) {
+                // Замена в том же индексе сохраняет место карты в активном отряде.
+                myCards[existingIndex] = freshGurren;
+                successMessage = "✅ Гуррен заменён новой картой! Развитие сброшено до 1/8.";
+            } else {
+                myCards.push(freshGurren);
+                successMessage = "✅ Получен Гуррен! Уровень 1/8.";
+            }
+            break;
+        }
+    }
+
+    usedCodes.push(codeKey);
+    if (result) result.innerHTML = successMessage;
+    saveAll();
+    renderAll();
+    renderActiveBuffs();
+    updatePlayerStats();
+}
 function genChallenges() { let t = [ { name: "10 боссов", target: 10, reward: Math.floor(500 * getStarMult()), type: "bossKills", progress: 0 }, { name: "1000⭐", target: 1000, reward: Math.floor(300 * getStarMult()), type: "earnPoints", progress: 0 }, { name: "50 побед", target: 50, reward: Math.floor(400 * getStarMult()), type: "wins", progress: 0 }, { name: "10к урон", target: 10000, reward: Math.floor(350 * getStarMult()), type: "bigDamage", progress: 0 }, { name: "10 ур.", target: 10, reward: Math.floor(800 * getStarMult()), type: "levelUp", progress: playerLevel }, { name: "Усталость 0", target: 1, reward: Math.floor(200 * getStarMult()), type: "fatigueZero", progress: 0 }, { name: "5 карт", target: 5, reward: Math.floor(150 * getStarMult()), type: "collectCards", progress: myCards.length }, { name: "1000 кликов", target: 1000, reward: Math.floor(200 * getStarMult()), type: "totalClicksGoal", progress: 0 } ]; challenges = []; for (let i = 0; i < 3; i++) { let tp = t[Math.floor(Math.random() * t.length)]; challenges.push({ ...tp, id: Date.now() + i, completed: false }); } lastChallengeReset = Date.now(); saveAll(); renderChallenges(); }
 function updateChallengeProgress(tp, v) { if (!challenges || !challenges.length) return; let updated = false; challenges.forEach(ch => { if (!ch.completed && ch.type === tp) { ch.progress = (ch.progress || 0) + v; if (ch.type === "levelUp") ch.progress = playerLevel; if (ch.type === "collectCards") ch.progress = myCards.length; if (ch.type === "totalClicksGoal") ch.progress = totalClicks; if (ch.progress >= ch.target) { ch.completed = true; points += Math.floor(ch.reward * getStarMult()); if (points > maxPoints) maxPoints = points; addExp(Math.floor(ch.target * 2)); updated = true; showFloatingText("✅ Квест: " + ch.name + " +" + Math.floor(ch.reward * getStarMult()) + "⭐", "#2ecc71"); if (typeof sfxUINotification === 'function') sfxUINotification(); } } }); if (updated) { renderChallenges(); saveAll(); renderPoints(); } }
 
