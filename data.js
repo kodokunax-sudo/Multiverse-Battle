@@ -2264,16 +2264,12 @@ const enemyNames = ["Эльф-лучник","Голем","Орк-берсерк"
 const enemyStatusPool = [null, null, null, { type: "freezeStacks", value: 1 }, { type: "bleed", value: 0.1 }, { type: "shock", chance: 0.1 }];
 const shopItemsPool = {
     common: [
-        { name: "Обычная карта", type: "card", rarity: "Обычная", cost: 25 },
         { name: "Зелье силы", icon: "🧪", type: "buff", rarity: "Обычная", rarityClass: "common", desc: "Урон ×1.3 · 1 час", buffId: "dmg13", duration: 3600000, cost: 250 },
         { name: "Малое зелье жизни", icon: "🧪", type: "buff", rarity: "Обычная", rarityClass: "common", desc: "Максимальное HP ×1.25 · 1 час", buffId: "hp125", duration: 3600000, cost: 250 },
         { name: "Зелье равновесия", icon: "🧪", type: "buff", rarity: "Обычная", rarityClass: "common", desc: "Урон ×1.3 + HP ×1.25 · 30 минут", effects: [{ buffId: "dmg13", duration: 1800000 }, { buffId: "hp125", duration: 1800000 }], dropWeight: 0.4, cost: 700 }
     ],
-    rare: [
-        { name: "Редкая карта", type: "card", rarity: "Редкая", cost: 55 }
-    ],
+    rare: [],
     epic: [
-        { name: "Эпик карта", type: "card", rarity: "Эпик", cost: 180 },
         { name: "Зелье двойного удара", icon: "🧪", type: "buff", rarity: "Эпическая", rarityClass: "epic", desc: "Урон ×2 · 45 минут", buffId: "doubleDamage", duration: 2700000, cost: 1200 },
         { name: "Эликсир титана", icon: "🧪", type: "buff", rarity: "Эпическая", rarityClass: "epic", desc: "Максимальное HP ×2 · 45 минут", buffId: "doubleHp", duration: 2700000, cost: 1100 },
         { name: "Зелье берсерка", icon: "🧪", type: "buff", rarity: "Эпическая", rarityClass: "epic", desc: "Урон ×2 + HP ×1.5 · 25 минут", effects: [{ buffId: "doubleDamage", duration: 1500000 }, { buffId: "hp150", duration: 1500000 }], dropWeight: 0.4, cost: 2200 },
