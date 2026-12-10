@@ -3027,7 +3027,8 @@ function deactivateGurrenForm(contextOverride, resetCooldown) {
     _superState.gurrenBurrowUntil=0;_superState.gurrenDrill=null;_superState.gurrenTrailStones=[];
     _superState.gurrenDigParticles=[];
     _superState.gurrenAutoDrills=[];_superState.gurrenAutoDrillReadyAt=0;
-    _superState.gurrenThrownDrill=null;_superState.gurrenThrowReadyAt=0;
+    _superState.gurrenThrownDrill=null;
+    if(resetCooldown)_superState.gurrenThrowReadyAt=0;
     _superState.gurrenStoneUntil=0;_superState.gurrenStoneCharges=0;
     if(resetCooldown)_superState.gurrenDrillReadyAt=0;
 }
