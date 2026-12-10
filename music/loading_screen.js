@@ -48,6 +48,15 @@
         "superLivingStone": "СУПЕР-ЖИВОЙ-КАМЕНЬ-OST.mp4"
     };
 
+    // Эти звуки обязательны для игрового процесса и всегда скачиваются первыми,
+    // даже если обычная музыка будет отключена.
+    const PRIORITY_GURREN_SOUND_KEYS = [
+        "gurrenForm1",
+        "gurrenForm2",
+        "gurrenForm3",
+        "gurrenForm4"
+    ];
+
     // Пути берутся из images.js — единого реестра игровых изображений.
     const IMAGE_FILES = {
         "dio": window.getCharacterImage ? window.getCharacterImage("dio") : null,
@@ -653,11 +662,19 @@
     // ★ ГЛАВНАЯ ФУНКЦИЯ ★
     // ============================================================
     async function loadAllMusic(includeMusic) {
-        let musicKeys = includeMusic ? Object.keys(MUSIC_FILES) : [];
+        const priorityMusicKeys = PRIORITY_GURREN_SOUND_KEYS.filter(function(key) {
+            return Object.prototype.hasOwnProperty.call(MUSIC_FILES, key);
+        });
+        const priorityKeySet = new Set(priorityMusicKeys);
+        const regularMusicKeys = includeMusic
+            ? Object.keys(MUSIC_FILES).filter(function(key) { return !priorityKeySet.has(key); })
+            : [];
+        // При пропуске музыки звуки трансформаций всё равно загружаются.
+        const musicKeys = priorityMusicKeys.concat(regularMusicKeys);
         let imageKeys = Object.keys(IMAGE_FILES).filter(function(key) { return !!IMAGE_FILES[key]; });
         let total = musicKeys.length + imageKeys.length;
         window.__musicLoadProgress.total = musicKeys.length;
-        if (!includeMusic) addLog("Музыка пропущена — загружаю только изображения.", "ok");
+        if (!includeMusic) addLog("Обычная музыка пропущена — обязательные звуки Гуррена всё равно загружаются.", "ok");
 
         let success = 0;
         let failed = 0;
@@ -668,15 +685,26 @@
         let musicCursor = 0;
         let imageCursor = 0;
 
-        addLog("Начинаю загрузку " + musicKeys.length +
-            " треков и " + imageKeys.length + " изображений. Музыка загружается параллельно...");
+        addLog("Сначала загружаю 4 звука трансформаций Гуррена, затем остальные ресурсы.");
 
         function updateOverallProgress() {
             setProgress(musicCompleted + imagesCompleted, total);
             window.__musicLoadProgress.loaded = musicCompleted;
             window.__musicLoadProgress.failed = musicFailed;
-            setStatus("Музыка: " + musicCompleted + "/" + musicKeys.length +
+            setStatus("Музыка и звуки: " + musicCompleted + "/" + musicKeys.length +
                 " · изображения: " + imagesCompleted + "/" + imageKeys.length);
+        }
+
+        function recordMusicResult(result) {
+            if (result.success) {
+                success++;
+                if (result.fromCache) fromCache++;
+            } else {
+                failed++;
+                musicFailed++;
+            }
+            musicCompleted++;
+            updateOverallProgress();
         }
 
         async function musicWorker(workerIndex) {
@@ -684,18 +712,10 @@
                 // After entering the game, keep one worker and give the main thread idle gaps.
                 if (backgroundLoadingMode && workerIndex > 0) return;
                 let index = musicCursor++;
-                if (index >= musicKeys.length) return;
-                let key = musicKeys[index];
+                if (index >= regularMusicKeys.length) return;
+                let key = regularMusicKeys[index];
                 let result = await loadOneTrack(key, MUSIC_FILES[key]);
-                if (result.success) {
-                    success++;
-                    if (result.fromCache) fromCache++;
-                } else {
-                    failed++;
-                    musicFailed++;
-                }
-                musicCompleted++;
-                updateOverallProgress();
+                recordMusicResult(result);
                 if (backgroundLoadingMode && workerIndex === 0) await waitForBackgroundIdle();
             }
         }
@@ -722,14 +742,21 @@
             }
         }
 
-        // Limit concurrent requests to keep the downloader responsive on phones.
+        // Критические звуки скачиваются до обычной музыки и изображений.
+        // Этот этап не прерывается при переходе игрока в фоновый режим.
+        for (let i = 0; i < priorityMusicKeys.length; i++) {
+            const key = priorityMusicKeys[i];
+            const result = await loadOneTrack(key, MUSIC_FILES[key]);
+            recordMusicResult(result);
+        }
+
+        // После четырёх звуков обычные треки и изображения загружаются параллельно.
         let concurrency = LOW_MEMORY_MODE ? 3 : 4;
         let musicWorkers = [];
-        for (let i = 0; i < Math.min(concurrency, musicKeys.length); i++) {
+        for (let i = 0; i < Math.min(concurrency, regularMusicKeys.length); i++) {
             musicWorkers.push(musicWorker(i));
         }
 
-        // Images load in parallel initially, then are throttled after game entry.
         let imageTask = imageWorker(false);
 
         // Release music callbacks immediately when the music queue finishes.
