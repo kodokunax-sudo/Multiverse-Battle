@@ -3020,7 +3020,7 @@ function createCard(r, options) {
         if (points > maxPoints) maxPoints = points;
         updateChallengeProgress("collectCards", 1);
     }
-    return { id: Date.now() + Math.random() * 10000, name: n, rarity: r, damage: d, hp: hp, sellPrice: sp, speed: spd, ability: a, universe: u, unsellable: uns, preGroup: r === "Звёздная" ? (template.preGroup || "Секретная") : (template.preGroup || null), patchId: template.patchId || null, minRebirth: template.minRebirth || minRebirth, statusAbility: template.statusAbility || null, extraStatus: template.extraStatus || null, superAbility: template.superAbility || null, mastery: 1, masteryExp: 0, gurrenCard: template.gurrenCard === true, gurrenLevel: template.gurrenCard === true ? Math.max(1, Math.min(8, Number(template.gurrenLevel) || 1)) : null };
+    return { id: Date.now() + Math.random() * 10000, name: n, rarity: r, damage: d, hp: hp, sellPrice: sp, speed: spd, ability: a, universe: u, unsellable: uns, preGroup: r === "Звёздная" ? (template.preGroup || "Секретная") : (template.preGroup || null), patchId: template.patchId || null, minRebirth: template.minRebirth || minRebirth, statusAbility: template.statusAbility || null, extraStatus: template.extraStatus || null, superAbility: template.superAbility || null, mastery: 1, masteryExp: 0, gurrenCard: template.gurrenCard === true, gurrenLevel: template.gurrenCard === true ? Math.max(1, Math.min(8, Number(template.gurrenLevel) || 1)) : null, gurrenUnlockedLevel: template.gurrenCard === true ? 1 : null, gurrenProgressionVersion: template.gurrenCard === true ? 1 : null };
 }
 function getRandomRarity() { let t = 0; for (let k in cardWeights) t += cardWeights[k]; let r = Math.random() * t, ac = 0; for (let k in cardWeights) { ac += cardWeights[k]; if (r <= ac) return k; } return "Обычная"; }
 function getBossRewardRarity(w) { let m = Math.min(3, 1 + Math.floor(w / 10) / 10), wg = { ...cardWeights }; for (let r in wg) { wg[r] *= (1 + rarities.indexOf(r) * m * 0.3); } let t = 0; for (let k in wg) t += wg[k]; let r = Math.random() * t, ac = 0; for (let k in wg) { ac += wg[k]; if (r <= ac) return k; } return "Обычная"; }
@@ -3782,7 +3782,9 @@ function createCardFromTemplate(tm, r) {
         statusAbility: tm.statusAbility || null, extraStatus: tm.extraStatus || null,
         superAbility: tm.superAbility || null, mastery: 1, masteryExp: 0,
         gurrenCard: tm.gurrenCard === true,
-        gurrenLevel: tm.gurrenCard === true ? Math.max(1, Math.min(8, Number(tm.gurrenLevel) || 1)) : null
+        gurrenLevel: tm.gurrenCard === true ? Math.max(1, Math.min(8, Number(tm.gurrenLevel) || 1)) : null,
+        gurrenUnlockedLevel: tm.gurrenCard === true ? 1 : null,
+        gurrenProgressionVersion: tm.gurrenCard === true ? 1 : null
     };
 }
 
@@ -4941,7 +4943,7 @@ function doRebirth() {
 
     // Уровень развития Гуррена 8/8 даёт отдельное постоянное сохранение после ребирта.
     let _gurrenLevel8CardSave = null;
-    let _gurrenLevel8Card = myCards.find(c => c && c.gurrenCard === true && Number(c.gurrenLevel) >= 8);
+    let _gurrenLevel8Card = myCards.find(c => c && c.gurrenCard === true && Number(c.gurrenUnlockedLevel || c.gurrenLevel) >= 8);
     if (_gurrenLevel8Card) {
         _gurrenLevel8CardSave = JSON.parse(JSON.stringify(_gurrenLevel8Card));
         console.log("[REBIRTH] Гуррен 8/8 сохранён:", _gurrenLevel8CardSave.name);
