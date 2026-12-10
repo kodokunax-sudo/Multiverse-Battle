@@ -331,7 +331,7 @@ function getBossContext() {
             getHeartY: function() { var h=window.getLivingStoneSuperHeart?window.getLivingStoneSuperHeart():null; return h?Number(h.y)||366:366; },
             setHeartY: function(v) { var h=window.getLivingStoneSuperHeart?window.getLivingStoneSuperHeart():null; if(window.setLivingStoneSuperHeartPosition)window.setLivingStoneSuperHeartPosition(h?Number(h.x)||200:200,v); },
             getHeartSize: function() { return Math.max(5, Number(_superState.stoneSuperHeartSize)||13); },
-            setHeartSize: function(v) { _superState.stoneSuperHeartSize=Math.max(5,Math.min(32,Number(v)||13)); },
+            setHeartSize: function(v) { _superState.stoneSuperHeartSize=Math.max(5,Math.min(50,Number(v)||13)); },
             getHeartHitbox: function() { return Math.max(2, Number(_superState.stoneSuperHeartHitbox)||6); },
             setHeartHitbox: function(v) { _superState.stoneSuperHeartHitbox=Math.max(2,Math.min(30,Number(v)||6)); },
             getHeartSpeed: function() {
@@ -2741,7 +2741,9 @@ function tickGurrenDrill(ctxB, dt) {
 function mbGurrenAutoTargetList(ctxB) {
     var list=[];
     try { list=ctxB&&typeof ctxB.getAttacks==="function"?ctxB.getAttacks():[]; } catch(e) { list=[]; }
-    return Array.isArray(list)?list:[];
+    if(!Array.isArray(list))list=[];
+    if(ctxB&&ctxB.type==="stone"&&typeof livingStoneBullets!=="undefined"&&Array.isArray(livingStoneBullets))list=list.concat(livingStoneBullets);
+    return list;
 }
 function mbGurrenIsAutoTarget(a) {
     if (!a || typeof a!=="object" || !Number.isFinite(Number(a.x)) || !Number.isFinite(Number(a.y))) return false;
@@ -3200,6 +3202,8 @@ function updateSuperButton() {
         var wbHiddenForGurren = document.getElementById("whitebeardSkillBtn");
         if (wbHiddenForGurren) wbHiddenForGurren.style.display = "none";
         var activeFormLevel=mbGurrenActiveLevel();
+        var skillHint=document.getElementById("arenaSkillHint");
+        if(skillHint)skillHint.textContent="⌨️ Q — следующая форма · E — предыдущая форма · R — буровой рывок";
         var maxFormLevel=mbGurrenMaxUnlockedLevel();
         var startFormLevel=mbGurrenSelectedLevel();
         if (gurrenToggleBtn) {
@@ -3237,6 +3241,8 @@ function updateSuperButton() {
     }
     if (gurrenToggleBtn) gurrenToggleBtn.style.display = "none";
     if (gurrenBackBtn) gurrenBackBtn.style.display = "none";
+    var defaultSkillHint=document.getElementById("arenaSkillHint");
+    if(defaultSkillHint)defaultSkillHint.textContent="⚡ Навыки: 1 E · 2 R · 3 F · 4 G · 5 C | Q — переключаемый навык";
     if (gurrenDrillBtn) gurrenDrillBtn.style.display = "none";
     if (_superState.gurrenTransformed) deactivateGurrenForm(getBossContext(), false);
 
@@ -5441,7 +5447,9 @@ setInterval(patchSuperButtons, 1000);
             // E снова запускает первый обычный приём (например, Разлом Деку).
             var primaryToggleFollowup = isPrimarySkillToggleable() &&
                 isButtonUsable(document.getElementById("superBtnDeactivate"));
-            if (slot === 1 && isPrimarySkillToggleable() && !primaryToggleFollowup) return;
+            var activeCardForHotkey = typeof getMainCard === "function" ? getMainCard() : null;
+            var isGurrenHotkeyCard = !!(activeCardForHotkey && activeCardForHotkey.gurrenCard === true);
+            if (slot === 1 && isPrimarySkillToggleable() && !primaryToggleFollowup && !isGurrenHotkeyCard) return;
             button = getSlotButton(slot);
             if (button && button.getAttribute("data-mb-skill-toggleable") === "true") return;
         }
