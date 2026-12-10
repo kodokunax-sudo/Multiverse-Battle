@@ -178,27 +178,72 @@
         return html;
     }
 
-    function showNormalUpgrade(card, cardIndex) {
-        const selected = getSelectedLevel(card);
-        const unlocked = getUnlockedLevel(card);
-        let html = '<h2 style="margin:0 0 5px;text-align:center;">⭐ ПРОКАЧКА КАРТЫ</h2>';
-        html += '<div style="text-align:center;font-size:11px;color:#aab8ca;margin-bottom:12px;">Первые три формы развиваются через обычную систему улучшения.</div>';
-        html += resourceHeader();
-        html += '<div style="text-align:center;font-size:17px;font-weight:900;">' + card.name + '</div>';
-        html += '<div style="text-align:center;font-size:11px;color:#b8c5d5;margin-top:3px;">' + card.rarity + ' · УРОВЕНЬ ' + selected + '/8 · ОТКРЫТО ' + unlocked + '/8</div>';
-        html += renderStats(card);
-        html += '<div style="display:flex;gap:5px;margin:12px 0;">';
-        for (let step = 1; step <= 3; step++) {
-            const open = step <= unlocked;
-            html += '<div style="flex:1;height:9px;border-radius:5px;background:' +
-                (open ? "linear-gradient(90deg,#3b9fe0,#7a76e8)" : "rgba(255,255,255,.12)") + ';"></div>';
+    function getGurrenMaxUpgradePlan(card) {
+        let level = getUnlockedLevel(card), stars = 0, power = 0, exp = 0, levels = 0;
+        const expAvailable = Math.max(0, Number(card && card.masteryExp) || 0);
+        while (level < 8) {
+            const target = level + 1, cost = getCost(target);
+            if (!cost || hasStarConflict(card, target)) break;
+            if (mode !== "moder" && (stars + cost.stars > Number(points || 0) ||
+                power + cost.power > Number(powerPoints || 0) ||
+                exp + cost.exp > expAvailable)) break;
+            stars += cost.stars; power += cost.power; exp += cost.exp; levels++; level = target;
         }
+        return { levels: levels, stars: stars, power: power, exp: exp, targetLevel: level };
+    }
+
+    function showNormalUpgrade(card, cardIndex) {
+        // Камуфляж под обычное мастерство: первые три формы выглядят как карта 1–7★.
+        const lvl = Math.min(3, getUnlockedLevel(card));
+        const currentExp = Math.max(0, Number(card.masteryExp) || 0);
+        const nextLevel = getUnlockedLevel(card) + 1;
+        const cost = getCost(nextLevel);
+        const expNeeded = cost.exp;
+        const canStars = mode === "moder" || points >= cost.stars;
+        const canPower = mode === "moder" || powerPoints >= cost.power;
+        const canExp = mode === "moder" || currentExp >= expNeeded;
+        const canAfford = canStars && canPower && canExp && !hasStarConflict(card, nextLevel);
+        const expPct = Math.min(100, expNeeded > 0 ? currentExp / expNeeded * 100 : 100);
+        const leftoverAfter = Math.max(0, Math.floor(currentExp - expNeeded));
+        const currentBonusText = lvl === 1 ? "60% характеристик" : (lvl === 2 ? "+15% (75%)" : "+10% + статус (85%)");
+        const nextGain = lvl === 1 ? "+15% (75%)" : (lvl === 2 ? "+10% + статус (85%)" : "+10% + способность");
+        const maxPlan = getGurrenMaxUpgradePlan(card);
+        let stars = "";
+        for (let i = 1; i <= 7; i++) {
+            const col = i <= lvl ? (i >= 7 ? "#ff00ff" : (i >= 6 ? "#ff8800" : "#ffd700")) : "#333";
+            stars += '<div style="flex:1;height:10px;background:' + col + ';border-radius:5px;box-shadow:' +
+                (i <= lvl ? "0 0 8px " + col : "none") + ';"></div>';
+        }
+
+        let html = '<h2>⭐ МАСТЕРСТВО КАРТЫ</h2>';
+        html += '<div style="display:flex;justify-content:center;gap:25px;align-items:center;flex-wrap:wrap;margin-bottom:15px;padding:10px;background:rgba(0,0,0,0.3);border-radius:14px;border:1px solid rgba(245,175,25,0.2);">';
+        html += '<span style="font-weight:900;font-size:15px;color:#f5af19;text-shadow:0 0 8px rgba(245,175,25,0.4);">⭐ ' + points.toLocaleString() + '</span>';
+        html += '<span style="font-weight:900;font-size:15px;color:#ffd700;display:inline-flex;align-items:center;gap:5px;text-shadow:0 0 8px rgba(255,215,0,0.4);">' + getLightningSVG(18, "#ffd700") + ' ' + powerPoints.toLocaleString() + ' Силы</span></div>';
+        html += '<div style="text-align:center;font-size:18px;font-weight:900;margin-bottom:5px;">' + (typeof escapeHtml === "function" ? escapeHtml(card.name) : card.name) + '</div>';
+        html += '<div style="text-align:center;font-size:11px;color:#aaa;margin-bottom:15px;">' + card.rarity + '</div>';
+        html += '<div style="font-size:13px;color:#aaa;margin-bottom:15px;text-align:center;">Уровень: <span style="color:#ffd700;font-weight:900;">' + lvl + '/7</span> — <span style="color:#00d4ff;font-weight:bold;">' + currentBonusText + '</span></div>';
+        html += '<div style="display:flex;gap:3px;margin-bottom:20px;">' + stars + '</div>';
+        html += '<div style="text-align:left;font-size:11px;margin-bottom:20px;line-height:1.7;background:rgba(0,0,0,0.3);padding:12px;border-radius:12px;">';
+        html += '<div>✅ 1: 60%</div>';
+        html += '<div style="opacity:' + (lvl >= 2 ? 1 : 0.4) + ';">' + (lvl >= 2 ? "✅" : "🔒") + ' 2: +15% (75%)</div>';
+        html += '<div style="opacity:' + (lvl >= 3 ? 1 : 0.4) + ';">' + (lvl >= 3 ? "✅" : "🔒") + ' 3: +10% + статус</div>';
+        html += '<div style="opacity:0.4;">🔒 4: +10% + способность</div><div style="opacity:0.4;">🔒 5: +5% + СУПЕР (арена)</div>';
+        html += '<div style="opacity:0.4;color:#ff8800;">🔒 6: <b>СУПЕР на УНИКАЛЬНЫХ БОССАХ (3 заряда)</b></div>';
+        html += '<div style="opacity:0.4;color:#ff00ff;">🔒 7: <b>+25% статов + переживает 1 ребиртх</b><br><span style="font-size:10px;color:#aaa;">Только ОДНА карта на сейв!</span></div></div>';
+        html += '<div style="background:rgba(0,0,0,0.4);border-radius:12px;padding:12px;margin-bottom:12px;"><div style="font-size:12px;color:#aaa;margin-bottom:6px;text-align:center;">📊 Опыт карты:</div>';
+        html += '<div style="background:rgba(0,0,0,0.5);border-radius:8px;height:16px;overflow:hidden;position:relative;"><div style="width:' + expPct + '%;height:100%;background:linear-gradient(90deg, #00d4ff, #0099ff);"></div>';
+        html += '<div style="position:absolute;top:0;left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;text-shadow:0 0 4px #000;">' + Math.floor(currentExp) + ' / ' + expNeeded.toLocaleString() + '</div></div>';
+        if (!canExp) html += '<div style="text-align:center;font-size:10px;color:#ff8888;margin-top:6px;">⚠️ Недостаточно опыта!</div>';
+        else if (leftoverAfter > 0) html += '<div style="text-align:center;font-size:11px;color:#00d4ff;margin-top:6px;font-weight:bold;">✅ Останется: ' + leftoverAfter + '</div>';
         html += '</div>';
-        html += '<div style="text-align:center;font-size:10px;color:#aab8ca;">ПРОГРЕСС ПЕРВОЙ СТАДИИ · ' + Math.min(unlocked, 3) + '/3</div>';
-        html += renderFormTabs(card, 3, cardIndex);
-        if (unlocked < 8) html += renderCostPanel(card, unlocked + 1, false, cardIndex);
-        html += '<div style="font-size:10px;color:#8f9caf;text-align:center;margin-top:10px;">Покупка открывает только следующий уровень. Переключение между уже открытыми формами бесплатное.</div>';
-        html += '<button class="btn" type="button" onclick="closeModal()" style="width:100%;padding:10px;margin-top:10px;background:#555;">Закрыть</button>';
+        html += '<div style="background:rgba(0,0,0,0.4);border-radius:12px;padding:12px;margin-bottom:12px;"><div style="font-size:12px;color:#aaa;margin-bottom:8px;text-align:center;">До ур.' + nextLevel + ' — <span style="color:#00d4ff;font-weight:bold;">' + nextGain + '</span>:</div>';
+        html += '<div style="display:flex;justify-content:space-around;align-items:center;font-size:15px;font-weight:900;"><span style="color:' + (canStars ? "#ffd700" : "#ff3333") + ';">⭐ ' + cost.stars.toLocaleString() + '</span>';
+        html += '<span style="color:' + (canPower ? "#ffd700" : "#ff3333") + ';display:inline-flex;align-items:center;gap:4px;">' + getLightningSVG(16, canPower ? "#ffd700" : "#ff3333") + ' ' + cost.power.toLocaleString() + '</span></div></div>';
+        if (hasStarConflict(card, nextLevel)) html += '<div style="background:rgba(255,50,50,0.2);border:2px solid #ff3333;border-radius:12px;padding:10px;margin-bottom:10px;text-align:center;color:#ff8888;font-weight:bold;">⚠️ Такой звёздный персонаж уже есть в коллекции.</div>';
+        html += '<button class="btn btn-primary" style="width:100%;padding:14px;font-size:16px;" onclick="closeModal();upgradeGurrenNext(' + cardIndex + ');" ' + (!canAfford ? "disabled" : "") + '>⬆️ ПРОКАЧАТЬ НА 1 УРОВЕНЬ</button>';
+        html += '<button class="btn" style="width:100%;padding:12px;margin-top:8px;background:linear-gradient(135deg,#8e44ad,#5b2c83);color:#fff;font-weight:900;" onclick="closeModal();upgradeGurrenMax(' + cardIndex + ');" ' + (maxPlan.levels < 1 ? "disabled" : "") + '>⚡ ПРОКАЧАТЬ МАКСИМУМ ' + (maxPlan.levels > 0 ? '(+' + maxPlan.levels + ' ур. до ' + maxPlan.targetLevel + '★)' : '(нет ресурсов)') + '</button>';
+        if (maxPlan.levels > 1 && mode !== "moder") html += '<div style="font-size:10px;color:#aaa;text-align:center;margin-top:5px;">Потребуется: ⭐ ' + maxPlan.stars.toLocaleString() + ' · ⚡ ' + maxPlan.power.toLocaleString() + ' · 📊 ' + maxPlan.exp.toLocaleString() + ' опыта</div>';
+        html += '<button class="btn" style="width:100%;padding:10px;margin-top:10px;background:#555;" onclick="closeModal()">Закрыть</button>';
         return html;
     }
 
@@ -268,7 +313,7 @@
             return false;
         }
         if (hasStarConflict(card, target)) {
-            alert("В коллекции уже есть другая звёздная карта. Сначала освободи звёздный слот.");
+            alert("Такая звёздная форма Гуррена уже есть в коллекции.");
             return false;
         }
 
@@ -278,6 +323,35 @@
         if (typeof renderAll === "function") renderAll();
         else if (typeof renderMyCards === "function") renderMyCards();
         if (typeof updatePlayerStats === "function") updatePlayerStats();
+        showGurrenLevelModal(cardIndex);
+        return true;
+    }
+
+    function upgradeGurrenMax(cardIndex) {
+        const card = Array.isArray(myCards) ? myCards[Number(cardIndex)] : null;
+        if (!card || card.gurrenCard !== true) return false;
+        const plan = getGurrenMaxUpgradePlan(card);
+        if (!plan.levels) {
+            if (typeof showFloatingText === "function") showFloatingText("Не хватает звёзд, силы или опыта для следующей формы.", "#ff7777");
+            return false;
+        }
+        if (mode !== "moder") {
+            points -= plan.stars;
+            powerPoints -= plan.power;
+            card.masteryExp = Math.max(0, Math.floor((Number(card.masteryExp) || 0) - plan.exp));
+        }
+        card.gurrenUnlockedLevel = plan.targetLevel;
+        card.gurrenLevel = plan.targetLevel;
+        card.gurrenProgressionVersion = 1;
+        syncGurrenCardData(card);
+        if (typeof saveAll === "function") saveAll();
+        if (typeof renderAll === "function") renderAll();
+        if (typeof updatePlayerStats === "function") updatePlayerStats();
+        if (typeof renderPowerPoints === "function") renderPowerPoints();
+        if (typeof renderPoints === "function") renderPoints();
+        if (typeof sfxLevelUp === "function") sfxLevelUp();
+        if (typeof sfxUIMastery === "function") sfxUIMastery();
+        if (typeof showFloatingText === "function") showFloatingText("🌀 ГУРРЕН ПРОКАЧАН ДО " + plan.targetLevel + "/8!", "#8edbff");
         showGurrenLevelModal(cardIndex);
         return true;
     }
@@ -296,7 +370,7 @@
         const target = unlocked + 1;
         const cost = getCost(target);
         if (hasStarConflict(card, target)) {
-            alert("Нельзя открыть звёздную форму: у тебя уже есть другая звёздная карта.");
+            alert("Такая звёздная форма Гуррена уже есть в коллекции.");
             return false;
         }
         if (!canPay(cost, card)) {
@@ -333,6 +407,11 @@
     window.showGurrenLevelModal = showGurrenLevelModal;
     window.setGurrenLevel = setGurrenLevel;
     window.upgradeGurrenNext = upgradeGurrenNext;
+    window.upgradeGurrenMax = upgradeGurrenMax;
+    window.getGurrenNextCost = function(card) {
+        if (!card || card.gurrenCard !== true || getUnlockedLevel(card) >= 8) return null;
+        return Object.assign({}, getCost(getUnlockedLevel(card) + 1));
+    };
     window.getGurrenLevelInfo = function (card) {
         if (!card || card.gurrenCard !== true) return null;
         syncGurrenCardData(card);
