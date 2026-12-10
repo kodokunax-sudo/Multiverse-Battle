@@ -1152,7 +1152,99 @@
 .online-arena-roster-item.is-self{border-color:rgba(246,181,27,.6);color:#ffdf83}
 @media(max-height:650px){.online-arena-battle-overlay{padding-top:5px}.online-arena-battle-header{margin-bottom:4px}.online-arena-battle-info{margin-bottom:4px}#onlineArenaBattleCanvas{width:min(calc(100vw - 24px),calc((100dvh - 136px)*.8));max-height:calc(100dvh - 136px)}.online-arena-battle-controls{font-size:10px;margin-top:3px}.online-arena-battle-overlay .online-arena-status{margin-top:3px}}
 
-</style>
+
+        /* Battle potion cards: compact rarity accents and restrained motion. */
+        .potion-shop-item {
+            position: relative;
+            gap: 12px;
+            padding: 10px 12px;
+            overflow: hidden;
+            border-left: 3px solid #6c757d !important;
+            background: linear-gradient(100deg, rgba(255,255,255,.035), rgba(15,15,31,.72) 58%) !important;
+        }
+        .potion-shop-copy { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; }
+        .potion-shop-icon {
+            display: grid;
+            place-items: center;
+            width: 38px;
+            height: 38px;
+            flex: 0 0 38px;
+            border: 1px solid rgba(255,255,255,.13);
+            border-radius: 10px;
+            background: rgba(0,0,0,.24);
+            font-size: 22px;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,.24));
+            animation: potionBottleIdle 3.2s ease-in-out infinite;
+        }
+        .potion-shop-details { min-width: 0; }
+        .potion-shop-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+        .potion-shop-title strong { color: #f4f4f8; font-size: 13px; font-weight: 900; }
+        .potion-shop-details small { display: block; margin-top: 3px; color: #a9a9b8; font-size: 10px; line-height: 1.35; }
+        .potion-rarity-tag {
+            display: inline-block;
+            padding: 2px 7px;
+            border: 1px solid rgba(255,255,255,.12);
+            border-radius: 20px;
+            background: rgba(255,255,255,.06);
+            color: #ccc;
+            font-size: 9px;
+            font-weight: 900;
+            white-space: nowrap;
+        }
+        .potion-rarity-common { border-left-color: #8d969f !important; }
+        .potion-rarity-common .potion-rarity-tag { color: #bdc5cc; border-color: rgba(189,197,204,.24); }
+        .potion-rarity-epic {
+            border-left-color: #a66be8 !important;
+            box-shadow: inset 3px 0 12px rgba(166,107,232,.08);
+        }
+        .potion-rarity-epic .potion-shop-icon { border-color: rgba(166,107,232,.35); background: rgba(155,89,182,.12); }
+        .potion-rarity-epic .potion-rarity-tag { color: #d3a6ff; border-color: rgba(166,107,232,.32); background: rgba(155,89,182,.12); }
+        .potion-rarity-legendary {
+            border-left-color: #ffd166 !important;
+            background: linear-gradient(100deg, rgba(245,175,25,.085), rgba(15,15,31,.76) 62%) !important;
+            box-shadow: inset 3px 0 14px rgba(245,175,25,.08);
+        }
+        .potion-rarity-legendary .potion-shop-icon { border-color: rgba(255,209,102,.4); background: rgba(245,175,25,.13); }
+        .potion-rarity-legendary .potion-rarity-tag { color: #ffdb83; border-color: rgba(255,209,102,.35); background: rgba(245,175,25,.1); }
+        .potion-rarity-secret {
+            border-left-color: #f4f5ff !important;
+            background: linear-gradient(100deg, rgba(191,174,255,.14), rgba(39,31,66,.66) 36%, rgba(15,15,31,.82) 75%) !important;
+            box-shadow: inset 3px 0 15px rgba(202,189,255,.13), 0 0 12px rgba(168,145,255,.08);
+            animation: potionSecretGlow 3.8s ease-in-out infinite;
+        }
+        .potion-rarity-secret .potion-shop-icon {
+            border-color: rgba(220,210,255,.5);
+            background: linear-gradient(145deg, rgba(224,86,253,.19), rgba(81,103,196,.2));
+            box-shadow: 0 0 13px rgba(191,174,255,.15);
+        }
+        .potion-rarity-secret .potion-rarity-tag {
+            color: #e8ddff;
+            border-color: rgba(209,194,255,.4);
+            background: linear-gradient(90deg, rgba(155,89,182,.22), rgba(72,113,196,.2));
+            text-shadow: 0 0 7px rgba(220,210,255,.25);
+        }
+        .potion-shop-buy { display: flex; align-items: center; justify-content: flex-end; gap: 7px; flex: 0 0 auto; }
+        .potion-shop-buy .shop-price { margin: 0; font-size: 12px; white-space: nowrap; }
+        .potion-shop-buy .btn { padding: 6px 11px !important; font-size: 11px; white-space: nowrap; }
+        @keyframes potionBottleIdle { 0%,100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-2px) rotate(2deg); } }
+        @keyframes potionSecretGlow { 0%,100% { box-shadow: inset 3px 0 12px rgba(202,189,255,.08), 0 0 7px rgba(168,145,255,.06); } 50% { box-shadow: inset 3px 0 17px rgba(202,189,255,.16), 0 0 14px rgba(168,145,255,.15); } }
+        @media (max-width: 560px) {
+            .potion-shop-item { align-items: center; gap: 7px; padding: 9px; }
+            .potion-shop-copy { gap: 7px; }
+            .potion-shop-icon { width: 32px; height: 32px; flex-basis: 32px; font-size: 18px; }
+            .potion-shop-title strong { font-size: 11px; }
+            .potion-shop-details small { font-size: 9px; }
+            .potion-shop-buy { flex-direction: column; align-items: flex-end; gap: 4px; }
+            .potion-shop-buy .shop-price { font-size: 10px; }
+            .potion-shop-buy .btn { padding: 5px 8px !important; font-size: 10px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .potion-shop-icon, .potion-rarity-secret { animation: none !important; }
+        }
+        body.phone-graphics-low .potion-shop-icon,
+        body.phone-graphics-low .potion-rarity-secret { animation: none !important; box-shadow: none !important; }
+
+        </style>
     <style>
         #mbEpilepsyWarning {
             position: fixed; inset: 0; z-index: 999999; display: flex; align-items: center; justify-content: center;
@@ -2337,7 +2429,7 @@
 <script src="cooking_minigame.js?v=2" defer></script>
 <script src="crafting.js?v=7" defer></script>
 <script src="equipment_combat.js?v=15" defer></script>
-<script src="ui.js?v=53" defer></script>
+<script src="ui.js?v=54" defer></script>
 <script src="gurren_progression.js?v=2" defer></script>
 <script src="patches.js?v=10" defer></script>
 <script src="help.js?v=5" defer></script>
