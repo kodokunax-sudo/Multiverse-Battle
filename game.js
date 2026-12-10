@@ -3000,6 +3000,118 @@ function mbHasDuplicateStarCharacter(characterName, exceptCard) {
 }
 window.MBHasDuplicateStarCharacter = mbHasDuplicateStarCharacter;
 
+// Гуррен — уникальная карта коллекции: формы развития остаются одним экземпляром.
+const MB_GURREN_FORM_NAMES = new Set([
+    "Гуррен",
+    "Гуррен-Лаганн",
+    "Арк-Гуррен-Лаганн",
+    "Сверхгалактический Гуррен-Лаганн",
+    "Пронзающий небеса Гуррен-Лаганн",
+    "Супер Тенген Топпа Гуррен-Лаганн"
+]);
+function mbIsGurrenCard(card) {
+    if (!card) return false;
+    const name = String(card.name || "").trim();
+    return card.gurrenCard === true ||
+        (card.universe === "Гуррен-Лаганн" && MB_GURREN_FORM_NAMES.has(name));
+}
+function mbHasGurrenCard(exceptCard) {
+    return Array.isArray(myCards) && myCards.some(function(card) {
+        return card !== exceptCard && mbIsGurrenCard(card);
+    });
+}
+function mbNormalizeGurrenCollection() {
+    if (!Array.isArray(myCards)) return false;
+
+    const originalCards = myCards;
+    const matches = [];
+    originalCards.forEach(function(card, index) {
+        if (!mbIsGurrenCard(card)) return;
+        const unlocked = Math.max(1, Math.min(8, Math.floor(Number(card.gurrenUnlockedLevel || card.gurrenLevel) || 1)));
+        const exp = Math.max(0, Number(card.masteryExp) || 0);
+        matches.push({ card: card, index: index, score: unlocked * 1000000000000 + exp });
+    });
+
+    if (matches.length === 0) return false;
+
+    let changed = false;
+    let best = matches[0];
+    for (let i = 1; i < matches.length; i++) {
+        if (matches[i].score > best.score) best = matches[i];
+    }
+
+    const chosen = best.card;
+    const unlocked = Math.max(1, Math.min(8, Math.floor(Number(chosen.gurrenUnlockedLevel || chosen.gurrenLevel) || 1)));
+    if (chosen.gurrenCard !== true) { chosen.gurrenCard = true; changed = true; }
+    if (!Number.isFinite(Number(chosen.gurrenLevel)) || Number(chosen.gurrenLevel) < 1) {
+        chosen.gurrenLevel = unlocked;
+        changed = true;
+    }
+    if (!Number.isFinite(Number(chosen.gurrenUnlockedLevel)) || Number(chosen.gurrenUnlockedLevel) < 1) {
+        chosen.gurrenUnlockedLevel = unlocked;
+        changed = true;
+    }
+    if (Number(chosen.gurrenProgressionVersion) !== 1) {
+        chosen.gurrenProgressionVersion = 1;
+        changed = true;
+    }
+    if (chosen.unsellable !== true) { chosen.unsellable = true; changed = true; }
+
+    if (matches.length === 1) return changed;
+
+    const keepOldIndices = [];
+    originalCards.forEach(function(card, index) {
+        if (!mbIsGurrenCard(card) || index === best.index) keepOldIndices.push(index);
+    });
+    const newCards = keepOldIndices.map(function(index) { return originalCards[index]; });
+    const bestNewIndex = keepOldIndices.indexOf(best.index);
+    const indexMap = new Map();
+
+    originalCards.forEach(function(card, index) {
+        if (mbIsGurrenCard(card) && index !== best.index) {
+            indexMap.set(index, bestNewIndex);
+        } else {
+            indexMap.set(index, keepOldIndices.indexOf(index));
+        }
+    });
+
+    const oldTeam = Array.isArray(team) ? team.slice() : [];
+    const oldAfkTeam = Array.isArray(afkTeam) ? afkTeam.slice() : [];
+    const oldMainPosition = Number.isInteger(Number(mainCardIndex)) ? Number(mainCardIndex) : 0;
+    const oldMainCardIndex = oldTeam[oldMainPosition];
+
+    function remapTeam(list) {
+        const result = [];
+        const seen = new Set();
+        list.forEach(function(oldIndex) {
+            const numericIndex = Number(oldIndex);
+            if (!Number.isInteger(numericIndex) || !indexMap.has(numericIndex)) return;
+            const mappedIndex = indexMap.get(numericIndex);
+            if (mappedIndex < 0 || !newCards[mappedIndex] || seen.has(mappedIndex)) return;
+            seen.add(mappedIndex);
+            result.push(mappedIndex);
+        });
+        return result;
+    }
+
+    myCards = newCards;
+    team = remapTeam(oldTeam);
+    afkTeam = remapTeam(oldAfkTeam);
+
+    if (Number.isInteger(Number(oldMainCardIndex)) && indexMap.has(Number(oldMainCardIndex))) {
+        const mappedMainCard = indexMap.get(Number(oldMainCardIndex));
+        const newPosition = team.indexOf(mappedMainCard);
+        mainCardIndex = newPosition >= 0 ? newPosition : 0;
+    }
+    if (typeof normalizeMainCard === "function") normalizeMainCard();
+
+    changed = true;
+    return changed;
+}
+window.MBIsGurrenCard = mbIsGurrenCard;
+window.MBHasGurrenCard = mbHasGurrenCard;
+window.MBNormalizeGurrenCollection = mbNormalizeGurrenCollection;
+
 function mbGetActiveCharacterDropPotion() {
     if (!mbCharacterDropPotion || typeof mbCharacterDropPotion.name !== "string" ||
         typeof mbCharacterDropPotion.rarity !== "string" ||
@@ -3073,6 +3185,7 @@ function createCard(r, options) {
     let templates = (customCardTemplates[r] || []).filter(function(t) {
         if (!t || t.name === "Белоус") return false;
         if (t.patchId && !(window.MBPatches && window.MBPatches.isUnlocked(t.patchId))) return false;
+        if (t.gurrenCard === true && !isPreviewCard && mbHasGurrenCard()) return false;
         if (r === "Звёздная" && !isPreviewCard && mbHasDuplicateStarCharacter(t.name)) return false;
         return true;
     });
@@ -3902,8 +4015,9 @@ function skipArenaFight() {
     if (skipBtn) skipBtn.style.display = "none"; 
     if (typeof showFloatingText === 'function') showFloatingText("⏭️ Арена пропущена!", "#ffaa00"); 
 }
-function createCardFromTemplate(tm, r) {
+function createCardFromTemplate(tm, r, options) {
     if (!tm) return null;
+    if (tm.gurrenCard === true && mbHasGurrenCard() && !(options && options.allowExistingGurren === true)) return null;
     if (r === "Звёздная" && mbHasOwnedStarCharacter()) return null;
     if (tm.patchId && !(window.MBPatches && window.MBPatches.isUnlocked(tm.patchId))) return null;
     let s = cardStats[r] || { damage: 5, hp: 10, sellPrice: 0, speed: 0.5 };
@@ -5249,29 +5363,20 @@ function submitCode() {
                 return;
             }
 
-            // Фабрика создаёт чистую карту первого уровня с новым ID и базовыми характеристиками.
-            const freshGurren = createCardFromTemplate(gurrenTemplate, "Обычная");
+            // Сначала схлопываем старые дубликаты, затем готовим сброс одной карты до формы 1/8.
+            mbNormalizeGurrenCollection();
+            const existingIndex = Array.isArray(myCards) ? myCards.findIndex(mbIsGurrenCard) : -1;
+
+            // Разрешено создать новую копию только для замены уже существующего экземпляра.
+            const freshGurren = createCardFromTemplate(
+                gurrenTemplate,
+                "Обычная",
+                { allowExistingGurren: existingIndex >= 0 }
+            );
             if (!freshGurren) {
                 if (result) result.innerHTML = "❌ Не удалось создать новую карту Гуррен";
                 return;
             }
-
-            const gurrenFormNames = new Set([
-                "Гуррен",
-                "Гуррен-Лаганн",
-                "Арк-Гуррен-Лаганн",
-                "Сверхгалактический Гуррен-Лаганн",
-                "Пронзающий небеса Гуррен-Лаганн",
-                "Супер Тенген Топпа Гуррен-Лаганн"
-            ]);
-            const existingIndex = Array.isArray(myCards)
-                ? myCards.findIndex(function(card) {
-                    return card && (
-                        card.gurrenCard === true ||
-                        (card.universe === "Гуррен-Лаганн" && gurrenFormNames.has(card.name))
-                    );
-                })
-                : -1;
 
             if (existingIndex >= 0) {
                 // Замена в том же индексе сохраняет место карты в активном отряде.
@@ -6088,6 +6193,10 @@ window.MBGameCards = {
             catch (_error) { return; }
             incoming._mbCardUid = uid;
             incoming.id = Date.now() + Math.random() * 10000;
+            if (mbIsGurrenCard(incoming) && mbHasGurrenCard()) {
+                result.cardUids.push(uid);
+                return;
+            }
             incoming.mastery = Math.max(1, Math.min(7, Math.floor(Number(incoming.mastery) || 1)));
             incoming.masteryExp = Math.max(0, Math.floor(Number(incoming.masteryExp) || 0));
             if (incoming.mastery >= 7) {
