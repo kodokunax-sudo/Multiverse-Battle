@@ -14,39 +14,10 @@
     var session = null;
 
     var STAGES = [
-        {
-            title: "Поймай правильный жар",
-            short: "РАЗОГРЕВ",
-            icon: "🔥",
-            instruction: "Маркер движется по шкале температуры. Нажми, когда он войдёт в золотую зону.",
-            button: "🔥 Проверить температуру",
-            speed: 34,
-            duration: 12000,
-            zone: 30,
-            sweet: 11
-        },
-        {
-            title: "Переверни мясо",
-            short: "ПЕРЕВОРОТ",
-            icon: "🍳",
-            instruction: "Первая сторона схватилась. Поймай узкое окно и переверни кусок, не уронив его.",
-            button: "🍳 Перевернуть",
-            speed: 39,
-            duration: 11000,
-            zone: 27,
-            sweet: 10
-        },
-        {
-            title: "Не передержи!",
-            short: "СНЯТИЕ С ОГНЯ",
-            icon: "⏱️",
-            instruction: "Последний момент: сними мясо с огня точно по таймингу. Здесь окно самое узкое.",
-            button: "🥩 Снять с огня",
-            speed: 44,
-            duration: 10000,
-            zone: 24,
-            sweet: 9
-        }
+        { title: "Разогрей сковороду", short: "КОНТРОЛЬ ЖАРА", duration: 18000 },
+        { title: "Обжарь первую сторону", short: "ПЕРВАЯ СТОРОНА", duration: 18000 },
+        { title: "Поймай момент переворота", short: "ПЕРЕВОРОТ", duration: 7000 },
+        { title: "Доведи до готовности", short: "ВТОРАЯ СТОРОНА", duration: 18000 }
     ];
 
     function injectStyles() {
@@ -98,6 +69,23 @@
             "@keyframes mbCookSpatula{from{transform:rotate(-7deg) translate(-5px,8px)}to{transform:rotate(8deg) translate(5px,-3px)}}",
             "@keyframes mbCookSpatulaLift{from{transform:rotate(-4deg) translate(0,5px)}to{transform:rotate(8deg) translate(-10px,-14px)}}",
             "@keyframes mbCookBurner{from{opacity:.45;transform:scale(.94)}to{opacity:1;transform:scale(1.06)}}",
+            ".mb-cook-progress{grid-template-columns:repeat(4,1fr)}.mb-cook-progress span.active{background:linear-gradient(90deg,#704c32,#d18b4d);box-shadow:0 0 8px rgba(235,157,83,.28)}",
+            ".mb-cook-instrument-panel{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}",
+            ".mb-cook-instrument{padding:12px;border:1px solid rgba(255,255,255,.09);border-radius:13px;background:linear-gradient(155deg,rgba(255,255,255,.055),rgba(8,10,15,.55))}",
+            ".mb-cook-instrument-head{display:flex;justify-content:space-between;gap:8px;color:#a8a2a0;font-size:9px;font-weight:1000;letter-spacing:1px}",
+            ".mb-cook-instrument-value{margin:5px 0 8px;color:#f5d6a5;font-size:23px;line-height:1;font-weight:1000;font-variant-numeric:tabular-nums}",
+            ".mb-cook-meter{height:9px;overflow:hidden;border-radius:20px;background:#090c12;border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 2px 4px rgba(0,0,0,.7)}.mb-cook-meter i{display:block;width:0;height:100%;border-radius:20px;background:linear-gradient(90deg,#5b9b81,#e6c36b,#e36a42);transition:width .12s linear}",
+            ".mb-cook-instrument small{display:block;margin-top:7px;color:#817e83;font-size:9px;line-height:1.4}",
+            ".mb-cook-heat-controls{display:flex;align-items:center;gap:8px;margin-top:10px}",
+            ".mb-cook-heat-button{width:43px;height:38px;border:1px solid rgba(255,191,111,.26);border-radius:10px;background:linear-gradient(180deg,#40302a,#211b1b);color:#ffd39b;font-size:20px;font-weight:1000;cursor:pointer;touch-action:manipulation}",
+            ".mb-cook-heat-button:active{transform:translateY(1px);filter:brightness(1.25)}.mb-cook-heat-readout{flex:1;text-align:center;color:#e8c99e;font-size:10px;font-weight:900}",
+            ".mb-cook-progress-card{margin:10px 0;padding:12px;border:1px solid rgba(255,255,255,.08);border-radius:13px;background:rgba(0,0,0,.22)}",
+            ".mb-cook-progress-card-head{display:flex;justify-content:space-between;gap:8px;margin-bottom:8px;color:#b5aba4;font-size:10px;font-weight:900;letter-spacing:.7px}.mb-cook-progress-card-head strong{color:#f3c98e;font-variant-numeric:tabular-nums}",
+            ".mb-cook-side-meter{height:12px;position:relative;overflow:hidden;border-radius:12px;background:linear-gradient(90deg,#643f39,#b47b4a 48%,#deaf65 68%,#5a332b 100%);box-shadow:inset 0 2px 4px rgba(0,0,0,.65)}.mb-cook-side-meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#d98c59,#f8d18c);transition:width .12s linear}",
+            ".mb-cook-action-row{display:grid;gap:8px;margin-top:12px}.mb-cook-flip-track{height:42px;border-radius:12px;background:linear-gradient(90deg,#613b32,#b47a3e 42%,#e0bd78 50%,#b47a3e 58%,#613b32);border:1px solid rgba(255,255,255,.16);position:relative;overflow:hidden}",
+            ".mb-cook-flip-target{position:absolute;top:0;bottom:0;background:rgba(255,239,183,.2);border-left:2px solid #fff0b0;border-right:2px solid #fff0b0}.mb-cook-flip-center{position:absolute;top:0;bottom:0;background:rgba(255,255,255,.55)}.mb-cook-flip-marker{position:absolute;top:-3px;bottom:-3px;width:5px;transform:translateX(-50%);border-radius:5px;background:#fff;box-shadow:0 0 9px white,0 0 16px #ffc76f}",
+            ".mb-cook-hint{margin-top:8px;color:#aaa1a0;font-size:10px;text-align:center;line-height:1.45}.mb-cook-result-list--four{grid-template-columns:repeat(4,1fr)}",
+            "@media(max-width:540px){.mb-cook-instrument-panel{gap:7px}.mb-cook-instrument{padding:9px}.mb-cook-instrument-value{font-size:20px}.mb-cook-result-list--four{grid-template-columns:repeat(2,1fr)}.mb-cook-heat-button{width:40px}}",
             ".mb-cook-phase-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 9px}",
             ".mb-cook-phase-tag{font-size:10px;font-weight:1000;letter-spacing:1.4px;color:#e7b77a}",
             ".mb-cook-clock{font-size:12px;font-weight:900;color:#f0d4a7;font-variant-numeric:tabular-nums}",
@@ -215,19 +203,32 @@
         return '<div class="mb-cook-cost"><span>🥩 1 сырое мясо</span><span>⭐ <b>' + (isModer ? "БЕСПЛАТНО · МОДЕР" : "10 за готовку") + '</b></span></div>';
     }
 
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+    function progressBars(active) {
+        var out = '<div class="mb-cook-progress">';
+        for (var i = 0; i < STAGES.length; i++) out += '<span class="' + (i < active ? "done" : i === active ? "active" : "") + '"></span>';
+        return out + '</div>';
+    }
+
     function renderIntro() {
         overlay.innerHTML = header() +
-            '<div class="mb-cook-kicker">ПОДГОТОВКА ИНГРЕДИЕНТА</div>' +
-            '<h2 class="mb-cook-title">Приготовь мясо сам</h2>' +
-            '<p class="mb-cook-copy">Три точных действия отделяют сочное мясо от подгоревшего. Следи за маркером и нажимай в нужный момент.</p>' +
+            '<div class="mb-cook-kicker">КУХНЯ · РЕЖИМ ШЕФ-ПОВАРА</div>' +
+            '<h2 class="mb-cook-title">Приготовь стейк правильно</h2>' +
+            '<p class="mb-cook-copy">Контролируй температуру сковороды, получи корочку с двух сторон, поймай точный момент переворота и не пересуши середину.</p>' +
             scene("intro") +
-            '<div class="mb-cook-result-list">' +
-                '<div class="mb-cook-result-item"><b>1</b><small>ПОЙМАТЬ ЖАР</small></div>' +
-                '<div class="mb-cook-result-item"><b>2</b><small>ПЕРЕВЕРНУТЬ</small></div>' +
-                '<div class="mb-cook-result-item"><b>3</b><small>СНЯТЬ С ОГНЯ</small></div>' +
+            '<div class="mb-cook-instrument-panel">' +
+                '<div class="mb-cook-instrument"><div class="mb-cook-instrument-head"><span>🌡 ТЕМПЕРАТУРА</span><span>165–190°C</span></div><div class="mb-cook-instrument-value">КОНТРОЛЬ ЖАРА</div><small>Сковорода нагревается и остывает с задержкой. Учитывай тепловую инерцию.</small></div>' +
+                '<div class="mb-cook-instrument"><div class="mb-cook-instrument-head"><span>🥩 ПРОЖАРКА</span><span>2 стороны</span></div><div class="mb-cook-instrument-value">НЕ СПЕШИ</div><small>Ранний переворот оставит мясо бледным. Слишком долгий нагрев пересушит его.</small></div>' +
             '</div>' +
-            '<div class="mb-cook-feedback">В каждом этапе есть широкая золотая зона и узкая идеальная точка. Чем точнее попадания, тем лучше блюдо.</div>' +
-            '<button class="mb-cook-primary" type="button" data-mb-cook-action="begin">🔥 Разжечь плиту</button>' +
+            '<div class="mb-cook-result-list mb-cook-result-list--four">' +
+                '<div class="mb-cook-result-item"><b>01</b><small>РАЗОГРЕВ</small></div>' +
+                '<div class="mb-cook-result-item"><b>02</b><small>ПЕРВАЯ СТОРОНА</small></div>' +
+                '<div class="mb-cook-result-item"><b>03</b><small>ПЕРЕВОРОТ</small></div>' +
+                '<div class="mb-cook-result-item"><b>04</b><small>ФИНИШ</small></div>' +
+            '</div>' +
+            '<div class="mb-cook-feedback">Кнопки − и + регулируют огонь. На клавиатуре используй стрелки. Пробел выполняет основное действие этапа.</div>' +
+            '<button class="mb-cook-primary" type="button" data-mb-cook-action="begin">🔥 Начать готовку</button>' +
             costText() +
             '<div class="mb-cook-footnote">Отмена не расходует мясо и звёзды. Оплата происходит только после получения блюда.</div>' +
             footer();
@@ -235,187 +236,270 @@
 
     function beginStage() {
         if (!session || session.stage >= STAGES.length) return;
-        var cfg = STAGES[session.stage];
         session.state = "active";
-        session.position = 5 + Math.random() * 12;
-        session.direction = 1;
-        session.target = 25 + Math.random() * 50;
         session.startedAt = performance.now();
         session.lastFrameAt = session.startedAt;
-        session.remaining = cfg.duration;
-        session.zone = cfg.zone;
-        session.sweet = cfg.sweet;
+        session.remaining = STAGES[session.stage].duration;
+
+        if (session.stage === 0) {
+            session.heat = 54; session.panTemp = 32; session.hold = 0;
+            session.tempError = 0; session.tempElapsed = 0; session.overheat = 0;
+        } else if (session.stage === 1) {
+            session.cookProgress = 0; session.burn = 0; session.coreTemp = 24;
+            session.sideTempError = 0; session.sideElapsed = 0;
+        } else if (session.stage === 2) {
+            session.flipPosition = 3 + Math.random() * 12;
+            session.flipDirection = 1; session.flipTarget = 42 + Math.random() * 16;
+            session.flipZone = 7.2;
+        } else if (session.stage === 3) {
+            session.cookProgress = 0; session.sideTempError = 0; session.sideElapsed = 0;
+        }
+
         renderStage();
         cancelFrame();
         frameId = requestAnimationFrame(tick);
     }
 
-    function renderStage() {
-        var cfg = STAGES[session.stage];
-        var left = session.target - cfg.zone / 2;
-        var sweetLeft = session.target - cfg.sweet / 2;
-        overlay.innerHTML = header() +
-            progressBars(session.stage) +
-            '<div class="mb-cook-kicker">ЭТАП ' + (session.stage + 1) + ' ИЗ 3 · ' + cfg.short + '</div>' +
-            '<h2 class="mb-cook-title">' + cfg.title + '</h2>' +
-            '<p class="mb-cook-copy">' + cfg.instruction + '</p>' +
-            scene(session.stage === 0 ? "heat" : session.stage === 1 ? "flip" : "finish") +
-            '<div class="mb-cook-phase-row"><span class="mb-cook-phase-tag">ЗОЛОТАЯ ЗОНА · ИДЕАЛЬНАЯ ТОЧКА В ЦЕНТРЕ</span><span class="mb-cook-clock" id="mbCookClock">--.-с</span></div>' +
-            '<div class="mb-cook-track" id="mbCookTrack">' +
-                '<div class="mb-cook-zone" style="left:' + left + '%;width:' + cfg.zone + '%"></div>' +
-                '<div class="mb-cook-sweet" style="left:' + sweetLeft + '%;width:' + cfg.sweet + '%"></div>' +
-                '<div class="mb-cook-marker" id="mbCookMarker" style="left:' + session.position + '%"></div>' +
+    function heatPanel(showSide, showCore) {
+        var html = '<div class="mb-cook-instrument-panel">' +
+            '<div class="mb-cook-instrument">' +
+                '<div class="mb-cook-instrument-head"><span>🌡 ТЕМПЕРАТУРА СКОВОРОДЫ</span><span id="mbCookTempState">НАГРЕВ</span></div>' +
+                '<div class="mb-cook-instrument-value"><span id="mbCookTempValue">32</span>°C</div>' +
+                '<div class="mb-cook-meter"><i id="mbCookTempFill"></i></div>' +
+                '<small>Рабочий диапазон 165–190°C. Слишком сильный жар сожжёт корочку.</small>' +
             '</div>' +
-            '<div class="mb-cook-track-legend"><span>СЛАБО</span><span>ТОЧНОСТЬ</span><span>ПЕРЕЖАР</span></div>' +
-            '<div class="mb-cook-feedback" id="mbCookFeedback">Нажми один раз в нужный момент. Промах снизит качество блюда, но не отменит всю готовку.</div>' +
-            '<button class="mb-cook-primary" type="button" data-mb-cook-action="strike">' + cfg.button + '</button>' +
-            costText() +
-            footer();
+            '<div class="mb-cook-instrument">' +
+                '<div class="mb-cook-instrument-head"><span>🔥 МОЩНОСТЬ ГОРЕЛКИ</span><span id="mbCookHeatValue">54%</span></div>' +
+                '<div class="mb-cook-instrument-value" id="mbCookHeatLabel">СРЕДНИЙ ЖАР</div>' +
+                '<div class="mb-cook-meter"><i id="mbCookHeatFill" style="width:54%"></i></div>' +
+                '<div class="mb-cook-heat-controls"><button class="mb-cook-heat-button" type="button" data-mb-cook-action="heat-down">−</button><div class="mb-cook-heat-readout">РЕГУЛИРУЙ ТЕПЛО</div><button class="mb-cook-heat-button" type="button" data-mb-cook-action="heat-up">+</button></div>' +
+            '</div></div>';
+        if (showSide) html += '<div class="mb-cook-progress-card"><div class="mb-cook-progress-card-head"><span>🥩 ПРОЖАРКА СТОРОНЫ</span><strong><span id="mbCookSideValue">0</span>%</strong></div><div class="mb-cook-side-meter"><i id="mbCookSideFill"></i></div><div class="mb-cook-hint">Удобное окно для переворота или снятия: 58–72%.</div></div>';
+        if (showCore) html += '<div class="mb-cook-progress-card"><div class="mb-cook-progress-card-head"><span>🌡 ТЕМПЕРАТУРА В ЦЕНТРЕ</span><strong><span id="mbCookCoreValue">24</span>°C</strong></div><div class="mb-cook-side-meter"><i id="mbCookCoreFill"></i></div><div class="mb-cook-hint">Цель: примерно 58–66°C. Перегрев сушит середину.</div></div>';
+        return html;
     }
 
-    function tick(now) {
-        if (!session || session.state !== "active") return;
-        var cfg = STAGES[session.stage];
-        var dt = Math.min(0.06, Math.max(0, (now - session.lastFrameAt) / 1000));
-        session.lastFrameAt = now;
-        session.remaining = Math.max(0, cfg.duration - (now - session.startedAt));
-
-        session.position += session.direction * cfg.speed * dt;
-        if (session.position >= 98) { session.position = 98; session.direction = -1; }
-        if (session.position <= 2) { session.position = 2; session.direction = 1; }
-
-        var marker = document.getElementById("mbCookMarker");
-        if (marker) marker.style.left = session.position + "%";
-        var clock = document.getElementById("mbCookClock");
-        if (clock) clock.textContent = (session.remaining / 1000).toFixed(1) + "с";
-
-        if (session.remaining <= 0) {
-            lockStage(true);
-            return;
-        }
-        frameId = requestAnimationFrame(tick);
+    function renderStage() {
+        var n = session.stage;
+        var cfg = STAGES[n];
+        var isFlip = n === 2;
+        var copy = n === 0 ? "Разогрей сковороду. Подбери мощность и удерживай температуру в рабочем диапазоне." :
+            n === 1 ? "Обжарь первую сторону. Подбирай огонь и нажми «Перевернуть», когда корочка схватится." :
+            n === 2 ? "Нажми, когда движущийся указатель попадёт в узкую светлую зону." :
+            "Вторая сторона готовится быстрее. Следи за прожаркой и температурой в центре, затем сними стейк.";
+        overlay.innerHTML = header() + progressBars(n) +
+            '<div class="mb-cook-kicker">ЭТАП ' + (n + 1) + ' ИЗ 4 · ' + cfg.short + '</div>' +
+            '<h2 class="mb-cook-title">' + cfg.title + '</h2><p class="mb-cook-copy">' + copy + '</p>' +
+            scene(n === 0 || n === 1 ? "heat" : n === 2 ? "flip" : "finish") +
+            (isFlip ?
+                '<div class="mb-cook-phase-row"><span class="mb-cook-phase-tag">ТОЧНОСТЬ ПЕРЕВОРОТА</span><span class="mb-cook-clock" id="mbCookClock">7.0с</span></div>' +
+                '<div class="mb-cook-flip-track"><div class="mb-cook-flip-target" style="left:' + (session.flipTarget - session.flipZone / 2) + '%;width:' + session.flipZone + '%"></div><div class="mb-cook-flip-center" style="left:' + (session.flipTarget - 1.1) + '%;width:2.2%"></div><div class="mb-cook-flip-marker" id="mbCookFlipMarker" style="left:' + session.flipPosition + '%"></div></div>' +
+                '<div class="mb-cook-track-legend"><span>РАНО</span><span>ЛОВИ МОМЕНТ</span><span>ПОЗДНО</span></div>' +
+                '<div class="mb-cook-feedback" id="mbCookFeedback">Один точный щелчок. Промах ухудшит качество, но не отменит готовку.</div>' +
+                '<button class="mb-cook-primary" type="button" data-mb-cook-action="strike">🍳 ПЕРЕВЕРНУТЬ!</button>' :
+                heatPanel(n === 1 || n === 3, n === 3) +
+                (n === 0 ?
+                    '<div class="mb-cook-progress-card"><div class="mb-cook-progress-card-head"><span>⌛ СТАБИЛЬНОСТЬ ЖАРА</span><strong><span id="mbCookHoldValue">0.0</span> / 2.3с</strong></div><div class="mb-cook-side-meter"><i id="mbCookHoldFill"></i></div></div><div class="mb-cook-feedback" id="mbCookFeedback">Сковорода нагревается. Меняй мощность горелки.</div>' :
+                    '<div class="mb-cook-feedback" id="mbCookFeedback">Следи за корочкой и температурой. Не допускай перегрева.</div><div class="mb-cook-action-row"><button class="mb-cook-primary" type="button" data-mb-cook-action="' + (n === 1 ? "flip" : "remove") + '">' + (n === 1 ? "🍳 ПЕРЕВЕРНУТЬ МЯСО" : "🍽️ СНЯТЬ С ОГНЯ") + '</button></div>')
+            ) + costText() + footer();
+        updateHud();
     }
 
-    function calculateScore() {
-        var distance = Math.abs(session.position - session.target);
-        var sweetHalf = session.sweet / 2;
-        var zoneHalf = session.zone / 2;
-        if (distance <= sweetHalf + 1.2) return 100;
-        if (distance <= zoneHalf) {
-            return Math.max(72, Math.round(96 - ((distance - sweetHalf) / Math.max(1, zoneHalf - sweetHalf)) * 22));
-        }
-        return Math.max(0, Math.round(58 - (distance - zoneHalf) * 4.3));
+    function heatTarget() { return 32 + session.heat * 1.88; }
+
+    function updatePanHeat(dt) {
+        session.panTemp += (heatTarget() - session.panTemp) * Math.min(1, dt * .42);
+        session.tempElapsed = (session.tempElapsed || 0) + dt;
+        session.tempError = (session.tempError || 0) + Math.abs(session.panTemp - 177) * dt;
+        if (session.panTemp > 205) session.overheat = (session.overheat || 0) + dt;
     }
 
-    function scoreLabel(score, timedOut) {
-        if (timedOut) return "Время вышло. Мясо ещё можно спасти, но качество пострадало.";
-        if (score >= 96) return "Идеально! Ты попал прямо в точку.";
-        if (score >= 78) return "Хорошо! Мясо приготовлено почти безупречно.";
-        if (score >= 50) return "Есть небольшой промах. Продолжай внимательно.";
-        return "Момент упущен. Следующий этап всё ещё можно пройти.";
+    function updateCookingSide(dt) {
+        updatePanHeat(dt);
+        var t = session.panTemp;
+        var rate = t < 140 ? .2 : t < 158 ? .52 : t <= 193 ? 1 : t <= 207 ? 1.12 : 1.22;
+        session.cookProgress = clamp(session.cookProgress + 7.1 * rate * dt, 0, 100);
+        if (t > 203) session.burn = (session.burn || 0) + (t - 203) * .045 * dt;
+        if (t < 145) session.burn = Math.max(0, (session.burn || 0) - .2 * dt);
+        if (session.coreTemp !== undefined) session.coreTemp += Math.max(0, t - session.coreTemp) * .014 * dt;
+        session.sideTempError = (session.sideTempError || 0) + Math.abs(t - 178) * dt;
+        session.sideElapsed = (session.sideElapsed || 0) + dt;
     }
 
-    function lockStage(timedOut) {
+    function updateHud() {
+        if (!session) return;
+        var v = document.getElementById("mbCookTempValue"); if (v) v.textContent = Math.round(session.panTemp || 0);
+        v = document.getElementById("mbCookTempFill"); if (v) v.style.width = clamp(((session.panTemp - 40) / 180) * 100, 0, 100) + "%";
+        v = document.getElementById("mbCookTempState");
+        if (v) { v.textContent = session.panTemp < 155 ? "СЛАБО" : session.panTemp <= 190 ? "НОРМА" : session.panTemp <= 205 ? "ГОРЯЧО" : "ПЕРЕГРЕВ"; v.className = session.panTemp >= 165 && session.panTemp <= 190 ? "mb-cook-temp-good" : session.panTemp > 205 ? "mb-cook-temp-warning" : ""; }
+        v = document.getElementById("mbCookHeatValue"); if (v) v.textContent = Math.round(session.heat) + "%";
+        v = document.getElementById("mbCookHeatFill"); if (v) v.style.width = session.heat + "%";
+        v = document.getElementById("mbCookHeatLabel"); if (v) v.textContent = session.heat < 35 ? "ТИХИЙ ЖАР" : session.heat < 65 ? "СРЕДНИЙ ЖАР" : session.heat < 86 ? "СИЛЬНЫЙ ЖАР" : "МАКСИМУМ";
+        v = document.getElementById("mbCookSideValue"); if (v) v.textContent = Math.round(session.cookProgress || 0);
+        v = document.getElementById("mbCookSideFill"); if (v) v.style.width = clamp(session.cookProgress || 0, 0, 100) + "%";
+        v = document.getElementById("mbCookCoreValue"); if (v) v.textContent = Math.round(session.coreTemp || 0);
+        v = document.getElementById("mbCookCoreFill"); if (v) v.style.width = clamp(((session.coreTemp || 0) / 85) * 100, 0, 100) + "%";
+        v = document.getElementById("mbCookHoldValue"); if (v) v.textContent = (session.hold || 0).toFixed(1);
+        v = document.getElementById("mbCookHoldFill"); if (v) v.style.width = clamp(((session.hold || 0) / 2.3) * 100, 0, 100) + "%";
+        v = document.getElementById("mbCookFlipMarker"); if (v) v.style.left = session.flipPosition + "%";
+        v = document.getElementById("mbCookClock"); if (v) v.textContent = (Math.max(0, session.remaining || 0) / 1000).toFixed(1) + "с";
+        var steak = overlay && overlay.querySelector ? overlay.querySelector(".mb-cook-steak") : null;
+        if (steak && session.cookProgress !== undefined) steak.style.filter = "saturate(" + (.72 + clamp(session.cookProgress / 100, 0, 1) * .55) + ") sepia(" + (clamp(session.cookProgress / 100, 0, 1) * .28) + ") drop-shadow(0 7px 5px rgba(0,0,0,.35))";
+    }
+
+    function changeHeat(delta) { if (session && session.state === "active" && session.stage !== 2) { session.heat = clamp(session.heat + delta, 0, 100); updateHud(); } }
+
+    function heatScore() {
+        var avg = session.tempElapsed ? session.tempError / session.tempElapsed : session.panTemp;
+        return Math.round(clamp(100 - Math.abs(avg - 177) * 1.45 - (session.overheat || 0) * 2.5 + (session.hold >= 2.3 ? 5 : 0), 0, 100));
+    }
+
+    function firstSideScore() {
+        var p = session.cookProgress || 0, avg = session.sideElapsed ? session.sideTempError / session.sideElapsed : session.panTemp;
+        var score = 100 - Math.abs(p - 65) * 1.55 - (session.burn || 0) * 3.8 - Math.abs(avg - 178) * .18;
+        if (p < 48) score -= 14;
+        if (p > 82) score -= (p - 82) * 1.3;
+        return Math.round(clamp(score, 0, 100));
+    }
+
+    function flipScore() {
+        var d = Math.abs(session.flipPosition - session.flipTarget), half = session.flipZone / 2;
+        if (d <= 1.1) return 100;
+        if (d <= half) return Math.round(96 - (d - 1.1) / Math.max(1, half - 1.1) * 20);
+        return Math.round(clamp(58 - (d - half) * 5.2, 0, 58));
+    }
+
+    function finalScore() {
+        var p = session.cookProgress || 0, core = session.coreTemp || 0;
+        var avg = session.sideElapsed ? session.sideTempError / session.sideElapsed : session.panTemp;
+        var score = 100 - Math.abs(p - 65) * 1.35 - Math.abs(core - 62) * 1.35 - (session.burn || 0) * 4.2 - Math.abs(avg - 178) * .12;
+        if (p < 48) score -= 18;
+        if (p > 82) score -= (p - 82) * 1.8;
+        if (core < 48) score -= 10;
+        if (core > 72) score -= (core - 72) * 1.8;
+        return Math.round(clamp(score, 0, 100));
+    }
+
+    function scoreLabel(score) {
+        return score >= 94 ? "Отличный контроль. Всё получилось почти идеально." :
+            score >= 78 ? "Хорошая работа. Есть небольшие потери качества." :
+            score >= 58 ? "Съедобно, но жар или тайминг ушёл от идеала." :
+            "Этап выполнен с ошибками. Попробуй внимательнее управлять процессом.";
+    }
+
+    function lockStage(score, timeout) {
         if (!session || session.state !== "active") return;
         cancelFrame();
-        var score = timedOut ? 0 : calculateScore();
-        session.scores.push(score);
+        session.scores.push(Math.round(clamp(score, 0, 100)));
         session.state = "stepResult";
-        renderStepResult(score, !!timedOut);
+        if (session.stage === 3) renderFinal(); else renderStepResult(session.scores[session.stage], !!timeout);
     }
 
-    function renderStepResult(score, timedOut) {
+    function renderStepResult(score, timeout) {
         var cfg = STAGES[session.stage];
-        var grade = score >= 96 ? "ТОЧНО В ЦЕНТР" : score >= 78 ? "ХОРОШО" : score >= 50 ? "НЕПЛОХО" : "ПРОМАХ";
-        var nextText = session.stage === 2 ? "Подвести итог" : "Следующий этап →";
-        overlay.innerHTML = header() +
-            progressBars(session.stage + 1) +
+        var labels = ["Сковорода вышла на рабочую температуру.", "Первая сторона обжарена. Не задерживай переворот.", "Мясо перевёрнуто. Осталось довести середину до нужной температуры."];
+        var grade = score >= 94 ? "ОТЛИЧНО" : score >= 78 ? "ХОРОШАЯ РАБОТА" : score >= 55 ? "ЕСТЬ ПОТЕРИ" : "ПРОМАХ";
+        overlay.innerHTML = header() + progressBars(session.stage + 1) +
             '<div class="mb-cook-kicker">ЭТАП ' + (session.stage + 1) + ' ЗАВЕРШЁН · ' + cfg.short + '</div>' +
-            '<h2 class="mb-cook-title">' + grade + '</h2>' +
-            '<div class="mb-cook-score">' + score + '</div>' +
-            '<p class="mb-cook-copy">' + scoreLabel(score, timedOut) + '</p>' +
-            scene("result", score) +
-            '<div class="mb-cook-feedback">Точность этапа: <strong>' + score + '/100</strong>. ' +
-                (score >= 96 ? "Так держать!" : session.stage < 2 ? "Впереди ещё один этап, постарайся точнее." : "Это последний этап. Теперь результат определит качество блюда.") + '</div>' +
-            '<button class="mb-cook-primary" type="button" data-mb-cook-action="next">' + nextText + '</button>' +
-            costText() +
-            footer();
+            '<h2 class="mb-cook-title">' + grade + '</h2><div class="mb-cook-score">' + score + '</div>' +
+            '<p class="mb-cook-copy">' + scoreLabel(score) + (timeout ? " Время вышло." : "") + '</p>' +
+            scene(session.stage === 2 ? "flip" : "heat") +
+            '<div class="mb-cook-feedback">' + labels[session.stage] + '</div>' +
+            '<button class="mb-cook-primary" type="button" data-mb-cook-action="next">Следующий этап →</button>' +
+            costText() + footer();
     }
 
     function getOutcome() {
-        var total = session.scores.reduce(function (sum, value) { return sum + value; }, 0);
-        var average = Math.round(total / STAGES.length);
-        var weakest = Math.min.apply(Math, session.scores);
-        if (average >= 88 && weakest >= 72) {
-            return {
-                id: "perfect_cooked_meat",
-                icon: "🥩✨",
-                name: "Идеально жареное мясо",
-                detail: "Золотистая корочка, сочная середина. Лучший результат!",
-                average: average
-            };
-        }
-        if (average >= 45) {
-            return {
-                id: "cooked_meat",
-                icon: "🍖",
-                name: "Жареное мясо",
-                detail: "Нормальная прожарка. Получилось вполне съедобно.",
-                average: average
-            };
-        }
-        return {
-            id: "burnt_meat",
-            icon: "🥓",
-            name: "Подгоревшее мясо",
-            detail: "Жар был упущен. В следующий раз следи за сковородой.",
-            average: average
-        };
+        var s = session.scores;
+        var avg = Math.round(s[0] * .22 + s[1] * .25 + s[2] * .18 + s[3] * .35);
+        var min = Math.min.apply(Math, s);
+        if (avg >= 86 && min >= 68) return { id:"perfect_cooked_meat", icon:"🥩✨", name:"Идеально жареное мясо", detail:"Ровная корочка с двух сторон и сочная середина. Работа шеф-повара!", average:avg };
+        if (avg >= 54) return { id:"cooked_meat", icon:"🍖", name:"Жареное мясо", detail:"Хорошая прожарка, но несколько моментов можно было сделать точнее.", average:avg };
+        return { id:"burnt_meat", icon:"🥓", name:"Подгоревшее мясо", detail:"Жар и тайминг вышли из-под контроля. В следующий раз получится лучше.", average:avg };
     }
 
     function renderFinal() {
         session.state = "final";
         session.outcome = getOutcome();
-        var outcome = session.outcome;
-        overlay.innerHTML = header() +
-            progressBars(3) +
-            '<div class="mb-cook-kicker">ГОТОВКА ЗАВЕРШЕНА</div>' +
-            scene("result", outcome.average, outcome.id) +
-            '<h2 class="mb-cook-title">Что получилось?</h2>' +
-            '<div class="mb-cook-score">' + outcome.average + '</div>' +
-            '<div class="mb-cook-outcome"><div class="mb-cook-outcome-icon">' + outcome.icon + '</div><strong>' + outcome.name + '</strong><small>' + outcome.detail + '</small></div>' +
-            '<div class="mb-cook-result-list">' +
+        var o = session.outcome;
+        overlay.innerHTML = header() + progressBars(4) +
+            '<div class="mb-cook-kicker">ЗАКАЗ ГОТОВ · ИТОГОВАЯ ОЦЕНКА</div>' +
+            scene("result", o.average, o.id) +
+            '<h2 class="mb-cook-title">' + o.name + '</h2><div class="mb-cook-score">' + o.average + '</div>' +
+            '<div class="mb-cook-outcome"><div class="mb-cook-outcome-icon">' + o.icon + '</div><strong>' + o.name + '</strong><small>' + o.detail + '</small></div>' +
+            '<div class="mb-cook-result-list mb-cook-result-list--four">' +
                 '<div class="mb-cook-result-item"><b>' + session.scores[0] + '</b><small>ЖАР</small></div>' +
-                '<div class="mb-cook-result-item"><b>' + session.scores[1] + '</b><small>ПЕРЕВОРОТ</small></div>' +
-                '<div class="mb-cook-result-item"><b>' + session.scores[2] + '</b><small>СНЯТИЕ</small></div>' +
+                '<div class="mb-cook-result-item"><b>' + session.scores[1] + '</b><small>КОРОЧКА</small></div>' +
+                '<div class="mb-cook-result-item"><b>' + session.scores[2] + '</b><small>ПЕРЕВОРОТ</small></div>' +
+                '<div class="mb-cook-result-item"><b>' + session.scores[3] + '</b><small>ФИНИШ</small></div>' +
             '</div>' +
             '<button class="mb-cook-primary" type="button" data-mb-cook-action="collect">🍽️ Забрать блюдо</button>' +
             '<button class="mb-cook-secondary" type="button" data-mb-cook-action="cancel">Отменить и не тратить ресурсы</button>' +
             costText() +
-            '<div class="mb-cook-footnote">Мясо и 10⭐ будут списаны только после нажатия «Забрать блюдо».</div>' +
-            footer();
+            '<div class="mb-cook-footnote">Мясо и 10⭐ будут списаны только после нажатия «Забрать блюдо».</div>' + footer();
     }
 
     function nextStage() {
         if (!session || session.state !== "stepResult") return;
         session.stage++;
-        if (session.stage >= STAGES.length) renderFinal();
-        else beginStage();
+        beginStage();
+    }
+
+    function tick(now) {
+        if (!session || session.state !== "active") return;
+        var dt = Math.min(.06, Math.max(0, (now - session.lastFrameAt) / 1000));
+        session.lastFrameAt = now;
+        session.remaining = Math.max(0, STAGES[session.stage].duration - (now - session.startedAt));
+
+        if (session.stage === 0) {
+            updatePanHeat(dt);
+            if (session.panTemp >= 165 && session.panTemp <= 190) session.hold += dt;
+            else session.hold = Math.max(0, session.hold - dt * .8);
+            updateHud();
+            var info = document.getElementById("mbCookFeedback");
+            if (info) info.textContent = session.panTemp < 165 ? "Сковорода холодная. Добавь немного огня." :
+                session.panTemp > 190 ? "Слишком жарко! Убавь мощность, пока масло не задымилось." :
+                "Отлично! Удерживай температуру в рабочем диапазоне.";
+            if (session.hold >= 2.3) { lockStage(heatScore(), false); return; }
+        } else if (session.stage === 1 || session.stage === 3) {
+            updateCookingSide(dt);
+            updateHud();
+            var sideInfo = document.getElementById("mbCookFeedback");
+            if (sideInfo) sideInfo.textContent = session.panTemp > 205 ? "Перегрев! Убавь огонь, корочка начинает гореть." :
+                session.panTemp < 150 ? "Сковорода остывает. Добавь жар, иначе мясо будет томиться." :
+                session.cookProgress < 50 ? "Дай стороне схватиться. Контролируй мощность горелки." :
+                session.cookProgress <= 74 ? "Хорошее окно! Скоро пора переворачивать или снимать." :
+                "Осторожно, уже близко к передержке!";
+        } else {
+            session.flipPosition += session.flipDirection * 88 * dt;
+            if (session.flipPosition >= 98) { session.flipPosition = 98; session.flipDirection = -1; }
+            if (session.flipPosition <= 2) { session.flipPosition = 2; session.flipDirection = 1; }
+            updateHud();
+        }
+
+        if (session.remaining <= 0) {
+            if (session.stage === 0) lockStage(heatScore() - (session.hold < .8 ? 18 : 0), true);
+            else if (session.stage === 1) lockStage(firstSideScore() - 12, true);
+            else if (session.stage === 2) lockStage(flipScore() - 18, true);
+            else lockStage(finalScore() - 15, true);
+            return;
+        }
+        frameId = requestAnimationFrame(tick);
     }
 
     function collectResult() {
         if (!session || session.state !== "final" || !session.outcome) return;
         if (typeof window.completeMeatCooking !== "function") {
-            var noHandler = overlay.querySelector(".mb-cook-footnote");
-            if (noHandler) noHandler.textContent = "Не удалось связаться с инвентарём. Ничего не списано. Закрой окно и попробуй ещё раз.";
+            var note = overlay.querySelector(".mb-cook-footnote");
+            if (note) note.textContent = "Не удалось связаться с инвентарём. Ничего не списано. Закрой окно и попробуй ещё раз.";
             return;
         }
         var success = false;
         try { success = window.completeMeatCooking(session.outcome.id) === true; }
-        catch (error) { console.error("[COOKING] Не удалось сохранить блюдо:", error); }
+        catch (error) { console.error("[COOKING] Ошибка выдачи:", error); }
         if (!success) {
             var feedback = overlay.querySelector(".mb-cook-footnote");
-            if (feedback) feedback.textContent = "Блюдо не было выдано: проверь наличие сырого мяса, 10⭐ и свободное место в стопке. Ресурсы не списаны.";
+            if (feedback) feedback.textContent = "Блюдо не выдано. Проверь мясо, 10⭐ и свободное место. Ресурсы не списаны.";
             return;
         }
         closeMiniGame();
@@ -427,35 +511,34 @@
         var action = target.getAttribute("data-mb-cook-action");
         if (action === "cancel") closeMiniGame();
         else if (action === "begin" && session && session.state === "intro") beginStage();
-        else if (action === "strike" && session && session.state === "active") lockStage(false);
         else if (action === "next" && session && session.state === "stepResult") nextStage();
         else if (action === "collect" && session && session.state === "final") collectResult();
+        else if (action === "heat-up") changeHeat(8);
+        else if (action === "heat-down") changeHeat(-8);
+        else if (action === "flip" && session && session.state === "active" && session.stage === 1) lockStage(firstSideScore(), false);
+        else if (action === "strike" && session && session.state === "active" && session.stage === 2) lockStage(flipScore(), false);
+        else if (action === "remove" && session && session.state === "active" && session.stage === 3) lockStage(finalScore(), false);
     }
 
     function onKeyDown(event) {
         if (!session || !overlay) return;
-        if (event.key === "Escape") {
-            event.preventDefault();
-            closeMiniGame();
+        if (event.key === "Escape") { event.preventDefault(); closeMiniGame(); return; }
+        if (session.state !== "active") return;
+        if (event.key === "ArrowUp" || event.key === "ArrowRight") {
+            if (session.stage !== 2) { event.preventDefault(); changeHeat(5); }
+            return;
+        }
+        if (event.key === "ArrowDown" || event.key === "ArrowLeft") {
+            if (session.stage !== 2) { event.preventDefault(); changeHeat(-5); }
             return;
         }
         if ((event.code === "Space" || event.key === "Enter") && !event.repeat) {
-            var action = session.state === "active" ? "strike" :
-                session.state === "intro" ? "begin" :
-                session.state === "stepResult" ? "next" :
-                session.state === "final" ? "collect" : "";
+            var action = session.stage === 1 ? "flip" : session.stage === 2 ? "strike" : session.stage === 3 ? "remove" : "";
             if (action) {
                 event.preventDefault();
-                var button = overlay.querySelector('[data-mb-cook-action="' + action + '"]');
-                if (button && !button.disabled) button.click();
+                var btn = overlay.querySelector('[data-mb-cook-action="' + action + '"]');
+                if (btn && !btn.disabled) btn.click();
             }
-        }
-    }
-
-    function cancelFrame() {
-        if (frameId) {
-            cancelAnimationFrame(frameId);
-            frameId = 0;
         }
     }
 
