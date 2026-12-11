@@ -457,17 +457,28 @@ function eatMushroom() {
 }
 
 function eatHoney() {
-    if (getItemCount("honey") <= 0 || !removeItem("honey", 1)) return false;
+    if (getItemCount("honey") <= 0) return false;
+    if (honeyHealSecondsRemaining >= 30) {
+        showFoodResult("🍯 Лечение уже на максимуме", "Дождись, пока часть текущего эффекта закончится. Мёд сохранён.", "#f5af19");
+        return false;
+    }
+    if (!removeItem("honey", 1)) return false;
     honeyHealSecondsRemaining = Math.min(30, Math.max(0, Number(honeyHealSecondsRemaining) || 0) + 10);
     finishFoodUse("🍯 Мёд активирован", "Лечение +3% максимального HP в секунду. Осталось " + Math.ceil(honeyHealSecondsRemaining) + " секунд постепенного восстановления.", "#f5af19");
     return true;
 }
 
 function eatPepper() {
-    if (getItemCount("pepper") <= 0 || !removeItem("pepper", 1)) return false;
+    if (getItemCount("pepper") <= 0) return false;
     const now = Date.now();
     const previousEnd = Math.max(now, Number(activeBuffs["pepperSpeed"]) || 0);
-    activeBuffs["pepperSpeed"] = Math.min(now + 60000, previousEnd + 30000);
+    const nextEnd = Math.min(now + 60000, previousEnd + 30000);
+    if (nextEnd <= previousEnd) {
+        showFoodResult("🌶️ Перечный эффект уже на максимуме", "Скорость уже усилена на оставшуюся минуту. Перец сохранён.", "#ff6b38");
+        return false;
+    }
+    if (!removeItem("pepper", 1)) return false;
+    activeBuffs["pepperSpeed"] = nextEnd;
     pepperActive = true;
     const seconds = Math.ceil((activeBuffs["pepperSpeed"] - now) / 1000);
     finishFoodUse("🌶️ Перечный рывок!", "Скорость движения сердечка в бою +30% на " + seconds + " секунд. Потеря HP не применяется.", "#ff6b38");
@@ -487,7 +498,12 @@ function eatIce() {
         showFoodResult("🧊 Лёд не использован", "Его можно применить только во время обычного боя с противником. Предмет сохранён.", "#00d4ff");
         return false;
     }
-    if (getItemCount("ice") <= 0 || !removeItem("ice", 1)) return false;
+    if (getItemCount("ice") <= 0) return false;
+    if (Number(enemyStatuses.iceCharges) >= 10) {
+        showFoodResult("🧊 Ледяной щит уже полный", "Уже накоплено максимальное количество зарядов. Лёд сохранён.", "#00d4ff");
+        return false;
+    }
+    if (!removeItem("ice", 1)) return false;
     if (typeof enemyStatuses === "undefined") {
         showFoodResult("🧊 Лёд не использован", "Система эффектов врага ещё не готова. Предмет сохранён.", "#00d4ff");
         addItem("ice", 1);
@@ -507,12 +523,16 @@ function eatBread() {
 }
 
 function drinkAntidote() {
-    if (getItemCount("antidote_potion") <= 0 || !removeItem("antidote_potion", 1)) return false;
-    const wasPoisoned = poisonTimer > 0;
+    if (getItemCount("antidote_potion") <= 0) return false;
+    if (poisonTimer <= 0) {
+        showFoodResult("🧪 Антидот пока не нужен", "Отравления нет. Предмет сохранён.", "#2ecc71");
+        return false;
+    }
+    if (!removeItem("antidote_potion", 1)) return false;
     poisonTimer = 0;
     poisonDamageRate = 0.02;
     antidotePoints = 0;
-    finishFoodUse("🧪 Антидот выпит", wasPoisoned ? "Отравление полностью снято." : "Отравления сейчас не было; предмет всё равно потрачен.", "#2ecc71");
+    finishFoodUse("🧪 Антидот выпит", "Отравление полностью снято.", "#2ecc71");
     return true;
 }
 
