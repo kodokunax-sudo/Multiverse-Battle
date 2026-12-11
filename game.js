@@ -3740,6 +3740,8 @@ function startGachaAnimation(card, type) { let availableRarities = []; switch(ty
 // ============================================================
 function mbWasUniqueBossDefeatedForAutoSkip(bossWave) {
     if (Number(bossWave) === 500) {
+        // The accepted Luffy quest is a distinct 2.0 encounter, never a repeat-boss skip.
+        if (typeof mbIsWaystarLuffyQuestActive === "function" && mbIsWaystarLuffyQuestActive()) return false;
         return typeof window !== 'undefined' && window.waystarDefeatedThisRun === true;
     }
     return typeof defeatedBosses !== 'undefined' && Array.isArray(defeatedBosses) && defeatedBosses.includes(Number(bossWave));
@@ -3756,6 +3758,8 @@ function mbScheduleAutoSkipDefeatedBoss(bossWave, isUniqueBoss) {
         if (window.__mbAutoSkipScheduledWave === targetWave) window.__mbAutoSkipScheduledWave = null;
         if (!arenaSettings || arenaSettings.autoSkipDefeatedBosses !== true) return;
         if (Number(wave) !== targetWave || !currentEnemy || currentEnemy !== enemyAtSchedule || !currentEnemy.isBoss || currentEnemy.hp <= 0) return;
+        // Re-check at execution time in case a special challenge was accepted after scheduling.
+        if (!mbWasUniqueBossDefeatedForAutoSkip(targetWave)) return;
         currentEnemy.hp = 0;
         if (typeof showFloatingText === 'function') showFloatingText("⏭️ Повторный босс пропущен!", "#ffaa00");
         victory();
@@ -3861,8 +3865,9 @@ function generateEnemy() {
         }
     } 
     else if (wave === 500 && isUniqueBoss) {
-        let alreadyDefeatedWaystar = (typeof window !== 'undefined' && window.waystarDefeatedThisRun === true);
         let questActive = mbIsWaystarLuffyQuestActive();
+        // A Luffy 2.0 challenge is not a replay of the ordinary Waystar boss.
+        let alreadyDefeatedWaystar = !questActive && (typeof window !== 'undefined' && window.waystarDefeatedThisRun === true);
         let hasWaystarLuffyTeam = mbHasWaystarLuffyTeam();
         let waystarChallengeReady = questActive && hasWaystarLuffyTeam;
         currentEnemy.__mbWaystarBaseName = currentEnemy.name;
@@ -4093,14 +4098,13 @@ function mbToggleWaystarLuffyQuest() {
 function mbIsWaystarChallengeLocked() {
     return Number(wave) === 500 && currentEnemy && currentEnemy.isBoss &&
         mbIsWaystarLuffyQuestActive() &&
-        !(typeof window !== "undefined" && window.waystarDefeatedThisRun === true) &&
         !mbHasWaystarLuffyTeam();
 }
 function mbUpdateWaystarChallengeAccess() {
-    if (Number(wave) !== 500 || !currentEnemy || !currentEnemy.isBoss ||
-        (typeof window !== "undefined" && window.waystarDefeatedThisRun === true)) return;
-    if (!currentEnemy.__mbWaystarBaseName) currentEnemy.__mbWaystarBaseName = currentEnemy.name;
+    if (Number(wave) !== 500 || !currentEnemy || !currentEnemy.isBoss) return;
     const questActive = mbIsWaystarLuffyQuestActive();
+    if (!questActive && typeof window !== "undefined" && window.waystarDefeatedThisRun === true) return;
+    if (!currentEnemy.__mbWaystarBaseName) currentEnemy.__mbWaystarBaseName = currentEnemy.name;
     const hasLuffyTeam = mbHasWaystarLuffyTeam();
     const ready = !questActive || hasLuffyTeam;
     const button = document.getElementById("startWaystarBtn");
