@@ -4728,7 +4728,8 @@ function updateSuperLogic(dt) {
 function renderGurrenLagannMech(ctx,x,y) {
     ctx.save();
     ctx.translate(x,y);
-    ctx.scale(1.85,1.85);
+    // Keep the character compact. The giant silhouette belongs to the thrown drill, not the mech.
+    ctx.scale(0.92,0.92);
 
     // Legs and heavy yellow feet.
     ctx.fillStyle="#202a36";ctx.strokeStyle="#090e16";ctx.lineWidth=3;
@@ -4805,64 +4806,89 @@ function renderGurrenAnimeDrill(ctx,x,y,angle,scale,spin) {
     ctx.translate(x,y);
     ctx.rotate(angle||0);
     ctx.scale(scale||1,scale||1);
-    ctx.shadowColor="#51eaff";ctx.shadowBlur=34;
+    ctx.shadowColor="#51eaff";ctx.shadowBlur=42;
 
-    // Wide armored base, with a body width of nearly half the playfield at full scale.
-    var shell=ctx.createLinearGradient(-96,0,96,0);
-    shell.addColorStop(0,"#151c27");shell.addColorStop(.18,"#667487");
-    shell.addColorStop(.36,"#dce4ec");shell.addColorStop(.52,"#f7fbff");
-    shell.addColorStop(.7,"#8b9aaa");shell.addColorStop(.86,"#3d4a5b");shell.addColorStop(1,"#101721");
-    ctx.fillStyle=shell;ctx.strokeStyle="#111a26";ctx.lineWidth=7;
+    // Extremely wide spiral drill: broad cutting head, heavy side fins and a short armored rear.
+    var shell=ctx.createLinearGradient(-176,0,176,0);
+    shell.addColorStop(0,"#111923");
+    shell.addColorStop(.12,"#4d5d70");
+    shell.addColorStop(.27,"#b6c4d2");
+    shell.addColorStop(.43,"#f7fbff");
+    shell.addColorStop(.58,"#7f91a4");
+    shell.addColorStop(.74,"#dce4ec");
+    shell.addColorStop(.9,"#3d4a5b");
+    shell.addColorStop(1,"#101721");
+    ctx.fillStyle=shell;ctx.strokeStyle="#101722";ctx.lineWidth=8;
     ctx.beginPath();
-    ctx.moveTo(0,-158);ctx.lineTo(31,-112);ctx.lineTo(68,-62);ctx.lineTo(90,8);
-    ctx.lineTo(82,73);ctx.lineTo(58,103);ctx.lineTo(-58,103);ctx.lineTo(-82,73);
-    ctx.lineTo(-90,8);ctx.lineTo(-68,-62);ctx.lineTo(-31,-112);ctx.closePath();
-    ctx.fill();ctx.stroke();
+    ctx.moveTo(0,-145);
+    ctx.lineTo(42,-116);ctx.lineTo(92,-78);ctx.lineTo(142,-28);
+    ctx.lineTo(158,24);ctx.lineTo(142,74);ctx.lineTo(112,91);
+    ctx.lineTo(-112,91);ctx.lineTo(-142,74);ctx.lineTo(-158,24);
+    ctx.lineTo(-142,-28);ctx.lineTo(-92,-78);ctx.lineTo(-42,-116);
+    ctx.closePath();ctx.fill();ctx.stroke();
 
-    // Broad side fins and layered cutting plates.
-    ctx.fillStyle="#242d39";ctx.strokeStyle="#070d15";ctx.lineWidth=5;
-    ctx.beginPath();ctx.moveTo(-57,-56);ctx.lineTo(-105,-22);ctx.lineTo(-91,58);ctx.lineTo(-65,75);ctx.lineTo(-75,5);ctx.closePath();ctx.fill();ctx.stroke();
-    ctx.beginPath();ctx.moveTo(57,-56);ctx.lineTo(105,-22);ctx.lineTo(91,58);ctx.lineTo(65,75);ctx.lineTo(75,5);ctx.closePath();ctx.fill();ctx.stroke();
+    // Wide armored fins make the drill read broad even when it turns diagonally.
+    var fin=ctx.createLinearGradient(0,-30,0,92);
+    fin.addColorStop(0,"#343f50");fin.addColorStop(.55,"#1b2430");fin.addColorStop(1,"#566477");
+    ctx.fillStyle=fin;ctx.strokeStyle="#070d15";ctx.lineWidth=7;
+    ctx.beginPath();
+    ctx.moveTo(-92,-76);ctx.lineTo(-178,-24);ctx.lineTo(-163,66);
+    ctx.lineTo(-125,94);ctx.lineTo(-139,18);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(92,-76);ctx.lineTo(178,-24);ctx.lineTo(163,66);
+    ctx.lineTo(125,94);ctx.lineTo(139,18);ctx.closePath();ctx.fill();ctx.stroke();
 
-    ctx.strokeStyle="#95a6b8";ctx.lineWidth=6;
-    ctx.beginPath();ctx.moveTo(-44,-70);ctx.lineTo(-59,-12);ctx.lineTo(-53,62);
-    ctx.moveTo(44,-70);ctx.lineTo(59,-12);ctx.lineTo(53,62);ctx.stroke();
+    // Layered steel ribs across the full width.
+    ctx.strokeStyle="#d8e2eb";ctx.lineWidth=7;
+    ctx.beginPath();
+    ctx.moveTo(-130,-25);ctx.lineTo(-112,30);ctx.lineTo(-104,76);
+    ctx.moveTo(130,-25);ctx.lineTo(112,30);ctx.lineTo(104,76);
+    ctx.moveTo(-78,-83);ctx.lineTo(-67,-10);ctx.lineTo(-70,80);
+    ctx.moveTo(78,-83);ctx.lineTo(67,-10);ctx.lineTo(70,80);
+    ctx.stroke();
 
-    // Oversized red spiral, animated around the full steel cone.
+    // Three massive red spiral blades rotate around the broad metal cone.
     var phase=Number(spin)||0;
     ctx.lineCap="round";
     for(var coil=0;coil<3;coil++){
         var offset=phase+coil*Math.PI*2/3;
-        ctx.strokeStyle=coil===0?"#9f1e32":(coil===1?"#e34048":"#632032");
-        ctx.lineWidth=18;
+        ctx.strokeStyle=coil===0?"#a51f34":(coil===1?"#ee414c":"#641d32");
+        ctx.lineWidth=25;
         ctx.beginPath();
-        for(var step=0;step<=42;step++){
-            var t=step/42;
-            var yy=83-t*222;
-            var radius=19+t*62;
+        for(var step=0;step<=56;step++){
+            var t=step/56;
+            var yy=82-t*215;
+            var radius=35+t*112;
             var xx=Math.cos(t*Math.PI*5+offset)*radius;
             if(step===0)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);
         }
         ctx.stroke();
     }
-    ctx.strokeStyle="#ff8974";ctx.lineWidth=4;ctx.beginPath();
-    for(var hi=0;hi<=40;hi++){
-        var ht=hi/40,hy=80-ht*215,hr=22+ht*55,hx=Math.cos(ht*Math.PI*5+phase)*hr;
+    ctx.strokeStyle="#ff8978";ctx.lineWidth=5;
+    ctx.beginPath();
+    for(var hi=0;hi<=54;hi++){
+        var ht=hi/54,hy=80-ht*207,hr=38+ht*102,hx=Math.cos(ht*Math.PI*5+phase)*hr;
         if(hi===0)ctx.moveTo(hx,hy);else ctx.lineTo(hx,hy);
     }
     ctx.stroke();
 
-    // Cutting tip, luminous core and reinforced rear ring.
-    ctx.shadowColor="#d9faff";ctx.shadowBlur=32;
-    ctx.fillStyle="#f8fdff";ctx.strokeStyle="#50dfff";ctx.lineWidth=4;
-    ctx.beginPath();ctx.moveTo(0,-176);ctx.lineTo(20,-141);ctx.lineTo(0,-118);ctx.lineTo(-20,-141);ctx.closePath();ctx.fill();ctx.stroke();
-    ctx.shadowBlur=12;ctx.fillStyle="#202936";ctx.strokeStyle="#f14a50";ctx.lineWidth=6;
-    ctx.beginPath();ctx.moveTo(-70,68);ctx.lineTo(-88,88);ctx.lineTo(-68,113);
-    ctx.lineTo(68,113);ctx.lineTo(88,88);ctx.lineTo(70,68);ctx.closePath();ctx.fill();ctx.stroke();
-    ctx.fillStyle="#ffd06a";
-    for(var bolt=0;bolt<8;bolt++){
-        var ba=bolt*Math.PI/4;
-        ctx.beginPath();ctx.arc(Math.cos(ba)*72,90+Math.sin(ba)*9,3.2,0,Math.PI*2);ctx.fill();
+    // Broad glowing cutting nose and reinforced rear ring.
+    ctx.shadowColor="#e4fbff";ctx.shadowBlur=36;
+    ctx.fillStyle="#fbfeff";ctx.strokeStyle="#55e4ff";ctx.lineWidth=5;
+    ctx.beginPath();ctx.moveTo(0,-166);ctx.lineTo(24,-135);ctx.lineTo(0,-116);ctx.lineTo(-24,-135);ctx.closePath();
+    ctx.fill();ctx.stroke();
+
+    ctx.shadowBlur=14;ctx.fillStyle="#202936";ctx.strokeStyle="#f14a50";ctx.lineWidth=7;
+    ctx.beginPath();
+    ctx.moveTo(-123,62);ctx.lineTo(-153,81);ctx.lineTo(-132,107);
+    ctx.lineTo(132,107);ctx.lineTo(153,81);ctx.lineTo(123,62);
+    ctx.closePath();ctx.fill();ctx.stroke();
+
+    // Reinforced circular bolts along the wide back plate.
+    ctx.fillStyle="#ffd06a";ctx.strokeStyle="#4a2d22";ctx.lineWidth=2;
+    for(var bolt=0;bolt<10;bolt++){
+        var bx=-126+bolt*28;
+        ctx.beginPath();ctx.arc(bx,89,4,0,Math.PI*2);ctx.fill();ctx.stroke();
     }
     ctx.restore();
 }
