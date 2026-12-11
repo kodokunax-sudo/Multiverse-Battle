@@ -6729,6 +6729,14 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
     window.updateRWBPlayer = updateRWBPlayer;
     window.updateRWBPlayerBullets = updateRWBPlayerBullets;
     window.getRWBPlayer = function() { return rwbPlayer; };
+    window.setRWBPlayerHp = function(value) {
+        if (!rwbPlayer) return false;
+        rwbPlayer.hp = Math.max(0, Math.min(Number(rwbPlayer.maxHp) || 100, Number(value) || 0));
+        var hpEl = document.getElementById("arenaHP");
+        if (hpEl) hpEl.innerText = Math.ceil(rwbPlayer.hp);
+        if (rwbPlayer.hp <= 0) rwbDefeat();
+        return true;
+    };
     window.MBPucciForceRWBDefeat = function() {
         if (!rwbPlayer || rwbState === "defeat") return false;
         rwbPlayer.hp = 0;
