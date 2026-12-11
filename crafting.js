@@ -603,7 +603,7 @@
             return original.apply(this, arguments);
         };
         window._craftSaveAllPatched = true;
-        console.log("[CRAFT] ✅ saveAll пропатчен (двойная запись)");
+        console.log("[CRAFT] ✅ saveAll пропатчен (без дублирующей записи sidecar)");
         return true;
     }
 
@@ -702,8 +702,9 @@
             try {
                 return await original.apply(this, arguments);
             } finally {
-                // Только после завершения загрузки currentSlot указывает на целевой слот.
-                loadCraftingFromLocalStorage();
+                // loadGameData уже восстановил данные целевого слота, используя
+                // его sidecar только как fallback для старого формата.
+                // Не перечитываем sidecar повторно: он не должен перетирать основной save.
                 if (typeof renderInventory === 'function') {
                     setTimeout(renderInventory, 100);
                 }
@@ -1171,8 +1172,8 @@
             
             if (a && b && c && d && e && f && g && h) {
                 console.log("╔════════════════════════════════════════════════════╗");
-                console.log("║  🔨 CRAFTING v3.1 загружено                        ║");
-                console.log("║  ✅ ПРЯМОЕ сохранение в localStorage               ║");
+                console.log("║  🔨 CRAFTING v3.2 загружено                        ║");
+                console.log("║  ✅ Sidecar сохраняется только при изменениях     ║");
                 console.log("║  ✅ Снаряжение НЕ исчезает после F5                ║");
                 console.log("║  ✅ Ключ: crafting_data_v1                         ║");
                 console.log("╚════════════════════════════════════════════════════╝");
