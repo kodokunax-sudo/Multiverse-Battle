@@ -309,12 +309,85 @@ function finishFoodUse(title, detail, color, shouldClose) {
     showFoodResult(title, detail, color);
 }
 
+function getFoodHealthContext() {
+    if (typeof livingStoneActive !== "undefined" && livingStoneActive &&
+        typeof livingStonePlayerHp !== "undefined" && typeof livingStonePlayerMaxHp !== "undefined") {
+        return {
+            getHp: function() { return Number(livingStonePlayerHp) || 0; },
+            getMaxHp: function() { return Math.max(1, Number(livingStonePlayerMaxHp) || 100); },
+            setHp: function(value) { livingStonePlayerHp = value; },
+            onZero: function() { if (typeof livingStoneDefeat === "function") livingStoneDefeat(); }
+        };
+    }
+    if (typeof waystarActive !== "undefined" && waystarActive &&
+        typeof waystarPlayerHp !== "undefined" && typeof waystarPlayerMaxHp !== "undefined") {
+        return {
+            getHp: function() { return Number(waystarPlayerHp) || 0; },
+            getMaxHp: function() { return Math.max(1, Number(waystarPlayerMaxHp) || 100); },
+            setHp: function(value) { waystarPlayerHp = value; if (typeof updateWaystarHpBar === "function") updateWaystarHpBar(); },
+            onZero: function() { if (typeof checkWaystarPlayerDefeat === "function") checkWaystarPlayerDefeat(); }
+        };
+    }
+    if (typeof window !== "undefined" && window.rwbActive === true && typeof window.getRWBPlayer === "function") {
+        const rwbPlayerForFood = window.getRWBPlayer();
+        if (rwbPlayerForFood) {
+            return {
+                getHp: function() { return Number(rwbPlayerForFood.hp) || 0; },
+                getMaxHp: function() { return Math.max(1, Number(rwbPlayerForFood.maxHp) || 100); },
+                setHp: function(value) {
+                    if (typeof window.setRWBPlayerHp === "function") window.setRWBPlayerHp(value);
+                    else {
+                        rwbPlayerForFood.hp = value;
+                        const hpEl = document.getElementById("arenaHP");
+                        if (hpEl) hpEl.innerText = Math.ceil(value);
+                    }
+                },
+                onZero: function() { if (typeof window.setRWBPlayerHp === "function") window.setRWBPlayerHp(0); }
+            };
+        }
+    }
+    if (typeof window !== "undefined" && typeof window.getAntiSpiralBossActive === "function" &&
+        window.getAntiSpiralBossActive() && typeof window.getAntiSpiralPlayerHp === "function" &&
+        typeof window.getAntiSpiralPlayerMaxHp === "function") {
+        return {
+            getHp: function() { return Number(window.getAntiSpiralPlayerHp()) || 0; },
+            getMaxHp: function() { return Math.max(1, Number(window.getAntiSpiralPlayerMaxHp()) || 100); },
+            setHp: function(value) { if (typeof window.setAntiSpiralPlayerHp === "function") window.setAntiSpiralPlayerHp(value); },
+            onZero: function() { if (typeof window.setAntiSpiralPlayerHp === "function") window.setAntiSpiralPlayerHp(0); }
+        };
+    }
+    if (typeof arenaActive !== "undefined" && arenaActive &&
+        typeof arenaHP !== "undefined" && typeof arenaMaxHP !== "undefined") {
+        return {
+            getHp: function() { return Number(arenaHP) || 0; },
+            getMaxHp: function() { return Math.max(1, Number(arenaMaxHP) || 100); },
+            setHp: function(value) {
+                arenaHP = value;
+                const hpEl = document.getElementById("arenaHP");
+                if (hpEl) hpEl.innerText = Math.ceil(value);
+            },
+            onZero: function() { if (typeof loseArena === "function") loseArena(); }
+        };
+    }
+    return {
+        getHp: function() { return Number(playerHp) || 0; },
+        getMaxHp: function() { return Math.max(1, Number(window.playerMaxHp) || 100); },
+        setHp: function(value) {
+            playerHp = value;
+            const hpEl = document.getElementById("playerHp");
+            if (hpEl) hpEl.innerText = Math.floor(value);
+        },
+        onZero: function() { if (typeof defeat === "function") defeat(); }
+    };
+}
+
 function foodHeal(percent) {
-    if (typeof playerHp === "undefined") return 0;
-    const maxHp = Math.max(1, Number(window.playerMaxHp) || 100);
-    const before = playerHp;
-    playerHp = Math.min(maxHp, playerHp + maxHp * Math.max(0, Number(percent) || 0) / 100);
-    return Math.max(0, Math.round(playerHp - before));
+    const target = getFoodHealthContext();
+    const maxHp = target.getMaxHp();
+    const before = target.getHp();
+    const after = Math.min(maxHp, before + maxHp * Math.max(0, Number(percent) || 0) / 100);
+    target.setHp(after);
+    return Math.max(0, Math.round(after - before));
 }
 
 function addAntidotePoints(amount) {
@@ -584,26 +657,36 @@ function getObesityStageName() {
 // ========== ОТРАВЛЕНИЕ + ПЕРЕЦ ==========
 function tickPoison(dt) {
     const delta = Math.max(0, Number(dt) || 0);
-    const maxHp = Math.max(1, Number(window.playerMaxHp) || 100);
     let changed = false;
-    if (poisonTimer > 0 && delta > 0) {
-        const poisonSeconds = Math.min(delta, poisonTimer);
-        poisonTimer = Math.max(0, poisonTimer - delta);
-        changed = true;
-        if (typeof playerHp !== "undefined") {
+    let defeatedByFood = false;
+    if (delta > 0 && (poisonTimer > 0 || honeyHealSecondsRemaining > 0)) {
+        const target = getFoodHealthContext();
+        const maxHp = target.getMaxHp();
+        let hp = target.getHp();
+        if (poisonTimer > 0) {
+            const poisonSeconds = Math.min(delta, poisonTimer);
+            poisonTimer = Math.max(0, poisonTimer - delta);
             const rate = Math.min(0.05, Math.max(0.001, Number(poisonDamageRate) || 0.02));
-            playerHp -= maxHp * rate * poisonSeconds;
+            hp = Math.max(0, hp - maxHp * rate * poisonSeconds);
+            target.setHp(hp);
+            changed = true;
+            if (poisonTimer <= 0) poisonDamageRate = 0.02;
+            if (hp <= 0) {
+                target.onZero();
+                defeatedByFood = true;
+            }
         }
-        if (poisonTimer <= 0) poisonDamageRate = 0.02;
-    }
-    if (honeyHealSecondsRemaining > 0 && delta > 0) {
-        const healSeconds = Math.min(delta, honeyHealSecondsRemaining);
-        honeyHealSecondsRemaining = Math.max(0, honeyHealSecondsRemaining - delta);
-        changed = true;
-        if (typeof playerHp !== "undefined") {
-            const before = playerHp;
-            playerHp = Math.min(maxHp, playerHp + maxHp * 0.03 * healSeconds);
-            if (playerHp !== before) changed = true;
+        if (honeyHealSecondsRemaining > 0) {
+            const healSeconds = Math.min(delta, honeyHealSecondsRemaining);
+            honeyHealSecondsRemaining = Math.max(0, honeyHealSecondsRemaining - delta);
+            if (!defeatedByFood) {
+                const before = hp;
+                hp = Math.min(maxHp, hp + maxHp * 0.03 * healSeconds);
+                if (hp !== before) {
+                    target.setHp(hp);
+                    changed = true;
+                }
+            }
         }
     }
     if (typeof activeBuffs !== "undefined" && activeBuffs["pepperSpeed"] && activeBuffs["pepperSpeed"] > Date.now()) {
@@ -614,9 +697,6 @@ function tickPoison(dt) {
     if (changed) {
         if (typeof window !== "undefined") window._needSave = true;
         if (typeof updatePlayerStats === "function") updatePlayerStats();
-        const hpEl = document.getElementById("playerHp");
-        if (hpEl && typeof playerHp !== "undefined") hpEl.innerText = Math.floor(playerHp);
-        if (typeof playerHp !== "undefined" && playerHp <= 0 && typeof defeat === "function") defeat();
     }
 }
 
