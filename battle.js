@@ -3720,35 +3720,38 @@ function renderArena() {
             var gurrenBaseSize = Math.max(7, Number(_superState.gurrenOriginalSize) || 14);
             var gurrenFormScale = typeof window.MBGurrenGetTransformScale === "function" ? window.MBGurrenGetTransformScale() : 1.5;
             var gurrenScale = Math.max(0.7, (gurrenBaseSize / 14) * gurrenFormScale);
-            ctx.save();
-            ctx.scale(gurrenScale, gurrenScale);
-            ctx.shadowColor = "#ff672d"; ctx.shadowBlur = 13;
-            var gurrenHeartGrad = ctx.createLinearGradient(-9, -11, 12, 10);
-            gurrenHeartGrad.addColorStop(0, "#ffb15c");
-            gurrenHeartGrad.addColorStop(0.48, "#e33c28");
-            gurrenHeartGrad.addColorStop(1, "#751b24");
-            ctx.fillStyle = gurrenHeartGrad;
-            ctx.beginPath();
-            ctx.moveTo(0, 7);
-            ctx.bezierCurveTo(-3, 4, -10, -1, -9, -6);
-            ctx.bezierCurveTo(-8, -12, -2, -12, 0, -7);
-            ctx.bezierCurveTo(3, -12, 9, -11, 9, -5);
-            ctx.bezierCurveTo(9, -1, 3, 4, 0, 7);
-            ctx.closePath(); ctx.fill();
-            ctx.strokeStyle = "#ffe0a6"; ctx.lineWidth = 1.2; ctx.stroke();
-            // Бур закреплён по центру головы, поэтому увеличивается вместе с моделью.
-            ctx.save(); ctx.translate(0,-8);
-            var gurrenDrillHeight = typeof window.MBGurrenGetActiveLevel === "function" && window.MBGurrenGetActiveLevel() >= 2 ? 11 : 18;
-            ctx.shadowColor = "#e7d4b7"; ctx.shadowBlur = 9;
-            var gurrenDrillGrad = ctx.createLinearGradient(-3,0,3,-gurrenDrillHeight);
-            gurrenDrillGrad.addColorStop(0,"#6b7079"); gurrenDrillGrad.addColorStop(0.48,"#e8edf0"); gurrenDrillGrad.addColorStop(1,"#ffffff");
-            ctx.fillStyle = gurrenDrillGrad; ctx.strokeStyle = "#6b392c"; ctx.lineWidth = 1.1;
-            ctx.beginPath(); ctx.moveTo(-3,1); ctx.lineTo(0,-gurrenDrillHeight); ctx.lineTo(3,1); ctx.closePath(); ctx.fill(); ctx.stroke();
-            ctx.strokeStyle = "#b74723"; ctx.lineWidth = 1.2; ctx.beginPath();
-            ctx.moveTo(-2.4,0); ctx.quadraticCurveTo(2,-4,-1.5,-6); ctx.quadraticCurveTo(1.7,-8,0,-gurrenDrillHeight); ctx.stroke();
-            ctx.fillStyle = "#ffd08b"; ctx.beginPath(); ctx.arc(0,1,3,0,Math.PI*2); ctx.fill();
-            ctx.restore();
-            ctx.restore();
+            var gurrenLevel = typeof window.MBGurrenGetActiveLevel === "function" ? window.MBGurrenGetActiveLevel() : 1;
+            if (!(gurrenLevel === 1 && typeof window.MBDrawGurrenForm1Model === "function" &&
+                window.MBDrawGurrenForm1Model(ctx,0,0,gurrenBaseSize,gurrenScale,0))) {
+                ctx.save();
+                ctx.scale(gurrenScale, gurrenScale);
+                ctx.shadowColor = "#ff672d"; ctx.shadowBlur = 13;
+                var gurrenHeartGrad = ctx.createLinearGradient(-9, -11, 12, 10);
+                gurrenHeartGrad.addColorStop(0, "#ffb15c");
+                gurrenHeartGrad.addColorStop(0.48, "#e33c28");
+                gurrenHeartGrad.addColorStop(1, "#751b24");
+                ctx.fillStyle = gurrenHeartGrad;
+                ctx.beginPath();
+                ctx.moveTo(0, 7);
+                ctx.bezierCurveTo(-3, 4, -10, -1, -9, -6);
+                ctx.bezierCurveTo(-8, -12, -2, -12, 0, -7);
+                ctx.bezierCurveTo(3, -12, 9, -11, 9, -5);
+                ctx.bezierCurveTo(9, -1, 3, 4, 0, 7);
+                ctx.closePath(); ctx.fill();
+                ctx.strokeStyle = "#ffe0a6"; ctx.lineWidth = 1.2; ctx.stroke();
+                ctx.save(); ctx.translate(0,-8);
+                var gurrenDrillHeight = gurrenLevel >= 2 ? 11 : 18;
+                ctx.shadowColor = "#e7d4b7"; ctx.shadowBlur = 9;
+                var gurrenDrillGrad = ctx.createLinearGradient(-3,0,3,-gurrenDrillHeight);
+                gurrenDrillGrad.addColorStop(0,"#6b7079"); gurrenDrillGrad.addColorStop(0.48,"#e8edf0"); gurrenDrillGrad.addColorStop(1,"#ffffff");
+                ctx.fillStyle = gurrenDrillGrad; ctx.strokeStyle = "#6b392c"; ctx.lineWidth = 1.1;
+                ctx.beginPath(); ctx.moveTo(-3,1); ctx.lineTo(0,-gurrenDrillHeight); ctx.lineTo(3,1); ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.strokeStyle = "#b74723"; ctx.lineWidth = 1.2; ctx.beginPath();
+                ctx.moveTo(-2.4,0); ctx.quadraticCurveTo(2,-4,-1.5,-6); ctx.quadraticCurveTo(1.7,-8,0,-gurrenDrillHeight); ctx.stroke();
+                ctx.fillStyle = "#ffd08b"; ctx.beginPath(); ctx.arc(0,1,3,0,Math.PI*2); ctx.fill();
+                ctx.restore();
+                ctx.restore();
+            }
         } else if (dioMainHeart) {
             // Сердце DIO: классический красный SOUL-силуэт с тёмной окантовкой и золотым бликом.
             var hs = Math.max(0.7, heart.size / 14);
