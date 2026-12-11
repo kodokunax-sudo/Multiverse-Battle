@@ -327,6 +327,7 @@ function eatRawMeat() {
     if (poisonTimer <= 0) poisonDamageRate = 0.012;
     else poisonDamageRate = Math.max(Number(poisonDamageRate) || 0.02, 0.012);
     poisonTimer = Math.min(120, Math.max(0, Number(poisonTimer) || 0) + 10);
+    if (antidotePoints >= 10) { poisonTimer = 0; poisonDamageRate = 0.02; antidotePoints = 0; }
     finishFoodUse("🥩 Сырое мясо", "+" + healed + " HP. Лёгкое отравление: 10 секунд, урон 1,2% максимального HP в секунду.", "#ba78d4");
     return true;
 }
@@ -403,7 +404,7 @@ function eatIce() {
         return false;
     }
     enemyStatuses.iceCharges = Math.min(10, Math.max(0, Number(enemyStatuses.iceCharges) || 0) + 5);
-    finishFoodUse("🧊 Враг заморожен!", "Следующие 5 ответных атак будут полностью отменены. Зарядов сейчас: " + enemyStatuses.iceCharges + ".", "#00d4ff", false);
+    finishFoodUse("🧊 Враг заморожен!", "Следующие 5 ответных атак будут полностью отменены. Зарядов сейчас: " + enemyStatuses.iceCharges + ".", "#00d4ff");
     return true;
 }
 
@@ -421,7 +422,7 @@ function drinkAntidote() {
     poisonTimer = 0;
     poisonDamageRate = 0.02;
     antidotePoints = 0;
-    finishFoodUse("🧪 Антидот выпит", wasPoisoned ? "Отравление полностью снято." : "Отравления не было. Антидот сохранит тебя от яда в следующий раз.", "#2ecc71");
+    finishFoodUse("🧪 Антидот выпит", wasPoisoned ? "Отравление полностью снято." : "Отравления сейчас не было; предмет всё равно потрачен.", "#2ecc71");
     return true;
 }
 
@@ -752,12 +753,12 @@ function showItemModal(id) {
     if (item.isVirtual) {
         html += '<div style="text-align:center;font-size:13px;color:#f5af19;font-weight:900;padding:10px;background:rgba(245,175,25,0.15);border-radius:10px;">⭐ Твоя валюта — тратится на всё в игре</div>';
     } else if (item.actionFunction === "eatRawMeat") {
-        html += '<button class="btn btn-primary" style="padding:12px;" onclick="eatRawMeat();">🍴 Съесть (ОПАСНО — отравишься)</button>';
+        html += '<button class="btn btn-primary" style="padding:12px;" onclick="eatRawMeat();">🍴 Съесть (+15% HP, лёгкий яд)</button>';
         html += '<button class="btn" style="padding:12px;background:linear-gradient(135deg,#f5af19,#f12711);color:white;font-weight:900;border:none;" onclick="cookMeat();">🎮 Готовить · 10⭐</button>';
     } else if (item.actionFunction === "eatCookedMeat") {
         html += '<button class="btn btn-primary" style="padding:12px;" onclick="eatCookedMeat();">🍴 Съесть (+25% HP, -30% голода)</button>';
     } else if (item.actionFunction === "eatPerfectCookedMeat") {
-        html += '<button class="btn btn-primary" style="padding:12px;" onclick="eatPerfectCookedMeat();">🍴 Съесть (+32% HP, -40% голода)</button>';
+        html += '<button class="btn btn-primary" style="padding:12px;" onclick="eatPerfectCookedMeat();">🍴 Съесть (+35% HP, -45% голода)</button>';
     } else if (item.actionFunction === "eatBurntMeat") {
         html += '<button class="btn btn-primary" style="padding:12px;" onclick="eatBurntMeat();">🍴 Съесть (+10% HP, -10% голода)</button>';
     } else if (item.actionFunction === "eatMushroom") {
