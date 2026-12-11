@@ -70,14 +70,34 @@
             ".mb-cook-kicker{font-size:10px;letter-spacing:1.8px;font-weight:900;color:#dca05b;text-align:center}",
             ".mb-cook-title{margin:6px 0 7px;text-align:center;font-size:clamp(21px,4vw,29px);font-weight:1000;line-height:1.15}",
             ".mb-cook-copy{max-width:520px;margin:0 auto;color:#b9b2b3;text-align:center;font-size:13px;line-height:1.55}",
-            ".mb-cook-scene{position:relative;display:flex;align-items:center;justify-content:center;min-height:155px;margin:20px 0 18px;border:1px solid rgba(255,255,255,.06);border-radius:18px;overflow:hidden;background:radial-gradient(ellipse at 50% 85%,rgba(226,104,39,.17),transparent 40%),linear-gradient(180deg,rgba(255,255,255,.025),rgba(0,0,0,.18))}",
-            ".mb-cook-stove{position:absolute;bottom:18px;width:min(270px,70%);height:16px;border-radius:50%;background:linear-gradient(90deg,transparent,#242832 15%,#3d3b43 50%,#242832 85%,transparent);filter:drop-shadow(0 7px 6px rgba(0,0,0,.55))}",
-            ".mb-cook-pan{position:relative;display:grid;place-items:center;width:154px;height:82px;border-radius:0 0 72px 72px;border:7px solid #55545a;border-top:5px solid #79777b;background:radial-gradient(ellipse at 50% 25%,#3e3b3b,#18191e 73%);box-shadow:0 12px 22px rgba(0,0,0,.5),inset 0 5px 12px rgba(0,0,0,.7);transform:perspective(180px) rotateX(-8deg)}",
-            ".mb-cook-pan:after{content:'';position:absolute;right:-65px;top:17px;width:72px;height:13px;border-radius:8px;background:linear-gradient(180deg,#77747a,#39383e);transform:rotate(5deg);box-shadow:0 3px 6px rgba(0,0,0,.45)}",
-            ".mb-cook-food{position:relative;z-index:1;font-size:43px;filter:drop-shadow(0 4px 3px rgba(0,0,0,.65));animation:mbCookSizzle .5s ease-in-out infinite alternate}",
-            ".mb-cook-steam{position:absolute;top:21px;left:50%;font-size:19px;letter-spacing:14px;opacity:.55;transform:translateX(-50%);animation:mbCookSteam 2s ease-in-out infinite}",
-            "@keyframes mbCookSizzle{from{transform:rotate(-4deg) translateY(0)}to{transform:rotate(4deg) translateY(-3px)}}",
-            "@keyframes mbCookSteam{0%,100%{opacity:.2;transform:translate(-50%,4px)}50%{opacity:.7;transform:translate(-50%,-7px)}}",
+            ".mb-cook-scene{position:relative;display:flex;align-items:center;justify-content:center;min-height:190px;margin:20px 0 18px;border:1px solid rgba(255,255,255,.07);border-radius:18px;overflow:hidden;background:radial-gradient(ellipse at 50% 82%,rgba(235,112,42,.22),transparent 43%),radial-gradient(ellipse at 50% 0%,rgba(255,201,125,.07),transparent 56%),linear-gradient(180deg,#28232a,#17171d 72%,#101116);isolation:isolate;box-shadow:inset 0 -18px 34px rgba(0,0,0,.22)}",
+            ".mb-cook-scene:before{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(115deg,transparent 0 38px,rgba(255,255,255,.018) 39px 40px,transparent 41px 78px);opacity:.45}",
+            ".mb-cook-art{position:relative;z-index:1;display:block;width:min(100%,620px);height:auto;max-height:224px;overflow:visible;filter:drop-shadow(0 14px 13px rgba(0,0,0,.28))}",
+            ".mb-cook-art .mb-cook-flame{transform-box:fill-box;transform-origin:50% 100%;animation:mbCookFlame .42s ease-in-out infinite alternate}",
+            ".mb-cook-art .mb-cook-flame:nth-child(2n){animation-delay:-.21s;animation-duration:.58s}",
+            ".mb-cook-art .mb-cook-steam-line{fill:none;stroke:rgba(224,226,228,.48);stroke-width:5;stroke-linecap:round;stroke-dasharray:13 13;animation:mbCookSteamPath 2.4s ease-in-out infinite}",
+            ".mb-cook-art .mb-cook-steam-line:nth-of-type(2){animation-delay:-.8s;animation-duration:2.8s}.mb-cook-art .mb-cook-steam-line:nth-of-type(3){animation-delay:-1.4s;animation-duration:2.1s}",
+            ".mb-cook-art .mb-cook-spark{fill:#ffd27a;filter:drop-shadow(0 0 5px #ff8e37);transform-box:fill-box;transform-origin:center;animation:mbCookSpark 1.2s ease-out infinite}",
+            ".mb-cook-art .mb-cook-spark:nth-of-type(2){animation-delay:-.35s}.mb-cook-art .mb-cook-spark:nth-of-type(3){animation-delay:-.8s}.mb-cook-art .mb-cook-spark:nth-of-type(4){animation-delay:-1.05s}",
+            ".mb-cook-art .mb-cook-steak{transform-box:fill-box;transform-origin:center;filter:drop-shadow(0 7px 5px rgba(0,0,0,.35))}",
+            ".mb-cook-scene--intro .mb-cook-steak{animation:mbCookRawFloat 2.1s ease-in-out infinite}.mb-cook-scene--heat .mb-cook-steak{animation:mbCookSear 1.05s ease-in-out infinite alternate}",
+            ".mb-cook-scene--flip .mb-cook-steak{animation:mbCookFlip .82s cubic-bezier(.35,.05,.6,1) infinite alternate}.mb-cook-scene--finish .mb-cook-steak{animation:mbCookLift 1.35s ease-in-out infinite alternate}.mb-cook-scene--result .mb-cook-steak{animation:mbCookReveal .75s cubic-bezier(.2,.8,.2,1) both}",
+            ".mb-cook-art .mb-cook-sear-mark{stroke:rgba(63,28,21,.58);stroke-width:6;stroke-linecap:round;fill:none}.mb-cook-art .mb-cook-fat-line{stroke:rgba(255,221,190,.72);stroke-width:4;stroke-linecap:round;fill:none}",
+            ".mb-cook-art .mb-cook-spatula{opacity:0;transform-box:fill-box;transform-origin:88% 90%}.mb-cook-scene--flip .mb-cook-spatula{opacity:1;animation:mbCookSpatula .82s ease-in-out infinite alternate}.mb-cook-scene--finish .mb-cook-spatula{opacity:1;animation:mbCookSpatulaLift 1.35s ease-in-out infinite alternate}",
+            ".mb-cook-art .mb-cook-burner-glow{fill:rgba(255,108,38,.22);filter:blur(8px);animation:mbCookBurner 1s ease-in-out infinite alternate}.mb-cook-scene--heat .mb-cook-burner-glow,.mb-cook-scene--flip .mb-cook-burner-glow,.mb-cook-scene--finish .mb-cook-burner-glow{fill:rgba(255,119,38,.36)}",
+            ".mb-cook-scene-label{position:absolute;left:12px;bottom:9px;z-index:2;padding:5px 8px;border:1px solid rgba(255,198,120,.16);border-radius:7px;background:rgba(12,13,18,.62);color:#e8bc83;font-size:8px;letter-spacing:1.35px;font-weight:1000}",
+            ".mb-cook-scene--result{border-color:rgba(255,201,112,.25);background:radial-gradient(ellipse at 50% 75%,rgba(255,173,68,.22),transparent 48%),linear-gradient(180deg,#2c2526,#17171d 72%,#101116)}",
+            "@keyframes mbCookFlame{from{transform:scaleY(.75) scaleX(.9);opacity:.72}to{transform:scaleY(1.13) scaleX(1.08);opacity:1}}",
+            "@keyframes mbCookSteamPath{0%{opacity:0;stroke-dashoffset:28;transform:translateY(12px)}35%{opacity:.72}100%{opacity:0;stroke-dashoffset:-28;transform:translateY(-28px)}}",
+            "@keyframes mbCookSpark{0%{opacity:0;transform:translate(0,8px) scale(.3)}35%{opacity:1}100%{opacity:0;transform:translate(9px,-28px) scale(1.2)}}",
+            "@keyframes mbCookRawFloat{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-3px) rotate(1deg)}}",
+            "@keyframes mbCookSear{from{transform:translateY(1px) rotate(-1.5deg) scale(1)}to{transform:translateY(-2px) rotate(1.5deg) scale(1.018)}}",
+            "@keyframes mbCookFlip{0%{transform:perspective(230px) rotateY(0deg) rotateZ(-3deg) translateY(0)}48%{transform:perspective(230px) rotateY(82deg) rotateZ(5deg) translateY(-23px)}100%{transform:perspective(230px) rotateY(180deg) rotateZ(2deg) translateY(0)}}",
+            "@keyframes mbCookLift{from{transform:translate(0,0) rotate(-2deg)}to{transform:translate(-7px,-16px) rotate(5deg)}}",
+            "@keyframes mbCookReveal{0%{transform:scale(.78) rotate(-8deg);opacity:.55}65%{transform:scale(1.08) rotate(3deg)}100%{transform:scale(1) rotate(0);opacity:1}}",
+            "@keyframes mbCookSpatula{from{transform:rotate(-7deg) translate(-5px,8px)}to{transform:rotate(8deg) translate(5px,-3px)}}",
+            "@keyframes mbCookSpatulaLift{from{transform:rotate(-4deg) translate(0,5px)}to{transform:rotate(8deg) translate(-10px,-14px)}}",
+            "@keyframes mbCookBurner{from{opacity:.45;transform:scale(.94)}to{opacity:1;transform:scale(1.06)}}",
             ".mb-cook-phase-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 9px}",
             ".mb-cook-phase-tag{font-size:10px;font-weight:1000;letter-spacing:1.4px;color:#e7b77a}",
             ".mb-cook-clock{font-size:12px;font-weight:900;color:#f0d4a7;font-variant-numeric:tabular-nums}",
@@ -105,7 +125,7 @@
             ".mb-cook-outcome small{display:block;margin-top:5px;color:#b9b0a8;line-height:1.45}",
             ".mb-cook-footnote{text-align:center;margin-top:12px;color:#77717a;font-size:10px;line-height:1.45}",
             "@media(max-width:540px){#mbCookingOverlay{padding:7px}.mb-cook-shell{max-height:calc(100dvh - 14px);border-radius:16px}.mb-cook-head{padding:11px 12px}.mb-cook-body{padding:14px 12px 16px}.mb-cook-brand-icon{width:36px;height:36px}.mb-cook-brand strong{font-size:14px}.mb-cook-scene{min-height:125px;margin:15px 0}.mb-cook-pan{transform:scale(.88) perspective(180px) rotateX(-8deg)}.mb-cook-result-list{gap:5px}.mb-cook-result-item{padding:8px 3px}}",
-            "@media(prefers-reduced-motion:reduce){.mb-cook-food,.mb-cook-steam{animation:none!important}}"
+            "@media(prefers-reduced-motion:reduce){.mb-cook-art *,.mb-cook-score{animation:none!important;transition:none!important}}"
         ].join("\n");
         document.head.appendChild(styleNode);
     }
@@ -141,10 +161,55 @@
         return html + '</div>';
     }
 
-    function scene(icon) {
-        return '<div class="mb-cook-scene"><div class="mb-cook-steam">﹏ ﹏ ﹏</div><div class="mb-cook-pan"><div class="mb-cook-food">' + icon + '</div></div><div class="mb-cook-stove"></div></div>';
+    // Собственная векторная модель кухни: сковорода, конфорка, стейк, лопатка, пар и искры.
+    // SVG-модели встроены в скрипт, поэтому не требуют загрузки внешних картинок.
+    function scene(phase, score, outcomeId) {
+        var meatType = "raw";
+        if (phase === "flip" || phase === "finish") meatType = "seared";
+        if (phase === "result") {
+            meatType = outcomeId === "perfect_cooked_meat" ? "perfect" : outcomeId === "burnt_meat" ? "burnt" : "cooked";
+            if (!outcomeId && Number(score) < 50) meatType = "burnt";
+            else if (!outcomeId && Number(score) >= 96) meatType = "perfect";
+        }
+        var palette = {
+            raw: ["#ee9a9c","#c95761","#873b49"], seared: ["#d98a50","#a94e35","#6e302b"],
+            cooked: ["#d58a45","#94502e","#542d27"], perfect: ["#ffd17a","#c86b34","#703526"], burnt: ["#65504a","#30282a","#17191d"]
+        }[meatType];
+        var spatula = phase === "flip" || phase === "finish"
+            ? '<g class="mb-cook-spatula"><path d="M477 22 L371 111" stroke="#a9adb5" stroke-width="15" stroke-linecap="round"/><path d="M480 19 L472 27" stroke="#f4f4f1" stroke-width="5" stroke-linecap="round"/><path d="M349 91 Q374 82 390 99 L379 125 Q360 128 342 112 Z" fill="#c6cbd2" stroke="#777e89" stroke-width="4"/><path d="M351 99 L379 106" stroke="#eef0f3" stroke-width="3" stroke-linecap="round"/></g>'
+            : "";
+        var sparks = phase === "intro" ? "" : '<circle class="mb-cook-spark" cx="153" cy="139" r="3"/><circle class="mb-cook-spark" cx="463" cy="127" r="2.5"/><circle class="mb-cook-spark" cx="205" cy="83" r="2"/><circle class="mb-cook-spark" cx="424" cy="71" r="2.8"/>';
+        var flameOpacity = phase === "intro" ? ".48" : "1";
+        var label = phase === "intro" ? "СЫРОЕ МЯСО" : phase === "heat" ? "ЖАР И КОРОЧКА" : phase === "flip" ? "ПЕРЕВОРОТ НА ЛОПАТКЕ" : phase === "finish" ? "ПОСЛЕДНИЕ СЕКУНДЫ" : "ГОТОВОЕ БЛЮДО";
+        return '<div class="mb-cook-scene mb-cook-scene--' + phase + '">' +
+            '<svg class="mb-cook-art" viewBox="0 0 620 250" role="img" aria-label="Анимированная модель мяса на сковороде">' +
+                '<defs>' +
+                    '<linearGradient id="mbCookMeatFill" x1="0" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="' + palette[0] + '"/><stop offset=".55" stop-color="' + palette[1] + '"/><stop offset="1" stop-color="' + palette[2] + '"/></linearGradient>' +
+                    '<linearGradient id="mbCookPanFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#777b83"/><stop offset=".18" stop-color="#343840"/><stop offset=".72" stop-color="#171a21"/><stop offset="1" stop-color="#555861"/></linearGradient>' +
+                    '<linearGradient id="mbCookPanInside" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#45464b"/><stop offset="1" stop-color="#17191e"/></linearGradient>' +
+                    '<linearGradient id="mbCookFlameFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1a1"/><stop offset=".4" stop-color="#ff9a38"/><stop offset="1" stop-color="#e84b24" stop-opacity=".08"/></linearGradient>' +
+                '</defs>' +
+                '<ellipse cx="310" cy="218" rx="206" ry="15" fill="rgba(0,0,0,.35)"/><ellipse class="mb-cook-burner-glow" cx="306" cy="205" rx="160" ry="20"/>' +
+                '<g opacity="' + flameOpacity + '">' +
+                    '<path class="mb-cook-flame" d="M170 207 Q151 180 174 163 Q177 184 190 190 Q194 168 208 159 Q224 190 207 208 Z" fill="url(#mbCookFlameFill)"/>' +
+                    '<path class="mb-cook-flame" d="M245 208 Q226 184 249 165 Q252 184 265 190 Q271 169 282 162 Q298 189 281 208 Z" fill="url(#mbCookFlameFill)"/>' +
+                    '<path class="mb-cook-flame" d="M332 208 Q313 181 338 160 Q341 183 354 190 Q358 169 374 158 Q388 191 369 208 Z" fill="url(#mbCookFlameFill)"/>' +
+                    '<path class="mb-cook-flame" d="M404 208 Q390 185 410 168 Q414 185 426 190 Q432 173 444 166 Q458 191 441 208 Z" fill="url(#mbCookFlameFill)"/>' +
+                '</g>' +
+                '<path d="M420 145 L554 159 Q569 161 565 174 L559 185 Q557 191 542 188 L412 173 Z" fill="#252a32" stroke="#777d87" stroke-width="5"/><path d="M438 153 L547 165" stroke="#aeb4bd" stroke-width="3" opacity=".55" stroke-linecap="round"/>' +
+                '<path d="M133 143 Q135 198 180 213 Q306 251 435 213 Q482 198 486 143 Z" fill="url(#mbCookPanFill)" stroke="#858991" stroke-width="6"/>' +
+                '<ellipse cx="310" cy="145" rx="179" ry="59" fill="#858991" stroke="#b3b7bd" stroke-width="5"/><ellipse cx="310" cy="145" rx="166" ry="49" fill="url(#mbCookPanInside)" stroke="#343840" stroke-width="5"/>' +
+                '<path d="M161 145 Q190 112 247 103" fill="none" stroke="#d3d5d9" stroke-width="4" opacity=".35" stroke-linecap="round"/>' +
+                '<g class="mb-cook-steak"><ellipse cx="309" cy="148" rx="94" ry="20" fill="rgba(0,0,0,.34)"/>' +
+                    '<path d="M226 112 Q232 87 259 82 Q278 64 304 78 Q333 64 355 86 Q386 91 390 117 Q399 143 376 153 Q349 164 322 155 Q293 171 268 155 Q237 163 221 141 Q211 126 226 112 Z" fill="url(#mbCookMeatFill)" stroke="' + (meatType === "burnt" ? "#211d1e" : "#713b35") + '" stroke-width="7" stroke-linejoin="round"/>' +
+                    '<path d="M246 105 Q258 87 278 91 M298 88 Q313 82 328 94 M350 104 Q364 101 373 116" class="mb-cook-fat-line" opacity="' + (meatType === "raw" ? ".9" : ".5") + '"/>' +
+                    '<path d="M242 124 Q257 115 272 123 M283 138 Q299 129 315 135 M337 121 Q352 115 365 123" class="mb-cook-sear-mark" opacity="' + (meatType === "raw" ? ".14" : meatType === "burnt" ? ".9" : ".72") + '"/>' +
+                    '<path d="M260 99 Q270 96 278 103 M326 105 Q337 100 345 108" class="mb-cook-fat-line" stroke-width="2" opacity=".55"/><ellipse cx="282" cy="116" rx="5" ry="3" fill="rgba(255,224,190,.55)"/><ellipse cx="349" cy="137" rx="4" ry="2.5" fill="rgba(255,220,184,.4)"/>' +
+                '</g>' + spatula +
+                '<g><path class="mb-cook-steam-line" d="M238 82 Q219 62 238 41 Q257 21 240 8"/><path class="mb-cook-steam-line" d="M311 69 Q291 47 313 27 Q331 10 315 -8"/><path class="mb-cook-steam-line" d="M382 83 Q365 61 385 42 Q403 23 389 7"/></g>' +
+                sparks +
+            '</svg><div class="mb-cook-scene-label">' + label + '</div></div>';
     }
-
     function costText() {
         var isModer = typeof mode !== "undefined" && mode === "moder";
         return '<div class="mb-cook-cost"><span>🥩 1 сырое мясо</span><span>⭐ <b>' + (isModer ? "БЕСПЛАТНО · МОДЕР" : "10 за готовку") + '</b></span></div>';
@@ -155,7 +220,7 @@
             '<div class="mb-cook-kicker">ПОДГОТОВКА ИНГРЕДИЕНТА</div>' +
             '<h2 class="mb-cook-title">Приготовь мясо сам</h2>' +
             '<p class="mb-cook-copy">Три точных действия отделяют сочное мясо от подгоревшего. Следи за маркером и нажимай в нужный момент.</p>' +
-            scene("🥩") +
+            scene("intro") +
             '<div class="mb-cook-result-list">' +
                 '<div class="mb-cook-result-item"><b>1</b><small>ПОЙМАТЬ ЖАР</small></div>' +
                 '<div class="mb-cook-result-item"><b>2</b><small>ПЕРЕВЕРНУТЬ</small></div>' +
@@ -189,13 +254,12 @@
         var cfg = STAGES[session.stage];
         var left = session.target - cfg.zone / 2;
         var sweetLeft = session.target - cfg.sweet / 2;
-        var foodIcon = session.stage === 0 ? "🔥" : session.stage === 1 ? "🥩" : "🍳";
         overlay.innerHTML = header() +
             progressBars(session.stage) +
             '<div class="mb-cook-kicker">ЭТАП ' + (session.stage + 1) + ' ИЗ 3 · ' + cfg.short + '</div>' +
             '<h2 class="mb-cook-title">' + cfg.title + '</h2>' +
             '<p class="mb-cook-copy">' + cfg.instruction + '</p>' +
-            scene(foodIcon) +
+            scene(session.stage === 0 ? "heat" : session.stage === 1 ? "flip" : "finish") +
             '<div class="mb-cook-phase-row"><span class="mb-cook-phase-tag">ЗОЛОТАЯ ЗОНА · ИДЕАЛЬНАЯ ТОЧКА В ЦЕНТРЕ</span><span class="mb-cook-clock" id="mbCookClock">--.-с</span></div>' +
             '<div class="mb-cook-track" id="mbCookTrack">' +
                 '<div class="mb-cook-zone" style="left:' + left + '%;width:' + cfg.zone + '%"></div>' +
@@ -270,7 +334,7 @@
             '<h2 class="mb-cook-title">' + grade + '</h2>' +
             '<div class="mb-cook-score">' + score + '</div>' +
             '<p class="mb-cook-copy">' + scoreLabel(score, timedOut) + '</p>' +
-            scene(score >= 78 ? "🥩" : score >= 50 ? "🍖" : "🥓") +
+            scene("result", score) +
             '<div class="mb-cook-feedback">Точность этапа: <strong>' + score + '/100</strong>. ' +
                 (score >= 96 ? "Так держать!" : session.stage < 2 ? "Впереди ещё один этап, постарайся точнее." : "Это последний этап. Теперь результат определит качество блюда.") + '</div>' +
             '<button class="mb-cook-primary" type="button" data-mb-cook-action="next">' + nextText + '</button>' +
@@ -316,6 +380,7 @@
         overlay.innerHTML = header() +
             progressBars(3) +
             '<div class="mb-cook-kicker">ГОТОВКА ЗАВЕРШЕНА</div>' +
+            scene("result", outcome.average, outcome.id) +
             '<h2 class="mb-cook-title">Что получилось?</h2>' +
             '<div class="mb-cook-score">' + outcome.average + '</div>' +
             '<div class="mb-cook-outcome"><div class="mb-cook-outcome-icon">' + outcome.icon + '</div><strong>' + outcome.name + '</strong><small>' + outcome.detail + '</small></div>' +
