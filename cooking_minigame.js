@@ -309,9 +309,13 @@
 
     function updatePanHeat(dt) {
         session.panTemp += (heatTarget() - session.panTemp) * Math.min(1, dt * .42);
-        session.tempElapsed = (session.tempElapsed || 0) + dt;
-        session.tempError = (session.tempError || 0) + Math.abs(session.panTemp - 177) * dt;
-        if (session.panTemp > 205) session.overheat = (session.overheat || 0) + dt;
+        // Разогрев не штрафуется за начальный холод: считаем точность только
+        // после приближения к рабочему диапазону.
+        if (session.stage === 0 && session.panTemp >= 155 && session.panTemp <= 200) {
+            session.tempElapsed = (session.tempElapsed || 0) + dt;
+            session.tempError = (session.tempError || 0) + Math.abs(session.panTemp - 177) * dt;
+        }
+        if (session.stage === 0 && session.panTemp > 205) session.overheat = (session.overheat || 0) + dt;
     }
 
     function updateCookingSide(dt) {
@@ -350,13 +354,13 @@
     function changeHeat(delta) { if (session && session.state === "active" && session.stage !== 2) { session.heat = clamp(session.heat + delta, 0, 100); updateHud(); } }
 
     function heatScore() {
-        var avg = session.tempElapsed ? session.tempError / session.tempElapsed : session.panTemp;
-        return Math.round(clamp(100 - Math.abs(avg - 177) * 1.45 - (session.overheat || 0) * 2.5 + (session.hold >= 2.3 ? 5 : 0), 0, 100));
+        var averageDeviation = session.tempElapsed ? session.tempError / session.tempElapsed : Math.abs(session.panTemp - 177);
+        return Math.round(clamp(100 - averageDeviation * 1.45 - (session.overheat || 0) * 2.5 + (session.hold >= 2.3 ? 5 : 0), 0, 100));
     }
 
     function firstSideScore() {
-        var p = session.cookProgress || 0, avg = session.sideElapsed ? session.sideTempError / session.sideElapsed : session.panTemp;
-        var score = 100 - Math.abs(p - 65) * 1.55 - (session.burn || 0) * 3.8 - Math.abs(avg - 178) * .18;
+        var p = session.cookProgress || 0, averageDeviation = session.sideElapsed ? session.sideTempError / session.sideElapsed : Math.abs(session.panTemp - 178);
+        var score = 100 - Math.abs(p - 65) * 1.55 - (session.burn || 0) * 3.8 - averageDeviation * .18;
         if (p < 48) score -= 14;
         if (p > 82) score -= (p - 82) * 1.3;
         return Math.round(clamp(score, 0, 100));
@@ -371,8 +375,8 @@
 
     function finalScore() {
         var p = session.cookProgress || 0, core = session.coreTemp || 0;
-        var avg = session.sideElapsed ? session.sideTempError / session.sideElapsed : session.panTemp;
-        var score = 100 - Math.abs(p - 65) * 1.35 - Math.abs(core - 62) * 1.35 - (session.burn || 0) * 4.2 - Math.abs(avg - 178) * .12;
+        var averageDeviation = session.sideElapsed ? session.sideTempError / session.sideElapsed : Math.abs(session.panTemp - 178);
+        var score = 100 - Math.abs(p - 65) * 1.35 - Math.abs(core - 62) * 1.35 - (session.burn || 0) * 4.2 - averageDeviation * .12;
         if (p < 48) score -= 18;
         if (p > 82) score -= (p - 82) * 1.8;
         if (core < 48) score -= 10;
