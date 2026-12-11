@@ -499,16 +499,15 @@ function eatIce() {
         return false;
     }
     if (getItemCount("ice") <= 0) return false;
+    if (typeof enemyStatuses === "undefined") {
+        showFoodResult("🧊 Лёд не использован", "Система эффектов врага ещё не готова. Предмет сохранён.", "#00d4ff");
+        return false;
+    }
     if (Number(enemyStatuses.iceCharges) >= 10) {
         showFoodResult("🧊 Ледяной щит уже полный", "Уже накоплено максимальное количество зарядов. Лёд сохранён.", "#00d4ff");
         return false;
     }
     if (!removeItem("ice", 1)) return false;
-    if (typeof enemyStatuses === "undefined") {
-        showFoodResult("🧊 Лёд не использован", "Система эффектов врага ещё не готова. Предмет сохранён.", "#00d4ff");
-        addItem("ice", 1);
-        return false;
-    }
     enemyStatuses.iceCharges = Math.min(10, Math.max(0, Number(enemyStatuses.iceCharges) || 0) + 5);
     finishFoodUse("🧊 Враг заморожен!", "Следующие 5 ответных атак будут полностью отменены. Зарядов сейчас: " + enemyStatuses.iceCharges + ".", "#00d4ff");
     return true;
