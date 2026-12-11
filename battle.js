@@ -600,16 +600,17 @@ function moveHeart() {
         var len2 = Math.sqrt(mx * mx + my * my);
         if (len2 > 1) { mx /= len2; my /= len2; }
         var emergencySpeedMult = getDrinkTeaEmergencySpeedMultiplier();
-        var activeHeartSpeed = heartSpeed * emergencySpeedMult;
-        if (emergencySpeedMult > 1) {
-            window._drinkTeaEmergencySpeedActive = true;
-            var emergencySpeedDisplay = document.getElementById("arenaSpeedDisplay");
-            if (emergencySpeedDisplay) emergencySpeedDisplay.innerText = (heartSpeed * emergencySpeedMult).toFixed(2) + " (+35%)";
-        } else {
-            window._drinkTeaEmergencySpeedActive = false;
-            var normalSpeedDisplay = document.getElementById("arenaSpeedDisplay");
-            if (normalSpeedDisplay) normalSpeedDisplay.innerText = heartSpeed.toFixed(2);
-        }
+        var pepperSpeedMult = typeof window.getFoodMovementSpeedMultiplier === "function"
+            ? Math.max(1, Number(window.getFoodMovementSpeedMultiplier()) || 1) : 1;
+        var activeHeartSpeed = heartSpeed * emergencySpeedMult * pepperSpeedMult;
+        window._drinkTeaEmergencySpeedActive = emergencySpeedMult > 1;
+        window._mbPepperSpeedActive = pepperSpeedMult > 1;
+        var speedBonuses = [];
+        if (emergencySpeedMult > 1) speedBonuses.push("Такаба +35%");
+        if (pepperSpeedMult > 1) speedBonuses.push("🌶️ +30%");
+        var speedDisplay = document.getElementById("arenaSpeedDisplay");
+        if (speedDisplay) speedDisplay.innerText = activeHeartSpeed.toFixed(2) +
+            (speedBonuses.length ? " (" + speedBonuses.join(" · ") + ")" : "");
         if (arenaExtendedState && arenaExtendedState.type === 18 && performance.now() < Number(arenaExtendedState.gearSlowUntil || 0)) activeHeartSpeed *= 0.30;
         if (arenaExtendedState && arenaExtendedState.type === 19 && performance.now() < Number(arenaExtendedState.vineSlowUntil || 0)) activeHeartSpeed *= 0.58;
         heart.x += mx * activeHeartSpeed;
