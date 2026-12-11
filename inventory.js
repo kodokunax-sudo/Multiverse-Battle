@@ -1,5 +1,5 @@
 // ============================================================
-// ИНВЕНТАРЬ v1.8 — кухня и качество приготовленного мяса
+// ИНВЕНТАРЬ v1.9 — реформа еды и надёжные эффекты
 // ============================================================
 
 const ITEMS = {
@@ -15,57 +15,51 @@ const ITEMS = {
     },
     raw_meat: {
         name: "Сырое мясо", icon: "🥩",
-        desc: "Мясо, но есть сырым — плохая идея. Почти. Мгновенно +15% HP, но накладывает отравление на 60 секунд (-2% HP/сек). Повторное поедание УСКОРЯЕТ смерть (-10 сек). 10 очков антидота снимают отравление.",
+        desc: "Восстанавливает 15% максимального HP, но вызывает слабое отравление на 10 секунд (1,2% максимального HP в секунду). Фрукты и антидот помогают снять отравление.",
         stack: 999, canSell: false, canCook: true,
         actionFunction: "eatRawMeat"
     },
     cooked_meat: {
         name: "Жареное мясо", icon: "🍖",
-        desc: "Нормально приготовленное мясо. Восстанавливает 25% HP, убирает 30% голода и добавляет +2 пищевой тяжести.",
+        desc: "Восстанавливает 25% максимального HP, уменьшает голод на 30 пунктов и добавляет 2 очка пищевой тяжести.",
         stack: 999, canSell: false,
         actionFunction: "eatCookedMeat"
     },
     perfect_cooked_meat: {
         name: "Идеально жареное мясо", icon: "🥩✨",
-        desc: "Мясо с золотистой корочкой и сочной серединой. Восстанавливает 32% HP, убирает 40% голода и добавляет только +1 пищевую тяжесть.",
+        desc: "Восстанавливает 35% максимального HP, уменьшает голод на 45 пунктов и добавляет только 1 очко пищевой тяжести.",
         stack: 999, canSell: false,
         actionFunction: "eatPerfectCookedMeat"
     },
     burnt_meat: {
         name: "Подгоревшее мясо", icon: "🥓",
-        desc: "Ты немного отвлёкся у плиты. Восстанавливает 10% HP, убирает 10% голода и добавляет +3 пищевой тяжести.",
+        desc: "Неудачная готовка. Восстанавливает 10% максимального HP, уменьшает голод на 10 пунктов и добавляет 3 очка пищевой тяжести.",
         stack: 999, canSell: false,
         actionFunction: "eatBurntMeat"
     },
     mushroom: {
         name: "Гриб", icon: "🍄",
-        desc: "Странный гриб. Мгновенно +15% HP. 50% шанс что это ядовитый гриб (накладывает короткое отравление на 15 сек). 50% шанс что волшебный (даёт +10 очков антидота и -1 ожирение). Это мой гриб!",
+        desc: "Восстанавливает 12% HP. Затем случайно: волшебный эффект (+5 антидота, -3 голода и -2 ожирения) или лёгкое отравление на 6 секунд. Результат всегда показывается отдельно.",
         cost: 300, stack: 999, canEat: true,
         actionFunction: "eatMushroom"
     },
     honey: {
         name: "Мёд", icon: "🍯",
-        desc: "Сладкий мёд. Восстанавливает +3% HP в секунду в течение 10 секунд. Всего +30% HP. Не вызывает ожирение. Это буквально отходы пчел...",
+        desc: "Запускает постепенное лечение: +3% максимального HP в секунду в течение 10 секунд. Можно складывать до 30 секунд лечения. Не вызывает ожирение.",
         cost: 800, stack: 999, canEat: true,
         actionFunction: "eatHoney"
     },
     pepper: {
         name: "Перец", icon: "🌶️",
-        desc: "Жгучий перец! Даёт +30% скорости сердечка на 30 секунд. НО пока эффект активен — теряешь 1% HP каждую секунду (жжёт!).",
+        desc: "Увеличивает скорость движения сердечка в бою на 30% на 30 секунд. Не отнимает HP.",
         cost: 400, stack: 999, canEat: true,
         actionFunction: "eatPepper"
     },
     ice: {
         name: "Лёд", icon: "🧊",
-        desc: "Кусок вечного льда. Замораживает текущего врага на 5 дополнительных кликов (враг не отвечает ударом).",
+        desc: "В обычном кликабельном бою отменяет следующие 5 ответных атак текущего врага. Не тратится вне обычного боя.",
         cost: 600, stack: 999, canEat: true,
         actionFunction: "eatIce"
-    },
-    egg: {
-        name: "Яйцо", icon: "🥚",
-        desc: "Загадочное яйцо. Что внутри — неизвестно! При съедании мгновенно даёт случайную награду: звёзды, карту, или... ничего.",
-        cost: 1000, stack: 999, canEat: true,
-        actionFunction: "eatEgg"
     },
     bread: {
         name: "Хлеб", icon: "🍞",
@@ -180,6 +174,8 @@ let antidotePoints = 0;
 let treasureUnlocked = false;
 let treasureKeyUsed = false;
 let pepperActive = false;
+let poisonDamageRate = 0.02;
+let honeyHealSecondsRemaining = 0;
 
 // ========== БАЗОВЫЕ ==========
 function addItem(id, count) {
@@ -219,10 +215,6 @@ function tryDropLoot(isBoss) {
             let f = fruits[Math.floor(Math.random() * fruits.length)];
             addItem(f, 1);
             if (typeof showFloatingText === 'function') showFloatingText("🍎 " + ITEMS[f].name + "!", "#2ecc71");
-        }
-        if (Math.random() < 0.005) {
-            addItem("egg", 1);
-            if (typeof showFloatingText === 'function') showFloatingText("🥚 Яйцо!", "#f5af19");
         }
     } else {
         if (Math.random() < 0.03) addItem("bone", 1);
@@ -267,46 +259,89 @@ function useWaystar() {
 }
 
 // ========== ЕДА ==========
+function showFoodResult(title, detail, color) {
+    if (typeof document === "undefined" || !document.body) {
+        if (typeof showFloatingText === "function") showFloatingText(title + " · " + detail, color || "#8bd8ff");
+        return;
+    }
+    let host = document.getElementById("mbFoodResultStack");
+    if (!host) {
+        host = document.createElement("div");
+        host.id = "mbFoodResultStack";
+        host.style.cssText = "position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:100000;display:flex;flex-direction:column;gap:8px;width:min(420px,calc(100vw - 28px));pointer-events:none;";
+        document.body.appendChild(host);
+    }
+    const toast = document.createElement("div");
+    toast.style.cssText = "padding:12px 15px;border-radius:13px;border:1px solid " + (color || "#8bd8ff") + ";background:linear-gradient(135deg,rgba(18,24,38,.97),rgba(8,10,18,.97));box-shadow:0 8px 26px rgba(0,0,0,.4);color:#fff;font:700 13px/1.45 system-ui,sans-serif;opacity:0;transform:translateY(8px);transition:opacity .18s ease,transform .18s ease;";
+    const heading = document.createElement("div");
+    heading.textContent = title;
+    heading.style.cssText = "color:" + (color || "#8bd8ff") + ";font-size:14px;font-weight:900;margin-bottom:3px;";
+    const description = document.createElement("div");
+    description.textContent = detail;
+    description.style.cssText = "color:#e8edf7;font-weight:600;";
+    toast.appendChild(heading);
+    toast.appendChild(description);
+    host.appendChild(toast);
+    while (host.children.length > 3) host.removeChild(host.firstChild);
+    requestAnimationFrame(function() { toast.style.opacity = "1"; toast.style.transform = "translateY(0)"; });
+    setTimeout(function() {
+        toast.style.opacity = "0";
+        toast.style.transform = "translateY(8px)";
+        setTimeout(function() { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 220);
+    }, 4200);
+}
+function finishFoodUse(title, detail, color, shouldClose) {
+    if (typeof updateStatusDisplay === "function") updateStatusDisplay();
+    if (typeof updateEnemyStatusDisplay === "function") updateEnemyStatusDisplay();
+    if (typeof updatePlayerStats === "function") updatePlayerStats();
+    if (typeof saveAll === "function") saveAll();
+    if (typeof renderInventory === "function") renderInventory();
+    if (shouldClose !== false && typeof closeModal === "function") closeModal();
+    showFoodResult(title, detail, color);
+}
+
+function foodHeal(percent) {
+    if (typeof playerHp === "undefined") return 0;
+    const maxHp = Math.max(1, Number(window.playerMaxHp) || 100);
+    const before = playerHp;
+    playerHp = Math.min(maxHp, playerHp + maxHp * Math.max(0, Number(percent) || 0) / 100);
+    return Math.max(0, Math.round(playerHp - before));
+}
+
+function addAntidotePoints(amount) {
+    antidotePoints = Math.max(0, Number(antidotePoints) || 0) + Math.max(0, Number(amount) || 0);
+    if (antidotePoints >= 10 && poisonTimer > 0) {
+        poisonTimer = 0;
+        poisonDamageRate = 0.02;
+        antidotePoints = 0;
+        return true;
+    }
+    if (antidotePoints >= 10) antidotePoints = 10;
+    return false;
+}
+
 function eatRawMeat() {
-    if (getItemCount("raw_meat") <= 0) return;
-    removeItem("raw_meat", 1);
-    if (typeof playerHp !== 'undefined' && typeof window.playerMaxHp !== 'undefined') {
-        playerHp = Math.min(window.playerMaxHp, playerHp + window.playerMaxHp * 0.15);
-    }
-    if (poisonTimer > 0) {
-        poisonTimer = Math.max(0, poisonTimer - 10);
-        if (typeof showFloatingText === 'function') showFloatingText("☠️ -10 сек до смерти!", "#ff00ff");
-    }
-    poisonTimer += 60;
-    if (typeof showFloatingText === 'function') showFloatingText("☠️ ОТРАВЛЕНИЕ!", "#aa00aa");
-    if (typeof updatePlayerStats === 'function') updatePlayerStats();
-    if (typeof saveAll === 'function') saveAll();
-    if (typeof renderInventory === 'function') renderInventory();
-    if (typeof closeModal === 'function') closeModal();
+    if (getItemCount("raw_meat") <= 0) return false;
+    if (!removeItem("raw_meat", 1)) return false;
+    const healed = foodHeal(15);
+    if (poisonTimer <= 0) poisonDamageRate = 0.012;
+    else poisonDamageRate = Math.max(Number(poisonDamageRate) || 0.02, 0.012);
+    poisonTimer = Math.min(120, Math.max(0, Number(poisonTimer) || 0) + 10);
+    finishFoodUse("🥩 Сырое мясо", "+" + healed + " HP. Лёгкое отравление: 10 секунд, урон 1,2% максимального HP в секунду.", "#ba78d4");
+    return true;
 }
 
 function eatPreparedMeat(itemId) {
-    var food = {
-        cooked_meat: { hp: 0.25, hunger: 30, obesity: 2, text: "🍖 +25% HP · -30% голода" },
-        perfect_cooked_meat: { hp: 0.32, hunger: 40, obesity: 1, text: "🥩✨ +32% HP · -40% голода" },
-        burnt_meat: { hp: 0.10, hunger: 10, obesity: 3, text: "🥓 +10% HP · -10% голода" }
+    const food = {
+        cooked_meat: { hp: 25, hunger: 30, obesity: 2, title: "🍖 Жареное мясо" },
+        perfect_cooked_meat: { hp: 35, hunger: 45, obesity: 1, title: "🥩✨ Идеально приготовлено!" },
+        burnt_meat: { hp: 10, hunger: 10, obesity: 3, title: "🥓 Подгоревшее мясо" }
     }[itemId];
-    if (!food || getItemCount(itemId) <= 0) return false;
-
-    if (!removeItem(itemId, 1)) return false;
-    if (typeof playerHp !== 'undefined') {
-        var maxHp = Number(window.playerMaxHp) || 100;
-        playerHp = Math.min(maxHp, playerHp + maxHp * food.hp);
-    }
+    if (!food || getItemCount(itemId) <= 0 || !removeItem(itemId, 1)) return false;
+    const healed = foodHeal(food.hp);
     hunger = Math.max(0, hunger - food.hunger);
     obesityPoints = Math.min(60, obesityPoints + food.obesity);
-
-    if (typeof updateStatusDisplay === 'function') updateStatusDisplay();
-    if (typeof updatePlayerStats === 'function') updatePlayerStats();
-    if (typeof showFloatingText === 'function') showFloatingText(food.text, itemId === "perfect_cooked_meat" ? "#ffd700" : "#2ecc71");
-    if (typeof saveAll === 'function') saveAll();
-    if (typeof renderInventory === 'function') renderInventory();
-    if (typeof closeModal === 'function') closeModal();
+    finishFoodUse(food.title, "+" + healed + " HP · голод -" + food.hunger + " · пищевая тяжесть +" + food.obesity + ".", itemId === "perfect_cooked_meat" ? "#ffd700" : "#2ecc71");
     return true;
 }
 
@@ -315,158 +350,92 @@ function eatPerfectCookedMeat() { return eatPreparedMeat("perfect_cooked_meat");
 function eatBurntMeat() { return eatPreparedMeat("burnt_meat"); }
 
 function eatMushroom() {
-    if (getItemCount("mushroom") <= 0) return;
-    removeItem("mushroom", 1);
-    if (typeof playerHp !== 'undefined' && typeof window.playerMaxHp !== 'undefined') {
-        playerHp = Math.min(window.playerMaxHp, playerHp + window.playerMaxHp * 0.15);
-    }
+    if (getItemCount("mushroom") <= 0 || !removeItem("mushroom", 1)) return false;
+    const healed = foodHeal(12);
+    hunger = Math.max(0, hunger - 3);
     if (Math.random() < 0.5) {
-        antidotePoints += 10;
-        obesityPoints = Math.max(0, obesityPoints - 1);
-        if (typeof showFloatingText === 'function') showFloatingText("✨ ВОЛШЕБНЫЙ ГРИБ!", "#e056fd");
+        obesityPoints = Math.max(0, obesityPoints - 2);
+        const cured = addAntidotePoints(5);
+        finishFoodUse("✨ Волшебный гриб!", "+" + healed + " HP · голод -3 · тяжесть -2 · антидот +5" + (cured ? " · отравление снято!" : ""), "#e056fd");
     } else {
-        poisonTimer += 15;
-        if (typeof showFloatingText === 'function') showFloatingText("☠️ ЯДОВИТЫЙ! +15 сек яда!", "#aa00aa");
+        if (poisonTimer <= 0) poisonDamageRate = 0.01;
+        else poisonDamageRate = Math.max(Number(poisonDamageRate) || 0.02, 0.01);
+        poisonTimer = Math.min(120, Math.max(0, Number(poisonTimer) || 0) + 6);
+        finishFoodUse("☠️ Гриб оказался токсичным", "+" + healed + " HP · голод -3 · лёгкое отравление на 6 секунд.", "#b46ad3");
     }
-    if (antidotePoints >= 10) {
-        poisonTimer = 0;
-        antidotePoints = 0;
-        if (typeof showFloatingText === 'function') showFloatingText("✅ Отравление снято!", "#2ecc71");
-    }
-    if (typeof updateStatusDisplay === 'function') updateStatusDisplay();
-    if (typeof updatePlayerStats === 'function') updatePlayerStats();
-    if (typeof saveAll === 'function') saveAll();
-    if (typeof renderInventory === 'function') renderInventory();
-    if (typeof closeModal === 'function') closeModal();
+    return true;
 }
 
 function eatHoney() {
-    if (getItemCount("honey") <= 0) return;
-    removeItem("honey", 1);
-    let healPerTick = (typeof window.playerMaxHp !== 'undefined') ? window.playerMaxHp * 0.03 : 3;
-    let ticks = 0;
-    let honeyInterval = setInterval(function() {
-        if (typeof playerHp !== 'undefined' && typeof window.playerMaxHp !== 'undefined') {
-            playerHp = Math.min(window.playerMaxHp, playerHp + healPerTick);
-            if (typeof updatePlayerStats === 'function') updatePlayerStats();
-        }
-        ticks++;
-        if (ticks >= 10) clearInterval(honeyInterval);
-    }, 1000);
-    if (typeof showFloatingText === 'function') showFloatingText("🍯 МЁД! +30% HP за 10 сек", "#f5af19");
-    if (typeof saveAll === 'function') saveAll();
-    if (typeof renderInventory === 'function') renderInventory();
-    if (typeof closeModal === 'function') closeModal();
+    if (getItemCount("honey") <= 0 || !removeItem("honey", 1)) return false;
+    honeyHealSecondsRemaining = Math.min(30, Math.max(0, Number(honeyHealSecondsRemaining) || 0) + 10);
+    finishFoodUse("🍯 Мёд активирован", "Лечение +3% максимального HP в секунду. Осталось " + Math.ceil(honeyHealSecondsRemaining) + " секунд постепенного восстановления.", "#f5af19");
+    return true;
 }
 
 function eatPepper() {
-    if (getItemCount("pepper") <= 0) return;
-    removeItem("pepper", 1);
-    if (typeof activeBuffs !== 'undefined') {
-        activeBuffs["pepperSpeed"] = Date.now() + 30000;
-    }
+    if (getItemCount("pepper") <= 0 || !removeItem("pepper", 1)) return false;
+    const now = Date.now();
+    const previousEnd = Math.max(now, Number(activeBuffs["pepperSpeed"]) || 0);
+    activeBuffs["pepperSpeed"] = Math.min(now + 60000, previousEnd + 30000);
     pepperActive = true;
-    if (typeof showFloatingText === 'function') showFloatingText("🌶️ ПЕРЕЦ! Скорость +30% на 30 сек", "#ff4400");
-    if (typeof updatePlayerStats === 'function') updatePlayerStats();
-    if (typeof saveAll === 'function') saveAll();
-    if (typeof renderInventory === 'function') renderInventory();
-    if (typeof closeModal === 'function') closeModal();
+    const seconds = Math.ceil((activeBuffs["pepperSpeed"] - now) / 1000);
+    finishFoodUse("🌶️ Перечный рывок!", "Скорость движения сердечка в бою +30% на " + seconds + " секунд. Потеря HP не применяется.", "#ff6b38");
+    return true;
 }
 
 function eatIce() {
-    if (getItemCount("ice") <= 0) return;
-    removeItem("ice", 1);
-    if (typeof enemyStatuses !== 'undefined') {
-        enemyStatuses.freezeStacks = (enemyStatuses.freezeStacks || 0) + 5;
+    const canUse = typeof currentEnemy !== "undefined" && currentEnemy && currentEnemy.hp > 0 &&
+        !(typeof arenaActive !== "undefined" && arenaActive) &&
+        !(typeof livingStoneActive !== "undefined" && livingStoneActive) &&
+        !(typeof waystarActive !== "undefined" && waystarActive) &&
+        !(typeof rwbActive !== "undefined" && rwbActive) &&
+        !(typeof window !== "undefined" && window.antiSpiralBossActive === true) &&
+        !(typeof window !== "undefined" && window.livingStoneSuperActive === true);
+    if (!canUse) {
+        showFoodResult("🧊 Лёд не использован", "Его можно применить только во время обычного боя с противником. Предмет сохранён.", "#00d4ff");
+        return false;
     }
-    if (typeof showFloatingText === 'function') showFloatingText("🧊 ВРАГ ЗАМОРОЖЕН! +5 кликов", "#00d4ff");
-    if (typeof updateStatusDisplay === 'function') updateStatusDisplay();
-    if (typeof saveAll === 'function') saveAll();
-    if (typeof renderInventory === 'function') renderInventory();
-    if (typeof closeModal === 'function') closeModal();
-}
-
-function eatEgg() {
-    if (getItemCount("egg") <= 0) return;
-    removeItem("egg", 1);
-    let roll = Math.random();
-    if (roll < 0.40) {
-        let earned = Math.floor(100 + Math.random() * 200);
-        if (typeof points !== 'undefined') {
-            points += earned;
-            if (typeof maxPoints !== 'undefined' && points > maxPoints) maxPoints = points;
-        }
-        if (typeof showFloatingText === 'function') showFloatingText("🥚 +" + earned + "⭐!", "#f5af19");
-    } else if (roll < 0.70) {
-        if (typeof createCard === 'function' && typeof myCards !== 'undefined') {
-            let c = createCard("Обычная");
-            if (c) myCards.push(c);
-        }
-        if (typeof showFloatingText === 'function') showFloatingText("🥚 Обычная карта!", "#fff");
-    } else if (roll < 0.90) {
-        if (typeof showFloatingText === 'function') showFloatingText("🥚 ...пусто. Мусор.", "#888");
-    } else {
-        if (typeof createCard === 'function' && typeof myCards !== 'undefined') {
-            let c = createCard("Редкая");
-            if (c) myCards.push(c);
-        }
-        if (typeof showFloatingText === 'function') showFloatingText("🥚 РЕДКАЯ КАРТА!", "#17a2b8");
+    if (getItemCount("ice") <= 0 || !removeItem("ice", 1)) return false;
+    if (typeof enemyStatuses === "undefined") {
+        showFoodResult("🧊 Лёд не использован", "Система эффектов врага ещё не готова. Предмет сохранён.", "#00d4ff");
+        addItem("ice", 1);
+        return false;
     }
-    if (typeof renderPoints === 'function') renderPoints();
-    if (typeof renderMyCards === 'function') renderMyCards();
-    if (typeof saveAll === 'function') saveAll();
-    if (typeof renderInventory === 'function') renderInventory();
-    if (typeof closeModal === 'function') closeModal();
+    enemyStatuses.iceCharges = Math.min(10, Math.max(0, Number(enemyStatuses.iceCharges) || 0) + 5);
+    finishFoodUse("🧊 Враг заморожен!", "Следующие 5 ответных атак будут полностью отменены. Зарядов сейчас: " + enemyStatuses.iceCharges + ".", "#00d4ff", false);
+    return true;
 }
 
 function eatBread() {
-    if (getItemCount("bread") <= 0) return;
-    removeItem("bread", 1);
+    if (getItemCount("bread") <= 0 || !removeItem("bread", 1)) return false;
     hunger = Math.max(0, hunger - 40);
-    obesityPoints += 1;
-    if (obesityPoints > 60) obesityPoints = 60;
-    if (typeof updateStatusDisplay === 'function') updateStatusDisplay();
-    if (typeof showFloatingText === 'function') showFloatingText("🍞 ХЛЕБ! -40% голода (+1 ожирение)", "#f5af19");
-    if (typeof updatePlayerStats === 'function') updatePlayerStats();
-    if (typeof saveAll === 'function') saveAll();
-    if (typeof renderInventory === 'function') renderInventory();
-    if (typeof closeModal === 'function') closeModal();
+    obesityPoints = Math.min(60, obesityPoints + 1);
+    finishFoodUse("🍞 Хлеб", "Голод -40 пунктов · пищевая тяжесть +1.", "#d8ad67");
+    return true;
 }
 
 function drinkAntidote() {
-    if (getItemCount("antidote_potion") <= 0) return;
-    removeItem("antidote_potion", 1);
+    if (getItemCount("antidote_potion") <= 0 || !removeItem("antidote_potion", 1)) return false;
+    const wasPoisoned = poisonTimer > 0;
     poisonTimer = 0;
+    poisonDamageRate = 0.02;
     antidotePoints = 0;
-    if (typeof showFloatingText === 'function') showFloatingText("🧪 ОТРАВЛЕНИЕ СНЯТО!", "#2ecc71");
-    if (typeof updatePlayerStats === 'function') updatePlayerStats();
-    if (typeof saveAll === 'function') saveAll();
-    if (typeof renderInventory === 'function') renderInventory();
-    if (typeof closeModal === 'function') closeModal();
+    finishFoodUse("🧪 Антидот выпит", wasPoisoned ? "Отравление полностью снято." : "Отравления не было. Антидот сохранит тебя от яда в следующий раз.", "#2ecc71");
+    return true;
 }
 
 function eatFruit(fruitId) {
-    if (!ITEMS[fruitId] || !ITEMS[fruitId].canEat) return;
-    if (getItemCount(fruitId) <= 0) return;
-    let item = ITEMS[fruitId];
-    removeItem(fruitId, 1);
-    if (typeof playerHp !== 'undefined' && typeof window.playerMaxHp !== 'undefined') {
-        playerHp = Math.min(window.playerMaxHp, playerHp + window.playerMaxHp * (item.hp / 100));
-    }
-    hunger = Math.max(0, hunger - item.hunger);
-    obesityPoints = Math.max(0, obesityPoints - item.obesity);
-    if (typeof updateStatusDisplay === 'function') updateStatusDisplay();
-    antidotePoints += item.antidote;
-    if (antidotePoints >= 10) {
-        poisonTimer = 0;
-        antidotePoints = 0;
-        if (typeof showFloatingText === 'function') showFloatingText("✅ Отравление снято!", "#2ecc71");
-    }
-    if (typeof showFloatingText === 'function') showFloatingText(item.icon + " +" + item.hp + "% HP", "#2ecc71");
-    if (typeof updatePlayerStats === 'function') updatePlayerStats();
-    if (typeof saveAll === 'function') saveAll();
-    if (typeof renderInventory === 'function') renderInventory();
-    if (typeof closeModal === 'function') closeModal();
+    const item = ITEMS[fruitId];
+    if (!item || item.actionFunction !== "eatFruit" || getItemCount(fruitId) <= 0 || !removeItem(fruitId, 1)) return false;
+    const healed = foodHeal(item.hp);
+    hunger = Math.max(0, hunger - (Number(item.hunger) || 0));
+    obesityPoints = Math.max(0, obesityPoints - (Number(item.obesity) || 0));
+    const cured = addAntidotePoints(item.antidote);
+    const detail = "+" + healed + " HP · голод -" + item.hunger + " · тяжесть -" + item.obesity +
+        " · антидот +" + item.antidote + (cured ? " · отравление снято!" : "");
+    finishFoodUse(item.icon + " " + item.name, detail, cured ? "#45df8c" : "#8bd8ff");
+    return true;
 }
 
 // ========== ГОТОВКА ==========
@@ -596,22 +565,36 @@ function getObesityStageName() {
 
 // ========== ОТРАВЛЕНИЕ + ПЕРЕЦ ==========
 function tickPoison(dt) {
-    if (poisonTimer > 0) {
-        poisonTimer -= dt;
-        if (poisonTimer < 0) poisonTimer = 0;
-        if (typeof playerHp !== 'undefined' && typeof window.playerMaxHp !== 'undefined') {
-            let dmg = window.playerMaxHp * 0.02 * dt;
-            playerHp -= dmg;
-            if (playerHp <= 0 && typeof defeat === 'function') defeat();
+    const delta = Math.max(0, Number(dt) || 0);
+    const maxHp = Math.max(1, Number(window.playerMaxHp) || 100);
+    let changed = false;
+    if (poisonTimer > 0 && delta > 0) {
+        const poisonSeconds = Math.min(delta, poisonTimer);
+        poisonTimer = Math.max(0, poisonTimer - delta);
+        if (typeof playerHp !== "undefined") {
+            const rate = Math.min(0.05, Math.max(0.001, Number(poisonDamageRate) || 0.02));
+            playerHp -= maxHp * rate * poisonSeconds;
+            changed = true;
         }
+        if (poisonTimer <= 0) poisonDamageRate = 0.02;
     }
-    if (typeof activeBuffs !== 'undefined' && activeBuffs["pepperSpeed"] && activeBuffs["pepperSpeed"] > Date.now()) {
-        if (typeof playerHp !== 'undefined' && typeof window.playerMaxHp !== 'undefined') {
-            playerHp -= window.playerMaxHp * 0.01 * dt;
-            if (playerHp <= 0 && typeof defeat === 'function') defeat();
-        }
-    } else if (pepperActive && (!activeBuffs || !activeBuffs["pepperSpeed"] || activeBuffs["pepperSpeed"] <= Date.now())) {
+    if (honeyHealSecondsRemaining > 0 && delta > 0 && typeof playerHp !== "undefined") {
+        const healSeconds = Math.min(delta, honeyHealSecondsRemaining);
+        const before = playerHp;
+        playerHp = Math.min(maxHp, playerHp + maxHp * 0.03 * healSeconds);
+        honeyHealSecondsRemaining = Math.max(0, honeyHealSecondsRemaining - delta);
+        if (playerHp !== before) changed = true;
+    }
+    if (typeof activeBuffs !== "undefined" && activeBuffs["pepperSpeed"] && activeBuffs["pepperSpeed"] > Date.now()) {
+        pepperActive = true;
+    } else if (pepperActive) {
         pepperActive = false;
+    }
+    if (changed) {
+        if (typeof updatePlayerStats === "function") updatePlayerStats();
+        const hpEl = document.getElementById("playerHp");
+        if (hpEl && typeof playerHp !== "undefined") hpEl.innerText = Math.floor(playerHp);
+        if (typeof playerHp !== "undefined" && playerHp <= 0 && typeof defeat === "function") defeat();
     }
 }
 
@@ -622,6 +605,8 @@ function saveInventory() {
         hunger: hunger,
         obesityPoints: obesityPoints,
         poisonTimer: poisonTimer,
+        poisonDamageRate: poisonDamageRate,
+        honeyHealSecondsRemaining: honeyHealSecondsRemaining,
         antidotePoints: antidotePoints,
         treasureUnlocked: treasureUnlocked,
         treasureKeyUsed: treasureKeyUsed,
@@ -633,10 +618,22 @@ function loadInventory(data) {
     resetInventory();
     if (!data) return;
     inventory = data.inventory || {};
-    hunger = data.hunger || 0;
-    obesityPoints = data.obesityPoints || 0;
-    poisonTimer = data.poisonTimer || 0;
-    antidotePoints = data.antidotePoints || 0;
+    // Legacy eggs are converted into food of equal shop value instead of being lost.
+    const legacyEggs = Math.max(0, Math.floor(Number(inventory.egg) || 0));
+    if (legacyEggs > 0) {
+        inventory.honey = Math.min(ITEMS.honey.stack, (Number(inventory.honey) || 0) + legacyEggs);
+        inventory.apple = Math.min(ITEMS.apple.stack, (Number(inventory.apple) || 0) + legacyEggs);
+        delete inventory.egg;
+        setTimeout(function() {
+            showFoodResult("🥚 Старые яйца обменяны", "Каждое яйцо заменено на 1 мёд и 1 яблоко. Ничего не пропало.", "#f5af19");
+        }, 500);
+    }
+    hunger = Math.max(0, Math.min(100, Number(data.hunger) || 0));
+    obesityPoints = Math.max(0, Math.min(60, Number(data.obesityPoints) || 0));
+    poisonTimer = Math.max(0, Number(data.poisonTimer) || 0);
+    poisonDamageRate = Math.max(0.001, Math.min(0.05, Number(data.poisonDamageRate) || 0.02));
+    honeyHealSecondsRemaining = Math.max(0, Math.min(30, Number(data.honeyHealSecondsRemaining) || 0));
+    antidotePoints = Math.max(0, Math.min(10, Number(data.antidotePoints) || 0));
     if (data.treasureUnlocked === true) treasureUnlocked = true;
     if (data.treasureKeyUsed === true) treasureKeyUsed = true;
     pepperActive = data.pepperActive || false;
@@ -656,6 +653,8 @@ function resetInventory() {
     obesityPoints = 0;
     poisonTimer = 0;
     antidotePoints = 0;
+    poisonDamageRate = 0.02;
+    honeyHealSecondsRemaining = 0;
     treasureUnlocked = false;
     treasureKeyUsed = false;
     pepperActive = false;
@@ -762,15 +761,13 @@ function showItemModal(id) {
     } else if (item.actionFunction === "eatBurntMeat") {
         html += '<button class="btn btn-primary" style="padding:12px;" onclick="eatBurntMeat();">🍴 Съесть (+10% HP, -10% голода)</button>';
     } else if (item.actionFunction === "eatMushroom") {
-        html += '<button class="btn btn-primary" style="padding:12px;" onclick="eatMushroom();">🍄 Съесть гриб (50/50)</button>';
+        html += '<button class="btn btn-primary" style="padding:12px;" onclick="eatMushroom();">🍄 Съесть · узнать эффект</button>';
     } else if (item.actionFunction === "eatHoney") {
-        html += '<button class="btn btn-primary" style="padding:12px;" onclick="eatHoney();">🍯 Съесть мёд (+30% HP за 10 сек)</button>';
+        html += '<button class="btn btn-primary" style="padding:12px;" onclick="eatHoney();">🍯 Запустить лечение · +30% HP за 10 сек</button>';
     } else if (item.actionFunction === "eatPepper") {
-        html += '<button class="btn btn-primary" style="padding:12px;" onclick="eatPepper();">🌶️ Съесть перец (+30% скорости, жжёт)</button>';
+        html += '<button class="btn btn-primary" style="padding:12px;" onclick="eatPepper();">🌶️ Ускорение +30% · 30 сек</button>';
     } else if (item.actionFunction === "eatIce") {
-        html += '<button class="btn btn-primary" style="padding:12px;" onclick="eatIce();">🧊 Съесть лёд (заморозка врага +5)</button>';
-    } else if (item.actionFunction === "eatEgg") {
-        html += '<button class="btn btn-primary" style="padding:12px;" onclick="eatEgg();">🥚 Открыть яйцо (рандом)</button>';
+        html += '<button class="btn btn-primary" style="padding:12px;" onclick="eatIce();">🧊 Заморозить 5 ответных атак</button>';
     } else if (item.actionFunction === "eatBread") {
         html += '<button class="btn btn-primary" style="padding:12px;" onclick="eatBread();">🍞 Съесть хлеб (-40% голода)</button>';
     } else if (item.actionFunction === "drinkAntidote") {
@@ -809,7 +806,6 @@ window.eatMushroom = eatMushroom;
 window.eatHoney = eatHoney;
 window.eatPepper = eatPepper;
 window.eatIce = eatIce;
-window.eatEgg = eatEgg;
 window.eatBread = eatBread;
 window.drinkAntidote = drinkAntidote;
 window.eatFruit = eatFruit;
@@ -819,6 +815,7 @@ window.useKey = useKey;
 window.useWaystar = useWaystar;
 window.tickHunger = tickHunger;
 window.tickPoison = tickPoison;
+window.getFoodMovementSpeedMultiplier = function() { return typeof activeBuffs !== "undefined" && Number(activeBuffs.pepperSpeed) > Date.now() ? 1.3 : 1; };
 window.getHungerHpMult = getHungerHpMult;
 window.getHungerFatigueMult = getHungerFatigueMult;
 window.getObesitySpeedMult = getObesitySpeedMult;
@@ -843,4 +840,4 @@ window.getTreasureUnlocked = function() {
     return false;
 };
 
-console.log("[INVENTORY] v1.8 — кухня и качество приготовленного мяса");
+console.log("[INVENTORY] v1.9 — реформа еды и надёжные эффекты");
