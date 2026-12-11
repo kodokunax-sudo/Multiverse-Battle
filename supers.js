@@ -3033,7 +3033,7 @@ function tickGurrenArkShip(ctxB,dt) {
     var ship=mbGurrenArkShipForContext(ctxB);
     if(!ship){
         if(_superState.gurrenArkShip&&ctxB&&_superState.gurrenArkShip.contextType&&ctxB.type!==_superState.gurrenArkShip.contextType){
-            _superState.gurrenArkShip=null;mbGurrenArkClearShots();
+            _superState.gurrenArkShip=null;mbGurrenArkClearShots();_superState.gurrenArkReadyAt=0;
         }
         return;
     }
@@ -3229,8 +3229,9 @@ function useGurrenArkInstallSkill() {
     var baseSize=Number(_superState.gurrenOriginalSize)||Number(ctxB.getHeartSize())/4||14;
     var baseHitbox=Number(_superState.gurrenOriginalHitbox)||Number(ctxB.getHeartHitbox&&ctxB.getHeartHitbox())/4||6;
     var baseSpeed=Number(_superState.gurrenOriginalSpeed)||Number(ctxB.getHeartSpeed())/0.70||1.2;
-    ctxB.setHeartSize(baseSize*2.5);
-    if(typeof ctxB.setHeartHitbox==="function")ctxB.setHeartHitbox(baseHitbox*2.5);
+    // Размер и бонус урона Арка снимаются: остаются только скорость и поглощение.
+    ctxB.setHeartSize(baseSize);
+    if(typeof ctxB.setHeartHitbox==="function")ctxB.setHeartHitbox(baseHitbox);
     ctxB.setHeartSpeed(baseSpeed*1.15);
     window._currentHeartSpeed=baseSpeed*1.15;
     _superState.gurrenActiveLevel=2;
@@ -4785,6 +4786,7 @@ function tickSupers() {
     var ctxB = getBossContext();
     if (!ctxB) {
         if(_superState.gurrenArkShip){_superState.gurrenArkShip=null;mbGurrenArkClearShots();}
+        _superState.gurrenArkReadyAt=0;
         return;
     }
     if (typeof window.MBKarsAdaptationTick === "function") {
