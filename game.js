@@ -726,6 +726,32 @@ function mbPutCloudSaveInLocalSlot(saveData, userId, cloudRow, targetSlot, allow
             return false;
         }
     }
+    // Automatic cloud sync must not silently roll the player's selected respawn checkpoint backwards.
+    // The highest unlocked checkpoint can remain unchanged while activeCheckpoint regresses.
+    // Explicit manual restore may still replace this choice via allowProgressRollback=true.
+    if (previousLocalSave && !allowProgressRollback) {
+        var localActiveCheckpoint = Math.max(0, Math.floor(Number(previousLocalSave.activeCheckpoint) || 0));
+        var incomingActiveCheckpoint = Math.max(0, Math.floor(Number(copy.activeCheckpoint) || 0));
+        var localRebirthForActiveCheckpoint = Math.max(0, Number(previousLocalSave.rebirthCount) || 0);
+        var incomingRebirthForActiveCheckpoint = Math.max(0, Number(copy.rebirthCount) || 0);
+        if (localRebirthForActiveCheckpoint === incomingRebirthForActiveCheckpoint &&
+            localActiveCheckpoint > incomingActiveCheckpoint) {
+            var checkpointRollbackMessage =
+                'Облачная копия содержит более низкий выбранный чекпоинт (' + incomingActiveCheckpoint +
+                '), чем локальный (' + localActiveCheckpoint +
+                '). Автоматическая загрузка остановлена: локальный слот не изменён. ' +
+                'Для намеренной замены используй ручную загрузку облака.';
+            mbCloudStatus(checkpointRollbackMessage, 'warning');
+            console.warn('[MB cloud] Автозагрузка остановлена из-за отката выбранного чекпоинта:', {
+                slot: targetSlot,
+                rebirth: localRebirthForActiveCheckpoint,
+                localActiveCheckpoint: localActiveCheckpoint,
+                cloudActiveCheckpoint: incomingActiveCheckpoint
+            });
+            return false;
+        }
+    }
+
     if (previousLocalSave && mbCloudFingerprint(previousLocalSave) !== mbCloudFingerprint(saveData)) {
         // Never replace a local save unless its recovery copy was stored successfully.
         if (!mbSaveLocalRecoveryBackup(targetSlot, previousLocalSave, 'before-cloud-download')) {
