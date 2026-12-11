@@ -596,7 +596,7 @@ function moveHeart() {
 
     if (isMoving) {
         heartStandingTime = 0;
-        heartRotation += 0.15;
+        heartRotation += ((mx * 0.55) - heartRotation) * 0.22;
         var len2 = Math.sqrt(mx * mx + my * my);
         if (len2 > 1) { mx /= len2; my /= len2; }
         var emergencySpeedMult = getDrinkTeaEmergencySpeedMultiplier();
