@@ -249,63 +249,24 @@
 
     function loadCraftingFromLocalStorage() {
         try {
-            let data = null;
-            let sourceKey = CRAFT_STORAGE_KEY;
-
+            // ★ Пробуем сначала по слоту, потом общий ★
+            let json = null;
             if (typeof currentSlot !== 'undefined' && currentSlot >= 0) {
-                const slotKey = CRAFT_STORAGE_KEY + "_slot" + currentSlot;
-                const slotJson = localStorage.getItem(slotKey);
-
-                if (slotJson) {
-                    data = JSON.parse(slotJson);
-                    if (data && Number.isInteger(data.slot) && data.slot !== currentSlot) {
-                        console.warn("[CRAFT] Отклонена копия крафта от другого слота:", {
-                            requestedSlot: currentSlot,
-                            storedSlot: data.slot,
-                            source: slotKey
-                        });
-                        return false;
-                    }
-                    sourceKey = slotKey;
-                } else {
-                    // The shared key is only a legacy fallback for the slot that wrote it.
-                    // Never let slot 3, for example, inherit slot 2's equipment/resources.
-                    const sharedJson = localStorage.getItem(CRAFT_STORAGE_KEY);
-                    if (sharedJson) {
-                        const sharedData = JSON.parse(sharedJson);
-                        const sharedSlot = Number.isInteger(sharedData && sharedData.slot)
-                            ? sharedData.slot : -1;
-                        if (sharedSlot === currentSlot || (sharedSlot === -1 && currentSlot === 0)) {
-                            data = sharedData;
-                        } else {
-                            console.warn("[CRAFT] Общая копия принадлежит другому слоту, пропускаю:", {
-                                requestedSlot: currentSlot,
-                                storedSlot: sharedSlot
-                            });
-                            return false;
-                        }
-                    }
-                }
-            } else {
-                const sharedJson = localStorage.getItem(CRAFT_STORAGE_KEY);
-                if (sharedJson) data = JSON.parse(sharedJson);
+                json = localStorage.getItem(CRAFT_STORAGE_KEY + "_slot" + currentSlot);
             }
-
-            if (!data || typeof data !== "object" || Array.isArray(data)) {
-                console.log("[CRAFT] Нет подходящих сохранённых данных для слота",
-                    typeof currentSlot !== "undefined" ? currentSlot : -1);
+            if (!json) {
+                json = localStorage.getItem(CRAFT_STORAGE_KEY);
+            }
+            if (!json) {
+                console.log("[CRAFT] Нет сохранённых данных в localStorage");
                 return false;
             }
-
-            resources = data.resources && typeof data.resources === "object" ? data.resources : {};
-            equipment = data.equipment && typeof data.equipment === "object"
-                ? data.equipment : { weapon: null, armor: null };
-            weaponStorage = Array.isArray(data.weaponStorage) ? data.weaponStorage : [];
-            armorStorage = Array.isArray(data.armorStorage) ? data.armorStorage : [];
-
+            let data = JSON.parse(json);
+            resources = data.resources || {};
+            equipment = data.equipment || { weapon: null, armor: null };
+            weaponStorage = data.weaponStorage || [];
+            armorStorage = data.armorStorage || [];
             console.log("[CRAFT] ✅ Загружено из localStorage:", {
-                slot: typeof currentSlot !== "undefined" ? currentSlot : -1,
-                source: sourceKey,
                 weapon: equipment.weapon ? equipment.weapon.name : null,
                 armor: equipment.armor ? equipment.armor.name : null,
                 weapons: weaponStorage.length,
@@ -653,51 +614,18 @@
         if (window._craftLoadPatched) return true;
         let original = window.loadGameData;
         window.loadGameData = function(d) {
-            // Load the core slot first. Its crafting fields are part of the actual save
-            // and must win over any stale sidecar localStorage copy.
-            let result = original.apply(this, arguments);
-
-            const hasField = function(key) {
-                return !!d && Object.prototype.hasOwnProperty.call(d, key);
-            };
-            const hasAllCraftFields =
-                hasField("resources") && hasField("equipment") &&
-                hasField("weaponStorage") && hasField("armorStorage");
-
-            // Older saves may not contain the separate crafting arrays. Use a sidecar
-            // only when it belongs to this exact slot, then let present save fields win.
-            let loadedBackup = false;
-            if (!hasAllCraftFields) loadedBackup = loadCraftingFromLocalStorage();
-
-            if (hasField("resources")) {
-                resources = d.resources && typeof d.resources === "object"
-                    ? JSON.parse(JSON.stringify(d.resources)) : {};
-            } else if (!loadedBackup) {
-                resources = {};
+            // Сначала пробуем загрузить из НАШЕГО localStorage
+            let loadedFromOur = loadCraftingFromLocalStorage();
+            
+            // Если из нашего не загрузилось — пробуем из d
+            if (!loadedFromOur) {
+                if (d && d.resources) resources = JSON.parse(JSON.stringify(d.resources));
+                if (d && d.equipment) equipment = JSON.parse(JSON.stringify(d.equipment));
+                if (d && d.weaponStorage) weaponStorage = JSON.parse(JSON.stringify(d.weaponStorage));
+                if (d && d.armorStorage) armorStorage = JSON.parse(JSON.stringify(d.armorStorage));
             }
-
-            if (hasField("equipment")) {
-                equipment = d.equipment && typeof d.equipment === "object"
-                    ? JSON.parse(JSON.stringify(d.equipment)) : { weapon: null, armor: null };
-            } else if (!loadedBackup) {
-                equipment = { weapon: null, armor: null };
-            }
-
-            if (hasField("weaponStorage")) {
-                weaponStorage = Array.isArray(d.weaponStorage)
-                    ? JSON.parse(JSON.stringify(d.weaponStorage)) : [];
-            } else if (!loadedBackup) {
-                weaponStorage = [];
-            }
-
-            if (hasField("armorStorage")) {
-                armorStorage = Array.isArray(d.armorStorage)
-                    ? JSON.parse(JSON.stringify(d.armorStorage)) : [];
-            } else if (!loadedBackup) {
-                armorStorage = [];
-            }
-
-            // Nerf legacy weapon stats only after the correct slot data is loaded.
+            
+            // Нерфим старое оружие
             function nerfItem(item) {
                 if (!item || !item.id) return;
                 let nerfed = WEAPON_RECIPES.find(r => r.id === item.id);
@@ -712,7 +640,15 @@
             nerfItem(equipment.weapon);
             for (let w of weaponStorage) nerfItem(w);
 
-            // Keep the sidecar aligned with the authoritative save that was just loaded.
+            // Вызываем оригинал (game.js)
+            let result = original.apply(this, arguments);
+            
+            // ★★★ ПОСЛЕ оригинала ВОССТАНАВЛИВАЕМ НАШИ данные из localStorage ★★★
+            loadCraftingFromLocalStorage();
+            nerfItem(equipment.weapon);
+            for (let w of weaponStorage) nerfItem(w);
+            
+            // Синхронизируем обратно в slotData
             try {
                 if (typeof slotData !== 'undefined' && slotData) {
                     slotData.resources = JSON.parse(JSON.stringify(resources));
@@ -721,11 +657,8 @@
                     slotData.armorStorage = JSON.parse(JSON.stringify(armorStorage));
                 }
             } catch(e) {}
-
-            saveCraftingToLocalStorage();
-
+            
             console.log("[CRAFT] loadGameData: снаряжение восстановлено", {
-                slot: typeof currentSlot !== "undefined" ? currentSlot : -1,
                 weapon: equipment.weapon ? equipment.weapon.name : null,
                 armor: equipment.armor ? equipment.armor.name : null
             });
@@ -852,9 +785,9 @@
         let original = window.finishSlotLoad;
         window.finishSlotLoad = function(slot) {
             let result = original.apply(this, arguments);
-            // finishSlotLoad runs after loadGameData has applied the selected slot.
-            // Keep those loaded values; the sidecar is only a backup, never the source
-            // that can overwrite a freshly loaded local/cloud save.
+            // После загрузки слота — перечитываем снаряжение из localStorage
+            loadCraftingFromLocalStorage();
+            // Синхронизируем в slotData
             try {
                 if (typeof slotData !== 'undefined' && slotData) {
                     slotData.resources = JSON.parse(JSON.stringify(resources));
@@ -863,13 +796,10 @@
                     slotData.armorStorage = JSON.parse(JSON.stringify(armorStorage));
                 }
             } catch(e) {}
-            // At this point the slot owner is established, so it is safe to refresh
-            // this slot's sidecar from the data that was actually loaded.
-            saveCraftingToLocalStorage();
             if (typeof renderInventory === 'function') {
                 setTimeout(renderInventory, 200);
             }
-            console.log("[CRAFT] finishSlotLoad: данные слота подтверждены для слота " + slot);
+            console.log("[CRAFT] finishSlotLoad: снаряжение перечитано для слота " + slot);
             return result;
         };
         window._craftFinishSlotPatched = true;
@@ -1236,8 +1166,8 @@
             
             if (a && b && c && d && e && f && g && h) {
                 console.log("╔════════════════════════════════════════════════════╗");
-                console.log("║  🔨 CRAFTING v3.2 загружено                        ║");
-                console.log("║  ✅ Слоты изолированы, sidecar не перетирает save  ║");
+                console.log("║  🔨 CRAFTING v3.1 загружено                        ║");
+                console.log("║  ✅ ПРЯМОЕ сохранение в localStorage               ║");
                 console.log("║  ✅ Снаряжение НЕ исчезает после F5                ║");
                 console.log("║  ✅ Ключ: crafting_data_v1                         ║");
                 console.log("╚════════════════════════════════════════════════════╝");
