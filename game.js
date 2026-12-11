@@ -1958,6 +1958,8 @@ function initNewGame() {
 let mbPhoneSaveTimer = null;
 let mbPhoneSaveFlushActive = false;
 let mbLastExpensiveProgressCheckAt = 0;
+let mbLastDirtyAutosaveAt = 0;
+const MB_DIRTY_AUTOSAVE_INTERVAL_MS = 2000;
 
 function mbFlushPendingPhoneSaveNow(force) {
     if (mbPhoneSaveTimer !== null) {
@@ -6353,7 +6355,13 @@ document.addEventListener("DOMContentLoaded", function () {
             checkFreeSpinReset(); 
             checkGachaReset(); 
             if (!challenges.length || Date.now() - (lastChallengeReset || 0) >= 86400000) genChallenges(); 
-            if (window._needSave) { saveAll(); window._needSave = false; } 
+            // Combat clicks only mark the save dirty. Serializing the entire slot
+            // every single second caused avoidable main-thread stalls on large collections.
+            // Critical actions still call saveAll() directly and remain immediate.
+            if (window._needSave && Date.now() - mbLastDirtyAutosaveAt >= MB_DIRTY_AUTOSAVE_INTERVAL_MS) {
+                mbLastDirtyAutosaveAt = Date.now();
+                saveAll(); // saveAll owns the dirty flag and keeps it set on failure.
+            } 
             hideFreeSpinsUI();
             if (document.getElementById("inventorySubTab") && document.getElementById("inventorySubTab").classList.contains("active")) {
                 if (typeof renderInventory === 'function') renderInventory();
