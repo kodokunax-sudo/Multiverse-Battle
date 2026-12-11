@@ -23,8 +23,11 @@
     const AUDIO_FILES = [];
     const AUDIO_FILE_BY_PATH = Object.create(null);
     const AUDIO_FILE_BY_KEY = Object.create(null);
-    const AUDIO_MANIFEST_CACHE_KEY = "mb_audio_folder_manifest_v1";
-    const AUDIO_MANIFEST_TTL = 10 * 60 * 1000;
+    // Храним SHA контента: если MP3 загрузили заново под тем же именем,
+    // прежний Cache API blob больше не должен считаться актуальным.
+    const AUDIO_FILE_REVISION_BY_PATH = Object.create(null);
+    const AUDIO_MANIFEST_CACHE_KEY = "mb_audio_folder_manifest_v2";
+    const AUDIO_MANIFEST_TTL = 60 * 1000;
     const AUDIO_API_BASE = "https://api.github.com/repos/kodokunax-sudo/Multiverse-Battle/contents/";
     const AUDIO_FILE_EXTENSIONS = /[.](?:mp3|wav|ogg|oga|m4a|aac|flac|opus|aiff?|wma|mp4|webm)$/i;
     let audioDiscoveryPromise = null;
@@ -90,6 +93,7 @@
             key: key,
             primaryKey: key,
             path: path,
+            revision: AUDIO_FILE_REVISION_BY_PATH[path] || "",
             aliases: [],
             priority: false
         };
@@ -137,6 +141,7 @@
             if (!entry || typeof entry.path !== "string") continue;
             if (entry.type === "file" && AUDIO_FILE_EXTENSIONS.test(entry.name || entry.path)) {
                 output.push(entry.path);
+                if (entry.sha) AUDIO_FILE_REVISION_BY_PATH[entry.path] = String(entry.sha);
             } else if (entry.type === "dir") {
                 await collectAudioFilesFromDirectory(entry.path, output);
             }
@@ -152,7 +157,11 @@
 
             if (freshCache) {
                 paths = saved.paths.slice();
-                addLog("📂 Список звуков и песен взят из локального манифеста.", "ok");
+                var savedRevisions = saved.revisions && typeof saved.revisions === "object" ? saved.revisions : {};
+                Object.keys(savedRevisions).forEach(function(path) {
+                    if (savedRevisions[path]) AUDIO_FILE_REVISION_BY_PATH[path] = String(savedRevisions[path]);
+                });
+                addLog("📂 Список звуков и SHA файлов взяты из локального манифеста.", "ok");
             } else {
                 try {
                     // Корень проверяем только для отдельных OST-файлов, лежащих рядом с index.html.
@@ -160,6 +169,7 @@
                     rootEntries.forEach(function(entry) {
                         if (entry && entry.type === "file" && AUDIO_FILE_EXTENSIONS.test(entry.name || entry.path)) {
                             paths.push(entry.path);
+                            if (entry.sha) AUDIO_FILE_REVISION_BY_PATH[entry.path] = String(entry.sha);
                         }
                     });
 
@@ -173,7 +183,8 @@
                     try {
                         localStorage.setItem(AUDIO_MANIFEST_CACHE_KEY, JSON.stringify({
                             updatedAt: Date.now(),
-                            paths: paths
+                            paths: paths,
+                            revisions: AUDIO_FILE_REVISION_BY_PATH
                         }));
                     } catch (e) {}
                     addLog("📂 Автоматически найдено аудиофайлов: " + paths.length + " (sound/ + music/).", "ok");
@@ -693,18 +704,25 @@
     // ★ ЗАГРУЗКА ОДНОГО ТРЕКА ★
     // ============================================================
     async function loadOneTrack(key, path) {
-        let cachedBlob = await getFromCache(path);
+        var descriptor = AUDIO_FILE_BY_KEY[key] || AUDIO_FILE_BY_PATH[path] || null;
+        var revision = descriptor && descriptor.revision
+            ? String(descriptor.revision)
+            : String(AUDIO_FILE_REVISION_BY_PATH[path] || "");
+        // Смена содержимого MP3 при прежнем имени создаёт новый ключ кэша.
+        // Query string также обходит обычный HTTP-кеш браузера.
+        var cachePath = revision ? path + "?mbrev=" + encodeURIComponent(revision) : path;
+        let cachedBlob = await getFromCache(cachePath);
         if (cachedBlob) {
             let keepInMemory = keepTrackInMemory(key);
             let loadedEntry = {
-                path: path, size: cachedBlob.size, fromCache: true, cachedOnly: !keepInMemory
+                path: path, revision: revision, size: cachedBlob.size, fromCache: true, cachedOnly: !keepInMemory
             };
             if (keepInMemory) {
                 loadedEntry.blob = cachedBlob;
                 loadedEntry.url = URL.createObjectURL(cachedBlob);
             }
             window.__loadedMusic[key] = loadedEntry;
-            addLog("✅ " + key + " (из кэша, " + Math.round(cachedBlob.size/1024) + " КБ" +
+            addLog("✅ " + key + " (из кэша SHA " + (revision ? revision.slice(0,7) : "legacy") + ", " + Math.round(cachedBlob.size/1024) + " КБ" +
                 (keepInMemory ? "" : ", без хранения в памяти") + ")", "ok");
             return { key: key, success: true, fromCache: true };
         }
@@ -713,11 +731,11 @@
         const MAX_ATTEMPTS = 3;
         for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             try {
-                let blob = await loadViaXHR(path, null, "music");
-                await saveToCache(path, blob);
+                let blob = await loadViaXHR(cachePath, null, "music");
+                await saveToCache(cachePath, blob);
                 let keepInMemory = keepTrackInMemory(key);
                 let loadedEntry = {
-                    path: path, size: blob.size, fromCache: false, cachedOnly: !keepInMemory
+                    path: path, revision: revision, size: blob.size, fromCache: false, cachedOnly: !keepInMemory
                 };
                 if (keepInMemory) {
                     loadedEntry.blob = blob;
