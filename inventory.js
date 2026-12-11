@@ -473,8 +473,8 @@ function eatPepper() {
     const now = Date.now();
     const previousEnd = Math.max(now, Number(activeBuffs["pepperSpeed"]) || 0);
     const nextEnd = Math.min(now + 60000, previousEnd + 30000);
-    if (nextEnd <= previousEnd) {
-        showFoodResult("🌶️ Перечный эффект уже на максимуме", "Скорость уже усилена на оставшуюся минуту. Перец сохранён.", "#ff6b38");
+    if (nextEnd - previousEnd < 1000) {
+        showFoodResult("🌶️ Перечный эффект уже на максимуме", "Скорость уже усилена почти на полную минуту. Перец сохранён.", "#ff6b38");
         return false;
     }
     if (!removeItem("pepper", 1)) return false;
