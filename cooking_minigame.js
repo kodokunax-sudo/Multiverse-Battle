@@ -542,6 +542,13 @@
         }
     }
 
+    function cancelFrame() {
+        if (frameId) {
+            cancelAnimationFrame(frameId);
+            frameId = 0;
+        }
+    }
+
     function closeMiniGame() {
         cancelFrame();
         if (keyHandler) {
