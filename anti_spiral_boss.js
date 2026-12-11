@@ -348,7 +348,7 @@
     function asTryJump() {
         if (!asActive || asState !== "fight" || !asPlayer.grounded) return;
         const gravity = [{x:0,y:1},{x:-1,y:0},{x:0,y:-1},{x:1,y:0}][asGravityDirection];
-        const jumpMultiplier=(asPlayerScaleMode===.5?.65:(asPlayerScaleMode===2?1.3:1))*asSuperSpeedMult;
+        const jumpMultiplier=(asPlayerScaleMode===.5?.65:(asPlayerScaleMode===2?1.3:1))*asSuperSpeedMult*(typeof window.getFoodMovementSpeedMultiplier === "function" ? window.getFoodMovementSpeedMultiplier() : 1);
         asPlayer.vx = -gravity.x * (23.2 / 1.5) * jumpMultiplier;
         asPlayer.vy = -gravity.y * (23.2 / 1.5) * jumpMultiplier;
         asPlayer.grounded = false;
@@ -4962,7 +4962,7 @@
             // Гравитация действует по реальному вектору, а не поворотом всей сцены.
             // Steering only affects the surface tangent; up/down cannot provide endless thrust against gravity.
             const tangentX=-gravity.y,tangentY=gravity.x;
-            const sizeSpeedMultiplier=(asPlayerScaleMode===.5?1.5:(asPlayerScaleMode===2?.62:1))*asSuperSpeedMult;
+            const sizeSpeedMultiplier=(asPlayerScaleMode===.5?1.5:(asPlayerScaleMode===2?.62:1))*asSuperSpeedMult*(typeof window.getFoodMovementSpeedMultiplier === "function" ? window.getFoodMovementSpeedMultiplier() : 1);
             const tangentInput=mx*tangentX+my*tangentY;
             const nextVx=(asPlayer.vx+(tangentX*tangentInput*.43*sizeSpeedMultiplier+gravity.x*.32+pullX)*asTimeScale)*Math.pow(.91,asTimeScale);
             const nextVy=(asPlayer.vy+(tangentY*tangentInput*.43*sizeSpeedMultiplier+gravity.y*.32+pullY)*asTimeScale)*Math.pow(.91,asTimeScale);
