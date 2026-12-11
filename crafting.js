@@ -190,20 +190,48 @@
         if (typeof window.MBIsSlotWriteAllowed === 'function' &&
             !window.MBIsSlotWriteAllowed(typeof currentSlot !== 'undefined' ? currentSlot : -1)) return false;
         try {
+            // Compare the actual crafting payload without its timestamp. The old
+            // implementation regenerated timestamp on every saveAll(), forcing
+            // two localStorage writes even when equipment and resources were unchanged.
             let data = {
                 resources: JSON.parse(JSON.stringify(resources)),
                 equipment: JSON.parse(JSON.stringify(equipment)),
                 weaponStorage: JSON.parse(JSON.stringify(weaponStorage)),
                 armorStorage: JSON.parse(JSON.stringify(armorStorage)),
-                slot: (typeof currentSlot !== 'undefined') ? currentSlot : -1,
-                timestamp: Date.now()
+                slot: (typeof currentSlot !== 'undefined') ? currentSlot : -1
             };
-            let json = JSON.stringify(data);
-            localStorage.setItem(CRAFT_STORAGE_KEY, json);
-            // ★ ДУБЛИРУЕМ: привязываем к слоту ★
+            let keys = [CRAFT_STORAGE_KEY];
             if (typeof currentSlot !== 'undefined' && currentSlot >= 0) {
-                localStorage.setItem(CRAFT_STORAGE_KEY + "_slot" + currentSlot, json);
+                keys.push(CRAFT_STORAGE_KEY + "_slot" + currentSlot);
             }
+            function hasSameCraftingPayload(raw) {
+                if (!raw) return false;
+                try {
+                    let previous = JSON.parse(raw);
+                    let comparable = {
+                        resources: previous.resources || {},
+                        equipment: previous.equipment || { weapon: null, armor: null },
+                        weaponStorage: previous.weaponStorage || [],
+                        armorStorage: previous.armorStorage || [],
+                        slot: (typeof previous.slot === 'number') ? previous.slot : -1
+                    };
+                    return JSON.stringify(comparable) === JSON.stringify(data);
+                } catch (_error) {
+                    return false;
+                }
+            }
+            let changed = keys.some(function(key) {
+                return !hasSameCraftingPayload(localStorage.getItem(key));
+            });
+            if (!changed) return true;
+
+            data.timestamp = Date.now();
+            let json = JSON.stringify(data);
+            keys.forEach(function(key) {
+                if (!hasSameCraftingPayload(localStorage.getItem(key))) {
+                    localStorage.setItem(key, json);
+                }
+            });
             console.log("[CRAFT] ✅ Сохранено в localStorage:", {
                 weapon: equipment.weapon ? equipment.weapon.name : null,
                 armor: equipment.armor ? equipment.armor.name : null,
