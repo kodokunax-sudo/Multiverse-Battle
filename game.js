@@ -1957,7 +1957,7 @@ function initNewGame() {
 
 let mbPhoneSaveTimer = null;
 let mbPhoneSaveFlushActive = false;
-let mbLastPhoneProgressCheckAt = 0;
+let mbLastExpensiveProgressCheckAt = 0;
 
 function mbFlushPendingPhoneSaveNow(force) {
     if (mbPhoneSaveTimer !== null) {
@@ -2012,9 +2012,9 @@ function saveAll(forceImmediate) {
     // Scanning every owned card for lifetime stats and title unlocks on every
     // saveAll() made combat autosaves increasingly expensive for large collections.
     // These checks do not need per-click precision; run them at most once per 10 seconds.
-    const runExpensiveProgressChecks = Date.now() - mbLastPhoneProgressCheckAt >= 10000;
+    const runExpensiveProgressChecks = Date.now() - mbLastExpensiveProgressCheckAt >= 10000;
     if (runExpensiveProgressChecks) {
-        mbLastPhoneProgressCheckAt = Date.now();
+        mbLastExpensiveProgressCheckAt = Date.now();
         if (phoneMode && typeof window.MBSyncMasteryTitleUnlocks === 'function') {
             // The phone stats reader intentionally skips this scan, so do it here once.
             window.MBSyncMasteryTitleUnlocks();
