@@ -75,63 +75,63 @@ const ITEMS = {
     },
     apple: {
         name: "Яблоко", icon: "🍏",
-        desc: "🍏 Маленькая закуска: +5% HP · голод -10 · пищевая тяжесть -1 · антидот +1.",
+        desc: "🍏 Маленькая закуска:  +5% максимального HP · голод -10 · ожирение -1 · антидот +1.",
         cost: 200, stack: 999, canEat: true,
         hp: 5, hunger: 10, obesity: 1, antidote: 1,
         actionFunction: "eatFruit"
     },
     orange: {
         name: "Апельсин", icon: "🍊",
-        desc: "🍊 Сбалансированный фрукт: +8% HP · голод -15 · пищевая тяжесть -1 · антидот +2.",
+        desc: "🍊 Сбалансированный фрукт:  +8% максимального HP · голод -15 · ожирение -1 · антидот +2.",
         cost: 350, stack: 999, canEat: true,
         hp: 8, hunger: 15, obesity: 1, antidote: 2,
         actionFunction: "eatFruit"
     },
     banana: {
         name: "Банан", icon: "🍌",
-        desc: "🍌 Сытный перекус: +10% HP · голод -20 · пищевая тяжесть -2 · антидот +2.",
+        desc: "🍌 Сытный перекус:  +10% максимального HP · голод -20 · ожирение -2 · антидот +2.",
         cost: 500, stack: 999, canEat: true,
         hp: 10, hunger: 20, obesity: 2, antidote: 2,
         actionFunction: "eatFruit"
     },
     cherry: {
         name: "Вишня", icon: "🍒",
-        desc: "🍒 Антидотный фрукт: +7% HP · голод -12 · пищевая тяжесть -3 · антидот +5.",
+        desc: "🍒 Антидотный фрукт:  +7% максимального HP · голод -12 · ожирение -3 · антидот +5.",
         cost: 800, stack: 999, canEat: true,
         hp: 7, hunger: 12, obesity: 3, antidote: 5,
         actionFunction: "eatFruit"
     },
     lemon: {
         name: "Лимон", icon: "🍋",
-        desc: "🍋 Очищающий фрукт: +3% HP · голод -5 · пищевая тяжесть -8 · антидот +6.",
+        desc: "🍋 Очищающий фрукт:  +3% максимального HP · голод -5 · ожирение -8 · антидот +6.",
         cost: 1200, stack: 999, canEat: true,
         hp: 3, hunger: 5, obesity: 8, antidote: 6,
         actionFunction: "eatFruit"
     },
     grapes: {
         name: "Виноград", icon: "🍇",
-        desc: "🍇 Полноценная еда: +15% HP · голод -35 · пищевая тяжесть -4 · антидот +4.",
+        desc: "🍇 Полноценная еда:  +15% максимального HP · голод -35 · ожирение -4 · антидот +4.",
         cost: 1500, stack: 999, canEat: true,
         hp: 15, hunger: 35, obesity: 4, antidote: 4,
         actionFunction: "eatFruit"
     },
     watermelon: {
         name: "Арбуз", icon: "🍉",
-        desc: "🍉 Большая порция: +20% HP · голод -50 · пищевая тяжесть -6 · антидот +3.",
+        desc: "🍉 Большая порция:  +20% максимального HP · голод -50 · ожирение -6 · антидот +3.",
         cost: 2500, stack: 999, canEat: true,
         hp: 20, hunger: 50, obesity: 6, antidote: 3,
         actionFunction: "eatFruit"
     },
     mango: {
         name: "Манго", icon: "🥭",
-        desc: "🥭 Сильное очищение: +18% HP · голод -45 · пищевая тяжесть -7 · антидот +8.",
+        desc: "🥭 Сильное очищение:  +18% максимального HP · голод -45 · ожирение -7 · антидот +8.",
         cost: 3500, stack: 999, canEat: true,
         hp: 18, hunger: 45, obesity: 7, antidote: 8,
         actionFunction: "eatFruit"
     },
     pineapple: {
         name: "Ананас", icon: "🍍",
-        desc: "🍍 Полное восстановление: +25% HP · голод -60 · пищевая тяжесть -10 · антидот +10. Полностью снимает отравление.",
+        desc: "🍍 Большой фрукт:  +25% максимального HP · голод -60 · ожирение -10 · антидот +10. Полностью снимает отравление.",
         cost: 5000, stack: 999, canEat: true,
         hp: 25, hunger: 60, obesity: 10, antidote: 10,
         actionFunction: "eatFruit"
@@ -334,10 +334,14 @@ function eatRawMeat() {
     if (!removeItem("raw_meat", 1)) return false;
     const healed = foodHeal(15);
     if (poisonTimer <= 0) poisonDamageRate = 0.012;
-    else poisonDamageRate = Math.max(Number(poisonDamageRate) || 0.02, 0.012);
+    else poisonDamageRate = Math.max(Number(poisonDamageRate) || 0.012, 0.012);
     poisonTimer = Math.min(120, Math.max(0, Number(poisonTimer) || 0) + 10);
-    if (antidotePoints >= 10) { poisonTimer = 0; poisonDamageRate = 0.02; antidotePoints = 0; }
-    finishFoodUse("🥩 Сырое мясо", "+" + healed + " HP. Лёгкое отравление: 10 секунд, урон 1,2% максимального HP в секунду.", "#ba78d4");
+    const antidoteCured = antidotePoints >= 10;
+    if (antidoteCured) { poisonTimer = 0; poisonDamageRate = 0.02; antidotePoints = 0; }
+    const rawPoisonRate = poisonTimer > 0 ? (poisonDamageRate * 100).toFixed(1) : "0";
+    finishFoodUse("🥩 Сырое мясо", "+" + healed + " HP. " +
+        (antidoteCured ? "Накопленный антидот полностью нейтрализовал отравление." :
+        "Отравление на 10 секунд: " + rawPoisonRate + "% максимального HP/сек."), "#ba78d4");
     return true;
 }
 
@@ -351,7 +355,7 @@ function eatPreparedMeat(itemId) {
     const healed = foodHeal(food.hp);
     hunger = Math.max(0, hunger - food.hunger);
     obesityPoints = Math.min(60, obesityPoints + food.obesity);
-    finishFoodUse(food.title, "+" + healed + " HP · голод -" + food.hunger + " · пищевая тяжесть +" + food.obesity + ".", itemId === "perfect_cooked_meat" ? "#ffd700" : "#2ecc71");
+    finishFoodUse(food.title, "+" + healed + " HP · голод -" + food.hunger + " · ожирение +" + food.obesity + ".", itemId === "perfect_cooked_meat" ? "#ffd700" : "#2ecc71");
     return true;
 }
 
@@ -366,13 +370,15 @@ function eatMushroom() {
     if (Math.random() < 0.5) {
         obesityPoints = Math.max(0, obesityPoints - 2);
         const cured = addAntidotePoints(5);
-        finishFoodUse("✨ Волшебный гриб!", "+" + healed + " HP · голод -3 · тяжесть -2 · антидот +5" + (cured ? " · отравление снято!" : ""), "#e056fd");
+        finishFoodUse("✨ Волшебный гриб!", "+" + healed + " HP · голод -3 · ожирение -2 · антидот +5" + (cured ? " · отравление снято!" : ""), "#e056fd");
     } else {
         if (poisonTimer <= 0) poisonDamageRate = 0.01;
-        else poisonDamageRate = Math.max(Number(poisonDamageRate) || 0.02, 0.01);
+        else poisonDamageRate = Math.max(Number(poisonDamageRate) || 0.01, 0.01);
         poisonTimer = Math.min(120, Math.max(0, Number(poisonTimer) || 0) + 6);
         if (antidotePoints >= 10) { poisonTimer = 0; poisonDamageRate = 0.02; antidotePoints = 0; }
-        finishFoodUse("☠️ Гриб оказался токсичным", "+" + healed + " HP · голод -3 · лёгкое отравление на 6 секунд" + (poisonTimer <= 0 ? " · антидот сразу нейтрализовал яд!" : "") + ".", "#b46ad3");
+        const toxinRate = poisonTimer > 0 ? (poisonDamageRate * 100).toFixed(1) : "0";
+        finishFoodUse("☠️ Гриб оказался токсичным", "+" + healed + " HP · голод -3 · " +
+            (poisonTimer > 0 ? "отравление на 6 секунд (" + toxinRate + "% максимального HP/сек.)" : "накопленный антидот сразу нейтрализовал яд") + ".", "#b46ad3");
     }
     return true;
 }
@@ -423,7 +429,7 @@ function eatBread() {
     if (getItemCount("bread") <= 0 || !removeItem("bread", 1)) return false;
     hunger = Math.max(0, hunger - 40);
     obesityPoints = Math.min(60, obesityPoints + 1);
-    finishFoodUse("🍞 Хлеб", "Голод -40 пунктов · пищевая тяжесть +1.", "#d8ad67");
+    finishFoodUse("🍞 Хлеб", "Голод -40 пунктов · ожирение +1.", "#d8ad67");
     return true;
 }
 
@@ -444,7 +450,7 @@ function eatFruit(fruitId) {
     hunger = Math.max(0, hunger - (Number(item.hunger) || 0));
     obesityPoints = Math.max(0, obesityPoints - (Number(item.obesity) || 0));
     const cured = addAntidotePoints(item.antidote);
-    const detail = "+" + healed + " HP · голод -" + item.hunger + " · тяжесть -" + item.obesity +
+    const detail = "+" + healed + " HP · голод -" + item.hunger + " · ожирение -" + item.obesity +
         " · антидот +" + item.antidote + (cured ? " · отравление снято!" : "");
     finishFoodUse(item.icon + " " + item.name, detail, cured ? "#45df8c" : "#8bd8ff");
     return true;
