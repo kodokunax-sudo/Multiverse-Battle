@@ -63,75 +63,75 @@ const ITEMS = {
     },
     bread: {
         name: "Хлеб", icon: "🍞",
-        desc: "Свежий хлеб. Убирает 40% голода. Но добавляет +1 очко ожирения. Приставьте жизнь без хлеба. Жуть....",
+        desc: "🍞 Уменьшает голод на 40 пунктов, но добавляет 1 очко пищевой тяжести.",
         cost: 250, stack: 999, canEat: true,
         actionFunction: "eatBread"
     },
     antidote_potion: {
         name: "Мини-зелье", icon: "🧪",
-        desc: "Маленькое зелье. Мгновенно снимает отравление и обнуляет счётчик антидота.",
+        desc: "🧪 Полностью снимает отравление и сбрасывает накопленные очки антидота.",
         cost: 700, stack: 999, canEat: true,
         actionFunction: "drinkAntidote"
     },
     apple: {
         name: "Яблоко", icon: "🍏",
-        desc: "+5% HP, -10% голода, -1 ожирение, +1 антидот. Люблю яблоко",
+        desc: "🍏 Маленькая закуска: +5% HP · голод -10 · пищевая тяжесть -1 · антидот +1.",
         cost: 200, stack: 999, canEat: true,
         hp: 5, hunger: 10, obesity: 1, antidote: 1,
         actionFunction: "eatFruit"
     },
     orange: {
         name: "Апельсин", icon: "🍊",
-        desc: "+8% HP, -15% голода, -1 ожирение, +2 антидот. Я считаю, что мандарин лучше апельсина. А ты что думаешь?",
+        desc: "🍊 Сбалансированный фрукт: +8% HP · голод -15 · пищевая тяжесть -1 · антидот +2.",
         cost: 350, stack: 999, canEat: true,
         hp: 8, hunger: 15, obesity: 1, antidote: 2,
         actionFunction: "eatFruit"
     },
     banana: {
         name: "Банан", icon: "🍌",
-        desc: "+10% HP, -20% голода, -2 ожирение, +2 антидот. Ммм.....бананчики....",
+        desc: "🍌 Сытный перекус: +10% HP · голод -20 · пищевая тяжесть -2 · антидот +2.",
         cost: 500, stack: 999, canEat: true,
         hp: 10, hunger: 20, obesity: 2, antidote: 2,
         actionFunction: "eatFruit"
     },
     cherry: {
         name: "Вишня", icon: "🍒",
-        desc: "+7% HP, -12% голода, -3 ожирение, +5 антидот. Просто вишня",
+        desc: "🍒 Антидотный фрукт: +7% HP · голод -12 · пищевая тяжесть -3 · антидот +5.",
         cost: 800, stack: 999, canEat: true,
         hp: 7, hunger: 12, obesity: 3, antidote: 5,
         actionFunction: "eatFruit"
     },
     lemon: {
         name: "Лимон", icon: "🍋",
-        desc: "+3% HP, -5% голода, -8 ожирение, +6 антидот. Обожаю!!!",
+        desc: "🍋 Очищающий фрукт: +3% HP · голод -5 · пищевая тяжесть -8 · антидот +6.",
         cost: 1200, stack: 999, canEat: true,
         hp: 3, hunger: 5, obesity: 8, antidote: 6,
         actionFunction: "eatFruit"
     },
     grapes: {
         name: "Виноград", icon: "🍇",
-        desc: "+15% HP, -35% голода, -4 ожирение, +4 антидот. В Таджикистане их море",
+        desc: "🍇 Полноценная еда: +15% HP · голод -35 · пищевая тяжесть -4 · антидот +4.",
         cost: 1500, stack: 999, canEat: true,
         hp: 15, hunger: 35, obesity: 4, antidote: 4,
         actionFunction: "eatFruit"
     },
     watermelon: {
         name: "Арбуз", icon: "🍉",
-        desc: "+20% HP, -50% голода, -6 ожирение, +3 антидот. Арбуз арбуз привет...",
+        desc: "🍉 Большая порция: +20% HP · голод -50 · пищевая тяжесть -6 · антидот +3.",
         cost: 2500, stack: 999, canEat: true,
         hp: 20, hunger: 50, obesity: 6, antidote: 3,
         actionFunction: "eatFruit"
     },
     mango: {
         name: "Манго", icon: "🥭",
-        desc: "+18% HP, -45% голода, -7 ожирение, +8 антидот. Давай в этот раз без эдитов. Да?",
+        desc: "🥭 Сильное очищение: +18% HP · голод -45 · пищевая тяжесть -7 · антидот +8.",
         cost: 3500, stack: 999, canEat: true,
         hp: 18, hunger: 45, obesity: 7, antidote: 8,
         actionFunction: "eatFruit"
     },
     pineapple: {
         name: "Ананас", icon: "🍍",
-        desc: "+25% HP, -60% голода, -10 ожирение, +10 антидот. А я знаю другое применение ананаса...",
+        desc: "🍍 Полное восстановление: +25% HP · голод -60 · пищевая тяжесть -10 · антидот +10. Полностью снимает отравление.",
         cost: 5000, stack: 999, canEat: true,
         hp: 25, hunger: 60, obesity: 10, antidote: 10,
         actionFunction: "eatFruit"
@@ -211,19 +211,27 @@ function tryDropLoot(isBoss) {
     if (isBoss) {
         addItem("bone", 10);
         if (Math.random() < 0.03) {
-            let fruits = ["apple", "orange", "banana", "cherry", "lemon", "grapes", "watermelon", "mango", "pineapple"];
-            let f = fruits[Math.floor(Math.random() * fruits.length)];
-            addItem(f, 1);
-            if (typeof showFloatingText === 'function') showFloatingText("🍎 " + ITEMS[f].name + "!", "#2ecc71");
+            const fruits = ["apple", "orange", "banana", "cherry", "lemon", "grapes", "watermelon", "mango", "pineapple"];
+            const fruitId = fruits[Math.floor(Math.random() * fruits.length)];
+            addItem(fruitId, 1);
+            if (typeof showFloatingText === "function") showFloatingText(ITEMS[fruitId].icon + " Получено: " + ITEMS[fruitId].name + "!", "#2ecc71");
         }
-    } else {
-        if (Math.random() < 0.03) addItem("bone", 1);
-        if (Math.random() < 0.01) addItem("raw_meat", 1);
-        if (Math.random() < 0.005) addItem("coin", 1);
-        if (Math.random() < 0.005) addItem("mushroom", 1);
-        if (Math.random() < 0.003) addItem("pepper", 1);
-        if (Math.random() < 0.008) addItem("bread", 1);
+        return;
     }
+    const drops = [
+        { chance: 0.03, id: "bone", message: "🦴 Получена кость!", color: "#b9a17c" },
+        { chance: 0.01, id: "raw_meat", message: "🥩 Найдено сырое мясо!", color: "#e58b91" },
+        { chance: 0.005, id: "coin", message: "🪙 Найдена монета!", color: "#f5af19" },
+        { chance: 0.005, id: "mushroom", message: "🍄 Найден гриб!", color: "#c78bff" },
+        { chance: 0.003, id: "pepper", message: "🌶️ Найден перец!", color: "#ff6b38" },
+        { chance: 0.008, id: "bread", message: "🍞 Найден хлеб!", color: "#d8ad67" }
+    ];
+    drops.forEach(function(drop) {
+        if (Math.random() < drop.chance) {
+            addItem(drop.id, 1);
+            if (typeof showFloatingText === "function") showFloatingText(drop.message, drop.color);
+        }
+    });
 }
 
 function dropLivingStoneLoot() {
