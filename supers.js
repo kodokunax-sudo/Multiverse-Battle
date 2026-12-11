@@ -2887,8 +2887,8 @@ function mbGurrenDrillBurst(ctxB,x,y,strong) {
     }
 }
 function useGurrenDrillThrowSkill() {
-    if(!isGurrenMainCard()||!_superState.gurrenTransformed||mbGurrenActiveLevel()<1){
-        if(typeof showFloatingText==="function")showFloatingText("Сначала включи форму Гуррена клавишей Q.","#ff7777");
+    if(!isGurrenMainCard()||!_superState.gurrenTransformed||mbGurrenActiveLevel()<2){
+        if(typeof showFloatingText==="function")showFloatingText("Бур доступен только в форме Гуррен-Лаганн.","#ff7777");
         return false;
     }
     var ctxB=typeof getBossContext==="function"?getBossContext():null;
@@ -3169,6 +3169,13 @@ function useGurrenDrillSkill() {
     }
     updateSuperButton();return true;
 }
+function useGurrenFormSkill() {
+    if(!isGurrenMainCard()||!_superState.gurrenTransformed){
+        if(typeof showFloatingText==="function")showFloatingText("Сначала включи форму клавишей Q.","#ff7777");
+        return false;
+    }
+    return mbGurrenActiveLevel()>=2 ? useGurrenDrillThrowSkill() : useGurrenDrillSkill();
+}
 function toggleSuper() {
     var isBossTestUltimate = typeof window !== "undefined" && !!window.__mbBossTestMode &&
         window.__mbBossTestAbilityMode === "ultimate";
@@ -3415,7 +3422,7 @@ function updateSuperButton() {
         if (wbHiddenForGurren) wbHiddenForGurren.style.display = "none";
         var activeFormLevel=mbGurrenActiveLevel();
         var skillHint=document.getElementById("arenaSkillHint");
-        if(skillHint)skillHint.textContent="⌨️ Q: ФОРМА · E: БУР · R: РЫВОК";
+        if(skillHint)skillHint.textContent="⌨️ Q: ФОРМА · E: НАЗАД · R: РЫВОК / БУР";
         var maxFormLevel=mbGurrenMaxUnlockedLevel();
         var startFormLevel=mbGurrenSelectedLevel();
         if (gurrenToggleBtn) {
@@ -3433,24 +3440,35 @@ function updateSuperButton() {
                 : (activeFormLevel===1?"linear-gradient(135deg,#b34d23,#6f1c25)":"linear-gradient(135deg,#b74723,#e28a25)");
         }
         if (gurrenBackBtn) {
-            var throwReadyIn=Math.max(0,Number(_superState.gurrenThrowReadyAt||0)-Date.now());
-            var throwInFlight=!!_superState.gurrenThrownDrill;
+            var nowGurren=Date.now();
+            var switchReadyIn=Math.max(0,Number(_superState.gurrenSwitchReadyAt||0)-nowGurren);
+            var formDashActive=!!(_superState.gurrenDrill&&_superState.gurrenDrill.active);
+            var formDrillInFlight=!!_superState.gurrenThrownDrill;
             gurrenBackBtn.style.display=activeFormLevel>0?"block":"none";
-            gurrenBackBtn.disabled=activeFormLevel<=0||throwReadyIn>0||throwInFlight;
-            gurrenBackBtn.textContent=throwInFlight?"🌀 БУР..."
-                :(throwReadyIn>0?"⏳ БУР "+Math.ceil(throwReadyIn/1000)+"с":"🌀 БУР [E]");
-            gurrenBackBtn.style.background=gurrenBackBtn.disabled?"#555":"linear-gradient(135deg,#176c9a,#3a2a82)";
+            gurrenBackBtn.disabled=activeFormLevel<=0||switchReadyIn>0||formDashActive||formDrillInFlight;
+            gurrenBackBtn.textContent=switchReadyIn>0?"⏳ "+(switchReadyIn/1000).toFixed(1)+"с":"⬇ НАЗАД [E]";
+            gurrenBackBtn.style.background=gurrenBackBtn.disabled?"#555":"linear-gradient(135deg,#505b70,#303846)";
         }
         if (gurrenDrillBtn) {
-            var gurrenReadyIn = Math.max(0, Number(_superState.gurrenDrillReadyAt || 0) - Date.now());
-            var gurrenActive = !!(_superState.gurrenDrill && _superState.gurrenDrill.active);
-            gurrenDrillBtn.style.display = activeFormLevel>0 ? "block" : "none";
-            gurrenDrillBtn.disabled = activeFormLevel<=0 || gurrenReadyIn > 0 || gurrenActive;
-            gurrenDrillBtn.textContent = gurrenActive
-                ? "⛏ РЫВОК ×2 · " + Math.max(0, (_superState.gurrenDrill.endsAt - Date.now()) / 1000).toFixed(1) + "с"
-                : (gurrenReadyIn > 0 ? "⏳ РЫВОК " + Math.ceil(gurrenReadyIn / 1000) + "с" : "⛏ РЫВОК [R]");
-            gurrenDrillBtn.style.background = gurrenDrillBtn.disabled ? "#555" : "linear-gradient(135deg,#8b6037,#c58c4c)";
-            gurrenDrillBtn.style.animation = gurrenDrillBtn.disabled ? "none" : "superPulse 2s infinite";
+            var useSpiralDrill=activeFormLevel>=2;
+            var gurrenReadyIn=useSpiralDrill
+                ? Math.max(0,Number(_superState.gurrenThrowReadyAt||0)-Date.now())
+                : Math.max(0,Number(_superState.gurrenDrillReadyAt||0)-Date.now());
+            var gurrenActive=!!(_superState.gurrenDrill&&_superState.gurrenDrill.active);
+            var gurrenProjectile=!!_superState.gurrenThrownDrill;
+            gurrenDrillBtn.style.display=activeFormLevel>0?"block":"none";
+            gurrenDrillBtn.disabled=activeFormLevel<=0||gurrenReadyIn>0||(useSpiralDrill?gurrenProjectile:gurrenActive);
+            if(useSpiralDrill){
+                gurrenDrillBtn.textContent=gurrenProjectile?"🌀 БУР..."
+                    :(gurrenReadyIn>0?"⏳ БУР "+Math.ceil(gurrenReadyIn/1000)+"с":"🌀 БУР [R]");
+                gurrenDrillBtn.style.background=gurrenDrillBtn.disabled?"#555":"linear-gradient(135deg,#176c9a,#3a2a82)";
+            }else{
+                gurrenDrillBtn.textContent=gurrenActive
+                    ?"⛏ РЫВОК ×2 · "+Math.max(0,(_superState.gurrenDrill.endsAt-Date.now())/1000).toFixed(1)+"с"
+                    :(gurrenReadyIn>0?"⏳ РЫВОК "+Math.ceil(gurrenReadyIn/1000)+"с":"⛏ РЫВОК [R]");
+                gurrenDrillBtn.style.background=gurrenDrillBtn.disabled?"#555":"linear-gradient(135deg,#8b6037,#c58c4c)";
+            }
+            gurrenDrillBtn.style.animation=gurrenDrillBtn.disabled?"none":"superPulse 2s infinite";
         }
         return;
     }
@@ -5698,6 +5716,7 @@ window.toggleGurrenForm = toggleGurrenForm;
 window.stepGurrenFormDown = stepGurrenFormDown;
 window.useGurrenDrillSkill = useGurrenDrillSkill;
 window.useGurrenDrillThrowSkill = useGurrenDrillThrowSkill;
+window.useGurrenFormSkill = useGurrenFormSkill;
 window.activateDekuDashSmash = activateDekuDashSmash;
 window.activateDekuEarthShatter = activateDekuEarthShatter;
 window.deactivateDeku100 = deactivateDeku100;
