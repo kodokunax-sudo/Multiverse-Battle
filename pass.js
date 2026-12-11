@@ -199,7 +199,7 @@ const passRewards = [
     { name: "3 легендарные карты + 20 000 ⭐", icon: "🟡🟡⭐", apply() { passGiveCards("Легендарная", 3, "🟡"); passGiveStars(20000); return "Получено 3 легендарные карты и 20 000 звёзд."; } },
     { name: "5 секретных токенов", icon: "💎💎💎💎💎", apply() { return passGiveTokens("secret", 5); } },
     { name: "Путеводная Звезда", icon: "🌟", apply() { return passGiveItem("waystar", 1, "Путеводная Звезда", "🌟"); } },
-    { name: "2 бесплатные секретные крутки", icon: "💎💎", apply() { return passGiveFreeSpins("secret", 2); } },
+    { name: "4 000 ⚡ + 2 бесплатные секретные крутки", icon: "⚡💎", apply() { passGivePower(4000); passGiveFreeSpins("secret", 2); return "Получено 4 000 очков силы и 2 бесплатные секретные крутки."; } },
     { name: "Секретный настой выбора персонажа ×2", icon: "🧪💎", apply() { passOpenDropLuckChoice("characterDropLuck", 2); return "Секретный настой выбора персонажа ×2 на 30 минут."; } },
     { name: "100 000 ⭐", icon: "⭐", apply() { return passGiveStars(100000); } },
     { name: "5 секретных + 5 легендарных токенов", icon: "💎🎰", apply() { passGiveTokens("secret", 5); passGiveTokens("legendary", 5); return "Получено 5 секретных и 5 легендарных токенов."; } },
