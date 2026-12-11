@@ -726,32 +726,6 @@ function mbPutCloudSaveInLocalSlot(saveData, userId, cloudRow, targetSlot, allow
             return false;
         }
     }
-    // Automatic cloud sync must not silently roll the player's selected respawn checkpoint backwards.
-    // The highest unlocked checkpoint can remain unchanged while activeCheckpoint regresses.
-    // Explicit manual restore may still replace this choice via allowProgressRollback=true.
-    if (previousLocalSave && !allowProgressRollback) {
-        var localActiveCheckpoint = Math.max(0, Math.floor(Number(previousLocalSave.activeCheckpoint) || 0));
-        var incomingActiveCheckpoint = Math.max(0, Math.floor(Number(copy.activeCheckpoint) || 0));
-        var localRebirthForActiveCheckpoint = Math.max(0, Number(previousLocalSave.rebirthCount) || 0);
-        var incomingRebirthForActiveCheckpoint = Math.max(0, Number(copy.rebirthCount) || 0);
-        if (localRebirthForActiveCheckpoint === incomingRebirthForActiveCheckpoint &&
-            localActiveCheckpoint > incomingActiveCheckpoint) {
-            var checkpointRollbackMessage =
-                'Облачная копия содержит более низкий выбранный чекпоинт (' + incomingActiveCheckpoint +
-                '), чем локальный (' + localActiveCheckpoint +
-                '). Автоматическая загрузка остановлена: локальный слот не изменён. ' +
-                'Для намеренной замены используй ручную загрузку облака.';
-            mbCloudStatus(checkpointRollbackMessage, 'warning');
-            console.warn('[MB cloud] Автозагрузка остановлена из-за отката выбранного чекпоинта:', {
-                slot: targetSlot,
-                rebirth: localRebirthForActiveCheckpoint,
-                localActiveCheckpoint: localActiveCheckpoint,
-                cloudActiveCheckpoint: incomingActiveCheckpoint
-            });
-            return false;
-        }
-    }
-
     if (previousLocalSave && mbCloudFingerprint(previousLocalSave) !== mbCloudFingerprint(saveData)) {
         // Never replace a local save unless its recovery copy was stored successfully.
         if (!mbSaveLocalRecoveryBackup(targetSlot, previousLocalSave, 'before-cloud-download')) {
@@ -2458,7 +2432,7 @@ const REBIRTH_REQUIREMENTS = [
     { wave: 1000, bossName: "Император Хаоса" }
 ];
 
-let enemyStatuses = { fireTicks:0, fireDamage:0, poisonDamage:0, bleedMult:1.0, freezeStacks:0, shockChance:0, blindStacks:0, iceCharges:0 };
+let enemyStatuses = { fireTicks:0, fireDamage:0, poisonDamage:0, bleedMult:1.0, freezeStacks:0, shockChance:0, blindStacks:0 };
 let hasFireArtifact = false, hasCompoundV = {}, skipUsed = false, dekusNerfWaves = 0, currentDialog = null;
 let challenges = [], lastChallengeReset = null;
 let comboCount = 0, lastClickTime = 0, comboMultiplier = 1;
@@ -3443,7 +3417,7 @@ function shouldHideClickCombatText(text) {
 
     // Loot and item-receipt popups: fruit, eggs, unique drops, crafted resources and purchases.
     const isItemReceipt =
-        /^(?:🍎\s*.+!|🔑\s*Ключ получен!|🪨\s*Кусок камня!|🍎\s*Куплено!)$/i.test(value) ||
+        /^(?:🍎\s*.+!|🥚\s*Яйцо!|🔑\s*Ключ получен!|🪨\s*Кусок камня!|🍎\s*Куплено!)$/i.test(value) ||
         /^🎁\s*.+\sкуплено!$/i.test(value) ||
         /^🥤\s*Пасхалка:/i.test(value) ||
         /\s\+\d+$/.test(value) && !/[⭐⚡💰]/.test(value) ||
@@ -3852,7 +3826,7 @@ function generateEnemy() {
     if ((isBoss || isUniqueBoss) && !arenaWaves.includes(wave)) {
         name = isUniqueBoss ? "⚔️ МИНИ-БОСС: " + name : "⚔️ МИНИ-БОСС";
     }
-    enemyStatuses = { fireTicks:0, fireDamage:0, poisonDamage:0, bleedMult:1.0, freezeStacks:0, shockChance:0, blindStacks:0, iceCharges:0 }; 
+    enemyStatuses = { fireTicks:0, fireDamage:0, poisonDamage:0, bleedMult:1.0, freezeStacks:0, shockChance:0, blindStacks:0 }; 
     if (enemyStat) { 
         if (enemyStat.type === "freezeStacks") enemyStatuses.freezeStacks = enemyStat.value; 
         if (enemyStat.type === "bleed") enemyStatuses.bleedMult = 1 + enemyStat.value; 
@@ -4411,20 +4385,13 @@ function handleClick() {
     if (currentEnemy.hp <= 0) { victory(); return; } 
     clicksSinceLastCounter++; 
     let maxClicks = Math.max(1, 3 + enemyStatuses.freezeStacks + enemyStatuses.blindStacks); 
-    if (clicksSinceLastCounter >= maxClicks) {
-        if (Number(enemyStatuses.iceCharges) > 0) {
-            enemyStatuses.iceCharges = Math.max(0, Number(enemyStatuses.iceCharges) - 1);
-            clicksSinceLastCounter = 0;
-            showClickCombatText("🧊 ОТВЕТНЫЙ УДАР ОТМЕНЁН!", "#00d4ff");
-            if (typeof updateEnemyStatusDisplay === "function") updateEnemyStatusDisplay();
-        } else {
-            let takenDmg = Math.floor(currentEnemy.damage * m.takenMult);
-            if (typeof window.gojoTryNegateIncoming === "function" && window.gojoTryNegateIncoming(takenDmg, "clicker")) takenDmg = 0;
-            playerHp -= takenDmg;
-            if (typeof grantMasteryExpFromFight === 'function') grantMasteryExpFromFight(0, takenDmg);
-            clicksSinceLastCounter = 0;
-            if (playerHp <= 0) { defeat(); return; }
-        }
+    if (clicksSinceLastCounter >= maxClicks) { 
+        let takenDmg = Math.floor(currentEnemy.damage * m.takenMult);
+        if (typeof window.gojoTryNegateIncoming === "function" && window.gojoTryNegateIncoming(takenDmg, "clicker")) takenDmg = 0;
+        playerHp -= takenDmg; 
+        if (typeof grantMasteryExpFromFight === 'function') grantMasteryExpFromFight(0, takenDmg);
+        clicksSinceLastCounter = 0; 
+        if (playerHp <= 0) { defeat(); return; } 
     } 
     if (Math.random() < enemyStatuses.shockChance && clicksSinceLastCounter === maxClicks - 1) { clicksSinceLastCounter = 0; } 
     increaseFatigue(fatigueMultiplier); 
