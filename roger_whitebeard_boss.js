@@ -1812,7 +1812,9 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         }
 
         let mx = 0, my = 0;
-        let speed = rwbBaseSpeed * rwbSpeedMult * (typeof window.getDrinkTeaEmergencySpeedMultiplier === "function" ? window.getDrinkTeaEmergencySpeedMultiplier() : 1);
+        let speed = rwbBaseSpeed * rwbSpeedMult *
+            (typeof window.getDrinkTeaEmergencySpeedMultiplier === "function" ? window.getDrinkTeaEmergencySpeedMultiplier() : 1) *
+            (typeof window.getFoodMovementSpeedMultiplier === "function" ? window.getFoodMovementSpeedMultiplier() : 1);
         if (typeof getTakabaCombatModifiers === 'function') {
             try { speed *= getTakabaCombatModifiers().speedMult; } catch(e) {}
         }
