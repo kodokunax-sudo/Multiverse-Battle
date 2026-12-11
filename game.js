@@ -3443,7 +3443,7 @@ function shouldHideClickCombatText(text) {
 
     // Loot and item-receipt popups: fruit, eggs, unique drops, crafted resources and purchases.
     const isItemReceipt =
-        /^(?:🍎\s*.+!|🥚\s*Яйцо!|🔑\s*Ключ получен!|🪨\s*Кусок камня!|🍎\s*Куплено!)$/i.test(value) ||
+        /^(?:🍎\s*.+!|🔑\s*Ключ получен!|🪨\s*Кусок камня!|🍎\s*Куплено!)$/i.test(value) ||
         /^🎁\s*.+\sкуплено!$/i.test(value) ||
         /^🥤\s*Пасхалка:/i.test(value) ||
         /\s\+\d+$/.test(value) && !/[⭐⚡💰]/.test(value) ||
