@@ -589,19 +589,22 @@ function tickPoison(dt) {
     if (poisonTimer > 0 && delta > 0) {
         const poisonSeconds = Math.min(delta, poisonTimer);
         poisonTimer = Math.max(0, poisonTimer - delta);
+        changed = true;
         if (typeof playerHp !== "undefined") {
             const rate = Math.min(0.05, Math.max(0.001, Number(poisonDamageRate) || 0.02));
             playerHp -= maxHp * rate * poisonSeconds;
-            changed = true;
         }
         if (poisonTimer <= 0) poisonDamageRate = 0.02;
     }
-    if (honeyHealSecondsRemaining > 0 && delta > 0 && typeof playerHp !== "undefined") {
+    if (honeyHealSecondsRemaining > 0 && delta > 0) {
         const healSeconds = Math.min(delta, honeyHealSecondsRemaining);
-        const before = playerHp;
-        playerHp = Math.min(maxHp, playerHp + maxHp * 0.03 * healSeconds);
         honeyHealSecondsRemaining = Math.max(0, honeyHealSecondsRemaining - delta);
-        if (playerHp !== before) changed = true;
+        changed = true;
+        if (typeof playerHp !== "undefined") {
+            const before = playerHp;
+            playerHp = Math.min(maxHp, playerHp + maxHp * 0.03 * healSeconds);
+            if (playerHp !== before) changed = true;
+        }
     }
     if (typeof activeBuffs !== "undefined" && activeBuffs["pepperSpeed"] && activeBuffs["pepperSpeed"] > Date.now()) {
         pepperActive = true;
@@ -609,6 +612,7 @@ function tickPoison(dt) {
         pepperActive = false;
     }
     if (changed) {
+        if (typeof window !== "undefined") window._needSave = true;
         if (typeof updatePlayerStats === "function") updatePlayerStats();
         const hpEl = document.getElementById("playerHp");
         if (hpEl && typeof playerHp !== "undefined") hpEl.innerText = Math.floor(playerHp);
