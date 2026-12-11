@@ -797,6 +797,74 @@ function resetInventory() {
 }
 
 // ========== РЕНДЕР ==========
+// Отдельные векторные модельки мясных предметов для сетки инвентаря.
+function getInventoryMeatModel(itemId) {
+    const models = {
+        raw_meat: {
+            label: "Сырое мясо",
+            gradient: "mbRawMeatGradient",
+            outer: "#9e3f50",
+            top: "#f18f99",
+            mid: "#cf596b",
+            low: "#8f344b",
+            detail: '<path d="M37 33 Q47 23 58 31 M70 28 Q80 23 88 34" fill="none" stroke="#ffd0c9" stroke-width="4" stroke-linecap="round"/><path d="M39 54 Q51 47 60 54 M70 59 Q80 52 91 56" fill="none" stroke="#f6a8aa" stroke-width="3" stroke-linecap="round"/><ellipse cx="57" cy="43" rx="5" ry="3" fill="#ffccd0" opacity=".8"/>',
+            shine: '<path d="M39 37 Q45 30 54 32" fill="none" stroke="#ffd7d5" stroke-width="3" stroke-linecap="round" opacity=".9"/>'
+        },
+        burnt_meat: {
+            label: "Плохо приготовленное мясо",
+            gradient: "mbBurntMeatGradient",
+            outer: "#282329",
+            top: "#71605b",
+            mid: "#453238",
+            low: "#17191f",
+            detail: '<path d="M35 40 L48 35 L45 45 L58 42 L54 55 M68 32 L76 42 L70 49 L82 54 L77 63 M90 39 L84 47" fill="none" stroke="#171519" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M42 60 Q51 54 57 62 M67 68 L78 61" fill="none" stroke="#a36c51" stroke-width="3" stroke-linecap="round" opacity=".7"/>',
+            shine: '<path d="M43 32 L53 29" stroke="#a99486" stroke-width="3" stroke-linecap="round" opacity=".6"/>'
+        },
+        cooked_meat: {
+            label: "Обычное жареное мясо",
+            gradient: "mbCookedMeatGradient",
+            outer: "#6b3528",
+            top: "#e5a15b",
+            mid: "#b96c3c",
+            low: "#743a2d",
+            detail: '<path d="M39 35 L53 48 M57 30 L70 45 M77 31 L91 45" stroke="#653328" stroke-width="5" stroke-linecap="round" opacity=".86"/><path d="M42 49 L54 61 M65 48 L78 61 M84 49 L94 59" stroke="#f2c07b" stroke-width="2.5" stroke-linecap="round" opacity=".55"/>',
+            shine: '<path d="M43 34 Q51 28 59 34" fill="none" stroke="#ffe0a2" stroke-width="3" stroke-linecap="round"/>'
+        },
+        perfect_cooked_meat: {
+            label: "Идеально приготовленное мясо",
+            gradient: "mbPerfectMeatGradient",
+            outer: "#a65b2d",
+            top: "#ffe09a",
+            mid: "#d98a42",
+            low: "#87412b",
+            detail: '<path d="M36 40 L51 53 M55 31 L70 47 M76 29 L92 45" stroke="#713625" stroke-width="5" stroke-linecap="round"/><path d="M39 56 Q51 48 61 57 M67 61 Q80 50 91 57" fill="none" stroke="#fff0bd" stroke-width="3" stroke-linecap="round"/><circle cx="53" cy="43" r="3" fill="#fff1c8"/><circle cx="82" cy="49" r="2.5" fill="#fff1c8"/>',
+            shine: '<path d="M41 34 Q51 26 63 33" fill="none" stroke="#fff2c4" stroke-width="4" stroke-linecap="round"/>'
+        }
+    };
+    const model = models[itemId];
+    if (!model) return "";
+    const isPerfect = itemId === "perfect_cooked_meat";
+    const glow = isPerfect ? '<ellipse cx="63" cy="48" rx="57" ry="37" fill="#ffca68" opacity=".12"/>' : "";
+    const sparks = isPerfect
+        ? '<path d="M103 15 L106 23 L114 26 L106 29 L103 37 L100 29 L92 26 L100 23 Z" fill="#ffe18b"/><circle cx="19" cy="28" r="3" fill="#ffdf91"/><circle cx="101" cy="68" r="2.5" fill="#ffdf91"/>'
+        : "";
+    const steam = itemId === "cooked_meat" || isPerfect
+        ? '<path d="M47 22 Q39 12 48 4 M67 19 Q59 9 68 1 M86 22 Q78 12 87 4" fill="none" stroke="#e9e9e9" stroke-width="3" stroke-linecap="round" opacity=".48"/>'
+        : itemId === "burnt_meat"
+            ? '<path d="M48 22 Q39 13 48 4 M70 19 Q62 10 71 1" fill="none" stroke="#aaa0a0" stroke-width="3" stroke-linecap="round" opacity=".35"/>'
+            : "";
+    return '<svg class="mb-inventory-meat-model" viewBox="0 0 126 86" role="img" aria-label="' + model.label + '" style="width:76px;height:58px;display:block;margin:0 auto 2px;overflow:visible;">' +
+        '<defs><linearGradient id="' + model.gradient + '" x1="0" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="' + model.top + '"/><stop offset=".58" stop-color="' + model.mid + '"/><stop offset="1" stop-color="' + model.low + '"/></linearGradient></defs>' +
+        glow +
+        '<ellipse cx="64" cy="70" rx="43" ry="8" fill="#000" opacity=".28"/>' +
+        '<path d="M20 43 Q22 25 39 27 Q51 14 67 22 Q83 13 96 28 Q112 31 109 49 Q107 64 91 65 Q75 77 59 66 Q40 73 27 62 Q17 56 20 43 Z" fill="' + model.outer + '" stroke="' + model.outer + '" stroke-width="3"/>' +
+        '<path d="M25 42 Q29 29 42 32 Q54 19 68 27 Q82 18 94 33 Q106 35 103 49 Q100 59 88 60 Q73 70 59 61 Q42 67 31 58 Q23 53 25 42 Z" fill="url(#' + model.gradient + ')" stroke="' + model.low + '" stroke-width="2"/>' +
+        model.shine + model.detail + steam +
+        '<path d="M31 59 Q48 70 65 63 Q84 71 99 58" fill="none" stroke="' + model.low + '" stroke-width="3" opacity=".45" stroke-linecap="round"/>' +
+        sparks +
+        '</svg>';
+}
+
 function renderInventory() {
     let container = document.getElementById("inventoryContent");
     if (!container) return;
@@ -860,7 +928,12 @@ function renderInventory() {
             let extraShadow = isWaystar ? "box-shadow:0 0 15px rgba(255,215,0,0.5);" : "";
             html += '<div style="background:linear-gradient(180deg,#1e1e2f,#151522);border:2px solid ' + borderColor + ';border-radius:14px;padding:10px 6px;text-align:center;' + extraShadow + '">';
             html += '<div onclick="showItemModal(\'' + id + '\')" style="cursor:pointer;">';
-            html += '<div style="font-size:36px;">' + item.icon + '</div>';
+            let meatModel = getInventoryMeatModel(id);
+            if (meatModel) {
+                html += '<div style="height:64px;display:flex;align-items:center;justify-content:center;">' + meatModel + '</div>';
+            } else {
+                html += '<div style="font-size:36px;">' + item.icon + '</div>';
+            }
             html += '<div style="font-size:11px;font-weight:800;margin-top:4px;line-height:1.2;">' + item.name + '</div>';
             html += '<div style="font-size:12px;font-weight:900;color:#f5af19;margin-top:2px;">x' + count + '</div>';
             html += '</div>';
@@ -884,7 +957,10 @@ function showItemModal(id) {
         if (count <= 0) return;
     }
 
-    let html = '<h2>' + item.icon + ' ' + item.name.toUpperCase() + '</h2>';
+    let meatModel = getInventoryMeatModel(id);
+    let html = meatModel
+        ? '<div style="display:flex;justify-content:center;align-items:center;min-height:84px;margin:0 0 5px;">' + meatModel.replace('width:76px;height:58px;', 'width:112px;height:82px;') + '</div><h2>' + item.name.toUpperCase() + '</h2>'
+        : '<h2>' + item.icon + ' ' + item.name.toUpperCase() + '</h2>';
     html += '<div style="text-align:center;font-size:14px;color:#aaa;margin-bottom:10px;">Количество: <b style="color:#f5af19;">' + count + '</b></div>';
     html += '<div style="background:rgba(0,0,0,0.3);padding:12px;border-radius:12px;margin-bottom:12px;font-size:13px;line-height:1.5;">' + item.desc + '</div>';
     if (item.sellPrice) html += '<div style="text-align:center;margin-bottom:10px;font-size:14px;">💰 Продать: <b style="color:#f5af19;">' + item.sellPrice + '⭐</b> за штуку</div>';
