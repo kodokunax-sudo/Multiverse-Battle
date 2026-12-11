@@ -417,6 +417,14 @@ function mbPersistCheckpointSnapshot(slot) {
         }
         highestCheckpoint = checkpoint;
         highestWaveReached = highestWave;
+        // The journal only protects checkpoint progress. Do not rewrite it with a new
+        // timestamp on every combat autosave when the protected values did not change.
+        if (previous &&
+            Number(previous.rebirthCount) === currentRebirth &&
+            Number(previous.highestCheckpoint) === checkpoint &&
+            Number(previous.highestWaveReached) === highestWave) {
+            return true;
+        }
         localStorage.setItem(mbCheckpointSnapshotKey(slot), JSON.stringify({
             rebirthCount: currentRebirth,
             highestCheckpoint: checkpoint,
@@ -2001,18 +2009,25 @@ function saveAll(forceImmediate) {
         mbPhoneSaveTimer = null;
     }
 
-    const runExpensiveProgressChecks = !phoneMode || (Date.now() - mbLastPhoneProgressCheckAt >= 10000);
+    // Scanning every owned card for lifetime stats and title unlocks on every
+    // saveAll() made combat autosaves increasingly expensive for large collections.
+    // These checks do not need per-click precision; run them at most once per 10 seconds.
+    const runExpensiveProgressChecks = Date.now() - mbLastPhoneProgressCheckAt >= 10000;
     if (runExpensiveProgressChecks) {
-        if (phoneMode) mbLastPhoneProgressCheckAt = Date.now();
-        // On phones, the title check below already obtains the expanded stats snapshot.
-        // Avoid scanning the full collection a second time in the same save.
-        if (!phoneMode || typeof window.MBCheckAchievementTitleUnlocks !== 'function') {
+        mbLastPhoneProgressCheckAt = Date.now();
+        if (phoneMode && typeof window.MBSyncMasteryTitleUnlocks === 'function') {
+            // The phone stats reader intentionally skips this scan, so do it here once.
+            window.MBSyncMasteryTitleUnlocks();
+        }
+        if (typeof window.MBCheckAchievementTitleUnlocks !== 'function') {
             mbStatsObserveCurrentState();
+            if (!phoneMode && typeof window.MBSyncMasteryTitleUnlocks === 'function') {
+                window.MBSyncMasteryTitleUnlocks();
+            }
         }
     }
 
-    slotData.myCards = myCards; 
-    if (runExpensiveProgressChecks && typeof window.MBSyncMasteryTitleUnlocks === 'function') window.MBSyncMasteryTitleUnlocks();
+    slotData.myCards = myCards;
     slotData.unlockedPatches = window.MBPatches ? window.MBPatches.getUnlocked() : (slotData.unlockedPatches || []);
     slotData.team = team; 
     slotData.afkTeam = afkTeam; 
