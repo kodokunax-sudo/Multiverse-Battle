@@ -342,7 +342,7 @@ function getFoodHealthContext() {
                         if (hpEl) hpEl.innerText = Math.ceil(value);
                     }
                 },
-                onZero: function() { if (typeof window.setRWBPlayerHp === "function") window.setRWBPlayerHp(0); }
+                onZero: function() {}
             };
         }
     }
@@ -353,7 +353,7 @@ function getFoodHealthContext() {
             getHp: function() { return Number(window.getAntiSpiralPlayerHp()) || 0; },
             getMaxHp: function() { return Math.max(1, Number(window.getAntiSpiralPlayerMaxHp()) || 100); },
             setHp: function(value) { if (typeof window.setAntiSpiralPlayerHp === "function") window.setAntiSpiralPlayerHp(value); },
-            onZero: function() { if (typeof window.setAntiSpiralPlayerHp === "function") window.setAntiSpiralPlayerHp(0); }
+            onZero: function() {}
         };
     }
     if (typeof arenaActive !== "undefined" && arenaActive &&
@@ -672,6 +672,9 @@ function tickPoison(dt) {
             changed = true;
             if (poisonTimer <= 0) poisonDamageRate = 0.02;
             if (hp <= 0) {
+                poisonTimer = 0;
+                poisonDamageRate = 0.02;
+                honeyHealSecondsRemaining = 0;
                 target.onZero();
                 defeatedByFood = true;
             }
@@ -723,11 +726,23 @@ function loadInventory(data) {
     // Legacy eggs are converted into food of equal shop value instead of being lost.
     const legacyEggs = Math.max(0, Math.floor(Number(inventory.egg) || 0));
     if (legacyEggs > 0) {
-        inventory.honey = Math.min(ITEMS.honey.stack, (Number(inventory.honey) || 0) + legacyEggs);
-        inventory.apple = Math.min(ITEMS.apple.stack, (Number(inventory.apple) || 0) + legacyEggs);
+        const honeyBefore = Math.max(0, Number(inventory.honey) || 0);
+        const appleBefore = Math.max(0, Number(inventory.apple) || 0);
+        const honeyAdded = Math.min(legacyEggs, Math.max(0, ITEMS.honey.stack - honeyBefore));
+        const appleAdded = Math.min(legacyEggs, Math.max(0, ITEMS.apple.stack - appleBefore));
+        inventory.honey = honeyBefore + honeyAdded;
+        inventory.apple = appleBefore + appleAdded;
+        const overflowStars = (legacyEggs - honeyAdded + legacyEggs - appleAdded) * 100;
         delete inventory.egg;
+        if (overflowStars > 0 && typeof points !== "undefined") {
+            points += overflowStars;
+            if (typeof maxPoints !== "undefined" && points > maxPoints) maxPoints = points;
+            if (typeof renderPoints === "function") renderPoints();
+        }
+        if (typeof window !== "undefined") window._needSave = true;
         setTimeout(function() {
-            showFoodResult("🥚 Старые яйца обменяны", "Каждое яйцо заменено на 1 мёд и 1 яблоко. Ничего не пропало.", "#f5af19");
+            const bonus = overflowStars > 0 ? " Из-за лимита стека дополнительно выдано +" + overflowStars.toLocaleString("ru-RU") + "⭐." : "";
+            showFoodResult("🥚 Старые яйца обменяны", "Получено мёда: " + honeyAdded + " и яблок: " + appleAdded + "." + bonus, "#f5af19");
         }, 500);
     }
     hunger = Math.max(0, Math.min(100, Number(data.hunger) || 0));
