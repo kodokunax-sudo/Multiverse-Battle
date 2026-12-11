@@ -2902,17 +2902,18 @@ function useGurrenDrillThrowSkill() {
     var unique=ctxB.type!=="arena";
     var bossPos=null;
     try { bossPos=typeof ctxB.getBossPosition==="function"?ctxB.getBossPosition():null; } catch(e) {}
+    var hasBossTarget=!!(bossPos&&Number.isFinite(Number(bossPos.x))&&Number.isFinite(Number(bossPos.y)));
     var dx=0,dy=-1;
-    if(unique&&bossPos&&Number.isFinite(Number(bossPos.x))&&Number.isFinite(Number(bossPos.y))){
+    if(hasBossTarget){
         dx=Number(bossPos.x)-x;dy=Number(bossPos.y)-y;
         var length=Math.hypot(dx,dy)||1;dx/=length;dy/=length;
     }
     var angle=Math.atan2(dy,dx);
     _superState.gurrenThrownDrill={
         x:x+dx*18,y:y+dy*18,prevX:x+dx*18,prevY:y+dy*18,
-        dirX:dx,dirY:dy,angle:angle,speed:760,hitRadius:17,
-        travelled:0,maxDistance:720,life:1.15,trail:[],
-        uniqueHoming:unique,bossHit:false,contextType:ctxB.type||"arena"
+        dirX:dx,dirY:dy,angle:angle+Math.PI/2,speed:760,hitRadius:48,
+        travelled:0,maxDistance:900,life:1.15,trail:[],
+        uniqueHoming:hasBossTarget,bossHit:false,contextType:ctxB.type||"arena"
     };
     _superState.gurrenThrowReadyAt=now+20000;
     if(typeof ctxB.addShake==="function")ctxB.addShake(8);
@@ -2941,11 +2942,10 @@ function tickGurrenThrownDrill(ctxB,dt) {
         try { boss=ctxB.getBossPosition(); } catch(e) {}
         if(boss&&Number.isFinite(Number(boss.x))&&Number.isFinite(Number(boss.y))){
             var desired=Math.atan2(Number(boss.y)-drill.y,Number(boss.x)-drill.x);
-            var current=Math.atan2(drill.dirY,drill.dirX);
-            var delta=Math.atan2(Math.sin(desired-current),Math.cos(desired-current));
-            var turn=Math.max(-7.5*dtSafe,Math.min(7.5*dtSafe,delta));
-            current+=turn;
-            drill.dirX=Math.cos(current);drill.dirY=Math.sin(current);drill.angle=current;
+            drill.dirX=Math.cos(desired);
+            drill.dirY=Math.sin(desired);
+            // The cone is drawn pointing upward in local space, so rotate it 90° to face the target.
+            drill.angle=desired+Math.PI/2;
         }
     }
     var oldX=drill.x,oldY=drill.y;
@@ -2979,7 +2979,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
         try { bossPos=ctxB.getBossPosition(); } catch(e) {}
         var bossHp=Number(ctxB.getBossHp())||0;
         if(bossPos&&bossHp>0&&Number.isFinite(Number(bossPos.x))&&Number.isFinite(Number(bossPos.y))){
-            var bossRadius=drill.uniqueHoming?46:32;
+            var bossRadius=drill.uniqueHoming?52:42;
             if(mbGurrenDistanceToSegment(Number(bossPos.x),Number(bossPos.y),oldX,oldY,nextX,nextY)<=bossRadius+drill.hitRadius){
                 drill.bossHit=true;
                 var maxHp=Math.max(0,Number(ctxB.getBossMaxHp&&ctxB.getBossMaxHp())||0);
@@ -4725,37 +4725,140 @@ function renderSuperVisuals() {
         ctx.save();
         ctx.translate(hx,hy);
         ctx.scale(2.5,2.5);
-        // Signature Gurren-Lagann shades: dark lenses, bright cyan glints and a sturdy red frame.
-        ctx.shadowColor="#21d9ff";ctx.shadowBlur=8;
-        ctx.fillStyle="#151b29";ctx.strokeStyle="#f1c48b";ctx.lineWidth=1.05;
-        ctx.beginPath();ctx.moveTo(-10,-5);ctx.lineTo(-2,-5);ctx.lineTo(-1,1);ctx.lineTo(-4,3);ctx.lineTo(-9,1);ctx.closePath();ctx.fill();ctx.stroke();
-        ctx.beginPath();ctx.moveTo(2,-5);ctx.lineTo(10,-5);ctx.lineTo(9,1);ctx.lineTo(4,3);ctx.lineTo(1,1);ctx.closePath();ctx.fill();ctx.stroke();
-        ctx.strokeStyle="#e95b3a";ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(-2,-3);ctx.lineTo(2,-3);ctx.stroke();
-        ctx.strokeStyle="rgba(116,239,255,.95)";ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(-8,-3.5);ctx.lineTo(-5,-3.5);ctx.moveTo(4,-3.5);ctx.lineTo(7,-3.5);ctx.stroke();
+
+        // Gurren-Lagann's signature angular red frame and dark mirrored lenses.
+        ctx.shadowColor="#f32642";ctx.shadowBlur=10;
+        var lensGrad=ctx.createLinearGradient(0,-10,0,7);
+        lensGrad.addColorStop(0,"#202a3a");
+        lensGrad.addColorStop(.55,"#080d18");
+        lensGrad.addColorStop(1,"#303a4a");
+        ctx.fillStyle=lensGrad;
+        ctx.strokeStyle="#ed3047";
+        ctx.lineWidth=2.7;
+        ctx.lineJoin="miter";
+
+        ctx.beginPath();
+        ctx.moveTo(-15,-7);ctx.lineTo(-7,-11);ctx.lineTo(-2,-8);
+        ctx.lineTo(-1,1);ctx.lineTo(-5,5);ctx.lineTo(-12,3);
+        ctx.lineTo(-16,-1);ctx.closePath();
+        ctx.fill();ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(15,-7);ctx.lineTo(7,-11);ctx.lineTo(2,-8);
+        ctx.lineTo(1,1);ctx.lineTo(5,5);ctx.lineTo(12,3);
+        ctx.lineTo(16,-1);ctx.closePath();
+        ctx.fill();ctx.stroke();
+
+        // Sharp outer wings and the central bridge make the glasses read clearly at game scale.
+        ctx.fillStyle="#e62d43";
+        ctx.beginPath();
+        ctx.moveTo(-14,-7);ctx.lineTo(-20,-13);ctx.lineTo(-10,-10);ctx.lineTo(-6,-8);ctx.closePath();
+        ctx.moveTo(14,-7);ctx.lineTo(20,-13);ctx.lineTo(10,-10);ctx.lineTo(6,-8);ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle="#ff5960";ctx.lineWidth=2.1;
+        ctx.beginPath();ctx.moveTo(-2,-6);ctx.lineTo(0,-3);ctx.lineTo(2,-6);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(-15,-7);ctx.lineTo(-7,-11);ctx.moveTo(15,-7);ctx.lineTo(7,-11);ctx.stroke();
+
+        // Small cool highlights on the lenses, with warm metallic temple details.
+        ctx.strokeStyle="rgba(170,235,255,.9)";ctx.lineWidth=1.1;
+        ctx.beginPath();
+        ctx.moveTo(-12,-4);ctx.lineTo(-8,-7);ctx.lineTo(-5,-7);
+        ctx.moveTo(12,-4);ctx.lineTo(8,-7);ctx.lineTo(5,-7);
+        ctx.stroke();
+        ctx.fillStyle="#ffd36f";
+        ctx.beginPath();ctx.arc(-14,0,1.05,0,Math.PI*2);ctx.arc(14,0,1.05,0,Math.PI*2);ctx.fill();
+
         if (ctxB.type!=="arena") {
-            ctx.save();ctx.translate(0,-12);ctx.rotate(Math.sin(performance.now()/90)*0.08);
-            ctx.shadowColor="#c9f4ff";ctx.shadowBlur=7;
-            var miniDrill=ctx.createLinearGradient(-2,0,2,-10);miniDrill.addColorStop(0,"#6b7079");miniDrill.addColorStop(.5,"#e8edf0");miniDrill.addColorStop(1,"#fff");
-            ctx.fillStyle=miniDrill;ctx.strokeStyle="#a94b32";ctx.lineWidth=.75;
-            ctx.beginPath();ctx.moveTo(-2.2,2);ctx.lineTo(0,-10);ctx.lineTo(2.2,2);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+            ctx.save();ctx.translate(0,-13);ctx.rotate(Math.sin(performance.now()/90)*0.08);
+            ctx.shadowColor="#c9f4ff";ctx.shadowBlur=8;
+            var miniDrill=ctx.createLinearGradient(-2.5,0,2.5,-12);
+            miniDrill.addColorStop(0,"#6b7079");miniDrill.addColorStop(.5,"#e8edf0");miniDrill.addColorStop(1,"#fff");
+            ctx.fillStyle=miniDrill;ctx.strokeStyle="#a94b32";ctx.lineWidth=.85;
+            ctx.beginPath();ctx.moveTo(-2.7,2);ctx.lineTo(0,-12);ctx.lineTo(2.7,2);ctx.closePath();ctx.fill();ctx.stroke();
+            ctx.restore();
         }
         ctx.restore();
     }
     var thrownDrill=_superState.gurrenThrownDrill;
     if(thrownDrill){
-        ctx.save();ctx.globalCompositeOperation="lighter";
+        ctx.save();
+        ctx.globalCompositeOperation="lighter";
         (thrownDrill.trail||[]).forEach(function(point,index){
-            ctx.globalAlpha=(index+1)/(Math.max(1,thrownDrill.trail.length+1))*.42;
-            ctx.fillStyle="#55eaff";ctx.beginPath();ctx.arc(point.x,point.y,2.4,0,Math.PI*2);ctx.fill();
+            ctx.globalAlpha=(index+1)/(Math.max(1,thrownDrill.trail.length+1))*.5;
+            ctx.fillStyle="#55eaff";
+            ctx.shadowColor="#4deaff";ctx.shadowBlur=12;
+            ctx.beginPath();ctx.arc(point.x,point.y,5+index*.8,0,Math.PI*2);ctx.fill();
         });
-        ctx.globalAlpha=1;ctx.save();ctx.translate(thrownDrill.x,thrownDrill.y);ctx.rotate(thrownDrill.angle||0);
-        ctx.shadowColor="#4deaff";ctx.shadowBlur=20;
-        var thrownGrad=ctx.createLinearGradient(-7,0,7,0);
-        thrownGrad.addColorStop(0,"#8a452e");thrownGrad.addColorStop(.38,"#e7edf2");thrownGrad.addColorStop(.72,"#f7ffff");thrownGrad.addColorStop(1,"#38dfff");
-        ctx.fillStyle=thrownGrad;ctx.strokeStyle="#8c3d2c";ctx.lineWidth=1.5;
-        ctx.beginPath();ctx.moveTo(-6,8);ctx.lineTo(-4,-5);ctx.lineTo(0,-23);ctx.lineTo(4,-5);ctx.lineTo(6,8);ctx.closePath();ctx.fill();ctx.stroke();
-        ctx.strokeStyle="#32d9ff";ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(-5,5);ctx.quadraticCurveTo(5,-2,-3,-9);ctx.quadraticCurveTo(5,-16,0,-22);ctx.stroke();
-        ctx.restore();ctx.restore();
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(thrownDrill.x,thrownDrill.y);
+        ctx.rotate(thrownDrill.angle||0);
+        ctx.shadowColor="#49dfff";ctx.shadowBlur=28;
+
+        // Dark armored rear housing.
+        var housing=ctx.createLinearGradient(-48,0,48,0);
+        housing.addColorStop(0,"#151b26");housing.addColorStop(.22,"#526071");
+        housing.addColorStop(.5,"#202b39");housing.addColorStop(.78,"#647184");
+        housing.addColorStop(1,"#151b26");
+        ctx.fillStyle=housing;ctx.strokeStyle="#101721";ctx.lineWidth=5;
+        ctx.beginPath();
+        ctx.moveTo(-37,18);ctx.lineTo(-48,39);ctx.lineTo(-38,70);
+        ctx.lineTo(38,70);ctx.lineTo(48,39);ctx.lineTo(37,18);
+        ctx.closePath();ctx.fill();ctx.stroke();
+
+        // Broad metal cone, almost half the arena's height.
+        var cone=ctx.createLinearGradient(-44,0,44,0);
+        cone.addColorStop(0,"#4b596a");cone.addColorStop(.18,"#c8d2dc");
+        cone.addColorStop(.39,"#f7fbff");cone.addColorStop(.57,"#8998a9");
+        cone.addColorStop(.78,"#e7edf3");cone.addColorStop(1,"#344152");
+        ctx.fillStyle=cone;ctx.strokeStyle="#24303e";ctx.lineWidth=4;
+        ctx.beginPath();
+        ctx.moveTo(0,-116);
+        ctx.lineTo(20,-78);ctx.lineTo(38,-24);
+        ctx.lineTo(43,38);ctx.lineTo(34,65);
+        ctx.lineTo(-34,65);ctx.lineTo(-43,38);
+        ctx.lineTo(-38,-24);ctx.lineTo(-20,-78);
+        ctx.closePath();ctx.fill();ctx.stroke();
+
+        // Four dark cutting grooves give the nose a heavy spiral-drill profile.
+        ctx.strokeStyle="rgba(32,43,58,.92)";ctx.lineWidth=5;
+        ctx.beginPath();ctx.moveTo(0,-111);ctx.lineTo(-13,-73);ctx.lineTo(-26,-27);ctx.lineTo(-31,38);
+        ctx.moveTo(0,-111);ctx.lineTo(13,-73);ctx.lineTo(26,-27);ctx.lineTo(31,38);
+        ctx.stroke();
+
+        // Thick red helix across the steel body.
+        ctx.strokeStyle="#a82d35";ctx.lineWidth=13;ctx.lineCap="round";
+        ctx.beginPath();
+        ctx.moveTo(-36,48);
+        ctx.bezierCurveTo(36,25,-36,-8,30,-40);
+        ctx.bezierCurveTo(48,-51,-20,-75,0,-105);
+        ctx.stroke();
+        ctx.strokeStyle="#ff765f";ctx.lineWidth=3.2;
+        ctx.beginPath();
+        ctx.moveTo(-34,43);
+        ctx.bezierCurveTo(27,24,-29,-7,26,-38);
+        ctx.bezierCurveTo(39,-49,-15,-73,0,-99);
+        ctx.stroke();
+
+        // Bright cutting point and reinforced base ring.
+        ctx.shadowColor="#d8f8ff";ctx.shadowBlur=24;
+        ctx.fillStyle="#f8fdff";ctx.strokeStyle="#59dfff";ctx.lineWidth=2.5;
+        ctx.beginPath();ctx.moveTo(0,-124);ctx.lineTo(9,-101);ctx.lineTo(0,-89);ctx.lineTo(-9,-101);ctx.closePath();
+        ctx.fill();ctx.stroke();
+        ctx.shadowBlur=10;
+        ctx.fillStyle="#242d39";ctx.strokeStyle="#e74a43";ctx.lineWidth=4;
+        ctx.beginPath();ctx.moveTo(-40,44);ctx.lineTo(-48,54);ctx.lineTo(-38,76);
+        ctx.lineTo(38,76);ctx.lineTo(48,54);ctx.lineTo(40,44);
+        ctx.closePath();ctx.fill();ctx.stroke();
+
+        // Six bolts on the rear collar.
+        ctx.fillStyle="#ffd27b";
+        for(var bolt=0;bolt<6;bolt++){
+            var boltAngle=bolt*Math.PI/3;
+            ctx.beginPath();ctx.arc(Math.cos(boltAngle)*39,59+Math.sin(boltAngle)*11,2.3,0,Math.PI*2);ctx.fill();
+        }
+        ctx.restore();
     }
     var autoDrills=Array.isArray(_superState.gurrenAutoDrills)?_superState.gurrenAutoDrills:[];
     if(autoDrills.length){
