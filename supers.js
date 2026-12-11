@@ -144,7 +144,8 @@ let _superState = {
     gurrenBurrowUntil: 0, gurrenStoneUntil: 0, gurrenStoneCharges: 0, gurrenDrillReadyAt: 0,
     gurrenDrill: null, gurrenTrailStones: [], gurrenDigParticles: [], gurrenInputKeys: {}, gurrenInputBound: false,
     gurrenAutoDrills: [], gurrenAutoDrillReadyAt: 0,
-    gurrenDrillCharge: null, gurrenThrownDrill: null, gurrenThrowReadyAt: 0
+    gurrenDrillCharge: null, gurrenThrownDrill: null, gurrenThrowReadyAt: 0,
+    gurrenArkShip: null, gurrenArkShots: [], gurrenArkReadyAt: 0, gurrenArkPilotMode: false
 };
 
 function mbZenoEraseNow() {
@@ -2649,7 +2650,7 @@ function getGurrenStonePositions() {
 }
 window.MBGurrenGetStonePositions = getGurrenStonePositions;
 
-const GURREN_COMBAT_FORM_MAX = 2; // Сейчас в бою реализованы только Гуррен и Гуррен Лаганн.
+const GURREN_COMBAT_FORM_MAX = 3; // В бою доступны Гуррен, Гуррен-Лаганн и Арк-Гуррен-Лаганн.
 function mbGurrenSelectedLevel() {
     var card=typeof getMainCard==="function"?getMainCard():null;
     if(!card||card.gurrenCard!==true)return 1;
@@ -2671,25 +2672,34 @@ function mbGurrenIsEmpowered() {
 function mbGurrenIsLevelTwo() {
     return mbGurrenIsEmpowered() && mbGurrenActiveLevel() >= 2;
 }
-window.MBGurrenGetTransformScale = function() { return mbGurrenActiveLevel() >= 2 ? 2.5 : 1.5; };
+window.MBGurrenGetTransformScale = function() {
+    var level=mbGurrenActiveLevel();
+    return level>=3?4:(level>=2?2.5:1.5);
+};
 window.MBGurrenGetSelectedLevel = mbGurrenSelectedLevel;
 window.MBGurrenGetActiveLevel = mbGurrenActiveLevel;
 function mbGurrenReduceIncomingDamage(amount) {
     var value=Math.max(0,Number(amount)||0);
     if(value<=0)return 0;
+    if(typeof window.MBGurrenArkCoverDamage==="function" && window.MBGurrenArkCoverDamage(value)) return 0;
     var charge=_superState&&_superState.gurrenDrillCharge;
     if(charge&&Date.now()<Number(charge.fireAt||0)){
-        // During the 1.5 second anime-style drill assembly, 80% of damage is absorbed.
+        // Во время сборки бура поглощается 80% входящего урона.
         return Math.max(0,Math.floor(value*0.20));
     }
     if (!mbGurrenIsEmpowered()) return value;
-    // Level 1 absorbs 70%; Gurren-Lagann (level 2+) absorbs 25%.
-    return Math.max(1,Math.floor(value*(mbGurrenIsLevelTwo()?0.75:0.30)));
+    var level=mbGurrenActiveLevel();
+    if(level>=3) return Math.max(1,Math.floor(value*0.40)); // Арк: 60% поглощения.
+    if(level>=2) return Math.max(1,Math.floor(value*0.75)); // Гуррен-Лаганн: 25% поглощения.
+    return Math.max(1,Math.floor(value*0.30)); // Гуррен: 70% поглощения.
 }
 function mbGurrenBoostOutgoingDamage(amount) {
     var value=Math.max(0,Number(amount)||0);
     if (!mbGurrenIsEmpowered() || value <= 0) return value;
-    return Math.max(1,Math.floor(value*(mbGurrenIsLevelTwo()?1.75:1.10)));
+    // После установки корабля игрок сохраняет модель и мобильность второй формы,
+    // но его личный бонус урона отключён. У Арка тоже нет бонуса прямого урона.
+    if(_superState.gurrenArkPilotMode || mbGurrenActiveLevel()>=3) return value;
+    return Math.max(1,Math.floor(value*(mbGurrenActiveLevel()>=2?1.75:1.10)));
 }
 function mbGurrenBlockSourceAttack(sourceAction) {
     if(!mbGurrenIsEmpowered()||!sourceAction||typeof sourceAction!=="object"||sourceAction._mbGurrenBlocked)return false;
@@ -2888,7 +2898,8 @@ function mbGurrenRemoveAutoTarget(ctxB,target) {
     return removed;
 }
 function tickGurrenAutoDrills(ctxB,dt) {
-    if (!mbGurrenIsLevelTwo()) {
+    var activeLevel=mbGurrenActiveLevel();
+    if (!mbGurrenIsEmpowered() || activeLevel<2 || _superState.gurrenArkPilotMode) {
         _superState.gurrenAutoDrills=[];
         _superState.gurrenAutoDrillReadyAt=0;
         return;
@@ -2896,6 +2907,7 @@ function tickGurrenAutoDrills(ctxB,dt) {
     var now=Date.now();
     var drills=Array.isArray(_superState.gurrenAutoDrills)?_superState.gurrenAutoDrills:(_superState.gurrenAutoDrills=[]);
     var list=mbGurrenAutoTargetList(ctxB);
+    var launchInterval=activeLevel>=3?1000:1500;
     if (now>=Number(_superState.gurrenAutoDrillReadyAt||0)) {
         var hx=Number(ctxB.getHeartX())||0, hy=Number(ctxB.getHeartY())||0;
         var nearest=null, nearestDist=Infinity;
@@ -2909,7 +2921,7 @@ function tickGurrenAutoDrills(ctxB,dt) {
             drills.push({x:hx,y:hy-9,target:nearest,angle:0,life:2.5,trail:[]});
             if(typeof playArenaSound==="function")playArenaSound(360,"triangle",0.12,0.045);
         }
-        _superState.gurrenAutoDrillReadyAt=now+1500;
+        _superState.gurrenAutoDrillReadyAt=now+launchInterval;
     }
     var dtSafe=Math.min(0.06,Math.max(0.001,Number(dt)||0.016));
     for(var i=drills.length-1;i>=0;i--){
@@ -2937,6 +2949,299 @@ function tickGurrenAutoDrills(ctxB,dt) {
         drill.life-=dtSafe;
         if(drill.life<=0)drills.splice(i,1);
     }
+}
+
+
+// ============================================================
+// АРК-ГУРРЕН-ЛАГАНН: корабль-укрытие и шесть независимых пушек.
+// Корабль остаётся отдельной сущностью на арене, пока его HP не опустится до нуля.
+// ============================================================
+function mbGurrenArkShipForContext(ctxB) {
+    var ship=_superState&&_superState.gurrenArkShip;
+    if(!ship||!(Number(ship.hp)>0))return null;
+    if(ctxB&&ship.contextType&&ctxB.type&&ship.contextType!==ctxB.type)return null;
+    return ship;
+}
+function mbGurrenArkApplyShipDamage(amount,ctxB,reason) {
+    var ship=mbGurrenArkShipForContext(ctxB);
+    if(!ship)return false;
+    var damage=Math.max(1,Math.min(ship.maxHp*0.25,Math.floor(Number(amount)||1)));
+    ship.hp=Math.max(0,ship.hp-damage);
+    ship.lastHitAt=Date.now();
+    if(ship.hp<=0){
+        var sx=ship.x,sy=ship.y;
+        _superState.gurrenArkShip=null;
+        _superState.gurrenArkShots=[];
+        if(ctxB&&typeof ctxB.spawnFloatingText==="function")ctxB.spawnFloatingText(sx,sy-62,"АРК УНИЧТОЖЕН!","#ff604f");
+        if(ctxB&&typeof ctxB.addShake==="function")ctxB.addShake(18);
+        if(ctxB&&typeof ctxB.addFlash==="function")ctxB.addFlash(7,"#ff4d3d");
+        if(typeof playArenaSound==="function")playArenaSound(48,"sawtooth",0.5,0.2);
+        updateSuperButton();
+    }else if(Date.now()-Number(ship.lastDamageTextAt||0)>650){
+        ship.lastDamageTextAt=Date.now();
+        if(ctxB&&typeof ctxB.spawnFloatingText==="function")ctxB.spawnFloatingText(ship.x,ship.y-57,"АРК -"+Math.ceil(damage)+" HP","#ffb06d");
+    }
+    return true;
+}
+window.MBGurrenArkCoverDamage=function(amount){
+    var ctxB=typeof getBossContext==="function"?getBossContext():null;
+    var ship=mbGurrenArkShipForContext(ctxB);
+    if(!ship||!ctxB||typeof ctxB.getHeartX!=="function"||typeof ctxB.getHeartY!=="function")return false;
+    var px=Number(ctxB.getHeartX())||0,py=Number(ctxB.getHeartY())||0;
+    // Центральная открытая площадка-кабина: на ней игрок может стоять и укрываться.
+    if(Math.abs(px-ship.x)>54||py<ship.y-43||py>ship.y-5)return false;
+    mbGurrenArkApplyShipDamage(amount,ctxB,"player cover");
+    return true;
+};
+function mbGurrenArkProjectilePoint(projectile) {
+    var kind=String(projectile.type||projectile.kind||"").toLowerCase();
+    var x=Number(projectile.x)||0,y=Number(projectile.y)||0;
+    var radius=Math.max(5,Number(projectile.radius)||0);
+    if(kind!=="circle"&&kind!=="rainbow"&&kind!=="orb"&&kind!=="bullet"&&kind!=="shot"){
+        var size=Math.max(8,Number(projectile.size)||Number(projectile.width)||16);
+        x+=size*0.5;y+=Math.max(0,Number(projectile.height)||size)*0.5;
+        radius=Math.max(radius,size*0.38);
+    }
+    return {x:x,y:y,radius:radius||7};
+}
+function mbGurrenArkBulletHitsShip(projectile,ship) {
+    if(!projectile||!ship||projectile.hit||projectile.destroyed||projectile.oneshot||projectile.dioAggroNoPlayer)return false;
+    var kind=String(projectile.type||projectile.kind||"").toLowerCase();
+    if(/wall|laser|beam|field|zone|mark|trace|platform|floor|heal|warning|telegraph|dome|bomb|explosion|barrier/.test(kind))return false;
+    if(!mbGurrenIsAutoTarget(projectile))return false;
+    var point=mbGurrenArkProjectilePoint(projectile);
+    var halfW=ship.width*0.5,top=ship.y-39,bottom=ship.y+43;
+    return point.x+point.radius>=ship.x-halfW&&point.x-point.radius<=ship.x+halfW&&
+        point.y+point.radius>=top&&point.y-point.radius<=bottom;
+}
+function mbGurrenArkSpawnBurst(ctxB,x,y,color) {
+    var particles=null;
+    try{particles=ctxB&&typeof ctxB.getParticles==="function"?ctxB.getParticles():null;}catch(e){}
+    if(!Array.isArray(particles))return;
+    var cap=window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects()?90:180;
+    for(var i=0;i<8&&particles.length<cap;i++){
+        var angle=Math.random()*Math.PI*2,speed=1.5+Math.random()*3.2;
+        particles.push({x:x,y:y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:16,maxLife:16,color:color||"#ffb34e",size:2+Math.random()*2.5});
+    }
+}
+function tickGurrenArkShip(ctxB,dt) {
+    var ship=mbGurrenArkShipForContext(ctxB);
+    if(!ship){
+        if(_superState.gurrenArkShip&&ctxB&&_superState.gurrenArkShip.contextType&&ctxB.type!==_superState.gurrenArkShip.contextType){
+            _superState.gurrenArkShip=null;_superState.gurrenArkShots=[];
+        }
+        return;
+    }
+    var now=Date.now(),dtSafe=Math.min(0.08,Math.max(0.001,Number(dt)||0.016));
+    var targets=mbGurrenAutoTargetList(ctxB);
+    // Вражеские пули, попавшие в корпус корабля, расходуют его HP вместо HP игрока.
+    for(var ai=targets.length-1;ai>=0;ai--){
+        var incoming=targets[ai];
+        if(!mbGurrenArkBulletHitsShip(incoming,ship))continue;
+        var point=mbGurrenArkProjectilePoint(incoming);
+        var dmg=Number(incoming.damage)||Number(incoming.dmg)||Number(incoming.power)||Math.max(6,ship.maxHp*0.035);
+        mbGurrenRemoveAutoTarget(ctxB,incoming);
+        mbGurrenArkApplyShipDamage(dmg,ctxB,"projectile");
+        mbGurrenArkSpawnBurst(ctxB,point.x,point.y,"#ff815d");
+        if(!_superState.gurrenArkShip)return;
+    }
+
+    var guns=ship.cannons||[];
+    var shots=Array.isArray(_superState.gurrenArkShots)?_superState.gurrenArkShots:(_superState.gurrenArkShots=[]);
+    // Каждая пушка имеет собственный интервал 0,5–2 секунды и свой target lock.
+    for(var gi=0;gi<guns.length;gi++){
+        var gun=guns[gi];
+        if(now<Number(gun.nextFireAt||0))continue;
+        var muzzleX=ship.x+gun.offsetX,muzzleY=ship.y+gun.offsetY;
+        var target=null,targetDist=Infinity;
+        for(var ti=0;ti<targets.length;ti++){
+            var candidate=targets[ti];
+            if(!mbGurrenIsAutoTarget(candidate)||candidate._mbGurrenArkTargeted)continue;
+            var point=mbGurrenArkProjectilePoint(candidate);
+            var dist=Math.hypot(point.x-muzzleX,point.y-muzzleY);
+            if(dist<targetDist&&dist<310){target=candidate;targetDist=dist;}
+        }
+        var boss=null;
+        if(!target&&typeof ctxB.getBossPosition==="function"){
+            try{boss=ctxB.getBossPosition();}catch(e){}
+        }
+        if(target){
+            target._mbGurrenArkTargeted=true;
+            var tp=mbGurrenArkProjectilePoint(target);
+            gun.angle=Math.atan2(tp.y-muzzleY,tp.x-muzzleX);
+            shots.push({x:muzzleX,y:muzzleY,target:target,targetKind:"projectile",gunIndex:gi,angle:gun.angle,speed:560,life:2.2});
+        }else if(boss&&Number.isFinite(Number(boss.x))&&Number.isFinite(Number(boss.y))){
+            gun.angle=Math.atan2(Number(boss.y)-muzzleY,Number(boss.x)-muzzleX);
+            shots.push({x:muzzleX,y:muzzleY,targetKind:"boss",gunIndex:gi,angle:gun.angle,speed:560,life:2.2});
+        }
+        gun.nextFireAt=now+500+Math.random()*1500;
+        gun.flashUntil=now+130;
+        if(typeof playArenaSound==="function")playArenaSound(105+gi*13,"square",0.1,0.045);
+    }
+
+    for(var si=shots.length-1;si>=0;si--){
+        var shot=shots[si],tx=0,ty=0;
+        if(shot.targetKind==="projectile"){
+            if(!shot.target||shot.target._mbGurrenAutoDestroyed||targets.indexOf(shot.target)<0||!mbGurrenIsAutoTarget(shot.target)){
+                if(shot.target)shot.target._mbGurrenArkTargeted=false;
+                shots.splice(si,1);continue;
+            }
+            var bulletPoint=mbGurrenArkProjectilePoint(shot.target);
+            tx=bulletPoint.x;ty=bulletPoint.y;
+        }else{
+            var bossPos=null;
+            try{bossPos=typeof ctxB.getBossPosition==="function"?ctxB.getBossPosition():null;}catch(e){}
+            if(!bossPos){shots.splice(si,1);continue;}
+            tx=Number(bossPos.x)||0;ty=Number(bossPos.y)||0;
+        }
+        var dx=tx-shot.x,dy=ty-shot.y,dist=Math.hypot(dx,dy)||1;
+        shot.angle=Math.atan2(dy,dx);
+        var step=shot.speed*dtSafe;
+        if(dist<=step+(shot.targetKind==="projectile"?mbGurrenArkProjectilePoint(shot.target).radius+5:18)){
+            if(shot.targetKind==="projectile"){
+                var target=shot.target;
+                var hitPoint=mbGurrenArkProjectilePoint(target);
+                mbGurrenRemoveAutoTarget(ctxB,target);
+                target._mbGurrenArkTargeted=false;
+                mbGurrenArkSpawnBurst(ctxB,hitPoint.x,hitPoint.y,"#ffe28a");
+            }else{
+                var maxHp=typeof ctxB.getBossMaxHp==="function"?Number(ctxB.getBossMaxHp())||0:0;
+                var damage=Math.max(1,Math.floor(maxHp*0.0018));
+                if(typeof window.MBApplyBossDamage==="function")window.MBApplyBossDamage(ctxB,damage,"Арк-Гуррен-Лаганн: пушка "+(shot.gunIndex+1));
+                else if(typeof ctxB.damageBoss==="function")ctxB.damageBoss(damage);
+                mbGurrenArkSpawnBurst(ctxB,tx,ty,"#ffbf63");
+            }
+            shots.splice(si,1);continue;
+        }
+        shot.x+=dx/dist*step;shot.y+=dy/dist*step;shot.life-=dtSafe;
+        if(shot.life<=0){
+            if(shot.target)shot.target._mbGurrenArkTargeted=false;
+            shots.splice(si,1);
+        }
+    }
+}
+function renderGurrenArkShip(ctx,ship) {
+    if(!ctx||!ship)return;
+    var now=Date.now(),hpRatio=Math.max(0,Math.min(1,ship.hp/Math.max(1,ship.maxHp)));
+    ctx.save();ctx.translate(ship.x,ship.y);
+    // Реальная форма корабля: вытянутый корпус, палуба, рубка, двигатели и шесть турелей.
+    ctx.save();ctx.globalAlpha=0.28;ctx.fillStyle="#000";ctx.beginPath();ctx.ellipse(0,43,148,19,0,0,Math.PI*2);ctx.fill();ctx.restore();
+    ctx.save();ctx.globalCompositeOperation="lighter";ctx.shadowColor="#e44b36";ctx.shadowBlur=18;
+    ctx.fillStyle="rgba(226,67,48,.22)";ctx.beginPath();ctx.moveTo(-138,5);ctx.lineTo(-96,-25);ctx.lineTo(91,-25);ctx.lineTo(140,4);ctx.lineTo(119,31);ctx.lineTo(-118,31);ctx.closePath();ctx.fill();ctx.restore();
+    var hull=ctx.createLinearGradient(0,-24,0,48);
+    hull.addColorStop(0,"#aebac7");hull.addColorStop(.24,"#526274");hull.addColorStop(.68,"#263343");hull.addColorStop(1,"#111923");
+    ctx.fillStyle=hull;ctx.strokeStyle="#d8e6ee";ctx.lineWidth=2.2;
+    ctx.beginPath();ctx.moveTo(-142,4);ctx.lineTo(-111,-24);ctx.lineTo(101,-24);ctx.lineTo(143,3);ctx.lineTo(121,31);ctx.lineTo(87,43);ctx.lineTo(-91,43);ctx.lineTo(-125,29);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle="#9f2432";ctx.strokeStyle="#ff8d72";ctx.lineWidth=1.7;
+    ctx.beginPath();ctx.moveTo(-133,8);ctx.lineTo(-105,27);ctx.lineTo(110,27);ctx.lineTo(136,7);ctx.lineTo(120,32);ctx.lineTo(89,42);ctx.lineTo(-91,42);ctx.lineTo(-121,30);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle="#f1b94c";ctx.strokeStyle="#5b3b27";ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(-104,-24);ctx.lineTo(98,-24);ctx.lineTo(86,-11);ctx.lineTo(-88,-11);ctx.closePath();ctx.fill();ctx.stroke();
+    // Central bridge/cabin stays transparent enough for the heart to remain visible above it.
+    ctx.fillStyle="#25364b";ctx.strokeStyle="#d4e5ef";ctx.lineWidth=1.8;
+    ctx.beginPath();ctx.moveTo(-38,-31);ctx.lineTo(31,-31);ctx.lineTo(48,-8);ctx.lineTo(34,5);ctx.lineTo(-34,5);ctx.lineTo(-48,-8);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle="#74d9ed";ctx.globalAlpha=.78;
+    ctx.beginPath();ctx.moveTo(-28,-26);ctx.lineTo(23,-26);ctx.lineTo(34,-9);ctx.lineTo(-34,-9);ctx.closePath();ctx.fill();ctx.globalAlpha=1;
+    // Wing stripes and engine glow.
+    ctx.fillStyle="#e9b64e";ctx.beginPath();ctx.moveTo(-119,0);ctx.lineTo(-91,-11);ctx.lineTo(-70,-5);ctx.lineTo(-102,12);ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.moveTo(119,0);ctx.lineTo(91,-11);ctx.lineTo(70,-5);ctx.lineTo(102,12);ctx.closePath();ctx.fill();
+    for(var engine=-1;engine<=1;engine++){
+        var ex=engine*55;
+        ctx.fillStyle="#171e2b";ctx.strokeStyle="#8196aa";ctx.lineWidth=1.3;ctx.beginPath();ctx.roundRect(ex-13,31,26,13,5);ctx.fill();ctx.stroke();
+        ctx.fillStyle="#56dff5";ctx.shadowColor="#57dcff";ctx.shadowBlur=10;
+        ctx.beginPath();ctx.ellipse(ex,45+Math.sin(now/75+engine)*2,6,9,0,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+    }
+    // Six physically separated cannon turrets.
+    (ship.cannons||[]).forEach(function(gun,index){
+        var gx=gun.offsetX,gy=gun.offsetY;
+        ctx.save();ctx.translate(gx,gy);ctx.rotate(Number(gun.angle)||-Math.PI/2);
+        if(Number(gun.flashUntil)>now){
+            ctx.globalCompositeOperation="lighter";ctx.fillStyle="#fff4b8";ctx.shadowColor="#ff9a49";ctx.shadowBlur=20;
+            ctx.beginPath();ctx.arc(18,0,7,0,Math.PI*2);ctx.fill();
+        }
+        ctx.fillStyle="#1a2431";ctx.strokeStyle="#b6c4ce";ctx.lineWidth=1.4;
+        ctx.fillRect(-8,-7,16,14);ctx.strokeRect(-8,-7,16,14);
+        ctx.fillStyle=index%2?"#b73a42":"#d7a64d";ctx.fillRect(-4,-4,9,8);
+        ctx.fillStyle="#d6e0e8";ctx.strokeStyle="#101821";ctx.lineWidth=1;
+        ctx.beginPath();ctx.roundRect(2,-3,27,6,2);ctx.fill();ctx.stroke();
+        ctx.restore();
+    });
+    ctx.restore();
+
+    // Moving cannon shells are rendered separately from the hull.
+    var shots=Array.isArray(_superState.gurrenArkShots)?_superState.gurrenArkShots:[];
+    ctx.save();ctx.globalCompositeOperation="lighter";
+    shots.forEach(function(shot){
+        ctx.save();ctx.translate(shot.x,shot.y);ctx.rotate(shot.angle||0);
+        ctx.shadowColor="#ff9b48";ctx.shadowBlur=14;ctx.fillStyle="#fff0bd";
+        ctx.beginPath();ctx.moveTo(10,0);ctx.lineTo(-5,-4);ctx.lineTo(-2,0);ctx.lineTo(-5,4);ctx.closePath();ctx.fill();
+        ctx.strokeStyle="#e34e3d";ctx.lineWidth=2;ctx.stroke();ctx.restore();
+    });
+    ctx.restore();
+
+    // Ship HP bar and numeric readout.
+    var barW=126,barY=ship.y+54;
+    ctx.save();ctx.globalAlpha=.95;ctx.fillStyle="rgba(8,13,20,.88)";ctx.fillRect(ship.x-barW/2-3,barY-5,barW+6,18);
+    ctx.fillStyle="#4a1b22";ctx.fillRect(ship.x-barW/2,barY,barW,8);
+    ctx.fillStyle=hpRatio>.45?"#48d99a":"#ff5a49";ctx.fillRect(ship.x-barW/2,barY,barW*hpRatio,8);
+    ctx.strokeStyle="#edf6fa";ctx.lineWidth=1;ctx.strokeRect(ship.x-barW/2,barY,barW,8);
+    ctx.fillStyle="#fff";ctx.font="bold 9px monospace";ctx.textAlign="center";ctx.fillText("АРК "+Math.ceil(ship.hp)+" / "+Math.ceil(ship.maxHp),ship.x,barY+17);
+    ctx.restore();
+}
+function useGurrenArkInstallSkill() {
+    if(!isGurrenMainCard()||!_superState.gurrenTransformed||mbGurrenActiveLevel()!==3){
+        if(typeof showFloatingText==="function")showFloatingText("Арк доступен только в третьей форме.","#ff7777");
+        return false;
+    }
+    var ctxB=typeof getBossContext==="function"?getBossContext():null;
+    if(!ctxB)return false;
+    if(mbGurrenArkShipForContext(ctxB)){
+        if(typeof showFloatingText==="function")showFloatingText("Арк уже установлен на арене!","#ffb347");
+        return false;
+    }
+    var now=Date.now(),readyAt=Math.max(0,Number(_superState.gurrenArkReadyAt)||0);
+    if(now<readyAt){
+        if(typeof showFloatingText==="function")showFloatingText("Арк перезаряжается: "+Math.ceil((readyAt-now)/1000)+"с","#ffb347");
+        updateSuperButton();return false;
+    }
+    var maxPlayerHp=typeof ctxB.getPlayerMaxHp==="function"?Number(ctxB.getPlayerMaxHp())||100:100;
+    var maxShipHp=Math.max(300,Math.min(1200,Math.floor(maxPlayerHp*3)));
+    var cx=Number(ctxB.getHeartX())||200,cy=Number(ctxB.getHeartY())||300;
+    var shipX=Math.max(150,Math.min(250,cx));
+    var shipY=Math.max(128,Math.min(412,cy+28));
+    var offsets=[-105,-63,-21,21,63,105];
+    var guns=offsets.map(function(offset,index){
+        return {offsetX:offset,offsetY:-20+(index%2)*7,nextFireAt:now+500+Math.random()*1500,angle:-Math.PI/2,flashUntil:0};
+    });
+    _superState.gurrenArkShip={
+        x:shipX,y:shipY,width:282,height:92,hp:maxShipHp,maxHp:maxShipHp,
+        createdAt:now,contextType:ctxB.type||"arena",lastHitAt:0,lastDamageTextAt:0,cannons:guns
+    };
+    _superState.gurrenArkShots=[];
+    _superState.gurrenArkReadyAt=now+30000;
+
+    // После запуска Арка игрок остаётся в облике Гуррен-Лаганна,
+    // но получает только скорость и поглощение урона второй формы.
+    var baseSize=Number(_superState.gurrenOriginalSize)||Number(ctxB.getHeartSize())/4||14;
+    var baseHitbox=Number(_superState.gurrenOriginalHitbox)||Number(ctxB.getHeartHitbox&&ctxB.getHeartHitbox())/4||6;
+    var baseSpeed=Number(_superState.gurrenOriginalSpeed)||Number(ctxB.getHeartSpeed())/0.70||1.2;
+    ctxB.setHeartSize(baseSize*2.5);
+    if(typeof ctxB.setHeartHitbox==="function")ctxB.setHeartHitbox(baseHitbox*2.5);
+    ctxB.setHeartSpeed(baseSpeed*1.15);
+    window._currentHeartSpeed=baseSpeed*1.15;
+    _superState.gurrenActiveLevel=2;
+    _superState.gurrenArkPilotMode=true;
+    _superState.gurrenAutoDrills=[];
+    _superState.gurrenAutoDrillReadyAt=0;
+    ctxB.setHeartX(shipX);
+    ctxB.setHeartY(shipY-25);
+    if(typeof ctxB.clampHeart==="function")ctxB.clampHeart();
+    if(typeof ctxB.addShake==="function")ctxB.addShake(18);
+    if(typeof ctxB.addFlash==="function")ctxB.addFlash(9,"#d44a3b");
+    if(typeof ctxB.spawnFloatingText==="function")ctxB.spawnFloatingText(shipX,shipY-66,"🚀 АРК-ГУРРЕН-ЛАГАНН УСТАНОВЛЕН!","#ffd17a");
+    if(typeof playArenaSound==="function"){playArenaSound(82,"sawtooth",0.28,0.12);playArenaSound(160,"triangle",0.38,0.1);}
+    mbGurrenPlayTransformSound(2);
+    updateSuperButton();
+    return true;
 }
 
 
@@ -3146,6 +3451,7 @@ function deactivateGurrenForm(contextOverride, resetCooldown) {
         }
     }
     _superState.gurrenTransformed=false;_superState.gurrenActiveLevel=0;_superState.gurrenContextType=null;
+    _superState.gurrenArkPilotMode=false;
     _superState.gurrenOriginalSize=null;_superState.gurrenOriginalHitbox=null;_superState.gurrenOriginalSpeed=null;
     _superState.gurrenBurrowUntil=0;_superState.gurrenDrill=null;_superState.gurrenTrailStones=[];
     _superState.gurrenDigParticles=[];
@@ -3228,8 +3534,9 @@ function mbGurrenApplyCombatLevel(targetLevel, contextOverride) {
         return false;
     }
     _superState.gurrenSwitchReadyAt=switchNow+1500;
-    var formScale=nextLevel>=2?2.5:1.5;
-    var speedBonus=nextLevel>=2?1.15:1.35;
+    _superState.gurrenArkPilotMode=false;
+    var formScale=nextLevel>=3?4:(nextLevel>=2?2.5:1.5);
+    var speedBonus=nextLevel>=3?0.70:(nextLevel>=2?1.15:1.35);
     ctxB.setHeartSize(_superState.gurrenOriginalSize*formScale);
     if(typeof ctxB.setHeartHitbox==="function"&&Number.isFinite(_superState.gurrenOriginalHitbox))
         ctxB.setHeartHitbox(_superState.gurrenOriginalHitbox*formScale);
@@ -3238,12 +3545,12 @@ function mbGurrenApplyCombatLevel(targetLevel, contextOverride) {
     _superState.gurrenActiveLevel=nextLevel;
     mbGurrenPlayTransformSound(nextLevel);
     _superState.gurrenAutoDrills=[];
-    _superState.gurrenAutoDrillReadyAt=nextLevel>=2?Date.now()+1500:0;
+    _superState.gurrenAutoDrillReadyAt=nextLevel>=3?Date.now()+1000:(nextLevel>=2?Date.now()+1500:0);
     _superState.gurrenTrailStones=[];
     _superState.gurrenStoneCharges=0;
     if(typeof ctxB.addShake==="function")ctxB.addShake(nextLevel>=2?14:9);
     if(typeof ctxB.addFlash==="function")ctxB.addFlash(nextLevel>=2?7:5,nextLevel>=2?"#52dfff":"#ff8c35");
-    var formName=nextLevel>=2?"ГУРРЕН ЛАГАНН":"ГУРРЕН";
+    var formName=nextLevel>=3?"АРК-ГУРРЕН-ЛАГАНН":(nextLevel>=2?"ГУРРЕН ЛАГАНН":"ГУРРЕН");
     if(typeof ctxB.spawnFloatingText==="function")ctxB.spawnFloatingText(ctxB.getHeartX(),ctxB.getHeartY()-38,"🔥 "+formName+"!","#ffb347");
     if(typeof sfxUIMastery==="function")sfxUIMastery();
     updateSuperButton();
@@ -3302,7 +3609,9 @@ function useGurrenFormSkill() {
         if(typeof showFloatingText==="function")showFloatingText("Сначала включи форму клавишей Q.","#ff7777");
         return false;
     }
-    return mbGurrenActiveLevel()>=2 ? useGurrenDrillThrowSkill() : useGurrenDrillSkill();
+    var level=mbGurrenActiveLevel();
+    if(level>=3)return useGurrenArkInstallSkill();
+    return level>=2 ? useGurrenDrillThrowSkill() : useGurrenDrillSkill();
 }
 function toggleSuper() {
     var isBossTestUltimate = typeof window !== "undefined" && !!window.__mbBossTestMode &&
@@ -3550,22 +3859,23 @@ function updateSuperButton() {
         if (wbHiddenForGurren) wbHiddenForGurren.style.display = "none";
         var activeFormLevel=mbGurrenActiveLevel();
         var skillHint=document.getElementById("arenaSkillHint");
-        if(skillHint)skillHint.textContent="⌨️ Q: ФОРМА · E: НАЗАД · R: РЫВОК / БУР";
+        if(skillHint)skillHint.textContent="⌨️ Q: ФОРМА · E: НАЗАД · R: РЫВОК / БУР / АРК";
         var maxFormLevel=mbGurrenMaxUnlockedLevel();
         var startFormLevel=mbGurrenSelectedLevel();
         if (gurrenToggleBtn) {
             gurrenToggleBtn.style.display = "block";
             gurrenToggleBtn.disabled = false;
             if(activeFormLevel<=0){
-                gurrenToggleBtn.textContent=startFormLevel>=2?"🔥 ЛАГАНН [Q]":"🌀 ГУРРЕН [Q]";
+                gurrenToggleBtn.textContent=startFormLevel>=3?"🚀 АРК [Q]":(startFormLevel>=2?"🔥 ЛАГАНН [Q]":"🌀 ГУРРЕН [Q]");
             }else if(activeFormLevel<maxFormLevel){
                 gurrenToggleBtn.textContent="⬆ ФОРМА [Q]";
             }else{
-                gurrenToggleBtn.textContent="🔥 ФОРМА · MAX";
+                gurrenToggleBtn.textContent=activeFormLevel>=3?"🚀 АРК · MAX":"🔥 ФОРМА · MAX";
             }
-            gurrenToggleBtn.style.background = activeFormLevel>=2
-                ? "linear-gradient(135deg,#176c9a,#3a2a82)"
-                : (activeFormLevel===1?"linear-gradient(135deg,#b34d23,#6f1c25)":"linear-gradient(135deg,#b74723,#e28a25)");
+            gurrenToggleBtn.style.background = activeFormLevel>=3
+                ? "linear-gradient(135deg,#9b442f,#df9b47)"
+                : (activeFormLevel>=2?"linear-gradient(135deg,#176c9a,#3a2a82)"
+                : (activeFormLevel===1?"linear-gradient(135deg,#b34d23,#6f1c25)":"linear-gradient(135deg,#b74723,#e28a25)"));
         }
         if (gurrenBackBtn) {
             var nowGurren=Date.now();
@@ -3579,16 +3889,25 @@ function updateSuperButton() {
             gurrenBackBtn.style.background=gurrenBackBtn.disabled?"#555":"linear-gradient(135deg,#505b70,#303846)";
         }
         if (gurrenDrillBtn) {
-            var useSpiralDrill=activeFormLevel>=2;
-            var gurrenReadyIn=useSpiralDrill
-                ? Math.max(0,Number(_superState.gurrenThrowReadyAt||0)-Date.now())
-                : Math.max(0,Number(_superState.gurrenDrillReadyAt||0)-Date.now());
+            var useArkSkill=activeFormLevel===3;
+            var useSpiralDrill=activeFormLevel===2;
+            var gurrenReadyIn=useArkSkill
+                ? Math.max(0,Number(_superState.gurrenArkReadyAt||0)-Date.now())
+                : (useSpiralDrill
+                    ? Math.max(0,Number(_superState.gurrenThrowReadyAt||0)-Date.now())
+                    : Math.max(0,Number(_superState.gurrenDrillReadyAt||0)-Date.now()));
             var gurrenActive=!!(_superState.gurrenDrill&&_superState.gurrenDrill.active);
             var gurrenProjectile=!!_superState.gurrenThrownDrill;
             var gurrenCharging=!!_superState.gurrenDrillCharge;
+            var arkAlreadyPlaced=!!mbGurrenArkShipForContext(getBossContext());
             gurrenDrillBtn.style.display=activeFormLevel>0?"block":"none";
-            gurrenDrillBtn.disabled=activeFormLevel<=0||gurrenReadyIn>0||(useSpiralDrill?(gurrenProjectile||gurrenCharging):gurrenActive);
-            if(useSpiralDrill){
+            gurrenDrillBtn.disabled=activeFormLevel<=0||gurrenReadyIn>0||
+                (useArkSkill?arkAlreadyPlaced:(useSpiralDrill?(gurrenProjectile||gurrenCharging):gurrenActive));
+            if(useArkSkill){
+                gurrenDrillBtn.textContent=arkAlreadyPlaced?"✅ АРК ПОСТАВЛЕН"
+                    :(gurrenReadyIn>0?"⏳ АРК "+Math.ceil(gurrenReadyIn/1000)+"с":"🚀 АРК [R]");
+                gurrenDrillBtn.style.background=gurrenDrillBtn.disabled?"#555":"linear-gradient(135deg,#9b442f,#df9b47)";
+            }else if(useSpiralDrill){
                 gurrenDrillBtn.textContent=gurrenCharging?"🌀 СБОРКА..."
                     :(gurrenProjectile?"🌀 БУР ЛЕТИТ"
                     :(gurrenReadyIn>0?"⏳ БУР "+Math.ceil(gurrenReadyIn/1000)+"с":"🌀 БУР [R]"));
@@ -4471,6 +4790,7 @@ function tickSupers() {
     if (dt > 0.1) dt = 0.1;
     _superLastTick = now;
     tickGurrenDrill(ctxB, dt);
+    tickGurrenArkShip(ctxB, dt);
     tickGurrenAutoDrills(ctxB, dt);
     tickGurrenThrownDrill(ctxB, dt);
 
@@ -5019,7 +5339,9 @@ function renderSuperVisuals() {
         ctx.restore();
     }
 
-    if (_superState.gurrenTransformed && mbGurrenActiveLevel() >= 2 && Number(_superState.gurrenBurrowUntil) <= Date.now()) {
+    var arkShip=mbGurrenArkShipForContext(ctxB);
+    if(arkShip)renderGurrenArkShip(ctx,arkShip);
+    if (_superState.gurrenTransformed && mbGurrenActiveLevel() === 2 && Number(_superState.gurrenBurrowUntil) <= Date.now()) {
         renderGurrenLagannMech(ctx,hx,hy);
     }
 
