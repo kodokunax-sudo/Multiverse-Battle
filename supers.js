@@ -2547,6 +2547,69 @@ function getSuperMainCardForCurrentFight() {
 
 
 
+const GURREN_FORM1_SPRITE = {
+    path: "Model/Gurren.png",
+    preloadKey: "gurrenForm1Model",
+    image: null,
+    loading: false,
+    failed: false
+};
+function getGurrenForm1Sprite() {
+    var entry=GURREN_FORM1_SPRITE;
+    if(entry.failed)return null;
+    if(entry.image&&entry.image.complete&&entry.image.naturalWidth>0)return entry.image;
+    if(!entry.image&&!entry.loading){
+        entry.loading=true;
+        try{
+            var preloaded=typeof window.getPreloadedImage==="function"
+                ?window.getPreloadedImage(entry.preloadKey,encodeURI(entry.path)):null;
+            var img=preloaded||new Image();
+            entry.image=img;
+            var onLoaded=function(){
+                entry.loading=false;
+                if(!img.naturalWidth){
+                    entry.failed=true;entry.image=null;
+                    console.warn("[GURREN] Не удалось загрузить модель первой формы:",entry.path);
+                }
+            };
+            var onFailed=function(){
+                entry.failed=true;entry.loading=false;entry.image=null;
+                console.warn("[GURREN] Не удалось загрузить модель первой формы:",entry.path);
+            };
+            if(!preloaded){
+                img.onload=onLoaded;img.onerror=onFailed;img.src=encodeURI(entry.path);
+            }else if(img.complete){
+                entry.loading=false;
+                if(!img.naturalWidth){entry.failed=true;entry.image=null;}
+            }else{
+                img.addEventListener("load",onLoaded,{once:true});
+                img.addEventListener("error",onFailed,{once:true});
+            }
+        }catch(e){
+            entry.failed=true;entry.loading=false;entry.image=null;
+            console.warn("[GURREN] Ошибка инициализации модели:",e);
+        }
+    }
+    return entry.image&&entry.image.complete&&entry.image.naturalWidth>0?entry.image:null;
+}
+function drawGurrenForm1Sprite(ctx,cx,cy,heartSize) {
+    var img=getGurrenForm1Sprite();
+    if(!img)return false;
+    var size=Math.max(8,Number(heartSize)||14);
+    // Keep the same aspect-fit approach used by Roger, Whitebeard and Oden.
+    var maxW=Math.max(22,size*2.85);
+    var maxH=Math.max(26,size*3.35);
+    var fit=Math.min(maxW/img.naturalWidth,maxH/img.naturalHeight);
+    var w=img.naturalWidth*fit,h=img.naturalHeight*fit;
+    ctx.save();
+    ctx.translate(cx,cy);
+    var potato=!!(window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects());
+    if(!potato){ctx.shadowColor="#e94339";ctx.shadowBlur=6;}
+    ctx.drawImage(img,-w/2,-h/2,w,h);
+    ctx.restore();
+    return true;
+}
+
 function isGurrenMainCard(card) {
     var selected = card || (typeof getMainCard === "function" ? getMainCard() : null);
     return !!(selected && selected.gurrenCard === true);
@@ -4947,6 +5010,10 @@ function renderSuperVisuals() {
         ctx.restore();
     }
 
+    if (_superState.gurrenTransformed && mbGurrenActiveLevel() === 1 && Number(_superState.gurrenBurrowUntil) <= Date.now()) {
+        // First Gurren form uses the actual Model/Gurren.png heart sprite.
+        drawGurrenForm1Sprite(ctx,hx,hy,hSize);
+    }
     if (_superState.gurrenTransformed && mbGurrenActiveLevel() >= 2 && Number(_superState.gurrenBurrowUntil) <= Date.now()) {
         renderGurrenLagannMech(ctx,hx,hy);
     }
