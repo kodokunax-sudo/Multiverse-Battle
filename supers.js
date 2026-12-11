@@ -2887,8 +2887,8 @@ function mbGurrenDrillBurst(ctxB,x,y,strong) {
     }
 }
 function useGurrenDrillThrowSkill() {
-    if(!isGurrenMainCard()||!_superState.gurrenTransformed||mbGurrenActiveLevel()<2){
-        if(typeof showFloatingText==="function")showFloatingText("Бросок бура доступен только во 2-й форме — Гуррен-Лаганн.","#ff7777");
+    if(!isGurrenMainCard()||!_superState.gurrenTransformed||mbGurrenActiveLevel()<1){
+        if(typeof showFloatingText==="function")showFloatingText("Сначала включи форму Гуррена клавишей Q.","#ff7777");
         return false;
     }
     var ctxB=typeof getBossContext==="function"?getBossContext():null;
@@ -3361,7 +3361,7 @@ function resetAllCooldowns() {
 function updateSuperButton() {
     updateWhitebeardSkillButton();
     if (typeof window !== "undefined" && window.__mbBossTestMode && window.__mbBossTestAbilityMode === "passive") {
-        ["superBtn","superBtn2","superBtnDeactivate","whitebeardSkillBtn","gurrenToggleBtn","gurrenBackBtn","gurrenDrillBtn","gurrenThrowBtn"].forEach(function(id){
+        ["superBtn","superBtn2","superBtnDeactivate","whitebeardSkillBtn","gurrenToggleBtn","gurrenBackBtn","gurrenDrillBtn"].forEach(function(id){
             var hiddenBtn=document.getElementById(id); if(hiddenBtn)hiddenBtn.style.display="none";
         });
         return;
@@ -3407,7 +3407,6 @@ function updateSuperButton() {
     var gurrenToggleBtn = document.getElementById("gurrenToggleBtn");
     var gurrenBackBtn = document.getElementById("gurrenBackBtn");
     var gurrenDrillBtn = document.getElementById("gurrenDrillBtn");
-    var gurrenThrowBtn = document.getElementById("gurrenThrowBtn");
     if (mainCard && mainCard.gurrenCard === true && (isUnique || isArena)) {
         btn.style.display = "none";
         if (btn2) btn2.style.display = "none";
@@ -3416,28 +3415,31 @@ function updateSuperButton() {
         if (wbHiddenForGurren) wbHiddenForGurren.style.display = "none";
         var activeFormLevel=mbGurrenActiveLevel();
         var skillHint=document.getElementById("arenaSkillHint");
-        if(skillHint)skillHint.textContent="⌨️ Q — следующая форма · E — предыдущая форма · R — буровой рывок · F — бросок бура";
+        if(skillHint)skillHint.textContent="⌨️ Q: ФОРМА · E: БУР · R: РЫВОК";
         var maxFormLevel=mbGurrenMaxUnlockedLevel();
         var startFormLevel=mbGurrenSelectedLevel();
         if (gurrenToggleBtn) {
             gurrenToggleBtn.style.display = "block";
             gurrenToggleBtn.disabled = false;
             if(activeFormLevel<=0){
-                gurrenToggleBtn.textContent=startFormLevel>=2?"🔥 ГУРРЕН ЛАГАНН [Q]":"🌀 ГУРРЕН [Q]";
+                gurrenToggleBtn.textContent=startFormLevel>=2?"🔥 ЛАГАНН [Q]":"🌀 ГУРРЕН [Q]";
             }else if(activeFormLevel<maxFormLevel){
-                gurrenToggleBtn.textContent="⬆ СЛЕДУЮЩАЯ ФОРМА [Q]";
+                gurrenToggleBtn.textContent="⬆ ФОРМА [Q]";
             }else{
-                gurrenToggleBtn.textContent="🔥 "+(activeFormLevel>=2?"ГУРРЕН ЛАГАНН":"ГУРРЕН")+" · MAX";
+                gurrenToggleBtn.textContent="🔥 ФОРМА · MAX";
             }
             gurrenToggleBtn.style.background = activeFormLevel>=2
                 ? "linear-gradient(135deg,#176c9a,#3a2a82)"
                 : (activeFormLevel===1?"linear-gradient(135deg,#b34d23,#6f1c25)":"linear-gradient(135deg,#b74723,#e28a25)");
         }
         if (gurrenBackBtn) {
+            var throwReadyIn=Math.max(0,Number(_superState.gurrenThrowReadyAt||0)-Date.now());
+            var throwInFlight=!!_superState.gurrenThrownDrill;
             gurrenBackBtn.style.display=activeFormLevel>0?"block":"none";
-            gurrenBackBtn.disabled=activeFormLevel<=0||!!(_superState.gurrenDrill&&_superState.gurrenDrill.active);
-            gurrenBackBtn.textContent=activeFormLevel>=2?"⬇ ГУРРЕН [E]":"⬇ ОБЫЧНОЕ СЕРДЕЧКО [E]";
-            gurrenBackBtn.style.background=gurrenBackBtn.disabled?"#555":"linear-gradient(135deg,#505b70,#303846)";
+            gurrenBackBtn.disabled=activeFormLevel<=0||throwReadyIn>0||throwInFlight;
+            gurrenBackBtn.textContent=throwInFlight?"🌀 БУР..."
+                :(throwReadyIn>0?"⏳ БУР "+Math.ceil(throwReadyIn/1000)+"с":"🌀 БУР [E]");
+            gurrenBackBtn.style.background=gurrenBackBtn.disabled?"#555":"linear-gradient(135deg,#176c9a,#3a2a82)";
         }
         if (gurrenDrillBtn) {
             var gurrenReadyIn = Math.max(0, Number(_superState.gurrenDrillReadyAt || 0) - Date.now());
@@ -3446,28 +3448,17 @@ function updateSuperButton() {
             gurrenDrillBtn.disabled = activeFormLevel<=0 || gurrenReadyIn > 0 || gurrenActive;
             gurrenDrillBtn.textContent = gurrenActive
                 ? "⛏ РЫВОК ×2 · " + Math.max(0, (_superState.gurrenDrill.endsAt - Date.now()) / 1000).toFixed(1) + "с"
-                : (gurrenReadyIn > 0 ? "⏳ БУРОВОЙ РЫВОК (" + Math.ceil(gurrenReadyIn / 1000) + "с)" : "⛏ БУРОВОЙ РЫВОК [R]");
+                : (gurrenReadyIn > 0 ? "⏳ РЫВОК " + Math.ceil(gurrenReadyIn / 1000) + "с" : "⛏ РЫВОК [R]");
             gurrenDrillBtn.style.background = gurrenDrillBtn.disabled ? "#555" : "linear-gradient(135deg,#8b6037,#c58c4c)";
             gurrenDrillBtn.style.animation = gurrenDrillBtn.disabled ? "none" : "superPulse 2s infinite";
         }
-        if (gurrenThrowBtn) {
-            var throwReadyIn=Math.max(0,Number(_superState.gurrenThrowReadyAt||0)-Date.now());
-            var throwInFlight=!!_superState.gurrenThrownDrill;
-            gurrenThrowBtn.style.display=activeFormLevel>=2?"block":"none";
-            gurrenThrowBtn.disabled=activeFormLevel<2||throwReadyIn>0||throwInFlight;
-            gurrenThrowBtn.textContent=throwInFlight?"🌀 БУР В ПОЛЁТЕ"
-                :(throwReadyIn>0?"⏳ БРОСОК БУРА ("+Math.ceil(throwReadyIn/1000)+"с)":"🌀 БРОСОК БУРА [F]");
-            gurrenThrowBtn.style.background=gurrenThrowBtn.disabled?"#555":"linear-gradient(135deg,#176c9a,#3a2a82)";
-            gurrenThrowBtn.style.animation=gurrenThrowBtn.disabled?"none":"superPulse 2s infinite";
-        }
-        return;
+remove F button logic        return;
     }
     if (gurrenToggleBtn) gurrenToggleBtn.style.display = "none";
     if (gurrenBackBtn) gurrenBackBtn.style.display = "none";
     var defaultSkillHint=document.getElementById("arenaSkillHint");
     if(defaultSkillHint)defaultSkillHint.textContent="⚡ Навыки: 1 E · 2 R · 3 F · 4 G · 5 C | Q — переключаемый навык";
     if (gurrenDrillBtn) gurrenDrillBtn.style.display = "none";
-    if (gurrenThrowBtn) gurrenThrowBtn.style.display = "none";
     if (_superState.gurrenTransformed) deactivateGurrenForm(getBossContext(), false);
 
     if (!isUnique && !isArena) {
