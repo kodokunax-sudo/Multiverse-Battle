@@ -2804,6 +2804,9 @@ function applyHit(dmg, textMsg, isTrueOneshot, ignoreInvulnerability, sourceActi
         try { dmg = window.MBBossTestModifyIncomingDamage(dmg, "arena"); } catch(e) {}
         if (dmg <= 0) return;
     }
+    // На палубе Арка попадание сначала принимает корабль, а не игрока.
+    if (typeof window !== "undefined" && typeof window.MBGurrenArkCoverDamage === "function" &&
+        window.MBGurrenArkCoverDamage(dmg)) return;
     // ★ БЕЛОУС + ТАКАБА: поглощение урона ★
     if (typeof applyWhitebeardPassiveReduction === 'function') {
         dmg = applyWhitebeardPassiveReduction(dmg);
