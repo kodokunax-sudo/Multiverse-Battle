@@ -1236,8 +1236,8 @@
             
             if (a && b && c && d && e && f && g && h) {
                 console.log("╔════════════════════════════════════════════════════╗");
-                console.log("║  🔨 CRAFTING v3.1 загружено                        ║");
-                console.log("║  ✅ ПРЯМОЕ сохранение в localStorage               ║");
+                console.log("║  🔨 CRAFTING v3.2 загружено                        ║");
+                console.log("║  ✅ Слоты изолированы, sidecar не перетирает save  ║");
                 console.log("║  ✅ Снаряжение НЕ исчезает после F5                ║");
                 console.log("║  ✅ Ключ: crafting_data_v1                         ║");
                 console.log("╚════════════════════════════════════════════════════╝");
