@@ -3118,6 +3118,12 @@
     function asDrawHeart(c) {
         c.save();c.translate(asPlayer.x,asPlayer.y);
         c.rotate(asGravityDirection * Math.PI / 2);
+        if (typeof window.MBGurrenGetActiveLevel === "function" && window.MBGurrenGetActiveLevel() === 1 &&
+            typeof window.MBDrawGurrenForm1Model === "function" &&
+            window.MBDrawGurrenForm1Model(c,0,0,12,asPlayer.size/12,0)) {
+            c.restore();
+            return;
+        }
         c.scale(asPlayer.size/12,asPlayer.size/12);
         const markCardName = typeof window.getSecretHeartMainCardName === "function" ? window.getSecretHeartMainCardName() : "";
         if (markCardName === "Император Марк" && typeof window.drawSecretHeartTexture === "function" &&
@@ -4132,6 +4138,11 @@
         c.globalAlpha = 1;
         c.save();
         c.translate(asPlayer.x, asPlayer.y);
+        if (typeof window.MBGurrenGetActiveLevel === "function" && window.MBGurrenGetActiveLevel() === 1 &&
+            typeof window.MBDrawGurrenForm1Model === "function" &&
+            window.MBDrawGurrenForm1Model(c,0,0,12,asPlayer.size/12,0)) {
+            c.restore();
+        } else {
         c.scale(asPlayer.size/12,asPlayer.size/12);
         c.shadowColor = "#31dcff";
         c.shadowBlur = reduceGraphics ? 3 : 25;
@@ -4148,6 +4159,7 @@
         c.stroke();
         if (typeof window.MBDrawGurrenHeadDrill === "function") window.MBDrawGurrenHeadDrill(c, 0, 0, 1);
         c.restore();
+        }
         c.save();
         c.globalAlpha = 0.48 + Math.sin(now * 0.012) * 0.22;
         c.strokeStyle = "#c58aff";
