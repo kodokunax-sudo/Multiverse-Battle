@@ -2597,17 +2597,22 @@ function drawGurrenForm1Sprite(ctx,cx,cy,heartSize,scale,rotation,alpha) {
     var img=getGurrenForm1Sprite();
     if(!img)return false;
     var size=Math.max(8,Number(heartSize)||14);
-    var modelScale=Math.max(0.65,Math.min(3,Number(scale)||1));
-    var maxW=Math.max(22,size*2.85*modelScale);
-    var maxH=Math.max(26,size*3.35*modelScale);
-    var fit=Math.min(maxW/img.naturalWidth,maxH/img.naturalHeight);
-    var w=img.naturalWidth*fit,h=img.naturalHeight*fit;
+    // Модель Гуррена не должна подгоняться под габариты обычного сердечка:
+    // это отдельный крупный спрайт персонажа. Сохраняем исходные пропорции PNG.
+    var inputScale=Number(scale);
+    var modelScale=Math.max(0.85,Math.min(2.4,Number.isFinite(inputScale)&&inputScale>0?inputScale:1.5));
+    var sizeFactor=Math.max(0.85,Math.min(1.3,size/14));
+    var targetW=Math.max(76,Math.min(148,76*modelScale*sizeFactor));
+    var aspect=img.naturalWidth/Math.max(1,img.naturalHeight);
+    var w=targetW,h=w/Math.max(0.1,aspect);
+    if(h>148){h=148;w=h*aspect;}
     ctx.save();
     ctx.translate(Number(cx)||0,Number(cy)||0);
     ctx.rotate(Number(rotation)||0);
     if(Number.isFinite(Number(alpha)))ctx.globalAlpha*=Math.max(0,Math.min(1,Number(alpha)));
     var potato=!!(window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects());
-    if(!potato){ctx.shadowColor="#e94339";ctx.shadowBlur=5;}
+    ctx.shadowColor="#ff5038";
+    ctx.shadowBlur=potato?8:18;
     ctx.drawImage(img,-w/2,-h/2,w,h);
     ctx.restore();
     return true;
