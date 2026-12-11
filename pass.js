@@ -194,7 +194,7 @@ const passRewards = [
     { name: "Ключ Живого Камня", icon: "🔑", apply() { return passGiveItem("key", 1, "Ключ Живого Камня", "🔑"); } },
     { name: "50 000 ⭐", icon: "⭐", apply() { return passGiveStars(50000); } },
     { name: "5 легендарных токенов", icon: "🎰🎰🎰🎰🎰", apply() { return passGiveTokens("legendary", 5); } },
-    { name: "Неуязвимость · 1 мин", icon: "🛡️", apply() { return passGiveBuff("arenaInvuln", 60000, "Неуязвимость на арене на 1 минуту", "🛡️"); } },
+    { name: "Урон ×3 · 15 мин", icon: "💥💥", apply() { return passGiveBuff("tripleDamage", 900000, "Урон ×3 на 15 минут", "💥"); } },
     { name: "2 секретные карты", icon: "💎💎", apply() { return passGiveCards("Секретная", 2, "💎"); } },
     { name: "3 легендарные карты + 20 000 ⭐", icon: "🟡🟡⭐", apply() { passGiveCards("Легендарная", 3, "🟡"); passGiveStars(20000); return "Получено 3 легендарные карты и 20 000 звёзд."; } },
     { name: "5 секретных токенов", icon: "💎💎💎💎💎", apply() { return passGiveTokens("secret", 5); } },
