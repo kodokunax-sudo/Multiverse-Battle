@@ -283,7 +283,8 @@ function showFoodResult(title, detail, color) {
     toast.appendChild(description);
     host.appendChild(toast);
     while (host.children.length > 3) host.removeChild(host.firstChild);
-    requestAnimationFrame(function() { toast.style.opacity = "1"; toast.style.transform = "translateY(0)"; });
+    const revealToast = function() { toast.style.opacity = "1"; toast.style.transform = "translateY(0)"; };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(revealToast); else setTimeout(revealToast, 0);
     setTimeout(function() {
         toast.style.opacity = "0";
         toast.style.transform = "translateY(8px)";
@@ -362,7 +363,8 @@ function eatMushroom() {
         if (poisonTimer <= 0) poisonDamageRate = 0.01;
         else poisonDamageRate = Math.max(Number(poisonDamageRate) || 0.02, 0.01);
         poisonTimer = Math.min(120, Math.max(0, Number(poisonTimer) || 0) + 6);
-        finishFoodUse("☠️ Гриб оказался токсичным", "+" + healed + " HP · голод -3 · лёгкое отравление на 6 секунд.", "#b46ad3");
+        if (antidotePoints >= 10) { poisonTimer = 0; poisonDamageRate = 0.02; antidotePoints = 0; }
+        finishFoodUse("☠️ Гриб оказался токсичным", "+" + healed + " HP · голод -3 · лёгкое отравление на 6 секунд" + (poisonTimer <= 0 ? " · антидот сразу нейтрализовал яд!" : "") + ".", "#b46ad3");
     }
     return true;
 }
@@ -392,7 +394,8 @@ function eatIce() {
         !(typeof waystarActive !== "undefined" && waystarActive) &&
         !(typeof rwbActive !== "undefined" && rwbActive) &&
         !(typeof window !== "undefined" && window.antiSpiralBossActive === true) &&
-        !(typeof window !== "undefined" && window.livingStoneSuperActive === true);
+        !(typeof window !== "undefined" && window.livingStoneSuperActive === true) &&
+        !(typeof mbHasPendingBossStart === "function" && mbHasPendingBossStart());
     if (!canUse) {
         showFoodResult("🧊 Лёд не использован", "Его можно применить только во время обычного боя с противником. Предмет сохранён.", "#00d4ff");
         return false;
@@ -678,9 +681,15 @@ function renderInventory() {
         html += '<div style="background:rgba(0,0,0,0.5);border-radius:6px;height:10px;overflow:hidden;"><div style="width:' + (obesityPoints / 60 * 100) + '%;height:100%;background:#e67e22;"></div></div>';
     }
     if (poisonTimer > 0) {
-        html += '<div style="font-weight:800;font-size:13px;margin-top:10px;color:#aa00aa;">☠️ Отравление: ' + Math.floor(poisonTimer) + 'с (антидот ' + antidotePoints + '/10)</div>';
+        html += '<div style="font-weight:800;font-size:13px;margin-top:10px;color:#aa00aa;">☠️ Отравление: ' + Math.ceil(poisonTimer) + 'с (антидот ' + antidotePoints + '/10)</div>';
     } else if (antidotePoints > 0) {
         html += '<div style="font-weight:800;font-size:13px;margin-top:10px;color:#2ecc71;">💚 Антидот: ' + antidotePoints + '/10</div>';
+    }
+    if (honeyHealSecondsRemaining > 0) {
+        html += '<div style="font-weight:800;font-size:13px;margin-top:10px;color:#f5af19;">🍯 Восстановление HP: ' + Math.ceil(honeyHealSecondsRemaining) + 'с</div>';
+    }
+    if (typeof activeBuffs !== "undefined" && activeBuffs.pepperSpeed > Date.now()) {
+        html += '<div style="font-weight:800;font-size:13px;margin-top:10px;color:#ff6b38;">🌶️ Скорость +30%: ' + Math.ceil((activeBuffs.pepperSpeed - Date.now()) / 1000) + 'с</div>';
     }
     html += '</div>';
 
