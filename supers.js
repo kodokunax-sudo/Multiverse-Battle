@@ -3452,7 +3452,7 @@ function updateSuperButton() {
             gurrenDrillBtn.style.background = gurrenDrillBtn.disabled ? "#555" : "linear-gradient(135deg,#8b6037,#c58c4c)";
             gurrenDrillBtn.style.animation = gurrenDrillBtn.disabled ? "none" : "superPulse 2s infinite";
         }
-remove F button logic        return;
+        return;
     }
     if (gurrenToggleBtn) gurrenToggleBtn.style.display = "none";
     if (gurrenBackBtn) gurrenBackBtn.style.display = "none";
