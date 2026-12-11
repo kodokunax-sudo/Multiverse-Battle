@@ -1,6 +1,5 @@
-// ========== МУЛЬТИВЕРС ПАСС v1.4 ==========
-// + очки силы ⚡ в наградах (включая бывшие "скорость арены")
-// + фикс скролла после получения награды
+// ========== МУЛЬТИВЕРС ПАСС v1.5 ==========
+// Более щедрые и разнообразные награды; сохранены 60 этапов и прогресс.
 
 let passData = {
     currentTier: 1,
@@ -19,93 +18,205 @@ function passOwnsStarCharacter() {
     });
 }
 
+// Актуальные выдачи наград Мультиверс Пасса.
+function passGiveStars(amount) {
+    const received = Math.floor(Math.max(0, Number(amount) || 0) * getStarMult());
+    points += received;
+    if (points > maxPoints) maxPoints = points;
+    saveAll();
+    if (typeof renderPoints === "function") renderPoints();
+    showFloatingText("⭐ +" + received.toLocaleString("ru-RU") + " звёзд!", "#f5af19");
+    return "Получено " + received.toLocaleString("ru-RU") + " звёзд.";
+}
+function passGivePower(amount) {
+    const received = Math.max(0, Math.floor(Number(amount) || 0));
+    addPowerPoints(received);
+    showFloatingText("⚡ +" + received.toLocaleString("ru-RU") + " очков силы!", "#ffd700");
+    return "Получено " + received.toLocaleString("ru-RU") + " очков силы.";
+}
+function passGiveCards(rarity, count, icon, animationType) {
+    const received = [];
+    for (let i = 0; i < count; i++) {
+        const card = createCard(rarity);
+        if (card) { myCards.push(card); received.push(card); }
+    }
+    saveAll();
+    if (typeof renderMyCards === "function") renderMyCards();
+    if (received.length === 1 && animationType && typeof startPassGachaAnimation === "function") {
+        if (typeof sfxCardObtain === "function") sfxCardObtain();
+        setTimeout(function() { startPassGachaAnimation(received[0], animationType); }, 100);
+    }
+    showFloatingText(icon + " Получено карт: " + received.length + " · " + rarity, "#d8c5ff");
+    return "Получено карт: " + received.length + " (" + rarity + ").";
+}
+function passGiveTokens(type, amount) {
+    const count = Math.max(0, Math.floor(Number(amount) || 0));
+    if (type === "secret") secretGachaTokens = (Number(secretGachaTokens) || 0) + count;
+    else legendaryGachaTokens = (Number(legendaryGachaTokens) || 0) + count;
+    saveAll();
+    if (typeof renderGachaTab === "function") renderGachaTab();
+    showFloatingText((type === "secret" ? "💎" : "🎰") + " +" + count + " токенов!", type === "secret" ? "#ff00ff" : "#ffd700");
+    return "Получено токенов: " + count + ".";
+}
+function passGiveFreeSpins(type, amount) {
+    const key = type === "star" ? "freeStarGachaSpins" : "freeSecretGachaSpins";
+    passData[key] = Math.max(0, Math.floor(Number(passData[key]) || 0)) + Math.max(0, Math.floor(Number(amount) || 0));
+    saveAll();
+    if (typeof renderGachaTab === "function") renderGachaTab();
+    showFloatingText((type === "star" ? "🌟" : "💎") + " Бесплатные крутки: +" + amount, "#d9c5ff");
+    return "Получено бесплатных круток: " + amount + ".";
+}
+function passGiveItem(id, count, label, icon) {
+    if (typeof addItem !== "function" || typeof ITEMS === "undefined" || !ITEMS[id]) {
+        showFloatingText("Предмет для этой награды недоступен.", "#ff7777");
+        return "Предмет недоступен.";
+    }
+    addItem(id, count);
+    showFloatingText(icon + " Получено: " + label + " ×" + count, "#8bd8ff");
+    return "Получено: " + label + " ×" + count + ".";
+}
+function passGiveBuff(buffId, duration, label, icon) {
+    if (typeof stackBuff === "function") stackBuff(buffId, duration);
+    else { activeBuffs[buffId] = Date.now() + duration; saveAll(); if (typeof renderActiveBuffs === "function") renderActiveBuffs(); }
+    if (typeof updatePlayerStats === "function") updatePlayerStats();
+    showFloatingText(icon + " " + label + " активировано!", "#8bd8ff");
+    return label + " активировано.";
+}
+function passGiveFatigueGuard() {
+    fatigue = 0;
+    if (typeof stackBuff === "function") stackBuff("fatigueImmune", 3600000);
+    else activeBuffs.fatigueImmune = Date.now() + 3600000;
+    if (typeof updateFatigue === "function") updateFatigue();
+    if (typeof renderActiveBuffs === "function") renderActiveBuffs();
+    saveAll();
+    showFloatingText("🛡️ Усталость сброшена. Иммунитет на 1 час!", "#2ecc71");
+    return "Усталость сброшена, иммунитет действует 1 час.";
+}
+function passOpenDropLuckChoice(selectionType, multiplier) {
+    if (typeof mbGetDropLuckPotionOptions !== "function") {
+        showFloatingText("Зелье выбора сейчас недоступно.", "#ff7777"); return;
+    }
+    const options = mbGetDropLuckPotionOptions(selectionType);
+    if (!options.length) { showFloatingText("Нет доступных вариантов для зелья.", "#ff7777"); return; }
+    const isCharacter = selectionType === "characterDropLuck";
+    const title = isCharacter ? "🧪 Выбери персонажа" : "🍀 Выбери редкость";
+    const mult = String(multiplier).replace(".", ",");
+    let html = '<h2>' + title + ' ×' + mult + '</h2><p style="color:#aaa;font-size:12px;">Эффект действует 30 минут.</p>';
+    if (isCharacter) html += '<input id="passDropPotionSearch" type="text" placeholder="Найти персонажа..." oninput="passFilterDropLuckOptions()" style="width:100%;margin-bottom:8px;padding:9px;border-radius:8px;">';
+    html += '<div id="passDropPotionOptionList" style="max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">';
+    options.forEach(function(option, index) {
+        const safeName = typeof escapeHtml === "function" ? escapeHtml(option.name) : option.name;
+        const safeRarity = typeof escapeHtml === "function" ? escapeHtml(option.rarity) : option.rarity;
+        const search = typeof escapeHtml === "function" ? escapeHtml((option.name + " " + option.rarity).toLowerCase()) : (option.name + " " + option.rarity).toLowerCase();
+        html += '<button type="button" class="team-select-item mb-drop-potion-option" data-search="' + search + '" onclick="passApplyDropLuckPotion(\'' + selectionType + '\',' + index + ',' + multiplier + ')"><span>' + (isCharacter ? safeName + ' · ' : '') + safeRarity + '</span><b>×' + mult + '</b></button>';
+    });
+    html += '</div><button class="btn" style="width:100%;margin-top:10px;" onclick="closeModal()">Отмена</button>';
+    const modal = document.getElementById("modalContent"), overlay = document.getElementById("modalOverlay");
+    if (modal) modal.innerHTML = html;
+    if (overlay) overlay.style.display = "flex";
+}
+function passFilterDropLuckOptions() {
+    const input = document.getElementById("passDropPotionSearch"), query = input ? input.value.trim().toLowerCase() : "";
+    document.querySelectorAll("#passDropPotionOptionList .mb-drop-potion-option").forEach(function(option) {
+        const label = String(option.getAttribute("data-search") || "");
+        option.style.display = !query || label.indexOf(query) !== -1 ? "flex" : "none";
+    });
+}
+function passApplyDropLuckPotion(selectionType, optionIndex, multiplier) {
+    const options = typeof mbGetDropLuckPotionOptions === "function" ? mbGetDropLuckPotionOptions(selectionType) : [];
+    const target = options[Number(optionIndex)];
+    if (!target) return;
+    const expiresAt = Date.now() + 1800000, value = Number(multiplier) === 1.5 ? 1.5 : 2;
+    if (selectionType === "characterDropLuck") {
+        mbCharacterDropPotion = { name: target.name, rarity: target.rarity, expiresAt: expiresAt, multiplier: value };
+        showFloatingText("🧪 Шанс персонажа ×" + String(value).replace(".", ",") + ": " + target.name, "#d3a6ff");
+    } else if (selectionType === "rarityDropLuck") {
+        mbRarityDropPotion = { rarity: target.rarity, expiresAt: expiresAt, multiplier: value };
+        showFloatingText("🍀 Шанс редкости ×" + String(value).replace(".", ",") + ": " + target.rarity, "#d3a6ff");
+    } else return;
+    closeModal(); saveAll();
+    if (typeof renderActiveBuffs === "function") renderActiveBuffs();
+    if (typeof updatePlayerStats === "function") updatePlayerStats();
+}
 const passRewards = [
-    { name: "3 обычные карты", icon: "⚪⚪⚪", apply() { for (let i = 0; i < 3; i++) { let card = createCard("Обычная"); if (card) myCards.push(card); } saveAll(); renderMyCards(); showFloatingText("⚪ +3 обычные карты!", "#fff"); } },
-    { name: "100 ⭐", icon: "⭐", apply() { points += Math.floor(100 * getStarMult()); if (points > maxPoints) maxPoints = points; saveAll(); renderPoints(); showFloatingText("⭐ +100 звёзд!", "#f5af19"); } },
-    { name: "Урон x1.3 на 30 мин", icon: "💪", apply() { activeBuffs["dmg13"] = Date.now() + 1800000; saveAll(); renderActiveBuffs(); updatePlayerStats(); showFloatingText("💪 Урон x1.3 на 30 мин!", "#e74c3c"); } },
-    { name: "1 редкая карта", icon: "🔵", apply() { let card = createCard("Редкая"); if (card) { myCards.push(card); saveAll(); renderMyCards(); } showFloatingText("🔵 Редкая карта!", "#17a2b8"); } },
-    { name: "50 ⚡ СИЛЫ", icon: "⚡", apply() { addPowerPoints(50); showFloatingText("⚡ +50 СИЛЫ!", "#ffd700"); } },
-    { name: "200 ⭐", icon: "⭐", apply() { points += Math.floor(200 * getStarMult()); if (points > maxPoints) maxPoints = points; saveAll(); renderPoints(); showFloatingText("⭐ +200 звёзд!", "#f5af19"); } },
-    { name: "Звёзды x2 на 15 мин", icon: "🌟", apply() { activeBuffs["doubleStars"] = Date.now() + 900000; saveAll(); renderActiveBuffs(); showFloatingText("🌟 Звёзды x2 на 15 мин!", "#f5af19"); } },
-    { name: "2 обычные карты", icon: "⚪⚪", apply() { for (let i = 0; i < 2; i++) { let card = createCard("Обычная"); if (card) myCards.push(card); } saveAll(); renderMyCards(); showFloatingText("⚪ +2 обычные карты!", "#fff"); } },
-    { name: "1 эпическая карта", icon: "🟣", apply() { let card = createCard("Эпик"); if (card) { myCards.push(card); saveAll(); renderMyCards(); } showFloatingText("🟣 Эпическая карта!", "#9b59b6"); } },
-    { name: "100 ⚡ СИЛЫ", icon: "⚡", apply() { addPowerPoints(100); showFloatingText("⚡ +100 СИЛЫ!", "#ffd700"); } },
-    { name: "300 ⭐", icon: "⭐", apply() { points += Math.floor(300 * getStarMult()); if (points > maxPoints) maxPoints = points; saveAll(); renderPoints(); showFloatingText("⭐ +300 звёзд!", "#f5af19"); } },
-    { name: "Урон x2 на 15 мин", icon: "💥", apply() { activeBuffs["doubleDamage"] = Date.now() + 900000; saveAll(); renderActiveBuffs(); updatePlayerStats(); showFloatingText("💥 Урон x2 на 15 мин!", "#e74c3c"); } },
-    { name: "2 редкие карты", icon: "🔵🔵", apply() { for (let i = 0; i < 2; i++) { let card = createCard("Редкая"); if (card) myCards.push(card); } saveAll(); renderMyCards(); showFloatingText("🔵 +2 редкие карты!", "#17a2b8"); } },
-    { name: "1 мифическая карта", icon: "🔴", apply() { let card = createCard("Мифическая"); if (card) { myCards.push(card); saveAll(); renderMyCards(); } showFloatingText("🔴 Мифическая карта!", "#e74c3c"); } },
-    { name: "150 ⚡ СИЛЫ", icon: "⚡", apply() { addPowerPoints(150); showFloatingText("⚡ +150 СИЛЫ!", "#ffd700"); } },
-    { name: "500 ⭐", icon: "⭐", apply() { points += Math.floor(500 * getStarMult()); if (points > maxPoints) maxPoints = points; saveAll(); renderPoints(); showFloatingText("⭐ +500 звёзд!", "#f5af19"); } },
-    // ★ БЫЛО "Скорость арены x3 на 10 мин" → СТАЛО 500 ⚡ ★
-    { name: "500 ⚡ СИЛЫ", icon: "⚡", apply() { addPowerPoints(500); showFloatingText("⚡ +500 СИЛЫ!", "#ffd700"); } },
-    { name: "3 сверхредкие карты", icon: "🟢🟢🟢", apply() { for (let i = 0; i < 3; i++) { let card = createCard("Сверх редкая"); if (card) myCards.push(card); } saveAll(); renderMyCards(); showFloatingText("🟢 +3 сверхредкие карты!", "#28a745"); } },
-    { name: "Препарат V (бесплатно)", icon: "💉", apply() { if (typeof showCompoundVModalFree === 'function') showCompoundVModalFree(); showFloatingText("💉 Бесплатный Препарат V!", "#9b59b6"); } },
-    { name: "200 ⚡ СИЛЫ + 200⭐", icon: "⚡", apply() { addPowerPoints(200); points += Math.floor(200 * getStarMult()); if (points > maxPoints) maxPoints = points; saveAll(); renderPoints(); showFloatingText("⚡ +200 СИЛЫ и +200⭐!", "#ffd700"); } },
-    { name: "2 легендарных токена", icon: "🎰🎰", apply() { legendaryGachaTokens = (legendaryGachaTokens || 0) + 2; saveAll(); if (typeof renderGachaTab === 'function') renderGachaTab(); showFloatingText("🎰 +2 легендарных токена!", "#ffd700"); } },
-    { name: "Звёзды x3 на 20 мин", icon: "🌟", apply() { activeBuffs["tripleStars"] = Date.now() + 1200000; saveAll(); renderActiveBuffs(); showFloatingText("🌟 Звёзды x3 на 20 мин!", "#f5af19"); } },
-    { name: "1 легендарная крутка", icon: "🟡", apply() { let card = createCard("Легендарная"); if (card) { myCards.push(card); saveAll(); renderMyCards(); sfxCardObtain(); if (typeof startPassGachaAnimation === 'function') startPassGachaAnimation(card, "legendary"); } showFloatingText("🟡 Легендарная крутка!", "#ffd700"); } },
-    { name: "1000 ⭐", icon: "⭐", apply() { points += Math.floor(1000 * getStarMult()); if (points > maxPoints) maxPoints = points; saveAll(); renderPoints(); showFloatingText("⭐ +1000 звёзд!", "#f5af19"); } },
-    { name: "300 ⚡ СИЛЫ", icon: "⚡", apply() { addPowerPoints(300); showFloatingText("⚡ +300 СИЛЫ!", "#ffd700"); } },
-    { name: "Иммунитет к усталости на 1 час", icon: "🛡️", apply() { activeBuffs["fatigueImmune"] = Date.now() + 3600000; saveAll(); renderActiveBuffs(); showFloatingText("🛡️ Иммунитет 1 час!", "#2ecc71"); } },
-    { name: "3 мифические карты", icon: "🔴🔴🔴", apply() { for (let i = 0; i < 3; i++) { let card = createCard("Мифическая"); if (card) myCards.push(card); } saveAll(); renderMyCards(); showFloatingText("🔴 +3 мифические карты!", "#e74c3c"); } },
-    { name: "Пальцы Сукуны (бесплатно)", icon: "🗿", apply() { hasSukunaFingers = true; saveAll(); renderShop(); updatePlayerStats(); if (typeof showSukunaModal === 'function') showSukunaModal(); showFloatingText("🗿 Бесплатные Пальцы Сукуны!", "#ff4444"); } },
-    { name: "1500 ⭐", icon: "⭐", apply() { points += Math.floor(1500 * getStarMult()); if (points > maxPoints) maxPoints = points; saveAll(); renderPoints(); showFloatingText("⭐ +1500 звёзд!", "#f5af19"); } },
-    { name: "400 ⚡ СИЛЫ + 2 легендарные крутки", icon: "⚡", apply() { addPowerPoints(400); for (let i = 0; i < 2; i++) { let card = createCard("Легендарная"); if (card) { myCards.push(card); sfxCardObtain(); setTimeout(() => { if (typeof startPassGachaAnimation === 'function') startPassGachaAnimation(card, "legendary"); }, i * 1500); } } legendaryGachaTokens = (legendaryGachaTokens || 0) + 1; saveAll(); renderMyCards(); if (typeof renderGachaTab === 'function') renderGachaTab(); showFloatingText("⚡ +400 СИЛЫ + 2 крутки!", "#ffd700"); } },
-    { name: "Урон x4 на 10 мин", icon: "💥", apply() { activeBuffs["quadDamage"] = Date.now() + 600000; saveAll(); renderActiveBuffs(); updatePlayerStats(); showFloatingText("💥 Урон x4 на 10 мин!", "#ff0000"); } },
-    { name: "2 секретных токена", icon: "💎💎", apply() { secretGachaTokens = (secretGachaTokens || 0) + 2; saveAll(); if (typeof renderGachaTab === 'function') renderGachaTab(); showFloatingText("💎 +2 секретных токена!", "#ff00ff"); } },
-    { name: "2000 ⭐", icon: "⭐", apply() { points += Math.floor(2000 * getStarMult()); if (points > maxPoints) maxPoints = points; saveAll(); renderPoints(); showFloatingText("⭐ +2000 звёзд!", "#f5af19"); } },
-    { name: "1 секретная крутка", icon: "💎", apply() { let card = createCard("Секретная"); if (card) { myCards.push(card); saveAll(); renderMyCards(); sfxCardObtain(); if (typeof startPassGachaAnimation === 'function') startPassGachaAnimation(card, "secret"); } showFloatingText("💎 Секретная крутка!", "#ff00ff"); } },
-    // ★ БЫЛО "Скорость арены x5 на 5 мин" → СТАЛО 750 ⚡ ★
-    { name: "750 ⚡ СИЛЫ", icon: "⚡", apply() { addPowerPoints(750); showFloatingText("⚡ +750 СИЛЫ!", "#ffd700"); } },
-    { name: "3 эпические + 500 ⭐", icon: "🟣🟣🟣", apply() { for (let i = 0; i < 3; i++) { let card = createCard("Эпик"); if (card) myCards.push(card); } points += Math.floor(500 * getStarMult()); if (points > maxPoints) maxPoints = points; saveAll(); renderMyCards(); renderPoints(); showFloatingText("🟣 +3 эпика + 500⭐!", "#9b59b6"); } },
-    { name: "500 ⚡ СИЛЫ + 3 легендарных токена", icon: "⚡", apply() { addPowerPoints(500); legendaryGachaTokens = (legendaryGachaTokens || 0) + 3; saveAll(); if (typeof renderGachaTab === 'function') renderGachaTab(); showFloatingText("⚡ +500 СИЛЫ + 3 токена!", "#ffd700"); } },
-    { name: "Двойной опыт на 30 мин", icon: "📊", apply() { activeBuffs["doubleExp"] = Date.now() + 1800000; saveAll(); renderActiveBuffs(); showFloatingText("📊 Двойной опыт на 30 мин!", "#f5af19"); } },
-    { name: "Легендарная крутка + V", icon: "🟡💉", apply() { let card = createCard("Легендарная"); if (card) { myCards.push(card); sfxCardObtain(); if (typeof startPassGachaAnimation === 'function') startPassGachaAnimation(card, "legendary"); } if (typeof showCompoundVModalFree === 'function') showCompoundVModalFree(); saveAll(); renderMyCards(); showFloatingText("🟡 Легендарная крутка + V!", "#ffd700"); } },
-    { name: "3000 ⭐", icon: "⭐", apply() { points += Math.floor(3000 * getStarMult()); if (points > maxPoints) maxPoints = points; saveAll(); renderPoints(); showFloatingText("⭐ +3000 звёзд!", "#f5af19"); } },
-    { name: "3 секретных токена", icon: "💎💎💎", apply() { secretGachaTokens = (secretGachaTokens || 0) + 3; saveAll(); if (typeof renderGachaTab === 'function') renderGachaTab(); showFloatingText("💎 +3 секретных токена!", "#ff00ff"); } },
-    { name: "Мега-бафф на 15 мин", icon: "🔥", apply() { activeBuffs["doubleDamage"] = Date.now() + 900000; activeBuffs["doubleStars"] = Date.now() + 900000; activeBuffs["arenaSpeedX2"] = Date.now() + 900000; saveAll(); renderActiveBuffs(); updatePlayerStats(); showFloatingText("🔥 Урон x2 + Звёзды x2 + Скорость x2!", "#ff4400"); } },
-    { name: "5 мифических карт", icon: "🔴🔴🔴🔴🔴", apply() { for (let i = 0; i < 5; i++) { let card = createCard("Мифическая"); if (card) myCards.push(card); } saveAll(); renderMyCards(); showFloatingText("🔴 +5 мифических карт!", "#e74c3c"); } },
-    { name: "Огонь Дома (бесплатно)", icon: "🔥", apply() { hasFireArtifact = true; saveAll(); renderShop(); showFloatingText("🔥 Бесплатный Огонь Дома!", "#ff6b6b"); } },
-    { name: "5000 ⭐", icon: "⭐", apply() { points += Math.floor(5000 * getStarMult()); if (points > maxPoints) maxPoints = points; saveAll(); renderPoints(); showFloatingText("⭐ +5000 звёзд!", "#f5af19"); } },
-    { name: "5 легендарных токенов", icon: "🎰🎰🎰🎰🎰", apply() { legendaryGachaTokens = (legendaryGachaTokens || 0) + 5; saveAll(); if (typeof renderGachaTab === 'function') renderGachaTab(); showFloatingText("🎰 +5 легендарных токенов!", "#ffd700"); } },
-    { name: "Неуязвимость на арене 1 мин", icon: "🛡️", apply() { activeBuffs["arenaInvuln"] = Date.now() + 60000; saveAll(); renderActiveBuffs(); showFloatingText("🛡️ Неуязвимость 1 мин!", "#ffd700"); } },
-    { name: "2 секретные карты", icon: "💎💎", apply() { for (let i = 0; i < 2; i++) { let card = createCard("Секретная"); if (card) myCards.push(card); } saveAll(); renderMyCards(); showFloatingText("💎 +2 секретные карты!", "#ff00ff"); } },
-    { name: "3 легендарные крутки + 2000⭐", icon: "🟡🟡🟡", apply() { for (let i = 0; i < 3; i++) { let card = createCard("Легендарная"); if (card) { myCards.push(card); sfxCardObtain(); setTimeout(() => { if (typeof startPassGachaAnimation === 'function') startPassGachaAnimation(card, "legendary"); }, i * 1500); } } points += Math.floor(2000 * getStarMult()); if (points > maxPoints) maxPoints = points; saveAll(); renderMyCards(); renderPoints(); showFloatingText("🟡 +3 легендарные крутки + 2000⭐!", "#ffd700"); } },
-    { name: "5 секретных токенов", icon: "💎💎💎💎💎", apply() { secretGachaTokens = (secretGachaTokens || 0) + 5; saveAll(); if (typeof renderGachaTab === 'function') renderGachaTab(); showFloatingText("💎 +5 секретных токенов!", "#ff00ff"); } },
-    { name: "Скип следующего боя", icon: "⏭️", apply() { skipUsed = false; deathNoteTarget = wave; saveAll(); showFloatingText("⏭️ Следующий бой пропущен!", "#ffaa00"); } },
-    { name: "10 мифических карт", icon: "🔴x10", apply() { for (let i = 0; i < 10; i++) { let card = createCard("Мифическая"); if (card) myCards.push(card); } saveAll(); renderMyCards(); showFloatingText("🔴 +10 мифических карт!", "#e74c3c"); } },
-    { name: "3 Препарата V", icon: "💉💉💉", apply() { if (typeof showCompoundVModalFree === 'function') { showCompoundVModalFree(); setTimeout(() => showCompoundVModalFree(), 500); setTimeout(() => showCompoundVModalFree(), 1000); } showFloatingText("💉 +3 Препарата V!", "#9b59b6"); } },
-    { name: "10000 ⭐", icon: "⭐", apply() { points += Math.floor(10000 * getStarMult()); if (points > maxPoints) maxPoints = points; saveAll(); renderPoints(); showFloatingText("⭐ +10000 звёзд!", "#f5af19"); } },
-    { name: "5 секретных + 5 лег. токенов", icon: "💎🎰", apply() { secretGachaTokens = (secretGachaTokens || 0) + 5; legendaryGachaTokens = (legendaryGachaTokens || 0) + 5; saveAll(); if (typeof renderGachaTab === 'function') renderGachaTab(); showFloatingText("💎🎰 +5 +5 токенов!", "#ff00ff"); } },
-    { name: "Бесконечная выносливость 1 час", icon: "🛡️", apply() { fatigue = 0; activeBuffs["fatigueImmune"] = Date.now() + 3600000; saveAll(); updateFatigue(); renderActiveBuffs(); showFloatingText("🛡️ Усталость 0 на 1 час!", "#2ecc71"); } },
-    { name: "3 секретные карты", icon: "💎💎💎", apply() { for (let i = 0; i < 3; i++) { let card = createCard("Секретная"); if (card) myCards.push(card); } saveAll(); renderMyCards(); showFloatingText("💎 +3 секретные карты!", "#ff00ff"); } },
-    { name: "20000 ⭐", icon: "⭐", apply() { points += Math.floor(20000 * getStarMult()); if (points > maxPoints) maxPoints = points; saveAll(); renderPoints(); showFloatingText("⭐ +20000 звёзд!", "#f5af19"); } },
-    { name: "5 секретных + 10 лег. токенов", icon: "💎🎰", apply() { secretGachaTokens = (secretGachaTokens || 0) + 5; legendaryGachaTokens = (legendaryGachaTokens || 0) + 10; saveAll(); if (typeof renderGachaTab === 'function') renderGachaTab(); showFloatingText("💎🎰 +5 +10 токенов!", "#ff00ff"); } },
+    { name: "1 000 ⭐", icon: "⭐", apply() { return passGiveStars(1000); } },
+    { name: "500 ⚡ очков силы", icon: "⚡", apply() { return passGivePower(500); } },
+    { name: "2 загадочных яйца", icon: "🥚🥚", apply() { return passGiveItem("egg", 2, "Загадочное яйцо", "🥚"); } },
+    { name: "1 редкая карта", icon: "🔵", apply() { return passGiveCards("Редкая", 1, "🔵"); } },
+    { name: "1 000 ⚡ очков силы", icon: "⚡", apply() { return passGivePower(1000); } },
+    { name: "2 000 ⭐", icon: "⭐", apply() { return passGiveStars(2000); } },
+    { name: "Зелье двойных звёзд · 15 мин", icon: "🌟", apply() { return passGiveBuff("doubleStars", 900000, "Двойное получение звёзд на 15 минут", "🌟"); } },
+    { name: "2 ледяных осколка", icon: "🧊🧊", apply() { return passGiveItem("ice", 2, "Лёд", "🧊"); } },
+    { name: "1 эпическая карта", icon: "🟣", apply() { return passGiveCards("Эпик", 1, "🟣"); } },
+    { name: "1 000 ⚡ очков силы", icon: "⚡", apply() { return passGivePower(1000); } },
+    { name: "3 000 ⭐", icon: "⭐", apply() { return passGiveStars(3000); } },
+    { name: "1 мифическая карта", icon: "🔴", apply() { return passGiveCards("Мифическая", 1, "🔴"); } },
+    { name: "Урон ×2 · 15 мин", icon: "💥", apply() { return passGiveBuff("doubleDamage", 900000, "Урон ×2 на 15 минут", "💥"); } },
+    { name: "2 редкие карты", icon: "🔵🔵", apply() { return passGiveCards("Редкая", 2, "🔵"); } },
+    { name: "1 500 ⚡ очков силы", icon: "⚡", apply() { return passGivePower(1500); } },
+    { name: "5 000 ⭐", icon: "⭐", apply() { return passGiveStars(5000); } },
+    { name: "Настой выбора персонажа ×1,5", icon: "🧪", apply() { passOpenDropLuckChoice("characterDropLuck", 1.5); return "Настой выбора персонажа ×1,5 на 30 минут."; } },
+    { name: "1 легендарная карта", icon: "🟡", apply() { return passGiveCards("Легендарная", 1, "🟡", "legendary"); } },
+    { name: "Бесплатный Препарат V", icon: "💉", apply() { if (typeof showCompoundVModalFree === "function") showCompoundVModalFree(); showFloatingText("💉 Выбери героя для Препарата V!", "#b77bff"); return "Бесплатный Препарат V."; } },
+    { name: "2 000 ⚡ + 2 000 ⭐", icon: "⚡⭐", apply() { passGivePower(2000); passGiveStars(2000); return "Получено 2 000 очков силы и 2 000 звёзд."; } },
+    { name: "2 легендарных токена", icon: "🎰🎰", apply() { return passGiveTokens("legendary", 2); } },
+    { name: "Тройные звёзды · 20 мин", icon: "🌟🌟", apply() { return passGiveBuff("tripleStars", 1200000, "Тройное получение звёзд на 20 минут", "🌟"); } },
+    { name: "1 легендарная карта", icon: "🟡", apply() { return passGiveCards("Легендарная", 1, "🟡", "legendary"); } },
+    { name: "10 000 ⭐", icon: "⭐", apply() { return passGiveStars(10000); } },
+    { name: "3 000 ⚡ очков силы", icon: "⚡", apply() { return passGivePower(3000); } },
+    { name: "3 мёда", icon: "🍯🍯🍯", apply() { return passGiveItem("honey", 3, "Мёд", "🍯"); } },
+    { name: "3 мифические карты", icon: "🔴🔴🔴", apply() { return passGiveCards("Мифическая", 3, "🔴"); } },
+    { name: "Пальцы Сукуны · бесплатно", icon: "🗿", apply() { hasSukunaFingers = true; saveAll(); if (typeof renderShop === "function") renderShop(); if (typeof updatePlayerStats === "function") updatePlayerStats(); if (typeof showSukunaModal === "function") showSukunaModal(); showFloatingText("🗿 Выбери героя для Пальцев Сукуны!", "#ff5b67"); return "Бесплатные Пальцы Сукуны."; } },
+    { name: "15 000 ⭐", icon: "⭐", apply() { return passGiveStars(15000); } },
     {
-        get name() {
-            return passOwnsStarCharacter()
-                ? "6 бесплатных секретных круток"
-                : "3 бесплатные звёздные крутки";
-        },
-        get icon() {
-            return passOwnsStarCharacter() ? "💎💎💎💎💎💎" : "🌟🌟🌟";
-        },
+        name: "4 000 ⚡ + 2 легендарные карты", icon: "⚡🟡",
         apply() {
-            const alreadyOwnsStar = passOwnsStarCharacter();
-            if (alreadyOwnsStar) {
-                passData.freeSecretGachaSpins = Math.max(0, Math.floor(Number(passData.freeSecretGachaSpins) || 0)) + 6;
-            } else {
-                passData.freeStarGachaSpins = Math.max(0, Math.floor(Number(passData.freeStarGachaSpins) || 0)) + 3;
-            }
-            saveAll();
-            if (typeof renderGachaTab === "function") renderGachaTab();
-            const message = alreadyOwnsStar
-                ? "💎 +6 бесплатных секретных круток!"
-                : "🌟 +3 бесплатные звёздные крутки!";
-            showFloatingText(message, alreadyOwnsStar ? "#ff00ff" : "#c9eaff");
-            return alreadyOwnsStar
-                ? "Получено 6 бесплатных секретных круток!"
-                : "Получено 3 бесплатные звёздные крутки!";
+            passGivePower(4000);
+            passGiveCards("Легендарная", 2, "🟡");
+            legendaryGachaTokens = (Number(legendaryGachaTokens) || 0) + 1;
+            saveAll(); if (typeof renderGachaTab === "function") renderGachaTab();
+            return "Получено 4 000 очков силы, 2 легендарные карты и 1 легендарный токен.";
+        }
+    },
+    { name: "Максимальное HP ×3 · 15 мин", icon: "❤️‍🔥", apply() { return passGiveBuff("tripleHp", 900000, "Максимальное HP ×3 на 15 минут", "❤️‍🔥"); } },
+    { name: "2 секретных токена", icon: "💎💎", apply() { return passGiveTokens("secret", 2); } },
+    { name: "20 000 ⭐", icon: "⭐", apply() { return passGiveStars(20000); } },
+    { name: "1 секретная карта", icon: "💎", apply() { return passGiveCards("Секретная", 1, "💎", "secret"); } },
+    { name: "7 500 ⚡ очков силы", icon: "⚡", apply() { return passGivePower(7500); } },
+    { name: "3 эпические карты + 5 000 ⭐", icon: "🟣⭐", apply() { passGiveCards("Эпик", 3, "🟣"); passGiveStars(5000); return "Получено 3 эпические карты и 5 000 звёзд."; } },
+    { name: "5 000 ⚡ + 3 легендарных токена", icon: "⚡🎰", apply() { passGivePower(5000); passGiveTokens("legendary", 3); return "Получено 5 000 очков силы и 3 легендарных токена."; } },
+    { name: "Тройной опыт · 30 мин", icon: "📊", apply() { return passGiveBuff("tripleExp", 1800000, "Тройной опыт на 30 минут", "📊"); } },
+    { name: "Настой удачи редкости ×1,5", icon: "🍀", apply() { passOpenDropLuckChoice("rarityDropLuck", 1.5); return "Настой удачи редкости ×1,5 на 30 минут."; } },
+    { name: "30 000 ⭐", icon: "⭐", apply() { return passGiveStars(30000); } },
+    { name: "3 секретных токена", icon: "💎💎💎", apply() { return passGiveTokens("secret", 3); } },
+    { name: "Урон ×4 · 10 мин", icon: "💥🔥", apply() { return passGiveBuff("quadDamage", 600000, "Урон ×4 на 10 минут", "💥"); } },
+    { name: "5 мифических карт", icon: "🔴🔴🔴🔴🔴", apply() { return passGiveCards("Мифическая", 5, "🔴"); } },
+    { name: "Ключ Живого Камня", icon: "🔑", apply() { return passGiveItem("key", 1, "Ключ Живого Камня", "🔑"); } },
+    { name: "50 000 ⭐", icon: "⭐", apply() { return passGiveStars(50000); } },
+    { name: "5 легендарных токенов", icon: "🎰🎰🎰🎰🎰", apply() { return passGiveTokens("legendary", 5); } },
+    { name: "Неуязвимость · 1 мин", icon: "🛡️", apply() { return passGiveBuff("arenaInvuln", 60000, "Неуязвимость на арене на 1 минуту", "🛡️"); } },
+    { name: "2 секретные карты", icon: "💎💎", apply() { return passGiveCards("Секретная", 2, "💎"); } },
+    { name: "3 легендарные карты + 20 000 ⭐", icon: "🟡🟡⭐", apply() { passGiveCards("Легендарная", 3, "🟡"); passGiveStars(20000); return "Получено 3 легендарные карты и 20 000 звёзд."; } },
+    { name: "5 секретных токенов", icon: "💎💎💎💎💎", apply() { return passGiveTokens("secret", 5); } },
+    { name: "Путеводная Звезда", icon: "🌟", apply() { return passGiveItem("waystar", 1, "Путеводная Звезда", "🌟"); } },
+    { name: "2 бесплатные секретные крутки", icon: "💎💎", apply() { return passGiveFreeSpins("secret", 2); } },
+    { name: "Секретный настой выбора персонажа ×2", icon: "🧪💎", apply() { passOpenDropLuckChoice("characterDropLuck", 2); return "Секретный настой выбора персонажа ×2 на 30 минут."; } },
+    { name: "100 000 ⭐", icon: "⭐", apply() { return passGiveStars(100000); } },
+    { name: "5 секретных + 5 легендарных токенов", icon: "💎🎰", apply() { passGiveTokens("secret", 5); passGiveTokens("legendary", 5); return "Получено 5 секретных и 5 легендарных токенов."; } },
+    { name: "Иммунитет к усталости · 1 час", icon: "🛡️", apply() { return passGiveFatigueGuard(); } },
+    { name: "3 секретные карты", icon: "💎💎💎", apply() { return passGiveCards("Секретная", 3, "💎"); } },
+    { name: "200 000 ⭐", icon: "⭐", apply() { return passGiveStars(200000); } },
+    { name: "5 секретных + 10 легендарных токенов", icon: "💎🎰", apply() { passGiveTokens("secret", 5); passGiveTokens("legendary", 10); return "Получено 5 секретных и 10 легендарных токенов."; } },
+    {
+        get name() { return passOwnsStarCharacter() ? "6 бесплатных секретных круток" : "3 бесплатные звёздные крутки"; },
+        get icon() { return passOwnsStarCharacter() ? "💎💎💎💎💎💎" : "🌟🌟🌟"; },
+        apply() {
+            const ownsStar = passOwnsStarCharacter();
+            if (ownsStar) passData.freeSecretGachaSpins = Math.max(0, Math.floor(Number(passData.freeSecretGachaSpins) || 0)) + 6;
+            else passData.freeStarGachaSpins = Math.max(0, Math.floor(Number(passData.freeStarGachaSpins) || 0)) + 3;
+            saveAll(); if (typeof renderGachaTab === "function") renderGachaTab();
+            showFloatingText(ownsStar ? "💎 +6 бесплатных секретных круток!" : "🌟 +3 бесплатные звёздные крутки!", ownsStar ? "#ff00ff" : "#c9eaff");
+            return ownsStar ? "Получено 6 бесплатных секретных круток!" : "Получено 3 бесплатные звёздные крутки!";
         }
     }
 ];
