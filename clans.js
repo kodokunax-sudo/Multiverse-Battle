@@ -20,6 +20,10 @@
     var lastStatsSyncAt = 0;
     var lastPhoneStatsSnapshotAt = 0;
     var lastPhoneStatsSnapshotUserId = null;
+    // Desktop saves can run every second during active play. Throttle the expensive
+    // profile snapshot itself, not just the database write that follows it.
+    var lastDesktopStatsSnapshotAt = 0;
+    var lastDesktopStatsSnapshotKey = null;
     var pendingStatsSyncTimer = null;
     var activeAuthSlot = null;
     var activeAccountSessionId = null;
@@ -2156,14 +2160,34 @@
     function syncGameStats() {
         if (!db || !currentUser) return Promise.resolve();
         var phoneGraphicsMode = typeof window.MBIsPhoneGraphicsMode === 'function' && window.MBIsPhoneGraphicsMode();
+        var now = Date.now();
         if (phoneGraphicsMode) {
             if (lastPhoneStatsSnapshotUserId !== currentUser.id) {
                 lastPhoneStatsSnapshotUserId = currentUser.id;
                 lastPhoneStatsSnapshotAt = 0;
             }
-            var now = Date.now();
             if (now - lastPhoneStatsSnapshotAt < 15000) return Promise.resolve();
             lastPhoneStatsSnapshotAt = now;
+        } else {
+            // saveAll() may call this every second while the player is clicking.
+            // Avoid rebuilding the full stats snapshot and walking the card collection
+            // on every call. Keep one trailing refresh so the newest values still sync.
+            var snapshotKey = String(currentUser.id) + ':' + String(getCurrentGameSlot());
+            if (lastDesktopStatsSnapshotKey !== snapshotKey) {
+                lastDesktopStatsSnapshotKey = snapshotKey;
+                lastDesktopStatsSnapshotAt = 0;
+            }
+            var snapshotWaitMs = 15000 - (now - lastDesktopStatsSnapshotAt);
+            if (snapshotWaitMs > 0) {
+                if (pendingStatsSyncTimer === null) {
+                    pendingStatsSyncTimer = window.setTimeout(function () {
+                        pendingStatsSyncTimer = null;
+                        syncGameStats();
+                    }, snapshotWaitMs);
+                }
+                return Promise.resolve();
+            }
+            lastDesktopStatsSnapshotAt = now;
         }
         var stats = readLocalGameStats();
         if (!stats) return Promise.resolve();
