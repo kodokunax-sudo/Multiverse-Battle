@@ -852,9 +852,9 @@
         let original = window.finishSlotLoad;
         window.finishSlotLoad = function(slot) {
             let result = original.apply(this, arguments);
-            // После загрузки слота — перечитываем снаряжение из localStorage
-            loadCraftingFromLocalStorage();
-            // Синхронизируем в slotData
+            // finishSlotLoad runs after loadGameData has applied the selected slot.
+            // Keep those loaded values; the sidecar is only a backup, never the source
+            // that can overwrite a freshly loaded local/cloud save.
             try {
                 if (typeof slotData !== 'undefined' && slotData) {
                     slotData.resources = JSON.parse(JSON.stringify(resources));
@@ -863,10 +863,13 @@
                     slotData.armorStorage = JSON.parse(JSON.stringify(armorStorage));
                 }
             } catch(e) {}
+            // At this point the slot owner is established, so it is safe to refresh
+            // this slot's sidecar from the data that was actually loaded.
+            saveCraftingToLocalStorage();
             if (typeof renderInventory === 'function') {
                 setTimeout(renderInventory, 200);
             }
-            console.log("[CRAFT] finishSlotLoad: снаряжение перечитано для слота " + slot);
+            console.log("[CRAFT] finishSlotLoad: данные слота подтверждены для слота " + slot);
             return result;
         };
         window._craftFinishSlotPatched = true;
