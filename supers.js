@@ -2608,7 +2608,7 @@ function mbGurrenReduceIncomingDamage(amount) {
     var charge=_superState&&_superState.gurrenDrillCharge;
     if(charge&&Date.now()<Number(charge.fireAt||0)){
         // During the 1.5 second anime-style drill assembly, 80% of damage is absorbed.
-        return Math.max(1,Math.floor(value*0.20));
+        return Math.max(0,Math.floor(value*0.20));
     }
     if (!mbGurrenIsEmpowered()) return value;
     // Level 1 absorbs 70%; Gurren-Lagann (level 2+) absorbs 25%.
