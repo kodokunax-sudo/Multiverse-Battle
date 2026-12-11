@@ -334,7 +334,8 @@ function startWaystarFight(graphicsModeChoice) {
             return;
         }
     }
-    if (typeof window !== 'undefined' && window.waystarDefeatedThisRun === true && !waystarOnlineMode) {
+    if (typeof window !== 'undefined' && window.waystarDefeatedThisRun === true &&
+        !waystarOnlineMode && !waystarEvolutionChallenge) {
         if (typeof showFloatingText === 'function') showFloatingText("⏭️ Путеводная Звезда уже побеждена в этой жизни!", "#ffaa00");
         return;
     }
