@@ -2458,7 +2458,7 @@ const REBIRTH_REQUIREMENTS = [
     { wave: 1000, bossName: "Император Хаоса" }
 ];
 
-let enemyStatuses = { fireTicks:0, fireDamage:0, poisonDamage:0, bleedMult:1.0, freezeStacks:0, shockChance:0, blindStacks:0 };
+let enemyStatuses = { fireTicks:0, fireDamage:0, poisonDamage:0, bleedMult:1.0, freezeStacks:0, shockChance:0, blindStacks:0, iceCharges:0 };
 let hasFireArtifact = false, hasCompoundV = {}, skipUsed = false, dekusNerfWaves = 0, currentDialog = null;
 let challenges = [], lastChallengeReset = null;
 let comboCount = 0, lastClickTime = 0, comboMultiplier = 1;
@@ -3852,7 +3852,7 @@ function generateEnemy() {
     if ((isBoss || isUniqueBoss) && !arenaWaves.includes(wave)) {
         name = isUniqueBoss ? "⚔️ МИНИ-БОСС: " + name : "⚔️ МИНИ-БОСС";
     }
-    enemyStatuses = { fireTicks:0, fireDamage:0, poisonDamage:0, bleedMult:1.0, freezeStacks:0, shockChance:0, blindStacks:0 }; 
+    enemyStatuses = { fireTicks:0, fireDamage:0, poisonDamage:0, bleedMult:1.0, freezeStacks:0, shockChance:0, blindStacks:0, iceCharges:0 }; 
     if (enemyStat) { 
         if (enemyStat.type === "freezeStacks") enemyStatuses.freezeStacks = enemyStat.value; 
         if (enemyStat.type === "bleed") enemyStatuses.bleedMult = 1 + enemyStat.value; 
@@ -4411,13 +4411,20 @@ function handleClick() {
     if (currentEnemy.hp <= 0) { victory(); return; } 
     clicksSinceLastCounter++; 
     let maxClicks = Math.max(1, 3 + enemyStatuses.freezeStacks + enemyStatuses.blindStacks); 
-    if (clicksSinceLastCounter >= maxClicks) { 
-        let takenDmg = Math.floor(currentEnemy.damage * m.takenMult);
-        if (typeof window.gojoTryNegateIncoming === "function" && window.gojoTryNegateIncoming(takenDmg, "clicker")) takenDmg = 0;
-        playerHp -= takenDmg; 
-        if (typeof grantMasteryExpFromFight === 'function') grantMasteryExpFromFight(0, takenDmg);
-        clicksSinceLastCounter = 0; 
-        if (playerHp <= 0) { defeat(); return; } 
+    if (clicksSinceLastCounter >= maxClicks) {
+        if (Number(enemyStatuses.iceCharges) > 0) {
+            enemyStatuses.iceCharges = Math.max(0, Number(enemyStatuses.iceCharges) - 1);
+            clicksSinceLastCounter = 0;
+            showClickCombatText("🧊 ОТВЕТНЫЙ УДАР ОТМЕНЁН!", "#00d4ff");
+            if (typeof updateEnemyStatusDisplay === "function") updateEnemyStatusDisplay();
+        } else {
+            let takenDmg = Math.floor(currentEnemy.damage * m.takenMult);
+            if (typeof window.gojoTryNegateIncoming === "function" && window.gojoTryNegateIncoming(takenDmg, "clicker")) takenDmg = 0;
+            playerHp -= takenDmg;
+            if (typeof grantMasteryExpFromFight === 'function') grantMasteryExpFromFight(0, takenDmg);
+            clicksSinceLastCounter = 0;
+            if (playerHp <= 0) { defeat(); return; }
+        }
     } 
     if (Math.random() < enemyStatuses.shockChance && clicksSinceLastCounter === maxClicks - 1) { clicksSinceLastCounter = 0; } 
     increaseFatigue(fatigueMultiplier); 
