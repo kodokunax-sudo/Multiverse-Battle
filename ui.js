@@ -408,9 +408,13 @@ function updateStatusDisplay() {
         html += ' <span class="status-effect" style="color:#aa00aa;">☠️ Отравление: ' + Math.floor(poisonTimer) + 'с</span>';
     }
     
-    // ★★★ ПЕРЕЦ ★★★
-    if (typeof activeBuffs !== 'undefined' && activeBuffs["pepperSpeed"] && activeBuffs["pepperSpeed"] > Date.now()) {
-        html += ' <span class="status-effect" style="color:#ff4400;">🌶️ Перец!</span>';
+    // Активный эффект перца с таймером.
+    if (typeof activeBuffs !== 'undefined' && activeBuffs["pepperSpeed"] > Date.now()) {
+        let remain = Math.ceil((activeBuffs["pepperSpeed"] - Date.now()) / 1000);
+        html += ' <span class="status-effect" style="color:#ff4400;">🌶️ Скорость +30% (' + remain + 'с)</span>';
+    }
+    if (typeof honeyHealSecondsRemaining !== "undefined" && honeyHealSecondsRemaining > 0) {
+        html += ' <span class="status-effect" style="color:#f5af19;">🍯 Лечение: ' + Math.ceil(honeyHealSecondsRemaining) + 'с</span>';
     }
     
     // ★★★ ЗВЁЗДЫ x2 (бонус новичка) ★★★
@@ -433,12 +437,14 @@ function updateStatusDisplay() {
     if (el) el.innerHTML = html;
 }
 
-function updateEnemyStatusDisplay() { 
-    let html = ''; 
-    if (enemyStatuses.freezeStacks > 0) html += '<span class="status-effect">❄️ Заморозка врага: +' + enemyStatuses.freezeStacks + '</span>'; 
-    if (enemyStatuses.bleedMult > 1.0) html += '<span class="status-effect">🩸 Усиление врага: x' + enemyStatuses.bleedMult.toFixed(1) + '</span>'; 
-    if (enemyStatuses.shockChance > 0) html += '<span class="status-effect">⚡ Шок врага: ' + Math.floor(enemyStatuses.shockChance * 100) + '%</span>'; 
-    document.getElementById("enemyStatusEffects").innerHTML = html; 
+function updateEnemyStatusDisplay() {
+    let html = '';
+    if (enemyStatuses.freezeStacks > 0) html += '<span class="status-effect">❄️ Обледенение: +' + enemyStatuses.freezeStacks + '</span>';
+    if (Number(enemyStatuses.iceCharges) > 0) html += '<span class="status-effect" style="color:#00d4ff;">🧊 Ледяной щит: ' + enemyStatuses.iceCharges + ' атак</span>';
+    if (enemyStatuses.bleedMult > 1.0) html += '<span class="status-effect">🩸 Усиление врага: x' + enemyStatuses.bleedMult.toFixed(1) + '</span>';
+    if (enemyStatuses.shockChance > 0) html += '<span class="status-effect">⚡ Шок врага: ' + Math.floor(enemyStatuses.shockChance * 100) + '%</span>';
+    let enemyStatusEl = document.getElementById("enemyStatusEffects");
+    if (enemyStatusEl) enemyStatusEl.innerHTML = html;
 }
 
 function renderDefeatHistory() { 
@@ -478,12 +484,11 @@ const TREASURE_POOL = [
     { id: "mango", name: "🥭 Манго", cost: 3500, desc: "+18% HP, -45% голода, -7 ожирение", rarity: "epic", weight: 3 },
     { id: "pineapple", name: "🍍 Ананас", cost: 5000, desc: "+25% HP, -60% голода, -10 ожирение", rarity: "legendary", weight: 2 },
     { id: "bread", name: "🍞 Хлеб", cost: 250, desc: "-40% голода, +1 ожирение", rarity: "common", weight: 10 },
-    { id: "mushroom", name: "🍄 Гриб", cost: 300, desc: "50/50: волшебный или ядовитый", rarity: "common", weight: 10 },
-    { id: "pepper", name: "🌶️ Перец", cost: 400, desc: "+30% скорости, но жжёт HP", rarity: "common", weight: 8 },
-    { id: "ice", name: "🧊 Лёд", cost: 600, desc: "Заморозка врага +5", rarity: "rare", weight: 6 },
+    { id: "mushroom", name: "🍄 Гриб", cost: 300, desc: "+12% HP и случайный эффект: антидот или лёгкий яд", rarity: "common", weight: 10 },
+    { id: "pepper", name: "🌶️ Перец", cost: 400, desc: "Скорость сердечка +30% на 30 секунд", rarity: "common", weight: 8 },
+    { id: "ice", name: "🧊 Лёд", cost: 600, desc: "Отменяет 5 следующих ответных атак врага", rarity: "rare", weight: 6 },
     { id: "antidote_potion", name: "🧪 Мини-зелье", cost: 700, desc: "Мгновенно снять отравление", rarity: "rare", weight: 5 },
-    { id: "honey", name: "🍯 Мёд", cost: 800, desc: "+3% HP/сек × 10 сек", rarity: "rare", weight: 5 },
-    { id: "egg", name: "🥚 Яйцо", cost: 1000, desc: "Рандомная награда", rarity: "epic", weight: 3 }
+    { id: "honey", name: "🍯 Мёд", cost: 800, desc: "Лечение +3% максимального HP в секунду, 10 секунд", rarity: "rare", weight: 5 }
 ];
 
 window._treasureItems = window._treasureItems || [];
