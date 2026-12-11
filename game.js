@@ -512,6 +512,7 @@ let mbCloudRecoveryPendingSlot = null;
 let mbCloudSyncBusy = false;
 let mbSlotDeleteInProgress = false;
 let mbCloudSaveTimer = null;
+var MB_CLOUD_SAVE_INTERVAL_MS = 10000;
 let mbCloudReloadPending = false;
 
 function mbCanonicalCloudValue(value, root) {
@@ -1016,13 +1017,25 @@ function mbScheduleCloudSave() {
     if (mbSlotDeleteInProgress) return;
     var userId = mbCurrentCloudUserId();
     if (!userId || mbCloudSyncReadyForUser !== userId || currentSlot < 0 || mbCloudSyncBusy) return;
-    if (mbCloudSaveTimer) clearTimeout(mbCloudSaveTimer);
-    mbCloudSaveTimer = window.setTimeout(function () {
+
+    // Keep one pending timer instead of restarting it on every local autosave.
+    // Continuous combat/input therefore produces a bounded cloud write cadence,
+    // while the latest local snapshot is captured when the timer actually fires.
+    if (mbCloudSaveTimer) return;
+    var scheduledSlot = currentSlot;
+    function runScheduledCloudSave() {
         mbCloudSaveTimer = null;
-        if (mbCurrentCloudUserId() === userId && mbCloudSyncReadyForUser === userId) {
-            mbSyncCloudSave('auto');
+        if (currentSlot !== scheduledSlot ||
+            mbCurrentCloudUserId() !== userId ||
+            mbCloudSyncReadyForUser !== userId ||
+            mbSlotDeleteInProgress) return;
+        if (mbCloudSyncBusy) {
+            mbCloudSaveTimer = window.setTimeout(runScheduledCloudSave, 500);
+            return;
         }
-    }, 2200);
+        mbSyncCloudSave('auto');
+    }
+    mbCloudSaveTimer = window.setTimeout(runScheduledCloudSave, MB_CLOUD_SAVE_INTERVAL_MS);
 }
 
 async function mbFlushCloudSave() {
