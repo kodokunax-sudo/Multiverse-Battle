@@ -2592,23 +2592,27 @@ function getGurrenForm1Sprite() {
     }
     return entry.image&&entry.image.complete&&entry.image.naturalWidth>0?entry.image:null;
 }
-function drawGurrenForm1Sprite(ctx,cx,cy,heartSize) {
+function drawGurrenForm1Sprite(ctx,cx,cy,heartSize,scale,rotation,alpha) {
+    if(!ctx)return false;
     var img=getGurrenForm1Sprite();
     if(!img)return false;
     var size=Math.max(8,Number(heartSize)||14);
-    // Keep the same aspect-fit approach used by Roger, Whitebeard and Oden.
-    var maxW=Math.max(22,size*2.85);
-    var maxH=Math.max(26,size*3.35);
+    var modelScale=Math.max(0.65,Math.min(3,Number(scale)||1));
+    var maxW=Math.max(22,size*2.85*modelScale);
+    var maxH=Math.max(26,size*3.35*modelScale);
     var fit=Math.min(maxW/img.naturalWidth,maxH/img.naturalHeight);
     var w=img.naturalWidth*fit,h=img.naturalHeight*fit;
     ctx.save();
-    ctx.translate(cx,cy);
+    ctx.translate(Number(cx)||0,Number(cy)||0);
+    ctx.rotate(Number(rotation)||0);
+    if(Number.isFinite(Number(alpha)))ctx.globalAlpha*=Math.max(0,Math.min(1,Number(alpha)));
     var potato=!!(window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects());
-    if(!potato){ctx.shadowColor="#e94339";ctx.shadowBlur=6;}
+    if(!potato){ctx.shadowColor="#e94339";ctx.shadowBlur=5;}
     ctx.drawImage(img,-w/2,-h/2,w,h);
     ctx.restore();
     return true;
 }
+window.MBDrawGurrenForm1Model=drawGurrenForm1Sprite;
 
 function isGurrenMainCard(card) {
     var selected = card || (typeof getMainCard === "function" ? getMainCard() : null);
@@ -5010,10 +5014,6 @@ function renderSuperVisuals() {
         ctx.restore();
     }
 
-    if (_superState.gurrenTransformed && mbGurrenActiveLevel() === 1 && Number(_superState.gurrenBurrowUntil) <= Date.now()) {
-        // First Gurren form uses the actual Model/Gurren.png heart sprite.
-        drawGurrenForm1Sprite(ctx,hx,hy,hSize);
-    }
     if (_superState.gurrenTransformed && mbGurrenActiveLevel() >= 2 && Number(_superState.gurrenBurrowUntil) <= Date.now()) {
         renderGurrenLagannMech(ctx,hx,hy);
     }
