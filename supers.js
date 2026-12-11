@@ -2598,20 +2598,19 @@ function drawGurrenForm1Sprite(ctx,cx,cy,heartSize,scale,rotation,alpha) {
     var img=getGurrenForm1Sprite();
     if(!img)return false;
 
-    // Берём фактический радиус столкновения уже после применения формы.
-    // PNG целиком вписывается в квадрат хитбокса, не выступая за его границы.
+    // Радиус столкновения в игре меньше видимого сердца: он нужен для проверок попаданий,
+    // поэтому размер модели берём из тех же параметров, что использует рендер персонажа.
+    var suppliedSize=Math.max(1,Number(heartSize)||12);
+    var suppliedScale=Math.max(0.1,Number(scale)||1);
+    var visualSize=suppliedSize*suppliedScale;
     var hitboxRadius=0;
     try{
         var battleCtx=typeof getBossContext==="function"?getBossContext():null;
         if(battleCtx&&typeof battleCtx.getHeartHitbox==="function")
             hitboxRadius=Number(battleCtx.getHeartHitbox())||0;
     }catch(e){}
-    if(!(hitboxRadius>0)){
-        var suppliedSize=Math.max(1,Number(heartSize)||12);
-        var suppliedScale=Math.max(0.1,Number(scale)||1);
-        hitboxRadius=suppliedSize*suppliedScale*0.5;
-    }
-    var boxSize=Math.max(2,hitboxRadius*2);
+    // Видимая модель не меньше игрока и при этом не меньше полного диаметра хитбокса.
+    var boxSize=Math.max(2,visualSize,hitboxRadius*2);
     var fit=Math.min(boxSize/img.naturalWidth,boxSize/img.naturalHeight);
     var w=img.naturalWidth*fit,h=img.naturalHeight*fit;
 
