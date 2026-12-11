@@ -141,7 +141,7 @@ function passApplyDropLuckPotion(selectionType, optionIndex, multiplier) {
 const passRewards = [
     { name: "1 000 ⭐", icon: "⭐", apply() { return passGiveStars(1000); } },
     { name: "500 ⚡ очков силы", icon: "⚡", apply() { return passGivePower(500); } },
-    { name: "2 загадочных яйца", icon: "🥚🥚", apply() { return passGiveItem("egg", 2, "Загадочное яйцо", "🥚"); } },
+    { name: "3 яблока + 1 мёд", icon: "🍏🍯", apply() { passGiveItem("apple", 3, "Яблоко", "🍏"); passGiveItem("honey", 1, "Мёд", "🍯"); return "Получено 3 яблока и 1 мёд."; } },
     { name: "1 редкая карта", icon: "🔵", apply() { return passGiveCards("Редкая", 1, "🔵"); } },
     { name: "1 000 ⚡ очков силы", icon: "⚡", apply() { return passGivePower(1000); } },
     { name: "2 000 ⭐", icon: "⭐", apply() { return passGiveStars(2000); } },
