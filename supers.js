@@ -2913,7 +2913,7 @@ function tickGurrenAutoDrills(ctxB,dt) {
         var nearest=null, nearestDist=Infinity;
         for(var ti=0;ti<list.length;ti++){
             var candidate=list[ti];
-            if(!mbGurrenIsAutoTarget(candidate))continue;
+            if(!mbGurrenIsAutoTarget(candidate)||candidate._mbGurrenArkTargeted)continue;
             var dist=Math.hypot((Number(candidate.x)||0)-hx,(Number(candidate.y)||0)-hy);
             if(dist<nearestDist){nearest=candidate;nearestDist=dist;}
         }
@@ -2962,6 +2962,11 @@ function mbGurrenArkShipForContext(ctxB) {
     if(ctxB&&ship.contextType&&ctxB.type&&ship.contextType!==ctxB.type)return null;
     return ship;
 }
+function mbGurrenArkClearShots() {
+    var shots=Array.isArray(_superState.gurrenArkShots)?_superState.gurrenArkShots:[];
+    shots.forEach(function(shot){if(shot&&shot.target)shot.target._mbGurrenArkTargeted=false;});
+    _superState.gurrenArkShots=[];
+}
 function mbGurrenArkApplyShipDamage(amount,ctxB,reason) {
     var ship=mbGurrenArkShipForContext(ctxB);
     if(!ship)return false;
@@ -2971,7 +2976,7 @@ function mbGurrenArkApplyShipDamage(amount,ctxB,reason) {
     if(ship.hp<=0){
         var sx=ship.x,sy=ship.y;
         _superState.gurrenArkShip=null;
-        _superState.gurrenArkShots=[];
+        mbGurrenArkClearShots();
         if(ctxB&&typeof ctxB.spawnFloatingText==="function")ctxB.spawnFloatingText(sx,sy-62,"АРК УНИЧТОЖЕН!","#ff604f");
         if(ctxB&&typeof ctxB.addShake==="function")ctxB.addShake(18);
         if(ctxB&&typeof ctxB.addFlash==="function")ctxB.addFlash(7,"#ff4d3d");
@@ -2989,7 +2994,7 @@ window.MBGurrenArkCoverDamage=function(amount){
     if(!ship||!ctxB||typeof ctxB.getHeartX!=="function"||typeof ctxB.getHeartY!=="function")return false;
     var px=Number(ctxB.getHeartX())||0,py=Number(ctxB.getHeartY())||0;
     // Центральная открытая площадка-кабина: на ней игрок может стоять и укрываться.
-    if(Math.abs(px-ship.x)>54||py<ship.y-43||py>ship.y-5)return false;
+    if(Math.abs(px-ship.x)>54||py<ship.y-58||py>ship.y-20)return false;
     mbGurrenArkApplyShipDamage(amount,ctxB,"player cover");
     return true;
 };
@@ -3028,7 +3033,7 @@ function tickGurrenArkShip(ctxB,dt) {
     var ship=mbGurrenArkShipForContext(ctxB);
     if(!ship){
         if(_superState.gurrenArkShip&&ctxB&&_superState.gurrenArkShip.contextType&&ctxB.type!==_superState.gurrenArkShip.contextType){
-            _superState.gurrenArkShip=null;_superState.gurrenArkShots=[];
+            _superState.gurrenArkShip=null;mbGurrenArkClearShots();
         }
         return;
     }
@@ -3146,7 +3151,7 @@ function renderGurrenArkShip(ctx,ship) {
     ctx.beginPath();ctx.moveTo(119,0);ctx.lineTo(91,-11);ctx.lineTo(70,-5);ctx.lineTo(102,12);ctx.closePath();ctx.fill();
     for(var engine=-1;engine<=1;engine++){
         var ex=engine*55;
-        ctx.fillStyle="#171e2b";ctx.strokeStyle="#8196aa";ctx.lineWidth=1.3;ctx.beginPath();ctx.roundRect(ex-13,31,26,13,5);ctx.fill();ctx.stroke();
+        ctx.fillStyle="#171e2b";ctx.strokeStyle="#8196aa";ctx.lineWidth=1.3;ctx.fillRect(ex-13,31,26,13);ctx.strokeRect(ex-13,31,26,13);
         ctx.fillStyle="#56dff5";ctx.shadowColor="#57dcff";ctx.shadowBlur=10;
         ctx.beginPath();ctx.ellipse(ex,45+Math.sin(now/75+engine)*2,6,9,0,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
     }
@@ -3162,7 +3167,7 @@ function renderGurrenArkShip(ctx,ship) {
         ctx.fillRect(-8,-7,16,14);ctx.strokeRect(-8,-7,16,14);
         ctx.fillStyle=index%2?"#b73a42":"#d7a64d";ctx.fillRect(-4,-4,9,8);
         ctx.fillStyle="#d6e0e8";ctx.strokeStyle="#101821";ctx.lineWidth=1;
-        ctx.beginPath();ctx.roundRect(2,-3,27,6,2);ctx.fill();ctx.stroke();
+        ctx.fillRect(2,-3,27,6);ctx.strokeRect(2,-3,27,6);
         ctx.restore();
     });
     ctx.restore();
@@ -3233,7 +3238,7 @@ function useGurrenArkInstallSkill() {
     _superState.gurrenAutoDrills=[];
     _superState.gurrenAutoDrillReadyAt=0;
     ctxB.setHeartX(shipX);
-    ctxB.setHeartY(shipY-25);
+    ctxB.setHeartY(shipY-44);
     if(typeof ctxB.clampHeart==="function")ctxB.clampHeart();
     if(typeof ctxB.addShake==="function")ctxB.addShake(18);
     if(typeof ctxB.addFlash==="function")ctxB.addFlash(9,"#d44a3b");
@@ -4778,7 +4783,10 @@ window.drawSecretHeartTexture = drawSecretHeartTexture;
 
 function tickSupers() {
     var ctxB = getBossContext();
-    if (!ctxB) return;
+    if (!ctxB) {
+        if(_superState.gurrenArkShip){_superState.gurrenArkShip=null;mbGurrenArkClearShots();}
+        return;
+    }
     if (typeof window.MBKarsAdaptationTick === "function") {
         try { window.MBKarsAdaptationTick(ctxB); } catch (e) {}
     }
