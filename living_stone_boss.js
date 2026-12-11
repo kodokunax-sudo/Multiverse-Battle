@@ -3921,7 +3921,16 @@ function drawLivingStonePlayer() {
     }
     ctx.save();
     ctx.translate(p.x, p.y);
-    if (typeof _superState !== "undefined" && _superState.gurrenTransformed) { var gurrenScale = typeof window.MBGurrenGetTransformScale === "function" ? window.MBGurrenGetTransformScale() : 1.5; ctx.scale(gurrenScale, gurrenScale); }
+    if (typeof _superState !== "undefined" && _superState.gurrenTransformed) {
+        var gurrenScale = typeof window.MBGurrenGetTransformScale === "function" ? window.MBGurrenGetTransformScale() : 1.5;
+        if (typeof window.MBGurrenGetActiveLevel === "function" && window.MBGurrenGetActiveLevel() === 1 &&
+            typeof window.MBDrawGurrenForm1Model === "function" &&
+            window.MBDrawGurrenForm1Model(ctx,0,0,12,gurrenScale,0)) {
+            ctx.restore();
+            return;
+        }
+        ctx.scale(gurrenScale, gurrenScale);
+    }
     var markCardName = typeof getSecretHeartMainCardName === "function" ? getSecretHeartMainCardName() : "";
     if (markCardName === "Император Марк" && typeof drawSecretHeartTexture === "function" &&
         drawSecretHeartTexture(ctx, 0, 0, 12, markCardName, {rotation:0})) {
