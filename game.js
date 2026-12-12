@@ -5544,6 +5544,10 @@ function doRebirth() {
         slotData.evolutionUnlocked = false;
         slotData.waystarDefeatedThisRun = false;
         slotData.waystarOwesDebt = false;
+        // Rebirth resets the evolution path completely. Prevent a stale Luffy quest
+        // from locking wave 500 into the 2.0 challenge after rebirth.
+        slotData.waystarLuffyQuestActive = false;
+        slotData.waystarLuffyQuestCompleted = false;
         slotData.waystarMercyDecisionVersion = 1;
     }
     if (typeof window !== 'undefined') window.waystarOwesDebt = false;
