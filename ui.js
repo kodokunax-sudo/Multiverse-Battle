@@ -742,7 +742,6 @@ function renderActiveBuffs() {
             else if (id === "arenaSpeedX5") name = "Скорость арены x5";
             else if (id === "arenaSpeedX2") name = "Скорость арены x2";
             else if (id === "fatigueImmune") name = "Иммунитет к усталости";
-            else if (id === "waystarImmune") name = "🛡️ Полный иммунитет (Путеводная Звезда)";
             else if (id === "doubleExp") name = "Двойной опыт";
             else if (id === "tripleExp") name = "Тройной опыт";
             else if (id === "arenaInvuln") name = "Неуязвимость (арена)";
