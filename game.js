@@ -2995,12 +2995,16 @@ startMainMusic();
 
 // ========== ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ==========
 function getRebirthMult() { return 1 + rebirthCount * 0.3; }
+function isWaystarImmuneActive() {
+    return !!(activeBuffs && Number(activeBuffs.waystarImmune) > Date.now());
+}
+window.isWaystarImmuneActive = isWaystarImmuneActive;
+
 function getStarMult() {
     let mult = 1 + rebirthCount * 0.3;
     const now = Date.now();
-    // Стартовый бонус новичка остаётся приоритетным, чтобы не складывать его
-    // случайно с временными зельями звёзд.
-    if (newcomerBonus && now < newcomerBonusEnd) mult += 2;
+    if (activeBuffs && activeBuffs["starsX4"] > now) mult *= 4;
+    else if (newcomerBonus && now < newcomerBonusEnd) mult += 2;
     else if (activeBuffs && activeBuffs["tripleStars"] > now) mult *= 3;
     else if (activeBuffs && activeBuffs["doubleStars"] > now) mult *= 2;
     if (activeBuffs && activeBuffs["starsX10000"] > now) mult *= 10000;
@@ -4407,8 +4411,8 @@ function handleClick() {
     clicksSinceLastCounter++; 
     let maxClicks = Math.max(1, 3 + enemyStatuses.freezeStacks + enemyStatuses.blindStacks); 
     if (clicksSinceLastCounter >= maxClicks) { 
-        let takenDmg = Math.floor(currentEnemy.damage * m.takenMult);
-        if (typeof window.gojoTryNegateIncoming === "function" && window.gojoTryNegateIncoming(takenDmg, "clicker")) takenDmg = 0;
+        let takenDmg = isWaystarImmuneActive() ? 0 : Math.floor(currentEnemy.damage * m.takenMult);
+        if (!isWaystarImmuneActive() && typeof window.gojoTryNegateIncoming === "function" && window.gojoTryNegateIncoming(takenDmg, "clicker")) takenDmg = 0;
         playerHp -= takenDmg; 
         if (typeof grantMasteryExpFromFight === 'function') grantMasteryExpFromFight(0, takenDmg);
         clicksSinceLastCounter = 0; 
@@ -4865,7 +4869,7 @@ function runAfkTick() {
         if (afkFarmUpgradeLevel >= 3 && typeof renderAfkTeam === "function") renderAfkTeam(); 
     } else { 
         if (Math.random() < 0.33) { 
-            let takenDmg = Math.floor(edmg * 0.9 * getAfkIncomingDamageMultiplier(afkCurrentWave));
+            let takenDmg = isWaystarImmuneActive() ? 0 : Math.floor(edmg * 0.9 * getAfkIncomingDamageMultiplier(afkCurrentWave));
             playerHp -= takenDmg; 
             if (typeof grantMasteryExpFromFight === 'function') grantMasteryExpFromFight(0, takenDmg);
             if (playerHp <= 0) {
@@ -4996,7 +5000,7 @@ function clearConflictingBuff(buffId) {
     const groups = [
         ["dmg115", "dmg13", "dmg15", "doubleDamage", "tripleDamage", "quadDamage"],
         ["hp125", "hp150", "doubleHp", "tripleHp"],
-        ["doubleStars", "tripleStars"],
+        ["doubleStars", "tripleStars", "starsX4"],
         ["doubleExp", "tripleExp"]
     ];
     groups.forEach(function(group) {
