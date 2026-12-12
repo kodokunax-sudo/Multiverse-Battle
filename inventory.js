@@ -160,7 +160,7 @@ const ITEMS = {
     // ★ НОВЫЙ ПРЕДМЕТ: ПУТЕВОДНАЯ ЗВЕЗДА ★
     waystar: {
         name: "Путеводная Звезда", icon: "🌟",
-        desc: "Кусок Путеводной звезды, что освещала путь в бескрайней тьме. Предмет космической силы, которое при активации даёт 25 000 ⭐. Но стоило ли это того?",
+        desc: "Кусок Путеводной Звезды. При активации даёт 50 000 ⭐ и на 30 минут усиливает тебя: урон ×4, максимальное HP ×3, получение звёзд ×4 и полный иммунитет к входящему урону.",
         stack: 999, canSell: false, unsellable: true,
         actionFunction: "useWaystar"
     }
@@ -250,16 +250,35 @@ function useWaystar() {
         return;
     }
     removeItem("waystar", 1);
-    let reward = 25000;
+    const duration = 30 * 60 * 1000;
+    const reward = 50000;
+    if (typeof stackBuffBundle === "function") {
+        stackBuffBundle([
+            { buffId: "quadDamage", duration: duration },
+            { buffId: "tripleHp", duration: duration },
+            { buffId: "starsX4", duration: duration },
+            { buffId: "waystarImmune", duration: duration }
+        ]);
+    } else {
+        const expiresAt = Date.now() + duration;
+        activeBuffs.quadDamage = expiresAt;
+        activeBuffs.tripleHp = expiresAt;
+        activeBuffs.starsX4 = expiresAt;
+        activeBuffs.waystarImmune = expiresAt;
+    }
+    if (typeof updatePlayerStats === "function") updatePlayerStats();
+    if (typeof window !== "undefined" && Number(window.playerMaxHp) > 0) playerHp = window.playerMaxHp;
     if (typeof points !== 'undefined') {
         points += reward;
         if (typeof maxPoints !== 'undefined' && points > maxPoints) maxPoints = points;
     }
     if (typeof renderPoints === 'function') renderPoints();
+    if (typeof updateStatusDisplay === "function") updateStatusDisplay();
     if (typeof saveAll === 'function') saveAll();
+    if (typeof renderActiveBuffs === "function") renderActiveBuffs();
     if (typeof showFloatingText === 'function') {
-        showFloatingText("🌟 +" + reward.toLocaleString() + "⭐!", "#ffd700");
-        setTimeout(function() { showFloatingText("СИЛА ЗВЕЗДЫ ТВОЯ!", "#ff8800"); }, 500);
+        showFloatingText("🌟 +" + reward.toLocaleString("ru-RU") + "⭐!", "#ffd700");
+        setTimeout(function() { showFloatingText("⚔️ Урон ×4 · ❤️ HP ×3 · ⭐ Звёзды ×4 · 🛡️ Иммунитет · 30 минут!", "#ffcc55"); }, 500);
     }
     // Звук
     if (typeof sfxUINotification === 'function') sfxUINotification();
@@ -999,7 +1018,7 @@ function showItemModal(id) {
     } else if (item.actionFunction === "useKey") {
         html += '<button class="btn btn-primary" style="padding:12px;" onclick="useKey();">🔓 Использовать ключ</button>';
     } else if (item.actionFunction === "useWaystar") {
-        html += '<button class="btn" style="padding:14px;background:linear-gradient(135deg,#ffd700,#ff8800);color:#1a1a2e;font-weight:900;border:none;font-size:15px;box-shadow:0 0 20px rgba(255,215,0,0.5);" onclick="useWaystar();">🌟 АКТИВИРОВАТЬ (+25 000⭐)</button>';
+        html += '<button class="btn" style="padding:14px;background:linear-gradient(135deg,#ffd700,#ff8800);color:#1a1a2e;font-weight:900;border:none;font-size:15px;box-shadow:0 0 20px rgba(255,215,0,0.5);" onclick="useWaystar();">🌟 АКТИВИРОВАТЬ (+50 000⭐)</button>';
     }
     if (item.canSell && item.sellPrice) {
         html += '<button class="btn" style="padding:12px;background:#f5af19;color:#000;font-weight:900;" onclick="sellBones();">💰 Продать всё (' + (count * item.sellPrice) + '⭐)</button>';
