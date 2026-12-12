@@ -160,7 +160,7 @@ const ITEMS = {
     // ★ НОВЫЙ ПРЕДМЕТ: ПУТЕВОДНАЯ ЗВЕЗДА ★
     waystar: {
         name: "Путеводная Звезда", icon: "🌟",
-        desc: "Кусок Путеводной Звезды. При активации даёт 50 000 ⭐ и на 30 минут усиливает тебя: урон ×4, максимальное HP ×3, получение звёзд ×4 и иммунитет к накоплению усталости.",
+        desc: "Кусок Путеводной Звезды. При активации даёт 50 000 ⭐ и на 30 минут усиливает тебя: урон ×4, максимальное HP ×3, получение звёзд ×4 и иммунитет к накоплению усталости. Но стоило ли этого того?",
         stack: 999, canSell: false, unsellable: true,
         actionFunction: "useWaystar"
     }
@@ -969,6 +969,14 @@ function renderInventory() {
     container.innerHTML = html;
 }
 
+function getInventoryItemDescription(id, item) {
+    if (id === "stone_piece" && typeof highestWaveReached !== "undefined" &&
+        Number(highestWaveReached) >= 2000) {
+        return "Напоминание о прошлом столкновении с Живым Камнем. Ты добрался до 2000-й волны... Значит, история ещё не закончена. Впереди ждёт его истинная форма.";
+    }
+    return item && typeof item.desc === "string" ? item.desc : "";
+}
+
 function showItemModal(id) {
     let item = ITEMS[id];
     if (!item) return;
@@ -985,7 +993,7 @@ function showItemModal(id) {
         ? '<div style="display:flex;justify-content:center;align-items:center;min-height:84px;margin:0 0 5px;">' + meatModel.replace('width:88px;height:66px;', 'width:132px;height:99px;') + '</div><h2>' + item.name.toUpperCase() + '</h2>'
         : '<h2>' + item.icon + ' ' + item.name.toUpperCase() + '</h2>';
     html += '<div style="text-align:center;font-size:14px;color:#aaa;margin-bottom:10px;">Количество: <b style="color:#f5af19;">' + count + '</b></div>';
-    html += '<div style="background:rgba(0,0,0,0.3);padding:12px;border-radius:12px;margin-bottom:12px;font-size:13px;line-height:1.5;">' + item.desc + '</div>';
+    html += '<div style="background:rgba(0,0,0,0.3);padding:12px;border-radius:12px;margin-bottom:12px;font-size:13px;line-height:1.5;">' + getInventoryItemDescription(id, item) + '</div>';
     if (item.sellPrice) html += '<div style="text-align:center;margin-bottom:10px;font-size:14px;">💰 Продать: <b style="color:#f5af19;">' + item.sellPrice + '⭐</b> за штуку</div>';
     if (item.unsellable) html += '<div style="text-align:center;margin-bottom:10px;font-size:14px;color:#ff4444;">❌ Не продаётся</div>';
 
