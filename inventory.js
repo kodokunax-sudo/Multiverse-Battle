@@ -802,66 +802,70 @@ function getInventoryMeatModel(itemId) {
     const models = {
         raw_meat: {
             label: "Сырое мясо",
-            gradient: "mbRawMeatGradient",
-            outer: "#9e3f50",
-            top: "#f18f99",
-            mid: "#cf596b",
-            low: "#8f344b",
-            detail: '<path d="M37 33 Q47 23 58 31 M70 28 Q80 23 88 34" fill="none" stroke="#ffd0c9" stroke-width="4" stroke-linecap="round"/><path d="M39 54 Q51 47 60 54 M70 59 Q80 52 91 56" fill="none" stroke="#f6a8aa" stroke-width="3" stroke-linecap="round"/><ellipse cx="57" cy="43" rx="5" ry="3" fill="#ffccd0" opacity=".8"/>',
-            shine: '<path d="M39 37 Q45 30 54 32" fill="none" stroke="#ffd7d5" stroke-width="3" stroke-linecap="round" opacity=".9"/>'
+            base: "#963b4b",
+            rim: "#b84d5a",
+            top: "#f39ba3",
+            mid: "#d75e70",
+            low: "#a83f58",
+            marks: '<path d="M42 40 C52 31 62 32 70 39 C76 44 82 43 90 36 M94 57 C103 49 111 51 119 58 M47 66 C56 61 63 63 69 70" fill="none" stroke="#ffe0d8" stroke-width="5" stroke-linecap="round" opacity=".92"/><path d="M61 49 C66 44 73 45 77 50 M103 73 C109 68 115 69 120 73" fill="none" stroke="#ffb5b4" stroke-width="3" stroke-linecap="round"/>',
+            shine: '<path d="M42 43 C50 31 63 29 75 36" fill="none" stroke="#fff1e8" stroke-width="4" stroke-linecap="round" opacity=".85"/><ellipse cx="92" cy="48" rx="8" ry="3" fill="#ffd7d0" opacity=".65"/>',
+            special: '<path d="M34 57 C29 65 34 74 42 78" fill="none" stroke="#e9808e" stroke-width="3" stroke-linecap="round"/>'
         },
         burnt_meat: {
             label: "Плохо приготовленное мясо",
-            gradient: "mbBurntMeatGradient",
-            outer: "#282329",
-            top: "#71605b",
-            mid: "#453238",
-            low: "#17191f",
-            detail: '<path d="M35 40 L48 35 L45 45 L58 42 L54 55 M68 32 L76 42 L70 49 L82 54 L77 63 M90 39 L84 47" fill="none" stroke="#171519" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M42 60 Q51 54 57 62 M67 68 L78 61" fill="none" stroke="#a36c51" stroke-width="3" stroke-linecap="round" opacity=".7"/>',
-            shine: '<path d="M43 32 L53 29" stroke="#a99486" stroke-width="3" stroke-linecap="round" opacity=".6"/>'
+            base: "#17171c",
+            rim: "#3d2928",
+            top: "#78605a",
+            mid: "#403036",
+            low: "#211b21",
+            marks: '<path d="M40 43 L55 38 L50 54 L67 49 L61 65 M81 34 L89 49 L82 60 L100 57 L96 73 M112 39 L105 54 L119 63" fill="none" stroke="#171519" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M46 69 Q57 62 65 70 M91 78 L104 69" fill="none" stroke="#b87955" stroke-width="3" stroke-linecap="round" opacity=".68"/>',
+            shine: '<path d="M50 36 Q59 29 68 34" fill="none" stroke="#c6a69a" stroke-width="3" stroke-linecap="round" opacity=".5"/>',
+            special: '<path d="M54 26 Q45 16 54 7 M88 25 Q79 13 89 4" fill="none" stroke="#a9a2a3" stroke-width="3" stroke-linecap="round" opacity=".42"/>'
         },
         cooked_meat: {
             label: "Обычное жареное мясо",
-            gradient: "mbCookedMeatGradient",
-            outer: "#6b3528",
-            top: "#e5a15b",
-            mid: "#b96c3c",
-            low: "#743a2d",
-            detail: '<path d="M39 35 L53 48 M57 30 L70 45 M77 31 L91 45" stroke="#653328" stroke-width="5" stroke-linecap="round" opacity=".86"/><path d="M42 49 L54 61 M65 48 L78 61 M84 49 L94 59" stroke="#f2c07b" stroke-width="2.5" stroke-linecap="round" opacity=".55"/>',
-            shine: '<path d="M43 34 Q51 28 59 34" fill="none" stroke="#ffe0a2" stroke-width="3" stroke-linecap="round"/>'
+            base: "#693322",
+            rim: "#9b4e2e",
+            top: "#e5aa65",
+            mid: "#bd713d",
+            low: "#87432d",
+            marks: '<path d="M43 40 L62 61 M68 32 L88 55 M94 31 L112 53" stroke="#643326" stroke-width="7" stroke-linecap="round" opacity=".88"/><path d="M47 48 L65 68 M72 42 L91 64 M99 41 L116 61" stroke="#f6ca83" stroke-width="2.5" stroke-linecap="round" opacity=".6"/>',
+            shine: '<path d="M44 40 Q55 29 69 35" fill="none" stroke="#ffe4ad" stroke-width="4" stroke-linecap="round"/><ellipse cx="87" cy="43" rx="9" ry="4" fill="#ffd998" opacity=".45"/>',
+            special: '<path d="M131 24 Q137 15 132 7" fill="none" stroke="#e8e1d7" stroke-width="3" stroke-linecap="round" opacity=".4"/>'
         },
         perfect_cooked_meat: {
             label: "Идеально приготовленное мясо",
-            gradient: "mbPerfectMeatGradient",
-            outer: "#a65b2d",
-            top: "#ffe09a",
-            mid: "#d98a42",
-            low: "#87412b",
-            detail: '<path d="M36 40 L51 53 M55 31 L70 47 M76 29 L92 45" stroke="#713625" stroke-width="5" stroke-linecap="round"/><path d="M39 56 Q51 48 61 57 M67 61 Q80 50 91 57" fill="none" stroke="#fff0bd" stroke-width="3" stroke-linecap="round"/><circle cx="53" cy="43" r="3" fill="#fff1c8"/><circle cx="82" cy="49" r="2.5" fill="#fff1c8"/>',
-            shine: '<path d="M41 34 Q51 26 63 33" fill="none" stroke="#fff2c4" stroke-width="4" stroke-linecap="round"/>'
+            base: "#8e4829",
+            rim: "#d18a42",
+            top: "#ffe0a0",
+            mid: "#d78b48",
+            low: "#8d432b",
+            marks: '<path d="M40 39 L61 64 M67 30 L90 58 M94 29 L118 56" stroke="#673323" stroke-width="7" stroke-linecap="round"/><path d="M44 47 L64 69 M71 39 L94 64 M99 38 L121 61" stroke="#ffe5a7" stroke-width="3" stroke-linecap="round" opacity=".78"/>',
+            shine: '<path d="M40 39 Q55 26 72 33 Q84 37 92 33" fill="none" stroke="#fff3c9" stroke-width="5" stroke-linecap="round"/><ellipse cx="90" cy="46" rx="13" ry="5" fill="#fff0bd" opacity=".48"/><ellipse cx="61" cy="57" rx="5" ry="3" fill="#fff4d3" opacity=".8"/>',
+            special: '<path d="M132 20 L136 29 L145 32 L136 35 L132 44 L128 35 L119 32 L128 29 Z" fill="#ffe29a"/><circle cx="27" cy="30" r="3" fill="#ffe29a"/><circle cx="135" cy="76" r="2.5" fill="#ffe29a"/>'
         }
     };
     const model = models[itemId];
     if (!model) return "";
-    const isPerfect = itemId === "perfect_cooked_meat";
-    const glow = isPerfect ? '<ellipse cx="63" cy="48" rx="57" ry="37" fill="#ffca68" opacity=".12"/>' : "";
-    const sparks = isPerfect
-        ? '<path d="M103 15 L106 23 L114 26 L106 29 L103 37 L100 29 L92 26 L100 23 Z" fill="#ffe18b"/><circle cx="19" cy="28" r="3" fill="#ffdf91"/><circle cx="101" cy="68" r="2.5" fill="#ffdf91"/>'
+    const gradientId = "mbMeat_" + itemId;
+    const glow = itemId === "perfect_cooked_meat"
+        ? '<ellipse cx="80" cy="55" rx="72" ry="43" fill="#ffca68" opacity=".13"/>'
         : "";
-    const steam = itemId === "cooked_meat" || isPerfect
-        ? '<path d="M47 22 Q39 12 48 4 M67 19 Q59 9 68 1 M86 22 Q78 12 87 4" fill="none" stroke="#e9e9e9" stroke-width="3" stroke-linecap="round" opacity=".48"/>'
-        : itemId === "burnt_meat"
-            ? '<path d="M48 22 Q39 13 48 4 M70 19 Q62 10 71 1" fill="none" stroke="#aaa0a0" stroke-width="3" stroke-linecap="round" opacity=".35"/>'
-            : "";
-    return '<svg class="mb-inventory-meat-model" viewBox="0 0 126 86" role="img" aria-label="' + model.label + '" style="width:76px;height:58px;display:block;margin:0 auto 2px;overflow:visible;">' +
-        '<defs><linearGradient id="' + model.gradient + '" x1="0" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="' + model.top + '"/><stop offset=".58" stop-color="' + model.mid + '"/><stop offset="1" stop-color="' + model.low + '"/></linearGradient></defs>' +
+    return '<svg class="mb-inventory-meat-model" viewBox="0 0 160 110" role="img" aria-label="' + model.label + '" style="width:88px;height:66px;display:block;margin:0 auto;overflow:visible;">' +
+        '<defs>' +
+            '<linearGradient id="' + gradientId + '" x1="0" y1="0" x2=".85" y2="1"><stop offset="0" stop-color="' + model.top + '"/><stop offset=".52" stop-color="' + model.mid + '"/><stop offset="1" stop-color="' + model.low + '"/></linearGradient>' +
+            '<linearGradient id="' + gradientId + '_side" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + model.rim + '"/><stop offset="1" stop-color="' + model.base + '"/></linearGradient>' +
+            '<radialGradient id="' + gradientId + '_shine" cx=".35" cy=".2" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".24"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>' +
+            '<filter id="' + gradientId + '_shadow" x="-30%" y="-30%" width="160%" height="180%"><feGaussianBlur stdDeviation="3"/></filter>' +
+        '</defs>' +
+        '<ellipse cx="81" cy="91" rx="54" ry="9" fill="#000" opacity=".42" filter="url(#' + gradientId + '_shadow)"/>' +
         glow +
-        '<ellipse cx="64" cy="70" rx="43" ry="8" fill="#000" opacity=".28"/>' +
-        '<path d="M20 43 Q22 25 39 27 Q51 14 67 22 Q83 13 96 28 Q112 31 109 49 Q107 64 91 65 Q75 77 59 66 Q40 73 27 62 Q17 56 20 43 Z" fill="' + model.outer + '" stroke="' + model.outer + '" stroke-width="3"/>' +
-        '<path d="M25 42 Q29 29 42 32 Q54 19 68 27 Q82 18 94 33 Q106 35 103 49 Q100 59 88 60 Q73 70 59 61 Q42 67 31 58 Q23 53 25 42 Z" fill="url(#' + model.gradient + ')" stroke="' + model.low + '" stroke-width="2"/>' +
-        model.shine + model.detail + steam +
-        '<path d="M31 59 Q48 70 65 63 Q84 71 99 58" fill="none" stroke="' + model.low + '" stroke-width="3" opacity=".45" stroke-linecap="round"/>' +
-        sparks +
+        '<path d="M22 55 C22 37 38 29 53 31 C66 18 82 23 94 29 C111 19 131 31 136 45 C149 57 138 75 124 78 C111 91 93 86 82 84 C64 94 43 83 32 75 C19 72 15 63 22 55 Z" fill="url(#' + gradientId + '_side)" stroke="' + model.base + '" stroke-width="3"/>' +
+        '<path d="M23 51 C22 34 39 27 54 29 C67 16 83 21 96 27 C112 18 131 29 136 43 C148 54 139 68 126 73 C111 84 94 80 82 78 C65 87 45 78 33 70 C21 68 17 58 23 51 Z" fill="url(#' + gradientId + ')" stroke="' + model.rim + '" stroke-width="3"/>' +
+        '<path d="M25 51 C27 36 42 31 55 33 C67 23 82 27 94 32 C110 24 126 33 132 45 C136 55 128 65 117 67 C103 76 90 72 81 70 C64 78 48 69 37 65 C28 64 23 58 25 51 Z" fill="url(#' + gradientId + '_shine)"/>' +
+        '<path d="M31 66 C44 76 62 78 79 73 C95 80 116 75 128 64" fill="none" stroke="' + model.base + '" stroke-width="4" opacity=".48" stroke-linecap="round"/>' +
+        model.shine + model.marks + model.special +
+        '<path d="M41 37 C46 32 53 31 59 33" fill="none" stroke="#fff" stroke-width="2" opacity=".28" stroke-linecap="round"/>' +
         '</svg>';
 }
 
@@ -930,7 +934,7 @@ function renderInventory() {
             html += '<div onclick="showItemModal(\'' + id + '\')" style="cursor:pointer;">';
             let meatModel = getInventoryMeatModel(id);
             if (meatModel) {
-                html += '<div style="height:64px;display:flex;align-items:center;justify-content:center;">' + meatModel + '</div>';
+                html += '<div style="height:72px;display:flex;align-items:center;justify-content:center;">' + meatModel + '</div>';
             } else {
                 html += '<div style="font-size:36px;">' + item.icon + '</div>';
             }
@@ -959,7 +963,7 @@ function showItemModal(id) {
 
     let meatModel = getInventoryMeatModel(id);
     let html = meatModel
-        ? '<div style="display:flex;justify-content:center;align-items:center;min-height:84px;margin:0 0 5px;">' + meatModel.replace('width:76px;height:58px;', 'width:112px;height:82px;') + '</div><h2>' + item.name.toUpperCase() + '</h2>'
+        ? '<div style="display:flex;justify-content:center;align-items:center;min-height:84px;margin:0 0 5px;">' + meatModel.replace('width:88px;height:66px;', 'width:132px;height:99px;') + '</div><h2>' + item.name.toUpperCase() + '</h2>'
         : '<h2>' + item.icon + ' ' + item.name.toUpperCase() + '</h2>';
     html += '<div style="text-align:center;font-size:14px;color:#aaa;margin-bottom:10px;">Количество: <b style="color:#f5af19;">' + count + '</b></div>';
     html += '<div style="background:rgba(0,0,0,0.3);padding:12px;border-radius:12px;margin-bottom:12px;font-size:13px;line-height:1.5;">' + item.desc + '</div>';
