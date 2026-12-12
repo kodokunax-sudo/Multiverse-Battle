@@ -2807,7 +2807,6 @@ function applyHit(dmg, textMsg, isTrueOneshot, ignoreInvulnerability, sourceActi
     // На палубе Арка попадание сначала принимает корабль, а не игрока.
     if (typeof window !== "undefined" && typeof window.MBGurrenArkCoverDamage === "function" &&
         window.MBGurrenArkCoverDamage(dmg)) return;
-    if (typeof window.isWaystarImmuneActive === "function" && window.isWaystarImmuneActive()) return;
     // ★ БЕЛОУС + ТАКАБА: поглощение урона ★
     if (typeof applyWhitebeardPassiveReduction === 'function') {
         dmg = applyWhitebeardPassiveReduction(dmg);
