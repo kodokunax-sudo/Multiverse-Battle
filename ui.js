@@ -732,6 +732,7 @@ function renderActiveBuffs() {
             else if (id === "quadDamage") name = "Урон x4";
             else if (id === "doubleStars") name = "🌟 Звёзды x2";
             else if (id === "tripleStars") name = "🌟 Звёзды x3";
+            else if (id === "starsX4") name = "🌟 Звёзды x4 (Путеводная Звезда)";
             else if (id === "starsX10000") name = "🌟 Звёзды x10000";
             else if (id === "hp125") name = "HP x1.25";
             else if (id === "hp150") name = "HP x1.5";
@@ -741,6 +742,7 @@ function renderActiveBuffs() {
             else if (id === "arenaSpeedX5") name = "Скорость арены x5";
             else if (id === "arenaSpeedX2") name = "Скорость арены x2";
             else if (id === "fatigueImmune") name = "Иммунитет к усталости";
+            else if (id === "waystarImmune") name = "🛡️ Полный иммунитет (Путеводная Звезда)";
             else if (id === "doubleExp") name = "Двойной опыт";
             else if (id === "tripleExp") name = "Тройной опыт";
             else if (id === "arenaInvuln") name = "Неуязвимость (арена)";
