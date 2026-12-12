@@ -160,7 +160,7 @@ const ITEMS = {
     // ★ НОВЫЙ ПРЕДМЕТ: ПУТЕВОДНАЯ ЗВЕЗДА ★
     waystar: {
         name: "Путеводная Звезда", icon: "🌟",
-        desc: "Кусок Путеводной Звезды. При активации даёт 50 000 ⭐ и на 30 минут усиливает тебя: урон ×4, максимальное HP ×3, получение звёзд ×4 и полный иммунитет к входящему урону.",
+        desc: "Кусок Путеводной Звезды. При активации даёт 50 000 ⭐ и на 30 минут усиливает тебя: урон ×4, максимальное HP ×3, получение звёзд ×4 и иммунитет к накоплению усталости.",
         stack: 999, canSell: false, unsellable: true,
         actionFunction: "useWaystar"
     }
@@ -257,14 +257,14 @@ function useWaystar() {
             { buffId: "quadDamage", duration: duration },
             { buffId: "tripleHp", duration: duration },
             { buffId: "starsX4", duration: duration },
-            { buffId: "waystarImmune", duration: duration }
+            { buffId: "fatigueImmune", duration: duration }
         ]);
     } else {
         const expiresAt = Date.now() + duration;
         activeBuffs.quadDamage = expiresAt;
         activeBuffs.tripleHp = expiresAt;
         activeBuffs.starsX4 = expiresAt;
-        activeBuffs.waystarImmune = expiresAt;
+        activeBuffs.fatigueImmune = expiresAt;
     }
     if (typeof updatePlayerStats === "function") updatePlayerStats();
     if (typeof window !== "undefined" && Number(window.playerMaxHp) > 0) playerHp = window.playerMaxHp;
@@ -278,7 +278,7 @@ function useWaystar() {
     if (typeof renderActiveBuffs === "function") renderActiveBuffs();
     if (typeof showFloatingText === 'function') {
         showFloatingText("🌟 +" + reward.toLocaleString("ru-RU") + "⭐!", "#ffd700");
-        setTimeout(function() { showFloatingText("⚔️ Урон ×4 · ❤️ HP ×3 · ⭐ Звёзды ×4 · 🛡️ Иммунитет · 30 минут!", "#ffcc55"); }, 500);
+        setTimeout(function() { showFloatingText("⚔️ Урон ×4 · ❤️ HP ×3 · ⭐ Звёзды ×4 · 🛡️ Иммунитет к усталости · 30 минут!", "#ffcc55"); }, 500);
     }
     // Звук
     if (typeof sfxUINotification === 'function') sfxUINotification();
