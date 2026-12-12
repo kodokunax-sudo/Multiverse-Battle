@@ -2995,11 +2995,6 @@ startMainMusic();
 
 // ========== ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ==========
 function getRebirthMult() { return 1 + rebirthCount * 0.3; }
-function isWaystarImmuneActive() {
-    return !!(activeBuffs && Number(activeBuffs.waystarImmune) > Date.now());
-}
-window.isWaystarImmuneActive = isWaystarImmuneActive;
-
 function getStarMult() {
     let mult = 1 + rebirthCount * 0.3;
     const now = Date.now();
@@ -4411,8 +4406,8 @@ function handleClick() {
     clicksSinceLastCounter++; 
     let maxClicks = Math.max(1, 3 + enemyStatuses.freezeStacks + enemyStatuses.blindStacks); 
     if (clicksSinceLastCounter >= maxClicks) { 
-        let takenDmg = isWaystarImmuneActive() ? 0 : Math.floor(currentEnemy.damage * m.takenMult);
-        if (!isWaystarImmuneActive() && typeof window.gojoTryNegateIncoming === "function" && window.gojoTryNegateIncoming(takenDmg, "clicker")) takenDmg = 0;
+        let takenDmg = Math.floor(currentEnemy.damage * m.takenMult);
+        if (typeof window.gojoTryNegateIncoming === "function" && window.gojoTryNegateIncoming(takenDmg, "clicker")) takenDmg = 0;
         playerHp -= takenDmg; 
         if (typeof grantMasteryExpFromFight === 'function') grantMasteryExpFromFight(0, takenDmg);
         clicksSinceLastCounter = 0; 
@@ -4869,7 +4864,7 @@ function runAfkTick() {
         if (afkFarmUpgradeLevel >= 3 && typeof renderAfkTeam === "function") renderAfkTeam(); 
     } else { 
         if (Math.random() < 0.33) { 
-            let takenDmg = isWaystarImmuneActive() ? 0 : Math.floor(edmg * 0.9 * getAfkIncomingDamageMultiplier(afkCurrentWave));
+            let takenDmg = Math.floor(edmg * 0.9 * getAfkIncomingDamageMultiplier(afkCurrentWave));
             playerHp -= takenDmg; 
             if (typeof grantMasteryExpFromFight === 'function') grantMasteryExpFromFight(0, takenDmg);
             if (playerHp <= 0) {
