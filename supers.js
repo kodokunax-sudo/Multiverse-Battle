@@ -159,7 +159,7 @@ window.MBGurrenGetRiderPosition = function(contextType) {
 };
 window.MBGurrenGetBossLockPosition = function(contextType) {
     var impact = _superState && _superState.gurrenDrillImpact;
-    if (!impact || !impact.targetBoss || impact.contextType !== contextType) return null;
+    if (!impact || !impact.uniqueHoming || impact.contextType !== contextType) return null;
     var elapsed = Math.max(0, performance.now() - (Number(impact.startedAt) || 0));
     if (elapsed >= Math.max(1, Number(impact.duration) || 1180)) return null;
     return { x: Number(impact.x) || 0, y: Number(impact.y) || 0, id: impact.targetId || null };
@@ -3459,7 +3459,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
                     playArenaSound(640,"sine",0.3,0.07);
                 }
             }
-            if(impact.targetBoss){
+            if(impact.uniqueHoming){
                 if(typeof ctxB.setHeartX==="function")ctxB.setHeartX(impact.playerX);
                 if(typeof ctxB.setHeartY==="function")ctxB.setHeartY(impact.playerY);
                 if(typeof ctxB.addShake==="function"&&impact.explosionStarted)ctxB.addShake(13+Math.sin(performance.now()/34)*3);
@@ -3568,7 +3568,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
     drill.maxDistance=(Number(drill.baseMaxDistance)||1450)*flightMultiplier;
     drill.flightElapsed=(Number(drill.flightElapsed)||0)+dtSafe;
     drill.life=Math.max(Number(drill.life)||0,(Number(drill.baseLife)||2.2)*flightMultiplier-drill.flightElapsed);
-    if(drill.targetBoss&&typeof ctxB.getBossPosition==="function"){
+    if(drill.uniqueHoming&&typeof ctxB.getBossPosition==="function"){
         var boss=null;
         try { boss=ctxB.getBossPosition(); } catch(e) {}
         if(boss&&Number.isFinite(Number(boss.x))&&Number.isFinite(Number(boss.y))){
@@ -3582,7 +3582,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
     var oldX=drill.x,oldY=drill.y;
     var step=drill.speed*dtSafe;
     var nextX=oldX+drill.dirX*step,nextY=oldY+drill.dirY*step;
-    if(drill.targetBoss){
+    if(drill.uniqueHoming){
         var riderOffset=Math.max(24,Number(drill.riderOffset)||48);
         var riderX=nextX-drill.dirX*riderOffset;
         var riderY=nextY-drill.dirY*riderOffset;
@@ -3625,7 +3625,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
         var bossHp=Number(ctxB.getBossHp())||0;
         if(bossPos&&bossHp>0&&Number.isFinite(Number(bossPos.x))&&Number.isFinite(Number(bossPos.y))){
             var bossRadius=(drill.uniqueHoming||drill.contextType==="arena")?52:42;
-            var bossHitReach=drill.targetBoss?210:drill.hitRadius;
+            var bossHitReach=drill.uniqueHoming?210:drill.hitRadius;
             if(mbGurrenDistanceToSegment(Number(bossPos.x),Number(bossPos.y),oldX,oldY,nextX,nextY)<=bossRadius+bossHitReach){
                 drill.bossHit=true;
                 var maxHp=Math.max(0,Number(ctxB.getBossMaxHp&&ctxB.getBossMaxHp())||0);
@@ -3648,7 +3648,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
                     rotation:Math.atan2(drill.dirY,drill.dirX),
                     contextType:drill.contextType
                 };
-                if(drill.targetBoss){
+                if(drill.uniqueHoming){
                     _superState.gurrenDrillJet={
                         x:_superState.gurrenDrillImpact.playerX,y:_superState.gurrenDrillImpact.playerY,
                         dirX:drill.dirX,dirY:drill.dirY,contextType:drill.contextType
