@@ -2672,10 +2672,13 @@ function drawGurrenForm2Sprite(ctx,cx,cy,heartSize,scale,rotation,alpha) {
     var maxH=Math.max(26,size*3.35*modelScale*1.30);
     var fit=Math.min(maxW/img.naturalWidth,maxH/img.naturalHeight);
     var w=img.naturalWidth*fit,h=img.naturalHeight*fit;
+    var now=typeof performance!=="undefined"&&performance.now?performance.now():Date.now();
+    var idleBob=Math.sin(now/235)*1.15;
+    var idleTilt=Math.sin(now/410)*0.016;
     ctx.save();
-    // Лаганн стоит выше точки столкновения, чтобы силуэт не закрывался нижней частью арены.
-    ctx.translate(Number(cx)||0,(Number(cy)||0)-size*modelScale*0.78*1.30+20);
-    ctx.rotate(Number(rotation)||0);
+    // Лаганн стоит выше точки столкновения; лёгкое движение делает мех живым.
+    ctx.translate(Number(cx)||0,(Number(cy)||0)-size*modelScale*0.78*1.30+20+idleBob);
+    ctx.rotate((Number(rotation)||0)+idleTilt);
     if(Number.isFinite(Number(alpha)))ctx.globalAlpha*=Math.max(0,Math.min(1,Number(alpha)));
     var potato=!!(window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects());
     if(!potato){ctx.shadowColor="#e94339";ctx.shadowBlur=5;}
@@ -4629,10 +4632,12 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
         typeof window.MBDrawGurrenForm2Model === "function") {
         var gurrenScale = typeof window.MBGurrenGetTransformScale === "function"
             ? window.MBGurrenGetTransformScale() : 2.5;
-        window.MBDrawGurrenForm2Model(
+        var modelDrawn=window.MBDrawGurrenForm2Model(
             targetCtx, x, y, size, gurrenScale,
             options && Number(options.rotation) || 0
         );
+        if(!modelDrawn && typeof window.MBDrawGurrenLagannMech==="function")
+            window.MBDrawGurrenLagannMech(targetCtx,x,y,true);
         return true;
     }
     var n = cardName || getSecretHeartMainCardName();
@@ -5239,10 +5244,10 @@ function updateSuperLogic(dt) {
     }
 }
 
-function renderGurrenLagannMech(ctx,x,y) {
+function renderGurrenLagannMech(ctx,x,y,forceFallback) {
     var modelScale=typeof window.MBGurrenGetTransformScale==="function"?window.MBGurrenGetTransformScale():2.5;
-    if(typeof window.MBDrawGurrenForm2Model==="function" &&
-       window.MBDrawGurrenForm2Model(ctx,x,y,14,modelScale,0)) return;
+    if(!forceFallback && typeof window.MBDrawGurrenForm2Model==="function" &&
+       window.MBDrawGurrenForm2Model(ctx,x,y,14,modelScale,0)) return true;
     ctx.save();
     ctx.translate(x,y);
     // Keep the character compact. The giant silhouette belongs to the thrown drill, not the mech.
@@ -5317,15 +5322,23 @@ function renderGurrenLagannMech(ctx,x,y) {
     ctx.beginPath();ctx.moveTo(-14,-31);ctx.lineTo(-10,-34);ctx.moveTo(14,-31);ctx.lineTo(10,-34);ctx.stroke();
 
     ctx.restore();
+    return true;
 }
+window.MBDrawGurrenLagannMech=renderGurrenLagannMech;
 function renderGurrenAnimeDrill(ctx,x,y,angle,scale,spin) {
+    if(!ctx)return;
+    var rawPhase=Number(spin)||0;
+    var phase=rawPhase*1.6;
+    var potato=!!(window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects());
+    var detailSteps=potato?32:52;
     ctx.save();
-    ctx.translate(x,y);
-    ctx.rotate(angle||0);
-    ctx.scale(scale||1,scale||1);
-    ctx.shadowColor="#51eaff";ctx.shadowBlur=42;
+    ctx.translate(Number(x)||0,Number(y)||0);
+    ctx.rotate(Number(angle)||0);
+    ctx.scale(Math.max(0.05,Number(scale)||1),Math.max(0.05,Number(scale)||1));
+    ctx.shadowColor="#51eaff";
+    ctx.shadowBlur=potato?8:34;
 
-    // Extremely wide spiral drill: broad cutting head, heavy side fins and a short armored rear.
+    // Широкий бронированный корпус бура.
     var shell=ctx.createLinearGradient(-176,0,176,0);
     shell.addColorStop(0,"#111923");
     shell.addColorStop(.12,"#4d5d70");
@@ -5344,7 +5357,7 @@ function renderGurrenAnimeDrill(ctx,x,y,angle,scale,spin) {
     ctx.lineTo(-142,-28);ctx.lineTo(-92,-78);ctx.lineTo(-42,-116);
     ctx.closePath();ctx.fill();ctx.stroke();
 
-    // Wide armored fins make the drill read broad even when it turns diagonally.
+    // Боковые бронированные стабилизаторы.
     var fin=ctx.createLinearGradient(0,-30,0,92);
     fin.addColorStop(0,"#343f50");fin.addColorStop(.55,"#1b2430");fin.addColorStop(1,"#566477");
     ctx.fillStyle=fin;ctx.strokeStyle="#070d15";ctx.lineWidth=7;
@@ -5355,7 +5368,25 @@ function renderGurrenAnimeDrill(ctx,x,y,angle,scale,spin) {
     ctx.moveTo(92,-76);ctx.lineTo(178,-24);ctx.lineTo(163,66);
     ctx.lineTo(125,94);ctx.lineTo(139,18);ctx.closePath();ctx.fill();ctx.stroke();
 
-    // Layered steel ribs across the full width.
+    // Задний турбинный обод вращается вокруг корпуса.
+    ctx.save();
+    ctx.translate(0,58);
+    ctx.rotate(-phase*.82);
+    ctx.globalCompositeOperation="lighter";
+    ctx.globalAlpha=potato?.42:.72;
+    ctx.shadowColor="#59eaff";ctx.shadowBlur=potato?4:18;
+    ctx.strokeStyle="#6ceaff";ctx.lineWidth=potato?3:5;
+    ctx.beginPath();ctx.ellipse(0,0,132,24,0,0,Math.PI*2);ctx.stroke();
+    for(var blade=0;blade<8;blade++){
+        ctx.save();ctx.rotate(blade*Math.PI/4);
+        ctx.fillStyle=blade%2?"rgba(86,222,255,.52)":"rgba(244,251,255,.72)";
+        ctx.strokeStyle="rgba(13,38,53,.9)";ctx.lineWidth=2;
+        ctx.beginPath();ctx.moveTo(83,-5);ctx.lineTo(119,-13);ctx.lineTo(139,0);ctx.lineTo(119,13);ctx.lineTo(83,5);ctx.closePath();
+        ctx.fill();ctx.stroke();ctx.restore();
+    }
+    ctx.restore();
+
+    // Рёбра жёсткости корпуса.
     ctx.strokeStyle="#d8e2eb";ctx.lineWidth=7;
     ctx.beginPath();
     ctx.moveTo(-130,-25);ctx.lineTo(-112,30);ctx.lineTo(-104,76);
@@ -5364,44 +5395,80 @@ function renderGurrenAnimeDrill(ctx,x,y,angle,scale,spin) {
     ctx.moveTo(78,-83);ctx.lineTo(67,-10);ctx.lineTo(70,80);
     ctx.stroke();
 
-    // Three massive red spiral blades rotate around the broad metal cone.
-    var phase=Number(spin)||0;
-    ctx.lineCap="round";
+    // Три массивные спиральные лопасти. Светлая кромка движется вместе с витками.
+    ctx.lineCap="round";ctx.lineJoin="round";
     for(var coil=0;coil<3;coil++){
         var offset=phase+coil*Math.PI*2/3;
-        ctx.strokeStyle=coil===0?"#a51f34":(coil===1?"#ee414c":"#641d32");
-        ctx.lineWidth=25;
         ctx.beginPath();
-        for(var step=0;step<=56;step++){
-            var t=step/56;
+        for(var step=0;step<=detailSteps;step++){
+            var t=step/detailSteps;
             var yy=82-t*215;
             var radius=35+t*112;
             var xx=Math.cos(t*Math.PI*5+offset)*radius;
             if(step===0)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);
         }
-        ctx.stroke();
+        ctx.strokeStyle="#251827";ctx.lineWidth=34;ctx.stroke();
+        var coilGrad=ctx.createLinearGradient(-120,-40,120,65);
+        coilGrad.addColorStop(0,"#641d32");coilGrad.addColorStop(.42,"#ed4050");coilGrad.addColorStop(.72,"#ad2038");coilGrad.addColorStop(1,"#f98272");
+        ctx.strokeStyle=coilGrad;ctx.lineWidth=23;ctx.stroke();
+        ctx.strokeStyle="rgba(255,211,194,.86)";ctx.lineWidth=4.5;ctx.stroke();
     }
-    ctx.strokeStyle="#ff8978";ctx.lineWidth=5;
-    ctx.beginPath();
-    for(var hi=0;hi<=54;hi++){
-        var ht=hi/54,hy=80-ht*207,hr=38+ht*102,hx=Math.cos(ht*Math.PI*5+phase)*hr;
-        if(hi===0)ctx.moveTo(hx,hy);else ctx.lineTo(hx,hy);
-    }
-    ctx.stroke();
 
-    // Broad glowing cutting nose and reinforced rear ring.
-    ctx.shadowColor="#e4fbff";ctx.shadowBlur=36;
+    // Световые сегменты пробегают по спирали, подчёркивая скорость вращения.
+    ctx.save();
+    ctx.globalCompositeOperation="lighter";
+    var movingDots=potato?4:7;
+    for(var stream=0;stream<3;stream++){
+        for(var dot=0;dot<movingDots;dot++){
+            var travel=(dot/movingDots+rawPhase*.31+stream/3)%1;
+            var dotRadius=35+travel*112;
+            var dotAngle=travel*Math.PI*5+phase+stream*Math.PI*2/3;
+            var dotX=Math.cos(dotAngle)*dotRadius;
+            var dotY=82-travel*215;
+            var dotSize=potato?1.8:2.4+Math.sin(rawPhase*3+dot)*.7;
+            ctx.globalAlpha=.38+.38*Math.sin(rawPhase*5+dot+stream);
+            ctx.fillStyle=stream===1?"#fff0c8":"#74f3ff";
+            ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=potato?4:13;
+            ctx.beginPath();ctx.arc(dotX,dotY,dotSize,0,Math.PI*2);ctx.fill();
+        }
+    }
+    ctx.restore();
+
+    // Передняя вращающаяся режущая корона.
+    ctx.save();
+    ctx.translate(0,-119);
+    ctx.rotate(phase*1.18);
+    ctx.globalCompositeOperation="lighter";
+    ctx.globalAlpha=.78;
+    ctx.shadowColor="#7cefff";ctx.shadowBlur=potato?5:21;
+    ctx.strokeStyle="#baf8ff";ctx.lineWidth=potato?3:5;
+    ctx.beginPath();ctx.ellipse(0,0,51,17,0,0,Math.PI*2);ctx.stroke();
+    for(var tooth=0;tooth<6;tooth++){
+        ctx.save();ctx.rotate(tooth*Math.PI/3);
+        ctx.fillStyle=tooth%2?"#7ceaff":"#f2fbff";
+        ctx.strokeStyle="#1d5b70";ctx.lineWidth=2;
+        ctx.beginPath();ctx.moveTo(18,-5);ctx.lineTo(43,-11);ctx.lineTo(55,0);ctx.lineTo(43,11);ctx.lineTo(18,5);ctx.closePath();
+        ctx.fill();ctx.stroke();ctx.restore();
+    }
+    ctx.restore();
+
+    // Пульсирующий наконечник.
+    var tipPulse=1+Math.sin(rawPhase*4.2)*.12;
+    ctx.save();
+    ctx.translate(0,-145);
+    ctx.scale(tipPulse,tipPulse);
+    ctx.shadowColor="#e4fbff";ctx.shadowBlur=potato?7:28;
     ctx.fillStyle="#fbfeff";ctx.strokeStyle="#55e4ff";ctx.lineWidth=5;
-    ctx.beginPath();ctx.moveTo(0,-166);ctx.lineTo(24,-135);ctx.lineTo(0,-116);ctx.lineTo(-24,-135);ctx.closePath();
+    ctx.beginPath();ctx.moveTo(0,-21);ctx.lineTo(24,10);ctx.lineTo(0,29);ctx.lineTo(-24,10);ctx.closePath();
     ctx.fill();ctx.stroke();
+    ctx.restore();
 
-    ctx.shadowBlur=14;ctx.fillStyle="#202936";ctx.strokeStyle="#f14a50";ctx.lineWidth=7;
+    // Усиленное заднее кольцо и крепёж.
+    ctx.shadowBlur=potato?4:14;ctx.fillStyle="#202936";ctx.strokeStyle="#f14a50";ctx.lineWidth=7;
     ctx.beginPath();
     ctx.moveTo(-123,62);ctx.lineTo(-153,81);ctx.lineTo(-132,107);
     ctx.lineTo(132,107);ctx.lineTo(153,81);ctx.lineTo(123,62);
     ctx.closePath();ctx.fill();ctx.stroke();
-
-    // Reinforced circular bolts along the wide back plate.
     ctx.fillStyle="#ffd06a";ctx.strokeStyle="#4a2d22";ctx.lineWidth=2;
     for(var bolt=0;bolt<10;bolt++){
         var bx=-126+bolt*28;
