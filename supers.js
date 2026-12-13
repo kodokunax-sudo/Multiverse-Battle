@@ -145,7 +145,7 @@ let _superState = {
     gurrenBurrowUntil: 0, gurrenStoneUntil: 0, gurrenStoneCharges: 0, gurrenDrillReadyAt: 0,
     gurrenDrill: null, gurrenTrailStones: [], gurrenDigParticles: [], gurrenInputKeys: {}, gurrenInputBound: false,
     gurrenAutoDrills: [], gurrenAutoDrillReadyAt: 0,
-    gurrenDrillCharge: null, gurrenThrownDrill: null, gurrenDrillVisual: null, gurrenThrowReadyAt: 0,
+    gurrenDrillCharge: null, gurrenThrownDrill: null, gurrenDrillVisual: null, gurrenDrillImpact: null, gurrenThrowReadyAt: 0,
     gurrenArkShip: null, gurrenArkShots: [], gurrenArkReadyAt: 0, gurrenArkPilotMode: false
 };
 
@@ -3357,8 +3357,9 @@ function mbGurrenDrillBurst(ctxB,x,y,strong) {
     var particles=null;
     try { particles=ctxB&&typeof ctxB.getParticles==="function"?ctxB.getParticles():null; } catch(e) {}
     if(!Array.isArray(particles))return;
-    var count=strong?18:7;
-    var cap=window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects()?90:180;
+    var reduced=!!(window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects());
+    var count=strong?(reduced?18:42):7;
+    var cap=reduced?90:180;
     for(var i=0;i<count&&particles.length<cap;i++){
         var angle=Math.random()*Math.PI*2;
         var speed=(strong?2.2:1.2)+Math.random()*(strong?4.2:2.6);
@@ -3414,6 +3415,11 @@ function useGurrenDrillThrowSkill() {
     return true;
 }
 function tickGurrenThrownDrill(ctxB,dt) {
+    var impact=_superState.gurrenDrillImpact;
+    if(impact&&(!ctxB||ctxB.type!==impact.contextType||
+        performance.now()-(Number(impact.startedAt)||0)>=Math.max(1,Number(impact.duration)||1080))){
+        _superState.gurrenDrillImpact=null;
+    }
     if(_superState.gurrenDrillVisual&&_mbGurrenGifPlayer.finished){
         _superState.gurrenDrillVisual=null;
     }
@@ -3526,17 +3532,27 @@ function tickGurrenThrownDrill(ctxB,dt) {
                 var dealt=typeof window.MBApplyBossDamage==="function"
                     ? Number(window.MBApplyBossDamage(ctxB,amount,"Гуррен-Лаганн: Бросок бура"))||0
                     : (typeof ctxB.damageBoss==="function"&&ctxB.damageBoss(amount)?amount:0);
+                // Попадание завершает GIF мгновенно и запускает отдельную сцену спирального удара.
+                mbFinishGurrenDrillGif();
+                _superState.gurrenDrillImpact={
+                    x:Number(bossPos.x),y:Number(bossPos.y),
+                    startedAt:performance.now(),duration:1080,
+                    rotation:Math.atan2(drill.dirY,drill.dirX),
+                    contextType:drill.contextType
+                };
+                _superState.gurrenDrillVisual=null;
                 if(dealt>0){
                     mbGurrenDrillBurst(ctxB,Number(bossPos.x),Number(bossPos.y),true);
-                    if(typeof ctxB.addShake==="function")ctxB.addShake(drill.uniqueHoming?16:10);
-                    if(typeof ctxB.addFlash==="function")ctxB.addFlash(7,"#52eaff");
-                    if(typeof ctxB.spawnFloatingText==="function")ctxB.spawnFloatingText(Number(bossPos.x),Number(bossPos.y)-42,"🌀 БУР ПРОБИВАЕТ! -"+dealt,"#8feaff");
+                    if(typeof ctxB.addShake==="function")ctxB.addShake(drill.uniqueHoming?22:16);
+                    if(typeof ctxB.addFlash==="function")ctxB.addFlash(11,"#eaffff");
+                    if(typeof ctxB.spawnFloatingText==="function")ctxB.spawnFloatingText(Number(bossPos.x),Number(bossPos.y)-48,"🌀 ГИГА-ДРЕЛЬ ПРОБИВАЕТ! -"+dealt,"#c7f7ff");
                     if(typeof playArenaSound==="function"){
-                        playArenaSound(95,"sawtooth",0.24,0.12);
-                        playArenaSound(240,"triangle",0.28,0.09);
+                        playArenaSound(72,"sawtooth",0.32,0.17);
+                        playArenaSound(145,"triangle",0.34,0.13);
+                        playArenaSound(310,"sawtooth",0.22,0.09);
+                        playArenaSound(640,"sine",0.3,0.07);
                     }
                 }
-                _superState.gurrenDrillVisual={x:Number(bossPos.x),y:Number(bossPos.y),angle:drill.angle,contextType:drill.contextType};
                 _superState.gurrenThrownDrill=null;
                 updateSuperButton();
                 return;
@@ -5484,6 +5500,138 @@ function renderGurrenAnimeDrill(drawCtx,x,y,angle,scale,spin){
     drawCtx.restore();
     return true;
 }
+
+function mbFinishGurrenDrillGif(){
+    var player=_mbGurrenGifPlayer;
+    if(!player)return;
+    player.finished=true;
+    player.generation++;
+    player.decoding=false;
+    player.nextFrameAt=0;
+    if(player.frame&&typeof player.frame.close==="function")player.frame.close();
+    player.frame=null;
+}
+function renderGurrenDrillImpact(drawCtx,impact){
+    if(!drawCtx||!impact)return false;
+    var elapsed=Math.max(0,performance.now()-(Number(impact.startedAt)||0));
+    var duration=Math.max(1,Number(impact.duration)||1050);
+    if(elapsed>=duration)return false;
+    var progress=Math.max(0,Math.min(1,elapsed/duration));
+    var fade=Math.pow(1-progress,1.35);
+    var reduced=!!(window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects());
+    var rayCount=reduced?12:24;
+    drawCtx.save();
+    drawCtx.translate(Number(impact.x)||0,Number(impact.y)||0);
+    drawCtx.globalCompositeOperation="lighter";
+    drawCtx.globalAlpha=1;
+    drawCtx.lineCap="round";
+    drawCtx.lineJoin="round";
+    if("filter" in drawCtx)drawCtx.filter="none";
+
+    // Тройная ударная волна: холодное спиральное ядро, белый контур и золотой след.
+    for(var ring=0;ring<3;ring++){
+        var delay=ring*95;
+        var ringProgress=Math.max(0,Math.min(1,(elapsed-delay)/(duration-delay)));
+        if(elapsed<delay||ringProgress>=1)continue;
+        var radius=14+ringProgress*(ring===0?122:(ring===1?101:82));
+        drawCtx.save();
+        drawCtx.globalAlpha=(1-ringProgress)*fade*(ring===2?0.72:0.9);
+        drawCtx.strokeStyle=ring===1?"#ffffff":(ring===2?"#ffd98a":"#55eaff");
+        drawCtx.lineWidth=(1-ringProgress)*(ring===0?7:4)+0.8;
+        drawCtx.shadowColor=drawCtx.strokeStyle;
+        drawCtx.shadowBlur=reduced?5:15;
+        drawCtx.beginPath();
+        drawCtx.arc(0,0,radius,0,Math.PI*2);
+        drawCtx.stroke();
+        drawCtx.restore();
+    }
+
+    // Вспышка в центре попадания.
+    var flash= Math.max(0,1-elapsed/230);
+    if(flash>0){
+        var glow=drawCtx.createRadialGradient(0,0,2,0,0,18+flash*58);
+        glow.addColorStop(0,"rgba(255,255,255,1)");
+        glow.addColorStop(0.22,"rgba(190,250,255,0.98)");
+        glow.addColorStop(0.58,"rgba(69,211,255,0.58)");
+        glow.addColorStop(1,"rgba(69,211,255,0)");
+        drawCtx.globalAlpha=flash;
+        drawCtx.fillStyle=glow;
+        drawCtx.beginPath();
+        drawCtx.arc(0,0,18+flash*58,0,Math.PI*2);
+        drawCtx.fill();
+    }
+
+    // Лучи энергии расходятся от точки удара.
+    drawCtx.save();
+    drawCtx.globalAlpha=fade*0.88;
+    drawCtx.shadowBlur=reduced?4:11;
+    for(var ray=0;ray<rayCount;ray++){
+        var angle=(Math.PI*2*ray/rayCount)+(Number(impact.rotation)||0)+elapsed*0.00042;
+        var inner=12+progress*12;
+        var length=(reduced?42:66)+(Math.sin(ray*2.17+elapsed*0.012)*0.5+0.5)*(reduced?25:58);
+        var outer=inner+length*(0.35+progress*0.65);
+        drawCtx.strokeStyle=ray%4===0?"#ffffff":(ray%3===0?"#ffd58b":"#6beaff");
+        drawCtx.lineWidth=ray%4===0?2.8:1.5;
+        drawCtx.shadowColor=drawCtx.strokeStyle;
+        drawCtx.beginPath();
+        drawCtx.moveTo(Math.cos(angle)*inner,Math.sin(angle)*inner);
+        drawCtx.lineTo(Math.cos(angle)*outer,Math.sin(angle)*outer);
+        drawCtx.stroke();
+    }
+    drawCtx.restore();
+
+    // Три вращающиеся дуги создают ощущение спирального разрыва.
+    if(!reduced){
+        drawCtx.save();
+        drawCtx.globalAlpha=fade*0.82;
+        drawCtx.lineWidth=3.2;
+        for(var arc=0;arc<3;arc++){
+            var arcRadius=34+arc*17+progress*28;
+            var arcStart=elapsed*0.0032+arc*Math.PI*2/3;
+            drawCtx.strokeStyle=arc===1?"#fff0bd":"#66eaff";
+            drawCtx.shadowColor=drawCtx.strokeStyle;
+            drawCtx.shadowBlur=12;
+            drawCtx.beginPath();
+            drawCtx.arc(0,0,arcRadius,arcStart,arcStart+1.55);
+            drawCtx.stroke();
+        }
+        drawCtx.restore();
+    }
+
+    // Крупные световые осколки, разлетающиеся от центра.
+    var shardCount=reduced?6:12;
+    drawCtx.save();
+    drawCtx.globalAlpha=fade*0.9;
+    for(var shard=0;shard<shardCount;shard++){
+        var shardAngle=(Math.PI*2*shard/shardCount)+0.24+elapsed*0.00075;
+        var shardDistance=24+progress*72;
+        var shardSize=(reduced?5:8)*(1-progress*0.35);
+        var sx=Math.cos(shardAngle)*shardDistance;
+        var sy=Math.sin(shardAngle)*shardDistance;
+        drawCtx.fillStyle=shard%3===0?"#fff4c9":(shard%2?"#7ceaff":"#ffbd70");
+        drawCtx.shadowColor=drawCtx.fillStyle;
+        drawCtx.shadowBlur=reduced?3:8;
+        drawCtx.beginPath();
+        drawCtx.moveTo(sx+Math.cos(shardAngle)*shardSize*1.8,sy+Math.sin(shardAngle)*shardSize*1.8);
+        drawCtx.lineTo(sx+Math.cos(shardAngle+2.35)*shardSize,sy+Math.sin(shardAngle+2.35)*shardSize);
+        drawCtx.lineTo(sx+Math.cos(shardAngle-2.35)*shardSize,sy+Math.sin(shardAngle-2.35)*shardSize);
+        drawCtx.closePath();
+        drawCtx.fill();
+    }
+    drawCtx.restore();
+
+    // Последнее бело-голубое ядро постепенно схлопывается.
+    var coreRadius=Math.max(1,17*(1-progress)*0.72);
+    drawCtx.globalAlpha=fade;
+    drawCtx.shadowColor="#7aeaff";
+    drawCtx.shadowBlur=reduced?4:13;
+    drawCtx.fillStyle="#eaffff";
+    drawCtx.beginPath();
+    drawCtx.arc(0,0,coreRadius,0,Math.PI*2);
+    drawCtx.fill();
+    drawCtx.restore();
+    return true;
+}
 function renderSuperVisuals(renderContext) {
     // Не отключаем весь слой супер-эффектов на телефоне: ключевые визуалы способностей должны оставаться видимыми.
     // Более тяжёлые декоративные слои ограничиваются отдельно в рендерерах соответствующих боссов.
@@ -5559,6 +5707,10 @@ function renderSuperVisuals(renderContext) {
     if(!chargeVisual&&!thrownDrill&&drillVisual&&!_mbGurrenGifPlayer.finished&&
         (!drillVisual.contextType||drillVisual.contextType===ctxB.type)){
         renderGurrenAnimeDrill(drillDrawContext,drillVisual.x,drillVisual.y,drillVisual.angle||0,1,0);
+    }
+    var drillImpact=_superState.gurrenDrillImpact;
+    if(drillImpact&&(!drillImpact.contextType||drillImpact.contextType===ctxB.type)){
+        if(!renderGurrenDrillImpact(drillDrawContext,drillImpact))_superState.gurrenDrillImpact=null;
     }
     var autoDrills=Array.isArray(_superState.gurrenAutoDrills)?_superState.gurrenAutoDrills:[];
     if(autoDrills.length){
