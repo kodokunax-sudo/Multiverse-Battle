@@ -1926,6 +1926,13 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
     }
 
     function updateDuel() {
+        var gurrenBossLock = typeof window.MBGurrenGetBossLockPosition === "function"
+            ? window.MBGurrenGetBossLockPosition("rwb") : null;
+        if (gurrenBossLock) {
+            if (gurrenBossLock.id === "roger" && roger) { roger.x = gurrenBossLock.x; roger.y = gurrenBossLock.y; }
+            if (gurrenBossLock.id === "whitebeard" && whitebeard) { whitebeard.x = gurrenBossLock.x; whitebeard.y = gurrenBossLock.y; }
+            return;
+        }
         if (dioIsWindupActive() && typeof dioShouldFreezeEntity === 'function' && rwbActiveBoss && dioShouldFreezeEntity(rwbActiveBoss)) return;
         if (!roger || !whitebeard) return;
         if (rwbIsZenoEraseActive()) {
@@ -4357,6 +4364,13 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
     }
 
     function updateSuperBoss() {
+        var gurrenBossLock = typeof window.MBGurrenGetBossLockPosition === "function"
+            ? window.MBGurrenGetBossLockPosition("rwb") : null;
+        if (gurrenBossLock && rwbActiveBoss) {
+            rwbActiveBoss.x = gurrenBossLock.x;
+            rwbActiveBoss.y = gurrenBossLock.y;
+            return;
+        }
         let active = rwbActiveBoss;
         if (!active) return;
         if (rwbIsZenoEraseActive()) return;
@@ -4433,6 +4447,11 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
     }
 
     function drawRoger() {
+        var gurrenBossLock = typeof window.MBGurrenGetBossLockPosition === "function"
+            ? window.MBGurrenGetBossLockPosition("rwb") : null;
+        if (gurrenBossLock && gurrenBossLock.id === "roger" && roger) {
+            roger.x = gurrenBossLock.x; roger.y = gurrenBossLock.y;
+        }
         if (!roger) return;
         let pulse = 1 + Math.sin(roger.pulse) * 0.06;
         let size = roger.size * pulse;
@@ -4473,6 +4492,11 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
     }
 
     function drawWhitebeard() {
+        var gurrenBossLock = typeof window.MBGurrenGetBossLockPosition === "function"
+            ? window.MBGurrenGetBossLockPosition("rwb") : null;
+        if (gurrenBossLock && gurrenBossLock.id === "whitebeard" && whitebeard) {
+            whitebeard.x = gurrenBossLock.x; whitebeard.y = gurrenBossLock.y;
+        }
         if (!whitebeard) return;
         let pulse = 1 + Math.sin(whitebeard.pulse) * 0.06;
         let size = whitebeard.size * pulse;
@@ -6068,9 +6092,21 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
     }
 
     function drawRWBPlayer() {
+        var gurrenRider = typeof window.MBGurrenGetRiderPosition === "function" ? window.MBGurrenGetRiderPosition("rwb") : null;
+        if (gurrenRider && rwbPlayer) {
+            rwbPlayer.x = gurrenRider.x;
+            rwbPlayer.y = gurrenRider.y;
+        }
         if (window.__mbGERTrainingMode) return;
         if (rwbPlayer.invulnTimer > 0 && Math.floor(rwbPlayer.invulnTimer / 4) % 2 === 0) return;
         let color = (rwbPlayer.attackMode === "blue") ? "#00aaff" : "#ff2222";
+        if (typeof _superState !== "undefined" && _superState.gurrenTransformed &&
+            typeof window.MBGurrenGetActiveLevel === "function" && window.MBGurrenGetActiveLevel() === 2 &&
+            typeof window.MBDrawGurrenForm2Model === "function") {
+            var gurrenScale2 = typeof window.MBGurrenGetTransformScale === "function" ? window.MBGurrenGetTransformScale() : 1.5;
+            window.MBDrawGurrenForm2Model(ctx,rwbPlayer.x,rwbPlayer.y,12,gurrenScale2,0);
+            return;
+        }
         if (typeof _superState !== "undefined" && _superState.gurrenTransformed &&
             typeof window.MBGurrenGetActiveLevel === "function" && window.MBGurrenGetActiveLevel() === 1 &&
             typeof window.MBDrawGurrenForm1Model === "function") {
