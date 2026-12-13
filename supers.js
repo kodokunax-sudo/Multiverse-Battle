@@ -3526,7 +3526,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
                 _superState.gurrenThrownDrill={
                     x:launchX,y:launchY,prevX:launchX,prevY:launchY,
                     dirX:charge.dirX,dirY:charge.dirY,angle:charge.angle,
-                    speed:940,baseSpeed:940,hitRadius:150,riderOffset:48,travelled:0,baseMaxDistance:1450,maxDistance:1450,
+                    speed:940,baseSpeed:940,hitRadius:220,riderOffset:48,travelled:0,baseMaxDistance:1450,maxDistance:1450,
                     life:2.2,baseLife:2.2,flightElapsed:0,flightTimeMultiplier:1,trail:[],
                     uniqueHoming:charge.contextType!=="arena"&&charge.targetBoss,targetBoss:!!charge.targetBoss,bossHit:false,contextType:charge.contextType
                 };
@@ -3625,7 +3625,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
         var bossHp=Number(ctxB.getBossHp())||0;
         if(bossPos&&bossHp>0&&Number.isFinite(Number(bossPos.x))&&Number.isFinite(Number(bossPos.y))){
             var bossRadius=(drill.uniqueHoming||drill.contextType==="arena")?52:42;
-            var bossHitReach=drill.targetBoss?28:drill.hitRadius;
+            var bossHitReach=drill.targetBoss?210:drill.hitRadius;
             if(mbGurrenDistanceToSegment(Number(bossPos.x),Number(bossPos.y),oldX,oldY,nextX,nextY)<=bossRadius+bossHitReach){
                 drill.bossHit=true;
                 var maxHp=Math.max(0,Number(ctxB.getBossMaxHp&&ctxB.getBossMaxHp())||0);
