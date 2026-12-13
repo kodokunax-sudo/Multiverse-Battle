@@ -209,7 +209,9 @@
         "rogerBossModelFlash": "Model/роджер белый.png",
         "whitebeardBossModelFlash": "Model/белоус белый.png",
         "odenBossModelFlash": "Model/оден белый.png",
-        // Первая форма Гуррена также заранее загружается как отдельная боевая модель.
+        // GIF бура входит в обязательный список стартовых моделей.
+        "gurrenDrillModel": "Model/20261213_174022.gif",
+        // Формы Гуррена заранее загружаются как отдельные боевые модели.
         "gurrenForm1Model": "Model/Gurren.png",
         "gurrenForm2Model": "Model/Lagann!.png",
         "gerCompanionModel": "Model/голден експириес рквием.jpg"
@@ -281,6 +283,40 @@
     window.getPreloadedImage = function(key, path) {
         var entry = window.__loadedImages && window.__loadedImages[key];
         if (entry && entry.image && entry.image.complete && entry.image.naturalWidth > 0) return entry.image;
+        if (entry && entry.cachedOnly && entry.path) {
+            if (!entry.decodeStarted) {
+                entry.decodeStarted = true;
+                getFromCache(entry.path).then(function(blob) {
+                    if (!blob || !blob.size) {
+                        entry.cachedOnly = false;
+                        entry.decodeStarted = false;
+                        return;
+                    }
+                    var objectUrl = URL.createObjectURL(blob);
+                    var cachedImage = new Image();
+                    entry.image = cachedImage;
+                    entry.url = objectUrl;
+                    cachedImage.onload = function() {
+                        entry.cachedOnly = false;
+                        entry.blob = blob;
+                        addLog("✅ " + key + " декодировано из стартового кэша.", "ok");
+                    };
+                    cachedImage.onerror = function() {
+                        try { URL.revokeObjectURL(objectUrl); } catch(e) {}
+                        entry.image = null;
+                        entry.url = null;
+                        entry.cachedOnly = false;
+                        entry.decodeStarted = false;
+                        addLog("❌ " + key + " — GIF не удалось декодировать из кэша.", "err");
+                    };
+                    cachedImage.src = objectUrl;
+                }).catch(function() {
+                    entry.cachedOnly = false;
+                    entry.decodeStarted = false;
+                });
+            }
+            return entry.image && entry.image.complete && entry.image.naturalWidth > 0 ? entry.image : null;
+        }
         if (!path) return entry && entry.image ? entry.image : null;
         var fallback = window.__visualImageFallbacks[key];
         if (!fallback) {
@@ -752,7 +788,7 @@
 
     // ★ ЗАГРУЗКА ИЗОБРАЖЕНИЯ И ЕГО СОХРАНЕНИЕ В КЭШ ★
     // ============================================================
-    async function loadOneImage(key, path) {
+    async function loadOneImage(key, path, critical) {
         let blob = await getFromCache(path);
         let fromCache = !!blob;
 
@@ -760,7 +796,7 @@
             try {
                 blob = await loadViaXHR(path, function(loaded, total) {
                     if (total > 0) setStatus("Скачивание изображения " + key + ": " + Math.round(loaded / total * 100) + "%");
-                }, "image");
+                }, critical ? "critical-image" : "image");
             } catch (e) {
                 if (backgroundLoadingMode && e && e.backgroundDeferred) {
                     return { key: key, success: false, skipped: true };
@@ -829,7 +865,13 @@
         // Загружаем каждый обнаруженный аудиофайл ровно один раз.
         const musicFiles = priorityMusicFiles.concat(regularMusicFiles);
         const musicKeys = musicFiles.map(function(file) { return file.primaryKey; });
+        const PRIORITY_STARTUP_IMAGE_KEYS = ["gurrenDrillModel"];
         let imageKeys = Object.keys(IMAGE_FILES).filter(function(key) { return !!IMAGE_FILES[key]; });
+        imageKeys.sort(function(a,b) {
+            var ai=PRIORITY_STARTUP_IMAGE_KEYS.indexOf(a);
+            var bi=PRIORITY_STARTUP_IMAGE_KEYS.indexOf(b);
+            return (ai<0?999:ai)-(bi<0?999:bi);
+        });
         let total = musicKeys.length + imageKeys.length;
         window.__musicLoadProgress.total = musicKeys.length;
         if (!includeMusic) addLog("Обычная музыка пропущена — обязательные звуки Гуррена всё равно загружаются.", "ok");
@@ -880,10 +922,10 @@
 
         async function imageWorker(backgroundPass) {
             while (imageCursor < imageKeys.length) {
-                if (backgroundLoadingMode && !backgroundPass) return;
+                if (backgroundLoadingMode && !backgroundPass && imageKeys[imageCursor] !== "gurrenDrillModel") return;
                 let index = imageCursor++;
                 let key = imageKeys[index];
-                let result = await loadOneImage(key, IMAGE_FILES[key]);
+                let result = await loadOneImage(key, IMAGE_FILES[key], key === "gurrenDrillModel");
                 if (result.skipped) {
                     imageCursor = Math.max(0, imageCursor - 1);
                     return;
