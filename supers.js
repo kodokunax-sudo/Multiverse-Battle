@@ -149,6 +149,15 @@ let _superState = {
     gurrenArkShip: null, gurrenArkShots: [], gurrenArkReadyAt: 0, gurrenArkPilotMode: false
 };
 
+window.MBGurrenGetRiderPosition = function(contextType) {
+    var jet = _superState && _superState.gurrenDrillJet;
+    if (!jet || jet.contextType !== contextType) return null;
+    if (!_superState.gurrenThrownDrill && !_superState.gurrenDrillImpact) return null;
+    var x = Number(jet.x), y = Number(jet.y);
+    if (!isFinite(x) || !isFinite(y)) return null;
+    return { x: x, y: y };
+};
+
 function mbZenoEraseNow() {
     return typeof performance !== "undefined" && typeof performance.now === "function"
         ? performance.now() : Date.now();
@@ -3594,7 +3603,8 @@ function tickGurrenThrownDrill(ctxB,dt) {
                 var amount=Math.max(1,Math.floor(maxHp*0.10));
                 mbRestartGurrenDrillGif();
                 _superState.gurrenDrillVisual={
-                    x:Number(bossPos.x),y:Number(bossPos.y),angle:drill.angle,contextType:drill.contextType
+                    x:Number(bossPos.x),y:Number(bossPos.y),angle:drill.angle,
+                    contextType:drill.contextType,tailLoopUntil:performance.now()+2500
                 };
                 _superState.gurrenDrillImpact={
                     x:Number(bossPos.x),y:Number(bossPos.y),
@@ -5564,8 +5574,13 @@ function renderGurrenAnimeDrill(drawCtx,x,y,angle,scale,spin){
         var nextIndex=player.frameIndex+1;
         // Проигрываем GIF один раз: не перезапускаем его на первом видимом кадре.
         if(nextIndex>=player.frameCount){
-            if(_superState.gurrenThrownDrill)mbDecodeGurrenDrillFrame(Math.min(4,Math.max(0,player.frameCount-1)));
-            else player.finished=true;
+            var visual=_superState.gurrenDrillVisual;
+            var holdTail=!!(_superState.gurrenThrownDrill||_superState.gurrenDrillImpact||
+                (visual&&Number(visual.tailLoopUntil)>now));
+            if(holdTail&&player.frameCount>3){
+                // Полная GIF проигрывается один раз, затем циклически повторяются только последние три кадра.
+                mbDecodeGurrenDrillFrame(Math.max(4,player.frameCount-3));
+            }else player.finished=true;
         }else mbDecodeGurrenDrillFrame(nextIndex);
     }
     if(!player.frame||player.finished)return false;
