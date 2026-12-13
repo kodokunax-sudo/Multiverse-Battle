@@ -3121,6 +3121,9 @@
         c.strokeStyle="#ffffff";c.lineWidth=.7;c.strokeRect(x,y,w,5);c.restore();
     }
     function asDrawHeart(c) {
+        var gurrenRider = typeof window.MBGurrenGetRiderPosition === "function"
+            ? window.MBGurrenGetRiderPosition("antispiral") : null;
+        if (gurrenRider) { asPlayer.x = gurrenRider.x; asPlayer.y = gurrenRider.y; }
         c.save();c.translate(asPlayer.x,asPlayer.y);
         c.rotate(asGravityDirection * Math.PI / 2);
         var gurrenLevel = typeof window.MBGurrenGetActiveLevel === "function" ? window.MBGurrenGetActiveLevel() : 1;
@@ -3253,6 +3256,9 @@
         c.restore();
     }
     function asDrawBoss(c,now) {
+        var gurrenBossLock = typeof window.MBGurrenGetBossLockPosition === "function"
+            ? window.MBGurrenGetBossLockPosition("antispiral") : null;
+        if (gurrenBossLock) { asBoss.x = gurrenBossLock.x; asBoss.y = gurrenBossLock.y; }
         if (asCloneMode && asClones.some(function(clone) { return clone.alive; })) {
             asDrawCloneHunt(c, now);
             return;
@@ -5224,7 +5230,7 @@
     window.getAntiSpiralBossState = function(){return asState;};
     window.getAntiSpiralBossPlayer = function(){return asPlayer;};
     window.getAntiSpiralBossTarget = function(){return asBoss;};
-    window.getAntiSpiralBossPosition = function(){return {x:Number(asBoss.x)||200,y:Number(asBoss.y)||135};};
+    window.getAntiSpiralBossPosition = function(){return {x:Number(asBoss.x)||200,y:Number(asBoss.y)||135,id:"antispiral"};};
     window.getAntiSpiralBossAttacks = function(){return asAttacks;};
     window.getAntiSpiralBossMugannBullets = function(){return asMugannBullets;};
     window.getAntiSpiralBossParticles = function(){return asParticles;};
