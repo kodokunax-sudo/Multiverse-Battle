@@ -5477,6 +5477,65 @@ function renderGurrenAnimeDrill(ctx,x,y,angle,scale,spin) {
     }
     ctx.restore();
 }
+
+var _mbGurrenDrillGifImage=null;
+var _mbGurrenDrillGifLoading=false;
+var _mbGurrenDrillGifFailed=false;
+function mbGetGurrenDrillGifImage(){
+    if(_mbGurrenDrillGifFailed)return null;
+    if(_mbGurrenDrillGifImage&&_mbGurrenDrillGifImage.complete&&_mbGurrenDrillGifImage.naturalWidth>0)return _mbGurrenDrillGifImage;
+    if(!_mbGurrenDrillGifImage&&!_mbGurrenDrillGifLoading){
+        _mbGurrenDrillGifLoading=true;
+        try{
+            var img=new Image();
+            _mbGurrenDrillGifImage=img;
+            img.onload=function(){
+                _mbGurrenDrillGifLoading=false;
+                if(!img.naturalWidth){_mbGurrenDrillGifFailed=true;_mbGurrenDrillGifImage=null;}
+                else console.log("[GURREN] GIF-анимация бура загружена:",img.naturalWidth+"x"+img.naturalHeight);
+            };
+            img.onerror=function(){
+                _mbGurrenDrillGifLoading=false;
+                _mbGurrenDrillGifFailed=true;
+                _mbGurrenDrillGifImage=null;
+                console.warn("[GURREN] Не удалось загрузить GIF-анимацию бура.");
+            };
+            img.src="Model/20261213_174022.gif";
+        }catch(e){
+            _mbGurrenDrillGifLoading=false;
+            _mbGurrenDrillGifFailed=true;
+            _mbGurrenDrillGifImage=null;
+        }
+    }
+    return null;
+}
+function renderGurrenDrillGifCosmetic(ctx,chargeVisual){
+    if(!ctx||!chargeVisual)return false;
+    var elapsed=Date.now()-(Number(chargeVisual.startedAt)||0);
+    // Эффект существует ровно 1,10 секунды и никак не участвует в столкновениях.
+    if(elapsed>=1100)return true;
+    var img=mbGetGurrenDrillGifImage();
+    if(!img)return false;
+    var progress=Math.max(0,elapsed/1100);
+    var alpha=progress>.78?Math.max(0,(1-progress)/.22):1;
+    var x=(Number(chargeVisual.x)||0)+(Number(chargeVisual.dirX)||0)*66;
+    var y=(Number(chargeVisual.y)||0)+(Number(chargeVisual.dirY)||0)*66;
+    // Фиксированный размер картинки не зависит от размера сердца или формы персонажа.
+    var width=220,height=150;
+    var spin=(Number(chargeVisual.angle)||0)+progress*Math.PI*3.2;
+    ctx.save();
+    ctx.globalAlpha*=alpha;
+    ctx.translate(x,y);
+    ctx.rotate(spin);
+    ctx.shadowColor="#64eaff";
+    ctx.shadowBlur=window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects()?4:13;
+    ctx.drawImage(img,-width/2,-height/2,width,height);
+    ctx.restore();
+    return true;
+}
+// Запускаем загрузку заранее, до активации способности.
+mbGetGurrenDrillGifImage();
+
 function renderSuperVisuals() {
     // Не отключаем весь слой супер-эффектов на телефоне: ключевые визуалы способностей должны оставаться видимыми.
     // Более тяжёлые декоративные слои ограничиваются отдельно в рендерерах соответствующих боссов.
@@ -5565,7 +5624,8 @@ function renderSuperVisuals() {
             ctx.beginPath();ctx.arc(Math.cos(sparkAngle)*sparkRadius,Math.sin(sparkAngle)*sparkRadius*.52,2.2+chargeProgress*2,0,Math.PI*2);ctx.fill();
         }
         ctx.restore();
-        renderGurrenAnimeDrill(ctx,chargeX,chargeY,chargeAngle,chargeScale*chargePulse,performance.now()/210);
+        if(!renderGurrenDrillGifCosmetic(ctx,chargeVisual))
+            renderGurrenAnimeDrill(ctx,chargeX,chargeY,chargeAngle,chargeScale*chargePulse,performance.now()/210);
         ctx.save();
         ctx.globalCompositeOperation="lighter";
         ctx.strokeStyle="#ffbf70";ctx.lineWidth=2.5;ctx.globalAlpha=.45+.45*Math.sin(performance.now()/70);
