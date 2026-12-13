@@ -141,6 +141,7 @@ let _superState = {
     dioStandAttackSourceX: 0, dioStandAttackSourceY: 0, dioStandAttackX: 0, dioStandAttackY: 0,
     gurrenTransformed: false, gurrenActiveLevel: 0, gurrenContextType: null,
     gurrenOriginalSize: null, gurrenOriginalHitbox: null, gurrenOriginalSpeed: null,
+    gurrenForm2YShift: 0,
     gurrenBurrowUntil: 0, gurrenStoneUntil: 0, gurrenStoneCharges: 0, gurrenDrillReadyAt: 0,
     gurrenDrill: null, gurrenTrailStones: [], gurrenDigParticles: [], gurrenInputKeys: {}, gurrenInputBound: false,
     gurrenAutoDrills: [], gurrenAutoDrillReadyAt: 0,
@@ -335,7 +336,7 @@ function getBossContext() {
             getHeartSize: function() { return Math.max(5, Number(_superState.stoneSuperHeartSize)||13); },
             setHeartSize: function(v) { _superState.stoneSuperHeartSize=Math.max(5,Math.min(50,Number(v)||13)); },
             getHeartHitbox: function() { return Math.max(2, Number(_superState.stoneSuperHeartHitbox)||6); },
-            setHeartHitbox: function(v) { _superState.stoneSuperHeartHitbox=Math.max(2,Math.min(30,Number(v)||6)); },
+            setHeartHitbox: function(v) { _superState.stoneSuperHeartHitbox=Math.max(2,Math.min(60,Number(v)||6)); },
             getHeartSpeed: function() {
                 var base=(typeof livingStoneState!=="undefined"&&livingStoneState==="phase2")?4.5:3;
                 return (typeof lsSpeedMult!=="undefined"?lsSpeedMult:0.5)*base*2;
@@ -433,7 +434,7 @@ function getBossContext() {
             getHeartSize: function() { return Number(_superState.gurrenWaystarSize) || 12; },
             setHeartSize: function(v) { _superState.gurrenWaystarSize = Math.max(5, Math.min(30, Number(v) || 12)); },
             getHeartHitbox: function() { return Number(_superState.gurrenWaystarHitbox) || 6; },
-            setHeartHitbox: function(v) { _superState.gurrenWaystarHitbox = Math.max(2, Math.min(30, Number(v) || 6)); },
+            setHeartHitbox: function(v) { _superState.gurrenWaystarHitbox = Math.max(2, Math.min(60, Number(v) || 6)); },
             getHeartSpeed: function() {
                 var mult = (typeof waystarPlayerSpeedMult !== 'undefined') ? waystarPlayerSpeedMult : 1.0;
                 return 4 * mult;
@@ -573,7 +574,7 @@ function getBossContext() {
             getHeartSize: function() { return Number(_superState.gurrenStoneSize) || 11; },
             setHeartSize: function(v) { _superState.gurrenStoneSize = Math.max(5, Math.min(30, Number(v) || 11)); },
             getHeartHitbox: function() { return Number(_superState.gurrenStoneHitbox) || 6; },
-            setHeartHitbox: function(v) { _superState.gurrenStoneHitbox = Math.max(2, Math.min(30, Number(v) || 6)); },
+            setHeartHitbox: function(v) { _superState.gurrenStoneHitbox = Math.max(2, Math.min(60, Number(v) || 6)); },
             getHeartSpeed: function() {
                 var base = (typeof livingStoneState !== 'undefined' && livingStoneState === "phase2") ? 4.5 : 3.0;
                 return base * (typeof lsSpeedMult !== 'undefined' ? lsSpeedMult : 0.5) * 2;
@@ -618,7 +619,7 @@ function getBossContext() {
             getHeartSize: function() { var p = window.getRWBPlayer ? window.getRWBPlayer() : null; return p ? (Number(p.size) || 12) : 12; },
             setHeartSize: function(v) { var p = window.getRWBPlayer ? window.getRWBPlayer() : null; if (p) p.size = Math.max(4, Math.min(30, Number(v) || 12)); },
             getHeartHitbox: function() { var p = window.getRWBPlayer ? window.getRWBPlayer() : null; return p ? (Number(p.hitbox) || (Number(p.size) || 12) * 0.5) : 6; },
-            setHeartHitbox: function(v) { var p = window.getRWBPlayer ? window.getRWBPlayer() : null; if (p) p.hitbox = Math.max(2, Math.min(30, Number(v) || 6)); },
+            setHeartHitbox: function(v) { var p = window.getRWBPlayer ? window.getRWBPlayer() : null; if (p) p.hitbox = Math.max(2, Math.min(60, Number(v) || 6)); },
             getHeartSpeed: function() {
                 if (typeof window.getRWBBaseSpeed === 'function' && typeof window.getRWBSpeedMult === 'function') {
                     return window.getRWBBaseSpeed() * window.getRWBSpeedMult();
@@ -691,7 +692,7 @@ function getBossContext() {
             getHeartSize: function() { var p=window.getAntiSpiralBossPlayer&&window.getAntiSpiralBossPlayer(); return p?p.size:12; },
             setHeartSize: function(v) { var p=window.getAntiSpiralBossPlayer&&window.getAntiSpiralBossPlayer(); if(p)p.size=Math.max(5,Math.min(40,Number(v)||12)); },
             getHeartHitbox: function() { var p=window.getAntiSpiralBossPlayer&&window.getAntiSpiralBossPlayer(); return p?(Number(p.hitbox)||6):6; },
-            setHeartHitbox: function(v) { var p=window.getAntiSpiralBossPlayer&&window.getAntiSpiralBossPlayer(); if(p)p.hitbox=Math.max(2,Math.min(30,Number(v)||6)); },
+            setHeartHitbox: function(v) { var p=window.getAntiSpiralBossPlayer&&window.getAntiSpiralBossPlayer(); if(p)p.hitbox=Math.max(2,Math.min(60,Number(v)||6)); },
             getHeartSpeed: function() { return 3.5*(window.getAntiSpiralBossSpeedMult?window.getAntiSpiralBossSpeedMult():1); },
             setHeartSpeed: function(v) { if(window.setAntiSpiralBossSpeedMult)window.setAntiSpiralBossSpeedMult((Number(v)||3.5)/3.5); },
             getAttacks: function() {
@@ -2673,7 +2674,7 @@ function drawGurrenForm2Sprite(ctx,cx,cy,heartSize,scale,rotation,alpha) {
     var w=img.naturalWidth*fit,h=img.naturalHeight*fit;
     ctx.save();
     // Лаганн стоит выше точки столкновения, чтобы силуэт не закрывался нижней частью арены.
-    ctx.translate(Number(cx)||0,(Number(cy)||0)-size*modelScale*0.78*1.30);
+    ctx.translate(Number(cx)||0,(Number(cy)||0)-size*modelScale*0.78*1.30+20);
     ctx.rotate(Number(rotation)||0);
     if(Number.isFinite(Number(alpha)))ctx.globalAlpha*=Math.max(0,Math.min(1,Number(alpha)));
     var potato=!!(window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects());
@@ -2743,6 +2744,31 @@ window.MBGurrenGetTransformScale = function() {
 };
 window.MBGurrenGetSelectedLevel = mbGurrenSelectedLevel;
 window.MBGurrenGetActiveLevel = mbGurrenActiveLevel;
+window.MBGurrenGetHitboxRadius = function(fallback) {
+    var base=Math.max(0,Number(fallback)||0);
+    if(_superState&&_superState.gurrenTransformed&&mbGurrenActiveLevel()===2){
+        // Хитбокс Гуррен-Лаганна покрывает корпус, но не верхний рог/антенну.
+        var bodyRadius=(Number(_superState.gurrenOriginalSize)||14)*3.35;
+        return Math.max(base,bodyRadius);
+    }
+    return base;
+};
+function mbGurrenSetForm2PositionOffset(ctxB,active){
+    if(!ctxB||typeof ctxB.getHeartY!=="function"||typeof ctxB.setHeartY!=="function")return;
+    var current=Math.max(0,Number(_superState.gurrenForm2YShift)||0);
+    if(active){
+        if(current>0)return;
+        var before=Number(ctxB.getHeartY());
+        if(!Number.isFinite(before))return;
+        ctxB.setHeartY(before-20);
+        var after=Number(ctxB.getHeartY());
+        _superState.gurrenForm2YShift=Math.max(0,before-(Number.isFinite(after)?after:before));
+    }else if(current>0){
+        var y=Number(ctxB.getHeartY());
+        if(Number.isFinite(y))ctxB.setHeartY(y+current);
+        _superState.gurrenForm2YShift=0;
+    }
+}
 function mbGurrenReduceIncomingDamage(amount) {
     var value=Math.max(0,Number(amount)||0);
     if(value<=0)return 0;
@@ -3514,6 +3540,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
 function deactivateGurrenForm(contextOverride, resetCooldown) {
     var ctxB=contextOverride||(typeof getBossContext==="function"?getBossContext():null);
     if(_superState.gurrenTransformed&&ctxB&&(!_superState.gurrenContextType||ctxB.type===_superState.gurrenContextType)){
+        mbGurrenSetForm2PositionOffset(ctxB,false);
         if(typeof ctxB.setHeartSize==="function"&&Number.isFinite(Number(_superState.gurrenOriginalSize)))ctxB.setHeartSize(_superState.gurrenOriginalSize);
         if(typeof ctxB.setHeartHitbox==="function"&&_superState.gurrenOriginalHitbox!==null&&Number.isFinite(Number(_superState.gurrenOriginalHitbox)))ctxB.setHeartHitbox(_superState.gurrenOriginalHitbox);
         if(typeof ctxB.setHeartSpeed==="function"&&Number.isFinite(Number(_superState.gurrenOriginalSpeed))){
@@ -3524,6 +3551,7 @@ function deactivateGurrenForm(contextOverride, resetCooldown) {
     _superState.gurrenTransformed=false;_superState.gurrenActiveLevel=0;_superState.gurrenContextType=null;
     _superState.gurrenArkPilotMode=false;
     _superState.gurrenOriginalSize=null;_superState.gurrenOriginalHitbox=null;_superState.gurrenOriginalSpeed=null;
+    _superState.gurrenForm2YShift=0;
     _superState.gurrenBurrowUntil=0;_superState.gurrenDrill=null;_superState.gurrenTrailStones=[];
     _superState.gurrenDigParticles=[];
     _superState.gurrenAutoDrills=[];_superState.gurrenAutoDrillReadyAt=0;
@@ -3606,11 +3634,16 @@ function mbGurrenApplyCombatLevel(targetLevel, contextOverride) {
     }
     _superState.gurrenSwitchReadyAt=switchNow+1500;
     _superState.gurrenArkPilotMode=false;
+    mbGurrenSetForm2PositionOffset(ctxB,nextLevel===2);
     var formScale=nextLevel>=3?4:(nextLevel>=2?2.5:1.5);
     var speedBonus=nextLevel>=3?0.70:(nextLevel>=2?1.15:1.35);
     ctxB.setHeartSize(_superState.gurrenOriginalSize*formScale);
-    if(typeof ctxB.setHeartHitbox==="function"&&Number.isFinite(_superState.gurrenOriginalHitbox))
-        ctxB.setHeartHitbox(_superState.gurrenOriginalHitbox*formScale);
+    if(typeof ctxB.setHeartHitbox==="function"&&Number.isFinite(_superState.gurrenOriginalHitbox)){
+        var formHitbox=nextLevel===2
+            ?Math.max(_superState.gurrenOriginalHitbox*formScale,(Number(_superState.gurrenOriginalSize)||14)*3.35)
+            :_superState.gurrenOriginalHitbox*formScale;
+        ctxB.setHeartHitbox(formHitbox);
+    }
     ctxB.setHeartSpeed(_superState.gurrenOriginalSpeed*speedBonus);
     window._currentHeartSpeed=_superState.gurrenOriginalSpeed*speedBonus;
     _superState.gurrenActiveLevel=nextLevel;
