@@ -5778,7 +5778,10 @@ function renderGurrenDrillJet(drawCtx,jet){
     var length=Math.hypot(dx,dy)||1;dx/=length;dy/=length;
     var angle=Math.atan2(dy,dx);
     var now=performance.now();
+    // Турбина пульсирует и колышется, как реактивное синее пламя.
     var pulse=0.82+Math.sin(now/34)*0.18;
+    var wave=Math.sin(now/19);
+    var wave2=Math.sin(now/27+1.4);
     var reduced=!!(window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects());
     drawCtx.save();
     drawCtx.translate((Number(jet.x)||0)-dx*15,(Number(jet.y)||0)-dy*15);
@@ -5788,68 +5791,81 @@ function renderGurrenDrillJet(drawCtx,jet){
     drawCtx.lineCap="round";
     drawCtx.lineJoin="round";
     if("filter" in drawCtx)drawCtx.filter="none";
-    var outer=drawCtx.createLinearGradient(-112,0,12,0);
-    outer.addColorStop(0,"rgba(255,44,5,0)");
-    outer.addColorStop(0.18,"rgba(255,55,8,0.72)");
-    outer.addColorStop(0.48,"rgba(255,113,18,0.94)");
-    outer.addColorStop(0.82,"rgba(255,210,75,0.98)");
-    outer.addColorStop(1,"rgba(255,255,255,0.2)");
+
+    // Внешний факел: глубокий синий у основания переходит в яркий голубой.
+    var outer=drawCtx.createLinearGradient(-116,0,14,0);
+    outer.addColorStop(0,"rgba(20,75,255,0)");
+    outer.addColorStop(0.18,"rgba(24,92,255,0.42)");
+    outer.addColorStop(0.46,"rgba(31,157,255,0.78)");
+    outer.addColorStop(0.76,"rgba(65,218,255,0.96)");
+    outer.addColorStop(1,"rgba(220,252,255,0.42)");
     drawCtx.save();
     drawCtx.globalAlpha=pulse;
     drawCtx.fillStyle=outer;
-    drawCtx.shadowColor="#ff641b";
-    drawCtx.shadowBlur=reduced?9:22;
+    drawCtx.shadowColor="#168dff";
+    drawCtx.shadowBlur=reduced?10:25;
     drawCtx.beginPath();
     drawCtx.moveTo(12,-10);
-    drawCtx.quadraticCurveTo(-15,-27,-46,-15);
-    drawCtx.quadraticCurveTo(-80,-23,-112+Math.sin(now/21)*8,0);
-    drawCtx.quadraticCurveTo(-76,22,-45,15);
-    drawCtx.quadraticCurveTo(-13,25,12,10);
+    drawCtx.quadraticCurveTo(-15,-27+wave*3,-45,-15+wave2*3);
+    drawCtx.quadraticCurveTo(-78,-25+wave*5,-116+wave*9,0);
+    drawCtx.quadraticCurveTo(-78,24-wave2*5,-45,15-wave*3);
+    drawCtx.quadraticCurveTo(-13,25-wave*3,12,10);
     drawCtx.closePath();
     drawCtx.fill();
     drawCtx.restore();
-    var inner=drawCtx.createLinearGradient(-82,0,8,0);
-    inner.addColorStop(0,"rgba(255,93,15,0)");
-    inner.addColorStop(0.23,"rgba(255,138,27,0.82)");
-    inner.addColorStop(0.62,"rgba(255,236,119,1)");
-    inner.addColorStop(1,"rgba(255,255,255,0.95)");
-    for(var flame=0;flame<(reduced?1:2);flame++){
-        var offset=(flame===0?-5:5);
-        var flicker=Math.sin(now/19+flame*2.7)*7;
+
+    // Подвижные языки пламени разной длины создают живое мерцание.
+    var flameCount=reduced?1:3;
+    for(var flame=0;flame<flameCount;flame++){
+        var phase=now/17+flame*2.15;
+        var flicker=Math.sin(phase)*9;
+        var flutter=Math.cos(phase*0.73)*5;
+        var offset=(flame-1)*4;
+        var flameLength=(flame===1?94:76)+flicker;
+        var flameGrad=drawCtx.createLinearGradient(-flameLength,0,10,0);
+        flameGrad.addColorStop(0,"rgba(32,112,255,0)");
+        flameGrad.addColorStop(0.28,"rgba(38,155,255,0.55)");
+        flameGrad.addColorStop(0.7,"rgba(70,220,255,0.94)");
+        flameGrad.addColorStop(1,"rgba(239,255,255,0.98)");
         drawCtx.save();
-        drawCtx.globalAlpha=0.82;
-        drawCtx.fillStyle=inner;
-        drawCtx.shadowColor="#ffe17a";
-        drawCtx.shadowBlur=reduced?5:13;
+        drawCtx.globalAlpha=(0.66+0.18*Math.sin(phase))*pulse;
+        drawCtx.fillStyle=flameGrad;
+        drawCtx.shadowColor="#50dfff";
+        drawCtx.shadowBlur=reduced?6:16;
         drawCtx.beginPath();
-        drawCtx.moveTo(8,-4+offset);
-        drawCtx.quadraticCurveTo(-20,-10+offset,-48+flicker,-2+offset);
-        drawCtx.quadraticCurveTo(-65+flicker,offset,-83+flicker,offset);
-        drawCtx.quadraticCurveTo(-54+flicker,8+offset,-25,7+offset);
-        drawCtx.quadraticCurveTo(-4,7+offset,8,4+offset);
+        drawCtx.moveTo(9,-4+offset);
+        drawCtx.quadraticCurveTo(-17,-13+offset+flutter,-42+flicker,-7+offset);
+        drawCtx.quadraticCurveTo(-61+flicker,offset+flutter,-flameLength,flutter*0.55+offset);
+        drawCtx.quadraticCurveTo(-66+flicker,10+offset,-34+flicker,8+offset);
+        drawCtx.quadraticCurveTo(-9,8+offset,9,4+offset);
         drawCtx.closePath();
         drawCtx.fill();
         drawCtx.restore();
     }
+
+    // Бело-голубое горячее ядро турбины.
     drawCtx.save();
-    drawCtx.globalAlpha=0.88*pulse;
-    drawCtx.strokeStyle="#ffffff";
-    drawCtx.lineWidth=reduced?3:4.5;
-    drawCtx.shadowColor="#fff4ba";
-    drawCtx.shadowBlur=reduced?4:10;
+    drawCtx.globalAlpha=0.72+0.2*pulse;
+    drawCtx.strokeStyle="#e9fdff";
+    drawCtx.lineWidth=reduced?2.8:4;
+    drawCtx.shadowColor="#9af3ff";
+    drawCtx.shadowBlur=reduced?6:14;
     drawCtx.beginPath();
     drawCtx.moveTo(-2,0);
-    drawCtx.quadraticCurveTo(-24,Math.sin(now/16)*3,-57-Math.sin(now/23)*10,0);
+    drawCtx.quadraticCurveTo(-23,wave*3,-54-Math.sin(now/23)*12,0);
     drawCtx.stroke();
+
+    // Тонкие скоростные полосы тоже двигаются и остаются в холодной палитре.
     if(!reduced){
-        for(var streak=0;streak<5;streak++){
-            var side=(streak-2)*4;
-            drawCtx.globalAlpha=0.42+0.2*Math.sin(now/25+streak);
-            drawCtx.strokeStyle=streak%2?"#ff8b23":"#dffaff";
-            drawCtx.lineWidth=1.5;
+        for(var streak=0;streak<6;streak++){
+            var side=(streak-2.5)*3.3;
+            var streakWave=Math.sin(now/22+streak*1.7);
+            drawCtx.globalAlpha=0.34+0.24*Math.sin(now/24+streak*1.3);
+            drawCtx.strokeStyle=streak%3===0?"#ffffff":(streak%2?"#58dfff":"#438cff");
+            drawCtx.lineWidth=streak%3===0?1.8:1.35;
             drawCtx.beginPath();
-            drawCtx.moveTo(-8,side*0.35);
-            drawCtx.quadraticCurveTo(-32,-side*1.8,-68-Math.sin(now/17+streak)*16,side*1.5);
+            drawCtx.moveTo(-7,side*0.35);
+            drawCtx.quadraticCurveTo(-31,-side*1.7+streakWave*3,-66-Math.sin(now/17+streak)*18,side*1.5);
             drawCtx.stroke();
         }
     }
