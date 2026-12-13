@@ -5002,6 +5002,16 @@
                 if(hit){asPlayer.grounded=true;asPlayer.platformIndex=i;landed=true;break;}
             }
             if(!landed){asPlayer.grounded=boundaryGrounded;asPlayer.platformIndex=boundaryGrounded?-1:null;}
+            const gurrenRider = typeof window.MBGurrenGetRiderPosition === "function"
+                ? window.MBGurrenGetRiderPosition("antispiral") : null;
+            if (gurrenRider) {
+                asPlayer.x = gurrenRider.x;
+                asPlayer.y = gurrenRider.y;
+                asPlayer.vx = 0;
+                asPlayer.vy = 0;
+                asPlayer.grounded = false;
+                asPlayer.platformIndex = null;
+            }
             asUpdatePhaseProgress(now);
             const ratio=asBossHp/asBossMaxHp;
             asUpdateGravityCadence(now, ratio);
