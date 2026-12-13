@@ -3392,6 +3392,7 @@ function useGurrenDrillThrowSkill() {
         var length=Math.hypot(dx,dy)||1;dx/=length;dy/=length;
     }
     var angle=Math.atan2(dy,dx);
+    mbRestartGurrenDrillGif();
     _superState.gurrenDrillCharge={
         startedAt:now,fireAt:now+1100,
         x:x,y:y,dirX:dx,dirY:dy,angle:angle+Math.PI/2,
@@ -5326,28 +5327,141 @@ function renderGurrenLagannMech(ctx,x,y,forceFallback) {
     return true;
 }
 window.MBDrawGurrenLagannMech=renderGurrenLagannMech;
-function renderGurrenAnimeDrill(drawCtx,x,y,angle,scale,spin) {
+// GIF нельзя рисовать через обычный Image: canvas получает только первый кадр,
+// а у этой анимации первые четыре кадра полностью прозрачные.
+// ImageDecoder декодирует реальные GIF-кадры, которые мы поочерёдно рисуем на активный canvas.
+var _mbGurrenGifPlayer = {
+    decoder: null,
+    frameCount: 0,
+    frameIndex: -1,
+    frame: null,
+    frameDuration: 30,
+    nextFrameAt: 0,
+    decoding: false,
+    loading: false,
+    failed: false,
+    promise: null,
+    generation: 0,
+    startedAt: 0
+};
+function mbGetGurrenDrillGifBlob(){
+    var path="Model/20261213_174022.gif";
+    var entry=window.__loadedImages&&window.__loadedImages.gurrenDrillModel;
+    if(entry&&entry.blob)return Promise.resolve(entry.blob);
+    if(window.caches&&typeof window.caches.open==="function"){
+        return window.caches.open("mv-music-v1").then(function(cache){
+            return cache.match(path);
+        }).then(function(response){
+            if(response)return response.blob();
+            return fetch(path,{cache:"force-cache"}).then(function(result){
+                if(!result.ok)throw new Error("HTTP "+result.status+" при загрузке GIF бура");
+                return result.blob();
+            });
+        });
+    }
+    return fetch(path,{cache:"force-cache"}).then(function(response){
+        if(!response.ok)throw new Error("HTTP "+response.status+" при загрузке GIF бура");
+        return response.blob();
+    });
+}
+function mbDecodeGurrenDrillFrame(index){
+    var player=_mbGurrenGifPlayer;
+    if(!player.decoder||player.decoding||player.failed)return;
+    player.decoding=true;
+    var generation=player.generation;
+    player.decoder.decode({frameIndex:index,completeFramesOnly:true}).then(function(result){
+        var nextFrame=result&&result.image;
+        if(!nextFrame)throw new Error("Декодер вернул пустой кадр");
+        if(generation!==player.generation){
+            if(typeof nextFrame.close==="function")nextFrame.close();
+            return;
+        }
+        var previous=player.frame;
+        player.frame=nextFrame;
+        player.frameIndex=index;
+        // VideoFrame.duration задан в микросекундах. Для этой GIF штатное значение 30 мс.
+        player.frameDuration=Number(nextFrame.duration)>0
+            ?Math.max(16,Math.min(250,Number(nextFrame.duration)/1000)):30;
+        player.nextFrameAt=performance.now()+player.frameDuration;
+        player.decoding=false;
+        if(previous&&previous!==nextFrame&&typeof previous.close==="function")previous.close();
+    }).catch(function(error){
+        if(generation!==player.generation)return;
+        player.decoding=false;
+        player.failed=true;
+        console.error("[GURREN DRILL] Ошибка декодирования GIF:",error);
+    });
+}
+function mbEnsureGurrenDrillGifDecoder(){
+    var player=_mbGurrenGifPlayer;
+    if(player.decoder||player.failed)return Promise.resolve(!!player.decoder);
+    if(player.promise)return player.promise;
+    player.loading=true;
+    player.promise=(async function(){
+        try{
+            if(typeof window.ImageDecoder!=="function")
+                throw new Error("ImageDecoder недоступен в этом браузере");
+            if(!await window.ImageDecoder.isTypeSupported("image/gif"))
+                throw new Error("Браузер не поддерживает покадровое декодирование GIF");
+            var blob=await mbGetGurrenDrillGifBlob();
+            var bytes=await blob.arrayBuffer();
+            var decoder=new window.ImageDecoder({data:bytes,type:"image/gif"});
+            await decoder.tracks.ready;
+            var track=decoder.tracks.selectedTrack;
+            var frameCount=track?Number(track.frameCount)||0:0;
+            if(frameCount<1)throw new Error("В GIF не найдено кадров");
+            player.decoder=decoder;
+            player.frameCount=frameCount;
+            player.failed=false;
+            player.loading=false;
+            // Первые четыре кадра исходной GIF пустые. Начинаем с первого видимого.
+            var firstVisibleFrame=Math.min(4,Math.max(0,frameCount-1));
+            console.log("[GURREN DRILL] GIF decoder ready:",frameCount,"кадров; старт с кадра",firstVisibleFrame);
+            mbDecodeGurrenDrillFrame(firstVisibleFrame);
+            return true;
+        }catch(error){
+            player.loading=false;
+            player.failed=true;
+            console.error("[GURREN DRILL] Не удалось запустить GIF:",error);
+            return false;
+        }
+    })();
+    return player.promise;
+}
+function mbRestartGurrenDrillGif(){
+    var player=_mbGurrenGifPlayer;
+    player.startedAt=performance.now();
+    player.nextFrameAt=0;
+    if(player.frame&&typeof player.frame.close==="function")player.frame.close();
+    player.frame=null;
+    player.frameIndex=3;
+    if(player.decoder&&!player.decoding){
+        mbDecodeGurrenDrillFrame(Math.min(4,Math.max(0,player.frameCount-1)));
+    }else{
+        mbEnsureGurrenDrillGifDecoder();
+    }
+}
+function renderGurrenAnimeDrill(drawCtx,x,y,angle,scale,spin){
     if(!drawCtx||typeof drawCtx.drawImage!=="function")return false;
-    var img=mbGetGurrenDrillGifImage();
-    if(!img||!img.complete||!img.naturalWidth)return false;
-    // Собственный размер модели, не связанный с размером персонажа.
+    var player=_mbGurrenGifPlayer;
+    if(!player.decoder&&!player.failed)mbEnsureGurrenDrillGifDecoder();
+    var now=performance.now();
+    if(player.decoder&&player.frameCount>0&&!player.decoding&&player.frame&&now>=player.nextFrameAt){
+        var nextIndex=player.frameIndex+1;
+        // Возвращаемся к первому видимому кадру, не проигрывая пустую заставку.
+        if(nextIndex>=player.frameCount)nextIndex=Math.min(4,Math.max(0,player.frameCount-1));
+        mbDecodeGurrenDrillFrame(nextIndex);
+    }
+    if(!player.frame)return false;
     var width=260,height=177;
     drawCtx.save();
     drawCtx.translate(Number(x)||0,Number(y)||0);
     drawCtx.rotate(Number(angle)||0);
     drawCtx.shadowColor="#64eaff";
     drawCtx.shadowBlur=window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects()?3:8;
-    drawCtx.drawImage(img,-width/2,-height/2,width,height);
+    drawCtx.drawImage(player.frame,-width/2,-height/2,width,height);
     drawCtx.restore();
     return true;
-}
-function mbGetGurrenDrillGifImage(){
-    var path="Model/20261213_174022.gif";
-    if(typeof window.getPreloadedImage==="function"){
-        var image=window.getPreloadedImage("gurrenDrillModel",path);
-        if(image&&image.complete&&image.naturalWidth>0)return image;
-    }
-    return null;
 }
 function renderSuperVisuals(renderContext) {
     // Не отключаем весь слой супер-эффектов на телефоне: ключевые визуалы способностей должны оставаться видимыми.
