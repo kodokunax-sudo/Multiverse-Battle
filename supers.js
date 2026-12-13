@@ -2597,35 +2597,91 @@ function drawGurrenForm1Sprite(ctx,cx,cy,heartSize,scale,rotation,alpha) {
     if(!ctx)return false;
     var img=getGurrenForm1Sprite();
     if(!img)return false;
-
-    // Радиус столкновения в игре меньше видимого сердца: он нужен для проверок попаданий,
-    // поэтому размер модели берём из тех же параметров, что использует рендер персонажа.
-    var suppliedSize=Math.max(1,Number(heartSize)||12);
-    var suppliedScale=Math.max(0.1,Number(scale)||1);
-    var visualSize=suppliedSize*suppliedScale;
-    var hitboxRadius=0;
-    try{
-        var battleCtx=typeof getBossContext==="function"?getBossContext():null;
-        if(battleCtx&&typeof battleCtx.getHeartHitbox==="function")
-            hitboxRadius=Number(battleCtx.getHeartHitbox())||0;
-    }catch(e){}
-    // Видимая модель не меньше игрока и при этом не меньше полного диаметра хитбокса.
-    var boxSize=Math.max(2,visualSize,hitboxRadius*2);
-    var fit=Math.min(boxSize/img.naturalWidth,boxSize/img.naturalHeight);
+    var size=Math.max(8,Number(heartSize)||14);
+    var modelScale=Math.max(0.65,Math.min(3,Number(scale)||1));
+    var maxW=Math.max(22,size*2.85*modelScale);
+    var maxH=Math.max(26,size*3.35*modelScale);
+    var fit=Math.min(maxW/img.naturalWidth,maxH/img.naturalHeight);
     var w=img.naturalWidth*fit,h=img.naturalHeight*fit;
-
     ctx.save();
     ctx.translate(Number(cx)||0,Number(cy)||0);
     ctx.rotate(Number(rotation)||0);
     if(Number.isFinite(Number(alpha)))ctx.globalAlpha*=Math.max(0,Math.min(1,Number(alpha)));
-    // Не раздуваем визуальные края свечением: видимый спрайт совпадает с хитбоксом.
-    ctx.shadowColor="#ff5038";
-    ctx.shadowBlur=0;
+    var potato=!!(window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects());
+    if(!potato){ctx.shadowColor="#e94339";ctx.shadowBlur=5;}
     ctx.drawImage(img,-w/2,-h/2,w,h);
     ctx.restore();
     return true;
 }
 window.MBDrawGurrenForm1Model=drawGurrenForm1Sprite;
+
+const GURREN_FORM2_SPRITE = {
+    path: "Model/Lagann!.png",
+    preloadKey: "gurrenForm2Model",
+    image: null,
+    loading: false,
+    failed: false
+};
+function getGurrenForm2Sprite() {
+    var entry=GURREN_FORM2_SPRITE;
+    if(entry.failed)return null;
+    if(entry.image&&entry.image.complete&&entry.image.naturalWidth>0)return entry.image;
+    if(!entry.image&&!entry.loading){
+        entry.loading=true;
+        try{
+            var preloaded=typeof window.getPreloadedImage==="function"
+                ?window.getPreloadedImage(entry.preloadKey,encodeURI(entry.path)):null;
+            var img=preloaded||new Image();
+            entry.image=img;
+            var onLoaded=function(){
+                entry.loading=false;
+                if(!img.naturalWidth){
+                    entry.failed=true;entry.image=null;
+                    console.warn("[GURREN] Не удалось загрузить модель второй формы:",entry.path);
+                }
+            };
+            var onFailed=function(){
+                entry.failed=true;entry.loading=false;entry.image=null;
+                console.warn("[GURREN] Не удалось загрузить модель второй формы:",entry.path);
+            };
+            if(!preloaded){
+                img.onload=onLoaded;img.onerror=onFailed;img.src=encodeURI(entry.path);
+            }else if(img.complete){
+                entry.loading=false;
+                if(!img.naturalWidth){entry.failed=true;entry.image=null;}
+            }else{
+                img.addEventListener("load",onLoaded,{once:true});
+                img.addEventListener("error",onFailed,{once:true});
+            }
+        }catch(e){
+            entry.failed=true;entry.loading=false;entry.image=null;
+            console.warn("[GURREN] Ошибка инициализации модели второй формы:",e);
+        }
+    }
+    return entry.image&&entry.image.complete&&entry.image.naturalWidth>0?entry.image:null;
+}
+function drawGurrenForm2Sprite(ctx,cx,cy,heartSize,scale,rotation,alpha) {
+    if(!ctx)return false;
+    var img=getGurrenForm2Sprite();
+    if(!img)return false;
+    var size=Math.max(8,Number(heartSize)||14);
+    var modelScale=Math.max(0.65,Math.min(3,Number(scale)||1));
+    var maxW=Math.max(22,size*2.85*modelScale);
+    var maxH=Math.max(26,size*3.35*modelScale);
+    var fit=Math.min(maxW/img.naturalWidth,maxH/img.naturalHeight);
+    var w=img.naturalWidth*fit,h=img.naturalHeight*fit;
+    ctx.save();
+    ctx.translate(Number(cx)||0,Number(cy)||0);
+    ctx.rotate(Number(rotation)||0);
+    if(Number.isFinite(Number(alpha)))ctx.globalAlpha*=Math.max(0,Math.min(1,Number(alpha)));
+    var potato=!!(window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects());
+    if(!potato){ctx.shadowColor="#e94339";ctx.shadowBlur=5;}
+    ctx.drawImage(img,-w/2,-h/2,w,h);
+    ctx.restore();
+    return true;
+}
+window.MBDrawGurrenForm2Model=drawGurrenForm2Sprite;
+
 
 function isGurrenMainCard(card) {
     var selected = card || (typeof getMainCard === "function" ? getMainCard() : null);
@@ -5135,6 +5191,9 @@ function updateSuperLogic(dt) {
 }
 
 function renderGurrenLagannMech(ctx,x,y) {
+    var modelScale=typeof window.MBGurrenGetTransformScale==="function"?window.MBGurrenGetTransformScale():2.5;
+    if(typeof window.MBDrawGurrenForm2Model==="function" &&
+       window.MBDrawGurrenForm2Model(ctx,x,y,14,modelScale,0)) return;
     ctx.save();
     ctx.translate(x,y);
     // Keep the character compact. The giant silhouette belongs to the thrown drill, not the mech.
