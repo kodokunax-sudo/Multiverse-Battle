@@ -3925,8 +3925,14 @@ function drawLivingStonePlayer() {
     ctx.translate(p.x, p.y);
     if (typeof _superState !== "undefined" && _superState.gurrenTransformed) {
         var gurrenScale = typeof window.MBGurrenGetTransformScale === "function" ? window.MBGurrenGetTransformScale() : 1.5;
-        if (typeof window.MBGurrenGetActiveLevel === "function" && window.MBGurrenGetActiveLevel() === 1 &&
-            typeof window.MBDrawGurrenForm1Model === "function" &&
+        var gurrenLevel = typeof window.MBGurrenGetActiveLevel === "function" ? window.MBGurrenGetActiveLevel() : 1;
+        if (gurrenLevel === 2) {
+            if (typeof window.MBDrawGurrenForm2Model === "function")
+                window.MBDrawGurrenForm2Model(ctx,0,0,12,gurrenScale,0);
+            ctx.restore();
+            return;
+        }
+        if (gurrenLevel === 1 && typeof window.MBDrawGurrenForm1Model === "function" &&
             window.MBDrawGurrenForm1Model(ctx,0,0,12,gurrenScale,0)) {
             ctx.restore();
             return;
