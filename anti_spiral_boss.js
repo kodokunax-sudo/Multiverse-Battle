@@ -157,12 +157,17 @@
     function asClockNow() {
         return Date.now() + (asClockReady ? asGameClock - performance.now() : 0);
     }
-    function asFloor() { return 500 - (445 - asArenaHeight) / 2 - asPlayer.size; }
+    function asPlayerHitRadius() {
+        return typeof window.MBGurrenGetHitboxRadius === "function"
+            ? window.MBGurrenGetHitboxRadius(asPlayer.size) : asPlayer.size;
+    }
+    function asFloor() { return 500 - (445 - asArenaHeight) / 2 - asPlayerHitRadius(); }
     function asBounds() {
+        var playerRadius=asPlayerHitRadius();
         return {
-            left: (400 - asArenaWidth) / 2 + asPlayer.size,
-            right: (400 + asArenaWidth) / 2 - asPlayer.size,
-            top: 55 + (445 - asArenaHeight) / 2 + asPlayer.size,
+            left: (400 - asArenaWidth) / 2 + playerRadius,
+            right: (400 + asArenaWidth) / 2 - playerRadius,
+            top: 55 + (445 - asArenaHeight) / 2 + playerRadius,
             bottom: asFloor()
         };
     }
@@ -304,7 +309,7 @@
         for (let i = 0; i < asAttacks.length; i++) {
             const a = asAttacks[i];
             if (!a || a.kind !== "barrierLaser" || a.warning > 0 || a.life <= 0) continue;
-            const half = (a.thickness || 38) / 2 + asPlayer.size;
+            const half = (a.thickness || 38) / 2 + asPlayerHitRadius();
             if (a.orientation === "vertical" && asPlayer.y >= bounds.top && asPlayer.y <= bounds.bottom &&
                 Math.abs(asPlayer.x - a.x) < half) {
                 const side = previousX < a.x || (previousX === a.x && asBoss.x > a.x) ? -1 : 1;
@@ -1595,7 +1600,7 @@
             c.fillStyle = "#ffffff";
             c.beginPath(); c.arc(bullet.x-1.6,bullet.y-1.6,bullet.radius*.43,0,Math.PI*2); c.fill();
             c.restore();
-            if (Math.hypot(asPlayer.x-bullet.x,asPlayer.y-bullet.y) < bullet.radius + asPlayer.size*.72) {
+            if (Math.hypot(asPlayer.x-bullet.x,asPlayer.y-bullet.y) < bullet.radius + asPlayerHitRadius()*.72) {
                 asDamagePlayer(bullet.damage, "ВЫСТРЕЛ МУГАНА", bullet);
                 asMugannBullets.splice(i,1);
                 continue;
@@ -1622,7 +1627,7 @@
 
             const playerDx = asPlayer.x - shard.x;
             const playerDy = asPlayer.y - shard.y;
-            const playerHitRadius = shard.size * .72 + asPlayer.size * .6;
+            const playerHitRadius = shard.size * .72 + asPlayerHitRadius() * .6;
             let hitPlayer = playerDx * playerDx + playerDy * playerDy < playerHitRadius * playerHitRadius;
             if (hitPlayer) {
                 asDamagePlayer(shard.damage, "ОСКОЛОК МУГАНА", shard);
@@ -3969,7 +3974,7 @@
             top: 91 + progress * 39,
             bottom: 466 - progress * 43
         };
-        const miniMargin=asPlayer.size+1;
+        const miniMargin=asPlayerHitRadius()+1;
         if (asPlayer.x < bounds.left + miniMargin) { asPlayer.x = bounds.left + miniMargin; asPlayer.vx = Math.abs(asPlayer.vx) * 0.42; }
         if (asPlayer.x > bounds.right - miniMargin) { asPlayer.x = bounds.right - miniMargin; asPlayer.vx = -Math.abs(asPlayer.vx) * 0.42; }
         if (asPlayer.y < bounds.top + miniMargin) { asPlayer.y = bounds.top + miniMargin; asPlayer.vy = Math.abs(asPlayer.vy) * 0.42; }
@@ -3978,7 +3983,7 @@
             const spiral = asMiniSpirals[i];
             if (spiral.collected) continue;
             spiral.phase += 0.045;
-            if (Math.hypot(asPlayer.x - spiral.x, asPlayer.y - spiral.y) < 11 + asPlayer.size) {
+            if (Math.hypot(asPlayer.x - spiral.x, asPlayer.y - spiral.y) < 11 + asPlayerHitRadius()) {
                 asCollectMiniSphere(i, now);
                 if (asState !== "mini") return;
             }
@@ -4416,7 +4421,7 @@
                             const dx=p2.x-p1.x,dy=p2.y-p1.y,len2=dx*dx+dy*dy;
                             const t=len2>0?Math.max(0,Math.min(1,((asPlayer.x-p1.x)*dx+(asPlayer.y-p1.y)*dy)/len2)):0;
                             const dist=Math.hypot(asPlayer.x-(p1.x+t*dx),asPlayer.y-(p1.y+t*dy));
-                            if(dist<asPlayer.size+7&&asFrame>=(a.lastHitAt||0)){
+                            if(dist<asPlayerHitRadius()+7&&asFrame>=(a.lastHitAt||0)){
                                 asDamagePlayer(a.damage||12,"СЛЕД ОТМЕНЁННОЙ СУДЬБЫ",a);
                                 a.lastHitAt=asFrame+35;
                             }
@@ -4457,7 +4462,7 @@
                         c.strokeStyle="#67edff";c.strokeRect(48,98,304,22);
                         c.fillStyle="#c5fbff";c.font="bold 10px monospace";c.textAlign="center";
                         c.fillText("УЗЕЛ ПАРАДОКСА · "+Math.max(0,Math.ceil(a.timer/60))+"с",200,112);c.restore();
-                        if(Math.hypot(asPlayer.x-node.x,asPlayer.y-node.y)<asPlayer.size+15){
+                        if(Math.hypot(asPlayer.x-node.x,asPlayer.y-node.y)<asPlayerHitRadius()+15){
                             const safe=a.safePoint||path[Math.floor(path.length*.46)]||{x:200,y:asFloor()};
                             const limits=asBounds();
                             asPlayer.x=Math.max(limits.left,Math.min(limits.right,safe.x));
@@ -4578,7 +4583,7 @@
                             const lenSq=vx*vx+vy*vy||1;
                             const t=Math.max(0,Math.min(1,((asPlayer.x-line.x1)*vx+(asPlayer.y-line.y1)*vy)/lenSq));
                             const nearX=line.x1+vx*t,nearY=line.y1+vy*t;
-                            if(Math.hypot(asPlayer.x-nearX,asPlayer.y-nearY)<=beamWidth/2+asPlayer.size*.72){
+                            if(Math.hypot(asPlayer.x-nearX,asPlayer.y-nearY)<=beamWidth/2+asPlayerHitRadius()*.72){
                                 asDamagePlayer(a.damage,"INFINITY BIG BANG STORM",a);
                                 a.hit=true;
                             }
@@ -4603,7 +4608,7 @@
                         c.save();c.globalAlpha=.28;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(25))):(25);c.lineWidth=30;c.beginPath();c.moveTo(b.left,a.y);c.lineTo(b.right,a.y);c.stroke();
                         c.globalAlpha=.95;c.lineWidth=8;c.beginPath();c.moveTo(b.left,a.y);c.lineTo(b.right,a.y);c.stroke();
                         c.globalAlpha=1;c.strokeStyle="#ffffff";c.lineWidth=1.5;c.beginPath();c.moveTo(b.left,a.y);c.lineTo(b.right,a.y);c.stroke();c.restore();
-                        if(!a.hit && Math.abs(asPlayer.y-a.y)<20){asDamagePlayer(a.damage,"УДАР ГРАНДЗЕБОМОЙ",a);a.hit=true;}
+                        if(!a.hit && Math.abs(asPlayer.y-a.y)<20+asPlayerHitRadius()){asDamagePlayer(a.damage,"УДАР ГРАНДЗЕБОМОЙ",a);a.hit=true;}
                         if(a.life<=0)asAttacks.splice(i,1);
                     }
                     continue;
@@ -4681,7 +4686,7 @@
                         c.save();c.globalAlpha=Math.max(.08,a.life/18);c.strokeStyle=a.color;c.fillStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(20))):(20);c.lineWidth=3;
                         c.beginPath();c.arc(a.x,a.y,radius,0,Math.PI*2);c.stroke();
                         c.globalAlpha=Math.max(.04,a.life/18)*.28;c.beginPath();c.arc(a.x,a.y,radius*.72,0,Math.PI*2);c.fill();c.restore();
-                        if(!a.hit&&Math.hypot(asPlayer.x-a.x,asPlayer.y-a.y)<a.radius+asPlayer.size){asDamagePlayer(a.damage,"КОЛЛАПС ВЕРОЯТНОСТИ",a);a.hit=true;}
+                        if(!a.hit&&Math.hypot(asPlayer.x-a.x,asPlayer.y-a.y)<a.radius+asPlayerHitRadius()){asDamagePlayer(a.damage,"КОЛЛАПС ВЕРОЯТНОСТИ",a);a.hit=true;}
                         a.life-=asTimeScale;if(a.life<=0)asAttacks.splice(i,1);
                     }
                     continue;
@@ -4810,7 +4815,7 @@
                             }
                         }
                         c.restore();
-                        const overlaps=asPlayer.y+asPlayer.size>zoneTop&&asPlayer.y-asPlayer.size<zoneTop+height;
+                        const overlaps=asPlayer.y+asPlayerHitRadius()>zoneTop&&asPlayer.y-asPlayerHitRadius()<zoneTop+height;
                         if(overlaps&&!a.hit){asDamagePlayer(a.damage,a.zone==="lower"?"ВОСХОДЯЩИЙ СУПЕРЛАЗЕР":"ПАДАЮЩАЯ СТЕНА СВЕТА",a);a.hit=true;}
                         if(a.life<=0)asAttacks.splice(i,1);
                     }
@@ -4850,7 +4855,7 @@
                             c.stroke();
                         }
                         c.restore();
-                        const tolerance=beamWidth/2+asPlayer.size;
+                        const tolerance=beamWidth/2+asPlayerHitRadius();
                         const hit=vertical?Math.abs(asPlayer.x-lineCoord)<tolerance&&asPlayer.y>=lineStart&&asPlayer.y<=lineEnd:Math.abs(asPlayer.y-lineCoord)<tolerance&&asPlayer.x>=lineStart&&asPlayer.x<=lineEnd;
                         if(hit&&!a.hit){asDamagePlayer(a.damage,barrier?"ЛАЗЕРНЫЙ БАРЬЕР":"РАЗРЕЗ РЕАЛЬНОСТИ",a);a.hit=true;}
                         if(a.life<=0)asAttacks.splice(i,1);
@@ -4894,7 +4899,7 @@
                 }
                 c.restore();
                 const dx=asPlayer.x-a.x,dy=asPlayer.y-a.y;
-                if(Math.hypot(dx,dy)<a.size+asPlayer.size*.75){asDamagePlayer(a.damage,"СИНГУЛЯРНОСТЬ",a);asAttacks.splice(i,1);continue;}
+                if(Math.hypot(dx,dy)<a.size+asPlayerHitRadius()*.75){asDamagePlayer(a.damage,"СИНГУЛЯРНОСТЬ",a);asAttacks.splice(i,1);continue;}
                 if(a.life<=0||a.x<-80||a.x>480||a.y<-80||a.y>580)asAttacks.splice(i,1);
             }
             for(let i=asParticles.length-1;i>=0;i--){
