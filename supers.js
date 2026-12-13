@@ -160,8 +160,8 @@ window.MBGurrenGetRiderPosition = function(contextType) {
 window.MBGurrenGetBossLockPosition = function(contextType) {
     var impact = _superState && _superState.gurrenDrillImpact;
     if (!impact || !impact.uniqueHoming || impact.contextType !== contextType) return null;
-    var elapsed = Math.max(0, performance.now() - (Number(impact.startedAt) || 0));
-    if (elapsed >= Math.max(1, Number(impact.duration) || 1180)) return null;
+    // Удерживаем босса на месте и во время постепенного входа бура, и во время серии ударов.
+    // impact.x/y всегда содержат центр босса, а не позицию самой модели бура.
     return { x: Number(impact.x) || 0, y: Number(impact.y) || 0, id: impact.targetId || null };
 };
 
@@ -3443,7 +3443,33 @@ function tickGurrenThrownDrill(ctxB,dt) {
         }else{
             var gifPlayer=typeof _mbGurrenGifPlayer!=="undefined"?_mbGurrenGifPlayer:null;
             var gifComplete=!gifPlayer||gifPlayer.finished||gifPlayer.failed;
-            if(!impact.explosionStarted&&(!impact.waitForGif||gifComplete)){
+            if(impact.uniqueHoming){
+                var entryDuration=Math.max(1,Number(impact.entryDuration)||950);
+                var entryStartedAt=Number(impact.entryStartedAt)||performance.now();
+                var entryLinear=Math.max(0,Math.min(1,(performance.now()-entryStartedAt)/entryDuration));
+                var entryProgress=entryLinear*entryLinear*(3-2*entryLinear);
+                var entryStartX=Number(impact.entryStartX);
+                var entryStartY=Number(impact.entryStartY);
+                var entryEndX=Number(impact.entryEndX);
+                var entryEndY=Number(impact.entryEndY);
+                if(!Number.isFinite(entryStartX))entryStartX=Number(impact.drillX)||Number(impact.x)||0;
+                if(!Number.isFinite(entryStartY))entryStartY=Number(impact.drillY)||Number(impact.y)||0;
+                if(!Number.isFinite(entryEndX))entryEndX=entryStartX;
+                if(!Number.isFinite(entryEndY))entryEndY=entryStartY;
+                impact.entryProgress=entryProgress;
+                impact.drillX=entryStartX+(entryEndX-entryStartX)*entryProgress;
+                impact.drillY=entryStartY+(entryEndY-entryStartY)*entryProgress;
+                var entryDistance=Math.max(0,Number(impact.entryDistance)||0);
+                impact.playerX=Number(impact.playerStartX)+(Number(impact.dirX)||0)*entryDistance*entryProgress;
+                impact.playerY=Number(impact.playerStartY)+(Number(impact.dirY)||0)*entryDistance*entryProgress;
+                _superState.gurrenDrillVisual={
+                    x:impact.drillX,y:impact.drillY,
+                    angle:Number(impact.angle)||Math.atan2(Number(impact.dirY)||0,Number(impact.dirX)||1)+Math.PI/2,
+                    contextType:impact.contextType
+                };
+            }
+            var entryComplete=!impact.uniqueHoming||Number(impact.entryProgress)>=0.999;
+            if(!impact.explosionStarted&&entryComplete&&(!impact.waitForGif||gifComplete)){
                 impact.waitForGif=false;
                 impact.explosionStarted=true;
                 impact.startedAt=performance.now();
@@ -3493,7 +3519,8 @@ function tickGurrenThrownDrill(ctxB,dt) {
             }
         }
     }
-    if(_superState.gurrenDrillVisual&&_mbGurrenGifPlayer.finished){
+    if(_superState.gurrenDrillVisual&&_mbGurrenGifPlayer.finished&&
+        !(_superState.gurrenDrillImpact&&_superState.gurrenDrillImpact.uniqueHoming&&!_superState.gurrenDrillImpact.explosionStarted)){
         _superState.gurrenDrillVisual=null;
     }
     var charge=_superState.gurrenDrillCharge;
@@ -3528,7 +3555,8 @@ function tickGurrenThrownDrill(ctxB,dt) {
                     dirX:charge.dirX,dirY:charge.dirY,angle:charge.angle,
                     speed:940,baseSpeed:940,hitRadius:220,riderOffset:48,travelled:0,baseMaxDistance:1450,maxDistance:1450,
                     life:2.2,baseLife:2.2,flightElapsed:0,flightTimeMultiplier:1,trail:[],
-                    uniqueHoming:charge.contextType!=="arena"&&charge.targetBoss,targetBoss:!!charge.targetBoss,bossHit:false,contextType:charge.contextType
+                    uniqueHoming:charge.contextType!=="arena"&&charge.targetBoss,targetBoss:!!charge.targetBoss,
+                    noseOffset:126,bossHit:false,contextType:charge.contextType
                 };
                 _superState.gurrenDrillVisual={x:launchX,y:launchY,angle:charge.angle,contextType:charge.contextType};
                 if(typeof ctxB.addShake==="function")ctxB.addShake(13);
@@ -3626,35 +3654,66 @@ function tickGurrenThrownDrill(ctxB,dt) {
         if(bossPos&&bossHp>0&&Number.isFinite(Number(bossPos.x))&&Number.isFinite(Number(bossPos.y))){
             var bossRadius=(drill.uniqueHoming||drill.contextType==="arena")?52:42;
             var bossHitReach=drill.uniqueHoming?210:drill.hitRadius;
-            // У уникального босса широкий хитбокс не должен останавливать полёт раньше времени:
-            // бур должен физически подлететь почти вплотную, чтобы игрок успел пролететь вместе с ним.
-            var uniqueContactReady=!drill.uniqueHoming||
-                Math.hypot(Number(bossPos.x)-nextX,Number(bossPos.y)-nextY)<=90;
-            if(uniqueContactReady&&mbGurrenDistanceToSegment(Number(bossPos.x),Number(bossPos.y),oldX,oldY,nextX,nextY)<=bossRadius+bossHitReach){
+            var noseOffset=Math.max(70,Number(drill.noseOffset)||126);
+            var bossCenterX=Number(bossPos.x),bossCenterY=Number(bossPos.y);
+            var oldBossDistance=Math.hypot(bossCenterX-oldX,bossCenterY-oldY);
+            var nextBossDistance=Math.hypot(bossCenterX-nextX,bossCenterY-nextY);
+            // Для уникального босса срабатывает именно касание носиком: расстояние от
+            // центра модели до босса равно радиусу босса плюс вылет кончика бура.
+            var contactDistance=bossRadius+noseOffset;
+            var uniqueContactReady=!drill.uniqueHoming||oldBossDistance<=contactDistance||nextBossDistance<=contactDistance;
+            var contactT=1;
+            if(drill.uniqueHoming){
+                if(oldBossDistance<=contactDistance)contactT=0;
+                else if(nextBossDistance<oldBossDistance&&nextBossDistance<=contactDistance){
+                    contactT=Math.max(0,Math.min(1,(oldBossDistance-contactDistance)/(oldBossDistance-nextBossDistance)));
+                }
+            }
+            if(uniqueContactReady&&mbGurrenDistanceToSegment(bossCenterX,bossCenterY,oldX,oldY,nextX,nextY)<=bossRadius+bossHitReach){
                 drill.bossHit=true;
                 var maxHp=Math.max(0,Number(ctxB.getBossMaxHp&&ctxB.getBossMaxHp())||0);
                 var amount=Math.max(1,Math.floor(maxHp*0.10));
-                // Фиксируем бур у босса; финальный взрыв ждёт завершения текущего прохода GIF.
+                var drillContactX=oldX+(nextX-oldX)*contactT;
+                var drillContactY=oldY+(nextY-oldY)*contactT;
+                var insertionDistance=drill.uniqueHoming?Math.max(100,Math.min(150,bossRadius*2.4)):0;
+                var riderOffset=Math.max(24,Number(drill.riderOffset)||48);
+                var playerStartX=drill.uniqueHoming?drillContactX-drill.dirX*riderOffset:
+                    (typeof ctxB.getHeartX==="function"?Number(ctxB.getHeartX()):nextX);
+                var playerStartY=drill.uniqueHoming?drillContactY-drill.dirY*riderOffset:
+                    (typeof ctxB.getHeartY==="function"?Number(ctxB.getHeartY()):nextY);
+                var impactAngle=Number(drill.angle)||Math.atan2(drill.dirY,drill.dirX)+Math.PI/2;
                 _superState.gurrenDrillVisual={
-                    x:Number(bossPos.x),y:Number(bossPos.y),angle:drill.angle,
-                    contextType:drill.contextType
+                    x:drill.uniqueHoming?drillContactX:bossCenterX,
+                    y:drill.uniqueHoming?drillContactY:bossCenterY,
+                    angle:impactAngle,contextType:drill.contextType
                 };
                 _superState.gurrenDrillImpact={
-                    x:Number(bossPos.x),y:Number(bossPos.y),
-                    startedAt:0,waitForGif:!!(_mbGurrenGifPlayer&&!_mbGurrenGifPlayer.finished&&!_mbGurrenGifPlayer.failed),
+                    x:bossCenterX,y:bossCenterY,
+                    startedAt:0,entryStartedAt:performance.now(),entryDuration:950,
+                    entryProgress:drill.uniqueHoming?0:1,
+                    entryStartX:drillContactX,entryStartY:drillContactY,
+                    entryEndX:drillContactX+drill.dirX*insertionDistance,
+                    entryEndY:drillContactY+drill.dirY*insertionDistance,
+                    drillX:drill.uniqueHoming?drillContactX:bossCenterX,
+                    drillY:drill.uniqueHoming?drillContactY:bossCenterY,
+                    entryDistance:insertionDistance,noseOffset:noseOffset,
+                    angle:impactAngle,
+                    waitForGif:!!(_mbGurrenGifPlayer&&!_mbGurrenGifPlayer.finished&&!_mbGurrenGifPlayer.failed),
                     explosionStarted:false,duration:1180,
                     totalDamage:amount,hitCount:10,hitsDone:0,hitInterval:100,
                     uniqueHoming:!!drill.uniqueHoming,targetBoss:!!drill.targetBoss,
                     dirX:drill.dirX,dirY:drill.dirY,
                     targetId:bossPos.id||null,
-                    playerX:typeof ctxB.getHeartX==="function"?Number(ctxB.getHeartX()):nextX,
-                    playerY:typeof ctxB.getHeartY==="function"?Number(ctxB.getHeartY()):nextY,
+                    playerStartX:playerStartX,playerStartY:playerStartY,
+                    playerX:playerStartX,playerY:playerStartY,
                     rotation:Math.atan2(drill.dirY,drill.dirX),
                     contextType:drill.contextType
                 };
                 if(drill.uniqueHoming){
+                    if(typeof ctxB.setHeartX==="function")ctxB.setHeartX(playerStartX);
+                    if(typeof ctxB.setHeartY==="function")ctxB.setHeartY(playerStartY);
                     _superState.gurrenDrillJet={
-                        x:_superState.gurrenDrillImpact.playerX,y:_superState.gurrenDrillImpact.playerY,
+                        x:playerStartX,y:playerStartY,
                         dirX:drill.dirX,dirY:drill.dirY,contextType:drill.contextType
                     };
                 }
@@ -5588,7 +5647,7 @@ function mbRestartGurrenDrillGif(){
         mbEnsureGurrenDrillGifDecoder();
     }
 }
-function renderGurrenAnimeDrill(drawCtx,x,y,angle,scale,spin){
+function renderGurrenAnimeDrill(drawCtx,x,y,angle,scale,spin,holdFinishedFrame){
     if(!drawCtx||typeof drawCtx.drawImage!=="function")return false;
     var player=_mbGurrenGifPlayer;
     if(!player.decoder&&!player.failed)mbEnsureGurrenDrillGifDecoder();
@@ -5602,7 +5661,8 @@ function renderGurrenAnimeDrill(drawCtx,x,y,angle,scale,spin){
             player.nextFrameAt=0;
         }else mbDecodeGurrenDrillFrame(nextIndex);
     }
-    if(!player.frame||player.finished)return false;
+    // Во время входа в босса удерживаем последний кадр, но не запускаем GIF заново.
+    if(!player.frame||(player.finished&&!holdFinishedFrame))return false;
     var sizeScale=Math.max(0.65,Math.min(1.6,Number(scale)||1));
     var width=364*sizeScale,height=width*(360/528);
     drawCtx.save();
@@ -5809,7 +5869,37 @@ function mbFinishGurrenDrillGif(){
 }
 function renderGurrenDrillImpact(drawCtx,impact){
     if(!drawCtx||!impact)return false;
-    if(!impact.explosionStarted)return true;
+    if(!impact.explosionStarted){
+        if(!impact.uniqueHoming)return true;
+        var now=performance.now();
+        var dx=Number(impact.dirX)||0,dy=Number(impact.dirY)||0;
+        var noseOffset=Math.max(70,Number(impact.noseOffset)||126);
+        var tipX=(Number(impact.drillX)||0)+dx*noseOffset;
+        var tipY=(Number(impact.drillY)||0)+dy*noseOffset;
+        var pulse=0.8+Math.sin(now/38)*0.2;
+        drawCtx.save();
+        drawCtx.translate(tipX,tipY);
+        drawCtx.globalCompositeOperation="lighter";
+        drawCtx.globalAlpha=0.72+0.25*pulse;
+        drawCtx.strokeStyle="#d8fbff";
+        drawCtx.lineWidth=2;
+        drawCtx.shadowColor="#64eaff";
+        drawCtx.shadowBlur=window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects()?4:10;
+        drawCtx.beginPath();
+        drawCtx.arc(0,0,6+3*pulse,0,Math.PI*2);
+        drawCtx.stroke();
+        for(var spark=0;spark<4;spark++){
+            var sparkAngle=now*0.006+spark*Math.PI/2;
+            var sparkLength=8+5*Math.sin(now/25+spark);
+            drawCtx.strokeStyle=spark%2?"#ffe0a0":"#ffffff";
+            drawCtx.beginPath();
+            drawCtx.moveTo(Math.cos(sparkAngle)*5,Math.sin(sparkAngle)*5);
+            drawCtx.lineTo(Math.cos(sparkAngle)*sparkLength,Math.sin(sparkAngle)*sparkLength);
+            drawCtx.stroke();
+        }
+        drawCtx.restore();
+        return true;
+    }
     var elapsed=Math.max(0,performance.now()-(Number(impact.startedAt)||0));
     var duration=Math.max(1,Number(impact.duration)||1050);
     if(elapsed>=duration)return false;
@@ -6002,11 +6092,12 @@ function renderSuperVisuals(renderContext) {
         renderGurrenAnimeDrill(drillDrawContext,thrownDrill.x,thrownDrill.y,thrownDrill.angle||0,1.25,0);
     }
     var drillVisual=_superState.gurrenDrillVisual;
-    if(!chargeVisual&&!thrownDrill&&drillVisual&&!_mbGurrenGifPlayer.finished&&
-        (!drillVisual.contextType||drillVisual.contextType===ctxB.type)){
-        renderGurrenAnimeDrill(drillDrawContext,drillVisual.x,drillVisual.y,drillVisual.angle||0,1.25,0);
-    }
     var drillImpact=_superState.gurrenDrillImpact;
+    var holdDrillFrame=!!(drillImpact&&drillImpact.uniqueHoming&&!drillImpact.explosionStarted);
+    if(!chargeVisual&&!thrownDrill&&drillVisual&&(!_mbGurrenGifPlayer.finished||holdDrillFrame)&&
+        (!drillVisual.contextType||drillVisual.contextType===ctxB.type)){
+        renderGurrenAnimeDrill(drillDrawContext,drillVisual.x,drillVisual.y,drillVisual.angle||0,1.25,0,holdDrillFrame);
+    }
     if(drillImpact&&(!drillImpact.contextType||drillImpact.contextType===ctxB.type)){
         if(!renderGurrenDrillImpact(drillDrawContext,drillImpact))_superState.gurrenDrillImpact=null;
     }
