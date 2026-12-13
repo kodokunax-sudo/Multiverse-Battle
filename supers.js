@@ -2671,7 +2671,8 @@ function drawGurrenForm2Sprite(ctx,cx,cy,heartSize,scale,rotation,alpha) {
     var fit=Math.min(maxW/img.naturalWidth,maxH/img.naturalHeight);
     var w=img.naturalWidth*fit,h=img.naturalHeight*fit;
     ctx.save();
-    ctx.translate(Number(cx)||0,Number(cy)||0);
+    // Лаганн стоит выше точки столкновения, чтобы силуэт не закрывался нижней частью арены.
+    ctx.translate(Number(cx)||0,(Number(cy)||0)-size*modelScale*0.78);
     ctx.rotate(Number(rotation)||0);
     if(Number.isFinite(Number(alpha)))ctx.globalAlpha*=Math.max(0,Math.min(1,Number(alpha)));
     var potato=!!(window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects());
@@ -5417,9 +5418,7 @@ function renderSuperVisuals() {
 
     var arkShip=mbGurrenArkShipForContext(ctxB);
     if(arkShip)renderGurrenArkShip(ctx,arkShip);
-    if (_superState.gurrenTransformed && mbGurrenActiveLevel() === 2 && Number(_superState.gurrenBurrowUntil) <= Date.now()) {
-        renderGurrenLagannMech(ctx,hx,hy);
-    }
+    // Модель второй формы теперь рисуется вместо сердца в рендерере игрока.
 
     var chargeVisual=_superState.gurrenDrillCharge;
     if(chargeVisual){
