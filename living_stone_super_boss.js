@@ -659,8 +659,14 @@ n        }
         c.save(); c.translate(LS2_HEART_X, LS2_HEART_Y);
         if (typeof _superState !== "undefined" && _superState.gurrenTransformed) {
             var gurrenScale = typeof window.MBGurrenGetTransformScale === "function" ? window.MBGurrenGetTransformScale() : 1.5;
-            if (typeof window.MBGurrenGetActiveLevel === "function" && window.MBGurrenGetActiveLevel() === 1 &&
-                typeof window.MBDrawGurrenForm1Model === "function" &&
+            var gurrenLevel = typeof window.MBGurrenGetActiveLevel === "function" ? window.MBGurrenGetActiveLevel() : 1;
+            if (gurrenLevel === 2) {
+                if (typeof window.MBDrawGurrenForm2Model === "function")
+                    window.MBDrawGurrenForm2Model(c,0,0,13,gurrenScale,0);
+                c.restore();
+                return;
+            }
+            if (gurrenLevel === 1 && typeof window.MBDrawGurrenForm1Model === "function" &&
                 window.MBDrawGurrenForm1Model(c,0,0,13,gurrenScale,0)) {
                 c.restore();
                 return;
