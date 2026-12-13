@@ -3517,6 +3517,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
     if(!ctxB||ctxB.type!==drill.contextType){
         _superState.gurrenThrownDrill=null;
         _superState.gurrenDrillVisual=null;
+        _superState.gurrenDrillJet=null;
         return;
     }
     var dtSafe=Math.min(0.08,Math.max(0.001,Number(dt)||0.016));
@@ -3636,6 +3637,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
     drill.life-=dtSafe;
     if(drill.travelled>=drill.maxDistance||drill.life<=0||drill.x<-55||drill.x>455||drill.y<-55||drill.y>555){
         _superState.gurrenThrownDrill=null;
+        _superState.gurrenDrillJet=null;
     }
 }
 
