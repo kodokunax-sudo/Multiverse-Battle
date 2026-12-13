@@ -3441,35 +3441,55 @@ function tickGurrenThrownDrill(ctxB,dt) {
             _superState.gurrenDrillImpact=null;
             _superState.gurrenDrillJet=null;
         }else{
-            var impactElapsed=Math.max(0,performance.now()-(Number(impact.startedAt)||0));
+            var gifPlayer=typeof _mbGurrenGifPlayer!=="undefined"?_mbGurrenGifPlayer:null;
+            var gifComplete=!gifPlayer||gifPlayer.finished||gifPlayer.failed;
+            if(!impact.explosionStarted&&(!impact.waitForGif||gifComplete)){
+                impact.waitForGif=false;
+                impact.explosionStarted=true;
+                impact.startedAt=performance.now();
+                // Финальный взрыв начинается только после последнего кадра GIF.
+                mbGurrenDrillBurst(ctxB,impact.x,impact.y,true);
+                if(typeof ctxB.addShake==="function")ctxB.addShake(impact.uniqueHoming?26:16);
+                if(typeof ctxB.addFlash==="function")ctxB.addFlash(11,"#eaffff");
+                if(typeof ctxB.spawnFloatingText==="function")ctxB.spawnFloatingText(impact.x,impact.y-48,"🌀 ГИГА-ДРЕЛЬ ВГРЫЗАЕТСЯ! 10 УДАРОВ","#c7f7ff");
+                if(typeof playArenaSound==="function"){
+                    playArenaSound(72,"sawtooth",0.32,0.17);
+                    playArenaSound(145,"triangle",0.34,0.13);
+                    playArenaSound(310,"sawtooth",0.22,0.09);
+                    playArenaSound(640,"sine",0.3,0.07);
+                }
+            }
             if(impact.uniqueHoming){
                 if(typeof ctxB.setHeartX==="function")ctxB.setHeartX(impact.playerX);
                 if(typeof ctxB.setHeartY==="function")ctxB.setHeartY(impact.playerY);
-                if(typeof ctxB.addShake==="function")ctxB.addShake(13+Math.sin(performance.now()/34)*3);
+                if(typeof ctxB.addShake==="function"&&impact.explosionStarted)ctxB.addShake(13+Math.sin(performance.now()/34)*3);
                 _superState.gurrenDrillJet={
                     x:impact.playerX,y:impact.playerY,dirX:impact.dirX,dirY:impact.dirY,contextType:impact.contextType
                 };
             }
-            while(impact.hitsDone<impact.hitCount&&impactElapsed>=(impact.hitsDone+1)*impact.hitInterval){
-                var hitIndex=impact.hitsDone++;
-                var hitAmount=Math.floor(impact.totalDamage*(hitIndex+1)/impact.hitCount)-
-                    Math.floor(impact.totalDamage*hitIndex/impact.hitCount);
-                var remainingBossHp=typeof ctxB.getBossHp==="function"?Math.max(0,Number(ctxB.getBossHp())||0):1;
-                if(hitAmount>0&&remainingBossHp>0){
-                    var applied=typeof window.MBApplyBossDamage==="function"
-                        ?(Number(window.MBApplyBossDamage(ctxB,hitAmount,"Гуррен-Лаганн: Гига-бур, удар "+(hitIndex+1)+"/10"))||0)
-                        :(typeof ctxB.damageBoss==="function"&&ctxB.damageBoss(hitAmount)?hitAmount:0);
-                    if(applied>0){
-                        if(typeof ctxB.addShake==="function")ctxB.addShake(impact.uniqueHoming?15:8);
-                        if(hitIndex%2===0)mbGurrenDrillBurst(ctxB,impact.x,impact.y,false);
-                        if(typeof playArenaSound==="function")
-                            playArenaSound(155+hitIndex*24,"sawtooth",0.065,0.035);
+            if(impact.explosionStarted){
+                var impactElapsed=Math.max(0,performance.now()-(Number(impact.startedAt)||0));
+                while(impact.hitsDone<impact.hitCount&&impactElapsed>=(impact.hitsDone+1)*impact.hitInterval){
+                    var hitIndex=impact.hitsDone++;
+                    var hitAmount=Math.floor(impact.totalDamage*(hitIndex+1)/impact.hitCount)-
+                        Math.floor(impact.totalDamage*hitIndex/impact.hitCount);
+                    var remainingBossHp=typeof ctxB.getBossHp==="function"?Math.max(0,Number(ctxB.getBossHp())||0):1;
+                    if(hitAmount>0&&remainingBossHp>0){
+                        var applied=typeof window.MBApplyBossDamage==="function"
+                            ?(Number(window.MBApplyBossDamage(ctxB,hitAmount,"Гуррен-Лаганн: Гига-бур, удар "+(hitIndex+1)+"/10"))||0)
+                            :(typeof ctxB.damageBoss==="function"&&ctxB.damageBoss(hitAmount)?hitAmount:0);
+                        if(applied>0){
+                            if(typeof ctxB.addShake==="function")ctxB.addShake(impact.uniqueHoming?15:8);
+                            if(hitIndex%2===0)mbGurrenDrillBurst(ctxB,impact.x,impact.y,false);
+                            if(typeof playArenaSound==="function")
+                                playArenaSound(155+hitIndex*24,"sawtooth",0.065,0.035);
+                        }
                     }
                 }
-            }
-            if(impactElapsed>=Math.max(1,Number(impact.duration)||1180)){
-                _superState.gurrenDrillImpact=null;
-                _superState.gurrenDrillJet=null;
+                if(impactElapsed>=Math.max(1,Number(impact.duration)||1180)){
+                    _superState.gurrenDrillImpact=null;
+                    _superState.gurrenDrillJet=null;
+                }
             }
         }
     }
@@ -3508,7 +3528,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
                     dirX:charge.dirX,dirY:charge.dirY,angle:charge.angle,
                     speed:940,baseSpeed:940,hitRadius:150,riderOffset:48,travelled:0,baseMaxDistance:1450,maxDistance:1450,
                     life:2.2,baseLife:2.2,flightElapsed:0,flightTimeMultiplier:1,trail:[],
-                    uniqueHoming:charge.contextType!=="arena"&&charge.targetBoss,bossHit:false,contextType:charge.contextType
+                    uniqueHoming:charge.contextType!=="arena"&&charge.targetBoss,targetBoss:!!charge.targetBoss,bossHit:false,contextType:charge.contextType
                 };
                 _superState.gurrenDrillVisual={x:launchX,y:launchY,angle:charge.angle,contextType:charge.contextType};
                 if(typeof ctxB.addShake==="function")ctxB.addShake(13);
@@ -3548,7 +3568,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
     drill.maxDistance=(Number(drill.baseMaxDistance)||1450)*flightMultiplier;
     drill.flightElapsed=(Number(drill.flightElapsed)||0)+dtSafe;
     drill.life=Math.max(Number(drill.life)||0,(Number(drill.baseLife)||2.2)*flightMultiplier-drill.flightElapsed);
-    if(drill.uniqueHoming&&typeof ctxB.getBossPosition==="function"){
+    if(drill.targetBoss&&typeof ctxB.getBossPosition==="function"){
         var boss=null;
         try { boss=ctxB.getBossPosition(); } catch(e) {}
         if(boss&&Number.isFinite(Number(boss.x))&&Number.isFinite(Number(boss.y))){
@@ -3605,7 +3625,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
         var bossHp=Number(ctxB.getBossHp())||0;
         if(bossPos&&bossHp>0&&Number.isFinite(Number(bossPos.x))&&Number.isFinite(Number(bossPos.y))){
             var bossRadius=(drill.uniqueHoming||drill.contextType==="arena")?52:42;
-            var bossHitReach=drill.uniqueHoming?28:drill.hitRadius;
+            var bossHitReach=drill.targetBoss?28:drill.hitRadius;
             if(mbGurrenDistanceToSegment(Number(bossPos.x),Number(bossPos.y),oldX,oldY,nextX,nextY)<=bossRadius+bossHitReach){
                 drill.bossHit=true;
                 var maxHp=Math.max(0,Number(ctxB.getBossMaxHp&&ctxB.getBossMaxHp())||0);
@@ -3613,11 +3633,12 @@ function tickGurrenThrownDrill(ctxB,dt) {
                 // Не перезапускаем GIF при столкновении: продолжаем текущую анимацию и её последние 3 кадра.
                 _superState.gurrenDrillVisual={
                     x:Number(bossPos.x),y:Number(bossPos.y),angle:drill.angle,
-                    contextType:drill.contextType,tailLoopUntil:performance.now()+2500
+                    contextType:drill.contextType
                 };
                 _superState.gurrenDrillImpact={
                     x:Number(bossPos.x),y:Number(bossPos.y),
-                    startedAt:performance.now(),duration:1180,
+                    startedAt:0,waitForGif:!!(_mbGurrenGifPlayer&&!_mbGurrenGifPlayer.finished&&!_mbGurrenGifPlayer.failed),
+                    explosionStarted:false,duration:1180,
                     totalDamage:amount,hitCount:10,hitsDone:0,hitInterval:100,
                     uniqueHoming:!!drill.uniqueHoming,
                     dirX:drill.dirX,dirY:drill.dirY,
@@ -3627,18 +3648,6 @@ function tickGurrenThrownDrill(ctxB,dt) {
                     rotation:Math.atan2(drill.dirY,drill.dirX),
                     contextType:drill.contextType
                 };
-                if(amount>0){
-                    mbGurrenDrillBurst(ctxB,Number(bossPos.x),Number(bossPos.y),true);
-                    if(typeof ctxB.addShake==="function")ctxB.addShake(drill.uniqueHoming?26:16);
-                    if(typeof ctxB.addFlash==="function")ctxB.addFlash(11,"#eaffff");
-                    if(typeof ctxB.spawnFloatingText==="function")ctxB.spawnFloatingText(Number(bossPos.x),Number(bossPos.y)-48,"🌀 ГИГА-ДРЕЛЬ ВГРЫЗАЕТСЯ! 10 УДАРОВ","#c7f7ff");
-                    if(typeof playArenaSound==="function"){
-                        playArenaSound(72,"sawtooth",0.32,0.17);
-                        playArenaSound(145,"triangle",0.34,0.13);
-                        playArenaSound(310,"sawtooth",0.22,0.09);
-                        playArenaSound(640,"sine",0.3,0.07);
-                    }
-                }
                 if(drill.uniqueHoming){
                     _superState.gurrenDrillJet={
                         x:_superState.gurrenDrillImpact.playerX,y:_superState.gurrenDrillImpact.playerY,
@@ -5584,13 +5593,9 @@ function renderGurrenAnimeDrill(drawCtx,x,y,angle,scale,spin){
         var nextIndex=player.frameIndex+1;
         // Проигрываем GIF один раз: не перезапускаем его на первом видимом кадре.
         if(nextIndex>=player.frameCount){
-            var visual=_superState.gurrenDrillVisual;
-            var holdTail=!!(_superState.gurrenThrownDrill||_superState.gurrenDrillImpact||
-                (visual&&Number(visual.tailLoopUntil)>now));
-            if(holdTail&&player.frameCount>3){
-                // Полная GIF проигрывается один раз, затем циклически повторяются только последние три кадра.
-                mbDecodeGurrenDrillFrame(Math.max(4,player.frameCount-3));
-            }else player.finished=true;
+            // GIF завершается строго после последнего кадра. Повторного запуска нет.
+            player.finished=true;
+            player.nextFrameAt=0;
         }else mbDecodeGurrenDrillFrame(nextIndex);
     }
     if(!player.frame||player.finished)return false;
@@ -5605,6 +5610,7 @@ function renderGurrenAnimeDrill(drawCtx,x,y,angle,scale,spin){
     drawCtx.globalAlpha=1;
     // Сдвигаем модель немного вправо на экране и не вращаем её при наведении/полёте.
     drawCtx.translate((Number(x)||0)+24,Number(y)||0);
+    drawCtx.rotate(Number(angle)||0);
     // Слабое свечение не должно размывать чёрные контуры рисунка.
     drawCtx.shadowColor="#64eaff";
     drawCtx.shadowBlur=window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects()?1:2.5;
@@ -5710,6 +5716,7 @@ function mbFinishGurrenDrillGif(){
 }
 function renderGurrenDrillImpact(drawCtx,impact){
     if(!drawCtx||!impact)return false;
+    if(!impact.explosionStarted)return true;
     var elapsed=Math.max(0,performance.now()-(Number(impact.startedAt)||0));
     var duration=Math.max(1,Number(impact.duration)||1050);
     if(elapsed>=duration)return false;
