@@ -820,7 +820,7 @@ n        }
         }
         ls2DrawUI(c);
         c.restore();
-        if(typeof renderSuperVisuals==="function"){try{renderSuperVisuals();}catch(e){}}
+        if(typeof renderSuperVisuals==="function"){try{renderSuperVisuals(c);}catch(e){}}
         ls2Frame=requestAnimationFrame(ls2Render);
     }
 
