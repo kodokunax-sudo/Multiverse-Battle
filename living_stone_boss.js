@@ -3619,7 +3619,7 @@ function livingStoneRenderLoop() {
     }
     
     if (typeof renderSuperVisuals === 'function') {
-        try { renderSuperVisuals(); } catch(e) { console.error("[LS] renderSuperVisuals error:", e); }
+        try { renderSuperVisuals(ctx); } catch(e) { console.error("[LS] renderSuperVisuals error:", e); }
     }
     if (typeof window !== "undefined" && window.livingStoneSuperActive &&
         typeof window.MBDrawLivingStoneSuperChase === "function") {
