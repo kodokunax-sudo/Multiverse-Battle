@@ -157,6 +157,13 @@ window.MBGurrenGetRiderPosition = function(contextType) {
     if (!isFinite(x) || !isFinite(y)) return null;
     return { x: x, y: y };
 };
+window.MBGurrenGetBossLockPosition = function(contextType) {
+    var impact = _superState && _superState.gurrenDrillImpact;
+    if (!impact || !impact.uniqueHoming || impact.contextType !== contextType) return null;
+    var elapsed = Math.max(0, performance.now() - (Number(impact.startedAt) || 0));
+    if (elapsed >= Math.max(1, Number(impact.duration) || 1180)) return null;
+    return { x: Number(impact.x) || 0, y: Number(impact.y) || 0, id: impact.targetId || null };
+};
 
 function mbZenoEraseNow() {
     return typeof performance !== "undefined" && typeof performance.now === "function"
@@ -364,7 +371,7 @@ function getBossContext() {
                 window.setLivingStoneSuperBossHp(Math.min(current,Math.max(1,Number(v)||1)));
             },
             getBossHp: function() { return window.getLivingStoneSuperBossHp?window.getLivingStoneSuperBossHp():0; },
-            getBossPosition: function() { return window.getLivingStoneSuperBossPosition?window.getLivingStoneSuperBossPosition():{x:200,y:130}; },
+            getBossPosition: function() { var p=window.getLivingStoneSuperBossPosition?window.getLivingStoneSuperBossPosition():{x:200,y:130}; return {x:p.x,y:p.y,id:"stoneSuper"}; },
             damageBoss: function(amount) {
                 return typeof window.MBApplyBossDamage === "function" &&
                     window.MBApplyBossDamage(this, amount, "Gold Experience") > 0;
@@ -552,7 +559,8 @@ function getBossContext() {
             getBossPosition: function() {
                 var b=waystarState==="phase3"?waystarSmallBoss:waystarBoss;
                 if(waystarBoss2 && waystarBoss2.active===true && Math.hypot(waystarBoss2.x-waystarPlayer.x,waystarBoss2.y-waystarPlayer.y)<Math.hypot(b.x-waystarPlayer.x,b.y-waystarPlayer.y)) b=waystarBoss2;
-                return {x:Number(b&&b.x)||200,y:Number(b&&b.y)||110};
+                var id=b===waystarBoss2?"waystarBoss2":(b===waystarSmallBoss?"waystarSmallBoss":"waystarBoss");
+                return {x:Number(b&&b.x)||200,y:Number(b&&b.y)||110,id:id};
             },
             damageBoss: function(amount) {
                 return typeof window.MBApplyBossDamage === "function" &&
@@ -598,7 +606,7 @@ function getBossContext() {
             getBossMaxHp: function() { return livingStoneBossMaxHp; },
             setBossMaxHp: function(v) { livingStoneBossMaxHp = v; },
             getBossHp: function() { return livingStoneBossHp; },
-            getBossPosition: function() { return {x:Number(livingStoneBoss&&livingStoneBoss.x)||200,y:Number(livingStoneBoss&&livingStoneBoss.y)||110}; },
+            getBossPosition: function() { return {x:Number(livingStoneBoss&&livingStoneBoss.x)||200,y:Number(livingStoneBoss&&livingStoneBoss.y)||110,id:"stone"}; },
             damageBoss: function(amount) {
                 return typeof window.MBApplyBossDamage === "function" &&
                     window.MBApplyBossDamage(this, amount, "Gold Experience") > 0;
@@ -714,7 +722,7 @@ function getBossContext() {
             getBossMaxHp: function() { return window.getAntiSpiralBossMaxHp?window.getAntiSpiralBossMaxHp():1; },
             setBossMaxHp: function(v) { if(window.setAntiSpiralBossHp)window.setAntiSpiralBossHp(v); },
             getBossHp: function() { return window.getAntiSpiralBossHp?window.getAntiSpiralBossHp():0; },
-            getBossPosition: function() { return window.getAntiSpiralBossPosition?window.getAntiSpiralBossPosition():{x:200,y:135}; },
+            getBossPosition: function() { var p=window.getAntiSpiralBossPosition?window.getAntiSpiralBossPosition():{x:200,y:135}; return {x:p.x,y:p.y,id:"antispiral"}; },
             damageBoss: function(amount) {
                 return typeof window.MBApplyBossDamage === "function" &&
                     window.MBApplyBossDamage(this, amount, "Gold Experience") > 0;
@@ -3491,14 +3499,14 @@ function tickGurrenThrownDrill(ctxB,dt) {
             var chargeNow=Date.now();
             if(chargeNow>=charge.fireAt){
                 _superState.gurrenDrillCharge=null;
-                var launchX=charge.x+charge.dirX*35;
-                var launchY=charge.y+charge.dirY*35;
+                var launchX=charge.x+charge.dirX*48;
+                var launchY=charge.y+charge.dirY*48;
                 // GIF уже запущена в начале зарядки. Продолжаем те же кадры при запуске бура.
                 _superState.gurrenDrillJet=null;
                 _superState.gurrenThrownDrill={
                     x:launchX,y:launchY,prevX:launchX,prevY:launchY,
                     dirX:charge.dirX,dirY:charge.dirY,angle:charge.angle,
-                    speed:940,baseSpeed:940,hitRadius:150,travelled:0,baseMaxDistance:1450,maxDistance:1450,
+                    speed:940,baseSpeed:940,hitRadius:150,riderOffset:48,travelled:0,baseMaxDistance:1450,maxDistance:1450,
                     life:2.2,baseLife:2.2,flightElapsed:0,flightTimeMultiplier:1,trail:[],
                     uniqueHoming:charge.contextType!=="arena"&&charge.targetBoss,bossHit:false,contextType:charge.contextType
                 };
@@ -3555,7 +3563,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
     var step=drill.speed*dtSafe;
     var nextX=oldX+drill.dirX*step,nextY=oldY+drill.dirY*step;
     if(drill.uniqueHoming){
-        var riderOffset=154;
+        var riderOffset=Math.max(24,Number(drill.riderOffset)||48);
         var riderX=nextX-drill.dirX*riderOffset;
         var riderY=nextY-drill.dirY*riderOffset;
         if(typeof ctxB.setHeartX==="function")ctxB.setHeartX(riderX);
@@ -3597,7 +3605,8 @@ function tickGurrenThrownDrill(ctxB,dt) {
         var bossHp=Number(ctxB.getBossHp())||0;
         if(bossPos&&bossHp>0&&Number.isFinite(Number(bossPos.x))&&Number.isFinite(Number(bossPos.y))){
             var bossRadius=(drill.uniqueHoming||drill.contextType==="arena")?52:42;
-            if(mbGurrenDistanceToSegment(Number(bossPos.x),Number(bossPos.y),oldX,oldY,nextX,nextY)<=bossRadius+drill.hitRadius){
+            var bossHitReach=drill.uniqueHoming?28:drill.hitRadius;
+            if(mbGurrenDistanceToSegment(Number(bossPos.x),Number(bossPos.y),oldX,oldY,nextX,nextY)<=bossRadius+bossHitReach){
                 drill.bossHit=true;
                 var maxHp=Math.max(0,Number(ctxB.getBossMaxHp&&ctxB.getBossMaxHp())||0);
                 var amount=Math.max(1,Math.floor(maxHp*0.10));
@@ -3612,6 +3621,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
                     totalDamage:amount,hitCount:10,hitsDone:0,hitInterval:100,
                     uniqueHoming:!!drill.uniqueHoming,
                     dirX:drill.dirX,dirY:drill.dirY,
+                    targetId:bossPos.id||null,
                     playerX:typeof ctxB.getHeartX==="function"?Number(ctxB.getHeartX()):nextX,
                     playerY:typeof ctxB.getHeartY==="function"?Number(ctxB.getHeartY()):nextY,
                     rotation:Math.atan2(drill.dirY,drill.dirX),
