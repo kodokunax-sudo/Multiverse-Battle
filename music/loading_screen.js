@@ -29,7 +29,7 @@
     const AUDIO_MANIFEST_CACHE_KEY = "mb_audio_folder_manifest_v3";
     // Маленький статический JSON вместо GitHub Contents API: не расходует
     // общий анонимный API rate limit игроков и содержит SHA каждого ресурса.
-    const AUDIO_MANIFEST_URL = "https://raw.githubusercontent.com/kodokunax-sudo/Multiverse-Battle/main/audio_manifest.json?v=5689d568";
+    const AUDIO_MANIFEST_URL = "https://raw.githubusercontent.com/kodokunax-sudo/Multiverse-Battle/main/audio_manifest.json";
     const AUDIO_FILE_EXTENSIONS = /[.](?:mp3|wav|ogg|oga|m4a|aac|flac|opus|aiff?|wma|mp4|webm)$/i;
     let audioDiscoveryPromise = null;
 
@@ -123,7 +123,7 @@
     }
 
     async function fetchAudioManifest() {
-        var response = await fetch(AUDIO_MANIFEST_URL, {
+        var response = await fetch(AUDIO_MANIFEST_URL + "?t=" + Date.now(), {
             method: "GET",
             headers: { "Accept": "application/json" },
             cache: "no-store"
