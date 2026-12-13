@@ -5599,12 +5599,14 @@ function renderGurrenAnimeDrill(drawCtx,x,y,angle,scale,spin){
         }else mbDecodeGurrenDrillFrame(nextIndex);
     }
     if(!player.frame||player.finished)return false;
-    var width=364,height=247.8;
+    var sizeScale=Math.max(0.65,Math.min(1.6,Number(scale)||1));
+    var width=364*1.25*sizeScale,height=width*(360/528);
     drawCtx.save();
     // Для тонкого рисунка GIF включаем качественное сглаживание и убираем внешние фильтры.
     // Это не меняет исходные кадры, размеры или геометрию модели.
     drawCtx.imageSmoothingEnabled=true;
     if ("imageSmoothingQuality" in drawCtx) drawCtx.imageSmoothingQuality="high";
+    if ("webkitImageSmoothingEnabled" in drawCtx) drawCtx.webkitImageSmoothingEnabled=true;
     drawCtx.filter="none";
     drawCtx.globalCompositeOperation="source-over";
     drawCtx.globalAlpha=1;
@@ -5619,6 +5621,93 @@ function renderGurrenAnimeDrill(drawCtx,x,y,angle,scale,spin){
     return true;
 }
 
+function renderGurrenDrillFlightEffects(drawCtx,drill){
+    if(!drawCtx||!drill)return false;
+    var dx=Number(drill.dirX)||1,dy=Number(drill.dirY)||0;
+    var dirLength=Math.hypot(dx,dy)||1;dx/=dirLength;dy/=dirLength;
+    var angle=Math.atan2(dy,dx),now=performance.now();
+    var reduced=!!(window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects());
+    var pulse=0.82+Math.sin(now/42)*0.18;
+    drawCtx.save();
+    drawCtx.translate(Number(drill.x)||0,Number(drill.y)||0);
+    drawCtx.rotate(angle);
+    drawCtx.globalCompositeOperation="lighter";
+    drawCtx.lineCap="round";
+    drawCtx.lineJoin="round";
+    drawCtx.globalAlpha=1;
+    if("filter" in drawCtx)drawCtx.filter="none";
+
+    // Long energy wake behind the drill, tapering away from its nose.
+    var wake=drawCtx.createLinearGradient(-260,0,-18,0);
+    wake.addColorStop(0,"rgba(42,190,255,0)");
+    wake.addColorStop(0.24,"rgba(48,185,255,0.12)");
+    wake.addColorStop(0.58,"rgba(55,225,255,0.48)");
+    wake.addColorStop(0.86,"rgba(255,168,67,0.72)");
+    wake.addColorStop(1,"rgba(255,245,190,0.05)");
+    drawCtx.strokeStyle=wake;
+    drawCtx.lineWidth=reduced?10:17;
+    drawCtx.shadowColor="#48dfff";
+    drawCtx.shadowBlur=reduced?5:15;
+    drawCtx.beginPath();
+    drawCtx.moveTo(-258,0);
+    drawCtx.bezierCurveTo(-190,-10*pulse,-108,10*pulse,-22,0);
+    drawCtx.stroke();
+
+    // Twisting spiral ribbons give the flight a fast rotating-energy look.
+    var ribbons=reduced?1:3;
+    for(var ribbon=0;ribbon<ribbons;ribbon++){
+        drawCtx.beginPath();
+        for(var step=0;step<=18;step++){
+            var t=step/18;
+            var px=-226+t*205;
+            var amplitude=(reduced?8:11)+t*5;
+            var phase=now*0.014+ribbon*Math.PI*2/3;
+            var py=Math.sin(t*Math.PI*3.1+phase)*amplitude;
+            if(step===0)drawCtx.moveTo(px,py);
+            else drawCtx.lineTo(px,py);
+        }
+        drawCtx.strokeStyle=ribbon===1?"rgba(255,205,116,0.8)":"rgba(105,231,255,0.82)";
+        drawCtx.lineWidth=ribbon===1?2.1:1.7;
+        drawCtx.shadowColor=ribbon===1?"#ffb65c":"#58eaff";
+        drawCtx.shadowBlur=reduced?3:8;
+        drawCtx.globalAlpha=(0.62+0.18*Math.sin(now/35+ribbon))*pulse;
+        drawCtx.stroke();
+    }
+
+    // Fast parallel streaks rush backwards from the drill.
+    var streaks=reduced?3:8;
+    drawCtx.shadowBlur=reduced?2:6;
+    for(var streak=0;streak<streaks;streak++){
+        var travel=(now*0.42+streak*31)%220;
+        var sx=-30-travel;
+        var sy=Math.sin(now/48+streak*2.1)*(reduced?7:13);
+        drawCtx.globalAlpha=(0.28+0.18*Math.sin(now/29+streak))*pulse;
+        drawCtx.strokeStyle=streak%3===0?"#fff0bd":(streak%2?"#ffad5c":"#9cefff");
+        drawCtx.lineWidth=streak%3===0?2.2:1.25;
+        drawCtx.beginPath();
+        drawCtx.moveTo(sx,sy);
+        drawCtx.lineTo(sx-26-(streak%3)*12,sy*0.45);
+        drawCtx.stroke();
+    }
+
+    // Small sparks peel away from the wake.
+    var sparks=reduced?3:7;
+    for(var spark=0;spark<sparks;spark++){
+        var sparkPhase=(now*0.19+spark*37)%235;
+        var sparkX=-26-sparkPhase;
+        var sparkY=Math.sin(now/31+spark*1.8)*(reduced?12:20);
+        var sparkSize=reduced?1.5:2+(spark%3)*0.55;
+        drawCtx.globalAlpha=0.45+0.35*Math.sin(now/22+spark*2);
+        drawCtx.fillStyle=spark%2?"#ffe1a0":"#a8f4ff";
+        drawCtx.shadowColor=drawCtx.fillStyle;
+        drawCtx.shadowBlur=reduced?2:7;
+        drawCtx.beginPath();
+        drawCtx.arc(sparkX,sparkY,sparkSize,0,Math.PI*2);
+        drawCtx.fill();
+    }
+    drawCtx.restore();
+    return true;
+}
 function renderGurrenDrillJet(drawCtx,jet){
     if(!drawCtx||!jet)return false;
     var dx=Number(jet.dirX)||0,dy=Number(jet.dirY)||-1;
@@ -5901,16 +5990,17 @@ function renderSuperVisuals(renderContext) {
         var chargeX=hx+chargeVisual.dirX*64;
         var chargeY=hy+chargeVisual.dirY*64;
         var chargeAngle=Math.atan2(chargeVisual.dirY,chargeVisual.dirX)+Math.PI/2;
-        renderGurrenAnimeDrill(drillDrawContext,chargeX,chargeY,chargeAngle,1,0);
+        renderGurrenAnimeDrill(drillDrawContext,chargeX,chargeY,chargeAngle,1.25,0);
     }
     var thrownDrill=_superState.gurrenThrownDrill;
     if(thrownDrill){
-        renderGurrenAnimeDrill(drillDrawContext,thrownDrill.x,thrownDrill.y,thrownDrill.angle||0,1,0);
+        renderGurrenDrillFlightEffects(drillDrawContext,thrownDrill);
+        renderGurrenAnimeDrill(drillDrawContext,thrownDrill.x,thrownDrill.y,thrownDrill.angle||0,1.25,0);
     }
     var drillVisual=_superState.gurrenDrillVisual;
     if(!chargeVisual&&!thrownDrill&&drillVisual&&!_mbGurrenGifPlayer.finished&&
         (!drillVisual.contextType||drillVisual.contextType===ctxB.type)){
-        renderGurrenAnimeDrill(drillDrawContext,drillVisual.x,drillVisual.y,drillVisual.angle||0,1,0);
+        renderGurrenAnimeDrill(drillDrawContext,drillVisual.x,drillVisual.y,drillVisual.angle||0,1.25,0);
     }
     var drillImpact=_superState.gurrenDrillImpact;
     if(drillImpact&&(!drillImpact.contextType||drillImpact.contextType===ctxB.type)){
