@@ -3626,7 +3626,11 @@ function tickGurrenThrownDrill(ctxB,dt) {
         if(bossPos&&bossHp>0&&Number.isFinite(Number(bossPos.x))&&Number.isFinite(Number(bossPos.y))){
             var bossRadius=(drill.uniqueHoming||drill.contextType==="arena")?52:42;
             var bossHitReach=drill.uniqueHoming?210:drill.hitRadius;
-            if(mbGurrenDistanceToSegment(Number(bossPos.x),Number(bossPos.y),oldX,oldY,nextX,nextY)<=bossRadius+bossHitReach){
+            // У уникального босса широкий хитбокс не должен останавливать полёт раньше времени:
+            // бур должен физически подлететь почти вплотную, чтобы игрок успел пролететь вместе с ним.
+            var uniqueContactReady=!drill.uniqueHoming||
+                Math.hypot(Number(bossPos.x)-nextX,Number(bossPos.y)-nextY)<=90;
+            if(uniqueContactReady&&mbGurrenDistanceToSegment(Number(bossPos.x),Number(bossPos.y),oldX,oldY,nextX,nextY)<=bossRadius+bossHitReach){
                 drill.bossHit=true;
                 var maxHp=Math.max(0,Number(ctxB.getBossMaxHp&&ctxB.getBossMaxHp())||0);
                 var amount=Math.max(1,Math.floor(maxHp*0.10));
