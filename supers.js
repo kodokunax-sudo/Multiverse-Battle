@@ -2954,12 +2954,15 @@ function mbGurrenAutoTargetVelocity(a) {
     }
     return {x:vx,y:vy,speed:speed};
 }
-function mbGurrenIsAutoTarget(a) {
+function mbGurrenIsAutoTarget(a,includeBlocks) {
     if (!a || typeof a!=="object" || !Number.isFinite(Number(a.x)) || !Number.isFinite(Number(a.y))) return false;
-    if (a.oneshot || a.dioAggroNoPlayer || a.hit || a.destroyed || a._mbGurrenAutoDestroyed) return false;
+    if (a.oneshot || a.dioAggroNoPlayer || a.hit || a.destroyed || a._mbGurrenAutoDestroyed ||
+        a.indestructible || a.unbreakable || a.noDrill) return false;
     if (a.state==="warning" || a.state==="done" || Number(a.warningTimer)>0 || Number(a.warning)>0) return false;
-    var kind=String(a.type||a.kind||"").toLowerCase();
+    var kind=String(a.type||a.kind||a.shape||"").toLowerCase();
     if (/wall|barrier|laser|beam|field|zone|mark|trace|platform|floor|heal|warning|telegraph|dome|bomb|explosion/.test(kind)) return false;
+    // The thrown Gurren drill can also smash stationary destructible blocks.
+    if(includeBlocks&&(/^(block|brick|crate|cube|box|rect|square)$/.test(kind)||a.isBlock===true||a.destructible===true))return true;
     return mbGurrenAutoTargetVelocity(a).speed>0.08;
 }
 function mbGurrenRemoveAutoTarget(ctxB,target) {
@@ -3451,7 +3454,8 @@ function tickGurrenThrownDrill(ctxB,dt) {
                 _superState.gurrenThrownDrill={
                     x:launchX,y:launchY,prevX:launchX,prevY:launchY,
                     dirX:charge.dirX,dirY:charge.dirY,angle:charge.angle,
-                    speed:940,hitRadius:88,travelled:0,maxDistance:1450,life:2.2,trail:[],
+                    speed:940,baseSpeed:940,hitRadius:150,travelled:0,baseMaxDistance:1450,maxDistance:1450,
+                    life:2.2,baseLife:2.2,flightElapsed:0,flightTimeMultiplier:1,trail:[],
                     uniqueHoming:charge.contextType!=="arena"&&charge.targetBoss,bossHit:false,contextType:charge.contextType
                 };
                 _superState.gurrenDrillVisual={x:launchX,y:launchY,angle:charge.angle,contextType:charge.contextType};
@@ -3481,6 +3485,16 @@ function tickGurrenThrownDrill(ctxB,dt) {
         return;
     }
     var dtSafe=Math.min(0.08,Math.max(0.001,Number(dt)||0.016));
+    // As the boss loses HP, the drill slows down and stays in flight longer.
+    var hpNow=typeof ctxB.getBossHp==="function"?Math.max(0,Number(ctxB.getBossHp())||0):0;
+    var hpMax=typeof ctxB.getBossMaxHp==="function"?Math.max(0,Number(ctxB.getBossMaxHp())||0):0;
+    var hpRatio=hpMax>0?Math.max(0,Math.min(1,hpNow/hpMax)):1;
+    var flightMultiplier=1+(1-hpRatio)*1.25;
+    drill.flightTimeMultiplier=flightMultiplier;
+    drill.speed=(Number(drill.baseSpeed)||940)/flightMultiplier;
+    drill.maxDistance=(Number(drill.baseMaxDistance)||1450)*flightMultiplier;
+    drill.flightElapsed=(Number(drill.flightElapsed)||0)+dtSafe;
+    drill.life=Math.max(Number(drill.life)||0,(Number(drill.baseLife)||2.2)*flightMultiplier-drill.flightElapsed);
     if(drill.uniqueHoming&&typeof ctxB.getBossPosition==="function"){
         var boss=null;
         try { boss=ctxB.getBossPosition(); } catch(e) {}
@@ -3504,7 +3518,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
     var removed=0;
     for(var i=list.length-1;i>=0;i--){
         var target=list[i];
-        if(!mbGurrenIsAutoTarget(target))continue;
+        if(!mbGurrenIsAutoTarget(target,true))continue;
         var tx=Number(target.x)||0,ty=Number(target.y)||0;
         var targetRadius=Math.max(5,Number(target.radius)||((Number(target.size)||12)*0.45));
         if(mbGurrenDistanceToSegment(tx,ty,oldX,oldY,nextX,nextY)<=drill.hitRadius+targetRadius){
