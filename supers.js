@@ -2750,8 +2750,9 @@ window.MBGurrenGetActiveLevel = mbGurrenActiveLevel;
 window.MBGurrenGetHitboxRadius = function(fallback) {
     var base=Math.max(0,Number(fallback)||0);
     if(_superState&&_superState.gurrenTransformed&&mbGurrenActiveLevel()===2){
-        // Хитбокс Гуррен-Лаганна покрывает корпус, но не верхний рог/антенну.
-        var bodyRadius=(Number(_superState.gurrenOriginalSize)||14)*3.35;
+        // Радиус равен половине реальной ширины модели (size * 2.85 * 2.5 * 1.30).
+        // Центр оставляем на позиции игрока: верхний рог/антенна остаются вне хитбокса.
+        var bodyRadius=(Number(_superState.gurrenOriginalSize)||14)*4.65;
         return Math.max(base,bodyRadius);
     }
     return base;
@@ -3643,7 +3644,7 @@ function mbGurrenApplyCombatLevel(targetLevel, contextOverride) {
     ctxB.setHeartSize(_superState.gurrenOriginalSize*formScale);
     if(typeof ctxB.setHeartHitbox==="function"&&Number.isFinite(_superState.gurrenOriginalHitbox)){
         var formHitbox=nextLevel===2
-            ?Math.max(_superState.gurrenOriginalHitbox*formScale,(Number(_superState.gurrenOriginalSize)||14)*3.35)
+            ?Math.max(_superState.gurrenOriginalHitbox*formScale,(Number(_superState.gurrenOriginalSize)||14)*4.65)
             :_superState.gurrenOriginalHitbox*formScale;
         ctxB.setHeartHitbox(formHitbox);
     }
