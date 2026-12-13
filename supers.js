@@ -3452,7 +3452,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
                     x:launchX,y:launchY,prevX:launchX,prevY:launchY,
                     dirX:charge.dirX,dirY:charge.dirY,angle:charge.angle,
                     speed:940,hitRadius:88,travelled:0,maxDistance:1450,life:2.2,trail:[],
-                    uniqueHoming:charge.targetBoss,bossHit:false,contextType:charge.contextType
+                    uniqueHoming:charge.contextType!=="arena"&&charge.targetBoss,bossHit:false,contextType:charge.contextType
                 };
                 _superState.gurrenDrillVisual={x:launchX,y:launchY,angle:charge.angle,contextType:charge.contextType};
                 if(typeof ctxB.addShake==="function")ctxB.addShake(13);
@@ -3523,7 +3523,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
         try { bossPos=ctxB.getBossPosition(); } catch(e) {}
         var bossHp=Number(ctxB.getBossHp())||0;
         if(bossPos&&bossHp>0&&Number.isFinite(Number(bossPos.x))&&Number.isFinite(Number(bossPos.y))){
-            var bossRadius=drill.uniqueHoming?52:42;
+            var bossRadius=(drill.uniqueHoming||drill.contextType==="arena")?52:42;
             if(mbGurrenDistanceToSegment(Number(bossPos.x),Number(bossPos.y),oldX,oldY,nextX,nextY)<=bossRadius+drill.hitRadius){
                 drill.bossHit=true;
                 var maxHp=Math.max(0,Number(ctxB.getBossMaxHp&&ctxB.getBossMaxHp())||0);
@@ -5482,7 +5482,7 @@ function renderGurrenAnimeDrill(drawCtx,x,y,angle,scale,spin){
         else mbDecodeGurrenDrillFrame(nextIndex);
     }
     if(!player.frame||player.finished)return false;
-    var width=260,height=177;
+    var width=364,height=247.8;
     drawCtx.save();
     // Для тонкого рисунка GIF включаем качественное сглаживание и убираем внешние фильтры.
     // Это не меняет исходные кадры, размеры или геометрию модели.
