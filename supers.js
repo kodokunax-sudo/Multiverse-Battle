@@ -5600,7 +5600,7 @@ function renderGurrenAnimeDrill(drawCtx,x,y,angle,scale,spin){
     }
     if(!player.frame||player.finished)return false;
     var sizeScale=Math.max(0.65,Math.min(1.6,Number(scale)||1));
-    var width=364*1.25*sizeScale,height=width*(360/528);
+    var width=364*sizeScale,height=width*(360/528);
     drawCtx.save();
     // Для тонкого рисунка GIF включаем качественное сглаживание и убираем внешние фильтры.
     // Это не меняет исходные кадры, размеры или геометрию модели.
