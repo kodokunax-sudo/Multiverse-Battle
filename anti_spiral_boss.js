@@ -4927,7 +4927,7 @@
         }
         if(asState==="fight"){
             if(typeof tickSupers==="function") {try{tickSupers();}catch(e){}}
-            if(typeof renderSuperVisuals==="function") {try{c.save();renderSuperVisuals();c.restore();}catch(e){}}
+            if(typeof renderSuperVisuals==="function") {try{c.save();renderSuperVisuals(c);c.restore();}catch(e){}}
             if(typeof window.drawJoystick==="function"){try{window.drawJoystick();}catch(e){}}
         }
         if (asAimMode) {
