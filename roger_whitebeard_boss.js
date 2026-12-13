@@ -1811,37 +1811,44 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             return;
         }
 
-        let mx = 0, my = 0;
-        let speed = rwbBaseSpeed * rwbSpeedMult *
-            (typeof window.getDrinkTeaEmergencySpeedMultiplier === "function" ? window.getDrinkTeaEmergencySpeedMultiplier() : 1) *
-            (typeof window.getFoodMovementSpeedMultiplier === "function" ? window.getFoodMovementSpeedMultiplier() : 1);
-        if (typeof getTakabaCombatModifiers === 'function') {
-            try { speed *= getTakabaCombatModifiers().speedMult; } catch(e) {}
-        }
-
-        if (window._joystick && window._joystick.enabled && window._joystick.active) {
-            mx = window._joystick.vectorX;
-            my = window._joystick.vectorY;
-        } else if (rwbTouchActive) {
-            let tx = rwbTouchX - rwbPlayer.x, ty = rwbTouchY - rwbPlayer.y;
-            let dist = Math.sqrt(tx * tx + ty * ty);
-            if (dist > 5) { mx = tx / dist; my = ty / dist; }
+        const gurrenRider = typeof window.MBGurrenGetRiderPosition === "function"
+            ? window.MBGurrenGetRiderPosition("rwb") : null;
+        if (gurrenRider) {
+            rwbPlayer.x = gurrenRider.x;
+            rwbPlayer.y = gurrenRider.y;
         } else {
-            if (rwbKeys.w || rwbKeys.arrowup) my -= 1;
-            if (rwbKeys.s || rwbKeys.arrowdown) my += 1;
-            if (rwbKeys.a || rwbKeys.arrowleft) mx -= 1;
-            if (rwbKeys.d || rwbKeys.arrowright) mx += 1;
-            if (mx !== 0 && my !== 0) { mx *= 0.707; my *= 0.707; }
-        }
-
-        // ★ Инверсия управления (Кайдо/Дэнди) ★
-        if (typeof _superState !== 'undefined' && _superState.invertControls) {
-            mx = -mx; my = -my;
-        }
-
-        rwbPlayer.x += mx * speed; rwbPlayer.y += my * speed;
-        rwbPlayer.x = Math.max(16, Math.min(384, rwbPlayer.x));
-        rwbPlayer.y = Math.max(0, Math.min(484, rwbPlayer.y));
+            let mx = 0, my = 0;
+            let speed = rwbBaseSpeed * rwbSpeedMult *
+                (typeof window.getDrinkTeaEmergencySpeedMultiplier === "function" ? window.getDrinkTeaEmergencySpeedMultiplier() : 1) *
+                (typeof window.getFoodMovementSpeedMultiplier === "function" ? window.getFoodMovementSpeedMultiplier() : 1);
+            if (typeof getTakabaCombatModifiers === 'function') {
+                try { speed *= getTakabaCombatModifiers().speedMult; } catch(e) {}
+            }
+    
+            if (window._joystick && window._joystick.enabled && window._joystick.active) {
+                mx = window._joystick.vectorX;
+                my = window._joystick.vectorY;
+            } else if (rwbTouchActive) {
+                let tx = rwbTouchX - rwbPlayer.x, ty = rwbTouchY - rwbPlayer.y;
+                let dist = Math.sqrt(tx * tx + ty * ty);
+                if (dist > 5) { mx = tx / dist; my = ty / dist; }
+            } else {
+                if (rwbKeys.w || rwbKeys.arrowup) my -= 1;
+                if (rwbKeys.s || rwbKeys.arrowdown) my += 1;
+                if (rwbKeys.a || rwbKeys.arrowleft) mx -= 1;
+                if (rwbKeys.d || rwbKeys.arrowright) mx += 1;
+                if (mx !== 0 && my !== 0) { mx *= 0.707; my *= 0.707; }
+            }
+    
+            // ★ Инверсия управления (Кайдо/Дэнди) ★
+            if (typeof _superState !== 'undefined' && _superState.invertControls) {
+                mx = -mx; my = -my;
+            }
+    
+            rwbPlayer.x += mx * speed; rwbPlayer.y += my * speed;
+            rwbPlayer.x = Math.max(16, Math.min(384, rwbPlayer.x));
+            rwbPlayer.y = Math.max(0, Math.min(484, rwbPlayer.y));
+            }
         if (rwbPlayer.invulnTimer > 0) rwbPlayer.invulnTimer--;
         observeWhitebeardHabit();
 
