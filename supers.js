@@ -3630,7 +3630,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
                 drill.bossHit=true;
                 var maxHp=Math.max(0,Number(ctxB.getBossMaxHp&&ctxB.getBossMaxHp())||0);
                 var amount=Math.max(1,Math.floor(maxHp*0.10));
-                // Не перезапускаем GIF при столкновении: продолжаем текущую анимацию и её последние 3 кадра.
+                // Фиксируем бур у босса; финальный взрыв ждёт завершения текущего прохода GIF.
                 _superState.gurrenDrillVisual={
                     x:Number(bossPos.x),y:Number(bossPos.y),angle:drill.angle,
                     contextType:drill.contextType
