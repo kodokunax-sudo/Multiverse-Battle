@@ -3393,7 +3393,7 @@ function useGurrenDrillThrowSkill() {
     }
     var angle=Math.atan2(dy,dx);
     _superState.gurrenDrillCharge={
-        startedAt:now,fireAt:now+1500,
+        startedAt:now,fireAt:now+1100,
         x:x,y:y,dirX:dx,dirY:dy,angle:angle+Math.PI/2,
         targetBoss:hasBossTarget,targetX:hasBossTarget?Number(bossPos.x):x,
         targetY:hasBossTarget?Number(bossPos.y):y,
@@ -5327,157 +5327,21 @@ function renderGurrenLagannMech(ctx,x,y,forceFallback) {
 }
 window.MBDrawGurrenLagannMech=renderGurrenLagannMech;
 function renderGurrenAnimeDrill(ctx,x,y,angle,scale,spin) {
-    if(!ctx)return;
-    var rawPhase=Number(spin)||0;
-    var phase=rawPhase*1.6;
-    var potato=!!(window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects());
-    var detailSteps=potato?32:52;
+    if(!ctx)return false;
+    var img=mbGetGurrenDrillGifImage();
+    if(!img)return false;
+    // Отдельный постоянный размер модели, не связанный с размером персонажа.
+    var width=260;
+    var height=177;
     ctx.save();
     ctx.translate(Number(x)||0,Number(y)||0);
     ctx.rotate(Number(angle)||0);
-    ctx.scale(Math.max(0.05,Number(scale)||1),Math.max(0.05,Number(scale)||1));
-    ctx.shadowColor="#51eaff";
-    ctx.shadowBlur=potato?8:34;
-
-    // Широкий бронированный корпус бура.
-    var shell=ctx.createLinearGradient(-176,0,176,0);
-    shell.addColorStop(0,"#111923");
-    shell.addColorStop(.12,"#4d5d70");
-    shell.addColorStop(.27,"#b6c4d2");
-    shell.addColorStop(.43,"#f7fbff");
-    shell.addColorStop(.58,"#7f91a4");
-    shell.addColorStop(.74,"#dce4ec");
-    shell.addColorStop(.9,"#3d4a5b");
-    shell.addColorStop(1,"#101721");
-    ctx.fillStyle=shell;ctx.strokeStyle="#101722";ctx.lineWidth=8;
-    ctx.beginPath();
-    ctx.moveTo(0,-145);
-    ctx.lineTo(42,-116);ctx.lineTo(92,-78);ctx.lineTo(142,-28);
-    ctx.lineTo(158,24);ctx.lineTo(142,74);ctx.lineTo(112,91);
-    ctx.lineTo(-112,91);ctx.lineTo(-142,74);ctx.lineTo(-158,24);
-    ctx.lineTo(-142,-28);ctx.lineTo(-92,-78);ctx.lineTo(-42,-116);
-    ctx.closePath();ctx.fill();ctx.stroke();
-
-    // Боковые бронированные стабилизаторы.
-    var fin=ctx.createLinearGradient(0,-30,0,92);
-    fin.addColorStop(0,"#343f50");fin.addColorStop(.55,"#1b2430");fin.addColorStop(1,"#566477");
-    ctx.fillStyle=fin;ctx.strokeStyle="#070d15";ctx.lineWidth=7;
-    ctx.beginPath();
-    ctx.moveTo(-92,-76);ctx.lineTo(-178,-24);ctx.lineTo(-163,66);
-    ctx.lineTo(-125,94);ctx.lineTo(-139,18);ctx.closePath();ctx.fill();ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(92,-76);ctx.lineTo(178,-24);ctx.lineTo(163,66);
-    ctx.lineTo(125,94);ctx.lineTo(139,18);ctx.closePath();ctx.fill();ctx.stroke();
-
-    // Задний турбинный обод вращается вокруг корпуса.
-    ctx.save();
-    ctx.translate(0,58);
-    ctx.rotate(-phase*.82);
-    ctx.globalCompositeOperation="lighter";
-    ctx.globalAlpha=potato?.42:.72;
-    ctx.shadowColor="#59eaff";ctx.shadowBlur=potato?4:18;
-    ctx.strokeStyle="#6ceaff";ctx.lineWidth=potato?3:5;
-    ctx.beginPath();ctx.ellipse(0,0,132,24,0,0,Math.PI*2);ctx.stroke();
-    for(var blade=0;blade<8;blade++){
-        ctx.save();ctx.rotate(blade*Math.PI/4);
-        ctx.fillStyle=blade%2?"rgba(86,222,255,.52)":"rgba(244,251,255,.72)";
-        ctx.strokeStyle="rgba(13,38,53,.9)";ctx.lineWidth=2;
-        ctx.beginPath();ctx.moveTo(83,-5);ctx.lineTo(119,-13);ctx.lineTo(139,0);ctx.lineTo(119,13);ctx.lineTo(83,5);ctx.closePath();
-        ctx.fill();ctx.stroke();ctx.restore();
-    }
+    ctx.shadowColor="#64eaff";
+    ctx.shadowBlur=window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects()?3:8;
+    ctx.drawImage(img,-width/2,-height/2,width,height);
     ctx.restore();
-
-    // Рёбра жёсткости корпуса.
-    ctx.strokeStyle="#d8e2eb";ctx.lineWidth=7;
-    ctx.beginPath();
-    ctx.moveTo(-130,-25);ctx.lineTo(-112,30);ctx.lineTo(-104,76);
-    ctx.moveTo(130,-25);ctx.lineTo(112,30);ctx.lineTo(104,76);
-    ctx.moveTo(-78,-83);ctx.lineTo(-67,-10);ctx.lineTo(-70,80);
-    ctx.moveTo(78,-83);ctx.lineTo(67,-10);ctx.lineTo(70,80);
-    ctx.stroke();
-
-    // Три массивные спиральные лопасти. Светлая кромка движется вместе с витками.
-    ctx.lineCap="round";ctx.lineJoin="round";
-    for(var coil=0;coil<3;coil++){
-        var offset=phase+coil*Math.PI*2/3;
-        ctx.beginPath();
-        for(var step=0;step<=detailSteps;step++){
-            var t=step/detailSteps;
-            var yy=82-t*215;
-            var radius=35+t*112;
-            var xx=Math.cos(t*Math.PI*5+offset)*radius;
-            if(step===0)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);
-        }
-        ctx.strokeStyle="#251827";ctx.lineWidth=34;ctx.stroke();
-        var coilGrad=ctx.createLinearGradient(-120,-40,120,65);
-        coilGrad.addColorStop(0,"#641d32");coilGrad.addColorStop(.42,"#ed4050");coilGrad.addColorStop(.72,"#ad2038");coilGrad.addColorStop(1,"#f98272");
-        ctx.strokeStyle=coilGrad;ctx.lineWidth=23;ctx.stroke();
-        ctx.strokeStyle="rgba(255,211,194,.86)";ctx.lineWidth=4.5;ctx.stroke();
-    }
-
-    // Световые сегменты пробегают по спирали, подчёркивая скорость вращения.
-    ctx.save();
-    ctx.globalCompositeOperation="lighter";
-    var movingDots=potato?4:7;
-    for(var stream=0;stream<3;stream++){
-        for(var dot=0;dot<movingDots;dot++){
-            var travel=(dot/movingDots+rawPhase*.31+stream/3)%1;
-            var dotRadius=35+travel*112;
-            var dotAngle=travel*Math.PI*5+phase+stream*Math.PI*2/3;
-            var dotX=Math.cos(dotAngle)*dotRadius;
-            var dotY=82-travel*215;
-            var dotSize=potato?1.8:2.4+Math.sin(rawPhase*3+dot)*.7;
-            ctx.globalAlpha=.38+.38*Math.sin(rawPhase*5+dot+stream);
-            ctx.fillStyle=stream===1?"#fff0c8":"#74f3ff";
-            ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=potato?4:13;
-            ctx.beginPath();ctx.arc(dotX,dotY,dotSize,0,Math.PI*2);ctx.fill();
-        }
-    }
-    ctx.restore();
-
-    // Передняя вращающаяся режущая корона.
-    ctx.save();
-    ctx.translate(0,-119);
-    ctx.rotate(phase*1.18);
-    ctx.globalCompositeOperation="lighter";
-    ctx.globalAlpha=.78;
-    ctx.shadowColor="#7cefff";ctx.shadowBlur=potato?5:21;
-    ctx.strokeStyle="#baf8ff";ctx.lineWidth=potato?3:5;
-    ctx.beginPath();ctx.ellipse(0,0,51,17,0,0,Math.PI*2);ctx.stroke();
-    for(var tooth=0;tooth<6;tooth++){
-        ctx.save();ctx.rotate(tooth*Math.PI/3);
-        ctx.fillStyle=tooth%2?"#7ceaff":"#f2fbff";
-        ctx.strokeStyle="#1d5b70";ctx.lineWidth=2;
-        ctx.beginPath();ctx.moveTo(18,-5);ctx.lineTo(43,-11);ctx.lineTo(55,0);ctx.lineTo(43,11);ctx.lineTo(18,5);ctx.closePath();
-        ctx.fill();ctx.stroke();ctx.restore();
-    }
-    ctx.restore();
-
-    // Пульсирующий наконечник.
-    var tipPulse=1+Math.sin(rawPhase*4.2)*.12;
-    ctx.save();
-    ctx.translate(0,-145);
-    ctx.scale(tipPulse,tipPulse);
-    ctx.shadowColor="#e4fbff";ctx.shadowBlur=potato?7:28;
-    ctx.fillStyle="#fbfeff";ctx.strokeStyle="#55e4ff";ctx.lineWidth=5;
-    ctx.beginPath();ctx.moveTo(0,-21);ctx.lineTo(24,10);ctx.lineTo(0,29);ctx.lineTo(-24,10);ctx.closePath();
-    ctx.fill();ctx.stroke();
-    ctx.restore();
-
-    // Усиленное заднее кольцо и крепёж.
-    ctx.shadowBlur=potato?4:14;ctx.fillStyle="#202936";ctx.strokeStyle="#f14a50";ctx.lineWidth=7;
-    ctx.beginPath();
-    ctx.moveTo(-123,62);ctx.lineTo(-153,81);ctx.lineTo(-132,107);
-    ctx.lineTo(132,107);ctx.lineTo(153,81);ctx.lineTo(123,62);
-    ctx.closePath();ctx.fill();ctx.stroke();
-    ctx.fillStyle="#ffd06a";ctx.strokeStyle="#4a2d22";ctx.lineWidth=2;
-    for(var bolt=0;bolt<10;bolt++){
-        var bx=-126+bolt*28;
-        ctx.beginPath();ctx.arc(bx,89,4,0,Math.PI*2);ctx.fill();ctx.stroke();
-    }
-    ctx.restore();
+    return true;
 }
-
 var _mbGurrenDrillGifImage=null;
 var _mbGurrenDrillGifLoading=false;
 var _mbGurrenDrillGifFailed=false;
@@ -5508,30 +5372,6 @@ function mbGetGurrenDrillGifImage(){
         }
     }
     return null;
-}
-function renderGurrenDrillGifCosmetic(ctx,chargeVisual){
-    if(!ctx||!chargeVisual)return false;
-    var elapsed=Date.now()-(Number(chargeVisual.startedAt)||0);
-    // Эффект существует ровно 1,10 секунды и никак не участвует в столкновениях.
-    if(elapsed>=1100)return true;
-    var img=mbGetGurrenDrillGifImage();
-    if(!img)return false;
-    var progress=Math.max(0,elapsed/1100);
-    var alpha=progress>.78?Math.max(0,(1-progress)/.22):1;
-    var x=(Number(chargeVisual.x)||0)+(Number(chargeVisual.dirX)||0)*66;
-    var y=(Number(chargeVisual.y)||0)+(Number(chargeVisual.dirY)||0)*66;
-    // Фиксированный размер картинки не зависит от размера сердца или формы персонажа.
-    var width=220,height=150;
-    var spin=(Number(chargeVisual.angle)||0)+progress*Math.PI*3.2;
-    ctx.save();
-    ctx.globalAlpha*=alpha;
-    ctx.translate(x,y);
-    ctx.rotate(spin);
-    ctx.shadowColor="#64eaff";
-    ctx.shadowBlur=window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects()?4:13;
-    ctx.drawImage(img,-width/2,-height/2,width,height);
-    ctx.restore();
-    return true;
 }
 // Запускаем загрузку заранее, до активации способности.
 mbGetGurrenDrillGifImage();
@@ -5597,52 +5437,14 @@ function renderSuperVisuals() {
 
     var chargeVisual=_superState.gurrenDrillCharge;
     if(chargeVisual){
-        var chargeProgress=Math.max(0,Math.min(1,(Date.now()-chargeVisual.startedAt)/1500));
-        var chargeScale=0.12+chargeProgress*0.88;
         var chargeX=hx+chargeVisual.dirX*64;
         var chargeY=hy+chargeVisual.dirY*64;
         var chargeAngle=Math.atan2(chargeVisual.dirY,chargeVisual.dirX)+Math.PI/2;
-        ctx.save();
-        ctx.globalCompositeOperation="lighter";
-        ctx.translate(chargeX,chargeY);
-        var chargePulse=1+Math.sin(performance.now()/55)*0.08;
-        ctx.rotate(performance.now()/190);
-        for(var ring=0;ring<4;ring++){
-            ctx.globalAlpha=(.2+chargeProgress*.45)*(1-ring*.13);
-            ctx.strokeStyle=ring%2?"#ff5b50":"#61eaff";
-            ctx.lineWidth=3+chargeProgress*3;
-            ctx.beginPath();
-            ctx.ellipse(0,0,38+ring*19+chargeProgress*24,15+ring*8+chargeProgress*10,ring*.55,0,Math.PI*2);
-            ctx.stroke();
-        }
-        for(var spark=0;spark<18;spark++){
-            var sparkAngle=spark*Math.PI*2/18+performance.now()/260;
-            var sparkRadius=28+chargeProgress*66+Math.sin(performance.now()/90+spark)*8;
-            ctx.globalAlpha=.35+chargeProgress*.55;
-            ctx.fillStyle=spark%2?"#ffd274":"#63eaff";
-            ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=12;
-            ctx.beginPath();ctx.arc(Math.cos(sparkAngle)*sparkRadius,Math.sin(sparkAngle)*sparkRadius*.52,2.2+chargeProgress*2,0,Math.PI*2);ctx.fill();
-        }
-        ctx.restore();
-        if(!renderGurrenDrillGifCosmetic(ctx,chargeVisual))
-            renderGurrenAnimeDrill(ctx,chargeX,chargeY,chargeAngle,chargeScale*chargePulse,performance.now()/210);
-        ctx.save();
-        ctx.globalCompositeOperation="lighter";
-        ctx.strokeStyle="#ffbf70";ctx.lineWidth=2.5;ctx.globalAlpha=.45+.45*Math.sin(performance.now()/70);
-        ctx.beginPath();ctx.arc(chargeX,chargeY,34+chargeProgress*58,0,Math.PI*2);ctx.stroke();
-        ctx.restore();
+        renderGurrenAnimeDrill(ctx,chargeX,chargeY,chargeAngle,1,0);
     }
     var thrownDrill=_superState.gurrenThrownDrill;
     if(thrownDrill){
-        ctx.save();
-        ctx.globalCompositeOperation="lighter";
-        (thrownDrill.trail||[]).forEach(function(point,index){
-            ctx.globalAlpha=(index+1)/(Math.max(1,thrownDrill.trail.length+1))*.5;
-            ctx.fillStyle="#55eaff";ctx.shadowColor="#4deaff";ctx.shadowBlur=18;
-            ctx.beginPath();ctx.arc(point.x,point.y,7+index*1.1,0,Math.PI*2);ctx.fill();
-        });
-        ctx.restore();
-        renderGurrenAnimeDrill(ctx,thrownDrill.x,thrownDrill.y,thrownDrill.angle||0,1,performance.now()/105);
+        renderGurrenAnimeDrill(ctx,thrownDrill.x,thrownDrill.y,thrownDrill.angle||0,1,0);
     }
     var autoDrills=Array.isArray(_superState.gurrenAutoDrills)?_superState.gurrenAutoDrills:[];
     if(autoDrills.length){
