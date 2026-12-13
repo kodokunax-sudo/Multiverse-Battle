@@ -1225,6 +1225,18 @@ function updateWaystarPlayer() {
 }
 
 function updateWaystarBoss() {
+    var gurrenBossLock = typeof window.MBGurrenGetBossLockPosition === "function"
+        ? window.MBGurrenGetBossLockPosition("waystar") : null;
+    if (gurrenBossLock) {
+        if (gurrenBossLock.id === "waystarBoss2" && waystarBoss2) {
+            waystarBoss2.x = gurrenBossLock.x; waystarBoss2.y = gurrenBossLock.y;
+        } else if (gurrenBossLock.id === "waystarSmallBoss" && waystarSmallBoss) {
+            waystarSmallBoss.x = gurrenBossLock.x; waystarSmallBoss.y = gurrenBossLock.y;
+        } else if (waystarBoss) {
+            waystarBoss.x = gurrenBossLock.x; waystarBoss.y = gurrenBossLock.y;
+        }
+        return;
+    }
     if (waystarDialogActive) return;
     if (wsIsTimeStopped() || wsIsZenoEraseActive()) return;
     if (typeof dioShouldFreezeEntity === 'function' && dioShouldFreezeEntity(waystarBoss)) return;
@@ -2232,7 +2244,12 @@ function drawFinalButton(x, y, w, h, bgColor, borderColor, title, subtitle) {
 
 function spawnWaystarText(x, y, text, color, life) { waystarTexts.push({ x: x, y: y, text: text, color: color, life: life || 60, vy: -0.5 }); }
 
-function drawWaystarBoss() { var b = waystarBoss; var pulse = 1 + Math.sin(b.pulse) * 0.12; var size = b.size * pulse; ctx.save(); ctx.translate(b.x, b.y); ctx.globalAlpha = b.alpha; var glow = ctx.createRadialGradient(0, 0, 5, 0, 0, size * 4.7); if (waystarBossFlash > 0) { glow.addColorStop(0, "rgba(255, 255, 255, 0.95)"); glow.addColorStop(0.5, "rgba(255, 200, 100, 0.6)"); glow.addColorStop(1, "transparent"); } else { glow.addColorStop(0, "rgba(255, 215, 0, 0.8)"); glow.addColorStop(0.5, "rgba(255, 150, 0, 0.4)"); glow.addColorStop(1, "transparent"); } ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, size * 4.7, 0, Math.PI * 2); ctx.fill(); ctx.rotate(b.time); ctx.strokeStyle = "rgba(255,215,0,0.5)"; ctx.lineWidth = 1.5; ctx.beginPath(); for (var i = 0; i < 6; i++) { var a = (i / 6) * Math.PI * 2; ctx.moveTo(0,0); ctx.lineTo(Math.cos(a)*size*1.6, Math.sin(a)*size*1.6); } ctx.stroke(); ctx.rotate(-b.time * 2 + b.rotation); ctx.fillStyle = waystarBossFlash > 0 ? "#ffffff" : "#ffd700"; ctx.shadowColor = "#ffaa00"; ctx.shadowBlur = 15; ctx.beginPath(); for (var i = 0; i < 16; i++) { var ang = (i / 16) * Math.PI * 2 - Math.PI / 2; var r = (i % 2 === 0) ? size : size * 0.4; var px = Math.cos(ang) * r, py = Math.sin(ang) * r; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); } ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(0, 0, size * 0.3, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+function drawWaystarBoss() {
+    var gurrenBossLock = typeof window.MBGurrenGetBossLockPosition === "function" ? window.MBGurrenGetBossLockPosition("waystar") : null;
+    if (gurrenBossLock && (!gurrenBossLock.id || gurrenBossLock.id === "waystarBoss")) {
+        waystarBoss.x = gurrenBossLock.x; waystarBoss.y = gurrenBossLock.y;
+    }
+    var b = waystarBoss; var pulse = 1 + Math.sin(b.pulse) * 0.12; var size = b.size * pulse; ctx.save(); ctx.translate(b.x, b.y); ctx.globalAlpha = b.alpha; var glow = ctx.createRadialGradient(0, 0, 5, 0, 0, size * 4.7); if (waystarBossFlash > 0) { glow.addColorStop(0, "rgba(255, 255, 255, 0.95)"); glow.addColorStop(0.5, "rgba(255, 200, 100, 0.6)"); glow.addColorStop(1, "transparent"); } else { glow.addColorStop(0, "rgba(255, 215, 0, 0.8)"); glow.addColorStop(0.5, "rgba(255, 150, 0, 0.4)"); glow.addColorStop(1, "transparent"); } ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, size * 4.7, 0, Math.PI * 2); ctx.fill(); ctx.rotate(b.time); ctx.strokeStyle = "rgba(255,215,0,0.5)"; ctx.lineWidth = 1.5; ctx.beginPath(); for (var i = 0; i < 6; i++) { var a = (i / 6) * Math.PI * 2; ctx.moveTo(0,0); ctx.lineTo(Math.cos(a)*size*1.6, Math.sin(a)*size*1.6); } ctx.stroke(); ctx.rotate(-b.time * 2 + b.rotation); ctx.fillStyle = waystarBossFlash > 0 ? "#ffffff" : "#ffd700"; ctx.shadowColor = "#ffaa00"; ctx.shadowBlur = 15; ctx.beginPath(); for (var i = 0; i < 16; i++) { var ang = (i / 16) * Math.PI * 2 - Math.PI / 2; var r = (i % 2 === 0) ? size : size * 0.4; var px = Math.cos(ang) * r, py = Math.sin(ang) * r; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); } ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(0, 0, size * 0.3, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
 
 window.MBDrawWaystarCompanion = function (x, y, size) {
     var previousBoss = waystarBoss;
@@ -2248,9 +2265,18 @@ window.MBDrawWaystarCompanion = function (x, y, size) {
     finally { waystarBoss = previousBoss; waystarBossFlash = previousFlash; }
 };
 
-function drawWaystarBoss2() { var b = waystarBoss2; var pulse = 1 + Math.sin(b.pulse) * 0.12; var size = b.size * pulse; ctx.save(); ctx.translate(b.x, b.y); ctx.globalAlpha = b.alpha; var glow = ctx.createRadialGradient(0, 0, 5, 0, 0, size * 3.75); glow.addColorStop(0, "rgba(255, 0, 255, 0.7)"); glow.addColorStop(0.5, "rgba(200, 0, 200, 0.35)"); glow.addColorStop(1, "transparent"); ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, size * 3.75, 0, Math.PI * 2); ctx.fill(); ctx.rotate(b.rotation); ctx.fillStyle = "#ff00ff"; ctx.shadowColor = "#ff00ff"; ctx.shadowBlur = 15; ctx.beginPath(); for (var i = 0; i < 16; i++) { var ang = (i / 16) * Math.PI * 2 - Math.PI / 2; var r = (i % 2 === 0) ? size : size * 0.4; if (i === 0) ctx.moveTo(Math.cos(ang)*r, Math.sin(ang)*r); else ctx.lineTo(Math.cos(ang)*r, Math.sin(ang)*r); } ctx.closePath(); ctx.fill(); ctx.restore(); }
+function drawWaystarBoss2() {
+    var gurrenBossLock = typeof window.MBGurrenGetBossLockPosition === "function" ? window.MBGurrenGetBossLockPosition("waystar") : null;
+    if (gurrenBossLock && gurrenBossLock.id === "waystarBoss2") {
+        waystarBoss2.x = gurrenBossLock.x; waystarBoss2.y = gurrenBossLock.y;
+    }
+    var b = waystarBoss2; var pulse = 1 + Math.sin(b.pulse) * 0.12; var size = b.size * pulse; ctx.save(); ctx.translate(b.x, b.y); ctx.globalAlpha = b.alpha; var glow = ctx.createRadialGradient(0, 0, 5, 0, 0, size * 3.75); glow.addColorStop(0, "rgba(255, 0, 255, 0.7)"); glow.addColorStop(0.5, "rgba(200, 0, 200, 0.35)"); glow.addColorStop(1, "transparent"); ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, size * 3.75, 0, Math.PI * 2); ctx.fill(); ctx.rotate(b.rotation); ctx.fillStyle = "#ff00ff"; ctx.shadowColor = "#ff00ff"; ctx.shadowBlur = 15; ctx.beginPath(); for (var i = 0; i < 16; i++) { var ang = (i / 16) * Math.PI * 2 - Math.PI / 2; var r = (i % 2 === 0) ? size : size * 0.4; if (i === 0) ctx.moveTo(Math.cos(ang)*r, Math.sin(ang)*r); else ctx.lineTo(Math.cos(ang)*r, Math.sin(ang)*r); } ctx.closePath(); ctx.fill(); ctx.restore(); }
 
 function drawWaystarSmallBoss() {
+    var gurrenBossLock = typeof window.MBGurrenGetBossLockPosition === "function" ? window.MBGurrenGetBossLockPosition("waystar") : null;
+    if (gurrenBossLock && gurrenBossLock.id === "waystarSmallBoss") {
+        waystarSmallBoss.x = gurrenBossLock.x; waystarSmallBoss.y = gurrenBossLock.y;
+    }
     var b = waystarSmallBoss; if (b.alpha <= 0) return; var pulse = 1 + Math.sin(b.pulse) * (waystarRageMode ? 0.32 : 0.2); var size = b.size * pulse;
     ctx.save(); ctx.translate(b.x, b.y); ctx.globalAlpha = b.alpha;
     for (var i = 0; i < b.trail.length; i++) { var tr = b.trail[i]; var alpha = (tr.life / tr.maxLife) * 0.5; ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = waystarRageMode ? "#ff0000" : "#ff00ff"; ctx.beginPath(); ctx.arc(tr.x - b.x, tr.y - b.y, size * (tr.life / tr.maxLife) * 0.8, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
@@ -2273,6 +2299,11 @@ function drawWaystarSmallBoss() {
 }
 
 function drawWaystarPlayer() {
+    var gurrenRider = typeof window.MBGurrenGetRiderPosition === "function" ? window.MBGurrenGetRiderPosition("waystar") : null;
+    if (gurrenRider) {
+        waystarPlayer.x = gurrenRider.x;
+        waystarPlayer.y = gurrenRider.y;
+    }
     if (window.__mbGERTrainingMode) return;
     if (waystarInvulnTimer > 0 && Math.floor(waystarInvulnTimer / 3) % 2 === 0) return;
     ctx.save(); ctx.translate(waystarPlayer.x, waystarPlayer.y);
