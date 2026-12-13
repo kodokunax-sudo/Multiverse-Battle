@@ -1185,6 +1185,15 @@ function advanceWaystarSpareDialog() {
 }
 
 function updateWaystarPlayer() {
+    if (typeof window.MBGurrenGetRiderPosition === "function") {
+        var gurrenRider = window.MBGurrenGetRiderPosition("waystar");
+        if (gurrenRider) {
+            waystarPlayer.x = gurrenRider.x;
+            waystarPlayer.y = gurrenRider.y;
+            if (waystarInvulnTimer > 0) waystarInvulnTimer--;
+            return;
+        }
+    }
     if (wsIsPlayerFrozen()) return;
 
     if (waystarState === "phase2") {
