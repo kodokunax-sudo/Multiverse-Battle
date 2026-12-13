@@ -5326,60 +5326,34 @@ function renderGurrenLagannMech(ctx,x,y,forceFallback) {
     return true;
 }
 window.MBDrawGurrenLagannMech=renderGurrenLagannMech;
-function renderGurrenAnimeDrill(ctx,x,y,angle,scale,spin) {
-    if(!ctx)return false;
+function renderGurrenAnimeDrill(drawCtx,x,y,angle,scale,spin) {
+    if(!drawCtx||typeof drawCtx.drawImage!=="function")return false;
     var img=mbGetGurrenDrillGifImage();
-    if(!img)return false;
-    // Отдельный постоянный размер модели, не связанный с размером персонажа.
-    var width=260;
-    var height=177;
-    ctx.save();
-    ctx.translate(Number(x)||0,Number(y)||0);
-    ctx.rotate(Number(angle)||0);
-    ctx.shadowColor="#64eaff";
-    ctx.shadowBlur=window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects()?3:8;
-    ctx.drawImage(img,-width/2,-height/2,width,height);
-    ctx.restore();
+    if(!img||!img.complete||!img.naturalWidth)return false;
+    // Собственный размер модели, не связанный с размером персонажа.
+    var width=260,height=177;
+    drawCtx.save();
+    drawCtx.translate(Number(x)||0,Number(y)||0);
+    drawCtx.rotate(Number(angle)||0);
+    drawCtx.shadowColor="#64eaff";
+    drawCtx.shadowBlur=window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects()?3:8;
+    drawCtx.drawImage(img,-width/2,-height/2,width,height);
+    drawCtx.restore();
     return true;
 }
-var _mbGurrenDrillGifImage=null;
-var _mbGurrenDrillGifLoading=false;
-var _mbGurrenDrillGifFailed=false;
 function mbGetGurrenDrillGifImage(){
-    if(_mbGurrenDrillGifFailed)return null;
-    if(_mbGurrenDrillGifImage&&_mbGurrenDrillGifImage.complete&&_mbGurrenDrillGifImage.naturalWidth>0)return _mbGurrenDrillGifImage;
-    if(!_mbGurrenDrillGifImage&&!_mbGurrenDrillGifLoading){
-        _mbGurrenDrillGifLoading=true;
-        try{
-            var img=new Image();
-            _mbGurrenDrillGifImage=img;
-            img.onload=function(){
-                _mbGurrenDrillGifLoading=false;
-                if(!img.naturalWidth){_mbGurrenDrillGifFailed=true;_mbGurrenDrillGifImage=null;}
-                else console.log("[GURREN] GIF-анимация бура загружена:",img.naturalWidth+"x"+img.naturalHeight);
-            };
-            img.onerror=function(){
-                _mbGurrenDrillGifLoading=false;
-                _mbGurrenDrillGifFailed=true;
-                _mbGurrenDrillGifImage=null;
-                console.warn("[GURREN] Не удалось загрузить GIF-анимацию бура.");
-            };
-            img.src="Model/20261213_174022.gif";
-        }catch(e){
-            _mbGurrenDrillGifLoading=false;
-            _mbGurrenDrillGifFailed=true;
-            _mbGurrenDrillGifImage=null;
-        }
+    var path="Model/20261213_174022.gif";
+    if(typeof window.getPreloadedImage==="function"){
+        var image=window.getPreloadedImage("gurrenDrillModel",path);
+        if(image&&image.complete&&image.naturalWidth>0)return image;
     }
     return null;
 }
-// Запускаем загрузку заранее, до активации способности.
-mbGetGurrenDrillGifImage();
-
-function renderSuperVisuals() {
+function renderSuperVisuals(renderContext) {
     // Не отключаем весь слой супер-эффектов на телефоне: ключевые визуалы способностей должны оставаться видимыми.
     // Более тяжёлые декоративные слои ограничиваются отдельно в рендерерах соответствующих боссов.
-    if (!ctx) return;
+    if (!ctx && !renderContext) return;
+    var drillDrawContext = renderContext && typeof renderContext.drawImage === "function" ? renderContext : ctx;
     var ctxB = getBossContext();
     if (!ctxB) return;
     var hx = ctxB.getHeartX();
@@ -5440,11 +5414,11 @@ function renderSuperVisuals() {
         var chargeX=hx+chargeVisual.dirX*64;
         var chargeY=hy+chargeVisual.dirY*64;
         var chargeAngle=Math.atan2(chargeVisual.dirY,chargeVisual.dirX)+Math.PI/2;
-        renderGurrenAnimeDrill(ctx,chargeX,chargeY,chargeAngle,1,0);
+        renderGurrenAnimeDrill(drillDrawContext,chargeX,chargeY,chargeAngle,1,0);
     }
     var thrownDrill=_superState.gurrenThrownDrill;
     if(thrownDrill){
-        renderGurrenAnimeDrill(ctx,thrownDrill.x,thrownDrill.y,thrownDrill.angle||0,1,0);
+        renderGurrenAnimeDrill(drillDrawContext,thrownDrill.x,thrownDrill.y,thrownDrill.angle||0,1,0);
     }
     var autoDrills=Array.isArray(_superState.gurrenAutoDrills)?_superState.gurrenAutoDrills:[];
     if(autoDrills.length){
