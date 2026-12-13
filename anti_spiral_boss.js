@@ -3118,8 +3118,15 @@
     function asDrawHeart(c) {
         c.save();c.translate(asPlayer.x,asPlayer.y);
         c.rotate(asGravityDirection * Math.PI / 2);
-        if (typeof window.MBGurrenGetActiveLevel === "function" && window.MBGurrenGetActiveLevel() === 1 &&
-            typeof window.MBDrawGurrenForm1Model === "function" &&
+        var gurrenLevel = typeof window.MBGurrenGetActiveLevel === "function" ? window.MBGurrenGetActiveLevel() : 1;
+        var gurrenScale = typeof window.MBGurrenGetTransformScale === "function" ? window.MBGurrenGetTransformScale() : (asPlayer.size/12);
+        if (gurrenLevel === 2) {
+            if (typeof window.MBDrawGurrenForm2Model === "function")
+                window.MBDrawGurrenForm2Model(c,0,0,12,gurrenScale,0);
+            c.restore();
+            return;
+        }
+        if (gurrenLevel === 1 && typeof window.MBDrawGurrenForm1Model === "function" &&
             window.MBDrawGurrenForm1Model(c,0,0,12,asPlayer.size/12,0)) {
             c.restore();
             return;
