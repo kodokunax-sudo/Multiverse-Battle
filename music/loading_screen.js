@@ -224,6 +224,7 @@
         "odenBossModelFlash": "Model/оден белый.png",
         // Первая форма Гуррена также заранее загружается как отдельная боевая модель.
         "gurrenForm1Model": "Model/Gurren.png",
+        "gurrenForm2Model": "Model/Lagann!.png",
         "gerCompanionModel": "Model/голден експириес рквием.jpg"
     };
 
