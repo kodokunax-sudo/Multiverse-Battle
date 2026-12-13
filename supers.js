@@ -159,7 +159,7 @@ window.MBGurrenGetRiderPosition = function(contextType) {
 };
 window.MBGurrenGetBossLockPosition = function(contextType) {
     var impact = _superState && _superState.gurrenDrillImpact;
-    if (!impact || !impact.uniqueHoming || impact.contextType !== contextType) return null;
+    if (!impact || !impact.targetBoss || impact.contextType !== contextType) return null;
     var elapsed = Math.max(0, performance.now() - (Number(impact.startedAt) || 0));
     if (elapsed >= Math.max(1, Number(impact.duration) || 1180)) return null;
     return { x: Number(impact.x) || 0, y: Number(impact.y) || 0, id: impact.targetId || null };
@@ -3459,7 +3459,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
                     playArenaSound(640,"sine",0.3,0.07);
                 }
             }
-            if(impact.uniqueHoming){
+            if(impact.targetBoss){
                 if(typeof ctxB.setHeartX==="function")ctxB.setHeartX(impact.playerX);
                 if(typeof ctxB.setHeartY==="function")ctxB.setHeartY(impact.playerY);
                 if(typeof ctxB.addShake==="function"&&impact.explosionStarted)ctxB.addShake(13+Math.sin(performance.now()/34)*3);
@@ -3582,7 +3582,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
     var oldX=drill.x,oldY=drill.y;
     var step=drill.speed*dtSafe;
     var nextX=oldX+drill.dirX*step,nextY=oldY+drill.dirY*step;
-    if(drill.uniqueHoming){
+    if(drill.targetBoss){
         var riderOffset=Math.max(24,Number(drill.riderOffset)||48);
         var riderX=nextX-drill.dirX*riderOffset;
         var riderY=nextY-drill.dirY*riderOffset;
@@ -3640,7 +3640,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
                     startedAt:0,waitForGif:!!(_mbGurrenGifPlayer&&!_mbGurrenGifPlayer.finished&&!_mbGurrenGifPlayer.failed),
                     explosionStarted:false,duration:1180,
                     totalDamage:amount,hitCount:10,hitsDone:0,hitInterval:100,
-                    uniqueHoming:!!drill.uniqueHoming,
+                    uniqueHoming:!!drill.uniqueHoming,targetBoss:!!drill.targetBoss,
                     dirX:drill.dirX,dirY:drill.dirY,
                     targetId:bossPos.id||null,
                     playerX:typeof ctxB.getHeartX==="function"?Number(ctxB.getHeartX()):nextX,
@@ -3648,7 +3648,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
                     rotation:Math.atan2(drill.dirY,drill.dirX),
                     contextType:drill.contextType
                 };
-                if(drill.uniqueHoming){
+                if(drill.targetBoss){
                     _superState.gurrenDrillJet={
                         x:_superState.gurrenDrillImpact.playerX,y:_superState.gurrenDrillImpact.playerY,
                         dirX:drill.dirX,dirY:drill.dirY,contextType:drill.contextType
