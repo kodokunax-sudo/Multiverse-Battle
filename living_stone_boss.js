@@ -614,7 +614,7 @@ function createExplosion(x, y, damage) {
             ? window.scaleStandBlockedDamage(Math.max(1, Math.floor(damage * 0.5)))
             : Math.max(1, Math.floor(damage * 0.25));
         damageLivingStonePlayer(explosionRedirectDamage, explosionAction);
-    } else if (distP < 40 && livingStoneInvulnTimer <= 0) {
+    } else if (distP < 40 + (typeof window.MBGurrenGetHitboxRadius==="function"?window.MBGurrenGetHitboxRadius(0):0) && livingStoneInvulnTimer <= 0) {
         damageLivingStonePlayer(Math.floor(damage * 0.5), explosionAction);
     }
     var chainRadius = 55;
@@ -2398,7 +2398,7 @@ function checkLivingStoneCollisions() {
     // ★ ФИКС: гароу-стоп — не проверяем столкновения ★
     if (lsIsTimeStopped()) return;
     
-    var px=livingStonePlayer.x,py=livingStonePlayer.y,ph=6;
+    var px=livingStonePlayer.x,py=livingStonePlayer.y,ph=typeof window.MBGurrenGetHitboxRadius==="function"?window.MBGurrenGetHitboxRadius(6):6;
     var dioStoneCtx=(typeof getBossContext==="function")?getBossContext():null;
     var dioStoneStand=(typeof window.getDioStandPosition==="function")?window.getDioStandPosition(dioStoneCtx):null;
     var shieldActive = lsActiveMod && lsActiveMod.type === 4;
