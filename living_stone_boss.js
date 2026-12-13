@@ -1134,6 +1134,20 @@ function updateLivingStonePlayer() {
     if (livingStoneState === "opening_intro" || livingStoneState === "restore" || livingStoneState === "qte_intro" || 
         livingStoneState === "qte_cinematic" || livingStoneState === "qte_punch" || 
         livingStoneState === "qte_finish" || finalSceneActive) return;
+    if (typeof window !== "undefined" && typeof window.MBGurrenGetRiderPosition === "function") {
+        var gurrenContextType = window.livingStoneSuperActive ? "stoneSuper" : "stone";
+        var gurrenRider = window.MBGurrenGetRiderPosition(gurrenContextType);
+        if (gurrenRider) {
+            var gurrenOldX = livingStonePlayer.x, gurrenOldY = livingStonePlayer.y;
+            livingStonePlayer.x = gurrenRider.x;
+            livingStonePlayer.y = gurrenRider.y;
+            if (typeof lsPlayerVelocity !== "undefined" && lsPlayerVelocity) {
+                lsPlayerVelocity.x = livingStonePlayer.x - gurrenOldX;
+                lsPlayerVelocity.y = livingStonePlayer.y - gurrenOldY;
+            }
+            return;
+        }
+    }
     if (typeof window !== "undefined" && window.livingStoneSuperActive) {
         var superPhase = window.__mbLS2GreenPhase || "normal";
         if (superPhase === "escape" && window.__mbLS2EscapeControls !== true) {
