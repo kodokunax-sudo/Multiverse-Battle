@@ -3725,7 +3725,11 @@ function renderArena() {
             var gurrenFormScale = typeof window.MBGurrenGetTransformScale === "function" ? window.MBGurrenGetTransformScale() : 1.5;
             var gurrenScale = Math.max(0.7, (gurrenBaseSize / 14) * gurrenFormScale);
             var gurrenLevel = typeof window.MBGurrenGetActiveLevel === "function" ? window.MBGurrenGetActiveLevel() : 1;
-            if (!(gurrenLevel === 1 && typeof window.MBDrawGurrenForm1Model === "function" &&
+            if (gurrenLevel === 2) {
+                // На второй форме рисуется только модель Лаганна. Обычное сердце скрываем.
+                if (typeof window.MBDrawGurrenForm2Model === "function")
+                    window.MBDrawGurrenForm2Model(ctx,0,0,gurrenBaseSize,gurrenScale,0);
+            } else if (!(gurrenLevel === 1 && typeof window.MBDrawGurrenForm1Model === "function" &&
                 window.MBDrawGurrenForm1Model(ctx,0,0,gurrenBaseSize,gurrenScale,0))) {
                 ctx.save();
                 ctx.scale(gurrenScale, gurrenScale);
