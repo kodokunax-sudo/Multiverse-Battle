@@ -1819,7 +1819,7 @@ function renderWaystarSimpleCoopFrame() {
         ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(400, gy); ctx.stroke();
     }
     if (typeof renderSuperVisuals === 'function') {
-        try { renderSuperVisuals(); } catch (error) {}
+        try { renderSuperVisuals(ctx); } catch (error) {}
     }
 
     // Regular monster: a compact armored orb with two horns and simple eyes.
@@ -1922,7 +1922,7 @@ function waystarRenderLoop() {
             if (waystarShake > 0.1) waystarShake *= 0.85;
             if (waystarScreenFlash > 0) waystarScreenFlash--;
             if (typeof renderSuperVisuals === 'function') {
-                try { renderSuperVisuals(); } catch(e) {}
+                try { renderSuperVisuals(ctx); } catch(e) {}
             }
             if (window.MBOnlineWaystar && window.MBOnlineWaystar.active) window.MBOnlineWaystar.onFrame(ctx, canvas, waystarState);
         } catch(e) { console.error("[WAYSTAR] ОШИБКА в финале:", e); waystarFinalPhase = "done"; }
@@ -2103,7 +2103,7 @@ function waystarRenderLoop() {
     if (!reduceBossEffects) drawWaystarBlind();
 
     if (typeof renderSuperVisuals === 'function') {
-        try { renderSuperVisuals(); } catch(e) { console.error("[WAYSTAR] renderSuperVisuals error:", e); }
+        try { renderSuperVisuals(ctx); } catch(e) { console.error("[WAYSTAR] renderSuperVisuals error:", e); }
     }
 
     if (!waystarDialogActive) { ctx.save(); ctx.font = "bold 11px monospace"; ctx.textAlign = "center"; ctx.fillStyle = waystarState === "phase3" ? "rgba(255,100,255,0.9)" : "rgba(255,215,0,0.7)"; var hintText = ""; if (waystarState === "phase1" || waystarState === "phase3") hintText = "⌨️ WASD — двигаться | 🔫 Авто-стрельба"; else if (waystarState === "phase2") hintText = "← → двигаться | 🔫 Авто-стрельба"; if (hintText) ctx.fillText(hintText, 200, 495); ctx.restore(); }
