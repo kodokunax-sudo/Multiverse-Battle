@@ -3493,7 +3493,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
                 _superState.gurrenDrillCharge=null;
                 var launchX=charge.x+charge.dirX*35;
                 var launchY=charge.y+charge.dirY*35;
-                mbRestartGurrenDrillGif();
+                // GIF уже запущена в начале зарядки. Продолжаем те же кадры при запуске бура.
                 _superState.gurrenDrillJet=null;
                 _superState.gurrenThrownDrill={
                     x:launchX,y:launchY,prevX:launchX,prevY:launchY,
@@ -3601,7 +3601,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
                 drill.bossHit=true;
                 var maxHp=Math.max(0,Number(ctxB.getBossMaxHp&&ctxB.getBossMaxHp())||0);
                 var amount=Math.max(1,Math.floor(maxHp*0.10));
-                mbRestartGurrenDrillGif();
+                // Не перезапускаем GIF при столкновении: продолжаем текущую анимацию и её последние 3 кадра.
                 _superState.gurrenDrillVisual={
                     x:Number(bossPos.x),y:Number(bossPos.y),angle:drill.angle,
                     contextType:drill.contextType,tailLoopUntil:performance.now()+2500
