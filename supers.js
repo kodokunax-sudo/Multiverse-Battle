@@ -5468,8 +5468,8 @@ function renderGurrenAnimeDrill(drawCtx,x,y,angle,scale,spin){
     if(!player.frame||player.finished)return false;
     var width=260,height=177;
     drawCtx.save();
-    drawCtx.translate(Number(x)||0,Number(y)||0);
-    drawCtx.rotate(Number(angle)||0);
+    // Сдвигаем модель немного вправо на экране и не вращаем её при наведении/полёте.
+    drawCtx.translate((Number(x)||0)+24,Number(y)||0);
     drawCtx.shadowColor="#64eaff";
     drawCtx.shadowBlur=window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects()?3:8;
     drawCtx.drawImage(player.frame,-width/2,-height/2,width,height);
