@@ -2666,13 +2666,14 @@ function drawGurrenForm2Sprite(ctx,cx,cy,heartSize,scale,rotation,alpha) {
     if(!img)return false;
     var size=Math.max(8,Number(heartSize)||14);
     var modelScale=Math.max(0.65,Math.min(3,Number(scale)||1));
-    var maxW=Math.max(22,size*2.85*modelScale);
-    var maxH=Math.max(26,size*3.35*modelScale);
+    // Дополнительные 30% к размерам модели.
+    var maxW=Math.max(22,size*2.85*modelScale*1.30);
+    var maxH=Math.max(26,size*3.35*modelScale*1.30);
     var fit=Math.min(maxW/img.naturalWidth,maxH/img.naturalHeight);
     var w=img.naturalWidth*fit,h=img.naturalHeight*fit;
     ctx.save();
     // Лаганн стоит выше точки столкновения, чтобы силуэт не закрывался нижней частью арены.
-    ctx.translate(Number(cx)||0,(Number(cy)||0)-size*modelScale*0.78);
+    ctx.translate(Number(cx)||0,(Number(cy)||0)-size*modelScale*0.78*1.30);
     ctx.rotate(Number(rotation)||0);
     if(Number.isFinite(Number(alpha)))ctx.globalAlpha*=Math.max(0,Math.min(1,Number(alpha)));
     var potato=!!(window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects());
@@ -4587,6 +4588,20 @@ window.drawMarkPixelHeart = function(targetCtx, size) {
 
 function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
     if (!targetCtx) return false;
+    // Подменяем любой общий рендер обычного сердца на модель Лаганна во второй форме.
+    var gurrenForm2Active = typeof _superState !== "undefined" &&
+        _superState && _superState.gurrenTransformed === true &&
+        Number(_superState.gurrenActiveLevel) === 2;
+    if (gurrenForm2Active && typeof window !== "undefined" &&
+        typeof window.MBDrawGurrenForm2Model === "function") {
+        var gurrenScale = typeof window.MBGurrenGetTransformScale === "function"
+            ? window.MBGurrenGetTransformScale() : 2.5;
+        window.MBDrawGurrenForm2Model(
+            targetCtx, x, y, size, gurrenScale,
+            options && Number(options.rotation) || 0
+        );
+        return true;
+    }
     var n = cardName || getSecretHeartMainCardName();
     var known = {
         "Такаба":1, "Луффи: Ника, Бог Солнца":1, "Космический Гароу":1,
