@@ -26,9 +26,10 @@
     // Храним SHA контента: если MP3 загрузили заново под тем же именем,
     // прежний Cache API blob больше не должен считаться актуальным.
     const AUDIO_FILE_REVISION_BY_PATH = Object.create(null);
-    const AUDIO_MANIFEST_CACHE_KEY = "mb_audio_folder_manifest_v2";
-    const AUDIO_MANIFEST_TTL = 60 * 1000;
-    const AUDIO_API_BASE = "https://api.github.com/repos/kodokunax-sudo/Multiverse-Battle/contents/";
+    const AUDIO_MANIFEST_CACHE_KEY = "mb_audio_folder_manifest_v3";
+    // Маленький статический JSON вместо GitHub Contents API: не расходует
+    // общий анонимный API rate limit игроков и содержит SHA каждого ресурса.
+    const AUDIO_MANIFEST_URL = "https://raw.githubusercontent.com/kodokunax-sudo/Multiverse-Battle/main/audio_manifest.json?v=5689d568";
     const AUDIO_FILE_EXTENSIONS = /[.](?:mp3|wav|ogg|oga|m4a|aac|flac|opus|aiff?|wma|mp4|webm)$/i;
     let audioDiscoveryPromise = null;
 
@@ -116,90 +117,76 @@
     function readSavedAudioManifest() {
         try {
             var saved = JSON.parse(localStorage.getItem(AUDIO_MANIFEST_CACHE_KEY) || "null");
-            if (saved && Array.isArray(saved.paths)) return saved;
+            if (saved && Array.isArray(saved.paths) && saved.paths.length) return saved;
         } catch (e) {}
         return null;
     }
 
-    async function fetchAudioDirectory(path) {
-        var encodedPath = String(path || "").split("/").filter(Boolean).map(encodeURIComponent).join("/");
-        var url = AUDIO_API_BASE + encodedPath + "?per_page=1000";
-        var response = await fetch(url, {
+    async function fetchAudioManifest() {
+        var response = await fetch(AUDIO_MANIFEST_URL, {
             method: "GET",
-            headers: { "Accept": "application/vnd.github+json" }
+            headers: { "Accept": "application/json" },
+            cache: "no-store"
         });
-        if (!response.ok) throw new Error("GitHub API " + response.status + " для " + (path || "корня репозитория"));
-        var entries = await response.json();
-        if (!Array.isArray(entries)) throw new Error("Некорректный список файлов: " + (path || "корень"));
-        return entries;
-    }
+        if (!response.ok) throw new Error("audio_manifest.json HTTP " + response.status);
 
-    async function collectAudioFilesFromDirectory(directory, output) {
-        var entries = await fetchAudioDirectory(directory);
-        for (var i = 0; i < entries.length; i++) {
-            var entry = entries[i];
-            if (!entry || typeof entry.path !== "string") continue;
-            if (entry.type === "file" && AUDIO_FILE_EXTENSIONS.test(entry.name || entry.path)) {
-                output.push(entry.path);
-                if (entry.sha) AUDIO_FILE_REVISION_BY_PATH[entry.path] = String(entry.sha);
-            } else if (entry.type === "dir") {
-                await collectAudioFilesFromDirectory(entry.path, output);
-            }
+        var manifest = await response.json();
+        if (!manifest || !Array.isArray(manifest.paths) || !manifest.paths.length) {
+            throw new Error("Некорректный audio_manifest.json");
         }
+
+        var paths = Array.from(new Set(manifest.paths.filter(function(path) {
+            return typeof path === "string" && path && AUDIO_FILE_EXTENSIONS.test(path);
+        })));
+        if (!paths.length) throw new Error("В audio_manifest.json нет аудиофайлов");
+
+        var revisions = manifest.revisions && typeof manifest.revisions === "object"
+            ? manifest.revisions : {};
+        Object.keys(revisions).forEach(function(path) {
+            if (revisions[path] && paths.indexOf(path) !== -1) {
+                AUDIO_FILE_REVISION_BY_PATH[path] = String(revisions[path]);
+            }
+        });
+
+        var saved = {
+            updatedAt: Date.now(),
+            version: String(manifest.version || ""),
+            paths: paths,
+            revisions: revisions
+        };
+        try {
+            localStorage.setItem(AUDIO_MANIFEST_CACHE_KEY, JSON.stringify(saved));
+        } catch (e) {}
+        return saved;
     }
 
     async function discoverAudioFiles() {
         if (audioDiscoveryPromise) return audioDiscoveryPromise;
         audioDiscoveryPromise = (async function() {
             var saved = readSavedAudioManifest();
-            var freshCache = saved && Date.now() - Number(saved.updatedAt || 0) < AUDIO_MANIFEST_TTL;
-            var paths = [];
+            var manifest = null;
 
-            if (freshCache) {
-                paths = saved.paths.slice();
-                var savedRevisions = saved.revisions && typeof saved.revisions === "object" ? saved.revisions : {};
-                Object.keys(savedRevisions).forEach(function(path) {
-                    if (savedRevisions[path]) AUDIO_FILE_REVISION_BY_PATH[path] = String(savedRevisions[path]);
-                });
-                addLog("📂 Список звуков и SHA файлов взяты из локального манифеста.", "ok");
-            } else {
-                try {
-                    // Корень проверяем только для отдельных OST-файлов, лежащих рядом с index.html.
-                    var rootEntries = await fetchAudioDirectory("");
-                    rootEntries.forEach(function(entry) {
-                        if (entry && entry.type === "file" && AUDIO_FILE_EXTENSIONS.test(entry.name || entry.path)) {
-                            paths.push(entry.path);
-                            if (entry.sha) AUDIO_FILE_REVISION_BY_PATH[entry.path] = String(entry.sha);
-                        }
-                    });
-
-                    await Promise.all([
-                        collectAudioFilesFromDirectory("sound", paths),
-                        collectAudioFilesFromDirectory("music", paths)
-                    ]);
-
-                    paths = Array.from(new Set(paths));
-                    if (!paths.length) throw new Error("В sound/ и music/ не найдено аудиофайлов");
-                    try {
-                        localStorage.setItem(AUDIO_MANIFEST_CACHE_KEY, JSON.stringify({
-                            updatedAt: Date.now(),
-                            paths: paths,
-                            revisions: AUDIO_FILE_REVISION_BY_PATH
-                        }));
-                    } catch (e) {}
-                    addLog("📂 Автоматически найдено аудиофайлов: " + paths.length + " (sound/ + music/).", "ok");
-                } catch (error) {
-                    if (saved && Array.isArray(saved.paths) && saved.paths.length) {
-                        paths = saved.paths.slice();
-                        addLog("⚠️ Не удалось обновить список папок. Использую последний сохранённый список: " + error.message, "err");
-                    } else {
-                        addLog("❌ Не удалось прочитать папки sound/ и music/: " + error.message, "err");
-                        addLog("Игровые звуки смогут запускаться напрямую, но предварительная загрузка аудио недоступна.", "err");
-                    }
+            try {
+                manifest = await fetchAudioManifest();
+                addLog("📂 Список звуков и SHA загружен из статического манифеста.", "ok");
+            } catch (error) {
+                if (saved && Array.isArray(saved.paths) && saved.paths.length) {
+                    manifest = saved;
+                    addLog("⚠️ Не удалось обновить audio_manifest.json. Использую последний сохранённый список: " + error.message, "err");
+                } else {
+                    addLog("❌ Не удалось прочитать audio_manifest.json: " + error.message, "err");
+                    addLog("Игровые звуки смогут запускаться напрямую, но предварительная загрузка аудио недоступна.", "err");
+                    manifest = { paths: [], revisions: {} };
                 }
             }
 
-            paths.forEach(registerAudioFile);
+            var revisions = manifest.revisions && typeof manifest.revisions === "object"
+                ? manifest.revisions : {};
+            Object.keys(revisions).forEach(function(path) {
+                if (revisions[path]) AUDIO_FILE_REVISION_BY_PATH[path] = String(revisions[path]);
+            });
+
+            manifest.paths.forEach(registerAudioFile);
             AUDIO_FILES.sort(function(a, b) {
                 var aOrder = PRIORITY_GURREN_SOUND_KEYS.indexOf(a.primaryKey);
                 var bOrder = PRIORITY_GURREN_SOUND_KEYS.indexOf(b.primaryKey);
