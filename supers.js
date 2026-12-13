@@ -5468,10 +5468,18 @@ function renderGurrenAnimeDrill(drawCtx,x,y,angle,scale,spin){
     if(!player.frame||player.finished)return false;
     var width=260,height=177;
     drawCtx.save();
+    // Для тонкого рисунка GIF включаем качественное сглаживание и убираем внешние фильтры.
+    // Это не меняет исходные кадры, размеры или геометрию модели.
+    drawCtx.imageSmoothingEnabled=true;
+    if ("imageSmoothingQuality" in drawCtx) drawCtx.imageSmoothingQuality="high";
+    drawCtx.filter="none";
+    drawCtx.globalCompositeOperation="source-over";
+    drawCtx.globalAlpha=1;
     // Сдвигаем модель немного вправо на экране и не вращаем её при наведении/полёте.
     drawCtx.translate((Number(x)||0)+24,Number(y)||0);
+    // Слабое свечение не должно размывать чёрные контуры рисунка.
     drawCtx.shadowColor="#64eaff";
-    drawCtx.shadowBlur=window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects()?3:8;
+    drawCtx.shadowBlur=window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects()?1:2.5;
     drawCtx.drawImage(player.frame,-width/2,-height/2,width,height);
     drawCtx.restore();
     return true;
