@@ -1234,6 +1234,13 @@ function updateLivingStonePlayer() {
 }
 
 function updateLivingStoneBoss() {
+    var gurrenBossLock = typeof window.MBGurrenGetBossLockPosition === "function"
+        ? window.MBGurrenGetBossLockPosition(window.livingStoneSuperActive === true ? "stoneSuper" : "stone") : null;
+    if (gurrenBossLock && livingStoneBoss) {
+        livingStoneBoss.x = gurrenBossLock.x;
+        livingStoneBoss.y = gurrenBossLock.y;
+        return;
+    }
     if (livingStoneState !== "phase1" && livingStoneState !== "phase2") return;
     if (finalSceneActive || lsIsZenoEraseActive()) return;
     // ★ ФИКС: гароу-стоп ★
@@ -3727,6 +3734,12 @@ function drawBossArm() {
 }
 
 function drawLivingStoneBoss() {
+    var gurrenBossLock = typeof window.MBGurrenGetBossLockPosition === "function"
+        ? window.MBGurrenGetBossLockPosition(window.livingStoneSuperActive === true ? "stoneSuper" : "stone") : null;
+    if (gurrenBossLock && livingStoneBoss) {
+        livingStoneBoss.x = gurrenBossLock.x;
+        livingStoneBoss.y = gurrenBossLock.y;
+    }
     var b = livingStoneBoss;
     var pulse = 1.0 + Math.sin(performance.now() / 300) * 0.05;
     var size = b.size * pulse;
@@ -3924,6 +3937,12 @@ function drawLivingStoneBoss() {
 
 function drawLivingStonePlayer() {
     if (window.__mbGERTrainingMode) return;
+    var gurrenRider = typeof window.MBGurrenGetRiderPosition === "function"
+        ? window.MBGurrenGetRiderPosition(window.livingStoneSuperActive === true ? "stoneSuper" : "stone") : null;
+    if (gurrenRider && livingStonePlayer) {
+        livingStonePlayer.x = gurrenRider.x;
+        livingStonePlayer.y = gurrenRider.y;
+    }
     var p = livingStonePlayer;
     if (livingStoneInvulnTimer > 0 && Math.floor(livingStoneInvulnTimer / 4) % 2 === 0) return;
     // During the shared Prime chase, draw the real Star only when it is not mounted as a vehicle.
