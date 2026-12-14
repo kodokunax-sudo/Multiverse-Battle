@@ -3553,7 +3553,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
                 _superState.gurrenThrownDrill={
                     x:launchX,y:launchY,prevX:launchX,prevY:launchY,
                     dirX:charge.dirX,dirY:charge.dirY,angle:charge.angle,
-                    speed:940,baseSpeed:940,hitRadius:220,riderOffset:48,travelled:0,baseMaxDistance:1450,maxDistance:1450,
+                    speed:940,baseSpeed:940,hitRadius:220,destroyRadius:300,riderOffset:48,travelled:0,baseMaxDistance:1450,maxDistance:1450,
                     life:2.2,baseLife:2.2,flightElapsed:0,flightTimeMultiplier:1,trail:[],
                     uniqueHoming:charge.contextType!=="arena"&&charge.targetBoss,targetBoss:!!charge.targetBoss,
                     noseOffset:126,bossHit:false,contextType:charge.contextType
@@ -3636,7 +3636,10 @@ function tickGurrenThrownDrill(ctxB,dt) {
         if(!mbGurrenIsAutoTarget(target,true))continue;
         var tx=Number(target.x)||0,ty=Number(target.y)||0;
         var targetRadius=Math.max(5,Number(target.radius)||((Number(target.size)||12)*0.45));
-        if(mbGurrenDistanceToSegment(tx,ty,oldX,oldY,nextX,nextY)<=drill.hitRadius+targetRadius){
+        // Отдельная широкая зона очистки снарядов и разрушаемых объектов вокруг траектории бура.
+        // Не меняем hitRadius: он остаётся отдельным параметром столкновения с боссами.
+        var destroyRadius=Math.max(Number(drill.hitRadius)||220,Number(drill.destroyRadius)||300);
+        if(mbGurrenDistanceToSegment(tx,ty,oldX,oldY,nextX,nextY)<=destroyRadius+targetRadius){
             if(mbGurrenRemoveAutoTarget(ctxB,target)){
                 removed++;
                 mbGurrenDrillBurst(ctxB,tx,ty,false);
