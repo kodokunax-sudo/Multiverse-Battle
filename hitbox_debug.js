@@ -179,9 +179,17 @@
 
         // NORMAL ARENA: use the exact same branches and offsets as renderArena().
         if (bossType === "arena") {
+            // These attacks are currently redirected to the stand and cannot hit the player.
+            if (a.dioAggroNoPlayer === true) return;
             if (type === "bomb") {
+                if (a.hit === true) return;
                 var timer = number(a.timer, 1);
-                if (timer <= 0 && timer > -35) {
+                var bombFrozen = false;
+                try {
+                    if (typeof window.dioShouldFreezeEntity === "function") bombFrozen = window.dioShouldFreezeEntity(a) === true;
+                    else if (typeof dioShouldFreezeEntity === "function") bombFrozen = dioShouldFreezeEntity(a) === true;
+                } catch (e) {}
+                if (timer <= 0 && timer > -35 && !bombFrozen) {
                     var progress = Math.abs(timer) / 35;
                     var explosionRadius = Math.max(1, number(a.maxRadius, 40) * progress);
                     drawCircle(ctx, x, y, explosionRadius + playerRadius,
@@ -193,20 +201,21 @@
                 return;
             }
             if (type === "circle" || type === "rainbow" || type === "healCircle") {
-                drawCircle(ctx, x, y, Math.max(0.1, number(a.radius, 10) - 2) + playerRadius,
-                    label, color, false, false);
+                drawCircle(ctx, x, y, Math.max(0.1, (Number(a.radius) || 10) - 2) + playerRadius,
+                    label, COLORS.active, false, false);
                 return;
             }
             if (type === "sword") {
-                drawCircle(ctx, x, y, playerRadius + number(a.size, 20) / 2,
-                    label, color, false, false);
+                if (!Number.isFinite(Number(a.size))) return;
+                drawCircle(ctx, x, y, playerRadius + Number(a.size) / 2,
+                    label, COLORS.active, false, false);
                 return;
             }
             // Every other arena attack uses the same square AABB test.
-            var arenaSize = number(a.size, 20);
+            var arenaSize = Number(a.size) || 20;
             drawRect(ctx, x - playerRadius, y - playerRadius,
                 arenaSize + playerRadius * 2, arenaSize + playerRadius * 2,
-                label + " · AABB", color, false, false);
+                label + " · AABB", COLORS.active, false, false);
             return;
         }
 
@@ -302,7 +311,7 @@
             var hitbox0 = typeof window.MBGurrenGetHitboxRadius === "function"
                 ? window.MBGurrenGetHitboxRadius(0) : 0;
             if (type === "laser") {
-                if (state !== "active" && state !== "warning") return;
+                if (a.hit === true || (state !== "active" && state !== "warning")) return;
                 var laserHalf = number(a.width, 20) / 2 + hitbox8;
                 drawRect(ctx, x - laserHalf, 0, laserHalf * 2, 500,
                     label + (state === "active" ? "" : " telegraph"),
@@ -310,7 +319,7 @@
                 return;
             }
             if (type === "giant_laser") {
-                if (state !== "active" && state !== "warning") return;
+                if (a.hit === true || (state !== "active" && state !== "warning")) return;
                 var angle = number(a.angle, 0);
                 drawLine(ctx, x - Math.cos(angle) * 650, y - Math.sin(angle) * 650,
                     x + Math.cos(angle) * 650, y + Math.sin(angle) * 650,
@@ -320,7 +329,8 @@
                 return;
             }
             if (type === "bomb" || a.exploded === true) {
-                if (a.exploded !== true) return;
+                // The explosion deals contact damage only on the frame it is created.
+                if (a.exploded !== true || number(a.explosionTimer, 0) < 20) return;
                 drawCircle(ctx, x, y, number(a.radius, 32) + hitbox0,
                     label, COLORS.active, false, false);
                 return;
@@ -441,6 +451,7 @@
         if (bossType === "antispiral") {
             var antiRadius = Math.max(1, number(opts.antiSpiralPlayerHitRadius, playerRadius || 12));
             if (type === "sweep") {
+                if (a.hit === true) return;
                 if (number(a.warning, 0) > 0) {
                     var sweepBounds = opts.antiSpiralBounds || {left:0,right:400};
                     drawRect(ctx, sweepBounds.left, y - 20, sweepBounds.right - sweepBounds.left,
@@ -454,6 +465,7 @@
                 }
                 return;
             }
+            if (a.hit === true) return;
             if (type === "beam" || (a.x1 !== undefined && a.y1 !== undefined &&
                 a.x2 !== undefined && a.y2 !== undefined)) {
                 if (state === "warning" || number(a.warning, 0) > 0) return;
@@ -463,6 +475,7 @@
                 return;
             }
             if (type === "laser" || type === "barrierlaser") {
+                if (a.hit === true) return;
                 var laserBounds = opts.antiSpiralBounds || {left:0,right:400,top:55,bottom:500};
                 var isBarrier = type === "barrierlaser";
                 var laserBand = (isBarrier ? number(a.thickness, 38) : 23) / 2 + antiRadius;
@@ -482,6 +495,7 @@
                 return;
             }
             if (type === "zonelaser") {
+                if (a.hit === true) return;
                 var zoneBounds = opts.antiSpiralBounds || {left:0,right:400,top:55,bottom:500};
                 var zoneHeight = Math.min(number(a.height, 96), zoneBounds.bottom - zoneBounds.top - 12);
                 var zoneTravel = number(a.sweepDistance, 96);
@@ -511,6 +525,7 @@
                 return;
             }
             if (type === "mark") {
+                if (a.hit === true) return;
                 if (!a.burst) {
                     drawCircle(ctx, x, y, number(a.radius, 0), label + " telegraph", COLORS.warning, true, false);
                     return;
