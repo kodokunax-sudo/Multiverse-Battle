@@ -3519,8 +3519,13 @@ function tickGurrenThrownDrill(ctxB,dt) {
             }
         }
     }
-    if(_superState.gurrenDrillVisual&&_mbGurrenGifPlayer.finished&&
-        !(_superState.gurrenDrillImpact&&_superState.gurrenDrillImpact.uniqueHoming&&!_superState.gurrenDrillImpact.explosionStarted)){
+    var gurrenDrillAttackActive=!!(
+        _superState.gurrenDrillCharge||
+        _superState.gurrenThrownDrill||
+        _superState.gurrenDrillImpact
+    );
+    if(_mbGurrenGifPlayer&&!gurrenDrillAttackActive)_mbGurrenGifPlayer.tailLooping=false;
+    if(_superState.gurrenDrillVisual&&_mbGurrenGifPlayer.finished&&!gurrenDrillAttackActive){
         _superState.gurrenDrillVisual=null;
     }
     var charge=_superState.gurrenDrillCharge;
@@ -5540,7 +5545,8 @@ var _mbGurrenGifPlayer = {
     promise: null,
     generation: 0,
     startedAt: 0,
-    finished: false
+    finished: false,
+    tailLooping: false
 };
 function mbGetGurrenDrillGifBlob(){
     var path="Model/20261213_174022.gif";
@@ -5635,6 +5641,7 @@ function mbEnsureGurrenDrillGifDecoder(){
 function mbRestartGurrenDrillGif(){
     var player=_mbGurrenGifPlayer;
     player.finished=false;
+    player.tailLooping=false;
     player.startedAt=performance.now();
     player.nextFrameAt=0;
     if(player.frame&&typeof player.frame.close==="function")player.frame.close();
@@ -5655,17 +5662,38 @@ function renderGurrenAnimeDrill(drawCtx,x,y,angle,scale,spin,holdFinishedFrame){
     var player=_mbGurrenGifPlayer;
     if(!player.decoder&&!player.failed)mbEnsureGurrenDrillGifDecoder();
     var now=performance.now();
-    if(player.decoder&&player.frameCount>0&&!player.decoding&&player.frame&&now>=player.nextFrameAt&&!player.finished){
+    var attackActive=!!(_superState&&(
+        _superState.gurrenDrillCharge||
+        _superState.gurrenThrownDrill||
+        _superState.gurrenDrillImpact
+    ));
+    if(!attackActive)player.tailLooping=false;
+    if(player.decoder&&player.frameCount>0&&!player.decoding&&player.frame&&now>=player.nextFrameAt&&
+        (!player.finished||(player.tailLooping&&attackActive))){
         var nextIndex=player.frameIndex+1;
-        // Проигрываем GIF один раз: не перезапускаем его на первом видимом кадре.
-        if(nextIndex>=player.frameCount){
-            // GIF завершается строго после последнего кадра. Повторного запуска нет.
+        if(player.finished&&player.tailLooping&&attackActive){
+            // После первого прохода крутим только последние три кадра до завершения всей атаки.
+            var tailStart=Math.max(0,player.frameCount-3);
+            if(nextIndex>=player.frameCount||nextIndex<tailStart)nextIndex=tailStart;
+            mbDecodeGurrenDrillFrame(nextIndex);
+        }else if(nextIndex>=player.frameCount){
+            // Первый проход GIF закончен. Сигнал finished запускает финальную часть атаки,
+            // а визуально последние три кадра продолжают повторяться, пока атака активна.
             player.finished=true;
-            player.nextFrameAt=0;
-        }else mbDecodeGurrenDrillFrame(nextIndex);
+            var attackTailStart=Math.max(0,player.frameCount-3);
+            if(attackActive&&player.frameCount>0){
+                player.tailLooping=true;
+                mbDecodeGurrenDrillFrame(attackTailStart);
+            }else{
+                player.tailLooping=false;
+                player.nextFrameAt=0;
+            }
+        }else{
+            mbDecodeGurrenDrillFrame(nextIndex);
+        }
     }
-    // Во время входа в босса удерживаем последний кадр, но не запускаем GIF заново.
-    if(!player.frame||(player.finished&&!holdFinishedFrame))return false;
+    // После завершения атаки цикл прекращается; при активной атаке удерживаем её последние кадры.
+    if(!player.frame||(player.finished&&!holdFinishedFrame&&!(player.tailLooping&&attackActive)))return false;
     var sizeScale=Math.max(0.65,Math.min(1.6,Number(scale)||1));
     var width=364*sizeScale,height=width*(360/528);
     drawCtx.save();
@@ -5880,6 +5908,7 @@ function mbFinishGurrenDrillGif(){
     var player=_mbGurrenGifPlayer;
     if(!player)return;
     player.finished=true;
+    player.tailLooping=false;
     player.generation++;
     player.decoding=false;
     player.nextFrameAt=0;
@@ -6112,8 +6141,8 @@ function renderSuperVisuals(renderContext) {
     }
     var drillVisual=_superState.gurrenDrillVisual;
     var drillImpact=_superState.gurrenDrillImpact;
-    var holdDrillFrame=!!(drillImpact&&drillImpact.uniqueHoming&&!drillImpact.explosionStarted);
-    if(!chargeVisual&&!thrownDrill&&drillVisual&&(!_mbGurrenGifPlayer.finished||holdDrillFrame)&&
+    var holdDrillFrame=!!drillImpact;
+    if(!chargeVisual&&!thrownDrill&&drillVisual&&(!_mbGurrenGifPlayer.finished||holdDrillFrame||_mbGurrenGifPlayer.tailLooping)&&
         (!drillVisual.contextType||drillVisual.contextType===ctxB.type)){
         renderGurrenAnimeDrill(drillDrawContext,drillVisual.x,drillVisual.y,drillVisual.angle||0,1.25,0,holdDrillFrame);
     }
