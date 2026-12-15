@@ -2787,7 +2787,7 @@ window.MBGurrenGetHitboxRadius = function(fallback) {
     if(_superState&&_superState.gurrenTransformed&&mbGurrenActiveLevel()===2){
         // Радиус равен половине реальной ширины модели (size * 2.85 * 2.5 * 1.30).
         // Центр оставляем на позиции игрока: верхний рог/антенна остаются вне хитбокса.
-        var bodyRadius=(Number(_superState.gurrenOriginalSize)||14)*4.65;
+        var bodyRadius=(Number(_superState.gurrenOriginalSize)||14)*4.65*0.85;
         return Math.max(base,bodyRadius);
     }
     return base;
@@ -3583,8 +3583,10 @@ function tickGurrenThrownDrill(ctxB,dt) {
                 _superState.gurrenThrownDrill={
                     x:launchX,y:launchY,prevX:launchX,prevY:launchY,
                     dirX:charge.dirX,dirY:charge.dirY,angle:charge.angle,
-                    speed:940,baseSpeed:940,hitRadius:220,destroyRadius:300,riderOffset:48,travelled:0,baseMaxDistance:1450,maxDistance:1450,
-                    life:2.2,baseLife:2.2,flightElapsed:0,flightTimeMultiplier:1,trail:[],
+                    speed:940,baseSpeed:940,
+                    vx:charge.dirX*(940/60),vy:charge.dirY*(940/60),
+                    hitRadius:220,destroyRadius:300,riderOffset:48,travelled:0,baseMaxDistance:1450,maxDistance:1450,
+                    life:132,baseLife:132,flightElapsed:0,flightTimeMultiplier:1,trail:[],
                     uniqueHoming:!!charge.uniqueHoming,targetBoss:!!charge.targetBoss,
                     noseOffset:126,bossHit:false,contextType:charge.contextType
                 };
@@ -3625,7 +3627,14 @@ function tickGurrenThrownDrill(ctxB,dt) {
     drill.speed=(Number(drill.baseSpeed)||940)/flightMultiplier;
     drill.maxDistance=(Number(drill.baseMaxDistance)||1450)*flightMultiplier;
     drill.flightElapsed=(Number(drill.flightElapsed)||0)+dtSafe;
-    drill.life=Math.max(Number(drill.life)||0,(Number(drill.baseLife)||2.2)*flightMultiplier-drill.flightElapsed);
+
+    // Saitama-style projectile update: the thrown object owns its velocity and lifetime.
+    // 60 frames per second are used as the movement unit; only unique-boss rider logic
+    // below may move the player. The normal arena never attaches the player to the drill.
+    var frameScale=dtSafe*60;
+    drill.vx=drill.dirX*(drill.speed/60);
+    drill.vy=drill.dirY*(drill.speed/60);
+    drill.life=Math.max(Number(drill.life)||0,(Number(drill.baseLife)||132)*flightMultiplier-drill.flightElapsed*60);
     if(drill.uniqueHoming&&typeof ctxB.getBossPosition==="function"){
         var boss=null;
         try { boss=ctxB.getBossPosition(); } catch(e) {}
@@ -3638,8 +3647,9 @@ function tickGurrenThrownDrill(ctxB,dt) {
         }
     }
     var oldX=drill.x,oldY=drill.y;
-    var step=drill.speed*dtSafe;
-    var nextX=oldX+drill.dirX*step,nextY=oldY+drill.dirY*step;
+    // Same independent projectile motion pattern as Saitama's fist: x += vx, y += vy.
+    var nextX=oldX+drill.vx*frameScale,nextY=oldY+drill.vy*frameScale;
+    var step=Math.hypot(drill.vx,drill.vy)*frameScale;
     if(drill.uniqueHoming){
         var riderOffset=Math.max(24,Number(drill.riderOffset)||48);
         var riderX=nextX-drill.dirX*riderOffset;
@@ -3759,7 +3769,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
     drill.x=nextX;drill.y=nextY;
     _superState.gurrenDrillVisual={x:drill.x,y:drill.y,angle:drill.angle,contextType:drill.contextType};
     drill.travelled+=step;
-    drill.life-=dtSafe;
+    drill.life-=frameScale;
     if(drill.travelled>=drill.maxDistance||drill.life<=0||drill.x<-55||drill.x>455||drill.y<-55||drill.y>555){
         _superState.gurrenThrownDrill=null;
         _superState.gurrenDrillJet=null;
@@ -3872,7 +3882,7 @@ function mbGurrenApplyCombatLevel(targetLevel, contextOverride) {
     ctxB.setHeartSize(_superState.gurrenOriginalSize*formScale);
     if(typeof ctxB.setHeartHitbox==="function"&&Number.isFinite(_superState.gurrenOriginalHitbox)){
         var formHitbox=nextLevel===2
-            ?Math.max(_superState.gurrenOriginalHitbox*formScale,(Number(_superState.gurrenOriginalSize)||14)*4.65)
+            ?Math.max(_superState.gurrenOriginalHitbox*formScale,(Number(_superState.gurrenOriginalSize)||14)*4.65*0.85)
             :_superState.gurrenOriginalHitbox*formScale;
         ctxB.setHeartHitbox(formHitbox);
     }
