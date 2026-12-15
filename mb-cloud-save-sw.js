@@ -18,6 +18,7 @@ self.addEventListener("message", function (event) {
         var accessToken = payload.accessToken;
         var anonKey = payload.anonKey;
         var sessionId = payload.sessionId;
+        var expectedUpdatedAt = payload.expectedUpdatedAt;
         var slotIndex = Number(payload.slotIndex);
         var saveData = payload.saveData;
 
@@ -25,6 +26,7 @@ self.addEventListener("message", function (event) {
             typeof accessToken !== "string" || !accessToken ||
             typeof anonKey !== "string" || !anonKey ||
             typeof sessionId !== "string" || !sessionId ||
+            typeof expectedUpdatedAt !== "string" || !expectedUpdatedAt ||
             !Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex > 4 ||
             !saveData || typeof saveData !== "object" || Array.isArray(saveData) ||
             !Array.isArray(saveData.myCards)) {
@@ -40,6 +42,7 @@ self.addEventListener("message", function (event) {
             },
             body: JSON.stringify({
                 p_save_data: saveData,
+                p_expected_updated_at: expectedUpdatedAt,
                 p_session_id: sessionId,
                 p_slot_index: slotIndex
             })
