@@ -4082,6 +4082,9 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             ctx.globalAlpha = 0.85; ctx.fillText("👑 МОДЕР", 8, 495); ctx.restore();
         }
         if (typeof window.drawJoystick === 'function') { try { window.drawJoystick(); } catch(e) {} }
+        if (typeof window.MBHitboxDebugIsEnabled === "function" && window.MBHitboxDebugIsEnabled()) {
+            window.MBDrawHitboxOverlay(ctx);
+        }
         ctx.restore();
         rwbAnimFrame = requestAnimationFrame(rwbRenderLoop);
     }
