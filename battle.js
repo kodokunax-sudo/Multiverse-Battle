@@ -3855,6 +3855,9 @@ function renderArena() {
 
     if (typeof window.drawJoystick === 'function') window.drawJoystick();
 
+    if (typeof window.MBHitboxDebugIsEnabled === "function" && window.MBHitboxDebugIsEnabled()) {
+        window.MBDrawHitboxOverlay(ctx);
+    }
     ctx.restore();
     animFrameId = requestAnimationFrame(renderArena);
 }
