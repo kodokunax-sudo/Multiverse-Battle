@@ -1080,6 +1080,37 @@ async function mbFlushCloudSave() {
 }
 window.mbFlushCloudSave = mbFlushCloudSave;
 
+// Prepare one final, account-matched local snapshot for the Service Worker.
+// It is uploaded by a single server transaction when the page is actually closed.
+window.MBBuildCloudExitSnapshot = function () {
+    var targetSlot = currentSlot;
+    var userId = mbCurrentCloudUserId();
+    if (!userId || targetSlot < 0 || targetSlot >= MB_SAVE_SLOT_COUNT ||
+        mbLoadedSlotOwner !== targetSlot || mbSlotDeleteInProgress ||
+        mbCloudRecoveryPendingSlot === targetSlot ||
+        !mbIsSlotWriteAllowed(targetSlot)) return null;
+
+    var marker = mbReadCloudMarker(targetSlot);
+    if (!marker || marker.userId !== userId) return null;
+
+    try {
+        if (window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode() &&
+            typeof window.MBFlushPendingPhoneSaveNow === 'function') {
+            window.MBFlushPendingPhoneSaveNow(true);
+        } else if (typeof saveAll === 'function') {
+            saveAll(true);
+        }
+    } catch (error) {
+        console.warn('[MB cloud] Could not prepare final local snapshot:', error && error.message ? error.message : error);
+        return null;
+    }
+
+    if (window._needSave) return null;
+    var saveData = mbReadCurrentLocalSave(targetSlot);
+    if (!mbValidateCloudSave(saveData)) return null;
+    return { saveData: saveData, slotIndex: targetSlot };
+};
+
 document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'hidden') return;
     if (currentSlot >= 0 && currentSlot < MB_SAVE_SLOT_COUNT && typeof saveAll === 'function' &&
