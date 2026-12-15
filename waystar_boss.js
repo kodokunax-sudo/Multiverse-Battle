@@ -2142,15 +2142,7 @@ function waystarRenderLoop() {
     if (isWaystarModerActive()) { ctx.save(); ctx.font = "bold 11px monospace"; ctx.textAlign = "right"; ctx.fillStyle = "#ffd700"; ctx.shadowColor = "#ffd700"; ctx.shadowBlur = 8; ctx.globalAlpha = 0.8; ctx.fillText("👑 MODER", 395, 20); ctx.restore(); }
     if (window.MBOnlineWaystar && window.MBOnlineWaystar.active) window.MBOnlineWaystar.onFrame(ctx, canvas, waystarState);
     if (typeof window.MBHitboxDebugIsEnabled === "function" && window.MBHitboxDebugIsEnabled()) {
-        var waystarDebugRadius = typeof window.MBGurrenGetHitboxRadius === "function" ? window.MBGurrenGetHitboxRadius(8) : 8;
-        window.MBDrawHitboxOverlay(ctx, {
-            playerRect: {
-                x: waystarPlayer.x,
-                y: waystarPlayer.y,
-                halfW: Math.max(14, waystarDebugRadius),
-                halfH: Math.max(16, waystarDebugRadius)
-            }
-        });
+        window.MBDrawHitboxOverlay(ctx);
     }
     ctx.restore();
     waystarAnimFrame = requestAnimationFrame(waystarRenderLoop);
