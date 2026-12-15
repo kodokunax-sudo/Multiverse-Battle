@@ -31,6 +31,14 @@
     // общий анонимный API rate limit игроков и содержит SHA каждого ресурса.
     const AUDIO_MANIFEST_URL = "https://raw.githubusercontent.com/kodokunax-sudo/Multiverse-Battle/main/audio_manifest.json";
     const AUDIO_FILE_EXTENSIONS = /[.](?:mp3|wav|ogg|oga|m4a|aac|flac|opus|aiff?|wma|mp4|webm)$/i;
+    const DEATH_SOUND_PATHS = [
+        "meme_sound/fart-with-reverb.mp3",
+        "meme_sound/huh-cat-meme.mp3",
+        "meme_sound/lego-die.mp3",
+        "meme_sound/movie_1.mp3",
+        "meme_sound/perdezh_YQ5l54B.mp3",
+        "meme_sound/wilhelmscream.mp3"
+    ];
     let audioDiscoveryPromise = null;
 
     // Эти ключи оставлены только как совместимые псевдонимы для игровых модулей.
@@ -271,7 +279,8 @@
             key === "menuSweden" || key === "menuAriaMath" || key === "menuCeleste" ||
             key === "antispiral" || key === "susmanz" || key === "superLivingStone" ||
             key === "gurrenForm1" || key === "gurrenForm2" ||
-            key === "gurrenForm3" || key === "gurrenForm4";
+            key === "gurrenForm3" || key === "gurrenForm4" ||
+            key.indexOf("auto_meme_sound_") === 0;
     }
 
     window.__loadedMusic = {};
@@ -336,6 +345,12 @@
         var descriptor = AUDIO_FILE_BY_KEY[key];
         if (!descriptor && MUSIC_FILES[key]) descriptor = AUDIO_FILE_BY_PATH[MUSIC_FILES[key]];
         return descriptor ? (window.__loadedMusic[descriptor.primaryKey] || null) : null;
+    };
+    // Returns a preloaded Blob URL for audio assets, including low-memory devices.
+    window.MBGetAudioPlaybackSource = function(path) {
+        var descriptor = AUDIO_FILE_BY_PATH[String(path || "")];
+        var entry = descriptor ? window.__loadedMusic[descriptor.primaryKey] : null;
+        return entry && entry.url ? entry.url : String(path || "");
     };
     window.onMusicLoaded = function(cb) {
         if (window.__musicLoaded) { cb(); return; }
@@ -858,12 +873,18 @@
         const priorityMusicFiles = PRIORITY_GURREN_SOUND_KEYS
             .map(function(key) { return AUDIO_FILE_BY_KEY[key]; })
             .filter(function(file, index, list) { return !!file && list.indexOf(file) === index; });
-        const priorityFileSet = new Set(priorityMusicFiles);
+        const priorityDeathSoundFiles = DEATH_SOUND_PATHS
+            .map(function(path) { return AUDIO_FILE_BY_PATH[path]; })
+            .filter(function(file, index, list) {
+                return !!file && list.indexOf(file) === index && priorityMusicFiles.indexOf(file) === -1;
+            });
+        const criticalAudioFiles = priorityMusicFiles.concat(priorityDeathSoundFiles);
+        const priorityFileSet = new Set(criticalAudioFiles);
         const regularMusicFiles = includeMusic
             ? AUDIO_FILES.filter(function(file) { return !priorityFileSet.has(file); })
             : [];
-        // Загружаем каждый обнаруженный аудиофайл ровно один раз.
-        const musicFiles = priorityMusicFiles.concat(regularMusicFiles);
+        // Четыре звука Гуррена и шесть звуков смерти готовы до обычной музыки.
+        const musicFiles = criticalAudioFiles.concat(regularMusicFiles);
         const musicKeys = musicFiles.map(function(file) { return file.primaryKey; });
         const PRIORITY_STARTUP_IMAGE_KEYS = ["gurrenDrillModel"];
         let imageKeys = Object.keys(IMAGE_FILES).filter(function(key) { return !!IMAGE_FILES[key]; });
@@ -944,13 +965,13 @@
 
         // Критические звуки скачиваются до обычной музыки и изображений.
         // Этот этап не прерывается при переходе игрока в фоновый режим.
-        for (let i = 0; i < priorityMusicFiles.length; i++) {
-            const file = priorityMusicFiles[i];
+        for (let i = 0; i < criticalAudioFiles.length; i++) {
+            const file = criticalAudioFiles[i];
             const result = await loadOneTrack(file.primaryKey, file.path);
             recordMusicResult(result);
         }
 
-        // После четырёх звуков обычные треки и изображения загружаются параллельно.
+        // После критических звуков обычные треки и изображения загружаются параллельно.
         let concurrency = LOW_MEMORY_MODE ? 3 : 4;
         let musicWorkers = [];
         for (let i = 0; i < Math.min(concurrency, regularMusicFiles.length); i++) {
