@@ -3519,12 +3519,17 @@ function tickGurrenThrownDrill(ctxB,dt) {
             }
         }
     }
+    var currentDrillImpact=_superState.gurrenDrillImpact;
     var gurrenDrillAttackActive=!!(
         _superState.gurrenDrillCharge||
         _superState.gurrenThrownDrill||
-        _superState.gurrenDrillImpact
+        (currentDrillImpact&&!currentDrillImpact.explosionStarted)
     );
-    if(_mbGurrenGifPlayer&&!gurrenDrillAttackActive)_mbGurrenGifPlayer.tailLooping=false;
+    // Повтор последних кадров нужен только до начала взрыва. На взрыве фиксируем текущий кадр.
+    if(_mbGurrenGifPlayer&&(!gurrenDrillAttackActive||
+        (currentDrillImpact&&currentDrillImpact.explosionStarted))){
+        _mbGurrenGifPlayer.tailLooping=false;
+    }
     if(_superState.gurrenDrillVisual&&_mbGurrenGifPlayer.finished&&!gurrenDrillAttackActive){
         _superState.gurrenDrillVisual=null;
     }
@@ -5662,16 +5667,18 @@ function renderGurrenAnimeDrill(drawCtx,x,y,angle,scale,spin,holdFinishedFrame){
     var player=_mbGurrenGifPlayer;
     if(!player.decoder&&!player.failed)mbEnsureGurrenDrillGifDecoder();
     var now=performance.now();
+    var currentImpact=_superState&&_superState.gurrenDrillImpact;
     var attackActive=!!(_superState&&(
         _superState.gurrenDrillCharge||
         _superState.gurrenThrownDrill||
-        _superState.gurrenDrillImpact
+        (currentImpact&&!currentImpact.explosionStarted)
     ));
-    if(!attackActive)player.tailLooping=false;
+    var tailLoopAllowed=attackActive&&!(currentImpact&&currentImpact.explosionStarted);
+    if(!tailLoopAllowed)player.tailLooping=false;
     if(player.decoder&&player.frameCount>0&&!player.decoding&&player.frame&&now>=player.nextFrameAt&&
-        (!player.finished||(player.tailLooping&&attackActive))){
+        (!player.finished||(player.tailLooping&&tailLoopAllowed))){
         var nextIndex=player.frameIndex+1;
-        if(player.finished&&player.tailLooping&&attackActive){
+        if(player.finished&&player.tailLooping&&tailLoopAllowed){
             // После первого прохода крутим только последние три кадра до завершения всей атаки.
             var tailStart=Math.max(0,player.frameCount-3);
             if(nextIndex>=player.frameCount||nextIndex<tailStart)nextIndex=tailStart;
@@ -5681,7 +5688,7 @@ function renderGurrenAnimeDrill(drawCtx,x,y,angle,scale,spin,holdFinishedFrame){
             // а визуально последние три кадра продолжают повторяться, пока атака активна.
             player.finished=true;
             var attackTailStart=Math.max(0,player.frameCount-3);
-            if(attackActive&&player.frameCount>0){
+            if(tailLoopAllowed&&player.frameCount>0){
                 player.tailLooping=true;
                 mbDecodeGurrenDrillFrame(attackTailStart);
             }else{
@@ -5693,7 +5700,7 @@ function renderGurrenAnimeDrill(drawCtx,x,y,angle,scale,spin,holdFinishedFrame){
         }
     }
     // После завершения атаки цикл прекращается; при активной атаке удерживаем её последние кадры.
-    if(!player.frame||(player.finished&&!holdFinishedFrame&&!(player.tailLooping&&attackActive)))return false;
+    if(!player.frame||(player.finished&&!holdFinishedFrame&&!(player.tailLooping&&tailLoopAllowed)))return false;
     var sizeScale=Math.max(0.65,Math.min(1.6,Number(scale)||1));
     var width=364*sizeScale,height=width*(360/528);
     drawCtx.save();
