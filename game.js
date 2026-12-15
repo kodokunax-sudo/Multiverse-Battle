@@ -1085,7 +1085,8 @@ window.mbFlushCloudSave = mbFlushCloudSave;
 window.MBBuildCloudExitSnapshot = function () {
     var targetSlot = currentSlot;
     var userId = mbCurrentCloudUserId();
-    if (!userId || targetSlot < 0 || targetSlot >= MB_SAVE_SLOT_COUNT ||
+    if (!userId || mbCloudSyncReadyForUser !== userId ||
+        targetSlot < 0 || targetSlot >= MB_SAVE_SLOT_COUNT ||
         mbLoadedSlotOwner !== targetSlot || mbSlotDeleteInProgress ||
         mbCloudRecoveryPendingSlot === targetSlot ||
         !mbIsSlotWriteAllowed(targetSlot)) return null;
