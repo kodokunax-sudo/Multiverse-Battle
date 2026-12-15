@@ -3537,8 +3537,9 @@
     registerCloudSaveWorker();
 
     function sendFinalCloudSaveAndRelease(snapshot, closingUserId) {
-        if (!snapshot || !snapshot.saveData || !currentUser ||
-            currentUser.id !== closingUserId ||
+        if (!snapshot || !snapshot.saveData ||
+            typeof snapshot.expectedUpdatedAt !== 'string' || !snapshot.expectedUpdatedAt ||
+            !currentUser || currentUser.id !== closingUserId ||
             accountSessionBlocked ||
             activeAccountSessionUserId !== closingUserId ||
             !activeAccountSessionId || !activeAccountAuthSessionId) return false;
@@ -3561,6 +3562,7 @@
             accessToken: accessToken,
             sessionId: activeAccountSessionId,
             slotIndex: slotIndex,
+            expectedUpdatedAt: snapshot.expectedUpdatedAt,
             saveData: snapshot.saveData
         };
 
@@ -3583,6 +3585,7 @@
         // complete final snapshot fits; larger saves are sent by the Service Worker.
         var body = JSON.stringify({
             p_save_data: payload.saveData,
+            p_expected_updated_at: payload.expectedUpdatedAt,
             p_session_id: payload.sessionId,
             p_slot_index: payload.slotIndex
         });
