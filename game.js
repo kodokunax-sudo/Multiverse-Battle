@@ -3733,7 +3733,7 @@ function performGacha(type) {
     renderPoints();
     startGachaAnimation(card, type);
 }
-function rollGachaRarity(type) {
+function mbGetGachaRarityWeights(type) {
     const distributions = {
         common: { "Мифическая": 1, "Эпик": 2, "Сверх редкая": 8, "Редкая": 20, "Обычная": 69 },
         rare: { "Мифическая": 3, "Эпик": 7, "Сверх редкая": 20, "Редкая": 60, "Обычная": 10 },
@@ -3744,7 +3744,125 @@ function rollGachaRarity(type) {
         secret: { "Секретная": 20, "Легендарная": 80 },
         star: { "Звёздная": 10, "Секретная": 90 }
     };
-    return mbRollWeightedRarity(distributions[type] || { "Обычная": 100 });
+    return Object.assign({}, distributions[type] || { "Обычная": 100 });
+}
+
+// Возвращает точные шансы этой крутки по той же формуле, что использует rollGachaRarity/createCard.
+window.MBGetGachaOdds = function(type) {
+    const adjustedWeights = mbApplyRarityDropPotion(mbGetGachaRarityWeights(type));
+    const rarityPotion = mbGetActiveRarityDropPotion();
+    const characterPotion = mbGetActiveCharacterDropPotion();
+    const rarityPotionApplied = !!(
+        rarityPotion &&
+        Object.prototype.hasOwnProperty.call(adjustedWeights, rarityPotion.rarity) &&
+        Number(adjustedWeights[rarityPotion.rarity]) > 0
+    );
+    let characterPotionApplied = false;
+
+    const templatePools = {};
+    Object.keys(adjustedWeights).forEach(function(rarity) {
+        let templates = (customCardTemplates[rarity] || []).filter(function(template) {
+            if (!template || !template.name || template.name === "Белоус") return false;
+            if (template.patchId && !(window.MBPatches && window.MBPatches.isUnlocked(template.patchId))) return false;
+            if (template.gurrenCard === true && mbHasGurrenCard()) return false;
+            if (rarity === "Звёздная" && mbHasDuplicateStarCharacter(template.name)) return false;
+            return true;
+        });
+        const minRebirth = rarity === "Секретная" ? 1 : 0;
+        const validTemplates = templates.filter(function(template) {
+            return mode === "moder" || (template.minRebirth || minRebirth) <= rebirthCount;
+        });
+
+        if (rarity === "Звёздная") {
+            templatePools[rarity] = validTemplates;
+        } else {
+            // createCard falls back to the full rarity template list if rebirth filtering
+            // leaves no valid templates. Mirror that behavior for displayed probabilities.
+            templatePools[rarity] = validTemplates.length ? validTemplates : templates;
+        }
+        templatePools[rarity]._usesCharacterPotion = validTemplates.length > 0;
+    });
+
+    // If every Star card is already owned/unavailable, performGacha converts the 10% Star
+    // result into a Secret card. Move that exact probability mass to Secret.
+    if (type === "star" && (!templatePools["Звёздная"] || !templatePools["Звёздная"].length)) {
+        adjustedWeights["Секретная"] = (Number(adjustedWeights["Секретная"]) || 0) +
+            (Number(adjustedWeights["Звёздная"]) || 0);
+        delete adjustedWeights["Звёздная"];
+    }
+
+    const totalWeight = Object.keys(adjustedWeights).reduce(function(total, rarity) {
+        const weight = Number(adjustedWeights[rarity]);
+        return total + (Number.isFinite(weight) && weight > 0 ? weight : 0);
+    }, 0);
+    const rows = [];
+
+    Object.keys(adjustedWeights).forEach(function(rarity) {
+        const weight = Number(adjustedWeights[rarity]);
+        if (!Number.isFinite(weight) || weight <= 0 || totalWeight <= 0) return;
+        const rarityChance = weight / totalWeight * 100;
+        const templates = templatePools[rarity] || [];
+        const cards = [];
+
+        if (!templates.length) {
+            cards.push({ name: "???", chance: rarityChance, withinRarity: 100, boosted: false });
+        } else {
+            const potionCanApply = !!(
+                characterPotion &&
+                templatePools[rarity]._usesCharacterPotion &&
+                characterPotion.rarity === rarity
+            );
+            const targetIndex = potionCanApply
+                ? templates.findIndex(function(template) { return template && template.name === characterPotion.name; })
+                : -1;
+            const targetWeight = Number(characterPotion && characterPotion.multiplier) === 1.5 ? 1.5 : 2;
+            const templateTotal = targetIndex >= 0
+                ? templates.length - 1 + targetWeight
+                : templates.length;
+            if (targetIndex >= 0) characterPotionApplied = true;
+
+            const cardOddsByName = new Map();
+            templates.forEach(function(template, index) {
+                const cardWeight = index === targetIndex ? targetWeight : 1;
+                const withinRarity = cardWeight / templateTotal * 100;
+                const chance = rarityChance * cardWeight / templateTotal;
+                const previous = cardOddsByName.get(template.name);
+                if (previous) {
+                    previous.chance += chance;
+                    previous.withinRarity += withinRarity;
+                    previous.boosted = previous.boosted || index === targetIndex;
+                } else {
+                    cardOddsByName.set(template.name, {
+                        name: template.name,
+                        chance: chance,
+                        withinRarity: withinRarity,
+                        boosted: index === targetIndex
+                    });
+                }
+            });
+            cardOddsByName.forEach(function(card) { cards.push(card); });
+            cards.sort(function(a, b) { return b.chance - a.chance || a.name.localeCompare(b.name, "ru"); });
+        }
+
+        rows.push({ rarity: rarity, chance: rarityChance, cards: cards });
+    });
+
+    rows.sort(function(a, b) {
+        return b.chance - a.chance || a.rarity.localeCompare(b.rarity, "ru");
+    });
+    return {
+        type: type,
+        rows: rows,
+        rarityPotion: rarityPotion,
+        characterPotion: characterPotion,
+        rarityPotionApplied: rarityPotionApplied,
+        characterPotionApplied: characterPotionApplied,
+        totalWeight: totalWeight
+    };
+};
+
+function rollGachaRarity(type) {
+    return mbRollWeightedRarity(mbGetGachaRarityWeights(type));
 }
 function getRarityColor(rarity) { let colors = { "Обычная": "#ffffff", "Редкая": "#17a2b8", "Сверх редкая": "#28a745", "Эпик": "#9b59b6", "Мифическая": "#e74c3c", "Легендарная": "#ffd700", "Секретная": "#ff6b6b", "Звёздная": "#f3f9ff" }; return colors[rarity] || "#ffffff"; }
 function getRarityEmoji(rarity) { let emojis = { "Обычная": "⚪", "Редкая": "🔵", "Сверх редкая": "🟢", "Эпик": "🟣", "Мифическая": "🔴", "Легендарная": "🟡", "Секретная": "💎", "Звёздная": "🌟" }; return emojis[rarity] || "❓"; }
