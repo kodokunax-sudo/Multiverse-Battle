@@ -449,6 +449,54 @@
                     beamWidth + antiRadius * 1.44, label, COLORS.active, false);
                 return;
             }
+            if (type === "laser" || type === "barrierlaser") {
+                var laserBounds = opts.antiSpiralBounds || {left:0,right:400,top:55,bottom:500};
+                var isBarrier = type === "barrierlaser";
+                var laserBand = (isBarrier ? number(a.thickness, 38) : 23) / 2 + antiRadius;
+                var verticalLaser = a.orientation === "vertical";
+                var laserIsWarning = number(a.warning, 0) > 0 || state === "warning";
+                if (verticalLaser) {
+                    drawRect(ctx, x - laserBand, laserBounds.top + 5, laserBand * 2,
+                        laserBounds.bottom - laserBounds.top - 7,
+                        label + (laserIsWarning ? " telegraph" : ""),
+                        laserIsWarning ? COLORS.warning : COLORS.active, laserIsWarning, false);
+                } else {
+                    drawRect(ctx, laserBounds.left, y - laserBand,
+                        laserBounds.right - laserBounds.left, laserBand * 2,
+                        label + (laserIsWarning ? " telegraph" : ""),
+                        laserIsWarning ? COLORS.warning : COLORS.active, laserIsWarning, false);
+                }
+                return;
+            }
+            if (type === "zonelaser") {
+                var zoneBounds = opts.antiSpiralBounds || {left:0,right:400,top:55,bottom:500};
+                var zoneHeight = Math.min(number(a.height, 96), zoneBounds.bottom - zoneBounds.top - 12);
+                var zoneTravel = number(a.sweepDistance, 96);
+                var zoneStartTop = a.zone === "upper" ? zoneBounds.top + 5 : zoneBounds.bottom - zoneHeight - 5;
+                var zoneIsWarning = number(a.warning, 0) > 0;
+                var zoneTop = zoneIsWarning ? zoneStartTop : (a.zone === "upper"
+                    ? Math.min(zoneBounds.bottom - zoneHeight - 2,
+                        zoneStartTop + zoneTravel * Math.max(0, Math.min(1, 1 - number(a.life, 0) / number(a.maxLife, 42))))
+                    : Math.max(zoneBounds.top + 2,
+                        zoneStartTop - zoneTravel * Math.max(0, Math.min(1, 1 - number(a.life, 0) / number(a.maxLife, 42)))));
+                drawRect(ctx, zoneBounds.left, zoneTop, zoneBounds.right - zoneBounds.left, zoneHeight,
+                    label + (zoneIsWarning ? " telegraph" : ""),
+                    zoneIsWarning ? COLORS.warning : COLORS.active, zoneIsWarning, false);
+                return;
+            }
+            if (type === "fatetrace") {
+                if (String(a.phase || "") !== "rewind" || !Array.isArray(a.path)) return;
+                var traceFrame = number(opts.antiSpiralFrame, -1);
+                var hotSegments = a.hotUntil || {};
+                for (var traceIndex = 0; traceIndex < a.path.length - 1; traceIndex++) {
+                    if (number(hotSegments[traceIndex], 0) <= traceFrame) continue;
+                    var traceStart = a.path[traceIndex], traceEnd = a.path[traceIndex + 1];
+                    if (!traceStart || !traceEnd) continue;
+                    drawLine(ctx, traceStart.x, traceStart.y, traceEnd.x, traceEnd.y,
+                        (antiRadius + 7) * 2, "FATE TRACE", COLORS.active, false);
+                }
+                return;
+            }
             if (type === "mark") {
                 if (!a.burst) {
                     drawCircle(ctx, x, y, number(a.radius, 0), label + " telegraph", COLORS.warning, true, false);
