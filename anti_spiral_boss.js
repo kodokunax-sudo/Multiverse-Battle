@@ -5060,6 +5060,19 @@
             if(asBossApproachFrames>=8&&!asWinPending&&!asDefeatPending)asStartBrokenReality(now);
         }
         if (typeof window.MBDrawGoldExperience === "function") window.MBDrawGoldExperience(c);
+        if (typeof window.MBHitboxDebugIsEnabled === "function" && window.MBHitboxDebugIsEnabled() && asState === "fight") {
+            var debugPlatforms = [];
+            for (var debugIndex = 0; debugIndex < asPlatforms.length; debugIndex++) {
+                if (!asPlatformIsVisible(debugIndex, now) && debugIndex !== asSafePlatformIndex()) continue;
+                var debugGeometry = asPlatformGeometry(asPlatforms[debugIndex], debugIndex, now);
+                if (debugGeometry) debugPlatforms.push({
+                    x: debugGeometry.x, y: debugGeometry.y,
+                    w: debugGeometry.w, h: debugGeometry.h,
+                    label: "PLATFORM " + (debugIndex + 1)
+                });
+            }
+            window.MBDrawHitboxOverlay(c, { extraRects: debugPlatforms });
+        }
         asAnimFrame=requestAnimationFrame(asRender);
     }
     function startAntiSpiralBossFight(graphicsModeChoice) {
