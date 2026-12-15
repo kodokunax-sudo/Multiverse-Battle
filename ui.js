@@ -1528,6 +1528,79 @@ function renderModerControls() { let el = document.getElementById("moderControls
 
 function renderCheckpoints() { let c = document.getElementById("checkpointList"); let html = ''; let maxCp = Math.max(highestCheckpoint, Math.floor(wave / 50) * 50); for (let cp = 50; cp <= maxCp; cp += 50) { let unlocked = cp <= highestCheckpoint; html += '<div class="checkpoint-item" style="opacity:' + (unlocked ? '1' : '0.5') + '"><div>🚩 Волна ' + cp + (unlocked ? '' : ' 🔒') + '</div><button class="btn ' + (activeCheckpoint === cp ? 'auto-active' : '') + '" style="padding:6px 12px;" onclick="toggleCheckpoint(' + cp + ')" ' + (unlocked ? '' : 'disabled') + '>' + (activeCheckpoint === cp ? 'Выбрано ✅' : 'Выбрать ▶') + '</button></div>'; } c.innerHTML = html || "<div style='text-align:center;padding:15px;color:#888;font-weight:bold;'>Дойдите до 50 волны</div>"; }
 
+// Точные проценты выпадения для выбранного типа крутки.
+window.showGachaOdds = function(type) {
+    const labels = {
+        common: "Обычная крутка", rare: "Редкая крутка", superRare: "Сверхредкая крутка",
+        epic: "Эпическая крутка", mythic: "Мифическая крутка", legendary: "Легендарная крутка",
+        secret: "Секретная крутка", star: "Звёздная крутка"
+    };
+    if (typeof window.MBGetGachaOdds !== "function") {
+        if (typeof showFloatingText === "function") showFloatingText("Расчёт шансов пока недоступен.", "#ff7777");
+        return;
+    }
+    const odds = window.MBGetGachaOdds(type);
+    if (!odds || !Array.isArray(odds.rows)) return;
+    const formatPercent = function(value) {
+        const number = Number(value) || 0;
+        if (number > 0 && number < 0.00000001) return number.toExponential(2).replace(".", ",") + "%";
+        return number.toLocaleString("ru-RU", { maximumFractionDigits: 8 }) + "%";
+    };
+    const rarityPotion = odds.rarityPotion;
+    const characterPotion = odds.characterPotion;
+    let html = '<div style="max-height:72vh;overflow-y:auto;padding:2px 3px;color:#f5f2ff;">';
+    html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;">';
+    html += '<div><div style="font-size:10px;font-weight:900;letter-spacing:1.2px;color:#c9b8ff;">ТАБЛИЦА ВЕРОЯТНОСТЕЙ</div>';
+    html += '<h2 style="margin:3px 0 0;font-size:21px;">' + (labels[type] || "Крутка") + '</h2></div><span style="font-size:25px;">📊</span></div>';
+    html += '<p style="font-size:12px;line-height:1.45;color:#c8c3d6;margin:0 0 12px;">Шанс каждой карты за одну крутку. Проценты пересчитываются с учётом доступных персонажей и активных зелий.</p>';
+
+    if (rarityPotion || characterPotion) {
+        html += '<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">';
+        if (rarityPotion) {
+            html += '<div style="padding:8px 10px;border-radius:9px;background:rgba(156,112,255,.13);border:1px solid rgba(187,157,255,.3);font-size:11px;">';
+            html += '🍀 Зелье редкости: <b>' + escapeHtml(rarityPotion.rarity) + ' ×' + String(Number(rarityPotion.multiplier) || 2).replace(".", ",") + '</b>';
+            html += odds.rarityPotionApplied ? ' <span style="color:#9fffc1;">· учтено в расчёте</span>' : ' <span style="color:#ffcf8a;">· не влияет на эту крутку</span>';
+            html += '</div>';
+        }
+        if (characterPotion) {
+            html += '<div style="padding:8px 10px;border-radius:9px;background:rgba(117,91,190,.13);border:1px solid rgba(164,139,255,.28);font-size:11px;">';
+            html += '🧪 Зелье персонажа: <b>' + escapeHtml(characterPotion.name) + ' ×' + String(Number(characterPotion.multiplier) || 2).replace(".", ",") + '</b> (' + escapeHtml(characterPotion.rarity) + ')';
+            html += odds.characterPotionApplied ? ' <span style="color:#9fffc1;">· учтено в расчёте</span>' : ' <span style="color:#ffcf8a;">· не влияет на эту крутку</span>';
+            html += '</div>';
+        }
+        html += '</div>';
+    } else {
+        html += '<div style="padding:8px 10px;margin-bottom:12px;border-radius:9px;background:rgba(255,255,255,.045);font-size:11px;color:#aaa;">Активных зелий удачи нет. Показаны базовые шансы.</div>';
+    }
+
+    odds.rows.forEach(function(row) {
+        const cards = Array.isArray(row.cards) ? row.cards : [];
+        html += '<details style="margin:7px 0;padding:9px 10px;border-radius:10px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);">';
+        html += '<summary style="display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;list-style-position:inside;">';
+        html += '<span style="font-size:12px;font-weight:850;">' + escapeHtml(row.rarity) + ' <small style="font-weight:500;color:#999;">(' + cards.length + ')</small></span>';
+        html += '<b style="color:#e5d7ff;font-size:13px;white-space:nowrap;">' + formatPercent(row.chance) + '</b></summary>';
+        html += '<div style="margin-top:8px;border-top:1px solid rgba(255,255,255,.08);padding-top:6px;">';
+        if (!cards.length) {
+            html += '<div style="font-size:11px;color:#aaa;padding:5px 2px;">Нет доступных карт этой редкости.</div>';
+        } else {
+            cards.forEach(function(card) {
+                html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 2px;border-bottom:1px solid rgba(255,255,255,.045);">';
+                html += '<span style="min-width:0;font-size:11px;overflow-wrap:anywhere;' + (card.boosted ? 'color:#e2c7ff;font-weight:850;' : 'color:#d7d3e2;') + '">' + (card.boosted ? '🍀 ' : '') + escapeHtml(card.name) + '</span>';
+                html += '<b style="flex-shrink:0;font-size:11px;color:' + (card.boosted ? '#d9b8ff' : '#c8c1da') + ';">' + formatPercent(card.chance) + '</b>';
+                html += '</div>';
+            });
+        }
+        html += '</div></details>';
+    });
+
+    html += '<p style="font-size:10px;line-height:1.4;color:#888;margin:10px 2px 0;">Шанс персонажа = шанс его редкости × его доля среди карт этой редкости. При зелье персонажа выделенная карта получает увеличенный вес.</p>';
+    html += '<button type="button" class="btn" style="width:100%;margin-top:12px;padding:10px;background:#39334d;color:#fff;border:1px solid rgba(255,255,255,.12);" onclick="closeModal()">Закрыть</button>';
+    const modal = document.getElementById("modalContent");
+    const overlay = document.getElementById("modalOverlay");
+    if (modal) modal.innerHTML = html;
+    if (overlay) overlay.style.display = "flex";
+};
+
 // ========== РЕНДЕР ГАЧА ==========
 function renderGachaTab() {
     let container = document.getElementById("gachaItems");
@@ -1550,7 +1623,9 @@ function renderGachaTab() {
         html += '<div><strong>' + t.icon + ' ' + t.name + ' крутка</strong>';
         html += '<br><small>' + displayPrice + ' | ' + bought + '/' + max + ' за цикл</small>';
         html += '<br><small style="color:#aaa;">Мин: ' + t.minRarity + ' | Макс: ' + t.maxRarity + ' (' + t.maxChance + '%)</small></div>';
-        html += '<button class="btn btn-primary gacha-btn" onclick="performGacha(\'' + t.id + '\')" ' + (!canBuy ? 'disabled' : '') + '>Крутить</button>';
+        html += '<div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">';
+        html += '<button type="button" class="btn" style="min-width:30px;width:30px;height:30px;padding:0;border-radius:50%;background:#39334d;color:#e5d7ff;border:1px solid rgba(255,255,255,.18);font-weight:900;" title="Шансы выпадения" onclick="showGachaOdds(&#39;' + t.id + '&#39;)">?</button>';
+        html += '<button class="btn btn-primary gacha-btn" onclick="performGacha(\'' + t.id + '\')" ' + (!canBuy ? 'disabled' : '') + '>Крутить</button></div>';
         html += '</div>';
     });
     if ((typeof legendaryGachaTokens !== 'undefined' && legendaryGachaTokens > 0) || (typeof mode !== 'undefined' && mode === "moder")) {
@@ -1563,7 +1638,7 @@ function renderGachaTab() {
         html += '<div><strong>🟡 Легендарная крутка</strong>';
         html += '<br><small>' + displayPrice + ' | ' + bought + '/' + max + ' за цикл | Разрешений: ' + tokenDisplay + '</small>';
         html += '<br><small style="color:#aaa;">Мин: Мифическая | Макс: Секретная (2%)</small></div>';
-        html += '<button class="btn btn-primary gacha-btn legendary-btn" onclick="performGacha(\'legendary\')" ' + (!canBuy ? 'disabled' : '') + '>Крутить</button>';
+        html += '<div style="display:flex;gap:6px;align-items:center;flex-shrink:0;"><button type="button" class="btn" style="min-width:30px;width:30px;height:30px;padding:0;border-radius:50%;background:#443b25;color:#ffe7a0;border:1px solid rgba(255,215,0,.3);font-weight:900;" title="Шансы выпадения" onclick="showGachaOdds(&#39;legendary&#39;)">?</button><button class="btn btn-primary gacha-btn legendary-btn" onclick="performGacha(\'legendary\')" ' + (!canBuy ? 'disabled' : '') + '>Крутить</button></div>';
         html += '</div>';
     }
     {
@@ -1586,8 +1661,8 @@ function renderGachaTab() {
             html += '<div><strong>🟣 Секретная крутка</strong>';
             html += '<br><small>' + displayPrice + ' | Разрешений: ' + tokenDisplay + '</small>';
             html += '<br><small style="color:#aaa;">Легендарная (80%) | Секретная (20%)</small></div>';
-            html += '<button class="btn btn-primary gacha-btn secret-btn" onclick="performGacha(&#39;secret&#39;)" ' +
-                (!canBuy ? 'disabled' : '') + '>' + (isModerator ? 'Крутить' : (hasFreeSpin ? '🎁 Крутить бесплатно' : 'Крутить')) + '</button>';
+            html += '<div style="display:flex;gap:6px;align-items:center;flex-shrink:0;"><button type="button" class="btn" style="min-width:30px;width:30px;height:30px;padding:0;border-radius:50%;background:#43264a;color:#ffd9ff;border:1px solid rgba(255,0,255,.3);font-weight:900;" title="Шансы выпадения" onclick="showGachaOdds(&#39;secret&#39;)">?</button><button class="btn btn-primary gacha-btn secret-btn" onclick="performGacha(&#39;secret&#39;)" ' +
+                (!canBuy ? 'disabled' : '') + '>' + (isModerator ? 'Крутить' : (hasFreeSpin ? '🎁 Крутить бесплатно' : 'Крутить')) + '</button></div>';
             html += '</div>';
         }
     }
@@ -1616,8 +1691,8 @@ function renderGachaTab() {
             ? '<br><small style="color:#c9eaff;">В коллекции уже ' + ownedStarCount + ' звёздных карт. Крутка продолжает выдавать новых персонажей без повторов.</small>'
             : '<br><small style="color:#aaa;">Токен: 10% шанс за победу над боссом на каждой 100-й волне</small>';
         html += '</div>';
-        html += '<button class="btn btn-primary gacha-btn star-btn" onclick="performGacha(&#39;star&#39;)" ' +
-            (!canBuy ? 'disabled' : '') + '>' + (canBuy ? (isModerator ? 'Крутить' : (hasFreeSpin ? '🎁 Крутить бесплатно' : 'Крутить')) : (tokens <= 0 ? '🔒 Нет токена' : 'Недоступно')) + '</button>';
+        html += '<div style="display:flex;gap:6px;align-items:center;flex-shrink:0;"><button type="button" class="btn" style="min-width:30px;width:30px;height:30px;padding:0;border-radius:50%;background:#243c50;color:#d9f3ff;border:1px solid rgba(145,205,255,.35);font-weight:900;" title="Шансы выпадения" onclick="showGachaOdds(&#39;star&#39;)">?</button><button class="btn btn-primary gacha-btn star-btn" onclick="performGacha(&#39;star&#39;)" ' +
+            (!canBuy ? 'disabled' : '') + '>' + (canBuy ? (isModerator ? 'Крутить' : (hasFreeSpin ? '🎁 Крутить бесплатно' : 'Крутить')) : (tokens <= 0 ? '🔒 Нет токена' : 'Недоступно')) + '</button></div>';
         html += '</div>';
     }
     if (!html) html = '<div style="text-align:center;color:#888;padding:20px;font-weight:bold;">🔒 Победите нового босса (каждые 50 волн) чтобы открыть легендарные и секретные крутки!</div>';
