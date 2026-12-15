@@ -30,6 +30,7 @@
     var activeAccountAuthSessionId = null;
     var activeAccountSessionUserId = null;
     var activeAccountSessionHeartbeatTimer = null;
+    var cloudSaveWorkerRegistration = null;
     var clientTabSessionId = null;
     var accountSessionBlocked = false;
     var accountSessionLockOverlay = null;
@@ -3509,6 +3510,128 @@
         return 'mb-multiverse-battle-auth-slot-' + slot;
     }
 
+    function registerCloudSaveWorker() {
+        if (typeof navigator === 'undefined' || !navigator.serviceWorker) return;
+        if (!window.isSecureContext && window.location.protocol !== 'https:' &&
+            window.location.hostname !== 'localhost') return;
+
+        try {
+            navigator.serviceWorker.register('./mb-cloud-save-sw.js?v=1', {
+                scope: './',
+                updateViaCache: 'none'
+            }).then(function (registration) {
+                cloudSaveWorkerRegistration = registration;
+                if (registration.active && registration.active.state === 'activated') return registration;
+                return navigator.serviceWorker.ready;
+            }).then(function (registration) {
+                cloudSaveWorkerRegistration = registration || cloudSaveWorkerRegistration;
+                console.info('[MB cloud] Exit-save worker is ready.');
+            }).catch(function (error) {
+                console.warn('[MB cloud] Exit-save worker unavailable:', error && error.message ? error.message : error);
+            });
+        } catch (error) {
+            console.warn('[MB cloud] Exit-save worker registration failed:', error && error.message ? error.message : error);
+        }
+    }
+
+    registerCloudSaveWorker();
+
+    function sendFinalCloudSaveAndRelease(snapshot, closingUserId) {
+        if (!snapshot || !snapshot.saveData || !currentUser ||
+            currentUser.id !== closingUserId ||
+            accountSessionBlocked ||
+            activeAccountSessionUserId !== closingUserId ||
+            !activeAccountSessionId || !activeAccountAuthSessionId) return false;
+
+        var config = window.MB_SUPABASE_CONFIG || {};
+        var url = typeof config.url === 'string' ? config.url.replace(/\/+$/, '') : '';
+        var storedSession = null;
+        try {
+            storedSession = JSON.parse(localStorage.getItem(authStorageKeyForSlot(getCurrentGameSlot())) || 'null');
+        } catch (_error) {}
+        var accessToken = storedSession && storedSession.access_token;
+        if (!url || !config.anonKey || !accessToken || typeof window.fetch !== 'function') return false;
+
+        var slotIndex = Number(snapshot.slotIndex);
+        if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex > 4) return false;
+
+        var payload = {
+            url: url,
+            anonKey: config.anonKey,
+            accessToken: accessToken,
+            sessionId: activeAccountSessionId,
+            slotIndex: slotIndex,
+            saveData: snapshot.saveData
+        };
+
+        var worker = cloudSaveWorkerRegistration && cloudSaveWorkerRegistration.active;
+        if (!worker && navigator.serviceWorker) worker = navigator.serviceWorker.controller;
+        if (worker && worker.state === 'activated' && typeof worker.postMessage === 'function') {
+            try {
+                worker.postMessage({ type: 'MB_FINAL_CLOUD_SAVE', payload: payload });
+                stopActiveAccountSessionHeartbeat();
+                activeAccountSessionUserId = null;
+                activeAccountSessionId = null;
+                activeAccountAuthSessionId = null;
+                return true;
+            } catch (error) {
+                console.warn('[MB cloud] Could not hand final save to worker:', error && error.message ? error.message : error);
+            }
+        }
+
+        // A page keepalive request has a small body budget. Use it only when the
+        // complete final snapshot fits; larger saves are sent by the Service Worker.
+        var body = JSON.stringify({
+            p_save_data: payload.saveData,
+            p_session_id: payload.sessionId,
+            p_slot_index: payload.slotIndex
+        });
+        var bodyBytes = typeof Blob !== 'undefined' ? new Blob([body]).size : body.length * 3;
+        if (bodyBytes > 60 * 1024) return false;
+
+        var request;
+        try {
+            request = window.fetch(url + '/rest/v1/rpc/write_player_cloud_save_and_release_session', {
+                method: 'POST',
+                keepalive: true,
+                headers: {
+                    'apikey': payload.anonKey,
+                    'Authorization': 'Bearer ' + payload.accessToken,
+                    'Content-Type': 'application/json'
+                },
+                body: body
+            });
+        } catch (error) {
+            console.warn('[MB cloud] Final keepalive request could not start:', error && error.message ? error.message : error);
+            return false;
+        }
+
+        stopActiveAccountSessionHeartbeat();
+        activeAccountSessionUserId = null;
+        activeAccountSessionId = null;
+        activeAccountAuthSessionId = null;
+        Promise.resolve(request).then(function (response) {
+            if (!response.ok) return response.text().then(function (message) {
+                throw new Error('HTTP ' + response.status + ': ' + message.slice(0, 300));
+            });
+        }).catch(function (error) {
+            console.warn('[MB cloud] Final keepalive save failed:', error && error.message ? error.message : error);
+            try {
+                window.fetch(url + '/rest/v1/rpc/mb_release_active_account_session', {
+                    method: 'POST',
+                    keepalive: true,
+                    headers: {
+                        'apikey': payload.anonKey,
+                        'Authorization': 'Bearer ' + payload.accessToken,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ p_session_id: payload.sessionId })
+                }).catch(function () {});
+            } catch (_releaseError) {}
+        });
+        return true;
+    }
+
     function migrateLegacyAuthSession() {
         var config = window.MB_SUPABASE_CONFIG || {};
         var projectRef = '';
@@ -3951,59 +4074,49 @@
             trackGameAnalytics(false);
         }
     });
-    window.addEventListener('pagehide', function () {
+    window.addEventListener('pagehide', function (event) {
         trackGameAnalytics(true);
         var closingUserId = currentUser && currentUser.id;
         if (!closingUserId) return;
 
-        // Start final cloud sync, but releasing the account lock must not wait
-        // for a request to finish after this document has been closed.
-        if (typeof window.mbFlushCloudSave === 'function') {
-            window.mbFlushCloudSave().catch(function (error) {
-                console.warn('[MB cloud] Final sync on exit failed:', error && error.message ? error.message : error);
-            });
+        // Entering the back/forward cache is not a real exit. Save normally but
+        // keep the active account lease so the restored page can continue.
+        if (event && event.persisted) {
+            if (typeof window.mbFlushCloudSave === 'function') {
+                window.mbFlushCloudSave().catch(function (error) {
+                    console.warn('[MB cloud] Background sync before cache:', error && error.message ? error.message : error);
+                });
+            }
+            return;
         }
 
         if (activeAccountSessionUserId !== closingUserId ||
             !activeAccountSessionId || !activeAccountAuthSessionId) return;
 
-        var sessionId = activeAccountSessionId;
-        var config = window.MB_SUPABASE_CONFIG || {};
-        var storedSession = null;
+        var exitSnapshot = null;
         try {
-            storedSession = JSON.parse(localStorage.getItem(authStorageKeyForSlot(getCurrentGameSlot())) || 'null');
-        } catch (_error) {}
-        var accessToken = storedSession && storedSession.access_token;
-        var url = typeof config.url === 'string' ? config.url.replace(/\/+$/, '') : '';
-        if (!url || !config.anonKey || !accessToken || typeof window.fetch !== 'function') {
-            releaseActiveAccountSession(closingUserId);
-            return;
-        }
-
-        var releaseRequest;
-        try {
-            releaseRequest = window.fetch(url + '/rest/v1/rpc/mb_release_active_account_session', {
-                method: 'POST',
-                keepalive: true,
-                headers: {
-                    'apikey': config.anonKey,
-                    'Authorization': 'Bearer ' + accessToken,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ p_session_id: sessionId })
-            });
+            if (typeof window.MBBuildCloudExitSnapshot === 'function') {
+                exitSnapshot = window.MBBuildCloudExitSnapshot();
+            }
         } catch (error) {
-            console.warn('[MB account session] Unload release could not start:', error && error.message ? error.message : error);
-            releaseActiveAccountSession(closingUserId);
-            return;
+            console.warn('[MB cloud] Could not create final snapshot:', error && error.message ? error.message : error);
         }
 
-        stopActiveAccountSessionHeartbeat();
-        activeAccountSessionUserId = null;
-        activeAccountSessionId = null;
-        activeAccountAuthSessionId = null;
-        Promise.resolve(releaseRequest).catch(function (error) {
-            console.warn('[MB account session] Unload release failed; server lease will expire:', error && error.message ? error.message : error);
+        // The worker writes the snapshot and releases the server lease in one
+        // transaction. Never release the lease in parallel with that write.
+        if (exitSnapshot && sendFinalCloudSaveAndRelease(exitSnapshot, closingUserId)) return;
+
+        // Safe fallback for first-login conflicts or unavailable worker state:
+        // let the normal reconciliation finish, then release the lease.
+        var finalSync = typeof window.mbFlushCloudSave === 'function'
+            ? window.mbFlushCloudSave()
+            : Promise.resolve(true);
+        Promise.resolve(finalSync).catch(function (error) {
+            console.warn('[MB cloud] Final sync on exit failed:', error && error.message ? error.message : error);
+        }).finally(function () {
+            if (activeAccountSessionUserId === closingUserId) {
+                releaseActiveAccountSession(closingUserId);
+            }
         });
     });
 
