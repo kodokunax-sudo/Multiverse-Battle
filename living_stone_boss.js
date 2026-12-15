@@ -3665,7 +3665,9 @@ function livingStoneRenderLoop() {
         ctx.restore();
     }
     if (typeof window.MBHitboxDebugIsEnabled === "function" && window.MBHitboxDebugIsEnabled()) {
-        window.MBDrawHitboxOverlay(ctx);
+        window.MBDrawHitboxOverlay(ctx, {
+            extraAttacks: window.livingStoneSuperActive === true ? livingStoneAttacks : []
+        });
     }
     ctx.restore();
     livingStoneAnimFrame = requestAnimationFrame(livingStoneRenderLoop);
