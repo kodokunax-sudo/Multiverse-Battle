@@ -283,8 +283,16 @@
 
         // WAYSTAR: every radius expansion is specific to the attack's actual test.
         if (bossType === "waystar") {
-            var hitbox8 = typeof window.MBGurrenGetHitboxRadius === "function"
-                ? window.MBGurrenGetHitboxRadius(8) : 8;
+            var hitbox8 = Math.max(0, number(opts.waystarPlayerHitRadius, 8));
+            // Phase-two invader bullets have no type field and use a rectangular player AABB.
+            if (!a.type && a.vy !== undefined && a.size !== undefined) {
+                var invaderHalfW = Math.max(14, hitbox8);
+                var invaderHalfH = Math.max(16, hitbox8);
+                drawRect(ctx, x - invaderHalfW, y - invaderHalfH,
+                    invaderHalfW * 2, invaderHalfH * 2,
+                    "INVADER BULLET · AABB", COLORS.active, false, false);
+                return;
+            }
             var hitbox10 = typeof window.MBGurrenGetHitboxRadius === "function"
                 ? window.MBGurrenGetHitboxRadius(10) : 10;
             var hitbox0 = typeof window.MBGurrenGetHitboxRadius === "function"
@@ -318,7 +326,7 @@
                 return;
             }
             if (type === "meteor" || type === "spiral" || type === "star_rain" ||
-                type === "shotgun_bullet" || type === "orb") {
+                type === "shotgun_bullet") {
                 drawCircle(ctx, x, y, number(a.size, 8) + hitbox8, label, color, false, false);
                 return;
             }
@@ -348,8 +356,9 @@
                     var slashHalf = number(a.width, 92) / 2 + playerRwbSize * 0.45;
                     drawRect(ctx, 0, y - slashHalf, 400, slashHalf * 2, label, COLORS.active, false, false);
                 } else if (state === "windup") {
-                    drawRect(ctx, 0, number(a.startY, y) - number(a.width, 92) / 2,
-                        400, number(a.width, 92), label + " telegraph", COLORS.warning, true, false);
+                    var warnSlashHalf = number(a.width, 92) / 2 + playerRwbSize * 0.45;
+                    drawRect(ctx, 0, number(a.startY, y) - warnSlashHalf,
+                        400, warnSlashHalf * 2, label + " telegraph", COLORS.warning, true, false);
                 }
                 return;
             }
