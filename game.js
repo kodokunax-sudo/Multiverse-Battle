@@ -1082,10 +1082,12 @@ window.mbFlushCloudSave = mbFlushCloudSave;
 
 // Prepare one final, account-matched local snapshot for the Service Worker.
 // It is uploaded by a single server transaction when the page is actually closed.
+window.MBIsCloudSyncBusy = function () { return mbCloudSyncBusy; };
+
 window.MBBuildCloudExitSnapshot = function () {
     var targetSlot = currentSlot;
     var userId = mbCurrentCloudUserId();
-    if (!userId || mbCloudSyncReadyForUser !== userId ||
+    if (!userId ||
         targetSlot < 0 || targetSlot >= MB_SAVE_SLOT_COUNT ||
         mbLoadedSlotOwner !== targetSlot || mbSlotDeleteInProgress ||
         mbCloudRecoveryPendingSlot === targetSlot ||
