@@ -145,7 +145,9 @@
         radius = Math.max(0, number(radius, 0));
         halfWidth = Math.max(0.5, number(halfWidth, 0));
         drawCircle(ctx, x, y, radius + halfWidth, label, color, dashed, false);
-        drawCircle(ctx, x, y, Math.max(0, radius - halfWidth), "", color, dashed, false);
+        if (radius > halfWidth) {
+            drawCircle(ctx, x, y, radius - halfWidth, "", color, dashed, false);
+        }
     }
 
     function drawPlayerMarker(ctx, x, y, label) {
@@ -212,23 +214,22 @@
         if (bossType === "stone" || bossType === "stoneSuper") {
             if (type === "reflected" || type === "gravity_well") return;
             if (type === "predict") {
-                if (number(a.timer, 0) < 58 || a.active === true) return;
                 var predictRadius = number(a.radius, 0) +
                     (typeof window.MBGurrenGetHitboxRadius === "function" ? window.MBGurrenGetHitboxRadius(14) : 14);
-                drawCircle(ctx, x, y, predictRadius, label, COLORS.active, false, false);
+                // The attack is a one-frame strike. Show its exact future area as a dashed telegraph.
+                drawCircle(ctx, x, y, predictRadius, label + (a.active === true ? "" : " telegraph"),
+                    a.active === true ? COLORS.active : COLORS.warning, a.active !== true, false);
                 return;
             }
             if (type === "plate" || type === "greenstrike" || type === "boulder") {
-                if (number(a.delay, 0) > 0) {
-                    if (Number.isFinite(Number(a.x)) && Number.isFinite(Number(a.y))) {
-                        drawCircle(ctx, x, y, Math.max(2, number(a.size, 12)), label + " telegraph",
-                            COLORS.warning, true, false);
-                    }
-                    return;
-                }
                 var ls2Radius = number(a.size, 12) +
                     (typeof window.MBGurrenGetHitboxRadius === "function" ? window.MBGurrenGetHitboxRadius(9) : 9);
-                drawCircle(ctx, x, y, ls2Radius, label, color, false, false);
+                var ls2Delayed = number(a.delay, 0) > 0;
+                if (Number.isFinite(Number(a.x)) && Number.isFinite(Number(a.y))) {
+                    drawCircle(ctx, x, y, ls2Radius,
+                        label + (ls2Delayed ? " telegraph" : ""),
+                        ls2Delayed ? COLORS.warning : COLORS.active, ls2Delayed, false);
+                }
                 return;
             }
             if (type === "boomerang") {
@@ -245,12 +246,15 @@
                 return;
             }
             if (type === "spike") {
-                if (number(a.warningTimer, 0) > 0 || number(a.height, 0) <= 10) return;
                 var spikePh = typeof window.MBGurrenGetHitboxRadius === "function"
                     ? window.MBGurrenGetHitboxRadius(6) : playerRadius;
-                drawRect(ctx, x - 30 - spikePh, 500 - number(a.height, 0),
-                    60 + spikePh * 2, number(a.height, 0),
-                    label, COLORS.active, false, false);
+                var spikeWarning = number(a.warningTimer, 0) > 0;
+                var spikeHeight = spikeWarning ? number(a.maxHeight, number(a.height, 0)) : number(a.height, 0);
+                if (spikeHeight <= 10) return;
+                drawRect(ctx, x - 30 - spikePh, 500 - spikeHeight,
+                    60 + spikePh * 2, spikeHeight,
+                    label + (spikeWarning ? " telegraph" : ""),
+                    spikeWarning ? COLORS.warning : COLORS.active, spikeWarning, false);
                 return;
             }
             if (type === "laser_warning") {
@@ -600,12 +604,16 @@
                 }
             }
 
-            attacks.forEach(function (attack, index) {
+            var drawnAttackObjects = new Set();
+            function drawAttackOnce(attack, index) {
+                if (!attack || typeof attack !== "object" || drawnAttackObjects.has(attack)) return;
+                drawnAttackObjects.add(attack);
                 drawAttack(ctx, attack, bossType, playerRadius, playerSize, index, opts);
-            });
+            }
+            attacks.forEach(drawAttackOnce);
             if (Array.isArray(opts.extraAttacks)) {
                 opts.extraAttacks.forEach(function (attack, index) {
-                    drawAttack(ctx, attack, bossType, playerRadius, playerSize, "extra-" + index, opts);
+                    drawAttackOnce(attack, "extra-" + index);
                 });
             }
 
