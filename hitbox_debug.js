@@ -567,6 +567,9 @@
             var bossType = String(context.type || "arena");
             var playerX = typeof context.getHeartX === "function" ? number(context.getHeartX(), 200) : 200;
             var playerY = typeof context.getHeartY === "function" ? number(context.getHeartY(), 400) : 400;
+            if (typeof window.MBGurrenGetHitboxOffsetY === "function") {
+                playerY += number(window.MBGurrenGetHitboxOffsetY(), 0);
+            }
             var playerRadius = typeof context.getHeartHitbox === "function" ? Math.max(1, number(context.getHeartHitbox(), 6)) : 6;
             // Gurren's expanded body hurtbox belongs to the player, not to every boss attack outline.
             if (typeof window.MBGurrenGetHitboxRadius === "function") {
