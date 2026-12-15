@@ -5074,7 +5074,8 @@
             window.MBDrawHitboxOverlay(c, {
                 extraRects: debugPlatforms,
                 antiSpiralBounds: asBounds(),
-                antiSpiralPlayerHitRadius: asPlayerHitRadius()
+                antiSpiralPlayerHitRadius: asPlayerHitRadius(),
+                antiSpiralFrame: asFrame
             });
         }
         asAnimFrame=requestAnimationFrame(asRender);
