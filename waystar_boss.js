@@ -2141,6 +2141,17 @@ function waystarRenderLoop() {
     if (waystarState === "phase3" && waystarEscalationLevel > 0) { ctx.save(); ctx.font = "bold 13px monospace"; ctx.textAlign = "center"; var escColors = ["#ff00ff", "#ff00ff", "#ff4400", "#ff4400", "#ff0000"]; var escName = waystarEscalationLevel >= 4 ? "💀 ФИНАЛЬНАЯ ЯРОСТЬ 💀" : "⚠ ЭСКАЛАЦИЯ " + "I".repeat(waystarEscalationLevel); ctx.fillStyle = escColors[Math.min(waystarEscalationLevel, 4)]; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 12; ctx.globalAlpha = 0.7 + Math.abs(Math.sin(performance.now() / 250)) * 0.3; ctx.fillText(escName, 200, 455); ctx.restore(); }
     if (isWaystarModerActive()) { ctx.save(); ctx.font = "bold 11px monospace"; ctx.textAlign = "right"; ctx.fillStyle = "#ffd700"; ctx.shadowColor = "#ffd700"; ctx.shadowBlur = 8; ctx.globalAlpha = 0.8; ctx.fillText("👑 MODER", 395, 20); ctx.restore(); }
     if (window.MBOnlineWaystar && window.MBOnlineWaystar.active) window.MBOnlineWaystar.onFrame(ctx, canvas, waystarState);
+    if (typeof window.MBHitboxDebugIsEnabled === "function" && window.MBHitboxDebugIsEnabled()) {
+        var waystarDebugRadius = typeof window.MBGurrenGetHitboxRadius === "function" ? window.MBGurrenGetHitboxRadius(8) : 8;
+        window.MBDrawHitboxOverlay(ctx, {
+            playerRect: {
+                x: waystarPlayer.x,
+                y: waystarPlayer.y,
+                halfW: Math.max(14, waystarDebugRadius),
+                halfH: Math.max(16, waystarDebugRadius)
+            }
+        });
+    }
     ctx.restore();
     waystarAnimFrame = requestAnimationFrame(waystarRenderLoop);
 }
