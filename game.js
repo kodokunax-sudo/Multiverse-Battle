@@ -4974,7 +4974,7 @@ function genShopItem() {
     const cardOffer = mbGenerateShopCardOffer();
     if (cardOffer) return cardOffer;
     const roll = Math.random();
-    const premiumRarity = roll < 0.08 ? "Секретная" : (roll < 0.28 ? "Легендарная" : null);
+    const premiumRarity = roll < 0.07 ? "Секретная" : (roll < 0.27 ? "Легендарная" : null);
     if (premiumRarity) {
         const premiumPool = specialPotions.filter(function(item) { return item && item.rarity === premiumRarity; });
         const selectedPremium = pickWeightedShopItem(premiumPool);
