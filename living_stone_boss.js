@@ -3664,6 +3664,9 @@ function livingStoneRenderLoop() {
         ctx.fillText("LITE", 395, 495);
         ctx.restore();
     }
+    if (typeof window.MBHitboxDebugIsEnabled === "function" && window.MBHitboxDebugIsEnabled()) {
+        window.MBDrawHitboxOverlay(ctx);
+    }
     ctx.restore();
     livingStoneAnimFrame = requestAnimationFrame(livingStoneRenderLoop);
 }
