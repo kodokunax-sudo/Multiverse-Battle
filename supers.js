@@ -2212,16 +2212,15 @@ function activateDekuEarthShatter() {
     notifyWaystarSuperAction("Деку (100%) — РАЗЛОМ");
 }
 
+var _mbWaystarDashUiLockState = false;
 function mbIsWaystarPhase2DashLocked() {
-    return typeof window !== "undefined" &&
-        window.livingStoneSuperActive === true &&
-        window.__mbLS2AfterChase === true &&
-        window.__mbLS2ChaseStarAid === true;
+    return typeof waystarActive !== "undefined" && waystarActive === true &&
+        typeof waystarState !== "undefined" && waystarState === "phase2";
 }
 function mbBlockWaystarPhase2Dash() {
     if (!mbIsWaystarPhase2DashLocked()) return false;
     if (typeof showFloatingText === "function") {
-        showFloatingText("ПУТЕВОДНАЯ ЗВЕЗДА БЛОКИРУЕТ РЫВКИ В ЭТОЙ ФАЗЕ!", "#aeeaff");
+        showFloatingText("ПУТЕВОДНАЯ ЗВЕЗДА ЗАПРЕЩАЕТ РЫВКИ ВО ВТОРОЙ ФАЗЕ!", "#aeeaff");
     }
     return true;
 }
@@ -3407,6 +3406,7 @@ function mbGurrenDrillBurst(ctxB,x,y,strong) {
     }
 }
 function useGurrenDrillThrowSkill() {
+    if (mbBlockWaystarPhase2Dash()) return false;
     if(!isGurrenMainCard()||!_superState.gurrenTransformed||mbGurrenActiveLevel()<2){
         if(typeof showFloatingText==="function")showFloatingText("Бур доступен только в форме Гуррен-Лаганн.","#ff7777");
         return false;
@@ -4234,9 +4234,13 @@ function updateSuperButton() {
             var gurrenCharging=!!_superState.gurrenDrillCharge;
             var arkAlreadyPlaced=!!mbGurrenArkShipForContext(getBossContext());
             gurrenDrillBtn.style.display=activeFormLevel>0?"block":"none";
-            gurrenDrillBtn.disabled=activeFormLevel<=0||gurrenReadyIn>0||
+            var waystarDashUiLocked=mbIsWaystarPhase2DashLocked()&&activeFormLevel<3;
+            gurrenDrillBtn.disabled=waystarDashUiLocked||activeFormLevel<=0||gurrenReadyIn>0||
                 (useArkSkill?arkAlreadyPlaced:(useSpiralDrill?(gurrenProjectile||gurrenCharging):gurrenActive));
-            if(useArkSkill){
+            if(waystarDashUiLocked){
+                gurrenDrillBtn.textContent="⛔ РЫВКИ ЗАПРЕЩЕНЫ";
+                gurrenDrillBtn.style.background="#555";
+            }else if(useArkSkill){
                 gurrenDrillBtn.textContent=arkAlreadyPlaced?"✅ АРК ПОСТАВЛЕН"
                     :(gurrenReadyIn>0?"⏳ АРК "+Math.ceil(gurrenReadyIn/1000)+"с":"🚀 АРК [R]");
                 gurrenDrillBtn.style.background=gurrenDrillBtn.disabled?"#555":"linear-gradient(135deg,#9b442f,#df9b47)";
@@ -4471,7 +4475,13 @@ function updateSuperButton() {
                 btn.style.animation = "superPulse 2s infinite";
             }
             if (btn2) {
-                if (_superState.dekuDashSmashCooldown > 0) {
+                var waystarDashUiLocked=mbIsWaystarPhase2DashLocked();
+                btn2.disabled=waystarDashUiLocked;
+                if(waystarDashUiLocked){
+                    btn2.textContent="⛔ РЫВОК ЗАПРЕЩЁН";
+                    btn2.style.background="#555";
+                    btn2.style.animation="none";
+                }else if (_superState.dekuDashSmashCooldown > 0) {
                     btn2.textContent = "⏳ РЫВОК (" + Math.ceil(_superState.dekuDashSmashCooldown) + "с)";
                     btn2.style.background = "#555";
                     btn2.style.animation = "none";
@@ -5173,14 +5183,41 @@ function tickSupers() {
         if (_superState.dekuDashSmashCooldown <= 0) { _superState.dekuDashSmashCooldown = 0; _superState.dekuDashSmashReady = true; updateSuperButton(); }
         else updateSuperButton();
     }
-    if (mbIsWaystarPhase2DashLocked()) {
-        // Не даём рывкам, начатым до перехода во вторую фазу, продолжиться.
+    var waystarPhase2DashLocked=mbIsWaystarPhase2DashLocked();
+    if(waystarPhase2DashLocked!==_mbWaystarDashUiLockState){
+        _mbWaystarDashUiLockState=waystarPhase2DashLocked;
+        if(typeof updateSuperButton==="function")updateSuperButton();
+    }
+    if (waystarPhase2DashLocked) {
+        // Любой уже начатый рывок обрывается при входе во вторую фазу с 60 осколками.
         _superState.dekuDash = null;
         if (_superState.gurrenDrill && _superState.gurrenDrill.active) {
             _superState.gurrenDrill = null;
             _superState.gurrenBurrowUntil = 0;
             _superState.gurrenTrailStones = [];
+            _superState.gurrenDigParticles = [];
             _superState.gurrenStoneCharges = 0;
+        }
+        if(_superState.gurrenDrillCharge&&_superState.gurrenDrillCharge.contextType==="waystar"){
+            _superState.gurrenDrillCharge=null;
+            _superState.gurrenDrillVisual=null;
+        }
+        if(_superState.gurrenThrownDrill&&_superState.gurrenThrownDrill.contextType==="waystar"){
+            _superState.gurrenThrownDrill=null;
+            _superState.gurrenDrillVisual=null;
+            _superState.gurrenDrillJet=null;
+        }
+        var waystarGurrenImpact=_superState.gurrenDrillImpact;
+        if(waystarGurrenImpact&&waystarGurrenImpact.contextType==="waystar"&&waystarGurrenImpact.uniqueHoming){
+            if(waystarGurrenImpact.explosionStarted){
+                // Уже попавший бур завершает серию ударов, но больше не тащит игрока к цели.
+                waystarGurrenImpact.uniqueHoming=false;
+                _superState.gurrenDrillJet=null;
+            }else{
+                _superState.gurrenDrillImpact=null;
+                _superState.gurrenDrillVisual=null;
+                _superState.gurrenDrillJet=null;
+            }
         }
     }
     if (_superState.dekuDash) {
