@@ -1,5 +1,5 @@
 // ============================================================
-// MODERATOR HITBOX DEBUG — toggle with Y (moderator only)
+// MODERATOR HITBOX DEBUG — toggle with Y (verified moderator access)
 // Draws existing collision regions over the active boss canvas.
 // It never changes collision rules or game state.
 // ============================================================
@@ -21,8 +21,7 @@
     function authorized() {
         try {
             return typeof window.MBHasModeratorAccess === "function" &&
-                window.MBHasModeratorAccess() === true &&
-                typeof mode !== "undefined" && mode === "moder";
+                window.MBHasModeratorAccess() === true;
         } catch (e) {
             return false;
         }
@@ -41,10 +40,7 @@
         if (!event || event.repeat || isEditable(event.target)) return;
         if (event.code !== "KeyY" && String(event.key || "").toLowerCase() !== "y") return;
         if (event.ctrlKey || event.altKey || event.metaKey) return;
-        if (!authorized()) {
-            enabled = false;
-            return;
-        }
+        if (!authorized()) return;
         enabled = !enabled;
         event.preventDefault();
         event.stopPropagation();
@@ -403,15 +399,13 @@
     }
 
     window.MBHitboxDebugIsEnabled = function () {
-        if (!authorized()) enabled = false;
+        // A temporary server verification failure hides the overlay, but does not
+        // erase the user's toggle. It becomes visible again when access is confirmed.
         return enabled === true && authorized();
     };
 
     window.MBDrawHitboxOverlay = function (ctx, options) {
-        if (!enabled || !authorized() || !ctx) {
-            if (!authorized()) enabled = false;
-            return;
-        }
+        if (!enabled || !authorized() || !ctx) return;
         try {
             var context = typeof window.getBossContext === "function" ? window.getBossContext() : null;
             if (!context) return;
@@ -502,5 +496,5 @@
         }
     };
 
-    console.log("[HITBOX-DEBUG] Moderator overlay ready. Press Y to toggle.");
+    console.log("[HITBOX-DEBUG] Verified moderator overlay ready. Press Y to toggle (no moderator-mode switch needed).");
 })();
