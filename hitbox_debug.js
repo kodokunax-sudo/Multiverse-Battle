@@ -607,7 +607,7 @@
             blasters.forEach(function (blaster) {
                 if (!blaster) return;
                 var angle = number(blaster.angle, 0);
-                var beamHalf = Math.max(1, number(blaster.width, 12) / 2) + playerRadius;
+                var beamHalf = Math.max(1, number(blaster.width, 12) / 2);
                 var length = 800;
                 drawLine(ctx, blaster.x, blaster.y,
                     number(blaster.x, 0) + Math.cos(angle) * length,
