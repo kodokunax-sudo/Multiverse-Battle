@@ -145,7 +145,7 @@
             Number(a && a.warning) > 0;
     }
 
-    function drawAttack(ctx, a, bossType, playerRadius, index) {
+    function drawAttack(ctx, a, bossType, playerRadius, playerSize, index) {
         if (!a || typeof a !== "object") return;
         var type = String(a.type || a.kind || "attack").toLowerCase();
         var warning = isWarning(a);
@@ -243,7 +243,7 @@
                 return;
             }
             if (type === "wb_crescent_slash") {
-                var band = number(a.width, 92) / 2 + number(a.playerSize, 12) * 0.45;
+                var band = number(a.width, 92) / 2 + 7;
                 drawRect(ctx, 0, y - band, 400, band * 2, label, color, warning || a.state !== "flying", true);
                 return;
             }
@@ -270,7 +270,7 @@
                 return;
             }
             if (type === "gura_crack") {
-                drawCircle(ctx, x, y, number(a.radius, number(a.maxRadius, 0)) * (a.state === "active" ? 0.85 : 1), label, color, warning || a.state !== "active", true);
+                drawCircle(ctx, x, y, number(a.radius, number(a.maxRadius, 0)) * (a.state === "active" ? 0.85 : 1) + (a.state === "active" ? 4 : 0), label, color, warning || a.state !== "active", true);
                 return;
             }
             if (type === "hell_fire" && a.state !== "exploding") {
@@ -280,7 +280,7 @@
             if (type === "wb_reflected_bullet" || type === "giant_rock" || type === "rock" || type === "fire_piece" || type === "fist" || type === "blade") {
                 var rwbRadius = type === "giant_rock" || type === "rock"
                     ? number(a.size, 16) * 0.75 + playerRadius
-                    : number(a.size, 12) + playerRadius * 0.65;
+                    : number(a.size, 12) + playerSize * 0.65;
                 drawCircle(ctx, x, y, rwbRadius, label, color, warning, true);
                 return;
             }
@@ -419,6 +419,11 @@
             var playerX = typeof context.getHeartX === "function" ? number(context.getHeartX(), 200) : 200;
             var playerY = typeof context.getHeartY === "function" ? number(context.getHeartY(), 400) : 400;
             var playerRadius = typeof context.getHeartHitbox === "function" ? Math.max(1, number(context.getHeartHitbox(), 6)) : 6;
+            if ((bossType === "stone" || bossType === "stoneSuper") &&
+                typeof window.MBGurrenGetHitboxRadius === "function") {
+                playerRadius = Math.max(1, number(window.MBGurrenGetHitboxRadius(6), playerRadius));
+            }
+            var playerSize = typeof context.getHeartSize === "function" ? Math.max(1, number(context.getHeartSize(), playerRadius * 2)) : playerRadius * 2;
             var playerLabel = "PLAYER r=" + playerRadius;
             var attacks = getArray(context, "getAttacks");
             var blasters = getArray(context, "getBlasters");
@@ -438,8 +443,13 @@
             }
 
             attacks.forEach(function (attack, index) {
-                drawAttack(ctx, attack, bossType, playerRadius, index);
+                drawAttack(ctx, attack, bossType, playerRadius, playerSize, index);
             });
+            if (Array.isArray(opts.extraAttacks)) {
+                opts.extraAttacks.forEach(function (attack, index) {
+                    drawAttack(ctx, attack, bossType, playerRadius, playerSize, "extra-" + index);
+                });
+            }
 
             blasters.forEach(function (blaster) {
                 if (!blaster) return;
