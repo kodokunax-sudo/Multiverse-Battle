@@ -4705,6 +4705,77 @@ function defeat() {
     }
     
     if (!pucciForcedDeath && !resurrectedThisFight) { for (let idx of team) { let cd = myCards[idx]; if (cd?.ability?.type === 'resurrect' && Math.random() < cd.ability.chance * 1 && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) { playerHp = window.playerMaxHp || 100; resurrectedThisFight = true; sfxAbility(); showFloatingText("✨ Воскрешение!", "#2ecc71"); renderEnemy(); updatePlayerStats(); return; } } } 
+// ============================================================
+// СЛУЧАЙНЫЕ ЗВУКИ ПОРАЖЕНИЯ — одинаково для кликера и всех боссов
+// ============================================================
+var _mbDeathSoundAudio = null;
+var _mbDeathSoundLastPath = "";
+var _mbDeathSoundLastAt = 0;
+var MB_DEATH_SOUND_PATHS = [
+    "meme_sound/fart-with-reverb.mp3",
+    "meme_sound/huh-cat-meme.mp3",
+    "meme_sound/lego-die.mp3",
+    "meme_sound/movie_1.mp3",
+    "meme_sound/perdezh_YQ5l54B.mp3",
+    "meme_sound/wilhelmscream.mp3"
+];
+window.MBPlayRandomDeathSound = function() {
+    try {
+        var now = Date.now();
+        if (now - _mbDeathSoundLastAt < 1000) return false;
+
+        var soundMaster = arenaSettings && Number.isFinite(Number(arenaSettings.soundVolume))
+            ? Math.max(0, Math.min(1, Number(arenaSettings.soundVolume))) : 1;
+        if (soundMaster <= 0.001) return false;
+
+        var choices = MB_DEATH_SOUND_PATHS.filter(function(path) {
+            return path !== _mbDeathSoundLastPath;
+        });
+        if (!choices.length) choices = MB_DEATH_SOUND_PATHS;
+        var chosen = choices[Math.floor(Math.random() * choices.length)];
+        if (!chosen) return false;
+
+        _mbDeathSoundLastAt = now;
+        _mbDeathSoundLastPath = chosen;
+
+        if (!_mbDeathSoundAudio) {
+            _mbDeathSoundAudio = new Audio();
+            _mbDeathSoundAudio.preload = "auto";
+        } else {
+            _mbDeathSoundAudio.pause();
+        }
+
+        var source = typeof window.MBGetAudioPlaybackSource === "function"
+            ? window.MBGetAudioPlaybackSource(chosen) : chosen;
+        source = source || chosen;
+        _mbDeathSoundAudio.src = source;
+        _mbDeathSoundAudio.volume = Math.min(1, Math.max(0.75, soundMaster));
+        _mbDeathSoundAudio.currentTime = 0;
+
+        var playback = _mbDeathSoundAudio.play();
+        if (playback && typeof playback.catch === "function") {
+            playback.catch(function(error) {
+                // If a cached Blob URL became invalid, retry through the public asset path.
+                if (source !== chosen) {
+                    try {
+                        _mbDeathSoundAudio.pause();
+                        _mbDeathSoundAudio.src = chosen;
+                        _mbDeathSoundAudio.currentTime = 0;
+                        var retry = _mbDeathSoundAudio.play();
+                        if (retry && typeof retry.catch === "function") retry.catch(function() {});
+                    } catch (retryError) {}
+                } else {
+                    console.warn("[MB DEATH SOUND] Не удалось запустить звук:", error);
+                }
+            });
+        }
+        return true;
+    } catch (error) {
+        console.warn("[MB DEATH SOUND] Ошибка проигрывания:", error);
+        return false;
+    }
+};
+
     mbStatsRecordDeath();
     // Настоящее поражение сбрасывает накопленный рост у всех карт DrinkTea2Win,
     // даже если такую карту убрали из активной команды перед поражением.
