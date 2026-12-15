@@ -2787,7 +2787,7 @@ window.MBGurrenGetHitboxRadius = function(fallback) {
     if(_superState&&_superState.gurrenTransformed&&mbGurrenActiveLevel()===2){
         // Радиус равен половине реальной ширины модели (size * 2.85 * 2.5 * 1.30).
         // Центр оставляем на позиции игрока: верхний рог/антенна остаются вне хитбокса.
-        var bodyRadius=(Number(_superState.gurrenOriginalSize)||14)*4.65*0.85*0.8;
+        var bodyRadius=(Number(_superState.gurrenOriginalSize)||14)*4.65*0.85*0.8*1.5;
         return Math.max(base,bodyRadius);
     }
     return base;
@@ -3922,7 +3922,7 @@ function mbGurrenApplyCombatLevel(targetLevel, contextOverride) {
     var speedBonus=nextLevel>=3?0.70:(nextLevel>=2?1.15:1.35);
     ctxB.setHeartSize(_superState.gurrenOriginalSize*formScale);
     if(typeof ctxB.setHeartHitbox==="function"&&Number.isFinite(_superState.gurrenOriginalHitbox)){
-        var gurrenBodyRadius=(Number(_superState.gurrenOriginalSize)||14)*4.65*0.85*0.8;
+        var gurrenBodyRadius=(Number(_superState.gurrenOriginalSize)||14)*4.65*0.85*0.8*1.5;
         var formHitbox=nextLevel===2
             ?(ctxB.type==="arena"
                 ?_superState.gurrenOriginalHitbox*formScale
