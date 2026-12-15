@@ -1384,7 +1384,6 @@ function applyWaystarHit(dmg, textMsg, sourceAction, damageCategory) {
         spawnWaystarParticles(waystarPlayer.x, waystarPlayer.y, 18, "#ff3333", 6);
         addWaystarShockwave(waystarPlayer.x, waystarPlayer.y, "#ff0000", 70, 12, 3);
         addWaystarFlash(waystarPlayer.x, waystarPlayer.y, 18);
-        checkWaystarRage();
     }
     if (textMsg && typeof showFloatingText === 'function' && !waystarIsCoopSimpleMode()) showFloatingText(textMsg, "#ff3333");
     if (!waystarIsCoopSimpleMode()) wsPlaySound(80, 'sawtooth', 0.5, 0.2);
@@ -1392,10 +1391,16 @@ function applyWaystarHit(dmg, textMsg, sourceAction, damageCategory) {
 }
 
 function checkWaystarRage() {
-    if (waystarState !== "phase3") return;
-    if (waystarRageMode) return;
-    var hpRatio = waystarPlayerHp / Math.max(1, waystarPlayerMaxHp);
-    if (hpRatio > WAYSTAR_RAGE_THRESHOLD) return;
+    if (!waystarActive || waystarState !== "phase3" || waystarRageMode) return false;
+
+    // Ярость зависит от оставшегося HP БОССА, а не от здоровья игрока.
+    var bossMaxHp = Math.max(1, Number(waystarBossMaxHp) || 1);
+    var bossHp = Math.max(0, Number(waystarBossHp) || 0);
+    if (bossHp <= 0) return false; // Победный удар не должен запускать ярость.
+    var hpRatio = Math.min(1, bossHp / bossMaxHp);
+    if (hpRatio > WAYSTAR_RAGE_THRESHOLD) return false;
+
+    // Флаг выставляется сразу, чтобы повторные попадания не перезапускали эффект.
     waystarRageMode = true;
     waystarScreenFlash = 25;
     waystarScreenFlashColor = "#ff0000";
@@ -1407,8 +1412,10 @@ function checkWaystarRage() {
         spawnWaystarParticles(waystarSmallBoss.x, waystarSmallBoss.y, 1, ["#ff0000", "#ff6600", "#ffff00"][Math.floor(Math.random() * 3)], 12);
     }
     wsPlaySound(120, 'sawtooth', 1.5, 0.4);
-    console.log("[WAYSTAR] 🔥 ЯРОСТЬ активирована при " + Math.round(hpRatio * 100) + "% HP");
+    console.log("[WAYSTAR] 🔥 ЯРОСТЬ активирована при " + Math.round(hpRatio * 100) + "% HP босса");
+    return true;
 }
+window.MBCheckWaystarRage = checkWaystarRage;
 
 function updateWaystarHpBar() {
     var el = document.getElementById("arenaHP");
@@ -2018,7 +2025,9 @@ function waystarRenderLoop() {
                     else if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") testBossDamage=window.MBBossTestModifyOutgoingDamage(testBossDamage,1);
                     if (typeof window.MBKarsApplyDamageBonus === "function") testBossDamage = window.MBKarsApplyDamageBonus(testBossDamage);
                     if (typeof window.MBGurrenBoostOutgoingDamage === "function") testBossDamage = window.MBGurrenBoostOutgoingDamage(testBossDamage);
-                    waystarBossHp -= testBossDamage; waystarBossFlash = 6;
+                    waystarBossHp = Math.max(0, waystarBossHp - Math.max(0, Number(testBossDamage) || 0));
+                    waystarBossFlash = 6;
+                    checkWaystarRage();
                     if (window.MBOnlineWaystar && window.MBOnlineWaystar.active) window.MBOnlineWaystar.onBossDamage(testBossDamage, waystarState);
                     spawnWaystarParticles(b.x, b.y, 8, "#ff00ff", 4); addWaystarFlash(b.x, b.y, 18);
                     addWaystarShockwave(b.x, b.y, "#ff00ff", 40, 10, 2);
