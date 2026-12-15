@@ -3421,6 +3421,7 @@ function useGurrenDrillThrowSkill() {
         x:x,y:y,dirX:dx,dirY:dy,angle:angle+Math.PI/2,
         targetBoss:hasBossTarget,targetX:hasBossTarget?Number(bossPos.x):x,
         targetY:hasBossTarget?Number(bossPos.y):y,
+        uniqueHoming:contextType!=="arena"&&hasBossTarget,
         contextType:contextType,lastSoundAt:0
     };
     _superState.gurrenThrowReadyAt=now+20000;
@@ -3565,7 +3566,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
                     dirX:charge.dirX,dirY:charge.dirY,angle:charge.angle,
                     speed:940,baseSpeed:940,hitRadius:220,destroyRadius:300,riderOffset:48,travelled:0,baseMaxDistance:1450,maxDistance:1450,
                     life:2.2,baseLife:2.2,flightElapsed:0,flightTimeMultiplier:1,trail:[],
-                    uniqueHoming:charge.contextType!=="arena"&&charge.targetBoss,targetBoss:!!charge.targetBoss,
+                    uniqueHoming:!!charge.uniqueHoming,targetBoss:!!charge.targetBoss,
                     noseOffset:126,bossHit:false,contextType:charge.contextType
                 };
                 _superState.gurrenDrillVisual={x:launchX,y:launchY,angle:charge.angle,contextType:charge.contextType};
@@ -6139,19 +6140,19 @@ function renderSuperVisuals(renderContext) {
         var chargeX=hx+chargeVisual.dirX*64;
         var chargeY=hy+chargeVisual.dirY*64;
         var chargeAngle=Math.atan2(chargeVisual.dirY,chargeVisual.dirX)+Math.PI/2;
-        renderGurrenAnimeDrill(drillDrawContext,chargeX,chargeY,chargeAngle,1.25,0);
+        renderGurrenAnimeDrill(drillDrawContext,chargeX,chargeY,chargeAngle,chargeVisual.uniqueHoming?1.25:2.5,0);
     }
     var thrownDrill=_superState.gurrenThrownDrill;
     if(thrownDrill){
         renderGurrenDrillFlightEffects(drillDrawContext,thrownDrill);
-        renderGurrenAnimeDrill(drillDrawContext,thrownDrill.x,thrownDrill.y,thrownDrill.angle||0,1.25,0);
+        renderGurrenAnimeDrill(drillDrawContext,thrownDrill.x,thrownDrill.y,thrownDrill.angle||0,thrownDrill.uniqueHoming?1.25:2.5,0);
     }
     var drillVisual=_superState.gurrenDrillVisual;
     var drillImpact=_superState.gurrenDrillImpact;
     var holdDrillFrame=!!drillImpact;
     if(!chargeVisual&&!thrownDrill&&drillVisual&&(!_mbGurrenGifPlayer.finished||holdDrillFrame||_mbGurrenGifPlayer.tailLooping)&&
         (!drillVisual.contextType||drillVisual.contextType===ctxB.type)){
-        renderGurrenAnimeDrill(drillDrawContext,drillVisual.x,drillVisual.y,drillVisual.angle||0,1.25,0,holdDrillFrame);
+        renderGurrenAnimeDrill(drillDrawContext,drillVisual.x,drillVisual.y,drillVisual.angle||0,drillImpact&&drillImpact.uniqueHoming?1.25:2.5,0,holdDrillFrame);
     }
     if(drillImpact&&(!drillImpact.contextType||drillImpact.contextType===ctxB.type)){
         if(!renderGurrenDrillImpact(drillDrawContext,drillImpact))_superState.gurrenDrillImpact=null;
