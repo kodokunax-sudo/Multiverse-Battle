@@ -5071,7 +5071,11 @@
                     label: "PLATFORM " + (debugIndex + 1)
                 });
             }
-            window.MBDrawHitboxOverlay(c, { extraRects: debugPlatforms });
+            window.MBDrawHitboxOverlay(c, {
+                extraRects: debugPlatforms,
+                antiSpiralBounds: asBounds(),
+                antiSpiralPlayerHitRadius: asPlayerHitRadius()
+            });
         }
         asAnimFrame=requestAnimationFrame(asRender);
     }
