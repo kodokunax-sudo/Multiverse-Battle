@@ -2792,6 +2792,14 @@ window.MBGurrenGetHitboxRadius = function(fallback) {
     }
     return base;
 };
+window.MBGurrenGetHitboxOffsetY = function() {
+    if(!_superState||!_superState.gurrenTransformed||mbGurrenActiveLevel()!==2)return 0;
+    var baseSize=Math.max(8,Number(_superState.gurrenOriginalSize)||14);
+    var modelScale=2.5;
+    var idleBob=Math.sin((typeof performance!=="undefined"&&performance.now?performance.now():Date.now())/235)*1.15;
+    // The arena draws the heart at y-2, then offsets the mech sprite upward.
+    return -2-baseSize*modelScale*0.78*1.30+20+idleBob;
+};
 function mbGurrenSetForm2PositionOffset(ctxB,active){
     if(!ctxB||typeof ctxB.getHeartY!=="function"||typeof ctxB.setHeartY!=="function")return;
     var current=Math.max(0,Number(_superState.gurrenForm2YShift)||0);
@@ -3914,8 +3922,11 @@ function mbGurrenApplyCombatLevel(targetLevel, contextOverride) {
     var speedBonus=nextLevel>=3?0.70:(nextLevel>=2?1.15:1.35);
     ctxB.setHeartSize(_superState.gurrenOriginalSize*formScale);
     if(typeof ctxB.setHeartHitbox==="function"&&Number.isFinite(_superState.gurrenOriginalHitbox)){
+        var gurrenBodyRadius=(Number(_superState.gurrenOriginalSize)||14)*4.65*0.85*0.8;
         var formHitbox=nextLevel===2
-            ?Math.max(_superState.gurrenOriginalHitbox*formScale,(Number(_superState.gurrenOriginalSize)||14)*4.65*0.85*0.8)
+            ?(ctxB.type==="arena"
+                ?_superState.gurrenOriginalHitbox*formScale
+                :Math.max(_superState.gurrenOriginalHitbox*formScale,gurrenBodyRadius))
             :_superState.gurrenOriginalHitbox*formScale;
         ctxB.setHeartHitbox(formHitbox);
     }
@@ -4915,8 +4926,10 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
         typeof window.MBDrawGurrenForm2Model === "function") {
         var gurrenScale = typeof window.MBGurrenGetTransformScale === "function"
             ? window.MBGurrenGetTransformScale() : 2.5;
+        var gurrenBaseSize = Number(_superState.gurrenOriginalSize);
+        if (!Number.isFinite(gurrenBaseSize) || gurrenBaseSize <= 0) gurrenBaseSize = Math.max(8, Number(size) || 14);
         var modelDrawn=window.MBDrawGurrenForm2Model(
-            targetCtx, x, y, size, gurrenScale,
+            targetCtx, x, y, gurrenBaseSize, gurrenScale,
             options && Number(options.rotation) || 0
         );
         if(!modelDrawn && typeof window.MBDrawGurrenLagannMech==="function")
