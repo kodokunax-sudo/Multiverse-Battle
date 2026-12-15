@@ -821,6 +821,9 @@ n        }
         ls2DrawUI(c);
         c.restore();
         if(typeof renderSuperVisuals==="function"){try{renderSuperVisuals(c);}catch(e){}}
+        if (typeof window.MBHitboxDebugIsEnabled === "function" && window.MBHitboxDebugIsEnabled()) {
+            window.MBDrawHitboxOverlay(c);
+        }
         ls2Frame=requestAnimationFrame(ls2Render);
     }
 
