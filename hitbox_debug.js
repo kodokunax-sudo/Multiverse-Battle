@@ -192,7 +192,7 @@
                 if (timer <= 0 && timer > -35 && !bombFrozen) {
                     var progress = Math.abs(timer) / 35;
                     var explosionRadius = Math.max(1, number(a.maxRadius, 40) * progress);
-                    drawCircle(ctx, x, y, explosionRadius + playerRadius,
+                    drawCircle(ctx, x, y, explosionRadius,
                         label + " active", COLORS.active, false, false);
                 } else if (timer > 0) {
                     drawCircle(ctx, x, y, Math.max(11, 11 + Math.abs(Math.sin(timer * 0.45)) * 4),
@@ -201,20 +201,19 @@
                 return;
             }
             if (type === "circle" || type === "rainbow" || type === "healCircle") {
-                drawCircle(ctx, x, y, Math.max(0.1, (Number(a.radius) || 10) - 2) + playerRadius,
+                drawCircle(ctx, x, y, Math.max(0.1, (Number(a.radius) || 10) - 2),
                     label, COLORS.active, false, false);
                 return;
             }
             if (type === "sword") {
                 if (!Number.isFinite(Number(a.size))) return;
-                drawCircle(ctx, x, y, playerRadius + Number(a.size) / 2,
+                drawCircle(ctx, x, y, Number(a.size) / 2,
                     label, COLORS.active, false, false);
                 return;
             }
             // Every other arena attack uses the same square AABB test.
             var arenaSize = Number(a.size) || 20;
-            drawRect(ctx, x - playerRadius, y - playerRadius,
-                arenaSize + playerRadius * 2, arenaSize + playerRadius * 2,
+            drawRect(ctx, x, y, arenaSize, arenaSize,
                 label + " · AABB", COLORS.active, false, false);
             return;
         }
@@ -223,16 +222,14 @@
         if (bossType === "stone" || bossType === "stoneSuper") {
             if (type === "reflected" || type === "gravity_well") return;
             if (type === "predict") {
-                var predictRadius = number(a.radius, 0) +
-                    (typeof window.MBGurrenGetHitboxRadius === "function" ? window.MBGurrenGetHitboxRadius(14) : 14);
+                var predictRadius = number(a.radius, 0);
                 // The attack is a one-frame strike. Show its exact future area as a dashed telegraph.
                 drawCircle(ctx, x, y, predictRadius, label + (a.active === true ? "" : " telegraph"),
                     a.active === true ? COLORS.active : COLORS.warning, a.active !== true, false);
                 return;
             }
             if (type === "plate" || type === "greenstrike" || type === "boulder") {
-                var ls2Radius = number(a.size, 12) +
-                    (typeof window.MBGurrenGetHitboxRadius === "function" ? window.MBGurrenGetHitboxRadius(9) : 9);
+                var ls2Radius = number(a.size, 12);
                 var ls2Delayed = number(a.delay, 0) > 0;
                 if (Number.isFinite(Number(a.x)) && Number.isFinite(Number(a.y))) {
                     drawCircle(ctx, x, y, ls2Radius,
@@ -242,51 +239,41 @@
                 return;
             }
             if (type === "boomerang") {
-                var boomerangRadius = number(a.size, 12) +
-                    (typeof window.MBGurrenGetHitboxRadius === "function" ? window.MBGurrenGetHitboxRadius(9) : 9);
+                var boomerangRadius = number(a.size, 12);
                 drawCircle(ctx, x, y, boomerangRadius, label, color, false, false);
                 return;
             }
             if (type === "ring") {
-                var stonePh = typeof window.MBGurrenGetHitboxRadius === "function"
-                    ? window.MBGurrenGetHitboxRadius(6) : playerRadius;
                 drawAnnulus(ctx, x, y, number(a.radius, 0),
-                    number(a.thickness, 18) / 2 + stonePh, label, color, false);
+                    number(a.thickness, 18) / 2, label, color, false);
                 return;
             }
             if (type === "spike") {
-                var spikePh = typeof window.MBGurrenGetHitboxRadius === "function"
-                    ? window.MBGurrenGetHitboxRadius(6) : playerRadius;
                 var spikeWarning = number(a.warningTimer, 0) > 0;
                 var spikeHeight = spikeWarning ? number(a.maxHeight, number(a.height, 0)) : number(a.height, 0);
                 if (spikeHeight <= 10) return;
-                drawRect(ctx, x - 30 - spikePh, 500 - spikeHeight,
-                    60 + spikePh * 2, spikeHeight,
+                drawRect(ctx, x - 30, 500 - spikeHeight,
+                    60, spikeHeight,
                     label + (spikeWarning ? " telegraph" : ""),
                     spikeWarning ? COLORS.warning : COLORS.active, spikeWarning, false);
                 return;
             }
             if (type === "laser_warning") {
-                var warningPh = typeof window.MBGurrenGetHitboxRadius === "function"
-                    ? window.MBGurrenGetHitboxRadius(6) : playerRadius;
-                drawRect(ctx, x - number(a.width, 12) / 2 - warningPh, 0,
-                    number(a.width, 12) + warningPh * 2, 500,
+                drawRect(ctx, x - number(a.width, 12) / 2, 0,
+                    number(a.width, 12), 500,
                     label + " telegraph", COLORS.warning, true, false);
                 return;
             }
             if (type === "laser") {
-                var laserPh = typeof window.MBGurrenGetHitboxRadius === "function"
-                    ? window.MBGurrenGetHitboxRadius(6) : playerRadius;
-                drawRect(ctx, x - number(a.width, 12) / 2 - laserPh, 0,
-                    number(a.width, 12) + laserPh * 2, 500,
+                drawRect(ctx, x - number(a.width, 12) / 2, 0,
+                    number(a.width, 12), 500,
                     label, COLORS.active, false, false);
                 return;
             }
             if (type === "rock" || type === "homing" || type === "orb" ||
                 type === "falling_star" || type === "gravity_stone") {
                 var stoneSize = type === "gravity_stone" ? number(a.size, 12) : number(a.size, 8);
-                var stoneRadius = stoneSize + (typeof window.MBGurrenGetHitboxRadius === "function"
-                    ? window.MBGurrenGetHitboxRadius(6) : playerRadius);
+                var stoneRadius = stoneSize;
                 drawCircle(ctx, x, y, stoneRadius, label, color, false, false);
                 return;
             }
@@ -296,23 +283,17 @@
 
         // WAYSTAR: every radius expansion is specific to the attack's actual test.
         if (bossType === "waystar") {
-            var hitbox8 = Math.max(0, number(opts.waystarPlayerHitRadius, 8));
-            // Phase-two invader bullets have no type field and use a rectangular player AABB.
+            // Phase-two invader bullet's own collision radius; do not fold the player's radius into it.
             if (!a.type && a.vy !== undefined && a.size !== undefined) {
-                var invaderHalfW = Math.max(14, hitbox8);
-                var invaderHalfH = Math.max(16, hitbox8);
-                drawRect(ctx, x - invaderHalfW, y - invaderHalfH,
-                    invaderHalfW * 2, invaderHalfH * 2,
-                    "INVADER BULLET · AABB", COLORS.active, false, false);
+                var invaderRadius = 14 + Math.max(2, number(a.size, 5));
+                drawCircle(ctx, x, y, invaderRadius,
+                    "INVADER BULLET", COLORS.active, false, false);
                 return;
             }
-            var hitbox10 = typeof window.MBGurrenGetHitboxRadius === "function"
-                ? window.MBGurrenGetHitboxRadius(10) : 10;
-            var hitbox0 = typeof window.MBGurrenGetHitboxRadius === "function"
-                ? window.MBGurrenGetHitboxRadius(0) : 0;
+            // Draw each boss attack's own hitbox separately from the player's hurtbox.
             if (type === "laser") {
                 if (a.hit === true || (state !== "active" && state !== "warning")) return;
-                var laserHalf = number(a.width, 20) / 2 + hitbox8;
+                var laserHalf = number(a.width, 20) / 2;
                 drawRect(ctx, x - laserHalf, 0, laserHalf * 2, 500,
                     label + (state === "active" ? "" : " telegraph"),
                     state === "active" ? COLORS.active : COLORS.warning, state !== "active", false);
@@ -323,7 +304,7 @@
                 var angle = number(a.angle, 0);
                 drawLine(ctx, x - Math.cos(angle) * 650, y - Math.sin(angle) * 650,
                     x + Math.cos(angle) * 650, y + Math.sin(angle) * 650,
-                    number(a.width, 18) + hitbox10 * 2,
+                    number(a.width, 18),
                     label + (state === "active" ? "" : " telegraph"),
                     state === "active" ? COLORS.active : COLORS.warning, state !== "active");
                 return;
@@ -331,17 +312,17 @@
             if (type === "bomb" || a.exploded === true) {
                 // The explosion deals contact damage only on the frame it is created.
                 if (a.exploded !== true || number(a.explosionTimer, 0) < 20) return;
-                drawCircle(ctx, x, y, number(a.radius, 32) + hitbox0,
+                drawCircle(ctx, x, y, number(a.radius, 32),
                     label, COLORS.active, false, false);
                 return;
             }
             if (type === "waystar_dash") {
-                drawCircle(ctx, x, y, 25 + hitbox0, label, COLORS.active, false, false);
+                drawCircle(ctx, x, y, 25, label, COLORS.active, false, false);
                 return;
             }
             if (type === "meteor" || type === "spiral" || type === "star_rain" ||
                 type === "shotgun_bullet") {
-                drawCircle(ctx, x, y, number(a.size, 8) + hitbox8, label, color, false, false);
+                drawCircle(ctx, x, y, number(a.size, 8), label, color, false, false);
                 return;
             }
             // Waystar's shockwaves are visual-only; they have no player collision check.
@@ -351,7 +332,6 @@
         // ROGER / WHITEBEARD: use each attack's own balance multiplier and margin.
         if (bossType === "rwb") {
             if (a.hit === true || state === "done") return;
-            var playerRwbSize = Math.max(1, number(opts.rwbPlayerSize, playerSize || 12));
             var rwbMult = Math.max(0, number(opts.rwbHitboxMult, 1));
             var rwbBonus = Math.max(0, number(opts.rwbSuperHitboxBonus, 4));
             if (type === "wb_reflect_vortex" || type === "wb_center_wave" ||
@@ -367,10 +347,10 @@
             }
             if (type === "wb_crescent_slash") {
                 if (state === "flying") {
-                    var slashHalf = number(a.width, 92) / 2 + playerRwbSize * 0.45;
+                    var slashHalf = number(a.width, 92) / 2;
                     drawRect(ctx, 0, y - slashHalf, 400, slashHalf * 2, label, COLORS.active, false, false);
                 } else if (state === "windup") {
-                    var warnSlashHalf = number(a.width, 92) / 2 + playerRwbSize * 0.45;
+                    var warnSlashHalf = number(a.width, 92) / 2;
                     drawRect(ctx, 0, number(a.startY, y) - warnSlashHalf,
                         400, warnSlashHalf * 2, label + " telegraph", COLORS.warning, true, false);
                 }
@@ -435,7 +415,7 @@
                 return;
             }
             if (type === "wb_reflected_bullet") {
-                drawCircle(ctx, x, y, number(a.size, 8) + playerRwbSize * 0.65,
+                drawCircle(ctx, x, y, number(a.size, 8),
                     label, COLORS.active, false, false);
                 return;
             }
@@ -449,7 +429,6 @@
 
         // ANTI-SPIRAL: line, sweep, mark and projectile collisions use different radii.
         if (bossType === "antispiral") {
-            var antiRadius = Math.max(1, number(opts.antiSpiralPlayerHitRadius, playerRadius || 12));
             if (type === "sweep") {
                 if (a.hit === true) return;
                 if (number(a.warning, 0) > 0) {
@@ -458,7 +437,7 @@
                         40, label + " telegraph", COLORS.warning, true, false);
                 } else {
                     var activeBounds = opts.antiSpiralBounds || {left:0,right:400};
-                    var sweepHalf = 20 + antiRadius;
+                    var sweepHalf = 20;
                     drawRect(ctx, activeBounds.left, y - sweepHalf,
                         activeBounds.right - activeBounds.left, sweepHalf * 2,
                         label, COLORS.active, false, false);
@@ -471,14 +450,14 @@
                 if (state === "warning" || number(a.warning, 0) > 0) return;
                 var beamWidth = number(a.width, 62);
                 drawLine(ctx, a.x1, a.y1, a.x2, a.y2,
-                    beamWidth + antiRadius * 1.44, label, COLORS.active, false);
+                    beamWidth, label, COLORS.active, false);
                 return;
             }
             if (type === "laser" || type === "barrierlaser") {
                 if (a.hit === true) return;
                 var laserBounds = opts.antiSpiralBounds || {left:0,right:400,top:55,bottom:500};
                 var isBarrier = type === "barrierlaser";
-                var laserBand = (isBarrier ? number(a.thickness, 38) : 23) / 2 + antiRadius;
+                var laserBand = (isBarrier ? number(a.thickness, 38) : 23) / 2;
                 var verticalLaser = a.orientation === "vertical";
                 var laserIsWarning = number(a.warning, 0) > 0 || state === "warning";
                 if (verticalLaser) {
@@ -520,7 +499,7 @@
                     var traceStart = a.path[traceIndex], traceEnd = a.path[traceIndex + 1];
                     if (!traceStart || !traceEnd) continue;
                     drawLine(ctx, traceStart.x, traceStart.y, traceEnd.x, traceEnd.y,
-                        (antiRadius + 7) * 2, "FATE TRACE", COLORS.active, false);
+                        14, "FATE TRACE", COLORS.active, false);
                 }
                 return;
             }
@@ -530,13 +509,13 @@
                     drawCircle(ctx, x, y, number(a.radius, 0), label + " telegraph", COLORS.warning, true, false);
                     return;
                 }
-                drawCircle(ctx, x, y, number(a.radius, 0) + antiRadius,
+                drawCircle(ctx, x, y, number(a.radius, 0),
                     label, COLORS.active, false, false);
                 return;
             }
             if (type === "collapse") {
                 if (a.burst !== true) return;
-                drawCircle(ctx, x, y, number(a.radius, 0) + antiRadius,
+                drawCircle(ctx, x, y, number(a.radius, 0),
                     label, COLORS.active, false, false);
                 return;
             }
@@ -549,15 +528,15 @@
             }
             // Mugann shot has its own radius coefficient; ordinary Anti-Spiral shots use .75.
             if (a.radius !== undefined && type.indexOf("mugann") >= 0) {
-                drawCircle(ctx, x, y, number(a.radius, 4) + antiRadius * 0.72,
+                drawCircle(ctx, x, y, number(a.radius, 4),
                     label, COLORS.active, false, false);
                 return;
             }
             if (a.size !== undefined) {
-                drawCircle(ctx, x, y, number(a.size, 8) + antiRadius * 0.75,
+                drawCircle(ctx, x, y, number(a.size, 8),
                     label, COLORS.active, false, false);
             } else if (a.radius !== undefined && a.damage > 0) {
-                drawCircle(ctx, x, y, number(a.radius, 4) + antiRadius * 0.72,
+                drawCircle(ctx, x, y, number(a.radius, 4),
                     label, COLORS.active, false, false);
             }
             return;
@@ -589,9 +568,9 @@
             var playerX = typeof context.getHeartX === "function" ? number(context.getHeartX(), 200) : 200;
             var playerY = typeof context.getHeartY === "function" ? number(context.getHeartY(), 400) : 400;
             var playerRadius = typeof context.getHeartHitbox === "function" ? Math.max(1, number(context.getHeartHitbox(), 6)) : 6;
-            if ((bossType === "stone" || bossType === "stoneSuper") &&
-                typeof window.MBGurrenGetHitboxRadius === "function") {
-                playerRadius = Math.max(1, number(window.MBGurrenGetHitboxRadius(6), playerRadius));
+            // Gurren's expanded body hurtbox belongs to the player, not to every boss attack outline.
+            if (typeof window.MBGurrenGetHitboxRadius === "function") {
+                playerRadius = Math.max(1, number(window.MBGurrenGetHitboxRadius(playerRadius), playerRadius));
             }
             var playerSize = typeof context.getHeartSize === "function" ? Math.max(1, number(context.getHeartSize(), playerRadius * 2)) : playerRadius * 2;
             var opts = options && typeof options === "object" ? options : {};
@@ -601,15 +580,8 @@
 
             ctx.save();
             ctx.globalAlpha = 1;
-            if (bossType === "arena" || bossType === "stone") {
-                var stablePlayerRadius = bossType === "stone"
-                    ? (typeof window.MBGurrenGetHitboxRadius === "function" ? window.MBGurrenGetHitboxRadius(6) : playerRadius)
-                    : playerRadius;
-                drawCircle(ctx, playerX, playerY, stablePlayerRadius, "PLAYER r=" + stablePlayerRadius,
-                    COLORS.player, false, false);
-            } else {
-                drawPlayerMarker(ctx, playerX, playerY, "PLAYER CENTER · attack-specific radius");
-            }
+            drawCircle(ctx, playerX, playerY, playerRadius,
+                "PLAYER / GURREN r=" + playerRadius, COLORS.player, false, false);
 
             if (typeof window.getDioStandPosition === "function") {
                 var stand = window.getDioStandPosition(context);
