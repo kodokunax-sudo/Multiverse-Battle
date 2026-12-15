@@ -1092,7 +1092,8 @@ window.MBBuildCloudExitSnapshot = function () {
         !mbIsSlotWriteAllowed(targetSlot)) return null;
 
     var marker = mbReadCloudMarker(targetSlot);
-    if (!marker || marker.userId !== userId) return null;
+    if (!marker || marker.userId !== userId ||
+        typeof marker.updatedAt !== 'string' || !marker.updatedAt) return null;
 
     try {
         if (window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode() &&
@@ -1109,7 +1110,11 @@ window.MBBuildCloudExitSnapshot = function () {
     if (window._needSave) return null;
     var saveData = mbReadCurrentLocalSave(targetSlot);
     if (!mbValidateCloudSave(saveData)) return null;
-    return { saveData: saveData, slotIndex: targetSlot };
+    return {
+        saveData: saveData,
+        slotIndex: targetSlot,
+        expectedUpdatedAt: marker.updatedAt
+    };
 };
 
 document.addEventListener('visibilitychange', function () {
