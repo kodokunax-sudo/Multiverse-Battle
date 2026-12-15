@@ -4114,10 +4114,17 @@
         var finalSync = typeof window.mbFlushCloudSave === 'function'
             ? window.mbFlushCloudSave()
             : Promise.resolve(true);
-        Promise.resolve(finalSync).catch(function (error) {
+        Promise.resolve(finalSync).then(function () {
+            var syncStillRunning = typeof window.MBIsCloudSyncBusy === 'function' &&
+                window.MBIsCloudSyncBusy();
+            if (activeAccountSessionUserId === closingUserId && !syncStillRunning) {
+                releaseActiveAccountSession(closingUserId);
+            }
+        }).catch(function (error) {
             console.warn('[MB cloud] Final sync on exit failed:', error && error.message ? error.message : error);
-        }).finally(function () {
-            if (activeAccountSessionUserId === closingUserId) {
+            var syncStillRunning = typeof window.MBIsCloudSyncBusy === 'function' &&
+                window.MBIsCloudSyncBusy();
+            if (activeAccountSessionUserId === closingUserId && !syncStillRunning) {
                 releaseActiveAccountSession(closingUserId);
             }
         });
