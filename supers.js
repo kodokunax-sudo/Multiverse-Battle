@@ -2212,7 +2212,22 @@ function activateDekuEarthShatter() {
     notifyWaystarSuperAction("Деку (100%) — РАЗЛОМ");
 }
 
+function mbIsWaystarPhase2DashLocked() {
+    return typeof window !== "undefined" &&
+        window.livingStoneSuperActive === true &&
+        window.__mbLS2AfterChase === true &&
+        window.__mbLS2ChaseStarAid === true;
+}
+function mbBlockWaystarPhase2Dash() {
+    if (!mbIsWaystarPhase2DashLocked()) return false;
+    if (typeof showFloatingText === "function") {
+        showFloatingText("ПУТЕВОДНАЯ ЗВЕЗДА БЛОКИРУЕТ РЫВКИ В ЭТОЙ ФАЗЕ!", "#aeeaff");
+    }
+    return true;
+}
+
 function activateDekuDashSmash() {
+    if (mbBlockWaystarPhase2Dash()) return false;
     if (!_superState.dekusActive) return;
     if (!_superState.dekuDashSmashReady) return;
     var ctxB = getBossContext();
@@ -3895,6 +3910,7 @@ function stepGurrenFormDown() {
     return mbGurrenApplyCombatLevel(currentLevel-1);
 }
 function useGurrenDrillSkill() {
+    if (mbBlockWaystarPhase2Dash()) return false;
     if(!isGurrenMainCard()||!_superState.gurrenTransformed){
         if(typeof showFloatingText==="function")showFloatingText("Сначала включи Спиральную форму клавишей Q.","#ff7777");
         return false;
@@ -5156,6 +5172,16 @@ function tickSupers() {
         _superState.dekuDashSmashCooldown -= dt;
         if (_superState.dekuDashSmashCooldown <= 0) { _superState.dekuDashSmashCooldown = 0; _superState.dekuDashSmashReady = true; updateSuperButton(); }
         else updateSuperButton();
+    }
+    if (mbIsWaystarPhase2DashLocked()) {
+        // Не даём рывкам, начатым до перехода во вторую фазу, продолжиться.
+        _superState.dekuDash = null;
+        if (_superState.gurrenDrill && _superState.gurrenDrill.active) {
+            _superState.gurrenDrill = null;
+            _superState.gurrenBurrowUntil = 0;
+            _superState.gurrenTrailStones = [];
+            _superState.gurrenStoneCharges = 0;
+        }
     }
     if (_superState.dekuDash) {
         _superState.dekuDash.life -= dt;
