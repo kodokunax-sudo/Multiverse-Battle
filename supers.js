@@ -538,6 +538,10 @@ function getBossContext() {
                 }
                 waystarBossHp = Math.min(beforeHp, targetHp);
                 var dealt = Math.max(0, Math.floor(beforeHp - waystarBossHp));
+                if (dealt > 0 && waystarState === "phase3" &&
+                    typeof window.MBCheckWaystarRage === "function") {
+                    window.MBCheckWaystarRage();
+                }
                 if (dealt > 0 && window.MBOnlineWaystar && window.MBOnlineWaystar.active) {
                     window.MBOnlineWaystar.onBossDamage(dealt, waystarState);
                 }
