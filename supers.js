@@ -3632,8 +3632,7 @@ function tickGurrenThrownDrill(ctxB,dt) {
     // 60 frames per second are used as the movement unit; only unique-boss rider logic
     // below may move the player. The normal arena never attaches the player to the drill.
     var frameScale=dtSafe*60;
-    drill.vx=drill.dirX*(drill.speed/60);
-    drill.vy=drill.dirY*(drill.speed/60);
+    // Lifetime is measured in frames, like Saitama's projectile.
     drill.life=Math.max(Number(drill.life)||0,(Number(drill.baseLife)||132)*flightMultiplier-drill.flightElapsed*60);
     if(drill.uniqueHoming&&typeof ctxB.getBossPosition==="function"){
         var boss=null;
@@ -3646,6 +3645,9 @@ function tickGurrenThrownDrill(ctxB,dt) {
             drill.angle=desired+Math.PI/2;
         }
     }
+    // Recalculate velocity after homing so the projectile moves in the freshly selected direction.
+    drill.vx=drill.dirX*(drill.speed/60);
+    drill.vy=drill.dirY*(drill.speed/60);
     var oldX=drill.x,oldY=drill.y;
     // Same independent projectile motion pattern as Saitama's fist: x += vx, y += vy.
     var nextX=oldX+drill.vx*frameScale,nextY=oldY+drill.vy*frameScale;
