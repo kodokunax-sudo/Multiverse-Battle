@@ -4083,7 +4083,11 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         }
         if (typeof window.drawJoystick === 'function') { try { window.drawJoystick(); } catch(e) {} }
         if (typeof window.MBHitboxDebugIsEnabled === "function" && window.MBHitboxDebugIsEnabled()) {
-            window.MBDrawHitboxOverlay(ctx);
+            window.MBDrawHitboxOverlay(ctx, {
+                rwbHitboxMult: (typeof BALANCE !== "undefined" ? BALANCE.playerHitboxMult : 1),
+                rwbSuperHitboxBonus: getRWBSuperHitboxBonus(),
+                rwbPlayerSize: rwbPlayer ? rwbPlayer.size : 12
+            });
         }
         ctx.restore();
         rwbAnimFrame = requestAnimationFrame(rwbRenderLoop);
