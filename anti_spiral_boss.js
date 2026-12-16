@@ -161,6 +161,24 @@
         return typeof window.MBGurrenGetHitboxRadius === "function"
             ? window.MBGurrenGetHitboxRadius(asPlayer.size) : asPlayer.size;
     }
+    function asPlayerTouchesCircle(x,y,radius,scale) {
+        const s=Number(scale)||1,base=asPlayerHitRadius();
+        return typeof window.MBGurrenHitboxTouchesCircle==="function"
+            ? window.MBGurrenHitboxTouchesCircle(asPlayer.x,asPlayer.y,x,y,radius,base,s)
+            : Math.hypot(asPlayer.x-x,asPlayer.y-y)<=radius+base*s;
+    }
+    function asPlayerTouchesSegment(x1,y1,x2,y2,width,scale) {
+        const s=Number(scale)||1,base=asPlayerHitRadius();
+        return typeof window.MBGurrenHitboxTouchesSegment==="function"
+            ? window.MBGurrenHitboxTouchesSegment(asPlayer.x,asPlayer.y,x1,y1,x2,y2,width,base,s)
+            : Math.hypot(asPlayer.x-x1,asPlayer.y-y1)<=width+base*s;
+    }
+    function asPlayerTouchesRect(x,y,w,h,scale) {
+        const s=Number(scale)||1,base=asPlayerHitRadius();
+        return typeof window.MBGurrenHitboxTouchesRect==="function"
+            ? window.MBGurrenHitboxTouchesRect(asPlayer.x,asPlayer.y,x,y,w,h,base,s)
+            : asPlayer.x>=x-base*s&&asPlayer.x<=x+w+base*s&&asPlayer.y>=y-base*s&&asPlayer.y<=y+h+base*s;
+    }
     function asFloor() { return 500 - (445 - asArenaHeight) / 2 - asPlayerHitRadius(); }
     function asBounds() {
         var playerRadius=asPlayerHitRadius();
@@ -310,13 +328,11 @@
             const a = asAttacks[i];
             if (!a || a.kind !== "barrierLaser" || a.warning > 0 || a.life <= 0) continue;
             const half = (a.thickness || 38) / 2 + asPlayerHitRadius();
-            if (a.orientation === "vertical" && asPlayer.y >= bounds.top && asPlayer.y <= bounds.bottom &&
-                Math.abs(asPlayer.x - a.x) < half) {
+            if (a.orientation === "vertical" && asPlayerTouchesRect(a.x-(a.thickness||38)/2,bounds.top,a.thickness||38,bounds.bottom-bounds.top)) {
                 const side = previousX < a.x || (previousX === a.x && asBoss.x > a.x) ? -1 : 1;
                 asPlayer.x = a.x + side * (half + 1);
                 asPlayer.vx = 0;
-            } else if (a.orientation === "horizontal" && asPlayer.x >= bounds.left && asPlayer.x <= bounds.right &&
-                Math.abs(asPlayer.y - a.y) < half) {
+            } else if (a.orientation === "horizontal" && asPlayerTouchesRect(bounds.left,a.y-(a.thickness||38)/2,bounds.right-bounds.left,a.thickness||38)) {
                 const side = previousY < a.y ? -1 : 1;
                 asPlayer.y = a.y + side * (half + 1);
                 asPlayer.vy = 0;
@@ -1600,7 +1616,7 @@
             c.fillStyle = "#ffffff";
             c.beginPath(); c.arc(bullet.x-1.6,bullet.y-1.6,bullet.radius*.43,0,Math.PI*2); c.fill();
             c.restore();
-            if (Math.hypot(asPlayer.x-bullet.x,asPlayer.y-bullet.y) < bullet.radius + asPlayerHitRadius()*.72) {
+            if (asPlayerTouchesCircle(bullet.x,bullet.y,bullet.radius,.72)) {
                 asDamagePlayer(bullet.damage, "ВЫСТРЕЛ МУГАНА", bullet);
                 asMugannBullets.splice(i,1);
                 continue;
@@ -1625,10 +1641,7 @@
 
             asDrawMugannShardShape(c, shard, reduceGraphics);
 
-            const playerDx = asPlayer.x - shard.x;
-            const playerDy = asPlayer.y - shard.y;
-            const playerHitRadius = shard.size * .72 + asPlayerHitRadius() * .6;
-            let hitPlayer = playerDx * playerDx + playerDy * playerDy < playerHitRadius * playerHitRadius;
+            let hitPlayer = asPlayerTouchesCircle(shard.x,shard.y,shard.size*.72,.6);
             if (hitPlayer) {
                 asDamagePlayer(shard.damage, "ОСКОЛОК МУГАНА", shard);
                 asMugannAddExplosion(shard.x, shard.y, 1.05, 16);
@@ -3918,10 +3931,10 @@
             if(laser.warning>0){laser.warning--;continue;}
             if(laser.life>0){
                 laser.life--;
-                const half=(laser.thickness||13)/2+asPlayer.size;
+                const thickness=laser.thickness||13;
                 const hit=laser.orientation==="vertical"
-                    ?Math.abs(asPlayer.x-laser.x)<half&&asPlayer.y+asPlayer.size>laserBounds.top&&asPlayer.y-asPlayer.size<laserBounds.bottom
-                    :Math.abs(asPlayer.y-laser.y)<half&&asPlayer.x+asPlayer.size>laserBounds.left&&asPlayer.x-asPlayer.size<laserBounds.right;
+                    ?asPlayerTouchesRect(laser.x-thickness/2,laserBounds.top,thickness,laserBounds.bottom-laserBounds.top)
+                    :asPlayerTouchesRect(laserBounds.left,laser.y-thickness/2,laserBounds.right-laserBounds.left,thickness);
                 if(hit&&!laser.hit){
                     laser.hit=true;asMiniLaserHits++;
                     asShake=Math.max(asShake,7);asFlash=Math.max(asFlash,5);asFlashColor="#ff477f";
@@ -3989,7 +4002,7 @@
             const spiral = asMiniSpirals[i];
             if (spiral.collected) continue;
             spiral.phase += 0.045;
-            if (Math.hypot(asPlayer.x - spiral.x, asPlayer.y - spiral.y) < 11 + asPlayerHitRadius()) {
+            if (asPlayerTouchesCircle(spiral.x,spiral.y,11,1)) {
                 asCollectMiniSphere(i, now);
                 if (asState !== "mini") return;
             }
@@ -4424,10 +4437,7 @@
                             c.beginPath();c.moveTo(p1.x,p1.y);c.lineTo(p2.x,p2.y);c.stroke();
                             c.globalAlpha=.95;c.strokeStyle="#f5b7ff";c.lineWidth=2.4;
                             c.beginPath();c.moveTo(p1.x,p1.y);c.lineTo(p2.x,p2.y);c.stroke();
-                            const dx=p2.x-p1.x,dy=p2.y-p1.y,len2=dx*dx+dy*dy;
-                            const t=len2>0?Math.max(0,Math.min(1,((asPlayer.x-p1.x)*dx+(asPlayer.y-p1.y)*dy)/len2)):0;
-                            const dist=Math.hypot(asPlayer.x-(p1.x+t*dx),asPlayer.y-(p1.y+t*dy));
-                            if(dist<asPlayerHitRadius()+7&&asFrame>=(a.lastHitAt||0)){
+                            if(asPlayerTouchesSegment(p1.x,p1.y,p2.x,p2.y,7)&&asFrame>=(a.lastHitAt||0)){
                                 asDamagePlayer(a.damage||12,"СЛЕД ОТМЕНЁННОЙ СУДЬБЫ",a);
                                 a.lastHitAt=asFrame+35;
                             }
@@ -4468,7 +4478,7 @@
                         c.strokeStyle="#67edff";c.strokeRect(48,98,304,22);
                         c.fillStyle="#c5fbff";c.font="bold 10px monospace";c.textAlign="center";
                         c.fillText("УЗЕЛ ПАРАДОКСА · "+Math.max(0,Math.ceil(a.timer/60))+"с",200,112);c.restore();
-                        if(Math.hypot(asPlayer.x-node.x,asPlayer.y-node.y)<asPlayerHitRadius()+15){
+                        if(asPlayerTouchesCircle(node.x,node.y,15,1)){
                             const safe=a.safePoint||path[Math.floor(path.length*.46)]||{x:200,y:asFloor()};
                             const limits=asBounds();
                             asPlayer.x=Math.max(limits.left,Math.min(limits.right,safe.x));
@@ -4585,11 +4595,7 @@
 
                         // Урон только при фактическом пересечении широкой линии. Никакого урона по всей арене.
                         if(!a.hit){
-                            const vx=line.x2-line.x1,vy=line.y2-line.y1;
-                            const lenSq=vx*vx+vy*vy||1;
-                            const t=Math.max(0,Math.min(1,((asPlayer.x-line.x1)*vx+(asPlayer.y-line.y1)*vy)/lenSq));
-                            const nearX=line.x1+vx*t,nearY=line.y1+vy*t;
-                            if(Math.hypot(asPlayer.x-nearX,asPlayer.y-nearY)<=beamWidth/2+asPlayerHitRadius()*.72){
+                            if(asPlayerTouchesSegment(line.x1,line.y1,line.x2,line.y2,beamWidth/2,.72)){
                                 asDamagePlayer(a.damage,"INFINITY BIG BANG STORM",a);
                                 a.hit=true;
                             }
@@ -4614,7 +4620,7 @@
                         c.save();c.globalAlpha=.28;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(25))):(25);c.lineWidth=30;c.beginPath();c.moveTo(b.left,a.y);c.lineTo(b.right,a.y);c.stroke();
                         c.globalAlpha=.95;c.lineWidth=8;c.beginPath();c.moveTo(b.left,a.y);c.lineTo(b.right,a.y);c.stroke();
                         c.globalAlpha=1;c.strokeStyle="#ffffff";c.lineWidth=1.5;c.beginPath();c.moveTo(b.left,a.y);c.lineTo(b.right,a.y);c.stroke();c.restore();
-                        if(!a.hit && Math.abs(asPlayer.y-a.y)<20+asPlayerHitRadius()){asDamagePlayer(a.damage,"УДАР ГРАНДЗЕБОМОЙ",a);a.hit=true;}
+                        if(!a.hit && asPlayerTouchesSegment(b.left,a.y,b.right,a.y,20)){asDamagePlayer(a.damage,"УДАР ГРАНДЗЕБОМОЙ",a);a.hit=true;}
                         if(a.life<=0)asAttacks.splice(i,1);
                     }
                     continue;
@@ -4692,7 +4698,7 @@
                         c.save();c.globalAlpha=Math.max(.08,a.life/18);c.strokeStyle=a.color;c.fillStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(20))):(20);c.lineWidth=3;
                         c.beginPath();c.arc(a.x,a.y,radius,0,Math.PI*2);c.stroke();
                         c.globalAlpha=Math.max(.04,a.life/18)*.28;c.beginPath();c.arc(a.x,a.y,radius*.72,0,Math.PI*2);c.fill();c.restore();
-                        if(!a.hit&&Math.hypot(asPlayer.x-a.x,asPlayer.y-a.y)<a.radius+asPlayerHitRadius()){asDamagePlayer(a.damage,"КОЛЛАПС ВЕРОЯТНОСТИ",a);a.hit=true;}
+                        if(!a.hit&&asPlayerTouchesCircle(a.x,a.y,a.radius,1)){asDamagePlayer(a.damage,"КОЛЛАПС ВЕРОЯТНОСТИ",a);a.hit=true;}
                         a.life-=asTimeScale;if(a.life<=0)asAttacks.splice(i,1);
                     }
                     continue;
@@ -4821,7 +4827,7 @@
                             }
                         }
                         c.restore();
-                        const overlaps=asPlayer.y+asPlayerHitRadius()>zoneTop&&asPlayer.y-asPlayerHitRadius()<zoneTop+height;
+                        const overlaps=asPlayerTouchesRect(bounds.left,zoneTop,bounds.right-bounds.left,height,1);
                         if(overlaps&&!a.hit){asDamagePlayer(a.damage,a.zone==="lower"?"ВОСХОДЯЩИЙ СУПЕРЛАЗЕР":"ПАДАЮЩАЯ СТЕНА СВЕТА",a);a.hit=true;}
                         if(a.life<=0)asAttacks.splice(i,1);
                     }
@@ -4861,8 +4867,9 @@
                             c.stroke();
                         }
                         c.restore();
-                        const tolerance=beamWidth/2+asPlayerHitRadius();
-                        const hit=vertical?Math.abs(asPlayer.x-lineCoord)<tolerance&&asPlayer.y>=lineStart&&asPlayer.y<=lineEnd:Math.abs(asPlayer.y-lineCoord)<tolerance&&asPlayer.x>=lineStart&&asPlayer.x<=lineEnd;
+                        const hit=vertical
+                            ?asPlayerTouchesRect(lineCoord-beamWidth/2,lineStart,beamWidth,lineEnd-lineStart)
+                            :asPlayerTouchesRect(lineStart,lineCoord-beamWidth/2,lineEnd-lineStart,beamWidth);
                         if(hit&&!a.hit){asDamagePlayer(a.damage,barrier?"ЛАЗЕРНЫЙ БАРЬЕР":"РАЗРЕЗ РЕАЛЬНОСТИ",a);a.hit=true;}
                         if(a.life<=0)asAttacks.splice(i,1);
                     }
@@ -4904,8 +4911,7 @@
                     c.beginPath();c.arc(0,0,a.size*1.42+Math.sin(a.phase*1.7)*1.4,a.phase*.7,a.phase*.7+Math.PI*1.55);c.stroke();
                 }
                 c.restore();
-                const dx=asPlayer.x-a.x,dy=asPlayer.y-a.y;
-                if(Math.hypot(dx,dy)<a.size+asPlayerHitRadius()*.75){asDamagePlayer(a.damage,"СИНГУЛЯРНОСТЬ",a);asAttacks.splice(i,1);continue;}
+                if(asPlayerTouchesCircle(a.x,a.y,a.size,.75)){asDamagePlayer(a.damage,"СИНГУЛЯРНОСТЬ",a);asAttacks.splice(i,1);continue;}
                 if(a.life<=0||a.x<-80||a.x>480||a.y<-80||a.y>580)asAttacks.splice(i,1);
             }
             for(let i=asParticles.length-1;i>=0;i--){
