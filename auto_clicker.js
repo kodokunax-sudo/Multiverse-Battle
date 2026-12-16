@@ -333,11 +333,39 @@
         document.body.appendChild(markerLayer);
     }
 
+    function isBattleFightTabActive() {
+        var battleTab = document.getElementById("battleTab");
+        var fightSubTab = document.getElementById("fightSubTab");
+        return !!(battleTab && battleTab.classList.contains("active") &&
+            fightSubTab && fightSubTab.classList.contains("active"));
+    }
+
+    function isBossFightActive() {
+        // Unique boss arenas cover the normal fight screen. Hide only the
+        // controls/markers while the arena is visible; do not stop timers.
+        var arenaOverlay = document.getElementById("arenaOverlay");
+        if (arenaOverlay) {
+            var display = window.getComputedStyle
+                ? window.getComputedStyle(arenaOverlay).display
+                : arenaOverlay.style.display;
+            if (display && display !== "none") return true;
+        }
+
+        return !!(
+            (typeof arenaActive !== "undefined" && arenaActive) ||
+            (typeof livingStoneActive !== "undefined" && livingStoneActive) ||
+            (typeof waystarActive !== "undefined" && waystarActive) ||
+            (typeof rwbActive !== "undefined" && rwbActive) ||
+            window.antiSpiralBossActive === true ||
+            window.livingStoneSuperActive === true
+        );
+    }
+
     function renderMarkers() {
         ensureMarkerLayer();
         markerLayer.textContent = "";
         var config = ensureConfig();
-        if (!panelOpen && !running) {
+        if (isBossFightActive() || (!panelOpen && !running)) {
             markerLayer.style.display = "none";
             return;
         }
@@ -507,7 +535,7 @@
         if (!ensureConfig().unlocked) return;
         ensurePanel();
         panelOpen = true;
-        panel.style.display = "block";
+        panel.style.display = isBossFightActive() ? "none" : "block";
         renderPanel();
     }
 
@@ -835,14 +863,28 @@
             if (markerLayer) markerLayer.style.display = "none";
             return;
         }
+
         ensureLauncher();
         ensureMarkerLayer();
-        launcher.style.display = "block";
+
+        var bossFight = isBossFightActive();
+        var fightTab = isBattleFightTabActive();
+
+        // The launcher belongs to the actual Battle > Fight screen.
+        // During boss arenas it is hidden so it never covers the boss UI.
+        launcher.style.display = fightTab && !bossFight ? "block" : "none";
         launcher.textContent = running ? "🟢 Авто-кликер" : "🖱️ Авто-кликер";
+
         if (panelOpen) {
             ensurePanel();
-            panel.style.display = "block";
+            panel.style.display = bossFight ? "none" : "block";
             updateStatus();
+        }
+
+        if (bossFight) {
+            markerLayer.style.display = "none";
+        } else {
+            renderMarkers();
         }
     }
 
@@ -871,7 +913,7 @@
     function init() {
         renderShopCard();
         syncVisibility();
-        window.setInterval(syncVisibility, 1000);
+        window.setInterval(syncVisibility, 250);
     }
 
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
