@@ -111,6 +111,17 @@
         return true;
     }
 
+    function findPoint(pointId) {
+        var config = ensureConfig();
+        if (!config || !Array.isArray(config.points)) return null;
+        for (var index = 0; index < config.points.length; index++) {
+            if (config.points[index] && config.points[index].id === pointId) {
+                return config.points[index];
+            }
+        }
+        return null;
+    }
+
     function renderShopCard() {
         var content = document.getElementById("mbAutoClickerShopContent");
         if (!content) return;
