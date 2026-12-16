@@ -86,7 +86,6 @@ function registerCharacterMasteryTitle(card, notify) {
     slotData.achievementTitleUnlocks = unlocked;
     if (notify && typeof showFloatingText === "function") {
         showFloatingText("✦ ПОЛУЧЕН ТИТУЛ: " + title.label, "#82eaff");
-        if (typeof sfxUINotification === "function") sfxUINotification();
     }
     return true;
 }
