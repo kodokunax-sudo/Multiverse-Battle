@@ -28,7 +28,7 @@
     const AUDIO_FILE_REVISION_BY_PATH = Object.create(null);
     const AUDIO_MANIFEST_CACHE_KEY = "mb_audio_folder_manifest_v3";
     const LAST_GAME_ENTRY_KEY = "mb_last_game_entry_at_v1";
-    const RELOAD_AFTER_IDLE_MS = 3 * 60 * 60 * 1000;
+    const RELOAD_AFTER_IDLE_MS = 6 * 60 * 60 * 1000;
     // Маленький статический JSON вместо GitHub Contents API: не расходует
     // общий анонимный API rate limit игроков и содержит SHA каждого ресурса.
     const AUDIO_MANIFEST_URL = "https://raw.githubusercontent.com/kodokunax-sudo/Multiverse-Battle/main/audio_manifest.json";
@@ -1307,7 +1307,7 @@
             return;
         }
 
-        // Первый вход, неполный/устаревший аудиокэш или перерыв 3 часа и больше.
+        // Первый вход, неполный/устаревший аудиокэш или перерыв 6 часов и больше.
         if (document.body) {
             createScreen();
         } else {
@@ -1322,7 +1322,7 @@
         } else if (!audioCacheComplete) {
             addLog("📥 Не все аудиофайлы есть в кэше. Запускаю загрузку.", "ok");
         } else if (!enteredRecently) {
-            addLog("⏱️ С прошлого входа прошло 3 часа или больше. Проверяю ресурсы.", "ok");
+            addLog("⏱️ С прошлого входа прошло 6 часов или больше. Проверяю ресурсы.", "ok");
         }
 
         startLoading(true, false);
