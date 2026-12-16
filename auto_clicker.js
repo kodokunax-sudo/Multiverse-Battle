@@ -20,6 +20,7 @@
     var captureOverlay = null;
     var timers = Object.create(null);
     var capturePointId = null;
+    var pointEditor = null;
 
     function getSlotData() {
         try {
@@ -272,15 +273,15 @@
               '<strong style="font-size:15px;color:#9ceaff;">🖱️ АВТО-КЛИКЕР</strong>' +
               '<button type="button" id="mbAutoClickerClose" aria-label="Закрыть" style="border:0;background:#56384e;color:#fff;border-radius:8px;padding:5px 10px;font-size:17px;">×</button>' +
             '</div>' +
-            '<div style="font-size:11px;color:#bfc9dc;line-height:1.45;margin-bottom:7px;">Готовые шаблоны для обычного кликера. Шаблон заменяет текущие точки; после выбора нажми «Запустить».</div>' +
+            '<div style="font-size:11px;color:#bfc9dc;line-height:1.45;margin-bottom:7px;">Выбери шаблон или добавь точку. Настраивай точки прямо на экране.</div>' +
             '<div id="mbAutoClickerPresets" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:7px;">' +
               '<button type="button" id="mbAutoClickerPresetBase" style="padding:7px 4px;border:1px solid #65bfe7;border-radius:8px;background:linear-gradient(100deg,#164c70,#253c6b);color:#fff;text-align:left;font-weight:900;">🧱 База <small style="display:block;margin-top:3px;color:#d0e7f7;font-weight:500;">Удар 1 мс · отдых 1 мс</small></button>' +
               '<button type="button" id="mbAutoClickerPresetEconomy" style="padding:7px 4px;border:1px solid #63c99b;border-radius:8px;background:linear-gradient(100deg,#15513e,#244c54);color:#fff;text-align:left;font-weight:900;">🌿 Эконом усталости <small style="display:block;margin-top:3px;color:#d0f1df;font-weight:500;">Удар 110 мс · отдых 2 сек</small></button>' +
               '<button type="button" id="mbAutoClickerPresetRich" style="padding:7px 4px;border:1px solid #d5b66d;border-radius:8px;background:linear-gradient(100deg,#69501b,#59402e);color:#fff;text-align:left;font-weight:900;">💎 Богатый кликер <small style="display:block;margin-top:3px;color:#f5e8c5;font-weight:500;">Только удар · 1 мс</small></button>' +
             '</div>' +
-            '<div style="font-size:11px;color:#bfc9dc;line-height:1.45;margin-bottom:9px;">Тап по метке — скорость точки · удержание 0,3 сек — перетащить.</div>' +
+            '<div style="font-size:11px;color:#bfc9dc;line-height:1.45;margin-bottom:9px;">Нажми на кружок — задать интервал. Зажми и потяни — переместить.</div>' +
             '<div id="mbAutoClickerStatus" style="padding:7px 9px;border-radius:8px;background:rgba(255,255,255,.06);color:#cde7f5;margin-bottom:9px;">Остановлен</div>' +
-            '<div id="mbAutoClickerPoints" style="display:flex;flex-direction:column;gap:8px;"></div>' +
+            '<div id="mbAutoClickerPoints" style="padding:7px 8px;border:1px solid rgba(135,180,220,.2);border-radius:8px;background:rgba(255,255,255,.035);color:#b9c9dd;font-size:10px;line-height:1.4;text-align:center;">Кружки точек появятся на игровом поле.</div>' +
             '<button type="button" id="mbAutoClickerAddPoint" style="width:100%;margin-top:9px;padding:9px;border:1px dashed rgba(139,221,255,.6);border-radius:9px;background:rgba(35,91,125,.22);color:#bcecff;font-weight:900;">＋ Добавить точку (0/4)</button>' +
             '<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px;">' +
               '<button type="button" id="mbAutoClickerStart" class="btn btn-primary" style="padding:8px;">▶ Запустить</button>' +
@@ -361,30 +362,125 @@
         );
     }
 
-    function activatePointSettings(pointId) {
-        openPanel();
-        window.setTimeout(function () {
-            if (!panel) return;
-            var rows = panel.querySelectorAll("[data-point-id]");
-            for (var index = 0; index < rows.length; index++) {
-                if (rows[index].dataset.pointId !== String(pointId)) continue;
-                rows[index].scrollIntoView({ block: "nearest", behavior: "smooth" });
-                var field = rows[index].querySelector(".mbAutoClickerInterval");
-                if (field) {
-                    try { field.focus({ preventScroll: true }); } catch (error) { field.focus(); }
-                    if (typeof field.select === "function") field.select();
-                }
-                rows[index].style.borderColor = "rgba(120,220,255,.9)";
-                rows[index].style.boxShadow = "0 0 0 2px rgba(90,190,255,.18)";
-                window.setTimeout(function () {
-                    if (rows[index]) {
-                        rows[index].style.borderColor = "rgba(135,180,220,.25)";
-                        rows[index].style.boxShadow = "none";
-                    }
-                }, 1100);
-                break;
+    function closePointSettings() {
+        if (pointEditor && pointEditor.parentNode) pointEditor.parentNode.removeChild(pointEditor);
+        pointEditor = null;
+        document.removeEventListener("keydown", handlePointEditorEscape);
+    }
+
+    function openPointSettings(pointId) {
+        var point = findPoint(pointId);
+        if (!point) return;
+        closePointSettings();
+
+        var config = ensureConfig();
+        var pointNumber = config.points.indexOf(point) + 1;
+        var overlay = document.createElement("div");
+        overlay.id = "mbAutoClickerPointEditor";
+        overlay.style.cssText = "position:fixed;inset:0;z-index:100250;display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;background:rgba(3,8,18,.66);backdrop-filter:blur(4px);";
+
+        var card = document.createElement("div");
+        card.style.cssText = "width:min(290px,calc(100vw - 28px));box-sizing:border-box;padding:13px;border:1px solid rgba(112,205,255,.65);border-radius:13px;background:linear-gradient(145deg,#09172b,#21152f);color:#fff;box-shadow:0 12px 38px #000b;font:12px Arial,sans-serif;";
+        
+        var heading = document.createElement("div");
+        heading.textContent = "⚙️ ТОЧКА " + pointNumber;
+        heading.style.cssText = "font-size:14px;font-weight:900;color:#a8e8ff;margin-bottom:7px;";
+        var question = document.createElement("label");
+        question.textContent = "Как часто нажимать?";
+        question.style.cssText = "display:block;color:#d4deed;margin-bottom:8px;font-weight:700;";
+
+        var controls = document.createElement("div");
+        controls.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr) 82px;gap:7px;";
+        var value = document.createElement("input");
+        value.type = "number";
+        value.inputMode = "decimal";
+        value.autocomplete = "off";
+        value.style.cssText = "width:100%;min-width:0;box-sizing:border-box;padding:10px;border:1px solid rgba(255,255,255,.24);border-radius:9px;background:#0d1b30;color:#fff;font:800 16px Arial;text-align:center;";
+        var unit = document.createElement("select");
+        unit.innerHTML = '<option value="ms">мс</option><option value="s">секунд</option>';
+        unit.style.cssText = "min-width:0;padding:8px 5px;border:1px solid rgba(255,255,255,.24);border-radius:9px;background:#17263d;color:#fff;font:700 12px Arial;";
+        
+        function syncInputLimits() {
+            if (unit.value === "s") {
+                value.min = "0.001";
+                value.max = "600";
+                value.step = "0.001";
+            } else {
+                value.min = "1";
+                value.max = "600000";
+                value.step = "1";
             }
-        }, 40);
+        }
+        unit.value = point.unit === "s" ? "s" : "ms";
+        value.value = unit.value === "s"
+            ? String(point.intervalMs / 1000)
+            : String(point.intervalMs);
+        syncInputLimits();
+        unit.addEventListener("change", function () {
+            var ms = unit.value === "s" ? Number(value.value) * 1000 : Number(value.value);
+            unit.value = unit.value === "s" ? "s" : "ms";
+            syncInputLimits();
+            value.value = unit.value === "s" ? String(ms / 1000) : String(ms);
+        });
+
+        controls.appendChild(value);
+        controls.appendChild(unit);
+        question.appendChild(controls);
+        card.appendChild(heading);
+        card.appendChild(question);
+
+        var actions = document.createElement("div");
+        actions.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:11px;";
+        var cancel = makeButton("Отмена", "padding:9px 7px;border:1px solid rgba(255,255,255,.2);border-radius:8px;background:#26344a;color:#fff;font-weight:800;", closePointSettings);
+        var save = makeButton("Сохранить", "padding:9px 7px;border:1px solid #65cba1;border-radius:8px;background:#176044;color:#fff;font-weight:900;", function () {
+            var raw = Number(value.value);
+            var milliseconds = unit.value === "s" ? raw * 1000 : raw;
+            if (!Number.isFinite(milliseconds) || milliseconds <= 0) {
+                value.focus();
+                notify("Введи интервал больше нуля.", "#ffbb88");
+                return;
+            }
+            point.intervalMs = Math.round(clampNumber(milliseconds, MIN_INTERVAL_MS, MAX_INTERVAL_MS, point.intervalMs));
+            point.unit = unit.value;
+            saveConfig();
+            closePointSettings();
+            if (running) startPoint(point.id);
+            renderPanel();
+            renderMarkers();
+            notify("Интервал точки " + pointNumber + " сохранён.", "#8dffc2");
+        });
+        actions.appendChild(cancel);
+        actions.appendChild(save);
+        card.appendChild(actions);
+
+        var remove = makeButton("Удалить точку", "width:100%;margin-top:7px;padding:8px;border:1px solid #a95f70;border-radius:8px;background:#512b3a;color:#fff;font-weight:800;", function () {
+            stopPoint(point.id);
+            config.points = config.points.filter(function (entry) { return entry.id !== point.id; });
+            saveConfig();
+            closePointSettings();
+            renderPanel();
+            renderMarkers();
+            notify("Точка удалена.", "#ffbfaa");
+        });
+        card.appendChild(remove);
+        overlay.appendChild(card);
+        overlay.addEventListener("pointerdown", function (event) {
+            if (event.target === overlay) closePointSettings();
+        });
+        document.addEventListener("keydown", handlePointEditorEscape);
+        pointEditor = overlay;
+        document.body.appendChild(overlay);
+        window.setTimeout(function () {
+            try { value.focus({ preventScroll: true }); value.select(); }
+            catch (error) { value.focus(); }
+        }, 30);
+    }
+
+    function handlePointEditorEscape(event) {
+        if (event.key === "Escape" && pointEditor) {
+            closePointSettings();
+            document.removeEventListener("keydown", handlePointEditorEscape);
+        }
     }
 
     function renderMarkers() {
@@ -492,7 +588,7 @@
                         renderMarkers();
                         notify("Положение точки сохранено.", "#8dffc2");
                     } else {
-                        activatePointSettings(point.id);
+                        openPointSettings(point.id);
                     }
                 }
 
@@ -531,103 +627,11 @@
         if (!panel) return;
         var config = ensureConfig();
         var list = panel.querySelector("#mbAutoClickerPoints");
-        list.textContent = "";
-        if (!config.points.length) {
-            var empty = document.createElement("div");
-            empty.textContent = "Точек пока нет. Нажми «Добавить точку».";
-            empty.style.cssText = "padding:12px;text-align:center;color:#aab8ca;border:1px dashed rgba(255,255,255,.16);border-radius:9px;";
-            list.appendChild(empty);
+        if (list) {
+            list.textContent = config.points.length
+                ? "Точек: " + config.points.length + "/4 · тап по кружку — интервал · удержание — перемещение"
+                : "Точек пока нет. Добавь первую точку.";
         }
-        config.points.forEach(function (point, index) {
-            var row = document.createElement("div");
-            row.dataset.pointId = point.id;
-            row.style.cssText = "padding:6px;border:1px solid rgba(135,180,220,.25);border-radius:10px;background:rgba(255,255,255,.045);";
-            var top = document.createElement("div");
-            top.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:7px;";
-            var title = document.createElement("strong");
-            var targetMeta = getTargetMeta(point.target);
-            title.textContent = "ТОЧКА " + (index + 1) + (targetMeta
-                ? " · " + targetMeta.label
-                : (point.x === null || point.y === null ? " · не задана" : " · " + Math.round(point.x) + "% / " + Math.round(point.y) + "%"));
-            title.style.cssText = "color:#d8eaff;font-size:11px;";
-            var remove = makeButton("Удалить", "padding:4px 7px;border:1px solid #9c5967;border-radius:7px;background:#492b38;color:#fff;font-size:10px;", function () {
-                stopPoint(point.id);
-                config.points = config.points.filter(function (entry) { return entry.id !== point.id; });
-                saveConfig();
-                renderPanel();
-                renderMarkers();
-            });
-            top.appendChild(title);
-            top.appendChild(remove);
-            row.appendChild(top);
-
-            var controls = document.createElement("div");
-            controls.style.cssText = "display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;";
-            var setPosition = makeButton(point.target ? "Своё место" : "Указать", "padding:6px 7px;border:1px solid #69bddd;border-radius:7px;background:#174d70;color:#fff;font-weight:900;font-size:10px;", function () {
-                beginCapture(point.id);
-            });
-            var intervalWrap = document.createElement("div");
-            intervalWrap.style.cssText = "display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;";
-            var interval = document.createElement("input");
-            interval.type = "number";
-            interval.className = "mbAutoClickerInterval";
-            interval.min = "0.05";
-            interval.max = "600";
-            interval.step = "0.05";
-            interval.style.cssText = "width:64px;min-width:0;box-sizing:border-box;padding:5px 3px;border:1px solid rgba(255,255,255,.2);border-radius:7px;background:#101a2c;color:#fff;font:700 12px Arial;text-align:center;";
-            var unit = document.createElement("select");
-            unit.style.cssText = "max-width:54px;padding:5px 2px;border:1px solid rgba(255,255,255,.2);border-radius:7px;background:#18243a;color:#fff;font:700 11px Arial;";
-            unit.innerHTML = '<option value="ms">мс</option><option value="s">сек</option>';
-            var showSeconds = point.unit ? point.unit === "s" : (point.intervalMs >= 1000 && point.intervalMs % 1000 === 0);
-            unit.value = showSeconds ? "s" : "ms";
-            interval.value = showSeconds ? String(point.intervalMs / 1000) : String(point.intervalMs);
-            interval.min = showSeconds ? "0.001" : String(MIN_INTERVAL_MS);
-            interval.max = showSeconds ? "600" : String(MAX_INTERVAL_MS);
-            interval.step = showSeconds ? "0.001" : "1";
-            function saveInterval() {
-                var raw = Number(interval.value);
-                var milliseconds = unit.value === "s" ? raw * 1000 : raw;
-                if (!Number.isFinite(milliseconds)) return;
-                point.intervalMs = Math.round(clampNumber(milliseconds, MIN_INTERVAL_MS, MAX_INTERVAL_MS, 1000));
-                point.unit = unit.value;
-                saveConfig();
-                if (running) startPoint(point.id);
-            }
-            interval.addEventListener("change", saveInterval);
-            unit.addEventListener("change", function () {
-                var milliseconds = unit.value === "s" ? point.intervalMs / 1000 : point.intervalMs;
-                point.unit = unit.value;
-                interval.value = String(milliseconds);
-                interval.min = unit.value === "s" ? "0.001" : String(MIN_INTERVAL_MS);
-                interval.max = unit.value === "s" ? "600" : String(MAX_INTERVAL_MS);
-                interval.step = unit.value === "s" ? "0.001" : "1";
-                saveInterval();
-            });
-            intervalWrap.appendChild(interval);
-            intervalWrap.appendChild(unit);
-            var activeLabel = document.createElement("label");
-            activeLabel.style.cssText = "display:flex;align-items:center;gap:4px;white-space:nowrap;color:#c5d0e0;font-size:10px;";
-            var active = document.createElement("input");
-            active.type = "checkbox";
-            active.checked = point.enabled;
-            active.addEventListener("change", function () {
-                point.enabled = active.checked;
-                saveConfig();
-                if (running) {
-                    if (point.enabled) startPoint(point.id);
-                    else stopPoint(point.id);
-                }
-                updateStatus();
-                renderMarkers();
-            });
-            activeLabel.appendChild(active);
-            activeLabel.appendChild(document.createTextNode("Активна"));
-            controls.appendChild(setPosition);
-            controls.appendChild(intervalWrap);
-            controls.appendChild(activeLabel);
-            row.appendChild(controls);
-            list.appendChild(row);
-        });
         updateStatus();
         renderMarkers();
     }
@@ -641,6 +645,7 @@
     }
 
     function closePanel() {
+        closePointSettings();
         panelOpen = false;
         if (panel) panel.style.display = "none";
         if (captureOverlay) cancelCapture();
@@ -651,11 +656,20 @@
         var config = ensureConfig();
         if (config.points.length >= MAX_POINTS) return;
         var id = "point-" + Date.now().toString(36) + "-" + config.points.length;
-        config.points.push({ id: id, x: null, y: null, target: null, intervalMs: 1000, unit: "s", enabled: true });
+        var pointIndex = config.points.length;
+        config.points.push({
+            id: id,
+            x: Math.min(82, 48 + (pointIndex % 2) * 8),
+            y: Math.min(78, 42 + Math.floor(pointIndex / 2) * 10),
+            target: null,
+            intervalMs: 1000,
+            unit: "s",
+            enabled: true
+        });
         saveConfig();
         renderPanel();
         renderMarkers();
-        notify("Добавлена точка " + config.points.length + ". Укажи её положение.", "#8deaff");
+        notify("Добавлена точка " + config.points.length + ". Тапни по кружку для интервала или удерживай для перемещения.", "#8deaff");
     }
 
     function cancelCapture() {
@@ -1006,6 +1020,7 @@
     window.addEventListener("mb:slot-changing", function () {
         stop();
         panelOpen = false;
+        closePointSettings();
         cancelCapture();
         if (panel) panel.style.display = "none";
         window.setTimeout(syncVisibility, 80);
