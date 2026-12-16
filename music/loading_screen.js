@@ -27,6 +27,8 @@
     // прежний Cache API blob больше не должен считаться актуальным.
     const AUDIO_FILE_REVISION_BY_PATH = Object.create(null);
     const AUDIO_MANIFEST_CACHE_KEY = "mb_audio_folder_manifest_v3";
+    const LAST_GAME_ENTRY_KEY = "mb_last_game_entry_at_v1";
+    const RELOAD_AFTER_IDLE_MS = 3 * 60 * 60 * 1000;
     // Маленький статический JSON вместо GitHub Contents API: не расходует
     // общий анонимный API rate limit игроков и содержит SHA каждого ресурса.
     const AUDIO_MANIFEST_URL = "https://raw.githubusercontent.com/kodokunax-sudo/Multiverse-Battle/main/audio_manifest.json";
@@ -257,6 +259,7 @@
 
     const FETCH_TIMEOUT = 120000; // 2 минуты на один ресурс, чтобы не обрывать медленные загрузки
     let backgroundLoadingMode = false;
+    let silentStartupMode = false;
     const activeLoadingRequests = new Set();
 
     // On phones, keep only the tracks needed for normal play and Anti-Spiral
@@ -702,6 +705,28 @@
     // ============================================================
     const CACHE_NAME = 'mv-music-v1';
 
+    function getAudioCachePath(file) {
+        var revision = file && file.revision
+            ? String(file.revision)
+            : String(AUDIO_FILE_REVISION_BY_PATH[file.path] || "");
+        return revision ? file.path + "?mbrev=" + encodeURIComponent(revision) : file.path;
+    }
+
+    async function areAllAudioFilesCached() {
+        if (!("caches" in window) || !AUDIO_FILES.length) return false;
+        try {
+            var cache = await caches.open(CACHE_NAME);
+            for (var i = 0; i < AUDIO_FILES.length; i++) {
+                var response = await cache.match(getAudioCachePath(AUDIO_FILES[i]));
+                // Only entries written successfully by saveToCache count as downloaded.
+                if (!response || !response.ok) return false;
+            }
+            return true;
+        } catch (error) {
+            return false;
+        }
+    }
+
     async function getFromCache(path) {
         if (!('caches' in window)) return null;
         try {
@@ -749,7 +774,7 @@
             : String(AUDIO_FILE_REVISION_BY_PATH[path] || "");
         // Смена содержимого MP3 при прежнем имени создаёт новый ключ кэша.
         // Query string также обходит обычный HTTP-кеш браузера.
-        var cachePath = revision ? path + "?mbrev=" + encodeURIComponent(revision) : path;
+        var cachePath = getAudioCachePath(descriptor || { path: path, revision: revision });
         let cachedBlob = await getFromCache(cachePath);
         if (cachedBlob) {
             let keepInMemory = keepTrackInMemory(key);
@@ -943,7 +968,7 @@
 
         async function imageWorker(backgroundPass) {
             while (imageCursor < imageKeys.length) {
-                if (backgroundLoadingMode && !backgroundPass && imageKeys[imageCursor] !== "gurrenDrillModel") return;
+                if ((backgroundLoadingMode || silentStartupMode) && !backgroundPass && imageKeys[imageCursor] !== "gurrenDrillModel") return;
                 let index = imageCursor++;
                 let key = imageKeys[index];
                 let result = await loadOneImage(key, IMAGE_FILES[key], key === "gurrenDrillModel");
@@ -992,7 +1017,7 @@
 
         // Finish the remaining images after music. Background mode spaces them out.
         await imageTask;
-        if (backgroundLoadingMode) await imageWorker(true);
+        if (backgroundLoadingMode || silentStartupMode) await imageWorker(true);
         loadingFinished = true;
         if (playWhileLoadingTimer) {
             clearTimeout(playWhileLoadingTimer);
@@ -1040,6 +1065,7 @@
         window.__disableGameMusic = false;
         window.__musicSkipped = false;
         window.__musicBackgroundLoading = false;
+        silentStartupMode = false;
 
         let continueButton = document.getElementById('continueBtn');
         if (continueButton) {
@@ -1233,32 +1259,73 @@
     // ============================================================
     // ★ ИНИЦИАЛИЗАЦИЯ ★
     // ============================================================
-    function init() {
-        // ★ Старые сохранения игры никогда не трогаем.
-        // Загрузочный экран хранит только свой отдельный флаг музыки.
+    async function init() {
+        // Патчи аудио должны быть готовы до запуска игры и до чтения файлов из кэша.
+        patchAudio();
+        patchFetch();
+
+        var now = Date.now();
+        var lastEntryAt = 0;
+        try {
+            lastEntryAt = Number(localStorage.getItem(LAST_GAME_ENTRY_KEY)) || 0;
+        } catch (e) {}
+
+        // Сначала обновляем manifest: новые или изменённые MP3 получают новый SHA-ключ.
+        try {
+            await discoverAudioFiles();
+        } catch (error) {
+            console.warn("[LOADING] Не удалось проверить аудиоманифест:", error);
+        }
+
+        var audioCacheComplete = await areAllAudioFilesCached();
+        var enteredRecently = lastEntryAt > 0 &&
+            now >= lastEntryAt &&
+            now - lastEntryAt < RELOAD_AFTER_IDLE_MS;
+
+        // Отметка ставится при каждом реальном открытии игры, независимо от ветки загрузки.
+        try {
+            localStorage.setItem(LAST_GAME_ENTRY_KEY, String(now));
+        } catch (e) {}
+
+        if (enteredRecently && audioCacheComplete) {
+            // Все актуальные аудиофайлы уже на устройстве: не показываем экран.
+            // Звуки быстро подключаются из Cache API, изображения подготавливаются
+            // тихо и постепенно, чтобы не создавать резкий скачок нагрузки.
+            loadingStarted = true;
+            loadingFinished = false;
+            backgroundLoadingMode = false;
+            silentStartupMode = true;
+            window.__disableGameMusic = false;
+            window.__musicSkipped = false;
+            window.__musicBackgroundLoading = true;
+
+            console.log("[LOADING] ✅ Все аудиофайлы уже в кэше и с прошлого входа прошло меньше 3 часов. Экран загрузки пропущен.");
+            loadAllMusic(true).catch(function(error) {
+                console.error("[LOADING] Ошибка тихой подготовки кэша:", error);
+                window.__musicLoaded = false;
+            });
+            return;
+        }
+
+        // Первый вход, неполный/устаревший аудиокэш или перерыв 3 часа и больше.
         if (document.body) {
             createScreen();
         } else {
-            document.addEventListener('DOMContentLoaded', function() {
+            document.addEventListener("DOMContentLoaded", function() {
                 createScreen();
             });
         }
 
-        patchAudio();
-        patchFetch();
-        startLoading(true, false);
-
-        // Музыка всегда загружается автоматически.
-
-        // Проверка Cache API
-        if (!('caches' in window)) {
+        if (!("caches" in window)) {
             addLog("⚠️ Cache API недоступен (file:// или старый браузер)", "err");
             addLog("Кэш работать не будет; загрузка зависит от выбранного режима", "err");
-        } else {
-            addLog("✅ Cache API доступен", "ok");
+        } else if (!audioCacheComplete) {
+            addLog("📥 Не все аудиофайлы есть в кэше. Запускаю загрузку.", "ok");
+        } else if (!enteredRecently) {
+            addLog("⏱️ С прошлого входа прошло 3 часа или больше. Проверяю ресурсы.", "ok");
         }
 
-        // Не начинаем скачивание ресурсов до выбора игрока.
+        startLoading(true, false);
     }
 
     if (document.readyState === 'loading') {
