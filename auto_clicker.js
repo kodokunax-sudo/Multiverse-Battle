@@ -435,10 +435,6 @@
         cancel.addEventListener("pointerdown", function (event) {
             event.preventDefault();
             event.stopPropagation();
-        });
-        cancel.addEventListener("click", function (event) {
-            event.preventDefault();
-            event.stopPropagation();
             cancelCapture();
         });
         overlay.addEventListener("pointerdown", function (event) {
