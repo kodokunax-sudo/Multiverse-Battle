@@ -685,6 +685,7 @@ function renderShop() {
     document.getElementById("artifactItems").innerHTML = artHtml; 
     renderBulkSell(); 
     renderAutoRest(); 
+    if (typeof window.MBAutoClickerRenderShop === "function") window.MBAutoClickerRenderShop();
 }
 
 window.buyFruitFromTreasure = function(fruitId, cost) {
