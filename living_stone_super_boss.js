@@ -953,6 +953,7 @@ n        }
     var ls2ChaseStarAid=false, ls2ChaseGuard=0, ls2ChaseGuardTimer=0;
     var ls2ChaseLives=3, ls2ChaseFailed=false, ls2ChaseFailTimer=0;
     var ls2ChaseJumpTimer=0, ls2ChaseSlideTimer=0, ls2ChaseMusic=null;
+    var ls2ChaseMusicRetryBound=false;
     var ls2EscapeTriggered=false, ls2EscapeFrame=0, ls2EscapePlayerStart={x:200,y:400};
     var ls2EscapeBossStart={x:200,y:110}, ls2EscapeHole={x:200,y:466,radius:0,maxRadius:76};
     var ls2EscapeBurstDone=false, ls2EscapeStage="idle", ls2EscapePrisonHp=9, ls2EscapePrisonMaxHp=9;
@@ -1220,28 +1221,89 @@ n        }
         }
     }
 
+    function ls2RemoveChaseMusicRetry() {
+        if (!ls2ChaseMusicRetryBound) return;
+        window.removeEventListener("pointerdown", ls2RetryChaseMusic, true);
+        window.removeEventListener("keydown", ls2RetryChaseMusic, true);
+        window.removeEventListener("touchstart", ls2RetryChaseMusic, true);
+        ls2ChaseMusicRetryBound = false;
+    }
+    function ls2QueueChaseMusicRetry() {
+        if (ls2ChaseMusicRetryBound) return;
+        ls2ChaseMusicRetryBound = true;
+        window.addEventListener("pointerdown", ls2RetryChaseMusic, true);
+        window.addEventListener("keydown", ls2RetryChaseMusic, true);
+        window.addEventListener("touchstart", ls2RetryChaseMusic, {capture:true, passive:true});
+    }
+    function ls2RetryChaseMusic() {
+        if (!ls2Active || !ls2ChaseMusic ||
+            (window.__mbLS2GreenPhase || "normal") !== "chase" ||
+            window.__mbChaseMusicMuted === true) {
+            ls2RemoveChaseMusicRetry();
+            return;
+        }
+        try {
+            var p = ls2ChaseMusic.play();
+            if (p && typeof p.then === "function") {
+                p.then(ls2RemoveChaseMusicRetry).catch(function(){});
+            } else {
+                ls2RemoveChaseMusicRetry();
+            }
+        } catch(e) {}
+    }
     function ls2StopChaseMusic() {
+        ls2RemoveChaseMusicRetry();
         if (!ls2ChaseMusic) return;
-        try { ls2ChaseMusic.pause(); ls2ChaseMusic.currentTime=0; } catch(e) {}
+        try {
+            ls2ChaseMusic.pause();
+            ls2ChaseMusic.currentTime=0;
+            ls2ChaseMusic.removeAttribute("src");
+            ls2ChaseMusic.load();
+        } catch(e) {}
         ls2ChaseMusic=null;
     }
     function ls2StartChaseMusic() {
-        // During the chase, the story-specific runner track temporarily owns the music.
+        // Prime's chase owns its own story track; it must replace the boss OST.
         if (ls2BossMusic || window.__mbExclusiveBossMusicOwner === "living_stone_super") return;
         ls2StopChaseMusic();
         if (typeof Audio==="undefined" || window.__mbChaseMusicMuted === true) return;
+        var chaseTrack = ls2ChaseStarAid ? "music/помощь звезды.mp3" : "music/Trap.mp3";
+        var trackKey = ls2ChaseStarAid ? "waystarHelp" : "trap";
+        var loadedTrack = typeof window.getLoadedMusic === "function" ? window.getLoadedMusic(trackKey) : null;
+        var chaseSource = loadedTrack && loadedTrack.url ? loadedTrack.url : chaseTrack;
+        var usingDirectFallback = chaseSource === chaseTrack;
         try {
-            var chaseTrack = ls2ChaseStarAid ? "music/помощь звезды.mp3" : "music/Trap.mp3";
-            var trackKey = ls2ChaseStarAid ? "waystarHelp" : "trap";
-            var loadedTrack = typeof window.getLoadedMusic === "function" ? window.getLoadedMusic(trackKey) : null;
-            // On devices with sufficient memory, play the exact Blob downloaded on the loading screen.
-            // Low-memory phones keep only a disk cache and use the regular local asset path.
-            var chaseSource = loadedTrack && loadedTrack.url ? loadedTrack.url : chaseTrack;
-            ls2ChaseMusic=new Audio(chaseSource);
-            ls2ChaseMusic.volume=0.78; ls2ChaseMusic.loop=true;
-            var p=ls2ChaseMusic.play();
-            if (p && typeof p.catch==="function") p.catch(function(){});
-        } catch(e) { ls2ChaseMusic=null; }
+            ls2ChaseMusic = new Audio(chaseSource);
+            ls2ChaseMusic.preload = "auto";
+            ls2ChaseMusic.volume = 0.78;
+            ls2ChaseMusic.loop = true;
+            ls2ChaseMusic.playsInline = true;
+            ls2ChaseMusic.onerror = function() {
+                if (!ls2ChaseMusic || usingDirectFallback ||
+                    (window.__mbLS2GreenPhase || "normal") !== "chase") return;
+                // A stale/unavailable preload Blob must not silence the chase.
+                usingDirectFallback = true;
+                try {
+                    ls2ChaseMusic.src = chaseTrack;
+                    ls2ChaseMusic.load();
+                    var fallbackPromise = ls2ChaseMusic.play();
+                    if (fallbackPromise && typeof fallbackPromise.catch === "function") {
+                        fallbackPromise.catch(ls2QueueChaseMusicRetry);
+                    }
+                } catch(e) {
+                    ls2QueueChaseMusicRetry();
+                }
+            };
+            var playPromise = ls2ChaseMusic.play();
+            if (playPromise && typeof playPromise.catch === "function") {
+                // Browsers may reject playback after the long escape cinematic.
+                // Retry from the next real player input instead of silently abandoning the track.
+                playPromise.catch(ls2QueueChaseMusicRetry);
+            }
+        } catch(e) {
+            ls2ChaseMusic = null;
+            console.warn("[LS2 MUSIC] Не удалось запустить музыку погони:", chaseTrack, e);
+        }
     }
     function ls2MoveChaseLane(delta) {
         if ((window.__mbLS2GreenPhase||"normal")!=="chase") return;
