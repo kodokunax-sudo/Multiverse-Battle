@@ -863,6 +863,8 @@ n        }
         ls2DodgeStreak = 0; ls2BossHitCount = 0; ls2ShellBreak = null;
         ls2GreenStrikeTimer = 24; ls2GreenStrikeIndex = 0; ls2GreenBlockStreak = 0;
         ls2GreenWaveIndex = 0; ls2GreenCurrentPattern = 0; ls2GreenBurstCount = 0; ls2GreenBurstTimer = 0;
+        ls2GreenIntroPatternsBootstrapped = false;
+        ls2PrimePhase2AttackSequenceIndex = 0;
         ls2OpenWindowPending = false; ls2LastAttackName = "Ты промахнулся";
         ls2LastPlayerX = 200; ls2LastPlayerY = 400;
         ls2PlayerVx = 0; ls2PlayerVy = 0; ls2PlayerStillFrames = 0;
@@ -928,6 +930,14 @@ n        }
     }
 
     var ls2UniqueFrame = 0, ls2UniqueAttackTimer = 300;
+    var ls2PrimePhase2AttackSequenceIndex = 0;
+    var ls2PrimePhase2AttackSchedule = [
+        "КОЛЬЦА ЗАТМЕНИЯ", null,
+        "СМЕЩАЮЩИЙСЯ КАМНЕПАД", null,
+        "МЕТЕОРНЫЙ КРЕСТ", null,
+        "ДВИЖУЩИЙСЯ РАЗЛОМ", null,
+        "ОХОТНИКИ С КРАЁВ"
+    ];
     var ls2UniqueAttacks = [], ls2UniqueDecoys = [], ls2UniqueCracks = [];
     var ls2BossDash = null, ls2BossStun = 0, ls2DodgeCooldown = 0;
     var ls2DodgeStamina = 100, ls2DodgeStaminaMax = 100, ls2DodgeStaminaRegenDelay = 0;
@@ -936,6 +946,7 @@ n        }
     var ls2DodgeStreak = 0, ls2BossHitCount = 0, ls2ShellBreak = null;
     var ls2GreenStrikeTimer = 25, ls2GreenStrikeIndex = 0, ls2GreenBlockStreak = 0;
     var ls2GreenWaveIndex = 0, ls2GreenCurrentPattern = 0, ls2GreenBurstCount = 0, ls2GreenBurstTimer = 0;
+    var ls2GreenIntroPatternsBootstrapped = false;
     var LS2_GREEN_ARENA = { x: 112, y: 325, w: 176, h: 145 };
     var ls2ChaseTriggered=false, ls2ChaseFrames=0, ls2ChaseDuration=840;
     var ls2ChaseLane=1, ls2ChaseObstacles=[], ls2ChaseSpawnTimer=28;
@@ -2463,6 +2474,7 @@ n        }
         if (typeof livingStoneBullets!=="undefined") livingStoneBullets.length=0;
         ls2UniqueAttacks=[]; ls2UniqueCracks=[]; ls2UniqueDecoys=[]; ls2BossDash=null;
         ls2UniqueAttackTimer=190; ls2DodgeCooldown=120; ls2DodgeStreak=0;
+        ls2PrimePhase2AttackSequenceIndex=0;
         // Phase one uses the reduced HP pool. After the chase, restore the
         // original phase-two reserve as its own full bar, so only phase one is nerfed.
         ls2BossMaxHp = Math.max(1, Number(ls2Phase2MaxHp) || Math.floor(ls2BossMaxHp * 0.24));
@@ -2610,6 +2622,101 @@ n        }
                          {x:ls2Clamp(px,45,355),y:ls2Clamp(py-90,75,240)}],
                 playerX:px,playerY:py};
             ls2CombatText("НЕ ГОНЯЙСЯ ЗА МНОЙ!", "#ff9b78", 90);
+        } else if (name === "КОЛЬЦА ЗАТМЕНИЯ") {
+            // Два расширяющихся кольца расходятся от разных центров и перекрывают безопасные зоны.
+            var ringOffset = px < 200 ? -1 : 1;
+            livingStoneAttacks.push({
+                type:"ring",x:200-ringOffset*82,y:242,radius:12,maxRadius:310,
+                growth:2.65*lsSpeedMult,damage:13,thickness:15,color:"#b9d8e6",superStoneAttack:true
+            });
+            livingStoneAttacks.push({
+                type:"ring",x:200+ringOffset*82,y:258,radius:12,maxRadius:310,
+                growth:3.05*lsSpeedMult,damage:13,thickness:15,color:"#d8b7ed",superStoneAttack:true
+            });
+            ls2CombatText("КОЛЬЦА ЗАТМЕНИЯ", "#c5eaff", 82);
+        } else if (name === "СМЕЩАЮЩИЙСЯ КАМНЕПАД") {
+            // Две каменные стены проходят навстречу друг другу, а безопасный проход смещается.
+            var firstWallGap = ls2Clamp(py,92,408);
+            for (var wallY=40; wallY<=460; wallY+=44) {
+                if (Math.abs(wallY-firstWallGap)<58) continue;
+                livingStoneAttacks.push({
+                    type:"rock",x:-28,y:wallY,vx:4.35*lsSpeedMult,vy:0,
+                    size:17,rotation:0,rotSpeed:0.065,damage:13,superStoneAttack:true
+                });
+            }
+            var secondWallGap = ls2Clamp(firstWallGap+(py<250?118:-118),92,408);
+            var wallEncounterToken = typeof livingStoneEncounterGeneration==="number" ? livingStoneEncounterGeneration : 0;
+            setTimeout(function() {
+                if (!ls2Live() || wallEncounterToken !== livingStoneEncounterGeneration ||
+                    !window.__mbLS2AfterChase || livingStoneState!=="phase2" ||
+                    (window.__mbLS2GreenPhase||"normal")!=="normal") return;
+                for (var secondRow=40;secondRow<=460;secondRow+=44) {
+                    if (Math.abs(secondRow-secondWallGap)<58) continue;
+                    livingStoneAttacks.push({
+                        type:"rock",x:428,y:secondRow,vx:-4.65*lsSpeedMult,vy:0,
+                        size:15,rotation:0,rotSpeed:-0.07,damage:13,superStoneAttack:true
+                    });
+                }
+            },560);
+            ls2CombatText("СМЕЩАЮЩИЙСЯ КАМНЕПАД", "#b8eaff", 82);
+        } else if (name === "МЕТЕОРНЫЙ КРЕСТ") {
+            // Шесть метеоров сходятся на точке, куда игрок движется, а не на его старой позиции.
+            var meteorTargetX=ls2Clamp(px+ls2PlayerVx*8,42,358);
+            var meteorTargetY=ls2Clamp(py+ls2PlayerVy*8,115,435);
+            for (var comet=0;comet<6;comet++) {
+                var fromLeftComet=comet%2===0;
+                var cometX=fromLeftComet?-22-Math.floor(comet/2)*18:422+Math.floor(comet/2)*18;
+                var cometY=-30-Math.floor(comet/2)*34;
+                var cometAimX=meteorTargetX+(comet-2.5)*13;
+                var cometAimY=meteorTargetY+(comet-2.5)*7;
+                var cometDx=cometAimX-cometX,cometDy=cometAimY-cometY;
+                var cometLen=Math.hypot(cometDx,cometDy)||1;
+                var cometSpeed=(4.0+(comet%3)*0.22)*lsSpeedMult;
+                livingStoneAttacks.push({
+                    type:"falling_star",x:cometX,y:cometY,
+                    vx:cometDx/cometLen*cometSpeed,vy:cometDy/cometLen*cometSpeed,
+                    size:11+(comet%2)*2,rotation:Math.random()*Math.PI*2,
+                    rotSpeed:fromLeftComet?0.09:-0.09,damage:12,life:290,trail:[],
+                    color:comet%2?"#b9f4ff":"#ffd8a1",superStoneAttack:true
+                });
+            }
+            ls2CombatText("МЕТЕОРНЫЙ КРЕСТ", "#ffe1a8", 82);
+        } else if (name === "ДВИЖУЩИЙСЯ РАЗЛОМ") {
+            // Три ряда шипов поднимаются по очереди, каждый раз смещая безопасный коридор.
+            var baseFaultGap=Math.max(0,Math.min(5,Math.round(px/80)));
+            for (var faultRow=0;faultRow<3;faultRow++) {
+                var faultGap=Math.max(0,Math.min(5,
+                    baseFaultGap+(faultRow===0?0:(px<200?faultRow:-faultRow))));
+                for (var faultCol=0;faultCol<6;faultCol++) {
+                    if (faultCol===faultGap) continue;
+                    livingStoneAttacks.push({
+                        type:"spike",x:42+faultCol*63,y:500,height:0,
+                        maxHeight:58+Math.random()*22,
+                        warningTimer:Math.floor((18+faultRow*34)/Math.max(0.1,lsSpeedMult)),
+                        damage:13,color:faultRow===1?"#b17c5c":"#6e5445",superStoneAttack:true
+                    });
+                }
+            }
+            ls2CombatText("ТРЕЩИНЫ СДВИГАЮТСЯ!", "#ffd7a4", 82);
+        } else if (name === "ОХОТНИКИ С КРАЁВ") {
+            // Самонаводящиеся осколки появляются со всех четырёх сторон арены.
+            var hunterTargetX=ls2Clamp(px+ls2PlayerVx*7,40,360);
+            var hunterTargetY=ls2Clamp(py+ls2PlayerVy*7,100,440);
+            var hunterStarts=[
+                {x:-18,y:hunterTargetY-52},{x:418,y:hunterTargetY+52},
+                {x:hunterTargetX-58,y:-24},{x:hunterTargetX+58,y:524},
+                {x:-18,y:hunterTargetY+52},{x:418,y:hunterTargetY-52}
+            ];
+            for (var hunter=0;hunter<hunterStarts.length;hunter++) {
+                var hs=hunterStarts[hunter];
+                var hdx=hunterTargetX-hs.x,hdy=hunterTargetY-hs.y,hlen=Math.hypot(hdx,hdy)||1;
+                var hunterSpeed=(2.25+(hunter%2)*0.25)*lsSpeedMult;
+                livingStoneAttacks.push({
+                    type:"homing",x:hs.x,y:hs.y,vx:hdx/hlen*hunterSpeed,vy:hdy/hlen*hunterSpeed,
+                    size:10,damage:12,life:330,color:"#c5eaff",superStoneAttack:true
+                });
+            }
+            ls2CombatText("ОХОТНИКИ С КРАЁВ", "#c5eaff", 82);
         } else if (name === "Камень не промахивается дважды") {
             ls2ShellBreak = {x:b.x,y:b.y,timer:20,life:45};
             ls2BossStun = Math.max(ls2BossStun,25);
@@ -2625,6 +2732,11 @@ n        }
     // Босс запоминает темп, направление и привычную полосу игрока, чтобы выбирать контр-атаки.
     function ls2ChooseSmartAttack(hpRatio) {
         var p = livingStonePlayer, b = livingStoneBoss;
+        if (window.__mbLS2AfterChase === true &&
+            ls2PrimePhase2AttackSequenceIndex < ls2PrimePhase2AttackSchedule.length) {
+            var scheduledPrimeAttack = ls2PrimePhase2AttackSchedule[ls2PrimePhase2AttackSequenceIndex++];
+            if (scheduledPrimeAttack) return scheduledPrimeAttack;
+        }
         var speed = Math.sqrt(ls2PlayerVx * ls2PlayerVx + ls2PlayerVy * ls2PlayerVy);
         var movesSideways = Math.abs(ls2PlayerVx) > Math.abs(ls2PlayerVy) * 1.15;
         var campsOnEdge = p.x < 88 || p.x > 312;
@@ -2639,6 +2751,17 @@ n        }
             { name: "Гравитационный бумеранг", w: 0.86 + (speed < 0.8 ? 0.5 : 0) + (campsInLane ? 0.3 : 0) },
             { name: "Ты гонишься за мной", w: (hpRatio < 0.22 ? 2.15 : 0.52) + (speed > 2.4 ? 0.3 : 0) }
         ];
+        // После гарантированной первой демонстрации Прайм может повторять пять новых атак случайно.
+        if (window.__mbLS2AfterChase === true &&
+            ls2PrimePhase2AttackSequenceIndex >= ls2PrimePhase2AttackSchedule.length) {
+            choices.push(
+                { name: "КОЛЬЦА ЗАТМЕНИЯ", w: 0.72 + (campsOnEdge ? 0.2 : 0) },
+                { name: "СМЕЩАЮЩИЙСЯ КАМНЕПАД", w: 0.78 + (staysStill ? 0.3 : 0) },
+                { name: "МЕТЕОРНЫЙ КРЕСТ", w: 0.8 + (speed > 1.5 ? 0.25 : 0) },
+                { name: "ДВИЖУЩИЙСЯ РАЗЛОМ", w: 0.72 + (campsInLane ? 0.25 : 0) },
+                { name: "ОХОТНИКИ С КРАЁВ", w: 0.82 + (movesSideways ? 0.2 : 0) }
+            );
+        }
         choices.forEach(function (choice) {
             if (choice.name === ls2LastAttackName) {
                 choice.w *= ls2AttackRepeatCount > 0 ? 0.07 : 0.16;
@@ -3528,6 +3651,12 @@ n        }
             if (frame >= 95) {
                 frame = 0; window.__mbLS2GreenPhase = "green";
                 ls2UniqueAttacks = [];
+                // Показываем три новых зелёных паттерна уже в первой зелёной фазе.
+                // Затем индекс продолжает цикл, возвращая остальные старые атаки.
+                if (!ls2GreenIntroPatternsBootstrapped) {
+                    ls2GreenWaveIndex = 7;
+                    ls2GreenIntroPatternsBootstrapped = true;
+                }
                 ls2GreenStrikeTimer = 20; ls2GreenStrikeIndex = 0; ls2GreenBlockStreak = 0;
                 ls2GreenCurrentPattern = 0; ls2GreenBurstCount = 0; ls2GreenBurstTimer = 0;
                 if (typeof livingStoneAttacks !== "undefined") livingStoneAttacks.length = 0;
