@@ -411,16 +411,18 @@
                 value.step = "1";
             }
         }
-        unit.value = point.unit === "s" ? "s" : "ms";
-        value.value = unit.value === "s"
+        var currentUnit = point.unit === "s" ? "s" : "ms";
+        unit.value = currentUnit;
+        value.value = currentUnit === "s"
             ? String(point.intervalMs / 1000)
             : String(point.intervalMs);
         syncInputLimits();
         unit.addEventListener("change", function () {
-            var ms = unit.value === "s" ? Number(value.value) * 1000 : Number(value.value);
-            unit.value = unit.value === "s" ? "s" : "ms";
+            // Convert using the previous unit before changing the display unit.
+            var ms = currentUnit === "s" ? Number(value.value) * 1000 : Number(value.value);
+            currentUnit = unit.value === "s" ? "s" : "ms";
             syncInputLimits();
-            value.value = unit.value === "s" ? String(ms / 1000) : String(ms);
+            value.value = currentUnit === "s" ? String(ms / 1000) : String(ms);
         });
 
         controls.appendChild(value);
