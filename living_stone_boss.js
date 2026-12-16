@@ -614,7 +614,7 @@ function createExplosion(x, y, damage) {
             ? window.scaleStandBlockedDamage(Math.max(1, Math.floor(damage * 0.5)))
             : Math.max(1, Math.floor(damage * 0.25));
         damageLivingStonePlayer(explosionRedirectDamage, explosionAction);
-    } else if (distP < 40 + (typeof window.MBGurrenGetHitboxRadius==="function"?window.MBGurrenGetHitboxRadius(0):0) && livingStoneInvulnTimer <= 0) {
+    } else if ((typeof window.MBGurrenHitboxTouchesCircle==="function" ? window.MBGurrenHitboxTouchesCircle(livingStonePlayer.x,livingStonePlayer.y,x,y,40,0) : distP<40+(typeof window.MBGurrenGetHitboxRadius==="function"?window.MBGurrenGetHitboxRadius(0):0)) && livingStoneInvulnTimer <= 0) {
         damageLivingStonePlayer(Math.floor(damage * 0.5), explosionAction);
     }
     var chainRadius = 55;
@@ -2420,6 +2420,9 @@ function checkLivingStoneCollisions() {
     if (lsIsTimeStopped()) return;
     
     var px=livingStonePlayer.x,py=livingStonePlayer.y,ph=typeof window.MBGurrenGetHitboxRadius==="function"?window.MBGurrenGetHitboxRadius(6):6;
+    function lsTouchesCircle(x,y,r){return typeof window.MBGurrenHitboxTouchesCircle==="function"?window.MBGurrenHitboxTouchesCircle(px,py,x,y,r,6):Math.hypot(px-x,py-y)<r+ph;}
+    function lsTouchesRing(x,y,r,t){return typeof window.MBGurrenHitboxTouchesRing==="function"?window.MBGurrenHitboxTouchesRing(px,py,x,y,r,t,6):Math.abs(Math.hypot(px-x,py-y)-r)<t/2+ph;}
+    function lsTouchesRect(x,y,w,h){return typeof window.MBGurrenHitboxTouchesRect==="function"?window.MBGurrenHitboxTouchesRect(px,py,x,y,w,h,6):(px>=x-ph&&px<=x+w+ph&&py>=y-ph&&py<=y+h+ph);}
     var dioStoneCtx=(typeof getBossContext==="function")?getBossContext():null;
     var dioStoneStand=(typeof window.getDioStandPosition==="function")?window.getDioStandPosition(dioStoneCtx):null;
     var shieldActive = lsActiveMod && lsActiveMod.type === 4;
@@ -2431,20 +2434,16 @@ function checkLivingStoneCollisions() {
         var dioStandHit=!!(dioStoneStand&&typeof window.dioAttackTouchesStand==="function"&&window.dioAttackTouchesStand(dioStoneCtx,a));
         var hit = false;
         if (a.type === "rock" || a.type === "homing" || a.type === "orb" || a.type === "falling_star") {
-            var dx = px - a.x, dy = py - a.y;
-            if (Math.sqrt(dx * dx + dy * dy) < a.size + ph) hit = true;
+            if (lsTouchesCircle(a.x,a.y,a.size)) hit = true;
         } else if (a.type === "ring") {
-            var dx = px - a.x, dy = py - a.y;
-            var dist = Math.sqrt(dx * dx + dy * dy);
-            if (Math.abs(dist - a.radius) < a.thickness / 2 + ph) hit = true;
+            if (lsTouchesRing(a.x,a.y,a.radius,a.thickness)) hit = true;
         } else if (a.type === "spike" && a.warningTimer <= 0 && a.height > 10) {
-            if (Math.abs(px - a.x) < 30 + ph && py > 500 - a.height) hit = true;
+            if (lsTouchesRect(a.x-30,500-a.height,60,a.height)) hit = true;
         } else if (a.type === "laser") {
-            if (Math.abs(px - a.x) < a.width / 2 + ph) hit = true;
+            if (lsTouchesRect(a.x-a.width/2,0,a.width,500)) hit = true;
         } else if (a.type === "gravity_well") {
         } else if (a.type === "gravity_stone") {
-            var dx = px - a.x, dy = py - a.y;
-            if (Math.sqrt(dx * dx + dy * dy) < a.size + ph) hit = true;
+            if (lsTouchesCircle(a.x,a.y,a.size)) hit = true;
         }
 
         if (typeof window !== "undefined" && window.livingStoneSuperActive &&
