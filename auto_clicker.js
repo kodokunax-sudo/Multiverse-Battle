@@ -755,14 +755,19 @@
         var x, y;
         var targetMeta = getTargetMeta(point.target);
         if (targetMeta) {
-            // Presets resolve the real game button on every tick, then reuse
-            // the exact coordinate-based pointer/touch path used by custom points.
-            // This keeps preset clicks compatible with the game's event handlers.
+            // Presets address the real game controls directly. The old
+            // elementFromPoint route could hit an overlay/child instead of the
+            // intended control, even though its timer was running.
             var boundTarget = getTargetElement(point);
             if (!boundTarget) return;
             var boundRect = boundTarget.getBoundingClientRect();
             x = boundRect.left + boundRect.width / 2;
             y = boundRect.top + boundRect.height / 2;
+            dispatchPointerTap(boundTarget, x, y);
+            dispatchTouchTap(boundTarget, x, y);
+            if (typeof boundTarget.click === "function") boundTarget.click();
+            else dispatchMouseClick(boundTarget, x, y);
+            return;
         } else {
             if (point.x === null || point.y === null) return;
             x = window.innerWidth * point.x / 100;
@@ -815,11 +820,15 @@
         stopPoint(pointId);
         if (!running) return;
         var point = findPoint(pointId);
-        if (!point || !point.enabled || point.x === null || point.y === null) return;
+        // Preset targets (attack/rest) intentionally have no saved x/y.
+        // Validate them through isPointReady(), just like custom coordinate points.
+        if (!isPointReady(point)) return;
+
         timers[pointId] = window.setInterval(function () {
             if (!running || document.hidden) return;
             var current = findPoint(pointId);
-            if (!current || !current.enabled || current.x === null || current.y === null) {
+            // Do not reject preset points merely because their coordinates are null.
+            if (!isPointReady(current)) {
                 stopPoint(pointId);
                 updateStatus();
                 return;
