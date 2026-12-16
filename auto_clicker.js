@@ -254,17 +254,17 @@
             "z-index:100110",
             "right:max(8px,env(safe-area-inset-right))",
             "bottom:max(66px,calc(env(safe-area-inset-bottom) + 58px))",
-            "width:min(390px,calc(100vw - 16px))",
-            "max-height:min(72vh,620px)",
+            "width:min(330px,calc(100vw - 12px))",
+            "max-height:min(58vh,470px)",
             "overflow-y:auto",
             "box-sizing:border-box",
-            "padding:12px",
+            "padding:9px",
             "border:1px solid rgba(112,205,255,.55)",
-            "border-radius:15px",
+            "border-radius:12px",
             "background:linear-gradient(145deg,rgba(8,17,34,.98),rgba(28,16,44,.98))",
             "box-shadow:0 12px 38px rgba(0,0,0,.72)",
             "color:#fff",
-            "font:12px Arial,sans-serif",
+            "font:11px Arial,sans-serif",
             "display:none"
         ].join(";");
         panel.innerHTML =
@@ -273,18 +273,18 @@
               '<button type="button" id="mbAutoClickerClose" aria-label="Закрыть" style="border:0;background:#56384e;color:#fff;border-radius:8px;padding:5px 10px;font-size:17px;">×</button>' +
             '</div>' +
             '<div style="font-size:11px;color:#bfc9dc;line-height:1.45;margin-bottom:7px;">Готовые шаблоны для обычного кликера. Шаблон заменяет текущие точки; после выбора нажми «Запустить».</div>' +
-            '<div id="mbAutoClickerPresets" style="display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:9px;">' +
-              '<button type="button" id="mbAutoClickerPresetBase" style="padding:8px 9px;border:1px solid #65bfe7;border-radius:8px;background:linear-gradient(100deg,#164c70,#253c6b);color:#fff;text-align:left;font-weight:900;">🧱 База <small style="display:block;margin-top:3px;color:#d0e7f7;font-weight:500;">Удар 1 мс · отдых 1 мс</small></button>' +
-              '<button type="button" id="mbAutoClickerPresetEconomy" style="padding:8px 9px;border:1px solid #63c99b;border-radius:8px;background:linear-gradient(100deg,#15513e,#244c54);color:#fff;text-align:left;font-weight:900;">🌿 Эконом усталости <small style="display:block;margin-top:3px;color:#d0f1df;font-weight:500;">Удар 110 мс · отдых 2 сек</small></button>' +
-              '<button type="button" id="mbAutoClickerPresetRich" style="padding:8px 9px;border:1px solid #d5b66d;border-radius:8px;background:linear-gradient(100deg,#69501b,#59402e);color:#fff;text-align:left;font-weight:900;">💎 Богатый кликер <small style="display:block;margin-top:3px;color:#f5e8c5;font-weight:500;">Только удар · 1 мс</small></button>' +
+            '<div id="mbAutoClickerPresets" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:7px;">' +
+              '<button type="button" id="mbAutoClickerPresetBase" style="padding:7px 4px;border:1px solid #65bfe7;border-radius:8px;background:linear-gradient(100deg,#164c70,#253c6b);color:#fff;text-align:left;font-weight:900;">🧱 База <small style="display:block;margin-top:3px;color:#d0e7f7;font-weight:500;">Удар 1 мс · отдых 1 мс</small></button>' +
+              '<button type="button" id="mbAutoClickerPresetEconomy" style="padding:7px 4px;border:1px solid #63c99b;border-radius:8px;background:linear-gradient(100deg,#15513e,#244c54);color:#fff;text-align:left;font-weight:900;">🌿 Эконом усталости <small style="display:block;margin-top:3px;color:#d0f1df;font-weight:500;">Удар 110 мс · отдых 2 сек</small></button>' +
+              '<button type="button" id="mbAutoClickerPresetRich" style="padding:7px 4px;border:1px solid #d5b66d;border-radius:8px;background:linear-gradient(100deg,#69501b,#59402e);color:#fff;text-align:left;font-weight:900;">💎 Богатый кликер <small style="display:block;margin-top:3px;color:#f5e8c5;font-weight:500;">Только удар · 1 мс</small></button>' +
             '</div>' +
             '<div style="font-size:11px;color:#bfc9dc;line-height:1.45;margin-bottom:9px;">Или добавь до 4 собственных точек: нажми «Указать» и коснись нужного места.</div>' +
             '<div id="mbAutoClickerStatus" style="padding:7px 9px;border-radius:8px;background:rgba(255,255,255,.06);color:#cde7f5;margin-bottom:9px;">Остановлен</div>' +
             '<div id="mbAutoClickerPoints" style="display:flex;flex-direction:column;gap:8px;"></div>' +
             '<button type="button" id="mbAutoClickerAddPoint" style="width:100%;margin-top:9px;padding:9px;border:1px dashed rgba(139,221,255,.6);border-radius:9px;background:rgba(35,91,125,.22);color:#bcecff;font-weight:900;">＋ Добавить точку (0/4)</button>' +
             '<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px;">' +
-              '<button type="button" id="mbAutoClickerStart" class="btn btn-primary" style="padding:10px;">▶ Запустить</button>' +
-              '<button type="button" id="mbAutoClickerStop" style="padding:10px;border:1px solid #e77b89;border-radius:9px;background:#612c3c;color:#fff;font-weight:900;">■ Остановить</button>' +
+              '<button type="button" id="mbAutoClickerStart" class="btn btn-primary" style="padding:8px;">▶ Запустить</button>' +
+              '<button type="button" id="mbAutoClickerStop" style="padding:8px;border:1px solid #e77b89;border-radius:9px;background:#612c3c;color:#fff;font-weight:900;">■ Остановить</button>' +
             '</div>' +
             '<div style="font-size:10px;color:#8e9bb0;margin-top:8px;">Интервал: от 1 мс до 600 секунд. В браузере фактическая частота зависит от таймеров. Автозапуск после перезагрузки выключен.</div>';
         document.body.appendChild(panel);
@@ -361,6 +361,32 @@
         );
     }
 
+    function activatePointSettings(pointId) {
+        openPanel();
+        window.setTimeout(function () {
+            if (!panel) return;
+            var rows = panel.querySelectorAll("[data-point-id]");
+            for (var index = 0; index < rows.length; index++) {
+                if (rows[index].dataset.pointId !== String(pointId)) continue;
+                rows[index].scrollIntoView({ block: "nearest", behavior: "smooth" });
+                var field = rows[index].querySelector(".mbAutoClickerInterval");
+                if (field) {
+                    try { field.focus({ preventScroll: true }); } catch (error) { field.focus(); }
+                    if (typeof field.select === "function") field.select();
+                }
+                rows[index].style.borderColor = "rgba(120,220,255,.9)";
+                rows[index].style.boxShadow = "0 0 0 2px rgba(90,190,255,.18)";
+                window.setTimeout(function () {
+                    if (rows[index]) {
+                        rows[index].style.borderColor = "rgba(135,180,220,.25)";
+                        rows[index].style.boxShadow = "none";
+                    }
+                }, 1100);
+                break;
+            }
+        }, 40);
+    }
+
     function renderMarkers() {
         ensureMarkerLayer();
         markerLayer.textContent = "";
@@ -399,8 +425,75 @@
                 "background:" + (running && point.enabled ? "rgba(35,190,130,.94)" : "rgba(45,133,190,.94)"),
                 "box-shadow:0 0 0 3px rgba(60,200,255,.25),0 0 14px rgba(60,200,255,.55)",
                 "color:#fff",
-                "font:900 12px Arial"
+                "font:900 12px Arial",
+                "pointer-events:auto",
+                "touch-action:none",
+                "user-select:none",
+                "-webkit-user-select:none",
+                "cursor:grab"
             ].join(";");
+
+            // Tap once to edit this point's interval. Hold for 300 ms, then
+            // drag to move the click location. A moved preset target becomes
+            // a regular coordinate point at its new location.
+            marker.addEventListener("pointerdown", function (event) {
+                if (event.button !== undefined && event.button !== 0) return;
+                event.preventDefault();
+                event.stopPropagation();
+                stopPoint(point.id);
+                var pointerId = event.pointerId;
+                var startX = event.clientX;
+                var startY = event.clientY;
+                var dragging = false;
+                var finished = false;
+
+                try { marker.setPointerCapture(pointerId); } catch (error) {}
+
+                var holdTimer = window.setTimeout(function () {
+                    dragging = true;
+                    point.target = null;
+                    marker.style.cursor = "grabbing";
+                    marker.style.background = "rgba(230,160,55,.96)";
+                    notify("Перемещение точки " + (index + 1), "#ffd27a");
+                }, 300);
+
+                function cleanup() {
+                    if (finished) return;
+                    finished = true;
+                    window.clearTimeout(holdTimer);
+                    marker.removeEventListener("pointermove", onMove);
+                    marker.removeEventListener("pointerup", onEnd);
+                    marker.removeEventListener("pointercancel", onEnd);
+                    marker.style.cursor = "grab";
+                    if (running && point.enabled) startPoint(point.id);
+                }
+
+                function onMove(moveEvent) {
+                    if (finished || moveEvent.pointerId !== pointerId || !dragging) return;
+                    moveEvent.preventDefault();
+                    point.x = Math.round(clampNumber(moveEvent.clientX / Math.max(1, window.innerWidth) * 100, 0, 100, 50) * 100) / 100;
+                    point.y = Math.round(clampNumber(moveEvent.clientY / Math.max(1, window.innerHeight) * 100, 0, 100, 50) * 100) / 100;
+                    marker.style.left = point.x + "%";
+                    marker.style.top = point.y + "%";
+                }
+
+                function onEnd(endEvent) {
+                    if (endEvent.pointerId !== pointerId) return;
+                    cleanup();
+                    if (dragging) {
+                        saveConfig();
+                        renderPanel();
+                        renderMarkers();
+                        notify("Положение точки сохранено.", "#8dffc2");
+                    } else {
+                        activatePointSettings(point.id);
+                    }
+                }
+
+                marker.addEventListener("pointermove", onMove);
+                marker.addEventListener("pointerup", onEnd);
+                marker.addEventListener("pointercancel", onEnd);
+            });
             markerLayer.appendChild(marker);
         });
     }
@@ -441,7 +534,8 @@
         }
         config.points.forEach(function (point, index) {
             var row = document.createElement("div");
-            row.style.cssText = "padding:9px;border:1px solid rgba(135,180,220,.25);border-radius:10px;background:rgba(255,255,255,.045);";
+            row.dataset.pointId = point.id;
+            row.style.cssText = "padding:6px;border:1px solid rgba(135,180,220,.25);border-radius:10px;background:rgba(255,255,255,.045);";
             var top = document.createElement("div");
             top.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:7px;";
             var title = document.createElement("strong");
@@ -463,19 +557,20 @@
 
             var controls = document.createElement("div");
             controls.style.cssText = "display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;";
-            var setPosition = makeButton(point.target ? "Своё место" : "Указать", "padding:7px 9px;border:1px solid #69bddd;border-radius:7px;background:#174d70;color:#fff;font-weight:900;font-size:10px;", function () {
+            var setPosition = makeButton(point.target ? "Своё место" : "Указать", "padding:6px 7px;border:1px solid #69bddd;border-radius:7px;background:#174d70;color:#fff;font-weight:900;font-size:10px;", function () {
                 beginCapture(point.id);
             });
             var intervalWrap = document.createElement("div");
             intervalWrap.style.cssText = "display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;";
             var interval = document.createElement("input");
             interval.type = "number";
+            interval.className = "mbAutoClickerInterval";
             interval.min = "0.05";
             interval.max = "600";
             interval.step = "0.05";
-            interval.style.cssText = "width:76px;min-width:0;box-sizing:border-box;padding:7px 5px;border:1px solid rgba(255,255,255,.2);border-radius:7px;background:#101a2c;color:#fff;font:700 12px Arial;text-align:center;";
+            interval.style.cssText = "width:64px;min-width:0;box-sizing:border-box;padding:5px 3px;border:1px solid rgba(255,255,255,.2);border-radius:7px;background:#101a2c;color:#fff;font:700 12px Arial;text-align:center;";
             var unit = document.createElement("select");
-            unit.style.cssText = "max-width:62px;padding:7px 3px;border:1px solid rgba(255,255,255,.2);border-radius:7px;background:#18243a;color:#fff;font:700 11px Arial;";
+            unit.style.cssText = "max-width:54px;padding:5px 2px;border:1px solid rgba(255,255,255,.2);border-radius:7px;background:#18243a;color:#fff;font:700 11px Arial;";
             unit.innerHTML = '<option value="ms">мс</option><option value="s">сек</option>';
             var showSeconds = point.unit ? point.unit === "s" : (point.intervalMs >= 1000 && point.intervalMs % 1000 === 0);
             unit.value = showSeconds ? "s" : "ms";
