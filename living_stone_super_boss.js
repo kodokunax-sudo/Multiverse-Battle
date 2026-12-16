@@ -3198,7 +3198,7 @@ n        }
             if (a.type==="predict") {
                 if (a.timer>=58 && !a.active) {
                     a.active=true;
-                    if (Math.hypot(p.x-a.x,p.y-a.y)<a.radius+(typeof window.MBGurrenGetHitboxRadius==="function"?window.MBGurrenGetHitboxRadius(14):14) && livingStoneInvulnTimer<=0) {
+                    if ((typeof window.MBGurrenHitboxTouchesCircle==="function" ? window.MBGurrenHitboxTouchesCircle(p.x,p.y,a.x,a.y,a.radius,14) : Math.hypot(p.x-a.x,p.y-a.y)<a.radius+14) && livingStoneInvulnTimer<=0) {
                         damageLivingStonePlayer(a.damage);
                     }
                     ls2SpawnOrbBurst(a.x,a.y,5,2.5,"#ffcf8c",7);
@@ -3243,7 +3243,7 @@ n        }
                     if (shieldTouch) {
                         ls2RegisterGreenBlock(a);
                         a.life=0;
-                    } else if (Math.hypot(p.x-a.x,p.y-a.y)<(a.size||12)+(typeof window.MBGurrenGetHitboxRadius==="function"?window.MBGurrenGetHitboxRadius(9):9)) {
+                    } else if ((typeof window.MBGurrenHitboxTouchesCircle==="function" ? window.MBGurrenHitboxTouchesCircle(p.x,p.y,a.x,a.y,(a.size||12),9) : Math.hypot(p.x-a.x,p.y-a.y)<(a.size||12)+9)) {
                         // Fallback handles a fast projectile that crosses the shield between frames.
                         var blocked=phase==="green" && a.type==="greenStrike" && shieldDirNow===a.sourceDir;
                         if (blocked) {
@@ -3268,7 +3268,7 @@ n        }
                     var sp=Math.hypot(a.vx,a.vy)||1; if(sp>5.2){a.vx=a.vx/sp*5.2;a.vy=a.vy/sp*5.2;}
                 }
                 a.x+=a.vx; a.y+=a.vy;
-                if (Math.hypot(p.x-a.x,p.y-a.y)<a.size+(typeof window.MBGurrenGetHitboxRadius==="function"?window.MBGurrenGetHitboxRadius(9):9) && livingStoneInvulnTimer<=0) {
+                if ((typeof window.MBGurrenHitboxTouchesCircle==="function" ? window.MBGurrenHitboxTouchesCircle(p.x,p.y,a.x,a.y,a.size,9) : Math.hypot(p.x-a.x,p.y-a.y)<a.size+9) && livingStoneInvulnTimer<=0) {
                     if (phase==="green" && Math.hypot(p.x-a.x,p.y-a.y)<28 &&
                         ((Math.abs(a.x-p.x)>Math.abs(a.y-p.y)) ? (a.x>p.x?1:3):(a.y>p.y?2:0)) === (Number(window.__mbLS2ShieldDir)||0)) {
                         ls2RegisterGreenBlock(a);
