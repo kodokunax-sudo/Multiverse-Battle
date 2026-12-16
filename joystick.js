@@ -714,7 +714,7 @@
         window.moveHeart = function() {
             if (typeof _superState !== 'undefined' && (_superState.dioTimeStopWindupUntil || 0) > performance.now()) return;
             var j = window._joystick;
-            if (j && j.active && (j.enabled || j.mobileDpadActive)) {
+            if (j && j.active && j.mobileDpadActive) {
                 if (typeof _superState !== 'undefined' && _superState.usoppStunTimer > 0) return;
 
                 if (typeof _superState !== 'undefined' && _superState.garouTimeStop) return;
@@ -729,7 +729,7 @@
 
                 if (isMoving) {
                     if (typeof heartStandingTime !== 'undefined') heartStandingTime = 0;
-                    if (typeof heartRotation !== 'undefined') heartRotation += 0.15;
+                    if (typeof heartRotation !== 'undefined') heartRotation += (((mx * 0.52) - (my * 0.18)) - heartRotation) * 0.22;
                     if (typeof heart !== 'undefined') {
                         var drinkTeaSpeedMult = typeof window.getDrinkTeaEmergencySpeedMultiplier === "function" ? window.getDrinkTeaEmergencySpeedMultiplier() : 1;
                         heart.x += mx * heartSpeed * drinkTeaSpeedMult;
