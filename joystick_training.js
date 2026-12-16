@@ -49,7 +49,7 @@
         return {
             x: normalized.x, y: normalized.y, size: normalized.size,
             opacity: clamp(s.joystickOpacity == null ? 60 : s.joystickOpacity, 20, 100),
-            fixed: true, style: s.mobileControlStyle || "dpad8"
+            fixed: s.joystickFixedPosition !== false, style: s.mobileControlStyle || "dpad8"
         };
     }
     function notify(message, color) {
@@ -68,7 +68,6 @@
         index = Number(index);
         if (!s || !Number.isInteger(index) || index < 0 || index > 2) return false;
         ensurePresets(s);
-        s.joystickFixedPosition = true;
         s.joystickLayouts[index] = currentLayout(s);
         s.activeJoystickLayout = index;
         saveSettings();
@@ -100,7 +99,7 @@
         }
         normalizePosition(s);
         s.joystickOpacity = clamp(preset.opacity, 20, 100);
-        s.joystickFixedPosition = true;
+        s.joystickFixedPosition = preset.fixed !== false;
         s.activeJoystickLayout = index;
         saveSettings();
         renderPresetSettings();
@@ -135,7 +134,7 @@
                 label.textContent = "РАСКЛАДКА " + (index + 1);
                 label.style.cssText = "font-size:10px;font-weight:900;color:#d8c8ff;margin-bottom:6px;";
                 var state = document.createElement("div");
-                state.textContent = saved ? Math.round(saved.x) + "% · " + Math.round(saved.y) + "% · " + Math.round(saved.size) + "%" : "Пусто";
+                state.textContent = saved ? Math.round(saved.x) + "% · " + Math.round(saved.y) + "% · " + Math.round(saved.size) + "% · " + (saved.fixed === false ? "ПЛАВАЮЩИЙ" : "ФИКС.") : "Пусто";
                 state.style.cssText = "font-size:9px;color:#aaa;margin-bottom:7px;min-height:20px;";
                 var load = document.createElement("button");
                 load.type = "button";
