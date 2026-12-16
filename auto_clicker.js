@@ -278,7 +278,7 @@
               '<button type="button" id="mbAutoClickerPresetEconomy" style="padding:7px 4px;border:1px solid #63c99b;border-radius:8px;background:linear-gradient(100deg,#15513e,#244c54);color:#fff;text-align:left;font-weight:900;">🌿 Эконом усталости <small style="display:block;margin-top:3px;color:#d0f1df;font-weight:500;">Удар 110 мс · отдых 2 сек</small></button>' +
               '<button type="button" id="mbAutoClickerPresetRich" style="padding:7px 4px;border:1px solid #d5b66d;border-radius:8px;background:linear-gradient(100deg,#69501b,#59402e);color:#fff;text-align:left;font-weight:900;">💎 Богатый кликер <small style="display:block;margin-top:3px;color:#f5e8c5;font-weight:500;">Только удар · 1 мс</small></button>' +
             '</div>' +
-            '<div style="font-size:11px;color:#bfc9dc;line-height:1.45;margin-bottom:9px;">Или добавь до 4 собственных точек: нажми «Указать» и коснись нужного места.</div>' +
+            '<div style="font-size:11px;color:#bfc9dc;line-height:1.45;margin-bottom:9px;">Тап по метке — скорость точки · удержание 0,3 сек — перетащить.</div>' +
             '<div id="mbAutoClickerStatus" style="padding:7px 9px;border-radius:8px;background:rgba(255,255,255,.06);color:#cde7f5;margin-bottom:9px;">Остановлен</div>' +
             '<div id="mbAutoClickerPoints" style="display:flex;flex-direction:column;gap:8px;"></div>' +
             '<button type="button" id="mbAutoClickerAddPoint" style="width:100%;margin-top:9px;padding:9px;border:1px dashed rgba(139,221,255,.6);border-radius:9px;background:rgba(35,91,125,.22);color:#bcecff;font-weight:900;">＋ Добавить точку (0/4)</button>' +
@@ -451,6 +451,12 @@
 
                 var holdTimer = window.setTimeout(function () {
                     dragging = true;
+                    // If the user only holds and releases without moving,
+                    // preserve the marker's current on-screen location.
+                    if (point.x === null || point.y === null) {
+                        point.x = Math.round(clampNumber(markerX, 0, 100, 50) * 100) / 100;
+                        point.y = Math.round(clampNumber(markerY, 0, 100, 50) * 100) / 100;
+                    }
                     point.target = null;
                     marker.style.cursor = "grabbing";
                     marker.style.background = "rgba(230,160,55,.96)";
