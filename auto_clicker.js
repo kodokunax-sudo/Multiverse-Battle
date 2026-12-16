@@ -10,7 +10,7 @@
 
     var COST = 75000;
     var MAX_POINTS = 4;
-    var MIN_INTERVAL_MS = 50;
+    var MIN_INTERVAL_MS = 1;
     var MAX_INTERVAL_MS = 600000;
     var running = false;
     var panelOpen = false;
@@ -336,9 +336,9 @@
             var showSeconds = point.unit ? point.unit === "s" : (point.intervalMs >= 1000 && point.intervalMs % 1000 === 0);
             unit.value = showSeconds ? "s" : "ms";
             interval.value = showSeconds ? String(point.intervalMs / 1000) : String(point.intervalMs);
-            interval.min = showSeconds ? "0.05" : String(MIN_INTERVAL_MS);
+            interval.min = showSeconds ? "0.001" : String(MIN_INTERVAL_MS);
             interval.max = showSeconds ? "600" : String(MAX_INTERVAL_MS);
-            interval.step = showSeconds ? "0.05" : "1";
+            interval.step = showSeconds ? "0.001" : "1";
             function saveInterval() {
                 var raw = Number(interval.value);
                 var milliseconds = unit.value === "s" ? raw * 1000 : raw;
@@ -353,9 +353,9 @@
                 var milliseconds = unit.value === "s" ? point.intervalMs / 1000 : point.intervalMs;
                 point.unit = unit.value;
                 interval.value = String(milliseconds);
-                interval.min = unit.value === "s" ? "0.05" : String(MIN_INTERVAL_MS);
+                interval.min = unit.value === "s" ? "0.001" : String(MIN_INTERVAL_MS);
                 interval.max = unit.value === "s" ? "600" : String(MAX_INTERVAL_MS);
-                interval.step = unit.value === "s" ? "0.05" : "1";
+                interval.step = unit.value === "s" ? "0.001" : "1";
                 saveInterval();
             });
             intervalWrap.appendChild(interval);
