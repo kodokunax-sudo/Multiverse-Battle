@@ -34,6 +34,64 @@
         return Math.max(min, Math.min(max, number));
     }
 
+    function notify(message, color) {
+        try {
+            if (!document.body) return;
+            var host = document.getElementById("mbAutoClickerNotices");
+            if (!host) {
+                host = document.createElement("div");
+                host.id = "mbAutoClickerNotices";
+                host.style.cssText = [
+                    "position:fixed",
+                    "top:max(12px,env(safe-area-inset-top))",
+                    "left:50%",
+                    "transform:translateX(-50%)",
+                    "z-index:100700",
+                    "display:flex",
+                    "flex-direction:column",
+                    "align-items:center",
+                    "gap:6px",
+                    "width:min(420px,calc(100vw - 24px))",
+                    "pointer-events:none"
+                ].join(";");
+                document.body.appendChild(host);
+            }
+            var notice = document.createElement("div");
+            notice.textContent = String(message == null ? "" : message);
+            notice.style.cssText = [
+                "box-sizing:border-box",
+                "max-width:100%",
+                "padding:10px 15px",
+                "border:1px solid " + (color || "#8deaff"),
+                "border-radius:11px",
+                "background:rgba(7,15,29,.96)",
+                "color:" + (color || "#ffffff"),
+                "font:800 12px Arial,sans-serif",
+                "text-align:center",
+                "box-shadow:0 6px 22px rgba(0,0,0,.42)",
+                "opacity:0",
+                "transform:translateY(-8px)",
+                "transition:opacity .16s ease,transform .16s ease"
+            ].join(";");
+            host.appendChild(notice);
+            while (host.children.length > 4) host.removeChild(host.firstElementChild);
+            window.requestAnimationFrame(function () {
+                notice.style.opacity = "1";
+                notice.style.transform = "translateY(0)";
+            });
+            window.setTimeout(function () {
+                notice.style.opacity = "0";
+                notice.style.transform = "translateY(-8px)";
+                window.setTimeout(function () {
+                    if (notice.parentNode) notice.parentNode.removeChild(notice);
+                    if (host && !host.children.length && host.parentNode) host.parentNode.removeChild(host);
+                }, 220);
+            }, 2400);
+        } catch (error) {
+            console.warn("[AUTO CLICKER] Не удалось показать уведомление:", error);
+        }
+    }
+
     function getTargetMeta(target) {
         if (target === "attack") return { selector: "#clickArea", label: "💥 Удар" };
         if (target === "rest") return { selector: "#restBtn", label: "💤 Отдых" };
