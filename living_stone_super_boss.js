@@ -3046,11 +3046,11 @@ n        }
             return;
         }
         if (phase==="green") {
-            // Четыре читаемых паттерна: предупреждение, короткий залп и пауза.
+            // Двенадцать читаемых паттернов: телеграф, направление щита и короткая пауза.
             ls2GreenStrikeTimer--;
             ls2GreenBurstTimer--;
             if (ls2GreenStrikeTimer<=0) {
-                ls2GreenCurrentPattern = ls2GreenWaveIndex % 9;
+                ls2GreenCurrentPattern = ls2GreenWaveIndex % 12;
                 ls2GreenWaveIndex++;
                 ls2GreenStrikeTimer = 92;
                 ls2GreenBurstCount = 0;
@@ -3122,6 +3122,46 @@ n        }
                             x:ex,y:ey,vx:edx/elen*3.65,vy:edy/elen*3.65,
                             delay:28+echo*5,timer:0,life:112,size:10,damage:12,sourceDir:0});
                     }
+                } else if (ls2GreenCurrentPattern === 9) {
+                    // КРЕСТОВОЙ ЗАЛП: удары приходят с четырёх направлений по предсказанной точке игрока.
+                    var crossX=ls2Clamp(p.x+ls2PlayerVx*7,LS2_GREEN_ARENA.x+18,LS2_GREEN_ARENA.x+LS2_GREEN_ARENA.w-18);
+                    var crossY=ls2Clamp(p.y+ls2PlayerVy*7,LS2_GREEN_ARENA.y+18,LS2_GREEN_ARENA.y+LS2_GREEN_ARENA.h-18);
+                    var crossStarts=[
+                        {x:crossX-25,y:LS2_GREEN_ARENA.y+3,dir:0},
+                        {x:LS2_GREEN_ARENA.x+LS2_GREEN_ARENA.w-3,y:crossY-22,dir:1},
+                        {x:crossX+25,y:LS2_GREEN_ARENA.y+LS2_GREEN_ARENA.h-3,dir:2},
+                        {x:LS2_GREEN_ARENA.x+3,y:crossY+22,dir:3}
+                    ];
+                    for(var cross=0;cross<crossStarts.length;cross++){
+                        var cs=crossStarts[cross],cdx=crossX-cs.x,cdy=crossY-cs.y,clen=Math.hypot(cdx,cdy)||1;
+                        ls2UniqueAttacks.push({type:"greenStrike",greenStyle:"cross",
+                            x:cs.x,y:cs.y,vx:cdx/clen*4.15,vy:cdy/clen*4.15,
+                            delay:17+cross*13,timer:0,life:118,size:11,damage:12,sourceDir:cs.dir});
+                    }
+                } else if (ls2GreenCurrentPattern === 10) {
+                    // ВЕРТИКАЛЬНЫЙ РИКОШЕТ: два тяжёлых осколка несколько раз меняют направление.
+                    var ricochetX=ls2Clamp(p.x,LS2_GREEN_ARENA.x+24,LS2_GREEN_ARENA.x+LS2_GREEN_ARENA.w-24);
+                    ls2UniqueAttacks.push({type:"greenStrike",greenStyle:"verticalRicochet",
+                        x:ricochetX-28,y:LS2_GREEN_ARENA.y+4,vx:0.18,vy:4.25,
+                        delay:18,timer:0,life:142,size:12,damage:13,sourceDir:0,bounces:0});
+                    ls2UniqueAttacks.push({type:"greenStrike",greenStyle:"verticalRicochet",
+                        x:ricochetX+28,y:LS2_GREEN_ARENA.y+LS2_GREEN_ARENA.h-4,vx:-0.18,vy:-4.25,
+                        delay:34,timer:0,life:142,size:12,damage:13,sourceDir:2,bounces:0});
+                } else if (ls2GreenCurrentPattern === 11) {
+                    // РАЗДЕЛЯЮЩИЙСЯ ВЕЕР: две очереди летят навстречу друг другу с разными углами.
+                    var fanTargetX=ls2Clamp(p.x+ls2PlayerVx*6,LS2_GREEN_ARENA.x+22,LS2_GREEN_ARENA.x+LS2_GREEN_ARENA.w-22);
+                    var fanTargetY=ls2Clamp(p.y+ls2PlayerVy*6,LS2_GREEN_ARENA.y+20,LS2_GREEN_ARENA.y+LS2_GREEN_ARENA.h-20);
+                    for(var fanSide=0;fanSide<2;fanSide++){
+                        var fanSourceX=fanSide===0?LS2_GREEN_ARENA.x+3:LS2_GREEN_ARENA.x+LS2_GREEN_ARENA.w-3;
+                        for(var fanShot=0;fanShot<3;fanShot++){
+                            var fanSourceY=fanTargetY+(fanShot-1)*28;
+                            var fdx=fanTargetX-fanSourceX,fdy=fanTargetY-fanSourceY,flen=Math.hypot(fdx,fdy)||1;
+                            ls2UniqueAttacks.push({type:"greenStrike",greenStyle:"fan",
+                                x:fanSourceX,y:ls2Clamp(fanSourceY,LS2_GREEN_ARENA.y+10,LS2_GREEN_ARENA.y+LS2_GREEN_ARENA.h-10),
+                                vx:fdx/flen*4.05,vy:fdy/flen*4.05,
+                                delay:18+fanSide*38+fanShot*8,timer:0,life:118,size:11,damage:12,sourceDir:fanSide===0?3:1});
+                        }
+                    }
                 }
             }
             if (ls2GreenBurstCount>0 && ls2GreenBurstTimer<=0) {
@@ -3187,7 +3227,7 @@ n        }
                 ls2GreenBurstCount--;
             }
         } else {
-            // Keep the pattern index between green phases so all nine attacks appear
+            // Keep the pattern index between green phases so all twelve attacks appear
             // during a long encounter; only reset the active burst machinery.
             ls2GreenStrikeTimer=22; ls2GreenStrikeIndex=0;
             ls2GreenBurstCount=0; ls2GreenBurstTimer=0;
@@ -3217,6 +3257,15 @@ n        }
                     } else if (a.x<=minRicochetX && a.vx<0 && a.bounces<1) {
                         a.x=minRicochetX; a.vx=Math.abs(a.vx); a.sourceDir=3; a.bounces++;
                     } else if ((a.x>=maxRicochetX || a.x<=minRicochetX) && a.bounces>=1) {
+                        a.life=0;
+                    }
+                } else if (a.type==="greenStrike" && a.greenStyle==="verticalRicochet" && a.delay<=0) {
+                    var minRicochetY=LS2_GREEN_ARENA.y+6, maxRicochetY=LS2_GREEN_ARENA.y+LS2_GREEN_ARENA.h-6;
+                    if (a.y>=maxRicochetY && a.vy>0 && a.bounces<3) {
+                        a.y=maxRicochetY; a.vy=-Math.abs(a.vy); a.sourceDir=2; a.bounces++;
+                    } else if (a.y<=minRicochetY && a.vy<0 && a.bounces<3) {
+                        a.y=minRicochetY; a.vy=Math.abs(a.vy); a.sourceDir=0; a.bounces++;
+                    } else if ((a.y>=maxRicochetY || a.y<=minRicochetY) && a.bounces>=3) {
                         a.life=0;
                     }
                 }
@@ -3366,6 +3415,16 @@ n        }
                         c.beginPath();c.arc(0,0,8,0,Math.PI*2);c.fill();c.stroke();
                         c.strokeStyle="rgba(238,255,243,.95)";c.lineWidth=2;
                         c.beginPath();c.ellipse(0,0,17,5,Math.sin(now/110)*.7,0,Math.PI*2);c.stroke();
+                    } else if(a.greenStyle==="verticalRicochet"){
+                        c.beginPath();c.moveTo(-7,-17);c.lineTo(7,-17);c.lineTo(12,0);c.lineTo(7,17);c.lineTo(-7,17);c.lineTo(-12,0);c.closePath();c.fill();c.stroke();
+                        c.strokeStyle="rgba(238,255,243,.95)";c.lineWidth=1.5;
+                        c.beginPath();c.moveTo(0,-12);c.lineTo(0,12);c.moveTo(-4,-7);c.lineTo(0,-12);c.lineTo(4,-7);c.stroke();
+                    } else if(a.greenStyle==="cross"){
+                        c.beginPath();c.moveTo(-15,-6);c.lineTo(-6,-6);c.lineTo(-6,-15);c.lineTo(6,-15);c.lineTo(6,-6);c.lineTo(15,-6);c.lineTo(15,6);c.lineTo(6,6);c.lineTo(6,15);c.lineTo(-6,15);c.lineTo(-6,6);c.lineTo(-15,6);c.closePath();c.fill();c.stroke();
+                    } else if(a.greenStyle==="fan"){
+                        c.beginPath();c.moveTo(-18,0);c.lineTo(-5,-10);c.lineTo(17,0);c.lineTo(-5,10);c.closePath();c.fill();c.stroke();
+                        c.strokeStyle="rgba(238,255,243,.9)";c.lineWidth=1;
+                        c.beginPath();c.moveTo(-12,0);c.lineTo(8,-5);c.moveTo(-12,0);c.lineTo(8,0);c.moveTo(-12,0);c.lineTo(8,5);c.stroke();
                     } else {
                         c.beginPath();c.moveTo(-16,-5);c.lineTo(4,-9);c.lineTo(16,0);c.lineTo(4,9);c.lineTo(-16,5);c.closePath();c.fill();c.stroke();
                     }
@@ -3613,10 +3672,13 @@ n        }
                 "ПОДЗЕМНЫЕ ШИПЫ: ЩИТ ↓",
                 "КОМПАС: ПРАВО → ВЕРХ → ЛЕВО → НИЗ",
                 "РИКОШЕТ: СЛЕДИ ЗА ОТСКОКОМ",
-                "ЭХО-ПРИЦЕЛ: ЩИТ ↑"
+                "ЭХО-ПРИЦЕЛ: ЩИТ ↑",
+                "КРЕСТОВОЙ ЗАЛП: ПОВОРАЧИВАЙ ЩИТ",
+                "ВЕРТИКАЛЬНЫЙ РИКОШЕТ: СЛЕДИ ЗА ВЫСОТОЙ",
+                "РАЗДЕЛЯЮЩИЙСЯ ВЕЕР: ЩИТ ↔"
             ];
             c.fillStyle = "#fff0b1"; c.font = "bold 10px Arial,sans-serif"; c.textAlign = "center";
-            c.fillText(greenGuides[((ls2GreenCurrentPattern%9)+9)%9], 200, 70);
+            c.fillText(greenGuides[((ls2GreenCurrentPattern%12)+12)%12], 200, 70);
         }
         c.restore();
     };
