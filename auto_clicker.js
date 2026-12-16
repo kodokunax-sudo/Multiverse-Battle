@@ -20,6 +20,7 @@
     var captureOverlay = null;
     var timers = Object.create(null);
     var capturePointId = null;
+    var markerGestureActive = false;
     var pointEditor = null;
 
     function getSlotData() {
@@ -486,6 +487,9 @@
     }
 
     function renderMarkers() {
+        // syncVisibility refreshes markers periodically. Keep the active marker
+        // attached throughout a pointer gesture so capture and drag stay stable.
+        if (markerGestureActive) return;
         ensureMarkerLayer();
         markerLayer.textContent = "";
         var config = ensureConfig();
@@ -538,19 +542,23 @@
                 if (event.button !== undefined && event.button !== 0) return;
                 event.preventDefault();
                 event.stopPropagation();
+
+                markerGestureActive = true;
                 stopPoint(point.id);
+
                 var pointerId = event.pointerId;
-                var startX = event.clientX;
-                var startY = event.clientY;
+                var originX = event.clientX;
+                var originY = event.clientY;
                 var dragging = false;
                 var finished = false;
+                var moved = false;
 
                 try { marker.setPointerCapture(pointerId); } catch (error) {}
 
-                var holdTimer = window.setTimeout(function () {
+                function beginDrag() {
+                    if (dragging) return;
                     dragging = true;
-                    // If the user only holds and releases without moving,
-                    // preserve the marker's current on-screen location.
+                    // Convert automatic preset targets into free-position markers.
                     if (point.x === null || point.y === null) {
                         point.x = Math.round(clampNumber(markerX, 0, 100, 50) * 100) / 100;
                         point.y = Math.round(clampNumber(markerY, 0, 100, 50) * 100) / 100;
@@ -558,22 +566,31 @@
                     point.target = null;
                     marker.style.cursor = "grabbing";
                     marker.style.background = "rgba(230,160,55,.96)";
-                    notify("Перемещение точки " + (index + 1), "#ffd27a");
-                }, 300);
+                }
 
                 function cleanup() {
                     if (finished) return;
                     finished = true;
-                    window.clearTimeout(holdTimer);
-                    marker.removeEventListener("pointermove", onMove);
-                    marker.removeEventListener("pointerup", onEnd);
-                    marker.removeEventListener("pointercancel", onEnd);
+                    document.removeEventListener("pointermove", onMove);
+                    document.removeEventListener("pointerup", onEnd);
+                    document.removeEventListener("pointercancel", onEnd);
+                    markerGestureActive = false;
                     marker.style.cursor = "grab";
                     if (running && point.enabled) startPoint(point.id);
+                    renderMarkers();
                 }
 
                 function onMove(moveEvent) {
-                    if (finished || moveEvent.pointerId !== pointerId || !dragging) return;
+                    if (finished || moveEvent.pointerId !== pointerId) return;
+                    var dx = moveEvent.clientX - originX;
+                    var dy = moveEvent.clientY - originY;
+
+                    // A real drag starts as soon as the user moves the held marker.
+                    // This avoids relying on pointer events from a re-rendered node.
+                    if (!dragging && Math.hypot(dx, dy) >= 7) beginDrag();
+                    if (!dragging) return;
+
+                    moved = true;
                     moveEvent.preventDefault();
                     point.x = Math.round(clampNumber(moveEvent.clientX / Math.max(1, window.innerWidth) * 100, 0, 100, 50) * 100) / 100;
                     point.y = Math.round(clampNumber(moveEvent.clientY / Math.max(1, window.innerHeight) * 100, 0, 100, 50) * 100) / 100;
@@ -582,21 +599,25 @@
                 }
 
                 function onEnd(endEvent) {
-                    if (endEvent.pointerId !== pointerId) return;
-                    cleanup();
+                    if (finished || endEvent.pointerId !== pointerId) return;
                     if (dragging) {
+                        endEvent.preventDefault();
+                        cleanup();
                         saveConfig();
                         renderPanel();
                         renderMarkers();
                         notify("Положение точки сохранено.", "#8dffc2");
                     } else {
+                        cleanup();
                         openPointSettings(point.id);
                     }
                 }
 
-                marker.addEventListener("pointermove", onMove);
-                marker.addEventListener("pointerup", onEnd);
-                marker.addEventListener("pointercancel", onEnd);
+                // Listen on document, not on marker. Pointer capture usually routes
+                // events to the marker, but document listeners also survive capture loss.
+                document.addEventListener("pointermove", onMove, { passive: false });
+                document.addEventListener("pointerup", onEnd);
+                document.addEventListener("pointercancel", onEnd);
             });
             markerLayer.appendChild(marker);
         });
