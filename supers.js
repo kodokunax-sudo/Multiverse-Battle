@@ -2800,6 +2800,71 @@ window.MBGurrenGetHitboxOffsetY = function() {
     // The arena draws the heart at y-2, then offsets the mech sprite upward.
     return -2-baseSize*modelScale*0.78*1.30+20+idleBob;
 };
+
+var _mbGurrenHitboxPointCache={key:"",points:null};
+function mbGurrenHitboxPointSegmentDistanceSq(px,py,ax,ay,bx,by){
+ var dx=bx-ax,dy=by-ay,den=dx*dx+dy*dy,u=den?Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/den)):0;
+ var qx=ax+u*dx,qy=ay+u*dy,ex=px-qx,ey=py-qy;return ex*ex+ey*ey;
+}
+function mbGurrenHitboxPointInPolygon(x,y,p){
+ var inside=false;for(var i=0,j=p.length-1;i<p.length;j=i++){var a=p[i],b=p[j];if(((a.y>y)!==(b.y>y))&&(x<(b.x-a.x)*(y-a.y)/(b.y-a.y||0.000001)+a.x))inside=!inside;}return inside;
+}
+function mbGurrenHitboxSegmentsIntersect(a,b,c,d){
+ function o(p,q,r){return(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);}
+ function on(p,q,r){return Math.abs(o(p,q,r))<0.0001&&r.x>=Math.min(p.x,q.x)-0.0001&&r.x<=Math.max(p.x,q.x)+0.0001&&r.y>=Math.min(p.y,q.y)-0.0001&&r.y<=Math.max(p.y,q.y)+0.0001;}
+ var a1=o(a,b,c),a2=o(a,b,d),a3=o(c,d,a),a4=o(c,d,b);
+ if(((a1>0&&a2<0)||(a1<0&&a2>0))&&((a3>0&&a4<0)||(a3<0&&a4>0)))return true;
+ return on(a,b,c)||on(a,b,d)||on(c,d,a)||on(c,d,b);
+}
+function mbGurrenHitboxSegmentDistanceSq(a,b,c,d){
+ if(mbGurrenHitboxSegmentsIntersect(a,b,c,d))return 0;
+ return Math.min(mbGurrenHitboxPointSegmentDistanceSq(a.x,a.y,c.x,c.y,d.x,d.y),mbGurrenHitboxPointSegmentDistanceSq(b.x,b.y,c.x,c.y,d.x,d.y),mbGurrenHitboxPointSegmentDistanceSq(c.x,c.y,a.x,a.y,b.x,b.y),mbGurrenHitboxPointSegmentDistanceSq(d.x,d.y,a.x,a.y,b.x,b.y));
+}
+function mbGurrenHitboxGetPoints(px,py,fallback){
+ if(!_superState||!_superState.gurrenTransformed||mbGurrenActiveLevel()!==2)return null;
+ var r=Math.max(Math.max(0,Number(fallback)||0),(Number(_superState.gurrenOriginalSize)||14)*4.65*0.85*0.8),cx=Number(px)||0;
+ var cy=(Number(py)||0)+(typeof window.MBGurrenGetHitboxOffsetY==="function"?(Number(window.MBGurrenGetHitboxOffsetY())||0):0),key=[cx,cy,r].join("|");
+ if(_mbGurrenHitboxPointCache.key===key&&_mbGurrenHitboxPointCache.points)return _mbGurrenHitboxPointCache.points;
+ var pts=[],n=48;
+ for(var i=0;i<n;i++){var t=i*Math.PI*2/n,s=Math.sin(t),c=Math.cos(t),hx=16*s*s*s,hy=13*c-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t);pts.push({x:cx+hx/16*r,y:cy+((-hy-2.5)/14.5)*(r*0.9)});}
+ _mbGurrenHitboxPointCache={key:key,points:pts};return pts;
+}
+function mbGurrenHitboxPointPolygonDistanceSq(x,y,p){
+ if(mbGurrenHitboxPointInPolygon(x,y,p))return 0;var best=Infinity;
+ for(var i=0;i<p.length;i++){var a=p[i],b=p[(i+1)%p.length];best=Math.min(best,mbGurrenHitboxPointSegmentDistanceSq(x,y,a.x,a.y,b.x,b.y));}return best;
+}
+window.MBGurrenGetHitboxPoints=function(x,y,r){return mbGurrenHitboxGetPoints(x,y,r);};
+window.MBGurrenHitboxTouchesCircle=function(px,py,cx,cy,ar,fr){
+ var r=Math.max(0,Number(ar)||0),p=mbGurrenHitboxGetPoints(px,py,fr);
+ if(!p)return Math.hypot((Number(px)||0)-(Number(cx)||0),(Number(py)||0)-(Number(cy)||0))<=r+Math.max(0,Number(fr)||0);
+ return mbGurrenHitboxPointPolygonDistanceSq(Number(cx)||0,Number(cy)||0,p)<=r*r;
+};
+window.MBGurrenHitboxTouchesSegment=function(px,py,x1,y1,x2,y2,w,fr){
+ var r=Math.max(0,Number(w)||0),p=mbGurrenHitboxGetPoints(px,py,fr);
+ if(!p){var f=Math.max(0,Number(fr)||0);return mbGurrenHitboxPointSegmentDistanceSq(Number(px)||0,Number(py)||0,Number(x1)||0,Number(y1)||0,Number(x2)||0,Number(y2)||0)<=(r+f)*(r+f);}
+ var a={x:Number(x1)||0,y:Number(y1)||0},b={x:Number(x2)||0,y:Number(y2)||0};
+ if(mbGurrenHitboxPointInPolygon(a.x,a.y,p)||mbGurrenHitboxPointInPolygon(b.x,b.y,p))return true;
+ for(var i=0;i<p.length;i++)if(mbGurrenHitboxSegmentDistanceSq(a,b,p[i],p[(i+1)%p.length])<=r*r)return true;return false;
+};
+window.MBGurrenHitboxTouchesRect=function(px,py,x,y,w,h,fr){
+ var l=Math.min(Number(x)||0,(Number(x)||0)+(Number(w)||0)),r=Math.max(Number(x)||0,(Number(x)||0)+(Number(w)||0));
+ var t=Math.min(Number(y)||0,(Number(y)||0)+(Number(h)||0)),b=Math.max(Number(y)||0,(Number(y)||0)+(Number(h)||0)),p=mbGurrenHitboxGetPoints(px,py,fr);
+ if(!p){var rad=Math.max(0,Number(fr)||0),nx=Math.max(l,Math.min(r,Number(px)||0)),ny=Math.max(t,Math.min(b,Number(py)||0));return Math.hypot((Number(px)||0)-nx,(Number(py)||0)-ny)<=rad;}
+ for(var i=0;i<p.length;i++)if(p[i].x>=l&&p[i].x<=r&&p[i].y>=t&&p[i].y<=b)return true;
+ var cs=[{x:l,y:t},{x:r,y:t},{x:r,y:b},{x:l,y:b}];for(var c=0;c<4;c++)if(mbGurrenHitboxPointInPolygon(cs[c].x,cs[c].y,p))return true;
+ for(var e=0;e<p.length;e++){var a=p[e],q=p[(e+1)%p.length];for(var k=0;k<4;k++)if(mbGurrenHitboxSegmentsIntersect(a,q,cs[k],cs[(k+1)%4]))return true;}return false;
+};
+window.MBGurrenHitboxTouchesRing=function(px,py,cx,cy,rr,th,fr){
+ var r=Math.max(0,Number(rr)||0),h=Math.max(0,Number(th)||0)/2,p=mbGurrenHitboxGetPoints(px,py,fr);
+ if(!p)return Math.abs(Math.hypot((Number(px)||0)-(Number(cx)||0),(Number(py)||0)-(Number(cy)||0))-r)<=h+Math.max(0,Number(fr)||0);
+ var x=Number(cx)||0,y=Number(cy)||0,mn=Math.sqrt(mbGurrenHitboxPointPolygonDistanceSq(x,y,p)),mx=0;
+ for(var i=0;i<p.length;i++)mx=Math.max(mx,Math.hypot(p[i].x-x,p[i].y-y));return mn<=r+h&&mx>=Math.max(0,r-h);
+};
+window.MBGurrenGetHitboxBounds=function(x,y,fr){
+ var p=mbGurrenHitboxGetPoints(x,y,fr);if(!p){var r=Math.max(0,Number(fr)||0),cx=Number(x)||0,cy=Number(y)||0;return{left:cx-r,right:cx+r,top:cy-r,bottom:cy+r};}
+ var b={left:Infinity,right:-Infinity,top:Infinity,bottom:-Infinity};for(var i=0;i<p.length;i++){b.left=Math.min(b.left,p[i].x);b.right=Math.max(b.right,p[i].x);b.top=Math.min(b.top,p[i].y);b.bottom=Math.max(b.bottom,p[i].y);}return b;
+};
+
 function mbGurrenSetForm2PositionOffset(ctxB,active){
     if(!ctxB||typeof ctxB.getHeartY!=="function"||typeof ctxB.setHeartY!=="function")return;
     var current=Math.max(0,Number(_superState.gurrenForm2YShift)||0);
