@@ -34,6 +34,29 @@
         return Math.max(min, Math.min(max, number));
     }
 
+    function getTargetMeta(target) {
+        if (target === "attack") return { selector: "#clickArea", label: "💥 Удар" };
+        if (target === "rest") return { selector: "#restBtn", label: "💤 Отдых" };
+        return null;
+    }
+
+    function getTargetElement(point) {
+        var meta = point && getTargetMeta(point.target);
+        if (!meta) return null;
+        var element = document.querySelector(meta.selector);
+        if (!element) return null;
+        var rect = element.getBoundingClientRect();
+        var style = window.getComputedStyle ? window.getComputedStyle(element) : null;
+        if (!rect || rect.width <= 0 || rect.height <= 0 ||
+            (style && (style.display === "none" || style.visibility === "hidden"))) return null;
+        return element;
+    }
+
+    function isPointReady(point) {
+        return !!(point && point.enabled &&
+            (getTargetMeta(point.target) || (point.x !== null && point.y !== null)));
+    }
+
     function ensureConfig() {
         var owner = getSlotData();
         if (!owner) return { unlocked: false, points: [] };
@@ -63,6 +86,11 @@
             point.intervalMs = Math.round(clampNumber(point.intervalMs, MIN_INTERVAL_MS, MAX_INTERVAL_MS, 1000));
             if (point.unit !== "s" && point.unit !== "ms") {
                 point.unit = point.intervalMs >= 1000 && point.intervalMs % 1000 === 0 ? "s" : "ms";
+            }
+            if (!getTargetMeta(point.target)) point.target = null;
+            if (point.target) {
+                point.x = null;
+                point.y = null;
             }
             point.enabled = point.enabled !== false;
         }
@@ -175,7 +203,13 @@
               '<strong style="font-size:15px;color:#9ceaff;">🖱️ АВТО-КЛИКЕР</strong>' +
               '<button type="button" id="mbAutoClickerClose" aria-label="Закрыть" style="border:0;background:#56384e;color:#fff;border-radius:8px;padding:5px 10px;font-size:17px;">×</button>' +
             '</div>' +
-            '<div style="font-size:11px;color:#bfc9dc;line-height:1.45;margin-bottom:9px;">Добавь до 4 точек на экране. У каждой точки свой интервал. Нажми «Указать» и коснись нужного места.</div>' +
+            '<div style="font-size:11px;color:#bfc9dc;line-height:1.45;margin-bottom:7px;">Готовые шаблоны для обычного кликера. Шаблон заменяет текущие точки; после выбора нажми «Запустить».</div>' +
+            '<div id="mbAutoClickerPresets" style="display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:9px;">' +
+              '<button type="button" id="mbAutoClickerPresetBase" style="padding:8px 9px;border:1px solid #65bfe7;border-radius:8px;background:linear-gradient(100deg,#164c70,#253c6b);color:#fff;text-align:left;font-weight:900;">🧱 База <small style="display:block;margin-top:3px;color:#d0e7f7;font-weight:500;">Удар 1 мс · отдых 1 мс</small></button>' +
+              '<button type="button" id="mbAutoClickerPresetEconomy" style="padding:8px 9px;border:1px solid #63c99b;border-radius:8px;background:linear-gradient(100deg,#15513e,#244c54);color:#fff;text-align:left;font-weight:900;">🌿 Эконом усталости <small style="display:block;margin-top:3px;color:#d0f1df;font-weight:500;">Удар 110 мс · отдых 2 сек</small></button>' +
+              '<button type="button" id="mbAutoClickerPresetRich" style="padding:8px 9px;border:1px solid #d5b66d;border-radius:8px;background:linear-gradient(100deg,#69501b,#59402e);color:#fff;text-align:left;font-weight:900;">💎 Богатый кликер <small style="display:block;margin-top:3px;color:#f5e8c5;font-weight:500;">Только удар · 1 мс</small></button>' +
+            '</div>' +
+            '<div style="font-size:11px;color:#bfc9dc;line-height:1.45;margin-bottom:9px;">Или добавь до 4 собственных точек: нажми «Указать» и коснись нужного места.</div>' +
             '<div id="mbAutoClickerStatus" style="padding:7px 9px;border-radius:8px;background:rgba(255,255,255,.06);color:#cde7f5;margin-bottom:9px;">Остановлен</div>' +
             '<div id="mbAutoClickerPoints" style="display:flex;flex-direction:column;gap:8px;"></div>' +
             '<button type="button" id="mbAutoClickerAddPoint" style="width:100%;margin-top:9px;padding:9px;border:1px dashed rgba(139,221,255,.6);border-radius:9px;background:rgba(35,91,125,.22);color:#bcecff;font-weight:900;">＋ Добавить точку (0/4)</button>' +
@@ -183,12 +217,15 @@
               '<button type="button" id="mbAutoClickerStart" class="btn btn-primary" style="padding:10px;">▶ Запустить</button>' +
               '<button type="button" id="mbAutoClickerStop" style="padding:10px;border:1px solid #e77b89;border-radius:9px;background:#612c3c;color:#fff;font-weight:900;">■ Остановить</button>' +
             '</div>' +
-            '<div style="font-size:10px;color:#8e9bb0;margin-top:8px;">Интервал: от 50 мс до 600 секунд. Автозапуск после перезагрузки выключен.</div>';
+            '<div style="font-size:10px;color:#8e9bb0;margin-top:8px;">Интервал: от 1 мс до 600 секунд. В браузере фактическая частота зависит от таймеров. Автозапуск после перезагрузки выключен.</div>';
         document.body.appendChild(panel);
         panel.querySelector("#mbAutoClickerClose").addEventListener("click", closePanel);
         panel.querySelector("#mbAutoClickerAddPoint").addEventListener("click", addPoint);
         panel.querySelector("#mbAutoClickerStart").addEventListener("click", start);
         panel.querySelector("#mbAutoClickerStop").addEventListener("click", stop);
+        panel.querySelector("#mbAutoClickerPresetBase").addEventListener("click", function () { applyPreset("base"); });
+        panel.querySelector("#mbAutoClickerPresetEconomy").addEventListener("click", function () { applyPreset("economy"); });
+        panel.querySelector("#mbAutoClickerPresetRich").addEventListener("click", function () { applyPreset("rich"); });
     }
 
     function ensureLauncher() {
@@ -237,13 +274,22 @@
         }
         markerLayer.style.display = "block";
         config.points.forEach(function (point, index) {
-            if (point.x === null || point.y === null) return;
+            var markerX = point.x;
+            var markerY = point.y;
+            var targetElement = getTargetElement(point);
+            if (targetElement) {
+                var rect = targetElement.getBoundingClientRect();
+                markerX = (rect.left + rect.width / 2) / Math.max(1, window.innerWidth) * 100;
+                markerY = (rect.top + rect.height / 2) / Math.max(1, window.innerHeight) * 100;
+            } else if (point.target || markerX === null || markerY === null) {
+                return;
+            }
             var marker = document.createElement("div");
             marker.textContent = String(index + 1);
             marker.style.cssText = [
                 "position:absolute",
-                "left:" + point.x + "%",
-                "top:" + point.y + "%",
+                "left:" + markerX + "%",
+                "top:" + markerY + "%",
                 "transform:translate(-50%,-50%)",
                 "width:25px",
                 "height:25px",
@@ -265,9 +311,7 @@
     function updateStatus() {
         if (!panel) return;
         var config = ensureConfig();
-        var ready = config.points.filter(function (point) {
-            return point.enabled && point.x !== null && point.y !== null;
-        }).length;
+        var ready = config.points.filter(isPointReady).length;
         var status = panel.querySelector("#mbAutoClickerStatus");
         if (status) {
             status.textContent = running
@@ -304,7 +348,10 @@
             var top = document.createElement("div");
             top.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:7px;";
             var title = document.createElement("strong");
-            title.textContent = "ТОЧКА " + (index + 1) + (point.x === null || point.y === null ? " · не задана" : " · " + Math.round(point.x) + "% / " + Math.round(point.y) + "%");
+            var targetMeta = getTargetMeta(point.target);
+            title.textContent = "ТОЧКА " + (index + 1) + (targetMeta
+                ? " · " + targetMeta.label
+                : (point.x === null || point.y === null ? " · не задана" : " · " + Math.round(point.x) + "% / " + Math.round(point.y) + "%"));
             title.style.cssText = "color:#d8eaff;font-size:11px;";
             var remove = makeButton("Удалить", "padding:4px 7px;border:1px solid #9c5967;border-radius:7px;background:#492b38;color:#fff;font-size:10px;", function () {
                 stopPoint(point.id);
@@ -319,7 +366,7 @@
 
             var controls = document.createElement("div");
             controls.style.cssText = "display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;";
-            var setPosition = makeButton("Указать", "padding:7px 9px;border:1px solid #69bddd;border-radius:7px;background:#174d70;color:#fff;font-weight:900;font-size:10px;", function () {
+            var setPosition = makeButton(point.target ? "Своё место" : "Указать", "padding:7px 9px;border:1px solid #69bddd;border-radius:7px;background:#174d70;color:#fff;font-weight:900;font-size:10px;", function () {
                 beginCapture(point.id);
             });
             var intervalWrap = document.createElement("div");
@@ -406,7 +453,7 @@
         var config = ensureConfig();
         if (config.points.length >= MAX_POINTS) return;
         var id = "point-" + Date.now().toString(36) + "-" + config.points.length;
-        config.points.push({ id: id, x: null, y: null, intervalMs: 1000, unit: "s", enabled: true });
+        config.points.push({ id: id, x: null, y: null, target: null, intervalMs: 1000, unit: "s", enabled: true });
         saveConfig();
         renderPanel();
         renderMarkers();
@@ -449,6 +496,7 @@
             }
             point.x = Math.round(clampNumber(event.clientX / Math.max(1, window.innerWidth) * 100, 0, 100, 50) * 100) / 100;
             point.y = Math.round(clampNumber(event.clientY / Math.max(1, window.innerHeight) * 100, 0, 100, 50) * 100) / 100;
+            point.target = null;
             var pointNumber = ensureConfig().points.indexOf(point) + 1;
             saveConfig();
             cancelCapture();
@@ -460,6 +508,51 @@
         overlay.appendChild(cancel);
         document.body.appendChild(overlay);
         captureOverlay = overlay;
+    }
+
+    function applyPreset(name) {
+        var definitions = {
+            base: {
+                title: "База",
+                points: [
+                    { target: "attack", intervalMs: 1, unit: "ms" },
+                    { target: "rest", intervalMs: 1, unit: "ms" }
+                ]
+            },
+            economy: {
+                title: "Эконом усталости",
+                points: [
+                    { target: "attack", intervalMs: 110, unit: "ms" },
+                    { target: "rest", intervalMs: 2000, unit: "ms" }
+                ]
+            },
+            rich: {
+                title: "Богатый кликер",
+                points: [
+                    { target: "attack", intervalMs: 1, unit: "ms" }
+                ]
+            }
+        };
+        var preset = definitions[name];
+        if (!preset) return;
+        stop();
+        var config = ensureConfig();
+        var stamp = Date.now().toString(36);
+        config.points = preset.points.map(function (definition, index) {
+            return {
+                id: "preset-" + name + "-" + stamp + "-" + index,
+                target: definition.target,
+                x: null,
+                y: null,
+                intervalMs: definition.intervalMs,
+                unit: definition.unit,
+                enabled: true
+            };
+        });
+        saveConfig();
+        renderPanel();
+        renderMarkers();
+        notify("Шаблон «" + preset.title + "» применён. Нажми «Запустить».", "#8dffc2");
     }
 
     function dispatchPointerTap(target, x, y) {
@@ -561,7 +654,14 @@
     }
 
     function performClick(point) {
-        if (!point || point.x === null || point.y === null || document.hidden) return;
+        if (!point || document.hidden) return;
+        var targetMeta = getTargetMeta(point.target);
+        if (targetMeta) {
+            var boundTarget = getTargetElement(point);
+            if (boundTarget && typeof boundTarget.click === "function") boundTarget.click();
+            return;
+        }
+        if (point.x === null || point.y === null) return;
         var x = window.innerWidth * point.x / 100;
         var y = window.innerHeight * point.y / 100;
         var target = document.elementFromPoint(x, y);
@@ -627,9 +727,7 @@
     function start() {
         var config = ensureConfig();
         if (!config.unlocked || running) return;
-        var ready = config.points.filter(function (point) {
-            return point.enabled && point.x !== null && point.y !== null;
-        });
+        var ready = config.points.filter(isPointReady);
         if (!ready.length) {
             notify("Добавь точку, укажи её место и включи её.", "#ffcc88");
             return;
