@@ -277,7 +277,7 @@
             '<div style="font-size:11px;color:#bfc9dc;line-height:1.45;margin-bottom:7px;">Выбери шаблон или добавь точку. Настраивай точки прямо на экране.</div>' +
             '<div id="mbAutoClickerPresets" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:7px;">' +
               '<button type="button" id="mbAutoClickerPresetBase" style="padding:7px 4px;border:1px solid #65bfe7;border-radius:8px;background:linear-gradient(100deg,#164c70,#253c6b);color:#fff;text-align:left;font-weight:900;">🧱 База <small style="display:block;margin-top:3px;color:#d0e7f7;font-weight:500;">Удар 1 мс · отдых 1 мс</small></button>' +
-              '<button type="button" id="mbAutoClickerPresetEconomy" style="padding:7px 4px;border:1px solid #63c99b;border-radius:8px;background:linear-gradient(100deg,#15513e,#244c54);color:#fff;text-align:left;font-weight:900;">🌿 Эконом усталости <small style="display:block;margin-top:3px;color:#d0f1df;font-weight:500;">Удар 110 мс · отдых 2 сек</small></button>' +
+              '<button type="button" id="mbAutoClickerPresetEconomy" style="padding:7px 4px;border:1px solid #63c99b;border-radius:8px;background:linear-gradient(100deg,#15513e,#244c54);color:#fff;text-align:left;font-weight:900;">🌿 Эконом отдыха <small style="display:block;margin-top:3px;color:#d0f1df;font-weight:500;">Удар 110 мс · отдых 1 сек</small></button>' +
               '<button type="button" id="mbAutoClickerPresetRich" style="padding:7px 4px;border:1px solid #d5b66d;border-radius:8px;background:linear-gradient(100deg,#69501b,#59402e);color:#fff;text-align:left;font-weight:900;">💎 Богатый кликер <small style="display:block;margin-top:3px;color:#f5e8c5;font-weight:500;">Только удар · 1 мс</small></button>' +
             '</div>' +
             '<div style="font-size:11px;color:#bfc9dc;line-height:1.45;margin-bottom:9px;">Нажми на кружок — задать интервал. Зажми и потяни — переместить.</div>' +
@@ -755,10 +755,10 @@
                 ]
             },
             economy: {
-                title: "Эконом усталости",
+                title: "Эконом отдыха",
                 points: [
                     { target: "attack", intervalMs: 110, unit: "ms" },
-                    { target: "rest", intervalMs: 2000, unit: "ms" }
+                    { target: "rest", intervalMs: 1000, unit: "ms" }
                 ]
             },
             rich: {
