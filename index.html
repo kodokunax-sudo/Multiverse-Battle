@@ -1952,6 +1952,18 @@
                             </select>
                         </div>
                     </div>
+                    <div class="shop-item" id="joystickBehaviorRow" style="display:none;">
+                        <div>
+                            <strong>🕹️ Тип аналогового джойстика</strong>
+                            <div style="font-size:12px;color:#aaa;margin-top:4px;">Фиксированный всегда стоит на выбранном месте. Плавающий появляется там, где ты коснулся экрана.</div>
+                        </div>
+                        <div>
+                            <select id="joystickBehaviorSelect" onchange="changeJoystickBehavior(this.value)">
+                                <option value="fixed">📍 Фиксированный</option>
+                                <option value="floating">👆 Плавающий</option>
+                            </select>
+                        </div>
+                    </div>
                     <div class="shop-item">
                         <div><strong>↔️ Расположение кнопок</strong></div>
                         <div>
@@ -2446,7 +2458,7 @@
 <script src="daily.js?v=10" defer></script>
 <script src="pass.js?v=13" defer></script>
 <script src="dandy.js?v=9" defer></script>
-<script src="game.js?v=187" defer></script>
+<script src="game.js?v=188" defer></script>
 <script src="battle.js?v=76" defer></script>
 <script src="supers.js?v=134" defer></script>
 <script src="dio.js?v=28" defer></script>
@@ -2474,8 +2486,8 @@
 <script src="visuals.js" defer></script>
 
 <!-- ★★★ ДЖОЙСТИК — САМЫМ ПОСЛЕДНИМ ★★★ -->
-<script src="joystick.js?v=9" defer></script>
-<script src="joystick_training.js?v=4" defer></script>
+<script src="joystick.js?v=10" defer></script>
+<script src="joystick_training.js?v=5" defer></script>
 
 
 <script src="supabase-config.js?v=1" defer></script>
