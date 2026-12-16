@@ -44,24 +44,36 @@
         }
         config.unlocked = config.unlocked === true;
         if (!Array.isArray(config.points)) config.points = [];
-        config.points = config.points.slice(0, MAX_POINTS).map(function (point, index) {
-            point = point && typeof point === "object" ? point : {};
-            return {
-                id: String(point.id || ("point-" + (index + 1))),
-                x: point.x !== null && point.x !== undefined && point.x !== "" && Number.isFinite(Number(point.x)) ? clampNumber(point.x, 0, 100, null) : null,
-                y: point.y !== null && point.y !== undefined && point.y !== "" && Number.isFinite(Number(point.y)) ? clampNumber(point.y, 0, 100, null) : null,
-                intervalMs: Math.round(clampNumber(point.intervalMs, MIN_INTERVAL_MS, MAX_INTERVAL_MS, 1000)),
-                unit: point.unit === "s" ? "s" : (point.unit === "ms" ? "ms" : null),
-                enabled: point.enabled !== false
-            };
-        });
+
+        // Normalize point objects IN PLACE. Do not map to fresh objects here:
+        // the UI edits these object references, and cloning on every read used
+        // to discard the user's interval/unit/coordinate changes on save.
+        if (config.points.length > MAX_POINTS) config.points.splice(MAX_POINTS);
+        for (var index = 0; index < config.points.length; index++) {
+            var point = config.points[index];
+            if (!point || typeof point !== "object" || Array.isArray(point)) {
+                point = {};
+                config.points[index] = point;
+            }
+            point.id = String(point.id || ("point-" + (index + 1)));
+            var hasX = point.x !== null && point.x !== undefined && point.x !== "";
+            var hasY = point.y !== null && point.y !== undefined && point.y !== "";
+            point.x = hasX && Number.isFinite(Number(point.x)) ? clampNumber(point.x, 0, 100, null) : null;
+            point.y = hasY && Number.isFinite(Number(point.y)) ? clampNumber(point.y, 0, 100, null) : null;
+            point.intervalMs = Math.round(clampNumber(point.intervalMs, MIN_INTERVAL_MS, MAX_INTERVAL_MS, 1000));
+            if (point.unit !== "s" && point.unit !== "ms") {
+                point.unit = point.intervalMs >= 1000 && point.intervalMs % 1000 === 0 ? "s" : "ms";
+            }
+            point.enabled = point.enabled !== false;
+        }
         return config;
     }
 
     function saveConfig() {
         var owner = getSlotData();
         if (!owner) return false;
-        owner.autoClicker = ensureConfig();
+        var config = ensureConfig();
+        owner.autoClicker = config;
         try {
             if (typeof saveAll === "function") saveAll();
         } catch (error) {
@@ -69,20 +81,6 @@
             return false;
         }
         return true;
-    }
-
-    function findPoint(pointId) {
-        var config = ensureConfig();
-        for (var i = 0; i < config.points.length; i++) {
-            if (config.points[i].id === pointId) return config.points[i];
-        }
-        return null;
-    }
-
-    function notify(message, color) {
-        try {
-            if (typeof showFloatingText === "function") showFloatingText(message, color || "#8deaff");
-        } catch (e) {}
     }
 
     function renderShopCard() {
@@ -464,13 +462,86 @@
         captureOverlay = overlay;
     }
 
-    function performClick(point) {
-        if (!point || point.x === null || point.y === null || document.hidden) return;
-        var x = window.innerWidth * point.x / 100;
-        var y = window.innerHeight * point.y / 100;
-        var target = document.elementFromPoint(x, y);
+    function dispatchPointerTap(target, x, y) {
         if (!target) return;
-        if (target.closest && target.closest("#mbAutoClickerPanel, #mbAutoClickerLauncher, #mbAutoClickerCapture")) return;
+        var pointerId = 987654;
+        function dispatch(type, buttons) {
+            var event;
+            if (typeof window.PointerEvent === "function") {
+                event = new PointerEvent(type, {
+                    bubbles: true,
+                    cancelable: true,
+                    pointerId: pointerId,
+                    pointerType: "touch",
+                    isPrimary: true,
+                    clientX: x,
+                    clientY: y,
+                    button: 0,
+                    buttons: buttons
+                });
+            } else {
+                event = document.createEvent("Event");
+                event.initEvent(type, true, true);
+                ["pointerId", "pointerType", "isPrimary", "clientX", "clientY", "button", "buttons"].forEach(function (key) {
+                    var value = key === "pointerId" ? pointerId :
+                        key === "pointerType" ? "touch" :
+                        key === "isPrimary" ? true :
+                        key === "clientX" ? x :
+                        key === "clientY" ? y :
+                        key === "button" ? 0 : buttons;
+                    try { Object.defineProperty(event, key, { configurable: true, value: value }); } catch (e) {}
+                });
+            }
+            target.dispatchEvent(event);
+        }
+        dispatch("pointerdown", 1);
+        dispatch("pointerup", 0);
+    }
+
+    function dispatchTouchTap(target, x, y) {
+        if (!target) return false;
+        var touch;
+        var identifier = 987654;
+        try {
+            touch = typeof window.Touch === "function"
+                ? new Touch({ identifier: identifier, target: target, clientX: x, clientY: y, screenX: x, screenY: y, pageX: x + window.scrollX, pageY: y + window.scrollY, radiusX: 1, radiusY: 1, force: 1 })
+                : { identifier: identifier, target: target, clientX: x, clientY: y, screenX: x, screenY: y, pageX: x + window.scrollX, pageY: y + window.scrollY };
+        } catch (error) {
+            touch = { identifier: identifier, target: target, clientX: x, clientY: y, screenX: x, screenY: y, pageX: x + window.scrollX, pageY: y + window.scrollY };
+        }
+
+        function makeEvent(type, activeTouches) {
+            var event;
+            var options = {
+                bubbles: true,
+                cancelable: true,
+                view: window,
+                touches: activeTouches,
+                targetTouches: activeTouches,
+                changedTouches: [touch]
+            };
+            try {
+                if (typeof window.TouchEvent === "function") event = new TouchEvent(type, options);
+                else throw new Error("TouchEvent unavailable");
+            } catch (error) {
+                event = document.createEvent("Event");
+                event.initEvent(type, true, true);
+                Object.keys(options).forEach(function (key) {
+                    try { Object.defineProperty(event, key, { configurable: true, value: options[key] }); } catch (e) {}
+                });
+            }
+            return event;
+        }
+
+        var startEvent = makeEvent("touchstart", [touch]);
+        target.dispatchEvent(startEvent);
+        var endEvent = makeEvent("touchend", []);
+        target.dispatchEvent(endEvent);
+        return startEvent.defaultPrevented === true;
+    }
+
+    function dispatchMouseClick(target, x, y) {
+        if (!target) return;
         var event;
         try {
             event = new MouseEvent("click", {
@@ -487,6 +558,46 @@
             event.initMouseEvent("click", true, true, window, 1, 0, 0, x, y, false, false, false, false, 0, null);
         }
         target.dispatchEvent(event);
+    }
+
+    function performClick(point) {
+        if (!point || point.x === null || point.y === null || document.hidden) return;
+        var x = window.innerWidth * point.x / 100;
+        var y = window.innerHeight * point.y / 100;
+        var target = document.elementFromPoint(x, y);
+        if (!target) return;
+        if (target.closest && target.closest("#mbAutoClickerPanel, #mbAutoClickerLauncher, #mbAutoClickerCapture")) return;
+
+        var canvas = target.closest ? target.closest("canvas") : (String(target.tagName || "").toLowerCase() === "canvas" ? target : null);
+        if (canvas) {
+            // Game canvases often use touchstart/pointer handlers rather than click.
+            // Send a complete tap sequence so boss arenas and other canvas screens work too.
+            dispatchPointerTap(canvas, x, y);
+            dispatchTouchTap(canvas, x, y);
+
+            // Some touch handlers already perform the click themselves (QTE and
+            // Waystar's dialogue choices). Avoid double-counting those specific taps.
+            var handledByTouch =
+                (typeof livingStoneState !== "undefined" && livingStoneState === "qte_punch" &&
+                    typeof qteActive !== "undefined" && qteActive === true) ||
+                (typeof livingStoneState !== "undefined" && livingStoneState === "opening_intro") ||
+                (typeof waystarDialogActive !== "undefined" && waystarDialogActive === true) ||
+                (typeof waystarFinalActive !== "undefined" && waystarFinalActive === true &&
+                    (waystarFinalPhase === "choice" || waystarFinalPhase === "spare_dialog"));
+            if (!handledByTouch) dispatchMouseClick(canvas, x, y);
+            return;
+        }
+
+        // Ordinary game UI uses button/link/inline click handlers. Resolve the
+        // nearest actionable ancestor so tapping an icon/text inside a button
+        // activates the actual control in every game tab.
+        var clickable = target.closest
+            ? target.closest("button, a, input, select, textarea, summary, label, [role='button'], [onclick]")
+            : null;
+        if (!clickable) clickable = target;
+        dispatchPointerTap(clickable, x, y);
+        if (typeof clickable.click === "function") clickable.click();
+        else dispatchMouseClick(clickable, x, y);
     }
 
     function stopPoint(pointId) {
