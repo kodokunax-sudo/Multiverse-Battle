@@ -1392,6 +1392,10 @@ function applyArenaSettings() {
     if (opValue) opValue.innerText = arenaSettings.joystickOpacity + "%";
     let layoutSelect = document.getElementById("mobileControlStyleSelect");
     if (layoutSelect) layoutSelect.value = arenaSettings.mobileControlStyle || "dpad8";
+    let joystickBehaviorSelect = document.getElementById("joystickBehaviorSelect");
+    if (joystickBehaviorSelect) joystickBehaviorSelect.value = arenaSettings.joystickFixedPosition === false ? "floating" : "fixed";
+    let joystickBehaviorRow = document.getElementById("joystickBehaviorRow");
+    if (joystickBehaviorRow) joystickBehaviorRow.style.display = arenaSettings.mobileControlStyle === "analog" ? "flex" : "none";
     let positionSelect = document.getElementById("mobileControlPositionSelect");
     if (positionSelect) positionSelect.value = arenaSettings.mobileControlPosition || "left";
     let reducedEffectsCheck = document.getElementById("reducedBossEffectsCheckbox");
@@ -1477,6 +1481,20 @@ function changeJoystickSize(val) {
     saveArenaSettings(); 
     if (typeof window.refreshJoystickSettings === 'function') window.refreshJoystickSettings();
     if (typeof window.refreshMobileBattleControlsSettings === 'function') window.refreshMobileBattleControlsSettings();
+}
+
+function changeJoystickBehavior(val) {
+    arenaSettings.joystickFixedPosition = val !== "floating";
+    saveArenaSettings();
+    if (typeof window.refreshJoystickSettings === "function") window.refreshJoystickSettings();
+    if (typeof showFloatingText === "function") {
+        showFloatingText(
+            arenaSettings.joystickFixedPosition
+                ? "🕹️ Фиксированный джойстик: постоянное положение"
+                : "🕹️ Плавающий джойстик: появляется под пальцем",
+            "#8deaff"
+        );
+    }
 }
 
 function changeJoystickOpacity(val) { 
