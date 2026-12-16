@@ -280,8 +280,6 @@ function useWaystar() {
         showFloatingText("🌟 +" + reward.toLocaleString("ru-RU") + "⭐!", "#ffd700");
         setTimeout(function() { showFloatingText("⚔️ Урон ×4 · ❤️ HP ×3 · ⭐ Звёзды ×4 · 🛡️ Иммунитет к усталости · 30 минут!", "#ffcc55"); }, 500);
     }
-    // Звук
-    if (typeof sfxUINotification === 'function') sfxUINotification();
     if (typeof closeModal === 'function') closeModal();
 }
 
