@@ -1125,103 +1125,6 @@ function livingStoneSpawnAttack() {
                 size: 10, damage: Math.floor(9 * dmgMult), life: livingStoneProjectileLife(310), color: "#b7e8ef"
             });
         }
-    } else if (type === 19 && isPhase2 && isPrimeAfterChase) {
-        // ECLIPSE RINGS: two expanding fracture rings overlap from different centers.
-        var ringOffset = livingStonePlayer.x < 200 ? -1 : 1;
-        livingStoneAttacks.push({
-            type: "ring", x: 200 - ringOffset * 82, y: 242,
-            radius: 12, maxRadius: 310, growth: 2.25 * speedMult,
-            damage: Math.floor(10 * dmgMult), thickness: 15, color: "#b9d8e6"
-        });
-        livingStoneAttacks.push({
-            type: "ring", x: 200 + ringOffset * 82, y: 258,
-            radius: 12, maxRadius: 310, growth: 2.75 * speedMult,
-            damage: Math.floor(10 * dmgMult), thickness: 15, color: "#d8b7ed"
-        });
-    } else if (type === 20 && isPhase2 && isPrimeAfterChase) {
-        // SHIFTING CAVE-IN: a horizontal rock wall crosses the arena, then its safe gap shifts.
-        var firstWallGap = Math.max(92, Math.min(408, livingStonePlayer.y));
-        for (var wallRow = 40; wallRow <= 460; wallRow += 44) {
-            if (Math.abs(wallRow - firstWallGap) < 58) continue;
-            livingStoneAttacks.push({
-                type: "rock", x: -28, y: wallRow, vx: 4.35 * speedMult, vy: 0,
-                size: 17, rotation: 0, rotSpeed: 0.065, damage: Math.floor(10 * dmgMult)
-            });
-        }
-        var secondWallGap = Math.max(92, Math.min(408,
-            firstWallGap + (livingStonePlayer.y < 250 ? 118 : -118)));
-        setTimeout(function() {
-            if (encounterToken !== livingStoneEncounterGeneration || !livingStoneActive ||
-                livingStoneState !== "phase2" || !window.livingStoneSuperActive ||
-                window.__mbLS2AfterChase !== true) return;
-            for (var secondRow = 40; secondRow <= 460; secondRow += 44) {
-                if (Math.abs(secondRow - secondWallGap) < 58) continue;
-                livingStoneAttacks.push({
-                    type: "rock", x: 428, y: secondRow, vx: -4.65 * speedMult, vy: 0,
-                    size: 15, rotation: 0, rotSpeed: -0.07, damage: Math.floor(10 * dmgMult)
-                });
-            }
-        }, 560);
-        spawnLivingStoneText(200, 60, "СМЕЩАЮЩИЙСЯ КАМНЕПАД", "#b8eaff", 62);
-    } else if (type === 21 && isPhase2 && isPrimeAfterChase) {
-        // METEOR CROSS: comets enter from opposite corners and converge on the predicted route.
-        var meteorTargetX = Math.max(42, Math.min(358, livingStonePlayer.x + lsPlayerVelocity.x * 8));
-        var meteorTargetY = Math.max(115, Math.min(435, livingStonePlayer.y + lsPlayerVelocity.y * 8));
-        for (var comet = 0; comet < 6; comet++) {
-            var fromLeftComet = comet % 2 === 0;
-            var cometX = fromLeftComet ? -22 - Math.floor(comet / 2) * 18 : 422 + Math.floor(comet / 2) * 18;
-            var cometY = -30 - Math.floor(comet / 2) * 34;
-            var cometAimX = meteorTargetX + (comet - 2.5) * 13;
-            var cometAimY = meteorTargetY + (comet - 2.5) * 7;
-            var cometDx = cometAimX - cometX, cometDy = cometAimY - cometY;
-            var cometLen = Math.hypot(cometDx, cometDy) || 1;
-            var cometSpeed = (4.0 + (comet % 3) * 0.22) * speedMult;
-            livingStoneAttacks.push({
-                type: "falling_star", x: cometX, y: cometY,
-                vx: cometDx / cometLen * cometSpeed, vy: cometDy / cometLen * cometSpeed,
-                size: 11 + (comet % 2) * 2, rotation: Math.random() * Math.PI * 2,
-                rotSpeed: fromLeftComet ? 0.09 : -0.09,
-                damage: Math.floor(9 * dmgMult), life: livingStoneProjectileLife(270),
-                trail: [], color: comet % 2 ? "#b9f4ff" : "#ffd8a1"
-            });
-        }
-    } else if (type === 22 && isPhase2 && isPrimeAfterChase) {
-        // MOVING FAULTLINE: three warned spike rows, each with a different escape lane.
-        var baseFaultGap = Math.max(0, Math.min(5, Math.round(livingStonePlayer.x / 80)));
-        for (var faultRow = 0; faultRow < 3; faultRow++) {
-            var faultGap = Math.max(0, Math.min(5,
-                baseFaultGap + (faultRow === 0 ? 0 : (livingStonePlayer.x < 200 ? faultRow : -faultRow))));
-            for (var faultCol = 0; faultCol < 6; faultCol++) {
-                if (faultCol === faultGap) continue;
-                livingStoneAttacks.push({
-                    type: "spike", x: 42 + faultCol * 63, y: 500, height: 0,
-                    maxHeight: 58 + Math.random() * 22,
-                    warningTimer: Math.floor((18 + faultRow * 34) / Math.max(0.1, lsSpeedMult)),
-                    damage: Math.floor(10 * dmgMult), color: faultRow === 1 ? "#b17c5c" : "#6e5445"
-                });
-            }
-        }
-        spawnLivingStoneText(200, 60, "ТРЕЩИНЫ СДВИГАЮТСЯ!", "#ffd7a4", 58);
-    } else if (type === 23 && isPhase2 && isPrimeAfterChase) {
-        // EDGE HUNTERS: seeking shards attack from all four arena borders, not only from the boss.
-        var hunterTargetX = Math.max(40, Math.min(360, livingStonePlayer.x + lsPlayerVelocity.x * 7));
-        var hunterTargetY = Math.max(100, Math.min(440, livingStonePlayer.y + lsPlayerVelocity.y * 7));
-        var hunterStarts = [
-            {x:-18,y:hunterTargetY-52},{x:418,y:hunterTargetY+52},
-            {x:hunterTargetX-58,y:-24},{x:hunterTargetX+58,y:524},
-            {x:-18,y:hunterTargetY+52},{x:418,y:hunterTargetY-52}
-        ];
-        for (var hunter = 0; hunter < hunterStarts.length; hunter++) {
-            var hs = hunterStarts[hunter];
-            var hdx = hunterTargetX - hs.x, hdy = hunterTargetY - hs.y, hlen = Math.hypot(hdx,hdy) || 1;
-            var hunterSpeed = (2.25 + (hunter % 2) * 0.25) * speedMult;
-            livingStoneAttacks.push({
-                type: "homing", x: hs.x, y: hs.y,
-                vx: hdx / hlen * hunterSpeed, vy: hdy / hlen * hunterSpeed,
-                size: 10, damage: Math.floor(9 * dmgMult),
-                life: livingStoneProjectileLife(330), color: "#c5eaff"
-            });
-        }
     }
 }
 
@@ -2924,8 +2827,8 @@ function livingStoneRenderLoop() {
             if (livingStoneTypeTimer <= 0) {
                 if (livingStoneState === "phase2") {
                     var allowedP2 = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-                    // Prime unlocks five additional patterns after the escape/chase sequence.
-                    if (primeAfterChase) allowedP2.push(13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23);
+                    // Prime's five new post-chase patterns live in its own controller, not the regular boss pool.
+                    if (primeAfterChase) allowedP2.push(13, 14, 15, 16, 17, 18);
                     livingStoneAttackType = allowedP2[Math.floor(Math.random() * allowedP2.length)];
                     livingStoneTypeTimer = Math.floor(((primeAfterChase ? 145 : 200) +
                         Math.random() * (primeAfterChase ? 115 : 200)) / lsSpeedMult);
@@ -2933,7 +2836,7 @@ function livingStoneRenderLoop() {
                     livingStoneAttackType = Math.floor(Math.random() * 10);
                     livingStoneTypeTimer = Math.floor((250 + Math.random() * 250) / lsSpeedMult);
                 }
-                var typeNames = ["КАМНЕПАД", "КОЛЬЦО", "ОБЛОМКИ", "ГОМИНГ", "ЛАЗЕР", "ВЕЕР", "ДОЖДЬ КАМНЕЙ", "СПИРАЛЬ", "ЧЁРНАЯ ДЫРА", "НЕБЕСНЫЙ ЛИВЕНЬ", "РАЗЛОМ", "СТЕНА", "МЕГА-ЛАЗЕР", "ПЕРЕКРЁСТНЫЙ РАЗЛОМ", "МЕТЕОРНЫЙ ДОЖДЬ", "РАЗЛОМНЫЕ ШИПЫ", "ДВА ОТКРЫТЫХ КОРИДОРА", "ДВОЙНОЙ ПРЕСС", "РАЗДРОБЛЕННАЯ ОХОТА", "КОЛЬЦА ЗАТМЕНИЯ", "СМЕЩАЮЩИЙСЯ КАМНЕПАД", "МЕТЕОРНЫЙ КРЕСТ", "ДВИЖУЩИЙСЯ РАЗЛОМ", "ОХОТНИКИ С КРАЁВ"];
+                var typeNames = ["КАМНЕПАД", "КОЛЬЦО", "ОБЛОМКИ", "ГОМИНГ", "ЛАЗЕР", "ВЕЕР", "ДОЖДЬ КАМНЕЙ", "СПИРАЛЬ", "ЧЁРНАЯ ДЫРА", "НЕБЕСНЫЙ ЛИВЕНЬ", "РАЗЛОМ", "СТЕНА", "МЕГА-ЛАЗЕР", "ПЕРЕКРЁСТНЫЙ РАЗЛОМ", "МЕТЕОРНЫЙ ДОЖДЬ", "РАЗЛОМНЫЕ ШИПЫ", "ДВА ОТКРЫТЫХ КОРИДОРА", "ДВОЙНОЙ ПРЕСС", "РАЗДРОБЛЕННАЯ ОХОТА"];
                 spawnLivingStoneText(200, 60, typeNames[livingStoneAttackType], "#888888", 60);
             }
         }
