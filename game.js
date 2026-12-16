@@ -3522,29 +3522,7 @@ function shouldHideClickCombatText(text) {
 }
 window.MBShouldHideClickTexts = shouldHideClickCombatText;
 
-function shouldPlayNotificationSound(text) {
-    const value = String(text == null ? "" : text).trim();
-    if (!value) return false;
-
-    const isItemReceipt =
-        /^(?:🍎\s*.+!|🥚\s*Яйцо!|🔑\s*Ключ получен!|🪨\s*Кусок камня!|🍎\s*Куплено!)$/i.test(value) ||
-        /^🎁\s*.+\sкуплено!$/i.test(value) ||
-        /^🥤\s*Пасхалка:/i.test(value) ||
-        /(?:получен[ао]?|получил|разблокирован[а-я]*|открыт[а-я]*).{0,70}(?:эволюц|титул|награ|предмет|звезд|карточ|персонаж|токен)/i.test(value) ||
-        /(?:эволюц|титул|награ).{0,70}(?:получен|открыт|разблок)/i.test(value) ||
-        /путеводная\s+звезда.{0,35}(?:получена|разблокирована)/i.test(value);
-
-    const isRewardText =
-        /\+\s*[\d,.]+\s*(?:⭐|⚡|очк(?:о|а|ов)?|сил(?:а|ы|у)|опыт(?:а)?|exp|секретн(?:ый|ого)\s+токен)/i.test(value) ||
-        /\+\s*[\d,.]+\s*СИЛЫ\s+ЗА\s+БОССА/i.test(value) ||
-        /^🎉\s*УРОВЕНЬ\s+\d+!/i.test(value) ||
-        /^✅\s*Квест:/i.test(value) ||
-        /квест.{0,55}(?:выполнен|завершен|завершён|пройден)|(?:выполнен|завершен|завершён|пройден).{0,55}квест/i.test(value);
-
-    return isItemReceipt || isRewardText;
-}
 function showFloatingText(text, color) {
-    if (shouldPlayNotificationSound(text) && typeof sfxUINotification === "function") sfxUINotification();
     if (shouldHideClickCombatText(text)) return;
     const area = document.getElementById('clickArea');
     if (!area) return;
