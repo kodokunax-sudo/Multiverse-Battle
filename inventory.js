@@ -318,12 +318,15 @@ function showFoodResult(title, detail, color) {
         setTimeout(function() { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 220);
     }, 4200);
 }
-function finishFoodUse(title, detail, color, shouldClose) {
+function finishFoodUse(title, detail, color, shouldClose, playEatSound) {
     if (typeof updateStatusDisplay === "function") updateStatusDisplay();
     if (typeof updateEnemyStatusDisplay === "function") updateEnemyStatusDisplay();
     if (typeof updatePlayerStats === "function") updatePlayerStats();
     if (typeof saveAll === "function") saveAll();
     if (typeof renderInventory === "function") renderInventory();
+    if (playEatSound === true && typeof window !== "undefined" && typeof window.sfxFoodEat === "function") {
+        window.sfxFoodEat();
+    }
     if (shouldClose !== false && typeof closeModal === "function") closeModal();
     showFoodResult(title, detail, color);
 }
@@ -433,7 +436,7 @@ function eatRawMeat() {
     const rawPoisonRate = poisonTimer > 0 ? (poisonDamageRate * 100).toFixed(1) : "0";
     finishFoodUse("🥩 Сырое мясо", "+" + healed + " HP. " +
         (antidoteCured ? "Накопленный антидот полностью нейтрализовал отравление." :
-        "Отравление на 10 секунд: " + rawPoisonRate + "% максимального HP/сек."), "#ba78d4");
+        "Отравление на 10 секунд: " + rawPoisonRate + "% максимального HP/сек."), "#ba78d4", true);
     return true;
 }
 
@@ -447,7 +450,7 @@ function eatPreparedMeat(itemId) {
     const healed = foodHeal(food.hp);
     hunger = Math.max(0, hunger - food.hunger);
     obesityPoints = Math.min(60, obesityPoints + food.obesity);
-    finishFoodUse(food.title, "+" + healed + " HP · голод -" + food.hunger + " · ожирение +" + food.obesity + ".", itemId === "perfect_cooked_meat" ? "#ffd700" : "#2ecc71");
+    finishFoodUse(food.title, "+" + healed + " HP · голод -" + food.hunger + " · ожирение +" + food.obesity + ".", itemId === "perfect_cooked_meat" ? "#ffd700" : "#2ecc71", true);
     return true;
 }
 
@@ -462,7 +465,7 @@ function eatMushroom() {
     if (Math.random() < 0.5) {
         obesityPoints = Math.max(0, obesityPoints - 2);
         const cured = addAntidotePoints(5);
-        finishFoodUse("✨ Волшебный гриб!", "+" + healed + " HP · голод -3 · ожирение -2 · антидот +5" + (cured ? " · отравление снято!" : ""), "#e056fd");
+        finishFoodUse("✨ Волшебный гриб!", "+" + healed + " HP · голод -3 · ожирение -2 · антидот +5" + (cured ? " · отравление снято!" : ""), "#e056fd", true);
     } else {
         if (poisonTimer <= 0) poisonDamageRate = 0.01;
         else poisonDamageRate = Math.max(Number(poisonDamageRate) || 0.01, 0.01);
@@ -470,7 +473,7 @@ function eatMushroom() {
         if (antidotePoints >= 10) { poisonTimer = 0; poisonDamageRate = 0.02; antidotePoints = 0; }
         const toxinRate = poisonTimer > 0 ? (poisonDamageRate * 100).toFixed(1) : "0";
         finishFoodUse("☠️ Гриб оказался токсичным", "+" + healed + " HP · голод -3 · " +
-            (poisonTimer > 0 ? "отравление на 6 секунд (" + toxinRate + "% максимального HP/сек.)" : "накопленный антидот сразу нейтрализовал яд") + ".", "#b46ad3");
+            (poisonTimer > 0 ? "отравление на 6 секунд (" + toxinRate + "% максимального HP/сек.)" : "накопленный антидот сразу нейтрализовал яд") + ".", "#b46ad3", true);
     }
     return true;
 }
@@ -483,7 +486,7 @@ function eatHoney() {
     }
     if (!removeItem("honey", 1)) return false;
     honeyHealSecondsRemaining = Math.min(30, Math.max(0, Number(honeyHealSecondsRemaining) || 0) + 10);
-    finishFoodUse("🍯 Мёд активирован", "Лечение +3% максимального HP в секунду. Осталось " + Math.ceil(honeyHealSecondsRemaining) + " секунд постепенного восстановления.", "#f5af19");
+    finishFoodUse("🍯 Мёд активирован", "Лечение +3% максимального HP в секунду. Осталось " + Math.ceil(honeyHealSecondsRemaining) + " секунд постепенного восстановления.", "#f5af19", true);
     return true;
 }
 
@@ -500,7 +503,7 @@ function eatPepper() {
     activeBuffs["pepperSpeed"] = nextEnd;
     pepperActive = true;
     const seconds = Math.ceil((activeBuffs["pepperSpeed"] - now) / 1000);
-    finishFoodUse("🌶️ Перечный рывок!", "Скорость движения сердечка в бою +30% на " + seconds + " секунд. Потеря HP не применяется.", "#ff6b38");
+    finishFoodUse("🌶️ Перечный рывок!", "Скорость движения сердечка в бою +30% на " + seconds + " секунд. Потеря HP не применяется.", "#ff6b38", true);
     return true;
 }
 
@@ -536,7 +539,7 @@ function eatBread() {
     if (getItemCount("bread") <= 0 || !removeItem("bread", 1)) return false;
     hunger = Math.max(0, hunger - 40);
     obesityPoints = Math.min(60, obesityPoints + 1);
-    finishFoodUse("🍞 Хлеб", "Голод -40 пунктов · ожирение +1.", "#d8ad67");
+    finishFoodUse("🍞 Хлеб", "Голод -40 пунктов · ожирение +1.", "#d8ad67", true);
     return true;
 }
 
@@ -563,7 +566,7 @@ function eatFruit(fruitId) {
     const cured = addAntidotePoints(item.antidote);
     const detail = "+" + healed + " HP · голод -" + item.hunger + " · ожирение -" + item.obesity +
         " · антидот +" + item.antidote + (cured ? " · отравление снято!" : "");
-    finishFoodUse(item.icon + " " + item.name, detail, cured ? "#45df8c" : "#8bd8ff");
+    finishFoodUse(item.icon + " " + item.name, detail, cured ? "#45df8c" : "#8bd8ff", true);
     return true;
 }
 
