@@ -2860,7 +2860,41 @@ function sfxUISell() { _playUISound(700, 'sine', 0.15, 0.08); setTimeout(functio
 function sfxUIBuy() { _playUISound(500, 'square', 0.1, 0.06); setTimeout(function() { _playUISound(700, 'square', 0.1, 0.05); }, 50); }
 function sfxUIOpen() { _playUISound(600, 'sine', 0.1, 0.05); }
 function sfxUIClose() { _playUISound(400, 'sine', 0.1, 0.05); }
-function sfxUINotification() { _playUISound(800, 'sine', 0.15, 0.08); setTimeout(function() { _playUISound(1000, 'sine', 0.2, 0.08); }, 100); }
+var _uiNotificationAudio = null;
+var _foodEatAudio = null;
+function _playUISoundFile(audio, path, volume) {
+    if (!audio) {
+        try {
+            audio = new Audio(path);
+            audio.preload = "auto";
+            audio.volume = volume;
+        } catch (e) {
+            return null;
+        }
+    }
+    // Один Audio-экземпляр на эффект: повторный вызов не создаёт наложение.
+    if (!audio.paused && !audio.ended) return audio;
+    try {
+        audio.currentTime = 0;
+        var request = audio.play();
+        if (request && typeof request.catch === "function") request.catch(function () {});
+    } catch (e) {}
+    return audio;
+}
+function sfxUINotification() {
+    _uiNotificationAudio = _playUISoundFile(
+        _uiNotificationAudio,
+        "meme_sound/notification_o14egLP.mp3",
+        0.82
+    );
+}
+function sfxFoodEat() {
+    _foodEatAudio = _playUISoundFile(
+        _foodEatAudio,
+        "meme_sound/nom-nom-nom_gPJiWn4.mp3",
+        0.78
+    );
+}
 function sfxUIMastery() { _playUISound(600, 'sine', 0.15, 0.1); setTimeout(function() { _playUISound(800, 'sine', 0.15, 0.1); }, 80); setTimeout(function() { _playUISound(1200, 'sine', 0.25, 0.12); }, 160); }
 function sfxUIPreset() { _playUISound(500, 'triangle', 0.12, 0.08); setTimeout(function() { _playUISound(800, 'triangle', 0.15, 0.08); }, 80); }
 function sfxUITab() { _playUISound(500, 'sine', 0.06, 0.04); }
@@ -2873,6 +2907,7 @@ window.sfxUIBuy = sfxUIBuy;
 window.sfxUIOpen = sfxUIOpen;
 window.sfxUIClose = sfxUIClose;
 window.sfxUINotification = sfxUINotification;
+window.sfxFoodEat = sfxFoodEat;
 window.sfxUIMastery = sfxUIMastery;
 window.sfxUIPreset = sfxUIPreset;
 window.sfxUITab = sfxUITab;
@@ -3487,7 +3522,29 @@ function shouldHideClickCombatText(text) {
 }
 window.MBShouldHideClickTexts = shouldHideClickCombatText;
 
+function shouldPlayNotificationSound(text) {
+    const value = String(text == null ? "" : text).trim();
+    if (!value) return false;
+
+    const isItemReceipt =
+        /^(?:🍎\s*.+!|🥚\s*Яйцо!|🔑\s*Ключ получен!|🪨\s*Кусок камня!|🍎\s*Куплено!)$/i.test(value) ||
+        /^🎁\s*.+\sкуплено!$/i.test(value) ||
+        /^🥤\s*Пасхалка:/i.test(value) ||
+        /(?:получен[ао]?|получил|разблокирован[а-я]*|открыт[а-я]*).{0,70}(?:эволюц|титул|награ|предмет|звезд|карточ|персонаж|токен)/i.test(value) ||
+        /(?:эволюц|титул|награ).{0,70}(?:получен|открыт|разблок)/i.test(value) ||
+        /путеводная\s+звезда.{0,35}(?:получена|разблокирована)/i.test(value);
+
+    const isRewardText =
+        /\+\s*[\d,.]+\s*(?:⭐|⚡|очк(?:о|а|ов)?|сил(?:а|ы|у)|опыт(?:а)?|exp|секретн(?:ый|ого)\s+токен)/i.test(value) ||
+        /\+\s*[\d,.]+\s*СИЛЫ\s+ЗА\s+БОССА/i.test(value) ||
+        /^🎉\s*УРОВЕНЬ\s+\d+!/i.test(value) ||
+        /^✅\s*Квест:/i.test(value) ||
+        /квест.{0,55}(?:выполнен|завершен|завершён|пройден)|(?:выполнен|завершен|завершён|пройден).{0,55}квест/i.test(value);
+
+    return isItemReceipt || isRewardText;
+}
 function showFloatingText(text, color) {
+    if (shouldPlayNotificationSound(text) && typeof sfxUINotification === "function") sfxUINotification();
     if (shouldHideClickCombatText(text)) return;
     const area = document.getElementById('clickArea');
     if (!area) return;
