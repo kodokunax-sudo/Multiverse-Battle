@@ -82,6 +82,17 @@
         ctx.restore();
     }
 
+
+    function drawPolygon(ctx, points, label, color) {
+        if(!Array.isArray(points)||points.length<3)return;
+        ctx.save();ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
+        for(var i=1;i<points.length;i++)ctx.lineTo(points[i].x,points[i].y);
+        ctx.closePath();ctx.strokeStyle=color||COLORS.player;ctx.lineWidth=1.8;ctx.globalAlpha=0.96;
+        ctx.fillStyle=color||COLORS.player;ctx.globalAlpha=0.11;ctx.fill();ctx.globalAlpha=0.96;ctx.stroke();
+        var top=points[0].y;for(var p=1;p<points.length;p++)top=Math.min(top,points[p].y);
+        if(label)drawLabel(ctx,points[0].x,top-4,label,color);ctx.restore();
+    }
+
     function drawRect(ctx, x, y, width, height, label, color, dashed, filled) {
         x = number(x, 0); y = number(y, 0);
         width = Math.max(0.5, number(width, 0));
@@ -567,9 +578,6 @@
             var bossType = String(context.type || "arena");
             var playerX = typeof context.getHeartX === "function" ? number(context.getHeartX(), 200) : 200;
             var playerY = typeof context.getHeartY === "function" ? number(context.getHeartY(), 400) : 400;
-            if (typeof window.MBGurrenGetHitboxOffsetY === "function") {
-                playerY += number(window.MBGurrenGetHitboxOffsetY(), 0);
-            }
             var playerRadius = typeof context.getHeartHitbox === "function" ? Math.max(1, number(context.getHeartHitbox(), 6)) : 6;
             // Gurren's expanded body hurtbox belongs to the player, not to every boss attack outline.
             if (typeof window.MBGurrenGetHitboxRadius === "function") {
@@ -583,7 +591,10 @@
 
             ctx.save();
             ctx.globalAlpha = 1;
-            drawCircle(ctx, playerX, playerY, playerRadius,
+            var playerPolygon = typeof window.MBGurrenGetHitboxPoints === "function"
+                ? window.MBGurrenGetHitboxPoints(playerX, playerY, playerRadius) : null;
+            if(playerPolygon)drawPolygon(ctx,playerPolygon,"PLAYER / GURREN · HEART",COLORS.player);
+            else drawCircle(ctx, playerX, playerY, playerRadius,
                 "PLAYER / GURREN r=" + playerRadius, COLORS.player, false, false);
 
             if (typeof window.getDioStandPosition === "function") {
