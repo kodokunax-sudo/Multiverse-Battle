@@ -2820,10 +2820,11 @@ function mbGurrenHitboxSegmentDistanceSq(a,b,c,d){
  if(mbGurrenHitboxSegmentsIntersect(a,b,c,d))return 0;
  return Math.min(mbGurrenHitboxPointSegmentDistanceSq(a.x,a.y,c.x,c.y,d.x,d.y),mbGurrenHitboxPointSegmentDistanceSq(b.x,b.y,c.x,c.y,d.x,d.y),mbGurrenHitboxPointSegmentDistanceSq(c.x,c.y,a.x,a.y,b.x,b.y),mbGurrenHitboxPointSegmentDistanceSq(d.x,d.y,a.x,a.y,b.x,b.y));
 }
-function mbGurrenHitboxGetPoints(px,py,fallback){
+function mbGurrenHitboxGetPoints(px,py,fallback,shapeScale){
  if(!_superState||!_superState.gurrenTransformed||mbGurrenActiveLevel()!==2)return null;
- var r=Math.max(Math.max(0,Number(fallback)||0),(Number(_superState.gurrenOriginalSize)||14)*4.65*0.85*0.8),cx=Number(px)||0;
- var cy=(Number(py)||0)+(typeof window.MBGurrenGetHitboxOffsetY==="function"?(Number(window.MBGurrenGetHitboxOffsetY())||0):0),key=[cx,cy,r].join("|");
+ var scale=Math.max(0.05,Math.min(2,Number(shapeScale)||1));
+ var r=Math.max(Math.max(0,Number(fallback)||0),(Number(_superState.gurrenOriginalSize)||14)*4.65*0.85*0.8)*scale,cx=Number(px)||0;
+ var cy=(Number(py)||0)+(typeof window.MBGurrenGetHitboxOffsetY==="function"?(Number(window.MBGurrenGetHitboxOffsetY())||0):0),key=[Math.round(cx*4)/4,Math.round(cy*4)/4,r].join("|");
  if(_mbGurrenHitboxPointCache.key===key&&_mbGurrenHitboxPointCache.points)return _mbGurrenHitboxPointCache.points;
  var pts=[],n=48;
  for(var i=0;i<n;i++){var t=i*Math.PI*2/n,s=Math.sin(t),c=Math.cos(t),hx=16*s*s*s,hy=13*c-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t);pts.push({x:cx+hx/16*r,y:cy+((-hy-2.5)/14.5)*(r*0.9)});}
@@ -2833,30 +2834,30 @@ function mbGurrenHitboxPointPolygonDistanceSq(x,y,p){
  if(mbGurrenHitboxPointInPolygon(x,y,p))return 0;var best=Infinity;
  for(var i=0;i<p.length;i++){var a=p[i],b=p[(i+1)%p.length];best=Math.min(best,mbGurrenHitboxPointSegmentDistanceSq(x,y,a.x,a.y,b.x,b.y));}return best;
 }
-window.MBGurrenGetHitboxPoints=function(x,y,r){return mbGurrenHitboxGetPoints(x,y,r);};
-window.MBGurrenHitboxTouchesCircle=function(px,py,cx,cy,ar,fr){
- var r=Math.max(0,Number(ar)||0),p=mbGurrenHitboxGetPoints(px,py,fr);
- if(!p)return Math.hypot((Number(px)||0)-(Number(cx)||0),(Number(py)||0)-(Number(cy)||0))<=r+Math.max(0,Number(fr)||0);
+window.MBGurrenGetHitboxPoints=function(x,y,r,scale){return mbGurrenHitboxGetPoints(x,y,r,scale);};
+window.MBGurrenHitboxTouchesCircle=function(px,py,cx,cy,ar,fr,scale){
+ var shapeScale=Math.max(0.05,Math.min(2,Number(scale)||1)),r=Math.max(0,Number(ar)||0),p=mbGurrenHitboxGetPoints(px,py,fr,shapeScale);
+ if(!p)return Math.hypot((Number(px)||0)-(Number(cx)||0),(Number(py)||0)-(Number(cy)||0))<=r+Math.max(0,Number(fr)||0)*shapeScale;
  return mbGurrenHitboxPointPolygonDistanceSq(Number(cx)||0,Number(cy)||0,p)<=r*r;
 };
-window.MBGurrenHitboxTouchesSegment=function(px,py,x1,y1,x2,y2,w,fr){
- var r=Math.max(0,Number(w)||0),p=mbGurrenHitboxGetPoints(px,py,fr);
- if(!p){var f=Math.max(0,Number(fr)||0);return mbGurrenHitboxPointSegmentDistanceSq(Number(px)||0,Number(py)||0,Number(x1)||0,Number(y1)||0,Number(x2)||0,Number(y2)||0)<=(r+f)*(r+f);}
+window.MBGurrenHitboxTouchesSegment=function(px,py,x1,y1,x2,y2,w,fr,scale){
+ var shapeScale=Math.max(0.05,Math.min(2,Number(scale)||1)),r=Math.max(0,Number(w)||0),p=mbGurrenHitboxGetPoints(px,py,fr,shapeScale);
+ if(!p){var f=Math.max(0,Number(fr)||0)*shapeScale;return mbGurrenHitboxPointSegmentDistanceSq(Number(px)||0,Number(py)||0,Number(x1)||0,Number(y1)||0,Number(x2)||0,Number(y2)||0)<=(r+f)*(r+f);}
  var a={x:Number(x1)||0,y:Number(y1)||0},b={x:Number(x2)||0,y:Number(y2)||0};
  if(mbGurrenHitboxPointInPolygon(a.x,a.y,p)||mbGurrenHitboxPointInPolygon(b.x,b.y,p))return true;
  for(var i=0;i<p.length;i++)if(mbGurrenHitboxSegmentDistanceSq(a,b,p[i],p[(i+1)%p.length])<=r*r)return true;return false;
 };
-window.MBGurrenHitboxTouchesRect=function(px,py,x,y,w,h,fr){
- var l=Math.min(Number(x)||0,(Number(x)||0)+(Number(w)||0)),r=Math.max(Number(x)||0,(Number(x)||0)+(Number(w)||0));
- var t=Math.min(Number(y)||0,(Number(y)||0)+(Number(h)||0)),b=Math.max(Number(y)||0,(Number(y)||0)+(Number(h)||0)),p=mbGurrenHitboxGetPoints(px,py,fr);
- if(!p){var rad=Math.max(0,Number(fr)||0),nx=Math.max(l,Math.min(r,Number(px)||0)),ny=Math.max(t,Math.min(b,Number(py)||0));return Math.hypot((Number(px)||0)-nx,(Number(py)||0)-ny)<=rad;}
+window.MBGurrenHitboxTouchesRect=function(px,py,x,y,w,h,fr,scale){
+ var shapeScale=Math.max(0.05,Math.min(2,Number(scale)||1)),l=Math.min(Number(x)||0,(Number(x)||0)+(Number(w)||0)),r=Math.max(Number(x)||0,(Number(x)||0)+(Number(w)||0));
+ var t=Math.min(Number(y)||0,(Number(y)||0)+(Number(h)||0)),b=Math.max(Number(y)||0,(Number(y)||0)+(Number(h)||0)),p=mbGurrenHitboxGetPoints(px,py,fr,shapeScale);
+ if(!p){var rad=Math.max(0,Number(fr)||0)*shapeScale,nx=Math.max(l,Math.min(r,Number(px)||0)),ny=Math.max(t,Math.min(b,Number(py)||0));return Math.hypot((Number(px)||0)-nx,(Number(py)||0)-ny)<=rad;}
  for(var i=0;i<p.length;i++)if(p[i].x>=l&&p[i].x<=r&&p[i].y>=t&&p[i].y<=b)return true;
  var cs=[{x:l,y:t},{x:r,y:t},{x:r,y:b},{x:l,y:b}];for(var c=0;c<4;c++)if(mbGurrenHitboxPointInPolygon(cs[c].x,cs[c].y,p))return true;
  for(var e=0;e<p.length;e++){var a=p[e],q=p[(e+1)%p.length];for(var k=0;k<4;k++)if(mbGurrenHitboxSegmentsIntersect(a,q,cs[k],cs[(k+1)%4]))return true;}return false;
 };
-window.MBGurrenHitboxTouchesRing=function(px,py,cx,cy,rr,th,fr){
- var r=Math.max(0,Number(rr)||0),h=Math.max(0,Number(th)||0)/2,p=mbGurrenHitboxGetPoints(px,py,fr);
- if(!p)return Math.abs(Math.hypot((Number(px)||0)-(Number(cx)||0),(Number(py)||0)-(Number(cy)||0))-r)<=h+Math.max(0,Number(fr)||0);
+window.MBGurrenHitboxTouchesRing=function(px,py,cx,cy,rr,th,fr,scale){
+ var shapeScale=Math.max(0.05,Math.min(2,Number(scale)||1)),r=Math.max(0,Number(rr)||0),h=Math.max(0,Number(th)||0)/2,p=mbGurrenHitboxGetPoints(px,py,fr,shapeScale);
+ if(!p)return Math.abs(Math.hypot((Number(px)||0)-(Number(cx)||0),(Number(py)||0)-(Number(cy)||0))-r)<=h+Math.max(0,Number(fr)||0)*shapeScale;
  var x=Number(cx)||0,y=Number(cy)||0,mn=Math.sqrt(mbGurrenHitboxPointPolygonDistanceSq(x,y,p)),mx=0;
  for(var i=0;i<p.length;i++)mx=Math.max(mx,Math.hypot(p[i].x-x,p[i].y-y));return mn<=r+h&&mx>=Math.max(0,r-h);
 };
