@@ -724,15 +724,22 @@
 
     function performClick(point) {
         if (!point || document.hidden) return;
+        var x, y;
         var targetMeta = getTargetMeta(point.target);
         if (targetMeta) {
+            // Presets resolve the real game button on every tick, then reuse
+            // the exact coordinate-based pointer/touch path used by custom points.
+            // This keeps preset clicks compatible with the game's event handlers.
             var boundTarget = getTargetElement(point);
-            if (boundTarget && typeof boundTarget.click === "function") boundTarget.click();
-            return;
+            if (!boundTarget) return;
+            var boundRect = boundTarget.getBoundingClientRect();
+            x = boundRect.left + boundRect.width / 2;
+            y = boundRect.top + boundRect.height / 2;
+        } else {
+            if (point.x === null || point.y === null) return;
+            x = window.innerWidth * point.x / 100;
+            y = window.innerHeight * point.y / 100;
         }
-        if (point.x === null || point.y === null) return;
-        var x = window.innerWidth * point.x / 100;
-        var y = window.innerHeight * point.y / 100;
         var target = document.elementFromPoint(x, y);
         if (!target) return;
         if (target.closest && target.closest("#mbAutoClickerPanel, #mbAutoClickerLauncher, #mbAutoClickerCapture")) return;
