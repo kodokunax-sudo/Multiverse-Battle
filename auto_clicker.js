@@ -51,6 +51,7 @@
                 x: point.x !== null && point.x !== undefined && point.x !== "" && Number.isFinite(Number(point.x)) ? clampNumber(point.x, 0, 100, null) : null,
                 y: point.y !== null && point.y !== undefined && point.y !== "" && Number.isFinite(Number(point.y)) ? clampNumber(point.y, 0, 100, null) : null,
                 intervalMs: Math.round(clampNumber(point.intervalMs, MIN_INTERVAL_MS, MAX_INTERVAL_MS, 1000)),
+                unit: point.unit === "s" ? "s" : (point.unit === "ms" ? "ms" : null),
                 enabled: point.enabled !== false
             };
         });
@@ -334,7 +335,7 @@
             var unit = document.createElement("select");
             unit.style.cssText = "max-width:62px;padding:7px 3px;border:1px solid rgba(255,255,255,.2);border-radius:7px;background:#18243a;color:#fff;font:700 11px Arial;";
             unit.innerHTML = '<option value="ms">мс</option><option value="s">сек</option>';
-            var showSeconds = point.intervalMs >= 1000 && point.intervalMs % 1000 === 0;
+            var showSeconds = point.unit ? point.unit === "s" : (point.intervalMs >= 1000 && point.intervalMs % 1000 === 0);
             unit.value = showSeconds ? "s" : "ms";
             interval.value = showSeconds ? String(point.intervalMs / 1000) : String(point.intervalMs);
             interval.min = showSeconds ? "0.05" : String(MIN_INTERVAL_MS);
@@ -345,12 +346,14 @@
                 var milliseconds = unit.value === "s" ? raw * 1000 : raw;
                 if (!Number.isFinite(milliseconds)) return;
                 point.intervalMs = Math.round(clampNumber(milliseconds, MIN_INTERVAL_MS, MAX_INTERVAL_MS, 1000));
+                point.unit = unit.value;
                 saveConfig();
                 if (running) startPoint(point.id);
             }
             interval.addEventListener("change", saveInterval);
             unit.addEventListener("change", function () {
                 var milliseconds = unit.value === "s" ? point.intervalMs / 1000 : point.intervalMs;
+                point.unit = unit.value;
                 interval.value = String(milliseconds);
                 interval.min = unit.value === "s" ? "0.05" : String(MIN_INTERVAL_MS);
                 interval.max = unit.value === "s" ? "600" : String(MAX_INTERVAL_MS);
@@ -405,7 +408,7 @@
         var config = ensureConfig();
         if (config.points.length >= MAX_POINTS) return;
         var id = "point-" + Date.now().toString(36) + "-" + config.points.length;
-        config.points.push({ id: id, x: null, y: null, intervalMs: 1000, enabled: true });
+        config.points.push({ id: id, x: null, y: null, intervalMs: 1000, unit: "s", enabled: true });
         saveConfig();
         renderPanel();
         renderMarkers();
