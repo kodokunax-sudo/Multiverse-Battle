@@ -48,8 +48,8 @@
             point = point && typeof point === "object" ? point : {};
             return {
                 id: String(point.id || ("point-" + (index + 1))),
-                x: Number.isFinite(Number(point.x)) ? clampNumber(point.x, 0, 100, null) : null,
-                y: Number.isFinite(Number(point.y)) ? clampNumber(point.y, 0, 100, null) : null,
+                x: point.x !== null && point.x !== undefined && point.x !== "" && Number.isFinite(Number(point.x)) ? clampNumber(point.x, 0, 100, null) : null,
+                y: point.y !== null && point.y !== undefined && point.y !== "" && Number.isFinite(Number(point.y)) ? clampNumber(point.y, 0, 100, null) : null,
                 intervalMs: Math.round(clampNumber(point.intervalMs, MIN_INTERVAL_MS, MAX_INTERVAL_MS, 1000)),
                 enabled: point.enabled !== false
             };
@@ -558,7 +558,7 @@
         if (panelOpen) {
             ensurePanel();
             panel.style.display = "block";
-            renderPanel();
+            updateStatus();
         }
     }
 
