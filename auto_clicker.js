@@ -126,6 +126,7 @@
             owner.autoClicker = config;
         }
         config.unlocked = config.unlocked === true;
+        config.markersHidden = config.markersHidden === true;
         if (!Array.isArray(config.points)) config.points = [];
 
         // Normalize point objects IN PLACE. Do not map to fresh objects here:
@@ -283,6 +284,7 @@
             '<div style="font-size:11px;color:#bfc9dc;line-height:1.45;margin-bottom:9px;">Нажми на кружок — задать интервал. Зажми и потяни — переместить.</div>' +
             '<div id="mbAutoClickerStatus" style="padding:7px 9px;border-radius:8px;background:rgba(255,255,255,.06);color:#cde7f5;margin-bottom:9px;">Остановлен</div>' +
             '<div id="mbAutoClickerPoints" style="padding:7px 8px;border:1px solid rgba(135,180,220,.2);border-radius:8px;background:rgba(255,255,255,.035);color:#b9c9dd;font-size:10px;line-height:1.4;text-align:center;">Кружки точек появятся на игровом поле.</div>' +
+            '<button type="button" id="mbAutoClickerToggleMarkers" style="width:100%;margin-top:7px;padding:7px;border:1px solid rgba(139,221,255,.45);border-radius:8px;background:rgba(35,91,125,.3);color:#c9efff;font-weight:800;">🙈 Скрыть точки</button>' +
             '<button type="button" id="mbAutoClickerAddPoint" style="width:100%;margin-top:9px;padding:9px;border:1px dashed rgba(139,221,255,.6);border-radius:9px;background:rgba(35,91,125,.22);color:#bcecff;font-weight:900;">＋ Добавить точку (0/4)</button>' +
             '<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px;">' +
               '<button type="button" id="mbAutoClickerStart" class="btn btn-primary" style="padding:8px;">▶ Запустить</button>' +
@@ -292,6 +294,7 @@
         document.body.appendChild(panel);
         panel.querySelector("#mbAutoClickerClose").addEventListener("click", closePanel);
         panel.querySelector("#mbAutoClickerAddPoint").addEventListener("click", addPoint);
+        panel.querySelector("#mbAutoClickerToggleMarkers").addEventListener("click", toggleMarkersVisibility);
         panel.querySelector("#mbAutoClickerStart").addEventListener("click", start);
         panel.querySelector("#mbAutoClickerStop").addEventListener("click", stop);
         panel.querySelector("#mbAutoClickerPresetBase").addEventListener("click", function () { applyPreset("base"); });
@@ -493,7 +496,7 @@
         ensureMarkerLayer();
         markerLayer.textContent = "";
         var config = ensureConfig();
-        if (isBossFightActive() || (!panelOpen && !running)) {
+        if (config.markersHidden || isBossFightActive() || (!panelOpen && !running)) {
             markerLayer.style.display = "none";
             return;
         }
@@ -640,10 +643,21 @@
             add.textContent = "＋ Добавить точку (" + config.points.length + "/4)";
             add.style.opacity = add.disabled ? ".45" : "1";
         }
+        var markerToggle = panel.querySelector("#mbAutoClickerToggleMarkers");
+        if (markerToggle) markerToggle.textContent = config.markersHidden ? "👁 Показать точки" : "🙈 Скрыть точки";
         var startButton = panel.querySelector("#mbAutoClickerStart");
         var stopButton = panel.querySelector("#mbAutoClickerStop");
         if (startButton) startButton.disabled = running || ready === 0;
         if (stopButton) stopButton.disabled = !running;
+    }
+
+    function toggleMarkersVisibility() {
+        var config = ensureConfig();
+        config.markersHidden = !config.markersHidden;
+        saveConfig();
+        updateStatus();
+        renderMarkers();
+        notify(config.markersHidden ? "Точки скрыты." : "Точки снова видны.", "#8deaff");
     }
 
     function renderPanel() {
@@ -975,6 +989,25 @@
         }, Math.round(clampNumber(point.intervalMs, MIN_INTERVAL_MS, MAX_INTERVAL_MS, 1000)));
     }
 
+    function pauseTimers() {
+        // Keep "running" as the user's desired state; only release active
+        // intervals while the browser tab/window is not in the foreground.
+        Object.keys(timers).forEach(stopPoint);
+        if (launcher) launcher.textContent = running ? "🟢 Авто-кликер" : "🖱️ Авто-кликер";
+        updateStatus();
+    }
+
+    function resumeTimers() {
+        if (!running || document.hidden) return;
+        var config = ensureConfig();
+        config.points.filter(isPointReady).forEach(function (point) {
+            if (!timers[point.id]) startPoint(point.id);
+        });
+        if (launcher) launcher.textContent = running ? "🟢 Авто-кликер" : "🖱️ Авто-кликер";
+        updateStatus();
+        renderMarkers();
+    }
+
     function start() {
         var config = ensureConfig();
         if (!config.unlocked || running) return;
@@ -984,7 +1017,7 @@
             return;
         }
         running = true;
-        ready.forEach(function (point) { startPoint(point.id); });
+        resumeTimers();
         if (launcher) launcher.textContent = "🟢 Авто-кликер";
         updateStatus();
         renderMarkers();
@@ -1048,10 +1081,15 @@
         if (panel) panel.style.display = "none";
         window.setTimeout(syncVisibility, 80);
     });
-    window.addEventListener("blur", stop);
-    window.addEventListener("pagehide", stop);
+    // Switching away pauses the intervals but keeps the enabled state.
+    // Returning to the game automatically resumes all enabled points.
+    window.addEventListener("blur", pauseTimers);
+    window.addEventListener("focus", resumeTimers);
+    window.addEventListener("pagehide", pauseTimers);
+    window.addEventListener("pageshow", resumeTimers);
     document.addEventListener("visibilitychange", function () {
-        if (document.hidden) stop();
+        if (document.hidden) pauseTimers();
+        else resumeTimers();
     });
     document.addEventListener("keydown", function (event) {
         if (event.key === "Escape" && captureOverlay) cancelCapture();
