@@ -263,17 +263,27 @@
             if (ctx.addShake) ctx.addShake(22 * impactStrength);
         } catch (e) {}
 
-        // Один импульс уменьшает суммарный размер всех целей на 60%.
-        // При двух целях каждая получает -30%, при трёх -20% и т.д.
-        var factor = Math.max(0, 1 - TOTAL_REDUCTION / targets.length);
+        // Каждый импульс снимает долю от исходного размера каждой цели:
+        // при двух целях -30% исходного размера за импульс, при трёх -20% и т.д.
         for (var k = 0; k < targets.length; k++) {
             var target = targets[k];
-            if (!target._mbAntiVoidOriginalDimensions) target._mbAntiVoidOriginalDimensions = dimensions(target);
-            var original = target._mbAntiVoidOriginalDimensions, maxRatio = 0;
+            // Исходный размер фиксируется при первом попадании в рамках этого применения навыка.
+            // Каждый следующий импульс вычитает долю именно от исходного размера,
+            // а не умножает уже уменьшенное текущее значение.
+            if (target._mbAntiVoidReductionToken !== f.reductionToken) {
+                target._mbAntiVoidOriginalDimensions = dimensions(target);
+                target._mbAntiVoidRemovedDimensions = {};
+                target._mbAntiVoidReductionToken = f.reductionToken;
+            }
+            var original = target._mbAntiVoidOriginalDimensions;
+            var removed = target._mbAntiVoidRemovedDimensions;
+            var maxRatio = 0;
             for (var d = 0; d < DIMENSIONS.length; d++) {
                 var key = DIMENSIONS[d];
                 if (!(original[key] > 0) || !(Number(target[key]) > 0)) continue;
-                target[key] = Math.max(0.01, Number(target[key]) * factor);
+                var pulseReduction = original[key] * (TOTAL_REDUCTION / targets.length);
+                removed[key] = Math.min(original[key], (Number(removed[key]) || 0) + pulseReduction);
+                target[key] = Math.max(0.01, original[key] - removed[key]);
                 maxRatio = Math.max(maxRatio, Number(target[key]) / original[key]);
             }
             if (maxRatio <= ERASE_AT) eraseTarget(target, arrays);
@@ -573,10 +583,10 @@
             nextPulseAt: t + PULSE, pulseStartedAt: t, pulseCount: 0,
             lastAffectedCount: 0, contextType: ctx.type, slowedTargets: new Set(),
             impactStartedAt: 0, impactStrength: 1, impactTargetCount: 0,
-            impactTargets: []
+            impactTargets: [], reductionToken: {}
         };
 
-        // Первый удар сразу; ещё два импульса проходят через 1 и 2 секунды.
+        // Первый удар сразу; ещё пять импульсов проходят через каждую следующую секунду.
         pulse(ctx, field, t);
         updateAttackSlow(ctx);
         try {
