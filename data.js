@@ -1933,7 +1933,7 @@ const customCardTemplates = {
             masteryTitle: "Кнопка удаление", masteryTitleId: "mastery_character_d5c14556", masteryTitleIcon: "✦"
         },
         { 
-            name: "Анти-спираль", universe: "GL", damage: 280, hp: 450, speed: 2.8, sellPrice: 2500, minRebirth: 2, 
+            name: "Антиспиральщик", universe: "GL", damage: 280, hp: 450, speed: 2.8, sellPrice: 2500, minRebirth: 2, 
             ability: { type: "damageReduction", value: 0.30, desc: "-30% урона" }, 
             desc: "Враг всего живого. Уменьшает получаемый урон на 30%.",
             superAbility: { name: "SUPER: СЖАТИЕ ПРОСТРАНСТВА", desc: "Увеличивает арену на 30%! Ну вроде :/", passive: false },
@@ -2208,7 +2208,7 @@ const bossTemplates = {
     1200: { name: "Хранитель Бездны", hpMult: 32, dmgMult: 2.7, dialogue: "Бездна смотрит в тебя... и улыбается.", enemyStatus: { type: "freezeStacks", value: 4 }, arenaTypes: [0,1,2,3,8] },
     1300: { name: "Небесный Страж", hpMult: 28, dmgMult: 3.4, dialogue: "Небеса не простят твоих грехов.", enemyStatus: { type: "blind", value: 4 }, arenaTypes: [4,6,7,10] },
     1400: { name: "Князь Тьмы", hpMult: 34.7, dmgMult: 3.2, dialogue: "Тьма — это не отсутствие света. Это сила.", enemyStatus: { type: "poison", damage: 10 }, arenaTypes: [2,3,6,8,9] },
-    1500: { name: "Анти-Спираль", hpMult: 42.5, dmgMult: 4.2, dialogue: "Твоя воля ничего не значит перед бесконечностью. Склоняйся перед Анти-Спиралью.", enemyStatus: { type: "freezeStacks", value: 2 }, arenaTypes: [0,1,4,5,7,8,9,10] },
+    1500: { name: "Антиспиральщик", hpMult: 42.5, dmgMult: 4.2, dialogue: "Твоя воля ничего не значит перед бесконечностью. Склоняйся перед Антиспиральщиком.", enemyStatus: { type: "freezeStacks", value: 2 }, arenaTypes: [0,1,4,5,7,8,9,10] },
     1600: { name: "Гатс (Берсерк)", hpMult: 40, dmgMult: 4.0, dialogue: "Я буду бороться... до последнего вздоха.", enemyStatus: { type: "bleed", value: 0.5 }, arenaTypes: [1,3,5,7,9] },
     1700: { name: "Драконий Император", hpMult: 38.7, dmgMult: 3.8, dialogue: "Моя чешуя крепче любой брони.", enemyStatus: { type: "fire", damage: 20, duration: 2000 }, arenaTypes: [0,2,5,9,10] },
     1800: { name: "Великий Маг", hpMult: 30.7, dmgMult: 4.5, dialogue: "Магия — это искусство разрушения.", enemyStatus: { type: "shock", chance: 0.7 }, arenaTypes: [1,4,6,7,10] },
@@ -2218,7 +2218,7 @@ const bossTemplates = {
     2200: { name: "Король Проклятий (Полный)", hpMult: 50.7, dmgMult: 5.0, dialogue: "Ты даже не достоин быть моей закуской.", enemyStatus: { type: "poison", damage: 12 }, arenaTypes: [1,3,5,7,9,10] },
     2300: { name: "Бог Гароу", hpMult: 54.7, dmgMult: 5.4, dialogue: "Я — абсолютное зло. И я уничтожу всё.", enemyStatus: { type: "fire", damage: 25, duration: 1500 }, arenaTypes: [2,4,6,8,9,10] },
     2400: { name: "Зено (Рассерженный)", hpMult: 63.3, dmgMult: 6.0, dialogue: "Ты... ты меня разозлил.", enemyStatus: { type: "oneshot", chance: 0.05 }, arenaTypes: [0,3,6,7,8,9] },
-    2500: { name: "Анти-Спираль (Финальная форма)", hpMult: 73.3, dmgMult: 6.5, dialogue: "Отчаяние... это всё что у тебя осталось.", enemyStatus: { type: "freezeStacks", value: 6 }, arenaTypes: [0,1,2,4,6,8,9] },
+    2500: { name: "Антиспиральщик (Финальная форма)", hpMult: 73.3, dmgMult: 6.5, dialogue: "Отчаяние... это всё что у тебя осталось.", enemyStatus: { type: "freezeStacks", value: 6 }, arenaTypes: [0,1,2,4,6,8,9] },
     2600: { name: "Деку (1.000.000%)", hpMult: 66.7, dmgMult: 6.8, dialogue: "Я передам эстафету... ВСЕМ!", enemyStatus: { type: "shock", chance: 0.8 }, arenaTypes: [1,3,5,7,9] },
     2700: { name: "Имир (Прародитель)", hpMult: 83.3, dmgMult: 6.3, dialogue: "Я прожила 2000 лет... и всё ради этого.", enemyStatus: { type: "bleed", value: 0.6 }, arenaTypes: [0,2,4,6,8] },
     2800: { name: "Властелин Времени", hpMult: 60, dmgMult: 7.5, dialogue: "Время... оно течёт только в одном направлении.", enemyStatus: { type: "blind", value: 5 }, arenaTypes: [3,5,7,9,10] },
