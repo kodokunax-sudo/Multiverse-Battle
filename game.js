@@ -1613,6 +1613,12 @@ function loadGameData(d) {
     window.waystarOwesDebt = sparedWaystar;
     if (window.MBPatches) window.MBPatches.load(Array.isArray(d.unlockedPatches) ? d.unlockedPatches : []);
     myCards = d.myCards || [];
+    // Миграция старого имени карточки без потери уже полученных экземпляров.
+    myCards.forEach(function(card) {
+        if (card && (card.name === "Анти-спираль" || card.name === "Анти-Спираль")) {
+            card.name = "Антиспиральщик";
+        }
+    });
     // Миграция обычной формы Карса на пассивку клинков света.
     // Существующие экземпляры получают новую способность без сброса характеристик.
     myCards.forEach(function(card) {
@@ -1752,6 +1758,12 @@ function loadGameData(d) {
         if (upgrades.luck) delete upgrades.luck;
     } 
     discoveredCards = d.discoveredCards || []; 
+    if (!Array.isArray(discoveredCards)) discoveredCards = [];
+    for (var antispiralDiscoveredIndex = 0; antispiralDiscoveredIndex < discoveredCards.length; antispiralDiscoveredIndex++) {
+        if (discoveredCards[antispiralDiscoveredIndex] === "Анти-спираль" || discoveredCards[antispiralDiscoveredIndex] === "Анти-Спираль") {
+            discoveredCards[antispiralDiscoveredIndex] = "Антиспиральщик";
+        }
+    }
     hasSukunaFingers = d.hasSukunaFingers || false; 
     sukunaTarget = d.sukunaTarget || null;
     sukunaExpireTime = d.sukunaExpireTime || 0;
@@ -4236,7 +4248,7 @@ function generateEnemy() {
             currentEnemy.hp = Math.max(1, Math.floor(currentEnemy.hp * 0.2));
             currentEnemy.maxHp = currentEnemy.hp;
             currentEnemy.isWeakenedAntiSpiral = true;
-            currentEnemy.name = "♾️ Анти-Спираль (ослабленная)";
+            currentEnemy.name = "♾️ Антиспиральщик (ослабленный)";
         }
     }
     else if (wave === 2000 && isUniqueBoss) {
