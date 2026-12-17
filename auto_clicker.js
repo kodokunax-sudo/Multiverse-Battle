@@ -9,6 +9,7 @@
     window.__mbAutoClickerLoaded = true;
 
     var COST = 75000;
+    var BOSS_FARM_COST = 1000000;
     var MAX_POINTS = 4;
     var MIN_INTERVAL_MS = 1;
     var MAX_INTERVAL_MS = 600000;
@@ -22,6 +23,9 @@
     var capturePointId = null;
     var markerGestureActive = false;
     var pointEditor = null;
+    var bossFallbackInProgress = false;
+    var lastHandledBossWave = null;
+    var bossFallbackTimer = null;
 
     function getSlotData() {
         try {
@@ -127,6 +131,8 @@
         }
         config.unlocked = config.unlocked === true;
         config.markersHidden = config.markersHidden === true;
+        config.bossFarmUnlocked = config.bossFarmUnlocked === true;
+        config.activePreset = typeof config.activePreset === "string" ? config.activePreset : "";
         if (!Array.isArray(config.points)) config.points = [];
 
         // Normalize point objects IN PLACE. Do not map to fresh objects here:
@@ -276,10 +282,11 @@
               '<button type="button" id="mbAutoClickerClose" aria-label="Закрыть" style="border:0;background:#56384e;color:#fff;border-radius:8px;padding:5px 10px;font-size:17px;">×</button>' +
             '</div>' +
             '<div style="font-size:11px;color:#bfc9dc;line-height:1.45;margin-bottom:7px;">Выбери шаблон или добавь точку. Настраивай точки прямо на экране.</div>' +
-            '<div id="mbAutoClickerPresets" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:7px;">' +
+            '<div id="mbAutoClickerPresets" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:7px;">' +
               '<button type="button" id="mbAutoClickerPresetBase" style="padding:7px 4px;border:1px solid #65bfe7;border-radius:8px;background:linear-gradient(100deg,#164c70,#253c6b);color:#fff;text-align:left;font-weight:900;">🧱 База <small style="display:block;margin-top:3px;color:#d0e7f7;font-weight:500;">Удар 1 мс · отдых 1 мс</small></button>' +
               '<button type="button" id="mbAutoClickerPresetEconomy" style="padding:7px 4px;border:1px solid #63c99b;border-radius:8px;background:linear-gradient(100deg,#15513e,#244c54);color:#fff;text-align:left;font-weight:900;">🌿 Эконом отдыха <small style="display:block;margin-top:3px;color:#d0f1df;font-weight:500;">Удар 110 мс · отдых 0,7 сек</small></button>' +
               '<button type="button" id="mbAutoClickerPresetRich" style="padding:7px 4px;border:1px solid #d5b66d;border-radius:8px;background:linear-gradient(100deg,#69501b,#59402e);color:#fff;text-align:left;font-weight:900;">💎 Богатый кликер <small style="display:block;margin-top:3px;color:#f5e8c5;font-weight:500;">Только удар · 1 мс</small></button>' +
+              '<button type="button" id="mbAutoClickerPresetBossFarm" style="padding:7px 5px;border:1px solid #f0c45b;border-radius:8px;background:linear-gradient(110deg,#5b4212,#53305f);color:#fff;text-align:left;font-weight:900;">👑 Босс-фармер <small style="display:block;margin-top:3px;color:#f8e9ba;font-weight:500;">1 000 000 ⭐ · удар и отдых 1 мс</small></button>' +
             '</div>' +
             '<div style="font-size:11px;color:#bfc9dc;line-height:1.45;margin-bottom:9px;">Нажми на кружок — задать интервал. Зажми и потяни — переместить.</div>' +
             '<div id="mbAutoClickerStatus" style="padding:7px 9px;border-radius:8px;background:rgba(255,255,255,.06);color:#cde7f5;margin-bottom:9px;">Остановлен</div>' +
@@ -300,6 +307,7 @@
         panel.querySelector("#mbAutoClickerPresetBase").addEventListener("click", function () { applyPreset("base"); });
         panel.querySelector("#mbAutoClickerPresetEconomy").addEventListener("click", function () { applyPreset("economy"); });
         panel.querySelector("#mbAutoClickerPresetRich").addEventListener("click", function () { applyPreset("rich"); });
+        panel.querySelector("#mbAutoClickerPresetBossFarm").addEventListener("click", chooseBossFarmPreset);
     }
 
     function ensureLauncher() {
@@ -341,8 +349,12 @@
     function isBattleFightTabActive() {
         var battleTab = document.getElementById("battleTab");
         var fightSubTab = document.getElementById("fightSubTab");
-        return !!(battleTab && battleTab.classList.contains("active") &&
-            fightSubTab && fightSubTab.classList.contains("active"));
+        var checkpointSubTab = document.getElementById("checkpointSubTab");
+        var config = ensureConfig();
+        var bossFarmMode = config.bossFarmUnlocked === true && config.activePreset === "bossfarm";
+        var fightVisible = !!(fightSubTab && fightSubTab.classList.contains("active"));
+        var checkpointVisible = !!(bossFarmMode && checkpointSubTab && checkpointSubTab.classList.contains("active"));
+        return !!(battleTab && battleTab.classList.contains("active") && (fightVisible || checkpointVisible));
     }
 
     function isBossFightActive() {
@@ -645,6 +657,17 @@
         }
         var markerToggle = panel.querySelector("#mbAutoClickerToggleMarkers");
         if (markerToggle) markerToggle.textContent = config.markersHidden ? "👁 Показать точки" : "🙈 Скрыть точки";
+        var bossFarmButton = panel.querySelector("#mbAutoClickerPresetBossFarm");
+        if (bossFarmButton) {
+            var bossFarmUnlocked = config.bossFarmUnlocked === true;
+            var bossFarmModerator = typeof mode !== "undefined" && mode === "moder";
+            var bossFarmCanBuy = typeof points !== "undefined" && Number(points) >= BOSS_FARM_COST;
+            bossFarmButton.innerHTML = bossFarmUnlocked
+                ? '👑 Босс-фармер <small style="display:block;margin-top:3px;color:#f8e9ba;font-weight:500;">Куплен · удар и отдых 1 мс</small>'
+                : '👑 Босс-фармер <small style="display:block;margin-top:3px;color:#f8e9ba;font-weight:500;">1 000 000 ⭐ · удар и отдых 1 мс</small>';
+            bossFarmButton.disabled = !bossFarmUnlocked && !bossFarmModerator && !bossFarmCanBuy;
+            bossFarmButton.style.opacity = bossFarmButton.disabled ? ".48" : "1";
+        }
         var startButton = panel.querySelector("#mbAutoClickerStart");
         var stopButton = panel.querySelector("#mbAutoClickerStop");
         if (startButton) startButton.disabled = running || ready === 0;
@@ -759,6 +782,30 @@
         captureOverlay = overlay;
     }
 
+    function chooseBossFarmPreset() {
+        var config = ensureConfig();
+        if (!config.unlocked) {
+            notify("Сначала приобрети основной авто-кликер.", "#ffbb88");
+            return;
+        }
+
+        if (!config.bossFarmUnlocked) {
+            var moderator = typeof mode !== "undefined" && mode === "moder";
+            if (!moderator && (typeof points === "undefined" || Number(points) < BOSS_FARM_COST)) {
+                notify("Для шаблона «Босс-фармер» нужно 1 000 000 ⭐.", "#ff8888");
+                return;
+            }
+            if (!moderator) points -= BOSS_FARM_COST;
+            config.bossFarmUnlocked = true;
+            saveConfig();
+            if (typeof renderPoints === "function") renderPoints();
+            notify("👑 Шаблон «Босс-фармер» открыт за 1 000 000 ⭐!", "#f7d77f");
+        }
+
+        applyPreset("bossfarm");
+        updateStatus();
+    }
+
     function applyPreset(name) {
         var definitions = {
             base: {
@@ -780,13 +827,25 @@
                 points: [
                     { target: "attack", intervalMs: 1, unit: "ms" }
                 ]
+            },
+            bossfarm: {
+                title: "Босс-фармер",
+                points: [
+                    { target: "attack", intervalMs: 1, unit: "ms" },
+                    { target: "rest", intervalMs: 1, unit: "ms" }
+                ]
             }
         };
         var preset = definitions[name];
         if (!preset) return;
+        if (name === "bossfarm" && !ensureConfig().bossFarmUnlocked) {
+            notify("Сначала открой шаблон за 1 000 000 ⭐.", "#ffbb88");
+            return;
+        }
         stop();
         var config = ensureConfig();
         var stamp = Date.now().toString(36);
+        config.activePreset = name;
         config.points = preset.points.map(function (definition, index) {
             return {
                 id: "preset-" + name + "-" + stamp + "-" + index,
@@ -1032,7 +1091,73 @@
         renderMarkers();
     }
 
+    function isBlockingBossForBossFarm() {
+        if (typeof currentEnemy === "undefined" || !currentEnemy ||
+            currentEnemy.isBoss !== true || Number(currentEnemy.hp) <= 0) return false;
+        return typeof window.MBAutoClickerHasPendingBossStart === "function"
+            ? window.MBAutoClickerHasPendingBossStart()
+            : false;
+    }
+
+    function handleBossFarmCheckpointFallback() {
+        if (!running || document.hidden || bossFallbackInProgress) return;
+        var config = ensureConfig();
+        if (!config.bossFarmUnlocked || config.activePreset !== "bossfarm") return;
+
+        var bossWave = Number(typeof wave !== "undefined" ? wave : 0);
+        // Wave 50 is the fallback itself. Never loop by teleporting to wave 50 again.
+        if (!Number.isFinite(bossWave) || bossWave <= 50) return;
+        if (lastHandledBossWave === bossWave || !isBlockingBossForBossFarm()) return;
+
+        if (typeof highestCheckpoint === "undefined" || Number(highestCheckpoint) < 50) {
+            lastHandledBossWave = bossWave;
+            notify("Босс на волне " + bossWave + ": чекпоинт 50 ещё не открыт.", "#ffbb88");
+            return;
+        }
+
+        if (typeof window.MBAutoClickerSelectCheckpoint !== "function") {
+            notify("Не найдена функция перехода на чекпоинт 50.", "#ff8888");
+            return;
+        }
+
+        bossFallbackInProgress = true;
+        lastHandledBossWave = bossWave;
+        pauseTimers();
+        notify("👑 Обнаружен непроходимый босс. Возвращаюсь на чекпоинт 50.", "#f5d477");
+
+        if (typeof switchSubTab === "function") {
+            switchSubTab("checkpoint", "battleTab");
+        }
+
+        bossFallbackTimer = window.setTimeout(function () {
+            bossFallbackTimer = null;
+            if (!running || !isBlockingBossForBossFarm() ||
+                Number(typeof wave !== "undefined" ? wave : 0) !== bossWave) {
+                bossFallbackInProgress = false;
+                resumeTimers();
+                return;
+            }
+
+            var jumped = window.MBAutoClickerSelectCheckpoint(50);
+            if (!jumped) {
+                bossFallbackInProgress = false;
+                resumeTimers();
+                notify("Не удалось выбрать чекпоинт 50.", "#ff8888");
+                return;
+            }
+
+            window.setTimeout(function () {
+                if (typeof switchSubTab === "function") switchSubTab("fight", "battleTab");
+                bossFallbackInProgress = false;
+                lastHandledBossWave = null;
+                resumeTimers();
+                notify("✅ Возврат на волну 50. Продолжаю фарм.", "#8dffc2");
+            }, 180);
+        }, 120);
+    }
+
     function syncVisibility() {
+        handleBossFarmCheckpointFallback();
         var config = ensureConfig();
         var owner = getSlotData();
         if (!owner || !config.unlocked || !document.body) {
