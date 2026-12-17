@@ -548,12 +548,12 @@ function mbCloudFingerprint(value) {
 }
 
 // Checkpoint progress is monotonic across deaths and must not regress during cloud sync.
+// AFK farm records are not real combat progress and must never unlock checkpoints.
 function mbCloudCheckpointValue(data) {
     if (!mbValidateCloudSave(data)) return 1;
     var checkpoint = Math.max(1, Number(data.highestCheckpoint) || 1);
-    var record = Math.max(1, Number(data.highestWaveReached) || 1);
     var currentWave = Math.max(1, Number(data.wave) || 1);
-    return Math.max(checkpoint, Math.floor(record / 50) * 50, Math.floor(currentWave / 50) * 50);
+    return Math.max(checkpoint, Math.floor(currentWave / 50) * 50);
 }
 
 
@@ -1774,7 +1774,9 @@ function loadGameData(d) {
     mbRestoreCheckpointSnapshot(currentSlot, rebirthCount);
     // Recover unlocked checkpoints recorded in progress, but keep the selected
     // respawn checkpoint exactly as the player saved it.
-    var checkpointFromProgress = Math.floor(Math.max(highestWaveReached, wave, 1) / 50) * 50;
+    // Recover only from the actual game wave. highestWaveReached is a record/stat,
+    // and may contain historical AFK-farm progress from older versions.
+    var checkpointFromProgress = Math.floor(Math.max(1, Number(wave) || 1) / 50) * 50;
     highestCheckpoint = Math.max(highestCheckpoint, checkpointFromProgress);
     activeCheckpoint = Math.max(0, Math.min(highestCheckpoint, Math.floor(Number(activeCheckpoint) || 0))); 
     autoSellSettings = d.autoSellSettings || {}; 
@@ -3630,8 +3632,8 @@ function processOfflineProgress() {
         points += earnedPoints; 
         if (points > maxPoints) maxPoints = points; 
         afkWavesCompleted += wavesCompleted; 
-        afkCurrentWave = simWave; 
-        if (simWave > highestWaveReached) highestWaveReached = simWave; 
+        afkCurrentWave = simWave;
+        // AFK farming has its own wave counter and never changes combat progression. 
         if (typeof getPowerPerWave === 'function' && typeof getPowerPoints === 'function' && typeof setPowerPoints === 'function') {
             let powerEarned = 0;
             for (let w = startWaveForPower; w < simWave; w++) {
@@ -5194,7 +5196,7 @@ function runAfkTick() {
         afkCurrentWave++; 
         afkWavesCompleted++; 
         afkWinsCompleted = (afkWinsCompleted || 0) + 1; 
-        if (afkCurrentWave > highestWaveReached) highestWaveReached = afkCurrentWave; 
+        // AFK wave progress stays separate from the player's real wave record.
         let el = document.getElementById("afkWave"); 
         if (el) el.innerText = afkCurrentWave; 
         el = document.getElementById("afkWavesCompleted"); 
@@ -5202,7 +5204,7 @@ function runAfkTick() {
         const baseAfkHeal = Math.floor((50 + upgrades.hp.level * upgrades.hp.increment) * 0.8 * 0.2 + (window.afkTeamHpBonus || 0) * 0.2);
         const abilityAfkHeal = Math.floor((window.playerMaxHp || 100) * getAfkTeamWinHealPercent());
         playerHp = Math.min(window.playerMaxHp, playerHp + baseAfkHeal + abilityAfkHeal); 
-        increaseFatigue(); 
+        // AFK farming does not consume or restore the player's combat fatigue.
         renderPoints(); 
         updatePlayerStats(); 
         checkAchievements();
@@ -5220,9 +5222,6 @@ function runAfkTick() {
                 } else {
                     afkCurrentWave = 1;
                     playerHp = (50 + upgrades.hp.level * upgrades.hp.increment) * 0.8 + (window.afkTeamHpBonus || 0);
-                    fatigue = Math.max(0, fatigue - 20); 
-                updateFatigue(); 
-                updateRestBtn(); 
                     let el = document.getElementById("afkWave");
                     if (el) el.innerText = afkCurrentWave;
                 }
