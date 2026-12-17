@@ -438,7 +438,7 @@
             return;
         }
 
-        // ANTI-SPIRAL: line, sweep, mark and projectile collisions use different radii.
+        // ANTISPIRALSHCHIK: line, sweep, mark and projectile collisions use different radii.
         if (bossType === "antispiral") {
             if (type === "sweep") {
                 if (a.hit === true) return;
@@ -537,7 +537,7 @@
                     2, label + " telegraph", COLORS.warning, true);
                 return;
             }
-            // Mugann shot has its own radius coefficient; ordinary Anti-Spiral shots use .75.
+            // Mugann shot has its own radius coefficient; ordinary Antispiralshchik shots use .75.
             if (a.radius !== undefined && type.indexOf("mugann") >= 0) {
                 drawCircle(ctx, x, y, number(a.radius, 4),
                     label, COLORS.active, false, false);
