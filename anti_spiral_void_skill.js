@@ -75,10 +75,23 @@
         } else {
             x = Number(a.x !== undefined ? a.x : a.cx);
             y = Number(a.y !== undefined ? a.y : a.cy);
-            // Для линейных атак (лучи, горизонтальные/вертикальные проходы)
-            // позиция может быть задана только одной координатой.
-            if (!isFinite(x) && isFinite(y) && /sweep|laser|beam|line/.test(type)) { x = 200; bound = 200; }
-            if (!isFinite(y) && isFinite(x) && /sweep|laser|beam|line/.test(type)) { y = 250; bound = 250; }
+            var orientation = String(a.orientation || "").toLowerCase();
+            // Для линейных атак учитываем всю линию, даже если объект хранит
+            // только координату её оси, а не обе конечные точки.
+            if (/zone.?laser/.test(type)) {
+                x = 200;
+                y = String(a.zone || "").toLowerCase() === "upper" ? 95 : 405;
+                bound = Math.max(200, Number(a.height) || 0);
+            } else if (orientation === "vertical" && isFinite(x)) {
+                y = 250;
+                bound = Math.max(bound, 250);
+            } else if (orientation === "horizontal" && isFinite(y)) {
+                x = 200;
+                bound = Math.max(bound, 200);
+            } else {
+                if (!isFinite(x) && isFinite(y) && /sweep|laser|beam|line/.test(type)) { x = 200; bound = 200; }
+                if (!isFinite(y) && isFinite(x) && /sweep|laser|beam|line/.test(type)) { y = 250; bound = 250; }
+            }
             if (!isFinite(x) || !isFinite(y)) return null;
             var w = Number(a.width || a.w || a.size || (Number(a.radius) > 0 ? Number(a.radius) * 2 : 0)) || 0;
             var h = Number(a.height || a.h || a.size || (Number(a.radius) > 0 ? Number(a.radius) * 2 : 0)) || 0;
