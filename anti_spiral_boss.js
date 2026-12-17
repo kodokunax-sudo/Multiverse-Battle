@@ -1,5 +1,5 @@
 // ============================================================
-// АНТИ-СПИРАЛЬ — УНИКАЛЬНЫЙ БОСС 1500 ВОЛНЫ
+// АНТИСПИРАЛЬЩИК — УНИКАЛЬНЫЙ БОСС 1500 ВОЛНЫ
 // Отдельный бой по архитектуре Путеводной Звезды / Живого Камня / RWB.
 // ============================================================
 (function () {
@@ -138,7 +138,7 @@
     const patterns = [
         "ЗАЛП АНТИ-СПИРАЛИ",
         "МНОГОКРАТНЫЙ УДАР ГРАНДЗЕБОМОЙ",
-        "АНТИ-СПИРАЛЬНЫЙ ШТОРМ",
+        "ШТОРМ АНТИСПИРАЛЬЩИКА",
         "РАЗРЕЗ ПРОСТРАНСТВА",
         "МУЛЬТИВСЕЛЕНСКИЙ ЛАБИРИНТ",
         "МУГАНН — ТУРЕЛЬ-ПЕРЕХВАТЧИК",
@@ -546,7 +546,7 @@
         }
         asControls.drill.style.borderColor = "#a988ff";
         const sealIndex = asUnbrokenSealIndex();
-        const targetName = sealIndex >= 0 ? "ПЕЧАТИ: ОСТАЛОСЬ " + asUnbrokenSealCount() + "/3" : "АНТИ-СПИРАЛЬ";
+        const targetName = sealIndex >= 0 ? "ПЕЧАТИ: ОСТАЛОСЬ " + asUnbrokenSealCount() + "/3" : "АНТИСПИРАЛЬЩИК";
         const cooldownMs = Math.max(0, asNextShotAt - now);
         const damageDelayMs = Math.max(0, 3000 - (now - asLastDamageAt));
         if (cooldownMs > 0) {
@@ -586,12 +586,12 @@
             const retry = asMusic.play();
             if (retry && typeof retry.catch === "function") {
                 retry.catch(function(err) {
-                    console.warn("[ANTI-SPIRAL] Не удалось запустить запасной музыкальный источник.", err);
+                    console.warn("[АНТИСПИРАЛЬЩИК] Не удалось запустить запасной музыкальный источник.", err);
                 });
             }
             return true;
         } catch (err) {
-            console.warn("[ANTI-SPIRAL] Ошибка запасного музыкального источника.", err);
+            console.warn("[АНТИСПИРАЛЬЩИК] Ошибка запасного музыкального источника.", err);
             return false;
         }
     }
@@ -615,7 +615,7 @@
                 asMusic.volume = 0.45;
                 asMusic.preload = "auto";
                 asMusic.onerror = function() {
-                    console.warn("[ANTI-SPIRAL] Не удалось загрузить музыку:", source);
+                    console.warn("[АНТИСПИРАЛЬЩИК] Не удалось загрузить музыку:", source);
                 };
             }
 
@@ -625,11 +625,11 @@
             const request = asMusic.play();
             if (request && typeof request.catch === "function") {
                 request.catch(function(err) {
-                    console.warn("[ANTI-SPIRAL] Браузер не запустил музыку:", err);
+                    console.warn("[АНТИСПИРАЛЬЩИК] Браузер не запустил музыку:", err);
                 });
             }
         } catch (err) {
-            console.warn("[ANTI-SPIRAL] Ошибка запуска музыки:", err);
+            console.warn("[АНТИСПИРАЛЬЩИК] Ошибка запуска музыки:", err);
         }
     }
     function stopASMusic() {
@@ -695,7 +695,7 @@
             asShake = Math.max(asShake, 16 + asPhase * 2);
             asFlash = Math.max(asFlash, 12);
             asFlashColor = phaseColor;
-            asText(200, 116, "АНТИ-СПИРАЛЬ — ФАЗА " + asPhase + "!", phaseColor, 100);
+            asText(200, 116, "АНТИСПИРАЛЬЩИК — ФАЗА " + asPhase + "!", phaseColor, 100);
             asSound(asPhase >= 4 ? 58 : (asPhase >= 3 ? 78 : 105), "sawtooth", .72, .18);
             for (let burst = 0; burst < 42; burst++) {
                 const angle = Math.PI * 2 * burst / 42;
@@ -1888,7 +1888,7 @@
                 asAttacks[asAttacks.length-1].maxSpeed=3.6;
             }
         } else if (asPattern === 2) {
-            // Поток анти-спиральной энергии падает по дорожкам, оставляя несколько окон.
+            // Поток энергии Антиспиральщика падает по дорожкам, оставляя несколько окон.
             const left = (400 - asArenaWidth) / 2 + 18;
             const width = asArenaWidth - 36;
             const laneCount = 3;
@@ -2476,13 +2476,13 @@
             (waking ? "#dcfaff" : "#ffc4d0") + ";");
         if (waking) {
             asDreamElement(panel, "p",
-                "Ты проснулся. Ты искал части серверного блока, потому что без него нельзя восстановить сохранение любимой игры. Во сне Анти-Спираль показал тебе готовый результат: блок собран, сохранение возвращено, а все эволюционные карты прокачаны до 7-го уровня. Но это только иллюзия: тебе дали итог, не решив настоящую проблему, чтобы ты захотел остаться.",
+                "Ты проснулся. Ты искал части серверного блока, потому что без него нельзя восстановить сохранение любимой игры. Во сне Антиспиральщик показал тебе готовый результат: блок собран, сохранение возвращено, а все эволюционные карты прокачаны до 7-го уровня. Но это только иллюзия: тебе дали итог, не решив настоящую проблему, чтобы ты захотел остаться.",
                 "font-size:14px;line-height:1.7;color:#e8e8f5;margin:0 0 12px;");
             asDreamElement(panel, "p",
-                "В этом и обман: ты получил счастливый финал, не пройдя свой путь. В настоящем мире сохранение всё ещё потеряно, а серверный блок не собран. Анти-Спираль хотел, чтобы ты принял красивую подделку вместо настоящего решения.",
+                "В этом и обман: ты получил счастливый финал, не пройдя свой путь. В настоящем мире сохранение всё ещё потеряно, а серверный блок не собран. Антиспиральщик хотел, чтобы ты принял красивую подделку вместо настоящего решения.",
                 "font-size:14px;line-height:1.7;color:#ffb2c0;margin:0 0 12px;");
             asDreamElement(panel, "p",
-                "Анти-Спираль уже исчез. Перед уходом он понял, зачем ты ищешь серверный блок и почему так дорожишь своим сохранением. Возможно, это его тронуло: он оставил тебе ещё один фрагмент блока. Этот кусок настоящий и останется у тебя после возвращения.",
+                "Антиспиральщик уже исчез. Перед уходом он понял, зачем ты ищешь серверный блок и почему так дорожишь своим сохранением. Возможно, это его тронуло: он оставил тебе ещё один фрагмент блока. Этот кусок настоящий и останется у тебя после возвращения.",
                 "font-size:14px;line-height:1.7;color:#c9f8ff;margin:0 0 20px;");
             asDreamButton(panel, "ЗАБРАТЬ ФРАГМЕНТ И ВЕРНУТЬСЯ В ИГРУ", "#69e9ff", function() {
                 if (asDreamEndingChoice !== "wake-reveal") return;
@@ -2507,14 +2507,14 @@
                     if (typeof currentEnemy !== "undefined" && currentEnemy) currentEnemy.hp = 0;
                     if (typeof saveAll === "function") saveAll();
                 } catch (e) {
-                    console.error("[ANTI-SPIRAL] Не удалось сохранить истинную концовку:", e);
+                    console.error("[АНТИСПИРАЛЬЩИК] Не удалось сохранить истинную концовку:", e);
                 }
                 if (asDreamOverlay && asDreamOverlay.parentNode) asDreamOverlay.remove();
                 asDreamOverlay = null;
                 try {
                     if (typeof victory === "function") victory();
                 } catch (e) {
-                    console.error("[ANTI-SPIRAL] Ошибка перехода к победе:", e);
+                    console.error("[АНТИСПИРАЛЬЩИК] Ошибка перехода к победе:", e);
                 }
             }, false);
         } else {
@@ -2522,7 +2522,7 @@
                 "Ты решил остаться в мире, где всё уже исправлено за тебя: серверный блок собран, сохранение любимой игры возвращено, а все эволюционные карты прокачаны. Но это только сон. Ты выбрал готовый результат вместо того, чтобы продолжить путь и добиться настоящего восстановления.",
                 "font-size:14px;line-height:1.7;color:#f1dfe6;margin:0 0 12px;");
             asDreamElement(panel, "p",
-                "Эта концовка засчитывается как поражение. Во сне сохранение кажется восстановленным, но в реальности оно всё ещё потеряно, а серверный блок не собран. Анти-Спираль остаётся победителем.",
+                "Эта концовка засчитывается как поражение. Во сне сохранение кажется восстановленным, но в реальности оно всё ещё потеряно, а серверный блок не собран. Антиспиральщик остаётся победителем.",
                 "font-size:13px;line-height:1.7;color:#ff9eaf;margin:0 0 20px;font-weight:800;");
             asDreamButton(panel, "ЗАКРЫТЬ КОНЦОВКУ", "#ff7994", function() {
                 if (asDreamEndingChoice !== "stay") return;
@@ -2815,7 +2815,7 @@
                         if (typeof playerHp !== "undefined") playerHp = 0;
                         if (typeof defeat === "function") defeat();
                     } catch (e) {
-                        console.error("[ANTI-SPIRAL] Ошибка фиксации концовки-поражения:", e);
+                        console.error("[АНТИСПИРАЛЬЩИК] Ошибка фиксации концовки-поражения:", e);
                     }
                 }, 80);
             }, 260);
@@ -3168,7 +3168,7 @@
         c.beginPath();c.moveTo(0,7);c.bezierCurveTo(-3,4,-10,-1,-9,-6);c.bezierCurveTo(-8,-12,-2,-12,0,-7);c.bezierCurveTo(3,-12,9,-12,9,-5);c.bezierCurveTo(9,-1,3,4,0,7);c.closePath();c.fill();
         c.strokeStyle="#e6fcff";c.lineWidth=1.1;c.stroke();c.restore();
     }
-    // The Anti-Spiral's canonical look: a living-black humanoid silhouette,
+    // The Antispiralshchik's canonical look: a living-black humanoid silhouette,
     // chalk-white spiral eyes and a small white mouth — not a generic energy orb.
     function asDrawSpiralEye(c, x, y, r, now, reverse) {
         c.save();
@@ -3531,7 +3531,7 @@
         if(t>=11.9&&t<15.45){hx=105;hy=208;}
         if(t>=15.45){const fall=Math.max(0,Math.min(1,(t-15.45)/2.35));hx=105+fall*91;hy=208+fall*310*fall;}
         asCinematicRedHeart={x:hx,y:hy};
-        // The Anti-Spiral materializes without an orb or armor shell: a chalk-eyed living shadow.
+        // The Antispiralshchik materializes without an orb or armor shell: a chalk-eyed living shadow.
         let emerge=Math.max(0,Math.min(1,(t-2.3)/1.1));
         const bossX=285,bossY=223;
         if(emerge>0)asDrawAntiSpiralFigure(c,bossX,bossY,1.7*emerge,now,Math.min(1,emerge*1.4));
@@ -3548,7 +3548,7 @@
                 c.save();c.translate(sx,sy);c.rotate(st*5);c.fillStyle="#ff263f";c.shadowColor="#ff2d48";c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(17))):(17);
                 c.beginPath();c.moveTo(0,-7);c.lineTo(7,0);c.lineTo(0,7);c.lineTo(-7,0);c.closePath();c.fill();c.restore();
             }
-            // A thin reality plane catches the shots; the Anti-Spiral does not move.
+            // A thin reality plane catches the shots; the Antispiralshchik does not move.
             c.save();c.globalAlpha=.35+.18*Math.sin(now/42);c.strokeStyle="#c99aff";c.lineWidth=2;c.shadowColor="#ba59ff";c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(24))):(24);
             c.beginPath();c.moveTo(224,105);c.lineTo(224,337);c.stroke();
             for(let i=0;i<4;i++){c.beginPath();c.moveTo(211+i*6,155);c.lineTo(238-i*4,180+i*20);c.stroke();}
@@ -3572,22 +3572,22 @@
         if(t<2.55){
             c.save();c.fillStyle="rgba(0,0,0,.48)";c.fillRect(13,430,374,28);c.fillStyle="#d8c8ff";c.font="bold 11px monospace";c.textAlign="center";c.fillText("ГДЕ-ТО ЗА ПРЕДЕЛАМИ ИЗВЕСТНОЙ ВСЕЛЕННОЙ...",200,448);c.restore();
         } else if(t>=4.0&&t<5.55) asDrawSpeech(c,"СЕРДЦЕ","Мне нужен блок сервера. Без него не вернуть сохранение.",72,"#ff5268",now);
-        else if(t>=5.55&&t<7.0) asDrawSpeech(c,"АНТИ-СПИРАЛЬ","Ты пересёк бесконечность ради одного сохранения?",72,"#d4c4ff",now);
+        else if(t>=5.55&&t<7.0) asDrawSpeech(c,"АНТИСПИРАЛЬЩИК","Ты пересёк бесконечность ради одного сохранения?",72,"#d4c4ff",now);
         else if(t>=7.0&&t<9.35) asDrawSpeech(c,"СЕРДЦЕ","Это сохранение моей любимой игры. Я не брошу его.",72,"#ff5268",now);
-        else if(t>=9.35&&t<11.0) asDrawSpeech(c,"АНТИ-СПИРАЛЬ","И ради этого ты готов сражаться бесконечно?",72,"#d4c4ff",now);
+        else if(t>=9.35&&t<11.0) asDrawSpeech(c,"АНТИСПИРАЛЬЩИК","И ради этого ты готов сражаться бесконечно?",72,"#d4c4ff",now);
         else if(t>=11.0&&t<12.05) asDrawSpeech(c,"СЕРДЦЕ","Я верну своё сохранение. Чего бы это ни стоило.",72,"#ff5268",now);
-        else if(t>=12.05&&t<13.55) asDrawSpeech(c,"АНТИ-СПИРАЛЬ","Тогда докажи, что твоей воли хватит.",72,"#d4c4ff",now);
-        else if(t>=13.55&&t<14.75) asDrawSpeech(c,"АНТИ-СПИРАЛЬ","Бесполезно.",72,"#d4c4ff",now);
-        else if(t>=16.65&&t<18.15) asDrawSpeech(c,"АНТИ-СПИРАЛЬ","Тебе конец.",72,"#d4c4ff",now);
+        else if(t>=12.05&&t<13.55) asDrawSpeech(c,"АНТИСПИРАЛЬЩИК","Тогда докажи, что твоей воли хватит.",72,"#d4c4ff",now);
+        else if(t>=13.55&&t<14.75) asDrawSpeech(c,"АНТИСПИРАЛЬЩИК","Бесполезно.",72,"#d4c4ff",now);
+        else if(t>=16.65&&t<18.15) asDrawSpeech(c,"АНТИСПИРАЛЬЩИК","Тебе конец.",72,"#d4c4ff",now);
         if(t>=10.7&&t<14.6){
             // Muzzle flare on the red soul before each outgoing projectile.
             c.save();c.globalAlpha=.65+.25*Math.sin(now/28);c.fillStyle="#ff223f";c.shadowColor="#ff173d";c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(20))):(20);
             c.beginPath();c.arc(hx+13,hy,4+Math.sin(now/26)*2,0,Math.PI*2);c.fill();c.restore();
         }
         asDrawRedHeart(c,hx,hy,now,t>=10.7&&t<14.6);
-        // During the fall, the camera dips while the Anti-Spiral watches from above.
+        // During the fall, the camera dips while the Antispiralshchik watches from above.
         if(t>=15.45&&t<18.15){
-            c.save();c.globalAlpha=Math.min(1,(t-15.45)*2);c.fillStyle="#e7d9ff";c.font="bold 10px monospace";c.textAlign="center";c.fillText("АНТИ-СПИРАЛЬ СОЗДАЛ КАРМАННУЮ ВСЕЛЕННУЮ",200,93);c.restore();
+            c.save();c.globalAlpha=Math.min(1,(t-15.45)*2);c.fillStyle="#e7d9ff";c.font="bold 10px monospace";c.textAlign="center";c.fillText("АНТИСПИРАЛЬЩИК СОЗДАЛ КАРМАННУЮ ВСЕЛЕННУЮ",200,93);c.restore();
             asDrawAntiSpiralFigure(c,285,196,1.15,now,.95);
         }
         if(t>=18.15) asFinishCinematic(false);
@@ -3709,7 +3709,7 @@
         c.strokeRect(8 + edgePull * .22, 58 + edgePull * .22, 384 - edgePull * .44, 434 - edgePull * .44);
         c.restore();
 
-        // The Anti-Spiral opens a rotating black-purple rift in front of himself.
+        // The Antispiralshchik opens a rotating black-purple rift in front of himself.
         asDrawAntiSpiralHead(c, cx, cy - 35, 1.08, now, 1);
         c.save();
         c.translate(cx, cy);
@@ -3773,7 +3773,7 @@
         c.fillStyle = "#e9d8ff";
         c.textAlign = "center";
         c.font = "bold 10px monospace";
-        c.fillText("АНТИ-СПИРАЛЬ ВТЯГИВАЕТ ТЕБЯ В КАРМАННОЕ ИЗМЕРЕНИЕ", 200, 31);
+        c.fillText("АНТИСПИРАЛЬЩИК ВТЯГИВАЕТ ТЕБЯ В КАРМАННОЕ ИЗМЕРЕНИЕ", 200, 31);
         c.restore();
         c.restore();
 
@@ -4352,7 +4352,7 @@
         // HUD remains upright; only models and platforms reorient.
         // HUD and phase title.
         c.fillStyle="rgba(0,0,0,.78)";c.fillRect(9,8,382,32);
-        c.fillStyle="#bdefff";c.font="bold 11px monospace";c.textAlign="left";c.fillText("АНТИ-СПИРАЛЬ  •  ФАЗА "+asPhase,15,20);
+        c.fillStyle="#bdefff";c.font="bold 11px monospace";c.textAlign="left";c.fillText("АНТИСПИРАЛЬЩИК  •  ФАЗА "+asPhase,15,20);
         c.fillStyle="#221a3e";c.fillRect(15,26,370,7);c.fillStyle=asBossDamageFlash?"#ffffff":"#a45cff";c.fillRect(15,26,370*Math.max(0,asBossHp/asBossMaxHp),7);
         c.fillStyle="rgba(0,0,0,.8)";c.fillRect(9,43,382,18);c.fillStyle="#101c46";c.fillRect(15,49,370,5);c.fillStyle="#35c9ff";c.fillRect(15,49,370*Math.max(0,asPlayerHp/asPlayerMaxHp),5);
         c.fillStyle="#ffffff";c.font="bold 9px monospace";c.fillText("HP "+Math.ceil(asPlayerHp)+"/"+asPlayerMaxHp,17,46);
@@ -5094,7 +5094,7 @@
             typeof window.MBChooseBossGraphicsMode === "function") {
             if (asGraphicsChoicePending) return;
             asGraphicsChoicePending = true;
-            window.MBChooseBossGraphicsMode("Анти-Спираль", function(mode) {
+            window.MBChooseBossGraphicsMode("Антиспиральщик", function(mode) {
                 asGraphicsChoicePending = false;
                 startAntiSpiralBossFight(mode);
             });
@@ -5146,7 +5146,7 @@
         const overlay=document.getElementById("arenaOverlay");
         asInstallArenaTheme();
         if(overlay){overlay.classList.add("anti-spiral-arena");overlay.style.display="flex";}
-        const name=document.getElementById("arenaBossName");if(name)name.innerText="♾️ АНТИ-СПИРАЛЬ";
+        const name=document.getElementById("arenaBossName");if(name)name.innerText="♾️ АНТИСПИРАЛЬЩИК";
         const hp=document.getElementById("arenaHP");if(hp)hp.innerText=asPlayerHp;
         const timer=document.getElementById("arenaTimer");if(timer)timer.innerText="∞";
         if(!asBind()){asActive=false;window.antiSpiralBossActive=false;stopASMusic();return;}
@@ -5310,5 +5310,5 @@
     };
     window.antiSpiralSpawnText = asText;
     window.antiSpiralPlaySound = asSound;
-    console.log("[ANTI-SPIRAL] Уникальный бой 1500-й волны загружен.");
+    console.log("[АНТИСПИРАЛЬЩИК] Уникальный бой 1500-й волны загружен.");
 })();
