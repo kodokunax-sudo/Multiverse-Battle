@@ -6,8 +6,60 @@ let passData = {
     passExp: 0,
     claimedTiers: [],
     freeStarGachaSpins: 0,
-    freeSecretGachaSpins: 0
+    freeSecretGachaSpins: 0,
+    freeCompoundVouchers: 0
 };
+
+let passBatchClaiming = false;
+let passBatchFollowups = [];
+let passBatchFollowupTimer = null;
+let passBatchWaitingForModal = false;
+let _passGachaAnimationTimer = null;
+let _passGachaAnimationToken = 0;
+
+function passStopGachaAnimation() {
+    _passGachaAnimationToken++;
+    if (_passGachaAnimationTimer !== null) {
+        clearTimeout(_passGachaAnimationTimer);
+        _passGachaAnimationTimer = null;
+    }
+}
+window.MBStopPassGachaAnimation = passStopGachaAnimation;
+
+function passQueueBatchFollowup(action) {
+    if (typeof action === "function") passBatchFollowups.push(action);
+}
+function passRunNextBatchFollowup() {
+    if (passBatchClaiming || passBatchWaitingForModal) return;
+    if (passBatchFollowupTimer !== null) {
+        clearTimeout(passBatchFollowupTimer);
+        passBatchFollowupTimer = null;
+    }
+    if (!passBatchFollowups.length) return;
+    const action = passBatchFollowups.shift();
+    passBatchWaitingForModal = true;
+    try {
+        action();
+    } catch (error) {
+        console.error("[Мультиверс Пасс] Не удалось открыть окно награды:", error);
+        passBatchWaitingForModal = false;
+    }
+    const overlay = document.getElementById("modalOverlay");
+    if (!overlay || overlay.style.display !== "flex") {
+        passBatchWaitingForModal = false;
+        if (passBatchFollowups.length) passBatchFollowupTimer = setTimeout(passRunNextBatchFollowup, 120);
+    }
+}
+function passHandleBatchFollowupModalClosed() {
+    if (!passBatchWaitingForModal) return;
+    passBatchWaitingForModal = false;
+    if (passBatchFollowupTimer !== null) {
+        clearTimeout(passBatchFollowupTimer);
+        passBatchFollowupTimer = null;
+    }
+    if (passBatchFollowups.length) passBatchFollowupTimer = setTimeout(passRunNextBatchFollowup, 120);
+    else showFloatingText("✅ Все дополнительные выборы наград завершены.", "#8bd8ff");
+}
 
 function passOwnsStarCharacter() {
     if (typeof window !== "undefined" && typeof window.MBHasOwnedStarCharacter === "function") {
@@ -43,8 +95,12 @@ function passGiveCards(rarity, count, icon, animationType) {
     saveAll();
     if (typeof renderMyCards === "function") renderMyCards();
     if (received.length === 1 && animationType && typeof startPassGachaAnimation === "function") {
-        if (typeof sfxCardObtain === "function") sfxCardObtain();
-        setTimeout(function() { startPassGachaAnimation(received[0], animationType); }, 100);
+        const playAnimation = function() {
+            if (typeof sfxCardObtain === "function") sfxCardObtain();
+            startPassGachaAnimation(received[0], animationType);
+        };
+        if (passBatchClaiming) passQueueBatchFollowup(playAnimation);
+        else playAnimation();
     }
     showFloatingText(icon + " Получено карт: " + received.length + " · " + rarity, "#d8c5ff");
     return "Получено карт: " + received.length + " (" + rarity + ").";
@@ -65,6 +121,26 @@ function passGiveFreeSpins(type, amount) {
     if (typeof renderGachaTab === "function") renderGachaTab();
     showFloatingText((type === "star" ? "🌟" : "💎") + " Бесплатные крутки: +" + amount, "#d9c5ff");
     return "Получено бесплатных круток: " + amount + ".";
+}
+
+function passGiveCompoundVFree() {
+    passData.freeCompoundVouchers = Math.max(0, Math.floor(Number(passData.freeCompoundVouchers) || 0)) + 1;
+    saveAll();
+    if (typeof renderShop === "function") renderShop();
+    if (passBatchClaiming) passQueueBatchFollowup(function() { showCompoundVModalFree(); });
+    else if (typeof showCompoundVModalFree === "function") showCompoundVModalFree();
+    showFloatingText("💉 Получен бесплатный Препарат V! Выбери героя.", "#b77bff");
+    return "Получен бесплатный Препарат V.";
+}
+function passGiveSukunaFingers() {
+    hasSukunaFingers = true;
+    saveAll();
+    if (typeof renderShop === "function") renderShop();
+    if (typeof updatePlayerStats === "function") updatePlayerStats();
+    if (passBatchClaiming) passQueueBatchFollowup(function() { showSukunaModal(); });
+    else if (typeof showSukunaModal === "function") showSukunaModal();
+    showFloatingText("🗿 Пальцы Сукуны получены бесплатно! Выбери героя.", "#ff5b67");
+    return "Бесплатные Пальцы Сукуны получены.";
 }
 function passGiveItem(id, count, label, icon) {
     if (typeof addItem !== "function" || typeof ITEMS === "undefined" || !ITEMS[id]) {
@@ -93,6 +169,11 @@ function passGiveFatigueGuard() {
     return "Усталость сброшена, иммунитет действует 1 час.";
 }
 function passOpenDropLuckChoice(selectionType, multiplier) {
+    if (passBatchClaiming) {
+        passQueueBatchFollowup(function() { passOpenDropLuckChoice(selectionType, multiplier); });
+        return;
+    }
+    if (typeof window.MBCancelModalAnimations === "function") window.MBCancelModalAnimations();
     if (typeof mbGetDropLuckPotionOptions !== "function") {
         showFloatingText("Зелье выбора сейчас недоступно.", "#ff7777"); return;
     }
@@ -157,7 +238,7 @@ const passRewards = [
     { name: "5 000 ⭐", icon: "⭐", apply() { return passGiveStars(5000); } },
     { name: "Настой выбора персонажа ×1,5", icon: "🧪", apply() { passOpenDropLuckChoice("characterDropLuck", 1.5); return "Настой выбора персонажа ×1,5 на 30 минут."; } },
     { name: "1 легендарная карта", icon: "🟡", apply() { return passGiveCards("Легендарная", 1, "🟡", "legendary"); } },
-    { name: "Бесплатный Препарат V", icon: "💉", apply() { if (typeof showCompoundVModalFree === "function") showCompoundVModalFree(); showFloatingText("💉 Выбери героя для Препарата V!", "#b77bff"); return "Бесплатный Препарат V."; } },
+    { name: "Бесплатный Препарат V", icon: "💉", apply() { return passGiveCompoundVFree(); } },
     { name: "2 000 ⚡ + 2 000 ⭐", icon: "⚡⭐", apply() { passGivePower(2000); passGiveStars(2000); return "Получено 2 000 очков силы и 2 000 звёзд."; } },
     { name: "2 легендарных токена", icon: "🎰🎰", apply() { return passGiveTokens("legendary", 2); } },
     { name: "Тройные звёзды · 20 мин", icon: "🌟🌟", apply() { return passGiveBuff("tripleStars", 1200000, "Тройное получение звёзд на 20 минут", "🌟"); } },
@@ -166,7 +247,7 @@ const passRewards = [
     { name: "3 000 ⚡ очков силы", icon: "⚡", apply() { return passGivePower(3000); } },
     { name: "3 мёда", icon: "🍯🍯🍯", apply() { return passGiveItem("honey", 3, "Мёд", "🍯"); } },
     { name: "3 мифические карты", icon: "🔴🔴🔴", apply() { return passGiveCards("Мифическая", 3, "🔴"); } },
-    { name: "Пальцы Сукуны · бесплатно", icon: "🗿", apply() { hasSukunaFingers = true; saveAll(); if (typeof renderShop === "function") renderShop(); if (typeof updatePlayerStats === "function") updatePlayerStats(); if (typeof showSukunaModal === "function") showSukunaModal(); showFloatingText("🗿 Выбери героя для Пальцев Сукуны!", "#ff5b67"); return "Бесплатные Пальцы Сукуны."; } },
+    { name: "Пальцы Сукуны · бесплатно", icon: "🗿", apply() { return passGiveSukunaFingers(); } },
     { name: "15 000 ⭐", icon: "⭐", apply() { return passGiveStars(15000); } },
     {
         name: "4 000 ⚡ + 2 легендарные карты", icon: "⚡🟡",
@@ -292,53 +373,86 @@ function addPassExp(amount) {
 }
 
 function startPassGachaAnimation(card, type) {
-    let availableRarities = [];
-    switch(type) {
-        case "legendary": availableRarities = ["Мифическая", "Легендарная", "Секретная"]; break;
-        case "secret": availableRarities = ["Легендарная", "Секретная"]; break;
-        default: availableRarities = ["Эпик", "Мифическая", "Легендарная"];
+    passStopGachaAnimation();
+    if (typeof window.MBCancelGachaAnimation === "function") window.MBCancelGachaAnimation();
+    const token = _passGachaAnimationToken;
+    let pool = type === "legendary" ? ["Мифическая", "Легендарная", "Секретная"] :
+        (type === "secret" ? ["Легендарная", "Секретная"] : ["Эпик", "Мифическая", "Легендарная"]);
+    const previews = [];
+    for (let i=0;i<8;i++) {
+        const preview = createCard(pool[Math.floor(Math.random()*pool.length)], { preview:true });
+        if (preview) previews.push(preview);
     }
-    let fakeCards = [];
-    for (let i = 0; i < 8; i++) {
-        let randomRarity = availableRarities[Math.floor(Math.random() * availableRarities.length)];
-        let fc = createCard(randomRarity);
-        if (fc) fakeCards.push(fc);
-    }
-    fakeCards.push(card);
-    
-    let modalContent = document.getElementById("modalContent");
-    let modalOverlay = document.getElementById("modalOverlay");
-    if (!modalContent || !modalOverlay) return;
-    modalOverlay.style.display = "flex";
-    
-    let index = 0;
-    let totalFlashes = 20;
-    let flashCount = 0;
-    let speed = 80;
-    
-    function flashNextCard() {
-        if (flashCount >= totalFlashes) {
-            modalContent.innerHTML = '<h2>🎰 Выпала карта!</h2>' + getCardResultHTML(card) + '<button class="btn btn-primary" style="width:100%;padding:12px;margin-top:15px;" onclick="closeModal()">ЗАБРАТЬ</button>';
+    previews.push(card);
+    const modal = document.getElementById("modalContent");
+    const overlay = document.getElementById("modalOverlay");
+    if (!modal || !overlay) return;
+    overlay.style.display = "flex";
+    let i=0, flashes=0, speed=80;
+    function tick() {
+        if (token !== _passGachaAnimationToken) return;
+        _passGachaAnimationTimer = null;
+        if (flashes >= 20) {
+            modal.innerHTML = '<h2>🎰 Выпала карта!</h2>' + getCardResultHTML(card) +
+                '<button class="btn btn-primary" style="width:100%;padding:12px;margin-top:15px;" onclick="closeModal()">ЗАБРАТЬ</button>';
             return;
         }
-        let currentCard = fakeCards[index % fakeCards.length];
-        let rarityColor = typeof getRarityColor === 'function' ? getRarityColor(currentCard.rarity) : "#fff";
-        modalContent.innerHTML = '<h2>🎰 Крутка Пасса...</h2>' +
-            '<div style="text-align:center;padding:10px;">' +
+        const current = previews[i % previews.length];
+        const color = typeof getRarityColor === "function" ? getRarityColor(current.rarity) : "#fff";
+        modal.innerHTML = '<h2>🎰 Крутка Пасса...</h2><div style="text-align:center;padding:10px;">' +
             '<div style="font-size:48px;margin-bottom:10px;">🎴</div>' +
-            '<div style="font-size:28px;font-weight:900;color:' + rarityColor + ';text-shadow: 0 0 20px ' + rarityColor + ';margin-bottom:8px;">' + (typeof escapeHtml === 'function' ? escapeHtml(currentCard.name) : currentCard.name) + '</div>' +
-            '<div class="rarity-tag ' + (typeof rarityColors !== 'undefined' ? rarityColors[currentCard.rarity] : '') + '" style="font-size:16px;padding:8px 20px;">' + currentCard.rarity + '</div>' +
-            '<div style="margin-top:12px;font-size:16px;">💪 ' + currentCard.damage + ' ❤️ ' + currentCard.hp + '</div>' +
-            '</div>' +
+            '<div style="font-size:28px;font-weight:900;color:' + color + ';text-shadow:0 0 20px ' + color + ';margin-bottom:8px;">' +
+            (typeof escapeHtml === "function" ? escapeHtml(current.name) : current.name) + '</div>' +
+            '<div class="rarity-tag ' + (typeof rarityColors !== "undefined" ? rarityColors[current.rarity] : "") +
+            '" style="font-size:16px;padding:8px 20px;">' + current.rarity + '</div>' +
+            '<div style="margin-top:12px;font-size:16px;">💪 ' + current.damage + ' ❤️ ' + current.hp + '</div></div>' +
             '<button class="btn" style="width:100%;padding:8px;margin-top:10px;background:#e74c3c;border:none;color:white;font-weight:bold;" onclick="closeModal()">⏭️ ПРОПУСТИТЬ</button>';
-        index++;
-        flashCount++;
-        if (flashCount > totalFlashes * 0.7) speed += 40;
-        else if (flashCount > totalFlashes * 0.5) speed += 20;
-        else if (flashCount > totalFlashes * 0.3) speed += 10;
-        setTimeout(flashNextCard, speed);
+        i++; flashes++;
+        if (flashes > 14) speed += 40; else if (flashes > 10) speed += 20; else if (flashes > 6) speed += 10;
+        _passGachaAnimationTimer = setTimeout(tick,speed);
     }
-    flashNextCard();
+    tick();
+}
+
+function claimAllPassRewards() {
+    if (passBatchClaiming || passBatchWaitingForModal || passBatchFollowupTimer !== null || passBatchFollowups.length) {
+        showFloatingText("⌛ Сначала заверши выбор предыдущей награды.", "#ffcc66");
+        return;
+    }
+    if (!passData || !Array.isArray(passData.claimedTiers)) passData.claimedTiers = [];
+    const adminUnlock = mode === "moder" && moderUnlocked;
+    const tiers = [];
+    for (let tier=1;tier<=passRewards.length;tier++) {
+        const unlocked = tier <= Number(passData.currentTier || 1) || adminUnlock;
+        if (unlocked && !passData.claimedTiers.includes(tier)) tiers.push(tier);
+    }
+    if (!tiers.length) {
+        showFloatingText("✅ Все доступные награды уже собраны.", "#8bd8ff");
+        return;
+    }
+    savePassScroll();
+    passBatchFollowups = [];
+    passBatchClaiming = true;
+    let claimed=0, failed=0;
+    try {
+        tiers.forEach(function(tier) {
+            try {
+                passRewards[tier-1].apply();
+                passData.claimedTiers.push(tier);
+                claimed++;
+            } catch(error) {
+                failed++;
+                console.error("[Мультиверс Пасс] Ошибка награды этапа "+tier+":",error);
+            }
+        });
+    } finally {
+        passBatchClaiming = false;
+    }
+    saveAll();
+    renderPass();
+    setTimeout(restorePassScroll,0);
+    showFloatingText("🎁 Собрано наград: "+claimed+(failed ? " · ошибок: "+failed : ""),"#ffd700");
+    if (passBatchFollowups.length) passBatchFollowupTimer=setTimeout(passRunNextBatchFollowup,120);
 }
 
 function claimPassReward(tier) {
@@ -373,38 +487,44 @@ function claimPassReward(tier) {
 function resetPass() {}
 
 function showCompoundVModalFree() {
-    let html = '<h2>💉 Бесплатный Препарат V</h2><div style="max-height:300px;overflow-y:auto;">';
-    if (!team.length) {
-        html += '<p style="color:#888;">Нет героев в команде.</p>';
-    } else {
-        team.forEach((idx, s) => {
-            let cd = myCards[idx];
-            if (!cd) return;
-            let hasV = hasCompoundV[cd.name] || false;
-            html += '<div class="team-select-item ' + (hasV ? 'disabled' : '') + '" onclick="' + (hasV ? '' : 'applyCompoundVFree(\'' + cd.name.replace(/'/g, "\\'") + '\')') + '"><span>' + escapeHtml(cd.name) + '</span><span>' + (hasV ? '✅ Куплен' : '▶ Выбрать (БЕСПЛАТНО)') + '</span></div>';
-        });
-    }
-    html += '</div><button class="btn" style="width:100%;margin-top:10px;background:#e74c3c;" onclick="closeModal()">Отмена</button>';
-    let el = document.getElementById("modalContent");
-    if (el) el.innerHTML = html;
-    el = document.getElementById("modalOverlay");
-    if (el) el.style.display = "flex";
+    if (typeof window.MBCancelModalAnimations === "function") window.MBCancelModalAnimations();
+    const freeCount=Math.max(0,Math.floor(Number(passData && passData.freeCompoundVouchers)||0));
+    let html='<h2>💉 Бесплатный Препарат V</h2><p style="color:#bda0ff;font-size:12px;">Бесплатных применений: '+freeCount+'</p><div style="max-height:300px;overflow-y:auto;">';
+    const teamCards=Array.isArray(team)?team.map(function(idx){return myCards[idx];}).filter(Boolean):[];
+    const targets=teamCards.length?teamCards:(Array.isArray(myCards)?myCards.filter(Boolean):[]);
+    if(!targets.length) html+='<p style="color:#888;">Нет доступных героев. Награда сохранится, пока не появятся карты.</p>';
+    else targets.forEach(function(cd){
+        const already=!!hasCompoundV[cd.name];
+        const safe=String(cd.name).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+        html+='<div class="team-select-item '+(already?'disabled':'')+'" onclick="'+(already?'':'applyCompoundVFree(\''+safe+'\')')+'"><span>'+escapeHtml(cd.name)+'</span><span>'+(already?'✅ Уже усилен':'▶ Выбрать (БЕСПЛАТНО)')+'</span></div>';
+    });
+    html+='</div><button class="btn" style="width:100%;margin-top:10px;background:#e74c3c;" onclick="closeModal()">Закрыть</button>';
+    const modal=document.getElementById("modalContent"); if(modal) modal.innerHTML=html;
+    const overlay=document.getElementById("modalOverlay"); if(overlay) overlay.style.display="flex";
 }
-
 function applyCompoundVFree(name) {
-    if (hasCompoundV[name]) return;
-    hasCompoundV[name] = true;
-    saveAll();
-    renderAll();
-    updatePlayerStats();
-    closeModal();
-    showFloatingText("💉 Препарат V: " + name + " (бесплатно)!", "#9b59b6");
+    if(!passData || Number(passData.freeCompoundVouchers)<=0 || !Array.isArray(myCards) ||
+        !myCards.some(function(card){return card && card.name===name;})) {
+        showFloatingText("Нет доступного бесплатного Препарата V.","#ff7777"); return;
+    }
+    if(hasCompoundV[name]) return;
+    hasCompoundV[name]=true;
+    passData.freeCompoundVouchers=Math.max(0,Math.floor(Number(passData.freeCompoundVouchers)||0)-1);
+    saveAll(); renderAll(); updatePlayerStats(); closeModal();
+    showFloatingText("💉 Препарат V: "+name+" (бесплатно)!","#9b59b6");
 }
 
 // ★ ФИКС: renderPass() теперь сохраняет и восстанавливает скролл ★
 function renderPass() {
     let container = document.getElementById("passContent");
     if (!container) return;
+    if (!Array.isArray(passData.claimedTiers)) passData.claimedTiers = [];
+    const adminUnlock = mode === "moder" && moderUnlocked;
+    const collectablePassRewards = passRewards.reduce(function(count, reward, index) {
+        const tier = index + 1;
+        const unlocked = tier <= Number(passData.currentTier || 1) || adminUnlock;
+        return count + (unlocked && !passData.claimedTiers.includes(tier) ? 1 : 0);
+    }, 0);
     
     // ★ СОХРАНЯЕМ ПОЗИЦИЮ СКРОЛЛА ДО ПЕРЕРИСОВКИ ★
     let oldTiersList = document.getElementById("passTiersList");
@@ -425,6 +545,10 @@ function renderPass() {
         html += '<div style="margin-top:8px;font-size:16px;color:#ffd700;font-weight:900;">🎉 ПАСС ПОЛНОСТЬЮ ЗАВЕРШЁН! 🎉</div>';
     }
     html += '<div style="font-size:12px;color:#aaa;">💡 Опыт начисляется за клики, победы и убийства боссов</div>';
+    html += '<button type="button" class="btn btn-primary" onclick="claimAllPassRewards()" ' +
+        (collectablePassRewards ? 'style="margin-top:10px;padding:10px 18px;font-weight:900;"' : 'disabled style="margin-top:10px;padding:10px 18px;opacity:.65;"') + '>' +
+        (collectablePassRewards ? '🎁 Собрать все награды (' + collectablePassRewards + ')' : '✅ Все доступные награды собраны') +
+        '</button>';
     html += '</div>';
     
     html += '<div style="display:flex;flex-direction:row;gap:10px;padding:4px 2px 12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;" id="passTiersList">';
