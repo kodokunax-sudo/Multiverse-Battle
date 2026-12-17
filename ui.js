@@ -684,7 +684,7 @@ function renderShop() {
         artHtml+='<div class="shop-item"><div><b>💉 Препарат V</b><br><small>Баффает героя: +20% урона, +30% HP.</small></div><div><span class="shop-price">7 000⭐</span><button class="btn" style="padding:6px 12px;" onclick="showCompoundVModal()">Купить</button></div></div>';
         artHtml+='<div class="shop-item"><div><b>📓 Тетрадь смерти</b></div><div><input id="dnInput" type="number" min="1" style="width:60px;background:rgba(0,0,0,0.5);color:white;border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:4px;text-align:center;" value="'+(deathNoteTarget||'')+'" placeholder="Волна"><span class="shop-price">500к⭐</span><button class="btn" style="padding:4px 10px;" onclick="buyDeathNote()">Купить</button></div></div>';
         artHtml+='<div class="shop-item"><div><b>🔥 Огонь Дома</b></div><div><button class="btn use-artifact-btn" onclick="useFireArtifact()" '+(hasFireArtifact?'':'disabled')+'>'+(hasFireArtifact?'🔥 Исп.':'Купить (100к)')+'</button></div></div>';
-    } else artHtml+='<div class="shop-item"><div style="color:#888;text-align:center;width:100%;">🔒 Артефакты откроются после 4 ребиртха</div></div>';
+    } else artHtml+='<div class="shop-item"><div style="color:#888;text-align:center;width:100%;">🔒 Артефакты откроются после 4 ребирта</div></div>';
     document.getElementById("artifactItems").innerHTML=artHtml; 
     renderBulkSell(); 
     renderAutoRest(); 
@@ -823,7 +823,7 @@ function renderDuplicateSellSettings() {
     const root = document.getElementById("duplicateSellSettings");
     if (!root) return;
     if (rebirthCount < 1) {
-        root.innerHTML = '<div class="auto-duplicate-locked">🔒 Правила дубликатов откроются вместе с авто-продажей после 1 ребиртха.</div>';
+        root.innerHTML = '<div class="auto-duplicate-locked">🔒 Правила дубликатов откроются вместе с авто-продажей после 1 ребирта.</div>';
         return;
     }
 
@@ -982,7 +982,7 @@ function renderBulkSell() {
     if (container) {
         const previousScroll = container.scrollLeft;
         if (rebirthCount < 1) {
-            container.innerHTML = '<div class="auto-progress-slide"><div class="auto-progress-locked">🔒 Авто-продажа откроется после 1 ребиртха</div></div>';
+            container.innerHTML = '<div class="auto-progress-slide"><div class="auto-progress-locked">🔒 Авто-продажа откроется после 1 ребирта</div></div>';
         } else {
             const rarityIcons = {
                 "Обычная": "⚪",
@@ -1023,7 +1023,7 @@ function renderAutoRest() {
     if (!container) return;
     const previousScroll = container.scrollLeft;
     if (rebirthCount < 3) {
-        container.innerHTML = '<div class="auto-progress-slide"><div class="auto-progress-locked">🔒 Авто-отдых откроется после 3 ребиртха</div></div>';
+        container.innerHTML = '<div class="auto-progress-slide"><div class="auto-progress-locked">🔒 Авто-отдых откроется после 3 ребирта</div></div>';
     } else {
         container.innerHTML = autoRestOptions.map(function(option) {
             const cost = getAutoRestCost(option.threshold);
@@ -1293,7 +1293,7 @@ function bookInfoCard(rarity, name) {
     info += "❤️ Здоровье: " + (t.hp ?? stats.hp ?? "?") + "\n";
     info += "⚡ Скорость: " + (t.speed ?? stats.speed ?? "?") + "\n";
     if (t.sellPrice) info += "💰 Цена продажи: " + t.sellPrice + "⭐\n";
-    if (t.minRebirth) info += "🔒 Мин. ребиртх: " + t.minRebirth + "\n";
+    if (t.minRebirth) info += "🔒 Мин. ребирт: " + t.minRebirth + "\n";
     if (t.desc) info += "\n📝 Описание:\n" + t.desc + "\n";
     if (t.ability) info += "\n✨ Способность (ур.4): " + (t.ability.desc || t.ability.name || "") + "\n";
     if (t.statusAbility) info += "🌀 Статус-эффект (ур.3): " + (t.statusAbility.desc || t.statusAbility.name || "") + "\n";
@@ -1390,7 +1390,7 @@ function renderEvoTab() {
                     • Фарми волны кликером<br>
                     • Качай мастерство карт<br>
                     • Побеждай боссов на каждой 50-й волне<br>
-                    • Делай ребиртх при упоре в стену
+                    • Делай ребирт при упоре в стену
                 </div>
             </div>
         `;
@@ -1466,7 +1466,7 @@ function renderRebirthInfo() {
     
     let html = '<div style="background:rgba(0,0,0,0.3);padding:15px;border-radius:15px;">';
     html += '<div style="font-size:14px;line-height:1.8;">';
-    html += '<div>🔄 Текущий ребёрн: <b>' + rebirthCount + '</b></div>';
+    html += '<div>🔄 Текущий ребирт: <b>' + rebirthCount + '</b></div>';
     html += '<div>⚡ Множитель: <b>x' + getRebirthMult().toFixed(1) + '</b></div>';
     html += '<div>🌍 Текущий мир: <b style="color:' + world.color + ';">' + world.name + '</b></div>';
     html += '<div style="margin-top:8px;padding:8px 12px;background:rgba(0,0,0,0.4);border-radius:10px;">';
@@ -1475,7 +1475,7 @@ function renderRebirthInfo() {
     html += '</div>';
     
     html += '<div style="margin-top:12px;padding:12px;background:' + (hasDefeatedBoss ? 'rgba(46,204,113,0.15)' : 'rgba(231,76,60,0.15)') + ';border:2px solid ' + (hasDefeatedBoss ? '#2ecc71' : '#e74c3c') + ';border-radius:12px;">';
-    html += '<div style="font-size:11px;color:#aaa;margin-bottom:6px;">ТРЕБОВАНИЕ ДЛЯ РЕБЁРНА ' + nextRebirth + ':</div>';
+    html += '<div style="font-size:11px;color:#aaa;margin-bottom:6px;">ТРЕБОВАНИЕ ДЛЯ РЕБИРТА ' + nextRebirth + ':</div>';
     if (reqInfo.isBossRequirement) {
         html += '<div style="font-size:14px;font-weight:bold;">👑 Победить босса:</div>';
     } else {
@@ -1486,7 +1486,7 @@ function renderRebirthInfo() {
         html += '<div style="font-size:13px;color:#fff;margin-top:2px;">«' + reqInfo.bossName + '»</div>';
     }
     html += '<div style="margin-top:8px;font-size:14px;font-weight:bold;color:' + (hasDefeatedBoss ? '#2ecc71' : '#e74c3c') + ';">';
-    html += hasDefeatedBoss ? '✅ ГОТОВО — можно сделать ребёрн!' : '❌ Условие ещё не выполнено';
+    html += hasDefeatedBoss ? '✅ ГОТОВО — можно сделать ребирт!' : '❌ Условие ещё не выполнено';
     html += '</div>';
     html += '</div>';
     html += '</div>';
@@ -1500,7 +1500,7 @@ function renderRebirthStats() {
     if (!rebirthStats.length) { c.innerHTML = "<div style='color:#888;'>Нет данных</div>"; return; } 
     c.innerHTML = rebirthStats.map(s => 
         '<div class="shop-item">' +
-            '<div><b>🔄 Ребёрн ' + s.rebirth + '</b></div>' +
+            '<div><b>🔄 Ребирт ' + s.rebirth + '</b></div>' +
             '<div>' +
                 '🌊 <b>Достигнута волна:</b> <span style="color:#f5af19;font-size:15px;font-weight:900;">' + (s.highestWave || s.highestCheckpoint || '?') + '</span><br>' +
                 '🌍 Мир: ' + (s.world || 'Лес начала') + '<br>' +
@@ -1524,7 +1524,7 @@ function renderGlobalStats() {
         '<div>⭐ Максимум звёзд: <b>' + maxPoints + '</b></div>' + 
         '<div>💀 Всего поражений: <b>' + defeatHistory.length + '</b></div>' + 
         '<div>🏆 Всего побед: <b>' + totalWins + '</b></div>' + 
-        '<div>🔄 Ребёрнов: <b>' + rebirthCount + '</b></div>' + 
+        '<div>🔄 Ребиртов: <b>' + rebirthCount + '</b></div>' + 
         (gameCompleted ? '<div>🏆 <b>ИГРА ПРОЙДЕНА!</b></div>' : ''); 
 }
 
