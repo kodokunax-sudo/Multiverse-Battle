@@ -313,8 +313,9 @@
             if (type === "giant_laser") {
                 if (a.hit === true || (state !== "active" && state !== "warning")) return;
                 var angle = number(a.angle, 0);
-                drawLine(ctx, x - Math.cos(angle) * 650, y - Math.sin(angle) * 650,
-                    x + Math.cos(angle) * 650, y + Math.sin(angle) * 650,
+                var beamLength = Math.max(1, number(a.beamLength, 800));
+                drawLine(ctx, x, y,
+                    x + Math.cos(angle) * beamLength, y + Math.sin(angle) * beamLength,
                     number(a.width, 18),
                     label + (state === "active" ? "" : " telegraph"),
                     state === "active" ? COLORS.active : COLORS.warning, state !== "active");
