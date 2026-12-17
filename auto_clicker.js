@@ -1059,7 +1059,7 @@
     }
 
     function resumeTimers() {
-        if (!running || document.hidden) return;
+        if (!running) return;
         var config = ensureConfig();
         config.points.filter(isPointReady).forEach(function (point) {
             if (!timers[point.id]) startPoint(point.id);
@@ -1276,7 +1276,6 @@
     // Hidden tabs keep the game and auto-clicker running. The browser may throttle timers,
     // but the clicker no longer pauses itself merely because the tab lost focus.
     window.addEventListener("focus", resumeTimers);
-    window.addEventListener("pagehide", pauseTimers);
     window.addEventListener("pageshow", resumeTimers);
     document.addEventListener("visibilitychange", function () {
         if (!document.hidden) resumeTimers();
