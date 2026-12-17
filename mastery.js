@@ -2,7 +2,7 @@
 // МАСТЕРСТВО КАРТ v3.0 — уровни 1-7
 // ============================================================
 // Ур.6: SUPER на уникальных боссах (3 заряда)
-// Ур.7: одна карта, переживает 1 ребиртх
+// Ур.7: одна карта, переживает 1 ребирт
 // ============================================================
 
 const MASTERY_MULT = [0, 0.60, 0.75, 0.85, 0.95, 1.00, 1.05, 1.30];
@@ -23,7 +23,7 @@ let powerPoints = 0;
 
 const MASTERY_GAIN_TEXT = {
     1: "60%", 2: "+15%", 3: "+10%", 4: "+10%", 5: "+5%",
-    6: "+5% + СУПЕР БОСС", 7: "+25% + ПРОХОД СКВОЗЬ РЕБИРТХ"
+    6: "+5% + СУПЕР БОСС", 7: "+25% + ПРОХОД СКВОЗЬ РЕБИРТ"
 };
 
 // ========== ПОЛУЧЕНИЕ ОЧКОВ СИЛЫ ==========
@@ -212,7 +212,7 @@ function upgradeMasteryMax(cardIndex) {
         card._level7 = true;
         card._level7Carry = 1;
         setTimeout(function() {
-            alert("🏆 МАКС УРОВЕНЬ ДОСТИГНУТ!\\n\\n" + card.name + " — уровень 7!\\n\\n• +30% характеристик\\n• Карта переживёт следующий ребиртх\\n• Только одна карта может быть 7★ одновременно");
+            alert("🏆 МАКС УРОВЕНЬ ДОСТИГНУТ!\\n\\n" + card.name + " — уровень 7!\\n\\n• +30% характеристик\\n• Карта переживёт следующий ребирт\\n• Только одна карта может быть 7★ одновременно");
         }, 300);
     }
 
@@ -268,9 +268,9 @@ function upgradeMastery(cardIndex) {
     if (targetLevel === 7) {
         if (typeof window !== 'undefined') window._level7CardId = card.id;
         card._level7 = true;
-        card._level7Carry = 1; // переживёт 1 ребиртх
+        card._level7Carry = 1; // переживёт 1 ребирт
         setTimeout(function() {
-            alert("🏆 МАКСИМУМ ДОСТИГНУТ!\n\n" + card.name + " — уровень 7!\n\n• +30% статов\n• Карта переживёт СЛЕДУЮЩИЙ ребиртх\n• После этого — потеряется при следующем\n• Только ОДНА карта может быть 7★\n• Может быть только одна 7★ одновременно");
+            alert("🏆 МАКСИМУМ ДОСТИГНУТ!\n\n" + card.name + " — уровень 7!\n\n• +30% статов\n• Карта переживёт СЛЕДУЮЩИЙ ребирт\n• После этого — потеряется при следующем\n• Только ОДНА карта может быть 7★\n• Может быть только одна 7★ одновременно");
         }, 300);
     }
 
@@ -349,7 +349,7 @@ function showMasteryModal(cardIndex) {
     else if (lvl === 4) currentBonusText = "+10% + способность (95%)";
     else if (lvl === 5) currentBonusText = "+5% + СУПЕР (100%)";
     else if (lvl === 6) currentBonusText = "+5% + СУПЕР БОСС (105%)";
-    else if (lvl === 7) currentBonusText = "+25% + РЕБИРТХ-ПРОХОД (130%)";
+    else if (lvl === 7) currentBonusText = "+25% + РЕБИРТ-ПРОХОД (130%)";
     html += '<div style="font-size:13px;color:#aaa;margin-bottom:15px;text-align:center;">Уровень: <span style="color:#ffd700;font-weight:900;">' + lvl + '/7</span> — <span style="color:#00d4ff;font-weight:bold;">' + currentBonusText + '</span></div>';
 
     html += '<div style="display:flex;gap:3px;margin-bottom:20px;">';
@@ -366,7 +366,7 @@ function showMasteryModal(cardIndex) {
     html += '<div style="opacity:' + (lvl >= 4 ? 1 : 0.4) + ';">' + (lvl >= 4 ? '✅' : '🔒') + ' 4: +10% + способность</div>';
     html += '<div style="opacity:' + (lvl >= 5 ? 1 : 0.4) + ';">' + (lvl >= 5 ? '✅' : '🔒') + ' 5: +5% + СУПЕР (арена)</div>';
     html += '<div style="opacity:' + (lvl >= 6 ? 1 : 0.4) + ';color:#ff8800;">' + (lvl >= 6 ? '✅' : '🔒') + ' 6: <b>СУПЕР на УНИКАЛЬНЫХ БОССАХ (3 заряда)</b></div>';
-    html += '<div style="opacity:' + (lvl >= 7 ? 1 : 0.4) + ';color:#ff00ff;">' + (lvl >= 7 ? '✅' : '🔒') + ' 7: <b>+25% статов + переживает 1 ребиртх</b><br><span style="font-size:10px;color:#aaa;">Только ОДНА карта на сейв!</span></div>';
+    html += '<div style="opacity:' + (lvl >= 7 ? 1 : 0.4) + ';color:#ff00ff;">' + (lvl >= 7 ? '✅' : '🔒') + ' 7: <b>+25% статов + переживает 1 ребирт</b><br><span style="font-size:10px;color:#aaa;">Только ОДНА карта на сейв!</span></div>';
     html += '</div>';
 
     if (lvl < 7) {
@@ -405,7 +405,7 @@ function showMasteryModal(cardIndex) {
             html += '<div style="background:rgba(255,50,50,0.2);border:2px solid #ff3333;border-radius:12px;padding:10px;margin-bottom:10px;text-align:center;color:#ff8888;font-weight:bold;">⚠️ ' + level7Check.reason + '</div>';
         }
         if (lvl + 1 === 7) {
-            html += '<div style="background:rgba(255,0,255,0.15);border:2px solid #ff00ff;border-radius:12px;padding:10px;margin-bottom:10px;font-size:11px;color:#ff88ff;text-align:center;">⚠️ ТОЛЬКО ОДНА карта может быть 7★!<br>Переживёт СЛЕДУЮЩИЙ ребиртх, потом потеряется</div>';
+            html += '<div style="background:rgba(255,0,255,0.15);border:2px solid #ff00ff;border-radius:12px;padding:10px;margin-bottom:10px;font-size:11px;color:#ff88ff;text-align:center;">⚠️ ТОЛЬКО ОДНА карта может быть 7★!<br>Переживёт СЛЕДУЮЩИЙ ребирт, потом потеряется</div>';
         }
 
         let maxPlan = getMasteryMaxUpgradePlan(card);
@@ -417,9 +417,9 @@ function showMasteryModal(cardIndex) {
     } else {
         html += '<div style="text-align:center;color:#ff00ff;font-size:18px;font-weight:900;padding:15px;text-shadow:0 0 15px #ff00ff;">🏆 7★ МАКСИМУМ!</div>';
         if (card._level7Carry > 0) {
-            html += '<div style="text-align:center;color:#88ff88;font-size:13px;margin-top:10px;">✅ Переживёт следующий ребиртх</div>';
+            html += '<div style="text-align:center;color:#88ff88;font-size:13px;margin-top:10px;">✅ Переживёт следующий ребирт</div>';
         } else {
-            html += '<div style="text-align:center;color:#ff8888;font-size:13px;margin-top:10px;">⚠️ Следующий ребиртх потеряет эту карту</div>';
+            html += '<div style="text-align:center;color:#ff8888;font-size:13px;margin-top:10px;">⚠️ Следующий ребирт потеряет эту карту</div>';
         }
     }
     html += '<button class="btn" style="width:100%;padding:10px;margin-top:10px;background:#555;" onclick="closeModal()">Закрыть</button>';
