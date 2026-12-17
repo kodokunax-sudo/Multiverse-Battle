@@ -136,7 +136,7 @@
     // Приёмы из ТВ-финала: лабиринт, манипуляции пространством/вероятностью,
     // рукопашные атаки Грандзебомы и её финальный залп.
     const patterns = [
-        "ЗАЛП АНТИ-СПИРАЛИ",
+        "ЗАЛП АНТИСПИРАЛЬЩИКА",
         "МНОГОКРАТНЫЙ УДАР ГРАНДЗЕБОМОЙ",
         "ШТОРМ АНТИСПИРАЛЬЩИКА",
         "РАЗРЕЗ ПРОСТРАНСТВА",
@@ -2345,7 +2345,7 @@
         overlay.id = "antiSpiralDreamEnding";
         overlay.setAttribute("role", "dialog");
         overlay.setAttribute("aria-modal", "true");
-        overlay.setAttribute("aria-label", "Концовка Анти-Спирали");
+        overlay.setAttribute("aria-label", "Концовка Антиспиральщика");
         overlay.style.cssText =
             "position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;" +
             "justify-content:center;padding:14px;overflow:auto;box-sizing:border-box;" +
@@ -3030,7 +3030,7 @@
                         let cloneShotDamage = Math.max(1, Math.floor(shot.damage * cloneMultiplier));
                         let moderatorBulletDamage = window.MBGetModeratorBulletDamage(asBossMaxHp);
                         if (moderatorBulletDamage !== null) cloneShotDamage = moderatorBulletDamage;
-                        asBossHit(cloneShotDamage, "ОРИГИНАЛ НАЙДЕН — УДАР ПО АНТИ-СПИРАЛИ!");
+                        asBossHit(cloneShotDamage, "ОРИГИНАЛ НАЙДЕН — УДАР ПО АНТИСПИРАЛЬЩИКУ!");
                         asBossDamageFlash = Math.max(asBossDamageFlash, 24);
                         asFlash = Math.max(asFlash, 10); asFlashColor = "#6deaff"; asShake = Math.max(asShake, 13);
                         asText(200, 132, "ВСЕ ФАЛЬШИВКИ РАССЫПАЛИСЬ!", "#8ff8ff", 76);
