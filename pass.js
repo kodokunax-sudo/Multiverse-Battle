@@ -14,6 +14,30 @@ let passBatchClaiming = false;
 let passBatchFollowups = [];
 let passBatchFollowupTimer = null;
 let passBatchWaitingForModal = false;
+let passActiveClaimTier = null;
+window.MBPassSelectionCallbacks = window.MBPassSelectionCallbacks || { dropLuck:null, compoundV:null, sukuna:null };
+window.MBClearPassSelectionCallbacks = function() {
+    window.MBPassSelectionCallbacks.dropLuck = null;
+    window.MBPassSelectionCallbacks.compoundV = null;
+    window.MBPassSelectionCallbacks.sukuna = null;
+};
+function passGetActiveClaimCompletion() {
+    const tier = Number(passActiveClaimTier) || 0;
+    return tier > 0 ? function() { passCompletePendingClaim(tier); } : null;
+}
+function passPendingChoiceResult(callback) {
+    return typeof callback === "function" ? { passPendingChoice:true } : null;
+}
+function passCompletePendingClaim(tier) {
+    tier = Math.floor(Number(tier) || 0);
+    if (tier < 1 || tier > passRewards.length || !passData || !Array.isArray(passData.claimedTiers)) return false;
+    if (passData.claimedTiers.includes(tier)) return false;
+    passData.claimedTiers.push(tier);
+    saveAll();
+    renderPass();
+    showFloatingText("✅ Награда этапа " + tier + " засчитана после выбора!", "#8bd8ff");
+    return true;
+}
 let _passGachaAnimationTimer = null;
 let _passGachaAnimationToken = 0;
 
@@ -123,24 +147,26 @@ function passGiveFreeSpins(type, amount) {
     return "Получено бесплатных круток: " + amount + ".";
 }
 
-function passGiveCompoundVFree() {
-    passData.freeCompoundVouchers = Math.max(0, Math.floor(Number(passData.freeCompoundVouchers) || 0)) + 1;
-    saveAll();
-    if (typeof renderShop === "function") renderShop();
-    if (passBatchClaiming) passQueueBatchFollowup(function() { showCompoundVModalFree(); });
-    else if (typeof showCompoundVModalFree === "function") showCompoundVModalFree();
-    showFloatingText("💉 Получен бесплатный Препарат V! Выбери героя.", "#b77bff");
-    return "Получен бесплатный Препарат V.";
+function passGiveCompoundVFree(onSelected) {
+    const completion = typeof onSelected === "function" ? onSelected : passGetActiveClaimCompletion();
+    if (!completion) {
+        passData.freeCompoundVouchers = Math.max(0, Math.floor(Number(passData.freeCompoundVouchers) || 0)) + 1;
+        saveAll();
+        if (typeof renderShop === "function") renderShop();
+        if (typeof showCompoundVModalFree === "function") showCompoundVModalFree();
+        return "Получен бесплатный Препарат V.";
+    }
+    const open = function() { showCompoundVModalFree(completion); };
+    if (passBatchClaiming) passQueueBatchFollowup(open);
+    else open();
+    return passPendingChoiceResult(completion);
 }
-function passGiveSukunaFingers() {
-    hasSukunaFingers = true;
-    saveAll();
-    if (typeof renderShop === "function") renderShop();
-    if (typeof updatePlayerStats === "function") updatePlayerStats();
-    if (passBatchClaiming) passQueueBatchFollowup(function() { showSukunaModal(); });
-    else if (typeof showSukunaModal === "function") showSukunaModal();
-    showFloatingText("🗿 Пальцы Сукуны получены бесплатно! Выбери героя.", "#ff5b67");
-    return "Бесплатные Пальцы Сукуны получены.";
+function passGiveSukunaFingers(onSelected) {
+    const completion = typeof onSelected === "function" ? onSelected : passGetActiveClaimCompletion();
+    const open = function() { showSukunaModal(completion); };
+    if (passBatchClaiming) passQueueBatchFollowup(open);
+    else open();
+    return passPendingChoiceResult(completion);
 }
 function passGiveItem(id, count, label, icon) {
     if (typeof addItem !== "function" || typeof ITEMS === "undefined" || !ITEMS[id]) {
@@ -168,11 +194,9 @@ function passGiveFatigueGuard() {
     showFloatingText("🛡️ Усталость сброшена. Иммунитет на 1 час!", "#2ecc71");
     return "Усталость сброшена, иммунитет действует 1 час.";
 }
-function passOpenDropLuckChoice(selectionType, multiplier) {
-    if (passBatchClaiming) {
-        passQueueBatchFollowup(function() { passOpenDropLuckChoice(selectionType, multiplier); });
-        return;
-    }
+function passOpenDropLuckChoice(selectionType, multiplier, onSelected) {
+    const completion = typeof onSelected === "function" ? onSelected : passGetActiveClaimCompletion();
+    const open = function() {
     if (typeof window.MBCancelModalAnimations === "function") window.MBCancelModalAnimations();
     if (typeof mbGetDropLuckPotionOptions !== "function") {
         showFloatingText("Зелье выбора сейчас недоступно.", "#ff7777"); return;
@@ -194,7 +218,14 @@ function passOpenDropLuckChoice(selectionType, multiplier) {
     html += '</div><button class="btn" style="width:100%;margin-top:10px;" onclick="closeModal()">Отмена</button>';
     const modal = document.getElementById("modalContent"), overlay = document.getElementById("modalOverlay");
     if (modal) modal.innerHTML = html;
-    if (overlay) overlay.style.display = "flex";
+    if (overlay) {
+        window.MBPassSelectionCallbacks.dropLuck = completion;
+        overlay.style.display = "flex";
+    }
+    };
+    if (passBatchClaiming) passQueueBatchFollowup(open);
+    else open();
+    return passPendingChoiceResult(completion);
 }
 function passFilterDropLuckOptions() {
     const input = document.getElementById("passDropPotionSearch"), query = input ? input.value.trim().toLowerCase() : "";
@@ -215,9 +246,12 @@ function passApplyDropLuckPotion(selectionType, optionIndex, multiplier) {
         mbRarityDropPotion = { rarity: target.rarity, expiresAt: expiresAt, multiplier: value };
         showFloatingText("🍀 Шанс редкости ×" + String(value).replace(".", ",") + ": " + target.rarity, "#d3a6ff");
     } else return;
+    const completion = window.MBPassSelectionCallbacks.dropLuck;
+    window.MBPassSelectionCallbacks.dropLuck = null;
     closeModal(); saveAll();
     if (typeof renderActiveBuffs === "function") renderActiveBuffs();
     if (typeof updatePlayerStats === "function") updatePlayerStats();
+    if (typeof completion === "function") completion();
 }
 const passRewards = [
     { name: "1 000 ⭐", icon: "⭐", apply() { return passGiveStars(1000); } },
@@ -236,9 +270,9 @@ const passRewards = [
     { name: "2 редкие карты", icon: "🔵🔵", apply() { return passGiveCards("Редкая", 2, "🔵"); } },
     { name: "1 500 ⚡ очков силы", icon: "⚡", apply() { return passGivePower(1500); } },
     { name: "5 000 ⭐", icon: "⭐", apply() { return passGiveStars(5000); } },
-    { name: "Настой выбора персонажа ×1,5", icon: "🧪", apply() { passOpenDropLuckChoice("characterDropLuck", 1.5); return "Настой выбора персонажа ×1,5 на 30 минут."; } },
+    { name: "Настой выбора персонажа ×1,5", icon: "🧪", apply() { return passOpenDropLuckChoice("characterDropLuck", 1.5, passGetActiveClaimCompletion()); } },
     { name: "1 легендарная карта", icon: "🟡", apply() { return passGiveCards("Легендарная", 1, "🟡", "legendary"); } },
-    { name: "Бесплатный Препарат V", icon: "💉", apply() { return passGiveCompoundVFree(); } },
+    { name: "Бесплатный Препарат V", icon: "💉", apply() { return passGiveCompoundVFree(passGetActiveClaimCompletion()); } },
     { name: "2 000 ⚡ + 2 000 ⭐", icon: "⚡⭐", apply() { passGivePower(2000); passGiveStars(2000); return "Получено 2 000 очков силы и 2 000 звёзд."; } },
     { name: "2 легендарных токена", icon: "🎰🎰", apply() { return passGiveTokens("legendary", 2); } },
     { name: "Тройные звёзды · 20 мин", icon: "🌟🌟", apply() { return passGiveBuff("tripleStars", 1200000, "Тройное получение звёзд на 20 минут", "🌟"); } },
@@ -247,7 +281,7 @@ const passRewards = [
     { name: "3 000 ⚡ очков силы", icon: "⚡", apply() { return passGivePower(3000); } },
     { name: "3 мёда", icon: "🍯🍯🍯", apply() { return passGiveItem("honey", 3, "Мёд", "🍯"); } },
     { name: "3 мифические карты", icon: "🔴🔴🔴", apply() { return passGiveCards("Мифическая", 3, "🔴"); } },
-    { name: "Пальцы Сукуны · бесплатно", icon: "🗿", apply() { return passGiveSukunaFingers(); } },
+    { name: "Пальцы Сукуны · бесплатно", icon: "🗿", apply() { return passGiveSukunaFingers(passGetActiveClaimCompletion()); } },
     { name: "15 000 ⭐", icon: "⭐", apply() { return passGiveStars(15000); } },
     {
         name: "4 000 ⚡ + 2 легендарные карты", icon: "⚡🟡",
@@ -267,7 +301,7 @@ const passRewards = [
     { name: "3 эпические карты + 5 000 ⭐", icon: "🟣⭐", apply() { passGiveCards("Эпик", 3, "🟣"); passGiveStars(5000); return "Получено 3 эпические карты и 5 000 звёзд."; } },
     { name: "5 000 ⚡ + 3 легендарных токена", icon: "⚡🎰", apply() { passGivePower(5000); passGiveTokens("legendary", 3); return "Получено 5 000 очков силы и 3 легендарных токена."; } },
     { name: "Тройной опыт · 30 мин", icon: "📊", apply() { return passGiveBuff("tripleExp", 1800000, "Тройной опыт на 30 минут", "📊"); } },
-    { name: "Настой удачи редкости ×1,5", icon: "🍀", apply() { passOpenDropLuckChoice("rarityDropLuck", 1.5); return "Настой удачи редкости ×1,5 на 30 минут."; } },
+    { name: "Настой удачи редкости ×1,5", icon: "🍀", apply() { return passOpenDropLuckChoice("rarityDropLuck", 1.5, passGetActiveClaimCompletion()); } },
     { name: "30 000 ⭐", icon: "⭐", apply() { return passGiveStars(30000); } },
     { name: "3 секретных токена", icon: "💎💎💎", apply() { return passGiveTokens("secret", 3); } },
     { name: "Урон ×4 · 10 мин", icon: "💥🔥", apply() { return passGiveBuff("quadDamage", 600000, "Урон ×4 на 10 минут", "💥"); } },
@@ -281,7 +315,7 @@ const passRewards = [
     { name: "5 секретных токенов", icon: "💎💎💎💎💎", apply() { return passGiveTokens("secret", 5); } },
     { name: "6 порций жареного мяса", icon: "🍖×6", apply() { return passGiveItem("cooked_meat", 6, "Жареное мясо", "🍖"); } },
     { name: "4 000 ⚡ + 2 бесплатные секретные крутки", icon: "⚡💎", apply() { passGivePower(4000); passGiveFreeSpins("secret", 2); return "Получено 4 000 очков силы и 2 бесплатные секретные крутки."; } },
-    { name: "Секретный настой выбора персонажа ×2", icon: "🧪💎", apply() { passOpenDropLuckChoice("characterDropLuck", 2); return "Секретный настой выбора персонажа ×2 на 30 минут."; } },
+    { name: "Секретный настой выбора персонажа ×2", icon: "🧪💎", apply() { return passOpenDropLuckChoice("characterDropLuck", 2, passGetActiveClaimCompletion()); } },
     { name: "100 000 ⭐", icon: "⭐", apply() { return passGiveStars(100000); } },
     { name: "5 секретных + 5 легендарных токенов", icon: "💎🎰", apply() { passGiveTokens("secret", 5); passGiveTokens("legendary", 5); return "Получено 5 секретных и 5 легендарных токенов."; } },
     { name: "Иммунитет к усталости · 1 час", icon: "🛡️", apply() { return passGiveFatigueGuard(); } },
@@ -433,30 +467,36 @@ function claimAllPassRewards() {
     savePassScroll();
     passBatchFollowups = [];
     passBatchClaiming = true;
-    let claimed=0, failed=0;
+    let claimed=0, pending=0, failed=0;
     try {
         tiers.forEach(function(tier) {
+            passActiveClaimTier = tier;
             try {
-                passRewards[tier-1].apply();
-                passData.claimedTiers.push(tier);
-                claimed++;
+                const result = passRewards[tier-1].apply();
+                if (result && result.passPendingChoice) pending++;
+                else {
+                    if (!passData.claimedTiers.includes(tier)) passData.claimedTiers.push(tier);
+                    claimed++;
+                }
             } catch(error) {
                 failed++;
                 console.error("[Мультиверс Пасс] Ошибка награды этапа "+tier+":",error);
-            }
+            } finally { passActiveClaimTier = null; }
         });
     } finally {
+        passActiveClaimTier = null;
         passBatchClaiming = false;
     }
-    saveAll();
-    renderPass();
-    setTimeout(restorePassScroll,0);
-    showFloatingText("🎁 Собрано наград: "+claimed+(failed ? " · ошибок: "+failed : ""),"#ffd700");
+    saveAll(); renderPass(); setTimeout(restorePassScroll,0);
+    showFloatingText("🎁 Получено сразу: "+claimed+
+        (pending ? " · ждут твоего выбора: "+pending : "")+
+        (failed ? " · ошибок: "+failed : ""),"#ffd700");
     if (passBatchFollowups.length) passBatchFollowupTimer=setTimeout(passRunNextBatchFollowup,120);
 }
 
 function claimPassReward(tier) {
-    if (tier < 1 || tier > 60) return;
+    tier = Math.floor(Number(tier) || 0);
+    if (tier < 1 || tier > passRewards.length) return;
     if (tier > passData.currentTier && (mode !== "moder" || !moderUnlocked)) {
         alert("🔒 Этот этап ещё не открыт! Нужно набрать больше опыта.");
         return;
@@ -465,29 +505,30 @@ function claimPassReward(tier) {
         alert("✅ Вы уже получили награду за этот этап!");
         return;
     }
-    // ★ СОХРАНЯЕМ ПОЗИЦИЮ СКРОЛЛА ★
     savePassScroll();
-    
-    let reward = passRewards[tier - 1];
-    let claimedRewardDetail = reward.apply();
-    passData.claimedTiers.push(tier);
-    saveAll();
-    renderPass();
-    
-    // ★ ВОССТАНАВЛИВАЕМ ПОЗИЦИЮ СКРОЛЛА ПОСЛЕ ПЕРЕРИСОВКИ ★
-    setTimeout(function() { restorePassScroll(); }, 0);
-    
-    if (tier === 60) {
-        setTimeout(() => {
-            alert("🎉 ПОЗДРАВЛЯЕМ! 🎉\n\nВы завершили Мультиверс Пасс!\nВсе 60 этапов пройдены!\n\n" + (claimedRewardDetail || "Финальная награда получена.") + "\n\nСпасибо за игру!");
-        }, 7000);
-    }
+    passActiveClaimTier = tier;
+    let rewardDetail;
+    let pendingChoice = false;
+    try {
+        rewardDetail = passRewards[tier-1].apply();
+        pendingChoice = !!(rewardDetail && rewardDetail.passPendingChoice);
+    } finally { passActiveClaimTier = null; }
+    if (pendingChoice) return;
+
+    if (!passData.claimedTiers.includes(tier)) passData.claimedTiers.push(tier);
+    saveAll(); renderPass(); setTimeout(restorePassScroll,0);
+    if (tier === 60) setTimeout(function() {
+        alert("🎉 ПОЗДРАВЛЯЕМ! 🎉\n\nВы завершили Мультиверс Пасс!\nВсе 60 этапов пройдены!\n\n" +
+            (rewardDetail || "Финальная награда получена.") + "\n\nСпасибо за игру!");
+    },7000);
 }
 
 function resetPass() {}
 
-function showCompoundVModalFree() {
+function showCompoundVModalFree(onSelected) {
     if (typeof window.MBCancelModalAnimations === "function") window.MBCancelModalAnimations();
+    const completion = typeof onSelected === "function" ? onSelected : null;
+    window.MBPassSelectionCallbacks.compoundV = completion;
     const freeCount=Math.max(0,Math.floor(Number(passData && passData.freeCompoundVouchers)||0));
     let html='<h2>💉 Бесплатный Препарат V</h2><p style="color:#bda0ff;font-size:12px;">Бесплатных применений: '+freeCount+'</p><div style="max-height:300px;overflow-y:auto;">';
     const teamCards=Array.isArray(team)?team.map(function(idx){return myCards[idx];}).filter(Boolean):[];
@@ -503,15 +544,19 @@ function showCompoundVModalFree() {
     const overlay=document.getElementById("modalOverlay"); if(overlay) overlay.style.display="flex";
 }
 function applyCompoundVFree(name) {
-    if(!passData || Number(passData.freeCompoundVouchers)<=0 || !Array.isArray(myCards) ||
-        !myCards.some(function(card){return card && card.name===name;})) {
+    const completion = window.MBPassSelectionCallbacks.compoundV;
+    const isPassChoice = typeof completion === "function";
+    if ((!isPassChoice && (!passData || Number(passData.freeCompoundVouchers)<=0)) ||
+        !Array.isArray(myCards) || !myCards.some(function(card){return card && card.name===name;})) {
         showFloatingText("Нет доступного бесплатного Препарата V.","#ff7777"); return;
     }
     if(hasCompoundV[name]) return;
     hasCompoundV[name]=true;
-    passData.freeCompoundVouchers=Math.max(0,Math.floor(Number(passData.freeCompoundVouchers)||0)-1);
+    if(!isPassChoice) passData.freeCompoundVouchers=Math.max(0,Math.floor(Number(passData.freeCompoundVouchers)||0)-1);
+    window.MBPassSelectionCallbacks.compoundV=null;
     saveAll(); renderAll(); updatePlayerStats(); closeModal();
     showFloatingText("💉 Препарат V: "+name+" (бесплатно)!","#9b59b6");
+    if(isPassChoice) completion();
 }
 
 // ★ ФИКС: renderPass() теперь сохраняет и восстанавливает скролл ★
