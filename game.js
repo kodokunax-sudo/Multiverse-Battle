@@ -1875,6 +1875,7 @@ function loadGameData(d) {
         passData.claimedTiers = d.passData.claimedTiers || [];
         passData.freeStarGachaSpins = Math.max(0, Math.floor(Number(d.passData.freeStarGachaSpins) || 0));
         passData.freeSecretGachaSpins = Math.max(0, Math.floor(Number(d.passData.freeSecretGachaSpins) || 0));
+        passData.freeCompoundVouchers = Math.max(0, Math.floor(Number(d.passData.freeCompoundVouchers) || 0));
     }
     mbLoadStatsFromSave(d);
 }
@@ -1995,7 +1996,7 @@ function initNewGame() {
         { name: "АФК 5", team: [] }
     ];
     dailyRewards = { currentDay: 1, lastClaimDate: null, claimedToday: false };
-    passData = { currentTier: 1, passExp: 0, claimedTiers: [], freeStarGachaSpins: 0, freeSecretGachaSpins: 0 };
+    passData = { currentTier: 1, passExp: 0, claimedTiers: [], freeStarGachaSpins: 0, freeSecretGachaSpins: 0, freeCompoundVouchers: 0 };
     if (typeof setPowerPoints === 'function') setPowerPoints(0);
     if (typeof resetInventory === 'function') resetInventory();
     
@@ -3562,16 +3563,19 @@ function showFloatingText(text, color) {
     setTimeout(() => el.remove(), phoneMode ? 650 : 1000);
 }
 function showModal(title, content) { 
+    if (typeof window.MBCancelModalAnimations === "function") window.MBCancelModalAnimations();
     if (typeof sfxUIModalOpen === 'function') sfxUIModalOpen(); 
     let el = document.getElementById("modalContent"); 
     if (el) el.innerHTML = '<h2>' + title + '</h2><p style="margin-top:10px;white-space:pre-line;">' + content + '</p><button class="btn btn-primary" style="width:100%;padding:12px;" onclick="closeModal()">Закрыть</button>'; 
     el = document.getElementById("modalOverlay"); 
     if (el) el.style.display = "flex"; 
 }
-function closeModal() { 
-    if (typeof sfxUIModalClose === 'function') sfxUIModalClose(); 
-    let el = document.getElementById("modalOverlay"); 
-    if (el) el.style.display = "none"; 
+function closeModal() {
+    if (typeof window.MBCancelModalAnimations === "function") window.MBCancelModalAnimations();
+    if (typeof sfxUIModalClose === "function") sfxUIModalClose();
+    const overlay = document.getElementById("modalOverlay");
+    if (overlay) overlay.style.display = "none";
+    if (typeof passHandleBatchFollowupModalClosed === "function") passHandleBatchFollowupModalClosed();
 }
 function startFireEffectPassive(damage, durationMs) { if (fireInterval) { clearInterval(fireInterval); fireInterval = null; } let elapsed = 0; fireInterval = setInterval(() => { if (!currentEnemy || currentEnemy.hp <= 0 || (typeof mbIsWaystarChallengeLocked === "function" && mbIsWaystarChallengeLocked())) { if (fireInterval) { clearInterval(fireInterval); fireInterval = null; } return; } currentEnemy.hp -= damage; showFloatingText("🔥 -" + damage, "#ff6b6b"); renderEnemy(); elapsed += 2000; if (elapsed >= durationMs || currentEnemy.hp <= 0) { if (fireInterval) { clearInterval(fireInterval); fireInterval = null; } if (currentEnemy && currentEnemy.hp <= 0) victory(); } }, 2000); }
 
@@ -3663,35 +3667,30 @@ function processOfflineProgress() {
 // ========== ПАЛЬЦЫ СУКУНЫ ==========
 function showSukunaModal() {
     if (!hasSukunaFingers && mode !== "moder") return;
-    let html = '<h2>🗿 Выберите героя для Пальцев Сукуны</h2><div style="max-height:300px;overflow-y:auto;">';
-    if (!team.length) {
-        html += '<p style="color:#888;">Нет героев в команде.</p>';
-    } else {
-        team.forEach(function(idx) {
-            const cd = myCards[idx];
-            if (!cd) return;
-            const isTarget = sukunaTarget === cd.name && sukunaExpireTime > Date.now();
-            const safeName = cd.name.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-            const call = isTarget ? "" : "applySukuna('" + safeName + "')";
-            html += '<div class="team-select-item ' + (isTarget ? "disabled" : "") + '" onclick="' + call + '"><span>' +
-                escapeHtml(cd.name) + '</span><span>' + (isTarget ? "✅ Активен" : "▶ Выбрать") + '</span></div>';
-        });
-    }
-    html += '</div><button class="btn" style="width:100%;margin-top:10px;background:#e74c3c;" onclick="closeModal()">Отмена</button>';
-    let el = document.getElementById("modalContent");
-    if (el) el.innerHTML = html;
-    el = document.getElementById("modalOverlay");
-    if (el) el.style.display = "flex";
+    if (typeof window.MBCancelModalAnimations === "function") window.MBCancelModalAnimations();
+    let html='<h2>🗿 Выберите героя для Пальцев Сукуны</h2><div style="max-height:300px;overflow-y:auto;">';
+    const squad=Array.isArray(team)?team.map(function(idx){return myCards[idx];}).filter(Boolean):[];
+    const targets=squad.length?squad:(Array.isArray(myCards)?myCards.filter(Boolean):[]);
+    if(!targets.length) html+='<p style="color:#888;">Нет доступных героев. Награда останется у тебя, пока не появятся карты.</p>';
+    else targets.forEach(function(cd){
+        const active=sukunaTarget===cd.name && sukunaExpireTime>Date.now();
+        const safe=String(cd.name).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+        const call=active?"":"applySukuna('"+safe+"')";
+        html+='<div class="team-select-item '+(active?"disabled":"")+'" onclick="'+call+'"><span>'+
+            escapeHtml(cd.name)+'</span><span>'+(active?"✅ Активен":"▶ Выбрать")+'</span></div>';
+    });
+    html+='</div><button class="btn" style="width:100%;margin-top:10px;background:#e74c3c;" onclick="closeModal()">Закрыть</button>';
+    const modal=document.getElementById("modalContent"); if(modal) modal.innerHTML=html;
+    const overlay=document.getElementById("modalOverlay"); if(overlay) overlay.style.display="flex";
 }
 function applySukuna(name) {
-    if (!hasSukunaFingers) return;
-    sukunaTarget = name;
-    sukunaExpireTime = Date.now() + 3600000;
-    saveAll();
-    renderAll();
-    updatePlayerStats();
-    closeModal();
-    showFloatingText("🗿 Пальцы Сукуны: " + name + " усилен на 1 час!", "#ff4444");
+    if(!hasSukunaFingers) return;
+    if(!Array.isArray(myCards)||!myCards.some(function(card){return card && card.name===name;})) {
+        showFloatingText("Такого героя больше нет в коллекции.","#ff7777"); return;
+    }
+    sukunaTarget=name; sukunaExpireTime=Date.now()+3600000;
+    saveAll(); renderAll(); updatePlayerStats(); closeModal();
+    showFloatingText("🗿 Пальцы Сукуны: "+name+" усилен на 1 час!","#ff4444");
 }
 window.buySukuna = function () {
     const cost = 21000;
@@ -3745,7 +3744,25 @@ function grantBossGachaReward(bossWave) {
     saveAll();
     if (typeof renderGachaTab === 'function') renderGachaTab();
 }
-function forceStopGachaAnimation() { closeModal(); gachaAnimationActive = false; gachaAnimationData = null; }
+window.MBCancelGachaAnimation = function() {
+    window.__mbGachaAnimationToken = (Number(window.__mbGachaAnimationToken) || 0) + 1;
+    if (typeof window.__mbGachaAnimationTimer !== "undefined" && window.__mbGachaAnimationTimer !== null) {
+        clearTimeout(window.__mbGachaAnimationTimer);
+        window.__mbGachaAnimationTimer = null;
+    }
+    if (typeof gachaAnimationActive !== "undefined") gachaAnimationActive = false;
+};
+window.MBCancelModalAnimations = function() {
+    if (typeof window.MBCancelGachaAnimation === "function") window.MBCancelGachaAnimation();
+    if (typeof window.MBStopPassGachaAnimation === "function") window.MBStopPassGachaAnimation();
+};
+
+function forceStopGachaAnimation() {
+    if (typeof window.MBCancelGachaAnimation === "function") window.MBCancelGachaAnimation();
+    closeModal();
+    gachaAnimationActive = false;
+    gachaAnimationData = null;
+}
 function performGacha(type) {
     initAudio();
     checkGachaReset();
@@ -3956,7 +3973,59 @@ function rollGachaRarity(type) {
 function getRarityColor(rarity) { let colors = { "Обычная": "#ffffff", "Редкая": "#17a2b8", "Сверх редкая": "#28a745", "Эпик": "#9b59b6", "Мифическая": "#e74c3c", "Легендарная": "#ffd700", "Секретная": "#ff6b6b", "Звёздная": "#f3f9ff" }; return colors[rarity] || "#ffffff"; }
 function getRarityEmoji(rarity) { let emojis = { "Обычная": "⚪", "Редкая": "🔵", "Сверх редкая": "🟢", "Эпик": "🟣", "Мифическая": "🔴", "Легендарная": "🟡", "Секретная": "💎", "Звёздная": "🌟" }; return emojis[rarity] || "❓"; }
 function getCardResultHTML(card) { let rarityColor = getRarityColor(card.rarity); let rarityEmoji = getRarityEmoji(card.rarity); let cardImg = typeof getCardImage === 'function' ? getCardImage(card.name) : null; let imgHTML = cardImg ? '<img src="' + cardImg + '" style="width:100px;height:100px;border-radius:12px;object-fit:cover;margin-bottom:10px;">' : ''; return '<div style="text-align:center;">' + '<div style="font-size:64px;margin-bottom:10px;">' + rarityEmoji + '</div>' + imgHTML + '<div style="font-size:32px;font-weight:900;color:' + rarityColor + ';text-shadow: 0 0 30px ' + rarityColor + ';margin-bottom:8px;">' + card.name + '</div>' + '<div class="rarity-tag ' + rarityColors[card.rarity] + '" style="font-size:18px;padding:10px 25px;">' + card.rarity + '</div>' + '<div style="margin-top:15px;font-size:18px;">💪 ' + card.damage + ' ❤️ ' + card.hp + '</div>' + (card.ability ? '<div style="margin-top:10px;color:#f5af19;font-weight:bold;">✨ ' + card.ability.desc + '</div>' : '') + '</div>'; }
-function startGachaAnimation(card, type) { let availableRarities = []; switch(type) { case "common": availableRarities = ["Обычная", "Редкая", "Сверх редкая", "Эпик", "Мифическая"]; break; case "rare": availableRarities = ["Обычная", "Редкая", "Сверх редкая", "Эпик", "Мифическая"]; break; case "superRare": availableRarities = ["Редкая", "Сверх редкая", "Эпик", "Мифическая", "Легендарная"]; break; case "epic": availableRarities = ["Сверх редкая", "Эпик", "Мифическая", "Легендарная", "Секретная"]; break; case "mythic": availableRarities = ["Эпик", "Мифическая", "Легендарная", "Секретная"]; break; case "legendary": availableRarities = ["Мифическая", "Легендарная", "Секретная"]; break; case "secret": availableRarities = ["Легендарная", "Секретная"]; break; case "star": availableRarities = ["Секретная", "Звёздная"]; break; default: availableRarities = ["Обычная", "Редкая", "Сверх редкая", "Эпик"]; } let fakeCards = []; for (let i = 0; i < 8; i++) { let randomRarity = availableRarities[Math.floor(Math.random() * availableRarities.length)]; let fc = createCard(randomRarity, { preview: true }); if (fc) fakeCards.push(fc); } fakeCards.push(card); gachaAnimationActive = true; let modalContent = document.getElementById("modalContent"); let modalOverlay = document.getElementById("modalOverlay"); if (!modalContent || !modalOverlay) { gachaAnimationActive = false; return; } modalOverlay.style.display = "flex"; let index = 0; let totalFlashes = 24; let flashCount = 0; let speed = 80; function flashNextCard() { if (flashCount >= totalFlashes) { modalContent.innerHTML = '<h2>🎰 Выпала карта!</h2>' + getCardResultHTML(card) + '<button class="btn btn-primary" style="width:100%;padding:12px;margin-top:15px;" onclick="closeModal()">ЗАБРАТЬ</button>'; if (typeof sfxCardObtain === 'function') sfxCardObtain(); gachaAnimationActive = false; return; } let currentCard = fakeCards[index % fakeCards.length]; let rarityColor = getRarityColor(currentCard.rarity); modalContent.innerHTML = '<h2>🎰 Крутка...</h2>' + '<div style="text-align:center;padding:10px;">' + '<div style="font-size:48px;margin-bottom:10px;">🎴</div>' + '<div style="font-size:28px;font-weight:900;color:' + rarityColor + ';text-shadow: 0 0 20px ' + rarityColor + ';margin-bottom:8px;">' + currentCard.name + '</div>' + '<div class="rarity-tag ' + rarityColors[currentCard.rarity] + '" style="font-size:16px;padding:8px 20px;">' + currentCard.rarity + '</div>' + '<div style="margin-top:12px;font-size:16px;">💪 ' + currentCard.damage + ' ❤️ ' + currentCard.hp + '</div>' + '</div>' + '<button class="btn" style="width:100%;padding:8px;margin-top:10px;background:#e74c3c;border:none;color:white;font-weight:bold;" onclick="closeModal();gachaAnimationActive=false;">⏭️ ПРОПУСТИТЬ</button>'; index++; flashCount++; if (flashCount > totalFlashes * 0.7) speed += 40; else if (flashCount > totalFlashes * 0.5) speed += 20; else if (flashCount > totalFlashes * 0.3) speed += 10; setTimeout(flashNextCard, speed); } flashNextCard(); }
+function startGachaAnimation(card, type) {
+    if (typeof window.MBCancelModalAnimations === "function") window.MBCancelModalAnimations();
+    const token=(Number(window.__mbGachaAnimationToken)||0)+1;
+    window.__mbGachaAnimationToken=token;
+    window.__mbGachaAnimationTimer=null;
+    const pools={
+        common:["Обычная","Редкая","Сверх редкая","Эпик","Мифическая"],
+        rare:["Обычная","Редкая","Сверх редкая","Эпик","Мифическая"],
+        superRare:["Редкая","Сверх редкая","Эпик","Мифическая","Легендарная"],
+        epic:["Сверх редкая","Эпик","Мифическая","Легендарная","Секретная"],
+        mythic:["Эпик","Мифическая","Легендарная","Секретная"],
+        legendary:["Мифическая","Легендарная","Секретная"],
+        secret:["Легендарная","Секретная"],
+        star:["Секретная","Звёздная"]
+    };
+    const pool=pools[type]||["Обычная","Редкая","Сверх редкая","Эпик"];
+    const previews=[];
+    for(let i=0;i<8;i++){
+        const fake=createCard(pool[Math.floor(Math.random()*pool.length)],{preview:true});
+        if(fake) previews.push(fake);
+    }
+    previews.push(card);
+    gachaAnimationActive=true;
+    const modal=document.getElementById("modalContent");
+    const overlay=document.getElementById("modalOverlay");
+    if(!modal||!overlay){gachaAnimationActive=false;return;}
+    overlay.style.display="flex";
+    let i=0,flashes=0,speed=80;
+    function tick(){
+        if(token!==window.__mbGachaAnimationToken) return;
+        window.__mbGachaAnimationTimer=null;
+        if(flashes>=24){
+            modal.innerHTML='<h2>🎰 Выпала карта!</h2>'+getCardResultHTML(card)+
+                '<button class="btn btn-primary" style="width:100%;padding:12px;margin-top:15px;" onclick="closeModal()">ЗАБРАТЬ</button>';
+            if(typeof sfxCardObtain==="function") sfxCardObtain();
+            gachaAnimationActive=false;
+            return;
+        }
+        const current=previews[i%previews.length];
+        const color=getRarityColor(current.rarity);
+        modal.innerHTML='<h2>🎰 Крутка...</h2><div style="text-align:center;padding:10px;">'+
+            '<div style="font-size:48px;margin-bottom:10px;">🎴</div>'+
+            '<div style="font-size:28px;font-weight:900;color:'+color+';text-shadow:0 0 20px '+color+';margin-bottom:8px;">'+
+            escapeHtml(current.name)+'</div><div class="rarity-tag '+rarityColors[current.rarity]+
+            '" style="font-size:16px;padding:8px 20px;">'+current.rarity+'</div>'+
+            '<div style="margin-top:12px;font-size:16px;">💪 '+current.damage+' ❤️ '+current.hp+'</div></div>'+
+            '<button class="btn" style="width:100%;padding:8px;margin-top:10px;background:#e74c3c;border:none;color:white;font-weight:bold;" onclick="closeModal()">⏭️ ПРОПУСТИТЬ</button>';
+        i++;flashes++;
+        if(flashes>16) speed+=40; else if(flashes>12) speed+=20; else if(flashes>7) speed+=10;
+        window.__mbGachaAnimationTimer=setTimeout(tick,speed);
+    }
+    tick();
+}
 
 // ============================================================
 // ГЕНЕРАЦИЯ ВРАГА
@@ -5544,7 +5613,8 @@ window.buyShopItem = function (i) {
 };
 
 function showCompoundVModal(shopIndex) {
-    const shopItem = Number.isInteger(Number(shopIndex)) && shopItems[Number(shopIndex)] &&
+    if (typeof window.MBCancelModalAnimations === "function") window.MBCancelModalAnimations();
+    const shopItem = Number.isInteger(Number(shopIndex)) &&
         shopItems[Number(shopIndex)].type === "compoundV" ? shopItems[Number(shopIndex)] : null;
     const cost = shopItem ? (Number(shopItem.cost) || 7000) : 7000;
     if (mode !== "moder" && points < cost) return;
@@ -5911,7 +5981,7 @@ function doRebirth() {
         if (typeof window.setEquipmentData === 'function') window.setEquipmentData({ weapon: null, armor: null });
     }
     resetDailyRewards();
-    passData = { currentTier: 1, passExp: 0, claimedTiers: [], freeStarGachaSpins: 0, freeSecretGachaSpins: 0 };
+    passData = { currentTier: 1, passExp: 0, claimedTiers: [], freeStarGachaSpins: 0, freeSecretGachaSpins: 0, freeCompoundVouchers: 0 };
     for (let i = 0; i < 3; i++) { let c = createCard(getRandomRarity()); if (c) myCards.push(c); } 
     
     if (_level7CardSave) {
