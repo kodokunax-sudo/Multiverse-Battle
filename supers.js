@@ -28,6 +28,7 @@ const SUPER_CHARGES_PER_HERO = {
     "Бог Усопп":                3,
     "Зено":                     1,
     "Анти-спираль":             3,
+    "Антиспиральщик":             3,
     "Молодой Гарп":             3,
     "Им (Правитель)":           3,
     "Космический Дэнди":        10,
@@ -1776,6 +1777,9 @@ const superAbilities = {
         }
     }
 };
+
+// Текущее имя карты в data.js; сохраняем её существующий SUPER под обоими именами.
+superAbilities["Антиспиральщик"] = superAbilities["Анти-спираль"];
 
 /* ===== PATCH: THE BOYS — ACTIVE SUPERS ===== */
 function registerBoysSuper(cardName, cfg) {
@@ -5005,7 +5009,7 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
     var n = cardName || getSecretHeartMainCardName();
     var known = {
         "Такаба":1, "Луффи: Ника, Бог Солнца":1, "Космический Гароу":1,
-        "Сайтама":1, "Борос":1, "Бог Усопп":1, "Зено":1, "Анти-спираль":1,
+        "Сайтама":1, "Борос":1, "Бог Усопп":1, "Зено":1, "Анти-спираль":1, "Антиспиральщик":1,
         "Молодой Гарп":1, "Им (Правитель)":1, "Космический Дэнди":1, "Кайдо":1,
         "Император Марк":1, "Деку (100%)":1, "Всемогущий (прайм)":1, "Белоус":1, "ДИО Over Heaven":1, "ДИО (кастрированный)":1
     };
@@ -5163,7 +5167,7 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
         ctx0.save(); ctx0.beginPath(); heartPath(ctx0,s); ctx0.clip();
         ctx0.fillStyle="#a9f1ff"; ctx0.globalAlpha=.35; ctx0.fillRect(-s*1.3,-s*1.3,s*.6,s*2.6); ctx0.globalAlpha=1; ctx0.restore();
         ctx0.strokeStyle="#dffaff"; ctx0.lineWidth=1; heartPath(ctx0,s); ctx0.stroke();
-    } else if (n === "Анти-спираль") {
+    } else if (n === "Анти-спираль" || n === "Антиспиральщик") {
         fillHeart(ctx0, s, "#09090f", "#ff4fc8", 2, "#ff00a8");
         ctx0.strokeStyle="#7d36ff"; ctx0.lineWidth=Math.max(1,s*.12);
         ctx0.beginPath();
