@@ -26,6 +26,8 @@
     var bossFallbackInProgress = false;
     var lastHandledBossWave = null;
     var bossFallbackTimer = null;
+    var bossCandidateWave = null;
+    var bossCandidateSince = 0;
 
     function getSlotData() {
         try {
@@ -1086,74 +1088,140 @@
     function stop() {
         running = false;
         Object.keys(timers).forEach(stopPoint);
+        if (bossFallbackTimer) {
+            window.clearTimeout(bossFallbackTimer);
+            bossFallbackTimer = null;
+        }
+        if (bossFallbackInProgress) finishBossFarmFallback(true);
+        bossCandidateWave = null;
+        bossCandidateSince = 0;
         if (launcher) launcher.textContent = "🖱️ Авто-кликер";
         updateStatus();
         renderMarkers();
     }
 
+    function isBossFarmFightScreenActive() {
+        var battleTab = document.getElementById("battleTab");
+        var fightSubTab = document.getElementById("fightSubTab");
+        return !!(battleTab && battleTab.classList.contains("active") &&
+            fightSubTab && fightSubTab.classList.contains("active"));
+    }
+
     function isBlockingBossForBossFarm() {
         if (typeof currentEnemy === "undefined" || !currentEnemy ||
             currentEnemy.isBoss !== true || Number(currentEnemy.hp) <= 0) return false;
-        return typeof window.MBAutoClickerHasPendingBossStart === "function"
-            ? window.MBAutoClickerHasPendingBossStart()
-            : false;
+        if (isBossFightActive()) return false;
+        return typeof window.MBAutoClickerHasPendingBossStart === "function" &&
+            window.MBAutoClickerHasPendingBossStart();
+    }
+
+    function finishBossFarmFallback(returnToFight) {
+        if (bossFallbackTimer) {
+            window.clearTimeout(bossFallbackTimer);
+            bossFallbackTimer = null;
+        }
+        if (returnToFight && isBattleFightTabActive() &&
+            typeof switchSubTab === "function") {
+            switchSubTab("fight", "battleTab");
+        }
+        bossFallbackInProgress = false;
+        bossCandidateWave = null;
+        bossCandidateSince = 0;
+        updateStatus();
+        renderMarkers();
     }
 
     function handleBossFarmCheckpointFallback() {
         if (!running || document.hidden || bossFallbackInProgress) return;
         var config = ensureConfig();
-        if (!config.bossFarmUnlocked || config.activePreset !== "bossfarm") return;
-
-        var bossWave = Number(typeof wave !== "undefined" ? wave : 0);
-        // Wave 50 is the fallback itself. Never loop by teleporting to wave 50 again.
-        if (!Number.isFinite(bossWave) || bossWave <= 50) return;
-        if (lastHandledBossWave === bossWave || !isBlockingBossForBossFarm()) return;
-
-        if (typeof highestCheckpoint === "undefined" || Number(highestCheckpoint) < 50) {
-            lastHandledBossWave = bossWave;
-            notify("Босс на волне " + bossWave + ": чекпоинт 50 ещё не открыт.", "#ffbb88");
+        if (!config.bossFarmUnlocked || config.activePreset !== "bossfarm") {
+            bossCandidateWave = null;
+            bossCandidateSince = 0;
             return;
         }
 
+        // Do not discover bosses from another tab, the checkpoint screen, or an active arena.
+        if (!isBossFarmFightScreenActive() || isBossFightActive()) {
+            bossCandidateWave = null;
+            bossCandidateSince = 0;
+            return;
+        }
+
+        var bossWave = Number(typeof wave !== "undefined" ? wave : 0);
+        // Wave 50 is the fallback itself. Never loop by teleporting to wave 50 again.
+        if (!Number.isFinite(bossWave) || bossWave <= 50 ||
+            lastHandledBossWave === bossWave || !isBlockingBossForBossFarm()) {
+            bossCandidateWave = null;
+            bossCandidateSince = 0;
+            return;
+        }
+
+        // Require the same pending boss to remain on screen for 500 ms.
+        // This avoids reacting to transient button states during generateEnemy().
+        if (bossCandidateWave !== bossWave) {
+            bossCandidateWave = bossWave;
+            bossCandidateSince = Date.now();
+            return;
+        }
+        if (Date.now() - bossCandidateSince < 500) return;
+
+        if (typeof highestCheckpoint === "undefined" || Number(highestCheckpoint) < 50) {
+            lastHandledBossWave = bossWave;
+            bossCandidateWave = null;
+            bossCandidateSince = 0;
+            notify("Босс на волне " + bossWave + ": чекпоинт 50 ещё не открыт.", "#ffbb88");
+            return;
+        }
         if (typeof window.MBAutoClickerSelectCheckpoint !== "function") {
             notify("Не найдена функция перехода на чекпоинт 50.", "#ff8888");
             return;
         }
 
+        var enemyAtFallback = currentEnemy;
         bossFallbackInProgress = true;
         lastHandledBossWave = bossWave;
-        pauseTimers();
-        notify("👑 Обнаружен непроходимый босс. Возвращаюсь на чекпоинт 50.", "#f5d477");
+        bossCandidateWave = null;
+        bossCandidateSince = 0;
+        notify("👑 Непропускаемый босс на волне " + bossWave + ". Перехожу на чекпоинт 50.", "#f5d477");
 
+        // Keep the clicker running. The attack/rest controls are temporarily hidden
+        // inside the checkpoint tab, and their timers naturally resume hitting them
+        // as soon as the Fight tab is restored. Clearing timers here caused stalls.
         if (typeof switchSubTab === "function") {
             switchSubTab("checkpoint", "battleTab");
         }
 
         bossFallbackTimer = window.setTimeout(function () {
             bossFallbackTimer = null;
-            if (!running || !isBlockingBossForBossFarm() ||
-                Number(typeof wave !== "undefined" ? wave : 0) !== bossWave) {
-                bossFallbackInProgress = false;
-                resumeTimers();
+            var encounterStillSame =
+                running &&
+                !document.hidden &&
+                Number(typeof wave !== "undefined" ? wave : 0) === bossWave &&
+                typeof currentEnemy !== "undefined" &&
+                currentEnemy === enemyAtFallback &&
+                currentEnemy && currentEnemy.isBoss === true &&
+                Number(currentEnemy.hp) > 0;
+
+            if (!encounterStillSame) {
+                finishBossFarmFallback(true);
                 return;
             }
 
             var jumped = window.MBAutoClickerSelectCheckpoint(50);
             if (!jumped) {
-                bossFallbackInProgress = false;
-                resumeTimers();
-                notify("Не удалось выбрать чекпоинт 50.", "#ff8888");
+                finishBossFarmFallback(true);
+                notify("Не удалось выбрать чекпоинт 50. Авто-кликер продолжает работу.", "#ff8888");
                 return;
             }
 
-            window.setTimeout(function () {
-                if (typeof switchSubTab === "function") switchSubTab("fight", "battleTab");
-                bossFallbackInProgress = false;
+            // Briefly show the checkpoint transition, then return to Fight.
+            bossFallbackTimer = window.setTimeout(function () {
+                bossFallbackTimer = null;
+                finishBossFarmFallback(true);
                 lastHandledBossWave = null;
-                resumeTimers();
-                notify("✅ Возврат на волну 50. Продолжаю фарм.", "#8dffc2");
-            }, 180);
-        }, 120);
+                notify("✅ Возврат на волну 50. Фарм продолжается.", "#8dffc2");
+            }, 240);
+        }, 180);
     }
 
     function syncVisibility() {
