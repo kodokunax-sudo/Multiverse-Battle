@@ -262,7 +262,7 @@
     let silentStartupMode = false;
     const activeLoadingRequests = new Set();
 
-    // On phones, keep only the tracks needed for normal play and Anti-Spiral
+    // On phones, keep only the tracks needed for normal play and Antispiralshchik
     // as in-memory Blob URLs. Cache the remaining tracks on disk without keeping
     // every full MP3/GIF decoded or referenced in JavaScript memory.
     const LOW_MEMORY_MODE = (function() {
