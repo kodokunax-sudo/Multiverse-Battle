@@ -599,7 +599,7 @@
         var shiftX = !telegraph ? vx * t : 0;
         var shiftY = !telegraph ? vy * t : 0;
 
-        // Anti-Spiral stores attack kinds in "kind" and warning counters in "warning".
+        // Antispiralshchik stores attack kinds in "kind" and warning counters in "warning".
         if (type === "sweep" || type === "barrierlaser") {
             var sweepOrientation = String(attack.orientation || "horizontal").toLowerCase();
             var sweepThickness = Math.max(12, Number(attack.thickness) || Number(attack.width) || 22);
@@ -1217,7 +1217,7 @@
             return { x: goalX, y: goalY };
         }
 
-        // Anti-Spiral fallback: patrol near the boss, never follow Giorno.
+        // Antispiralshchik fallback: patrol near the boss, never follow Giorno.
         if (ctx.type === "antispiral") {
             var antiBoss = typeof window.getAntiSpiralBossPosition === "function"
                 ? window.getAntiSpiralBossPosition() : null;
@@ -2640,7 +2640,7 @@
         var driftX = calm ? Math.sin(current / 420 + state.orbitPhase) * 2.6 : 0;
         var driftY = calm ? Math.cos(current / 610 + state.orbitPhase) * 2.1 : 0;
         if (antiInfo) {
-            // Never mix free-flight steering with the Anti-Spiral gravity controller.
+            // Never mix free-flight steering with the Antispiralshchik gravity controller.
             updateAntiSpiralCompanionPhysics(antiInfo, playerX, playerY, frameScale, current);
         } else {
             var toX = state.moveTargetX + driftX - state.x;
