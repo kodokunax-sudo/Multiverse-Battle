@@ -1,6 +1,6 @@
 // MADE IN HEAVEN — progressive time acceleration for Enrico Pucci.
 // Works through the shared boss context: arena, Living Stone, Super Living Stone,
-// Waystar, Roger/Whitebeard and Anti-Spiral.
+// Waystar, Roger/Whitebeard and Antispiralshchik.
 
 (function () {
     "use strict";
@@ -917,7 +917,7 @@
     }
 
     // The common outgoing-damage hook is used by arena, Living Stone,
-    // Super Living Stone, Waystar, Roger/Whitebeard and Anti-Spiral.
+    // Super Living Stone, Waystar, Roger/Whitebeard and Antispiralshchik.
     var oldOutgoing = window.MBKarsApplyDamageBonus;
     if (typeof oldOutgoing === "function" && !window.__mbPucciOutgoingHookInstalled) {
         window.__mbPucciOutgoingHookInstalled = true;
