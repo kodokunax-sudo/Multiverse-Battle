@@ -1819,19 +1819,19 @@
         </div>
         <div id="otherTab" class="tab-content">
             <div class="sub-tabs">
-                <button class="sub-tab-btn active" data-subtab="rebirthMain">🔄 Перерождение</button>
+                <button class="sub-tab-btn active" data-subtab="rebirthMain">🔄 Ребирт</button>
                 <button class="sub-tab-btn" data-subtab="rebirthStats">📊 Статистика</button>
                 <button class="sub-tab-btn" data-subtab="slots">💾 Слоты</button>
                 <button class="sub-tab-btn" data-subtab="settings">⚙️ Настройки</button>
             </div>
             <div id="rebirthMainSubTab" class="sub-tab-content active">
-                <div class="card"><div class="card-title">🔄 Ребиртх (Престиж)</div><div id="rebirthInfo"></div><button id="doRebirthBtn" class="btn btn-primary" style="width:100%;margin-top:20px;padding:15px;font-size:16px;">🔄 Совершить Ребиртх!</button>
+                <div class="card"><div class="card-title">🔄 Ребирт (Престиж)</div><div id="rebirthInfo"></div><button id="doRebirthBtn" class="btn btn-primary" style="width:100%;margin-top:20px;padding:15px;font-size:16px;">🔄 Совершить Ребирт!</button>
                 <div id="moderControls" style="display:none;margin-top:15px;">
                     <button id="goWaveBtn" class="btn btn-primary" style="width:100%;padding:12px;background:linear-gradient(135deg,#9b59b6,#e056fd);">🌀 Перейти на волну</button>
                 </div></div>
             </div>
             <div id="rebirthStatsSubTab" class="sub-tab-content">
-                <div class="card"><div class="card-title">📊 Статистика ребиртхов</div><div id="rebirthStatsList" style="display:flex;flex-direction:column;gap:10px;"></div></div>
+                <div class="card"><div class="card-title">📊 Статистика ребиртов</div><div id="rebirthStatsList" style="display:flex;flex-direction:column;gap:10px;"></div></div>
                 <div class="card" style="margin-top:15px;"><div class="card-title">📈 Общая статистика</div><div id="globalStats" class="global-stats"></div></div>
             </div>
             <div id="slotsSubTab" class="sub-tab-content">
@@ -2210,14 +2210,14 @@
                     </form>
                     <div class="card-title" style="font-size:14px;margin-top:18px;">📊 Моя статистика</div>
                     <div class="stats-mode-tabs" role="tablist" aria-label="Моя статистика">
-                        <button type="button" class="stats-mode-button active" data-stats-target="own" data-stats-mode="rebirth" aria-pressed="true">♻️ Текущий ребёрн</button>
+                        <button type="button" class="stats-mode-button active" data-stats-target="own" data-stats-mode="rebirth" aria-pressed="true">♻️ Текущий ребирт</button>
                         <button type="button" class="stats-mode-button" data-stats-target="own" data-stats-mode="lifetime" aria-pressed="false">🌌 За всё время</button>
-                        <button type="button" class="stats-mode-button" data-stats-target="own" data-stats-mode="history" aria-pressed="false">📜 История ребёрнов</button>
+                        <button type="button" class="stats-mode-button" data-stats-target="own" data-stats-mode="history" aria-pressed="false">📜 История ребиртов</button>
                     </div>
                     <div id="clanProfileStats" class="clan-profile-stats"></div>
                     <div id="clanProfileRebirthHistory" class="rebirth-history-list" style="display:none;"></div>
                     <p id="clanProfileStatsDataNote" class="stats-data-note">Счётчик смертей раньше опирался на журнал из последних 10 поражений. Теперь новые смерти считаются отдельно и не ограничены десятью. Старую статистику смертей можно восстановить только как минимум, а точные счётчики боёв ведутся с этого обновления.</p>
-                    <div class="mb-population-section"><div class="card-title" style="font-size:14px;margin-top:20px;">🌐 Статистика всего сервера</div><p class="clan-muted">Общее число игроков, онлайн, активность и распределение по ребёрнам.</p><div id="clanProfilePopulationStats" class="mb-population-panel"><p class="clan-muted">Загружаем статистику сервера…</p></div></div><div class="card-title" style="font-size:14px;margin-top:20px;">⏱️ Время в игре и этапы</div><div id="clanProfileGameActivity" class="mb-population-panel"><p class="clan-muted">Загружаем игровую статистику…</p></div><div id="mbUniqueBossAnalyticsOwnPanel" style="display:none;"><div class="card-title" style="font-size:14px;margin-top:18px;">☠️ Уникальные боссы · результаты боёв</div><div id="clanProfileUniqueBossStats" class="mb-population-panel" style="display:none;"><p class="clan-muted">Загружаем статистику уникальных боссов…</p></div></div>
+                    <div class="mb-population-section"><div class="card-title" style="font-size:14px;margin-top:20px;">🌐 Статистика всего сервера</div><p class="clan-muted">Общее число игроков, онлайн, активность и распределение по ребиртам.</p><div id="clanProfilePopulationStats" class="mb-population-panel"><p class="clan-muted">Загружаем статистику сервера…</p></div></div><div class="card-title" style="font-size:14px;margin-top:20px;">⏱️ Время в игре и этапы</div><div id="clanProfileGameActivity" class="mb-population-panel"><p class="clan-muted">Загружаем игровую статистику…</p></div><div id="mbUniqueBossAnalyticsOwnPanel" style="display:none;"><div class="card-title" style="font-size:14px;margin-top:18px;">☠️ Уникальные боссы · результаты боёв</div><div id="clanProfileUniqueBossStats" class="mb-population-panel" style="display:none;"><p class="clan-muted">Загружаем статистику уникальных боссов…</p></div></div>
                 </div>
 
 
@@ -2331,7 +2331,7 @@
                             <select id="clanLeaderboardSort" aria-label="Сортировать рейтинг" class="clan-leaderboard-sort">
                                 <option value="highest_wave">🌊 Максимальная волна</option>
                                 <option value="total_wins">🏆 Победы</option>
-                                <option value="rebirth_count">♻️ Ребёрны</option>
+                                <option value="rebirth_count">♻️ Ребирты</option>
                                 <option value="cards_collected">🎴 Получено карт</option>
                                 <option value="bosses_defeated">👹 Побеждённые боссы</option>
                                 <option value="total_clicks">👆 Кликов</option>
@@ -2339,7 +2339,7 @@
                             <button id="clanLeaderboardRefresh" class="btn" type="button">🔄 Обновить</button>
                         </div>
                     </div>
-                    <p class="clan-muted">Сортировка по максимальной волне, затем по победам и ребёрнам. Нажми на игрока, чтобы открыть его профиль.</p>
+                    <p class="clan-muted">Сортировка по максимальной волне, затем по победам и ребиртам. Нажми на игрока, чтобы открыть его профиль.</p>
                     <div id="clanLeaderboard" class="clan-leaderboard"></div>
                 </div>
 
@@ -2407,14 +2407,14 @@
             <div><strong>Статистика игрока</strong><small>Показатели из онлайн-профиля</small></div>
         </div>
         <div class="stats-mode-tabs public-stats-mode-tabs" role="tablist" aria-label="Статистика игрока">
-            <button type="button" class="stats-mode-button active" data-stats-target="public" data-stats-mode="rebirth" aria-pressed="true">♻️ Текущий ребёрн</button>
+            <button type="button" class="stats-mode-button active" data-stats-target="public" data-stats-mode="rebirth" aria-pressed="true">♻️ Текущий ребирт</button>
             <button type="button" class="stats-mode-button" data-stats-target="public" data-stats-mode="lifetime" aria-pressed="false">🌌 За всё время</button>
-            <button type="button" class="stats-mode-button" data-stats-target="public" data-stats-mode="history" aria-pressed="false">📜 История ребёрнов</button>
+            <button type="button" class="stats-mode-button" data-stats-target="public" data-stats-mode="history" aria-pressed="false">📜 История ребиртов</button>
         </div>
         <div id="clanPublicStats" class="clan-profile-stats"></div>
         <div id="clanPublicRebirthHistory" class="rebirth-history-list" style="display:none;"></div>
         <p id="clanPublicStatsDataNote" class="stats-data-note public-stats-data-note">Старые сохранения могли хранить только последние 10 поражений. Новые смерти считаются отдельно; часть исторических счётчиков заполняется с обновления.</p>
-        <div class="mb-population-section" style="margin:12px clamp(17px,4vw,34px) 16px;"><div class="public-profile-stats-heading"><span class="public-profile-section-mark"></span><div><strong>Статистика всего сервера</strong><small>Общий онлайн и игроки по ребёрнам</small></div></div><div id="clanPublicPopulationStats" class="mb-population-panel"><p class="clan-muted">Загружаем статистику сервера…</p></div></div><div class="card-title" style="font-size:14px;margin-top:15px;">⏱️ Время в игре и этапы</div><div id="clanPublicGameActivity" class="mb-population-panel"><p class="clan-muted">Загружаем игровую статистику…</p></div><div id="mbUniqueBossAnalyticsPublicPanel" style="display:none;"><div class="card-title" style="font-size:14px;margin-top:16px;">☠️ Уникальные боссы · результаты боёв</div><div id="clanPublicUniqueBossStats" class="mb-population-panel" style="display:none;"><p class="clan-muted">Загружаем статистику уникальных боссов…</p></div></div>
+        <div class="mb-population-section" style="margin:12px clamp(17px,4vw,34px) 16px;"><div class="public-profile-stats-heading"><span class="public-profile-section-mark"></span><div><strong>Статистика всего сервера</strong><small>Общий онлайн и игроки по ребиртам</small></div></div><div id="clanPublicPopulationStats" class="mb-population-panel"><p class="clan-muted">Загружаем статистику сервера…</p></div></div><div class="card-title" style="font-size:14px;margin-top:15px;">⏱️ Время в игре и этапы</div><div id="clanPublicGameActivity" class="mb-population-panel"><p class="clan-muted">Загружаем игровую статистику…</p></div><div id="mbUniqueBossAnalyticsPublicPanel" style="display:none;"><div class="card-title" style="font-size:14px;margin-top:16px;">☠️ Уникальные боссы · результаты боёв</div><div id="clanPublicUniqueBossStats" class="mb-population-panel" style="display:none;"><p class="clan-muted">Загружаем статистику уникальных боссов…</p></div></div>
         <div class="public-profile-footer"><span>◆ MULTIVERSE BATTLE</span><span>PROFILE DATA</span></div>
     </section>
 </div>
@@ -2457,12 +2457,12 @@
 
 <!-- Остальные скрипты игры -->
 <script src="data.js?v=90" defer></script>
-<script src="easter_eggs.js?v=11" defer></script>
-<script src="mastery.js?v=12" defer></script>
+<script src="easter_eggs.js?v=12" defer></script>
+<script src="mastery.js?v=13" defer></script>
 <script src="daily.js?v=10" defer></script>
 <script src="pass.js?v=15" defer></script>
 <script src="dandy.js?v=9" defer></script>
-<script src="game.js?v=194" defer></script>
+<script src="game.js?v=195" defer></script>
 <script src="battle.js?v=77" defer></script>
 <script src="supers.js?v=134" defer></script>
 <script src="dio.js?v=28" defer></script>
@@ -2476,18 +2476,18 @@
 <script src="roger_whitebeard_boss.js?v=94" defer></script>
 <script src="anti_spiral_dream_cinematic.js?v=9" defer></script>
 <script src="anti_spiral_boss.js?v=105" defer></script>
-<script src="inventory.js?v=21" defer></script>
+<script src="inventory.js?v=22" defer></script>
 <script src="cooking_minigame.js?v=5" defer></script>
 <script src="crafting.js?v=9" defer></script>
 <script src="equipment_combat.js?v=15" defer></script>
-<script src="ui.js?v=71" defer></script>
-<script src="auto_clicker.js?v=21" defer></script>
-<script src="gurren_progression.js?v=20" defer></script>
+<script src="ui.js?v=72" defer></script>
+<script src="auto_clicker.js?v=22" defer></script>
+<script src="gurren_progression.js?v=21" defer></script>
 <script src="patches.js?v=10" defer></script>
-<script src="help.js?v=5" defer></script>
-<script src="evolution_unlock.js?v=5" defer></script>
+<script src="help.js?v=6" defer></script>
+<script src="evolution_unlock.js?v=6" defer></script>
 <script src="fix_code.js?v=3" defer></script>
-<script src="tier_list.js?v=3" defer></script>
+<script src="tier_list.js?v=4" defer></script>
 <script src="visuals.js" defer></script>
 
 <!-- ★★★ ДЖОЙСТИК — САМЫМ ПОСЛЕДНИМ ★★★ -->
