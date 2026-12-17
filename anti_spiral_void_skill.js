@@ -7,7 +7,7 @@
     var COOLDOWN = 20000, DURATION = 3000, PULSE = 1000;
     var TOTAL_REDUCTION = 0.60, ERASE_AT = 0.10;
     var DIMENSIONS = ["size", "radius", "width", "height", "thickness", "length", "maxRadius", "w", "h"];
-    var cooldownUntil = 0, field = null, tickTimer = null, renderFrame = 0, overlayCanvas = null;
+    var cooldownUntil = 0, field = null, tickTimer = null;
 
     function now() { return Date.now(); }
     function mainCard() {
@@ -163,122 +163,162 @@
         }
     }
 
-    function ensureCanvas() {
-        if (overlayCanvas && overlayCanvas.isConnected) return overlayCanvas;
-        var root = document.getElementById("arenaOverlay");
-        if (!root) return null;
-        overlayCanvas = document.createElement("canvas");
-        overlayCanvas.id = "antiSpiralVoidOverlayCanvas";
-        overlayCanvas.width = 400;
-        overlayCanvas.height = 500;
-        overlayCanvas.style.cssText = "position:fixed;display:block;pointer-events:none;z-index:3;border:0;border-radius:9px;";
-        root.appendChild(overlayCanvas);
-        return overlayCanvas;
-    }
-
     function nebula(c, x, y, r, color, alpha) {
+        if (!(r > 0)) return;
         var g = c.createRadialGradient(x, y, 0, x, y, r);
-        g.addColorStop(0, color); g.addColorStop(1, "rgba(0,0,0,0)");
-        c.globalAlpha = alpha; c.fillStyle = g;
-        c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
-        c.globalAlpha = 1;
+        g.addColorStop(0, color);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        c.save();
+        c.globalCompositeOperation = "screen";
+        c.globalAlpha = alpha;
+        c.fillStyle = g;
+        c.beginPath();
+        c.arc(x, y, r, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
     }
 
-    function drawField() {
-        renderFrame = 0;
-        if (!field) {
-            if (overlayCanvas && overlayCanvas.parentNode) overlayCanvas.parentNode.removeChild(overlayCanvas);
-            overlayCanvas = null;
-            return;
-        }
-        var gameCanvas = document.getElementById("arenaCanvas"), visual = ensureCanvas();
-        if (!gameCanvas || !visual) { renderFrame = requestAnimationFrame(drawField); return; }
-        var rect = gameCanvas.getBoundingClientRect();
-        if (!(rect.width > 0 && rect.height > 0)) { renderFrame = requestAnimationFrame(drawField); return; }
+    // Отрисовка вызывается из renderArena: эффект находится внутри игрового
+    // canvas и поэтому всегда остаётся позади атак, игрока и интерфейса.
+    function drawFieldOnArena(c, frameTime) {
+        if (!field || !c) return;
+        var t = Number(frameTime) || now();
+        var f = field;
+        var fade = Math.max(0, Math.min(1, (f.endsAt - t) / 280));
+        if (fade <= 0) return;
 
-        visual.style.left = (rect.left + 3) + "px";
-        visual.style.top = (rect.top + 3) + "px";
-        visual.style.width = Math.max(1, rect.width - 6) + "px";
-        visual.style.height = Math.max(1, rect.height - 6) + "px";
-
-        var c = visual.getContext("2d");
-        if (!c) { renderFrame = requestAnimationFrame(drawField); return; }
-        var t = now(), f = field, fade = Math.max(0, Math.min(1, (f.endsAt - t) / 260));
         var x = f.x, y = f.y, r = f.radius;
-        c.clearRect(0, 0, 400, 500);
-        c.save(); c.globalAlpha = fade;
-        c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.clip();
+        c.save();
+        c.beginPath();
+        c.arc(x, y, r, 0, Math.PI * 2);
+        c.clip();
 
-        var base = c.createRadialGradient(x - r * 0.15, y - r * 0.18, r * 0.04, x, y, r);
-        base.addColorStop(0, "rgba(11,14,48,0.74)");
-        base.addColorStop(0.48, "rgba(16,7,48,0.63)");
-        base.addColorStop(1, "rgba(1,8,28,0.42)");
-        c.fillStyle = base; c.fillRect(x - r, y - r, r * 2, r * 2);
+        // Лёгкая глубина цвета. Не затемняет игровое поле и не прячет снаряды.
+        var atmosphere = c.createRadialGradient(x, y, r * 0.04, x, y, r);
+        atmosphere.addColorStop(0, "rgba(5,8,24,0.12)");
+        atmosphere.addColorStop(0.52, "rgba(13,25,62,0.10)");
+        atmosphere.addColorStop(0.86, "rgba(20,54,94,0.055)");
+        atmosphere.addColorStop(1, "rgba(15,35,70,0)");
+        c.globalAlpha = fade;
+        c.fillStyle = atmosphere;
+        c.fillRect(x - r, y - r, r * 2, r * 2);
 
-        c.globalCompositeOperation = "lighter";
-        nebula(c, x - r * 0.28, y - r * 0.16, r * 0.62, "rgba(82,55,255,0.42)", 0.58);
-        nebula(c, x + r * 0.28, y + r * 0.22, r * 0.58, "rgba(0,190,255,0.34)", 0.52);
-        nebula(c, x + r * 0.05, y - r * 0.38, r * 0.34, "rgba(255,45,190,0.26)", 0.42);
+        // Два мягких облака газа вместо плотной разноцветной заливки.
+        nebula(c, x - r * 0.27, y - r * 0.15, r * 0.57, "rgba(78,75,210,0.15)", fade * 0.52);
+        nebula(c, x + r * 0.25, y + r * 0.19, r * 0.54, "rgba(28,145,205,0.14)", fade * 0.48);
+        nebula(c, x - r * 0.02, y + r * 0.38, r * 0.34, "rgba(80,115,220,0.10)", fade * 0.34);
 
-        // Звёзды мерцают по фиксированным траекториям.
-        for (var i = 0; i < 42; i++) {
+        // Небольшие звёзды с холодным, почти белым свечением.
+        for (var i = 0; i < 34; i++) {
             var a = i * 2.399963 + 0.7;
-            var dist = Math.sqrt((i + 0.5) / 42) * r * 0.86;
-            var sx = x + Math.cos(a) * dist, sy = y + Math.sin(a) * dist;
-            var twinkle = 0.42 + 0.48 * (0.5 + 0.5 * Math.sin(t / 170 + i * 1.73));
-            c.globalAlpha = fade * twinkle;
-            c.fillStyle = i % 4 === 0 ? "#d7caff" : (i % 3 === 0 ? "#8deeff" : "#ffffff");
-            c.beginPath(); c.arc(sx, sy, i % 9 === 0 ? 1.7 : (i % 3 === 0 ? 1.15 : 0.7), 0, Math.PI * 2); c.fill();
+            var dist = Math.sqrt((i + 0.5) / 34) * r * 0.9;
+            var sx = x + Math.cos(a) * dist;
+            var sy = y + Math.sin(a) * dist;
+            var twinkle = 0.66 + 0.34 * Math.sin(t / 260 + i * 1.71);
+            c.globalAlpha = fade * 0.58 * twinkle;
+            c.fillStyle = i % 4 === 0 ? "#b9d9ff" : "#eaf7ff";
+            c.beginPath();
+            c.arc(sx, sy, i % 8 === 0 ? 1.25 : 0.72, 0, Math.PI * 2);
+            c.fill();
+            if (i % 8 === 0) {
+                c.globalAlpha = fade * 0.25 * twinkle;
+                c.fillRect(sx - 2.1, sy - 0.35, 4.2, 0.7);
+                c.fillRect(sx - 0.35, sy - 2.1, 0.7, 4.2);
+            }
         }
 
-        // Три закрученные спиральные нити.
-        c.globalAlpha = fade * 0.62; c.lineCap = "round";
-        for (var arm = 0; arm < 3; arm++) {
+        // Тонкие рукава аккреционного диска. Они читаются как вихрь, а не как сетка.
+        c.globalCompositeOperation = "lighter";
+        c.lineCap = "round";
+        for (var arm = 0; arm < 2; arm++) {
             c.beginPath();
-            for (var step = 0; step <= 110; step++) {
-                var q = step / 110, spiralR = 3 + q * r * 0.78;
-                var angle = q * Math.PI * 3.1 + arm * (Math.PI * 2 / 3) + t / 1050;
-                var px = x + Math.cos(angle) * spiralR, py = y + Math.sin(angle) * spiralR;
-                if (step === 0) c.moveTo(px, py); else c.lineTo(px, py);
+            for (var step = 0; step <= 86; step++) {
+                var q = step / 86;
+                var spiralR = r * (0.13 + q * 0.76);
+                var angle = q * Math.PI * 2.65 + arm * Math.PI + t / 1900;
+                var px = x + Math.cos(angle) * spiralR;
+                var py = y + Math.sin(angle) * spiralR * 0.78;
+                if (step === 0) c.moveTo(px, py);
+                else c.lineTo(px, py);
             }
-            c.strokeStyle = arm === 0 ? "rgba(130,115,255,0.72)" : (arm === 1 ? "rgba(75,220,255,0.54)" : "rgba(255,95,220,0.45)");
-            c.lineWidth = Math.max(1, r * 0.045);
-            c.shadowColor = arm === 0 ? "#766bff" : (arm === 1 ? "#45dfff" : "#ff58d8");
-            c.shadowBlur = 9; c.stroke();
+            c.globalAlpha = fade * 0.48;
+            c.strokeStyle = arm === 0 ? "rgba(122,151,255,0.62)" : "rgba(91,204,238,0.48)";
+            c.lineWidth = Math.max(0.8, Math.min(1.7, r * 0.006));
+            c.shadowColor = arm === 0 ? "#879cff" : "#66d9ff";
+            c.shadowBlur = 5;
+            c.stroke();
         }
         c.shadowBlur = 0;
 
-        var core = c.createRadialGradient(x, y, 1, x, y, r * 0.28);
-        core.addColorStop(0, "rgba(0,0,8,0.88)");
-        core.addColorStop(0.62, "rgba(3,5,22,0.65)");
-        core.addColorStop(1, "rgba(5,8,30,0)");
-        c.globalAlpha = fade; c.fillStyle = core;
-        c.beginPath(); c.arc(x, y, r * 0.3, 0, Math.PI * 2); c.fill();
+        // Тонкий вращающийся диск вокруг тёмного ядра.
+        c.save();
+        c.translate(x, y);
+        c.rotate(t / 2600);
+        c.globalAlpha = fade * 0.52;
+        c.strokeStyle = "rgba(132,190,255,0.56)";
+        c.lineWidth = Math.max(1, r * 0.008);
+        c.beginPath();
+        c.ellipse(0, 0, r * 0.25, r * 0.075, -0.18, 0, Math.PI * 2);
+        c.stroke();
+        c.globalAlpha = fade * 0.28;
+        c.strokeStyle = "rgba(102,220,255,0.5)";
+        c.lineWidth = 1;
+        c.beginPath();
+        c.ellipse(0, 0, r * 0.32, r * 0.10, 0.14, 0, Math.PI * 2);
+        c.stroke();
         c.restore();
 
-        // Светящийся край поля и вращающийся внешний контур.
-        c.save(); c.globalAlpha = fade * 0.86;
-        var edge = c.createLinearGradient(x - r, y - r, x + r, y + r);
-        edge.addColorStop(0, "#8d7cff"); edge.addColorStop(0.48, "#62dfff"); edge.addColorStop(1, "#e65bd1");
-        c.strokeStyle = edge; c.lineWidth = 2.2; c.shadowColor = "#8c78ff"; c.shadowBlur = 15;
-        c.beginPath(); c.arc(x, y, r - 1.5, 0, Math.PI * 2); c.stroke();
-        c.setLineDash([5, 8]); c.lineDashOffset = -t / 48;
-        c.globalAlpha = fade * 0.5; c.lineWidth = 1.3;
-        c.beginPath(); c.arc(x, y, r * 0.91, 0, Math.PI * 2); c.stroke();
-        c.setLineDash([]); c.restore();
+        // Компактная тёмная сердцевина.
+        var core = c.createRadialGradient(x, y, r * 0.025, x, y, r * 0.2);
+        core.addColorStop(0, "rgba(0,2,12,0.54)");
+        core.addColorStop(0.56, "rgba(2,7,24,0.34)");
+        core.addColorStop(1, "rgba(3,10,30,0)");
+        c.globalAlpha = fade;
+        c.fillStyle = core;
+        c.beginPath();
+        c.arc(x, y, r * 0.21, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
 
-        // Расходящееся кольцо каждого импульса.
+        // Ненавязчивая граница зоны, без толстого неонового обода.
+        c.save();
+        c.globalAlpha = fade * 0.44;
+        c.strokeStyle = "rgba(128,177,255,0.74)";
+        c.lineWidth = 1.1;
+        c.shadowColor = "#6b9cff";
+        c.shadowBlur = 7;
+        c.setLineDash([9, 13]);
+        c.lineDashOffset = -t / 95;
+        c.beginPath();
+        c.arc(x, y, r - 1, 0, Math.PI * 2);
+        c.stroke();
+        c.setLineDash([]);
+        c.globalAlpha = fade * 0.2;
+        c.lineWidth = 1;
+        c.shadowBlur = 0;
+        c.beginPath();
+        c.arc(x, y, r * 0.94, 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+
+        // Импульс поглощения: тонкая волна, проходящая через область.
         var age = t - f.pulseStartedAt;
         if (age >= 0 && age < 720) {
             var progress = age / 720;
-            c.save(); c.globalAlpha = fade * (1 - progress) * 0.9;
-            c.strokeStyle = "#d9faff"; c.shadowColor = "#8a8aff"; c.shadowBlur = 18;
-            c.lineWidth = 4 - progress * 2;
-            c.beginPath(); c.arc(x, y, Math.max(1, r * progress), 0, Math.PI * 2); c.stroke();
+            c.save();
+            c.globalAlpha = fade * (1 - progress) * 0.58;
+            c.strokeStyle = "rgba(203,235,255,0.9)";
+            c.shadowColor = "#8abfff";
+            c.shadowBlur = 9;
+            c.lineWidth = 1.6;
+            c.beginPath();
+            c.arc(x, y, Math.max(1, r * progress), 0, Math.PI * 2);
+            c.stroke();
             c.restore();
         }
-        renderFrame = requestAnimationFrame(drawField);
     }
+
+    window.MBDrawAntiSpiralVoidField = drawFieldOnArena;
 
     function updateButton() {
         var btn = document.getElementById("antiSpiralVoidSkillBtn");
@@ -307,9 +347,6 @@
     function stopField(resetCooldown) {
         field = null;
         if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
-        if (renderFrame) { cancelAnimationFrame(renderFrame); renderFrame = 0; }
-        if (overlayCanvas && overlayCanvas.parentNode) overlayCanvas.parentNode.removeChild(overlayCanvas);
-        overlayCanvas = null;
         if (resetCooldown) cooldownUntil = 0;
         updateButton();
     }
@@ -362,7 +399,6 @@
         } catch (e) {}
 
         if (!tickTimer) tickTimer = setInterval(tick, 35);
-        if (!renderFrame) renderFrame = requestAnimationFrame(drawField);
         updateButton();
         return true;
     }
