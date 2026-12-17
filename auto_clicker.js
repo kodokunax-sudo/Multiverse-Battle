@@ -964,7 +964,7 @@
     }
 
     function performClick(point) {
-        if (!point || document.hidden) return;
+        if (!point) return;
         var x, y;
         var targetMeta = getTargetMeta(point.target);
         if (targetMeta) {
@@ -1038,7 +1038,7 @@
         if (!isPointReady(point)) return;
 
         timers[pointId] = window.setInterval(function () {
-            if (!running || document.hidden) return;
+            if (!running) return;
             var current = findPoint(pointId);
             // Do not reject preset points merely because their coordinates are null.
             if (!isPointReady(current)) {
@@ -1132,7 +1132,7 @@
     }
 
     function handleBossFarmCheckpointFallback() {
-        if (!running || document.hidden || bossFallbackInProgress) return;
+        if (!running || bossFallbackInProgress) return;
         var config = ensureConfig();
         if (!config.bossFarmUnlocked || config.activePreset !== "bossfarm") {
             bossCandidateWave = null;
@@ -1195,7 +1195,6 @@
             bossFallbackTimer = null;
             var encounterStillSame =
                 running &&
-                !document.hidden &&
                 Number(typeof wave !== "undefined" ? wave : 0) === bossWave &&
                 typeof currentEnemy !== "undefined" &&
                 currentEnemy === enemyAtFallback &&
@@ -1274,15 +1273,13 @@
         if (panel) panel.style.display = "none";
         window.setTimeout(syncVisibility, 80);
     });
-    // Switching away pauses the intervals but keeps the enabled state.
-    // Returning to the game automatically resumes all enabled points.
-    window.addEventListener("blur", pauseTimers);
+    // Hidden tabs keep the game and auto-clicker running. The browser may throttle timers,
+    // but the clicker no longer pauses itself merely because the tab lost focus.
     window.addEventListener("focus", resumeTimers);
     window.addEventListener("pagehide", pauseTimers);
     window.addEventListener("pageshow", resumeTimers);
     document.addEventListener("visibilitychange", function () {
-        if (document.hidden) pauseTimers();
-        else resumeTimers();
+        if (!document.hidden) resumeTimers();
     });
     document.addEventListener("keydown", function (event) {
         if (event.key === "Escape" && captureOverlay) cancelCapture();
