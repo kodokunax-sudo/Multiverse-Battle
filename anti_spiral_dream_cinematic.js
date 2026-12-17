@@ -92,7 +92,7 @@
                 storyMusic.preload = "auto";
                 storyMusic.setAttribute("aria-hidden", "true");
                 storyMusic.onerror = function () {
-                    console.warn("[ANTI-SPIRAL STORY] Не удалось загрузить music/main.mp3");
+                    console.warn("[ANTISPIRALSHCHIK STORY] Не удалось загрузить music/main.mp3");
                 };
             }
             storyMusic.currentTime = 0;
@@ -104,7 +104,7 @@
                 });
             }
         } catch (e) {
-            console.warn("[ANTI-SPIRAL STORY] Не удалось запустить фоновую музыку", e);
+            console.warn("[ANTISPIRALSHCHIK STORY] Не удалось запустить фоновую музыку", e);
         }
     }
 
