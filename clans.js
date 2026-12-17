@@ -365,7 +365,7 @@
         { id: 'wave_300', icon: '🏄', label: 'Сёрфер апокалипсиса', description: 'Достичь 600-й волны', reward: {"stars":5000,"powerPoints":25,"freeSpins":1,"legendarySpins":0,"secretSpins":0}, unlocked: function (s) { return safeCount(s.highest_wave) >= 600; } },
         { id: 'wave_500', icon: '🌊', label: 'Волны мне должны', description: 'Достичь 900-й волны', reward: {"stars":10000,"powerPoints":50,"freeSpins":0,"legendarySpins":1,"secretSpins":0}, unlocked: function (s) { return safeCount(s.highest_wave) >= 900; } },
         { id: 'wave_750', icon: '🧭', label: 'Уже виден берег?', description: 'Достичь 1200-й волны', reward: {"stars":15000,"powerPoints":100,"freeSpins":1,"legendarySpins":0,"secretSpins":0}, unlocked: function (s) { return safeCount(s.highest_wave) >= 1200; } },
-        { id: 'wave_1500', icon: '🌀', label: 'Анти-Спираль на минималках', description: 'Достичь 2500-й волны', reward: {"stars":50000,"powerPoints":500,"freeSpins":0,"legendarySpins":1,"secretSpins":0}, unlocked: function (s) { return safeCount(s.highest_wave) >= 2500; } },
+        { id: 'wave_1500', icon: '🌀', label: 'Антиспиральщик на минималках', description: 'Достичь 2500-й волны', reward: {"stars":50000,"powerPoints":500,"freeSpins":0,"legendarySpins":1,"secretSpins":0}, unlocked: function (s) { return safeCount(s.highest_wave) >= 2500; } },
         { id: 'wave_2000', icon: '🌌', label: 'Сменщик океана', description: 'Достичь 3000-й волны', reward: {"stars":75000,"powerPoints":750,"freeSpins":2,"legendarySpins":1,"secretSpins":0}, unlocked: function (s) { return safeCount(s.highest_wave) >= 3000; } },
         { id: 'wave_5000', icon: '🛟', label: 'Море закончилось, где продолжение?', description: 'Достичь 7500-й волны', reward: {"stars":250000,"powerPoints":2500,"freeSpins":0,"legendarySpins":1,"secretSpins":1}, unlocked: function (s) { return safeCount(s.highest_wave) >= 7500; } },
         { id: 'wave_10000', icon: '♾️', label: 'Тут вообще есть финал?', description: 'Достичь 15000-й волны', reward: {"stars":1000000,"powerPoints":10000,"freeSpins":5,"legendarySpins":2,"secretSpins":1}, unlocked: function (s) { return safeCount(s.highest_wave) >= 15000; } },
@@ -1353,7 +1353,7 @@
         living_stone: { label: 'Живой Камень', wave: 200 },
         waystar: { label: 'Путеводная Звезда', wave: 500 },
         roger_whitebeard: { label: 'Роджер и Белоус', wave: 1000 },
-        anti_spiral: { label: 'Анти-Спираль', wave: 1500 },
+        anti_spiral: { label: 'Антиспиральщик', wave: 1500 },
         living_stone_super: { label: 'Супер-Живой Камень', wave: 2000 }
     };
 
