@@ -4,7 +4,7 @@
     "use strict";
 
     var CARD_NAMES = { "Антиспиральщик": true, "Анти-спираль": true };
-    var COOLDOWN = 20000, DURATION = 6000, PULSE = 2000;
+    var COOLDOWN = 20000, DURATION = 6000, PULSE = 1000;
     var ATTACK_SLOW_FACTOR = 0.70;
     var TOTAL_REDUCTION = 0.60, ERASE_AT = 0.10;
     var DIMENSIONS = ["size", "radius", "width", "height", "thickness", "length", "maxRadius", "w", "h"];
@@ -235,17 +235,32 @@
         f.lastAffectedCount = targets.length;
         f.pulseStartedAt = pulseTime;
         f.pulseCount++;
-        if (!targets.length) return;
+        f.impactTargets = [];
+        if (!targets.length) {
+            f.impactStartedAt = 0;
+            f.impactStrength = 0;
+            f.impactTargetCount = 0;
+            return;
+        }
 
-        // Чем больше целей сжато одним импульсом, тем слабее отдача.
+        // Импульс прицельно бьёт по каждой цели. Чем больше целей,
+        // тем менее яркими и тяжёлыми выглядят лучи и тряска.
         var impactStrength = 1 / Math.sqrt(Math.max(1, targets.length));
         f.impactStartedAt = pulseTime;
         f.impactStrength = impactStrength;
         f.impactTargetCount = targets.length;
+        for (var hitIndex = 0; hitIndex < targets.length; hitIndex++) {
+            var hitPoint = centerOf(targets[hitIndex]);
+            if (hitPoint) {
+                f.impactTargets.push({
+                    x: hitPoint.x,
+                    y: hitPoint.y,
+                    size: Math.max(5, Math.min(24, Number(hitPoint.bound) || 8))
+                });
+            }
+        }
         try {
-            if (ctx.addShake) ctx.addShake(18 * impactStrength);
-            if (ctx.addShockwave) ctx.addShockwave(f.x, f.y, "#b8e9ff",
-                6 + 5 * impactStrength, 24, 1.5 + 2.5 * impactStrength);
+            if (ctx.addShake) ctx.addShake(22 * impactStrength);
         } catch (e) {}
 
         // Один импульс уменьшает суммарный размер всех целей на 60%.
@@ -382,65 +397,71 @@
         c.fill();
         c.restore();
 
-        // Мощный импульс с верхней стороны зоны в момент сжатия.
+        // Каждый луч падает сверху прямо на отдельный блок/снаряд,
+        // а не в центр области. Анимация остаётся видимой за атакующими объектами.
         var impactAge = t - Number(f.impactStartedAt || 0);
         if (f.impactStartedAt && impactAge >= 0 && impactAge < 720) {
-            var impactPower = Math.max(0.05, Math.min(1, Number(f.impactStrength) || 1));
+            var impactPower = Math.max(0.035, Math.min(1, Number(f.impactStrength) || 0));
             var descent = Math.max(0, Math.min(1, impactAge / 185));
             var easeDescent = 1 - Math.pow(1 - descent, 3);
-            var impactTipY = Math.max(0, y - r) + (y - Math.max(0, y - r)) * easeDescent;
+            var hitList = Array.isArray(f.impactTargets) ? f.impactTargets : [];
             c.save();
-            c.beginPath();
-            c.arc(x, y, r, 0, Math.PI * 2);
-            c.clip();
             c.globalCompositeOperation = "lighter";
-            if (impactAge < 210) {
-                var beam = c.createLinearGradient(x, 0, x, Math.max(1, impactTipY));
-                beam.addColorStop(0, "rgba(130,190,255,0)");
-                beam.addColorStop(0.65, "rgba(145,215,255," + (0.28 * impactPower) + ")");
-                beam.addColorStop(1, "rgba(255,255,255," + (0.95 * impactPower) + ")");
-                c.strokeStyle = beam;
-                c.lineWidth = 3 + 17 * impactPower;
-                c.shadowColor = "#8bcaff";
-                c.shadowBlur = 10 + 22 * impactPower;
-                c.beginPath();
-                c.moveTo(x, 0);
-                c.lineTo(x, impactTipY);
-                c.stroke();
-                c.strokeStyle = "rgba(235,249,255," + (0.7 * impactPower) + ")";
-                c.lineWidth = 1 + 3 * impactPower;
-                c.shadowBlur = 7 * impactPower;
-                c.beginPath();
-                c.moveTo(x, 0);
-                c.lineTo(x, impactTipY);
-                c.stroke();
-            }
+            for (var hitIndex = 0; hitIndex < hitList.length; hitIndex++) {
+                var hit = hitList[hitIndex];
+                if (!hit || !isFinite(hit.x) || !isFinite(hit.y)) continue;
+                var hitY = Math.max(8, Math.min(492, hit.y));
+                var tipY = Math.max(2, hitY * easeDescent);
+                var hitSize = Math.max(4, Math.min(24, Number(hit.size) || 8));
+                var beamOpacity = 0.12 + 0.76 * impactPower;
+                if (impactAge < 220) {
+                    var beam = c.createLinearGradient(hit.x, 0, hit.x, Math.max(1, tipY));
+                    beam.addColorStop(0, "rgba(130,190,255,0)");
+                    beam.addColorStop(0.42, "rgba(145,215,255," + (0.22 * beamOpacity) + ")");
+                    beam.addColorStop(1, "rgba(255,255,255," + beamOpacity + ")");
+                    c.strokeStyle = beam;
+                    c.lineWidth = 1 + 4 * impactPower;
+                    c.shadowColor = "#8bcaff";
+                    c.shadowBlur = 5 + 15 * impactPower;
+                    c.beginPath();
+                    c.moveTo(hit.x, 0);
+                    c.lineTo(hit.x, tipY);
+                    c.stroke();
+                    c.strokeStyle = "rgba(235,249,255," + (0.35 + 0.55 * impactPower) + ")";
+                    c.lineWidth = 0.7 + 1.8 * impactPower;
+                    c.shadowBlur = 3 + 8 * impactPower;
+                    c.beginPath();
+                    c.moveTo(hit.x, 0);
+                    c.lineTo(hit.x, tipY);
+                    c.stroke();
+                }
 
-            var ringAge = Math.max(0, impactAge - 150);
-            if (ringAge < 570) {
-                var ringProgress = ringAge / 570;
-                var ringRadius = 8 + ringProgress * r * 0.92;
-                c.globalAlpha = impactPower * (1 - ringProgress) * 0.9;
-                c.strokeStyle = "#d9f5ff";
-                c.shadowColor = "#80caff";
-                c.shadowBlur = 9 + 12 * impactPower;
-                c.lineWidth = 1.2 + 5 * impactPower * (1 - ringProgress);
-                c.beginPath();
-                c.arc(x, y, ringRadius, 0, Math.PI * 2);
-                c.stroke();
-            }
-
-            if (impactAge < 260) {
-                var flashRadius = 12 + Math.max(0, impactAge) * 0.22;
-                var flash = c.createRadialGradient(x, y, 0, x, y, flashRadius);
-                flash.addColorStop(0, "rgba(245,252,255," + (0.62 * impactPower) + ")");
-                flash.addColorStop(0.34, "rgba(135,207,255," + (0.24 * impactPower) + ")");
-                flash.addColorStop(1, "rgba(90,145,255,0)");
-                c.globalAlpha = 1;
-                c.fillStyle = flash;
-                c.beginPath();
-                c.arc(x, y, flashRadius, 0, Math.PI * 2);
-                c.fill();
+                // Свет и кольцо появляются именно в точке попадания по блоку.
+                var localAge = Math.max(0, impactAge - 115);
+                if (localAge < 590) {
+                    var ringProgress = localAge / 590;
+                    var ringRadius = hitSize * 0.25 + ringProgress * (hitSize * 1.9 + 7);
+                    c.globalAlpha = (1 - ringProgress) * beamOpacity;
+                    c.strokeStyle = "#d9f5ff";
+                    c.shadowColor = "#80caff";
+                    c.shadowBlur = 5 + 12 * impactPower;
+                    c.lineWidth = 0.8 + 2.8 * impactPower * (1 - ringProgress);
+                    c.beginPath();
+                    c.arc(hit.x, hitY, ringRadius, 0, Math.PI * 2);
+                    c.stroke();
+                }
+                if (impactAge < 280) {
+                    var flashRadius = hitSize * 0.45 + impactAge * 0.12;
+                    var flash = c.createRadialGradient(hit.x, hitY, 0, hit.x, hitY, flashRadius);
+                    flash.addColorStop(0, "rgba(245,252,255," + (0.48 * beamOpacity) + ")");
+                    flash.addColorStop(0.38, "rgba(135,207,255," + (0.22 * beamOpacity) + ")");
+                    flash.addColorStop(1, "rgba(90,145,255,0)");
+                    c.globalAlpha = 1;
+                    c.fillStyle = flash;
+                    c.beginPath();
+                    c.arc(hit.x, hitY, flashRadius, 0, Math.PI * 2);
+                    c.fill();
+                }
             }
             c.restore();
         }
@@ -466,21 +487,6 @@
         c.stroke();
         c.restore();
 
-        // Импульс поглощения: тонкая волна, проходящая через область.
-        var age = t - f.pulseStartedAt;
-        if (age >= 0 && age < 720) {
-            var progress = age / 720;
-            c.save();
-            c.globalAlpha = fade * (1 - progress) * 0.58;
-            c.strokeStyle = "rgba(203,235,255,0.9)";
-            c.shadowColor = "#8abfff";
-            c.shadowBlur = 9;
-            c.lineWidth = 1.6;
-            c.beginPath();
-            c.arc(x, y, Math.max(1, r * progress), 0, Math.PI * 2);
-            c.stroke();
-            c.restore();
-        }
     }
 
     window.MBDrawAntiSpiralVoidField = drawFieldOnArena;
@@ -523,7 +529,17 @@
         if (!ctx || !isCard() || ctx.type !== field.contextType) { stopField(true); return; }
         var t = now();
         updateAttackSlow(ctx);
-        while (field.pulseCount < 3 && t >= field.nextPulseAt && field.nextPulseAt < field.endsAt) {
+        // Поддерживаем тряску на всём протяжении удара, с плавным затуханием.
+        // Вызов addShake повторяется, потому что сама арена гасит shake каждый кадр.
+        if (field.impactStartedAt && t >= field.impactStartedAt) {
+            var shakeAge = t - field.impactStartedAt;
+            if (shakeAge < 420 && field.impactStrength > 0) {
+                var shakeFade = 1 - shakeAge / 420;
+                var shakePulse = Math.max(0.5, 22 * field.impactStrength * shakeFade);
+                try { if (ctx.addShake) ctx.addShake(shakePulse); } catch (e) {}
+            }
+        }
+        while (field.pulseCount < 6 && t >= field.nextPulseAt && field.nextPulseAt < field.endsAt) {
             pulse(ctx, field, field.nextPulseAt);
             field.nextPulseAt += PULSE;
             try { if (ctx.playSound) ctx.playSound(170, "sine", 0.16, 0.055); } catch (e) {}
@@ -556,7 +572,8 @@
             x: x, y: y, radius: radius, startedAt: t, endsAt: t + DURATION,
             nextPulseAt: t + PULSE, pulseStartedAt: t, pulseCount: 0,
             lastAffectedCount: 0, contextType: ctx.type, slowedTargets: new Set(),
-            impactStartedAt: 0, impactStrength: 1, impactTargetCount: 0
+            impactStartedAt: 0, impactStrength: 1, impactTargetCount: 0,
+            impactTargets: []
         };
 
         // Первый удар сразу; ещё два импульса проходят через 1 и 2 секунды.
