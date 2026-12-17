@@ -1043,7 +1043,7 @@ function startArena(bossWave) {
     document.getElementById("arenaHP").innerText = Math.ceil(arenaHP);
     document.getElementById("arenaTimer").innerText = "∞";
     var skipBossBtn = document.getElementById("skipBossBtn");
-    if (skipBossBtn) skipBossBtn.style.display = (trainingMode || bossTestMode) ? "none" : (arenaBossDefeatedBefore ? "block" : "none");
+    if (skipBossBtn) skipBossBtn.style.display = (trainingMode || bossTestMode || arenaCurrentWave === 1000) ? "none" : (arenaBossDefeatedBefore ? "block" : "none");
     if (typeof initSuperState === 'function') initSuperState();
     updateTakabaConfidenceDisplay();
     if (typeof updateWhitebeardSkillButton === 'function') updateWhitebeardSkillButton();
