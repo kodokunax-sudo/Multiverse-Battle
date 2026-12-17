@@ -749,6 +749,155 @@ function getBossContext() {
     return null;
 }
 
+// Общий сборщик всех изменяемых атак для пяти типов уникальных боссов.
+window.MBAntiSpiralGetAttackArrays = function(ctxB) {
+    var out = [];
+    function add(arr) {
+        if (Array.isArray(arr) && out.indexOf(arr) < 0) out.push(arr);
+    }
+    if (!ctxB) return out;
+
+    try {
+        if (ctxB.type === "arena") {
+            if (typeof attacks !== "undefined") add(attacks);
+            if (typeof arenaBlasters !== "undefined") add(arenaBlasters);
+            add(window.__mbGERUniqueTrainingAttacks);
+        } else if (ctxB.type === "stone" || ctxB.type === "stoneSuper") {
+            if (typeof livingStoneAttacks !== "undefined") add(livingStoneAttacks);
+            if (typeof livingStoneBullets !== "undefined") add(livingStoneBullets);
+            if (typeof qteBullets !== "undefined") add(qteBullets);
+            if (typeof window.getLivingStoneSuperAttacks === "function") add(window.getLivingStoneSuperAttacks());
+        } else if (ctxB.type === "waystar") {
+            if (typeof waystarAttacks !== "undefined") add(waystarAttacks);
+            if (typeof waystarEnemyBullets !== "undefined") add(waystarEnemyBullets);
+            if (typeof waystarBombs !== "undefined") add(waystarBombs);
+            if (typeof waystarShockwaves !== "undefined") add(waystarShockwaves);
+            if (typeof waystarLightningBolts !== "undefined") add(waystarLightningBolts);
+            if (typeof waystarSlashMarks !== "undefined") add(waystarSlashMarks);
+            if (typeof waystarFlashBursts !== "undefined") add(waystarFlashBursts);
+        } else if (ctxB.type === "rwb") {
+            if (typeof window.getRWBAttacks === "function") add(window.getRWBAttacks());
+            if (typeof window.getRWBShockwaves === "function") add(window.getRWBShockwaves());
+        } else if (ctxB.type === "antispiral") {
+            if (typeof window.getAntiSpiralBossAttacks === "function") add(window.getAntiSpiralBossAttacks());
+            if (typeof window.getAntiSpiralBossMugannBullets === "function") add(window.getAntiSpiralBossMugannBullets());
+        }
+    } catch (e) {}
+
+    try { if (ctxB.getAttacks) add(ctxB.getAttacks()); } catch (e) {}
+    try { if (ctxB.getBlasters) add(ctxB.getBlasters()); } catch (e) {}
+    try { if (ctxB.getShockwaves) add(ctxB.getShockwaves()); } catch (e) {}
+    return out;
+};
+
+var _mbAntiSpiralCompressedAttackStates = new Map();
+var _mbAntiSpiralCompressFreezeUntil = 0;
+var _mbAntiSpiralDimensionKeys = ["size", "radius", "width", "height", "thickness", "length", "maxRadius", "w", "h", "scale"];
+var _mbAntiSpiralVelocityKeys = ["spd", "spdX", "spdY", "vx", "vy", "speed", "speedX", "speedY", "velocityX", "velocityY"];
+
+function mbApplyAntiSpiralAttackCompression(ctxB) {
+    if (!ctxB || typeof window.MBAntiSpiralGetAttackArrays !== "function") return;
+    var arrays = window.MBAntiSpiralGetAttackArrays(ctxB);
+    var seen = new Set();
+    var t = Date.now();
+
+    for (var i = 0; i < arrays.length; i++) {
+        var list = arrays[i];
+        for (var j = 0; j < list.length; j++) {
+            var a = list[j];
+            if (!a || typeof a !== "object" || seen.has(a)) continue;
+            seen.add(a);
+            var state = _mbAntiSpiralCompressedAttackStates.get(a);
+            if (!state) {
+                state = { original: Object.create(null), applied: Object.create(null), frozen: false };
+                var voidSlow = a._mbAntiVoidSlowState;
+                for (var d = 0; d < _mbAntiSpiralDimensionKeys.length; d++) {
+                    var dk = _mbAntiSpiralDimensionKeys[d];
+                    var dim = Number(a[dk]);
+                    if (isFinite(dim) && dim > 0) {
+                        state.original[dk] = dim;
+                        a[dk] = dim * 0.7;
+                        state.applied[dk] = a[dk];
+                    }
+                }
+                for (var v = 0; v < _mbAntiSpiralVelocityKeys.length; v++) {
+                    var vk = _mbAntiSpiralVelocityKeys[v];
+                    var speed = Number(a[vk]);
+                    if (!isFinite(speed)) continue;
+                    var baseSpeed = voidSlow && voidSlow.base && Object.prototype.hasOwnProperty.call(voidSlow.base, vk)
+                        ? Number(voidSlow.base[vk]) : speed;
+                    if (!isFinite(baseSpeed)) baseSpeed = speed;
+                    state.original[vk] = baseSpeed;
+                    var compressedSpeed = baseSpeed * 0.7;
+                    if (voidSlow && voidSlow.base && Object.prototype.hasOwnProperty.call(voidSlow.base, vk)) {
+                        voidSlow.base[vk] = compressedSpeed;
+                        compressedSpeed *= 0.7;
+                        if (voidSlow.applied) voidSlow.applied[vk] = compressedSpeed;
+                    }
+                    if (t < _mbAntiSpiralCompressFreezeUntil) compressedSpeed = 0;
+                    a[vk] = compressedSpeed;
+                    state.applied[vk] = compressedSpeed;
+                }
+                _mbAntiSpiralCompressedAttackStates.set(a, state);
+            } else if (state.frozen && t >= _mbAntiSpiralCompressFreezeUntil) {
+                state.frozen = false;
+                for (var vk2 = 0; vk2 < _mbAntiSpiralVelocityKeys.length; vk2++) {
+                    var key2 = _mbAntiSpiralVelocityKeys[vk2];
+                    if (!Object.prototype.hasOwnProperty.call(state.original, key2)) continue;
+                    var currentVoid = a._mbAntiVoidSlowState;
+                    var restoredSpeed = Number(state.original[key2]) * 0.7;
+                    if (currentVoid && currentVoid.base && Object.prototype.hasOwnProperty.call(currentVoid.base, key2)) {
+                        currentVoid.base[key2] = Number(state.original[key2]) * 0.7;
+                        restoredSpeed = currentVoid.base[key2] * 0.7;
+                        if (currentVoid.applied) currentVoid.applied[key2] = restoredSpeed;
+                    }
+                    a[key2] = restoredSpeed;
+                    state.applied[key2] = restoredSpeed;
+                }
+            }
+        }
+    }
+
+    // Пока длится стартовый импульс, останавливаем и новые, и уже существующие снаряды.
+    if (t < _mbAntiSpiralCompressFreezeUntil) {
+        _mbAntiSpiralCompressedAttackStates.forEach(function(state, a) {
+            state.frozen = true;
+            for (var k = 0; k < _mbAntiSpiralVelocityKeys.length; k++) {
+                var key = _mbAntiSpiralVelocityKeys[k];
+                if (!Object.prototype.hasOwnProperty.call(state.original, key)) continue;
+                a[key] = 0;
+                state.applied[key] = 0;
+            }
+        });
+    }
+}
+
+function mbRestoreAntiSpiralAttackCompression() {
+    _mbAntiSpiralCompressedAttackStates.forEach(function(state, a) {
+        if (!a || typeof a !== "object") return;
+        var voidSlow = a._mbAntiVoidSlowState;
+        Object.keys(state.original).forEach(function(key) {
+            if (_mbAntiSpiralVelocityKeys.indexOf(key) >= 0 &&
+                voidSlow && voidSlow.base && Object.prototype.hasOwnProperty.call(voidSlow.base, key)) {
+                // «БЕЗДНА» ещё активна: возвращаем её базовую скорость без множителя SUPER.
+                var base = Number(state.original[key]);
+                voidSlow.base[key] = base;
+                var slowed = base * 0.7;
+                if (voidSlow.applied) voidSlow.applied[key] = slowed;
+                a[key] = slowed;
+                return;
+            }
+            var current = Number(a[key]);
+            var applied = Number(state.applied[key]);
+            if (isFinite(current) && isFinite(applied) && Math.abs(current - applied) < 0.000001) {
+                a[key] = state.original[key];
+            }
+        });
+    });
+    _mbAntiSpiralCompressedAttackStates.clear();
+    _mbAntiSpiralCompressFreezeUntil = 0;
+}
+
 // Единая точка урона для способностей: уважает нативную логику фаз каждого босса.
 function applyBossDamageToContext(ctxB, rawDamage, source) {
     if (!ctxB || typeof ctxB.getBossHp !== "function") return 0;
@@ -1481,18 +1630,16 @@ const superAbilities = {
         ctxB.setHeartHitbox(ctxB.getHeartHitbox() * 0.7);
         ctxB.setHeartSize(ctxB.getHeartSize() * 0.7);
         ctxB.setHeartSpeed(_superState.antispiralOrigSpeed * 0.7);
-        var atk = ctxB.getAttacks();
-        for (var a of atk) {
-            if (a.size) a.size *= 0.7;
-            if (a.radius) a.radius *= 0.7;
-            if (a.spd) a.spd *= 0.7;
-            if (a.spdY) a.spdY *= 0.7;
-            if (a.vx) a.vx *= 0.7;
-            if (a.vy) a.vy *= 0.7;
-        }
+        _mbAntiSpiralCompressedAttackStates = new Map();
+        _mbAntiSpiralCompressFreezeUntil = Date.now() + 500;
+        mbApplyAntiSpiralAttackCompression(ctxB);
         _superState.antispiralShrinkAttacks = true;
         _superState.antispiralFrozen = true;
-        setTimeout(function() { _superState.antispiralFrozen = false; }, 500);
+        setTimeout(function() {
+            if (!_superState.antispiralActive) return;
+            _superState.antispiralFrozen = false;
+            mbApplyAntiSpiralAttackCompression(getBossContext());
+        }, 510);
         ctxB.spawnFloatingText(ctxB.getHeartX(), ctxB.getHeartY() - 30, "ПРОСТРАНСТВО СЖАТО!", "#aaddff");
     }, onDeactivate() {
         var ctxB = getBossContext();
@@ -1504,16 +1651,12 @@ const superAbilities = {
             ctxB.setHeartSize(_superState.antispiralOrigSize);
             ctxB.setHeartSpeed(_superState.antispiralOrigSpeed);
         }
-        var atk = ctxB ? ctxB.getAttacks() : [];
-        for (var a of atk) {
-            if (a.size) a.size /= 0.7;
-            if (a.radius) a.radius /= 0.7;
-            if (a.spd) a.spd /= 0.7;
-            if (a.spdY) a.spdY /= 0.7;
-            if (a.vx) a.vx /= 0.7;
-            if (a.vy) a.vy /= 0.7;
-        }
-    }, onTick(dt) {} },
+        mbRestoreAntiSpiralAttackCompression();
+    }, onTick(dt) {
+        if (!_superState.antispiralActive) return;
+        var ctxB = getBossContext();
+        if (ctxB) mbApplyAntiSpiralAttackCompression(ctxB);
+    } },
     "Молодой Гарп": { name: "ГАЛАКТИЧЕСКИЙ УДАР", cooldown: 30000, toggleable: false, duration: 0, onActivate() {
         var ctxB = getBossContext();
         if (ctxB) {
