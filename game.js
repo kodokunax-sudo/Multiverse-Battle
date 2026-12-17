@@ -3572,6 +3572,7 @@ function showModal(title, content) {
 }
 function closeModal() {
     if (typeof window.MBCancelModalAnimations === "function") window.MBCancelModalAnimations();
+    if (typeof window.MBClearPassSelectionCallbacks === "function") window.MBClearPassSelectionCallbacks();
     if (typeof sfxUIModalClose === "function") sfxUIModalClose();
     const overlay = document.getElementById("modalOverlay");
     if (overlay) overlay.style.display = "none";
@@ -3665,8 +3666,10 @@ function processOfflineProgress() {
 }
 
 // ========== ПАЛЬЦЫ СУКУНЫ ==========
-function showSukunaModal() {
-    if (!hasSukunaFingers && mode !== "moder") return;
+function showSukunaModal(onSelected) {
+    const completion = typeof onSelected === "function" ? onSelected : null;
+    if (!hasSukunaFingers && mode !== "moder" && !completion) return;
+    window.MBPassSelectionCallbacks.sukuna = completion;
     if (typeof window.MBCancelModalAnimations === "function") window.MBCancelModalAnimations();
     let html='<h2>🗿 Выберите героя для Пальцев Сукуны</h2><div style="max-height:300px;overflow-y:auto;">';
     const squad=Array.isArray(team)?team.map(function(idx){return myCards[idx];}).filter(Boolean):[];
@@ -3684,13 +3687,18 @@ function showSukunaModal() {
     const overlay=document.getElementById("modalOverlay"); if(overlay) overlay.style.display="flex";
 }
 function applySukuna(name) {
-    if(!hasSukunaFingers) return;
+    const completion = window.MBPassSelectionCallbacks ? window.MBPassSelectionCallbacks.sukuna : null;
+    const isPassChoice = typeof completion === "function";
+    if(!hasSukunaFingers && !isPassChoice) return;
     if(!Array.isArray(myCards)||!myCards.some(function(card){return card && card.name===name;})) {
         showFloatingText("Такого героя больше нет в коллекции.","#ff7777"); return;
     }
+    if(isPassChoice) hasSukunaFingers=true;
     sukunaTarget=name; sukunaExpireTime=Date.now()+3600000;
+    if(window.MBPassSelectionCallbacks) window.MBPassSelectionCallbacks.sukuna=null;
     saveAll(); renderAll(); updatePlayerStats(); closeModal();
     showFloatingText("🗿 Пальцы Сукуны: "+name+" усилен на 1 час!","#ff4444");
+    if(isPassChoice) completion();
 }
 window.buySukuna = function () {
     const cost = 21000;
