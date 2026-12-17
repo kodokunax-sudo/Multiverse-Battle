@@ -1,7 +1,7 @@
 // ============================================================
 // ЖИВОЙ КАМЕНЬ - БОСС 200 ВОЛНЫ v8.0
 // + ЭКСПОРТ damageLivingStonePlayer (для брони)
-// ★ v8.0: ФИКС СУПЕРОВ (Гароу стоп, Анти-спираль, урон, заморозка)
+// ★ v8.0: ФИКС СУПЕРОВ (Гароу стоп, Антиспиральщик, урон, заморозка)
 // ============================================================
 
 let livingStoneActive = false;
@@ -1189,7 +1189,7 @@ function updateLivingStonePlayer() {
 
     var mx = 0, my = 0;
     var baseSpeed = (livingStoneState === "phase2") ? LS_BASE_SPEED_PHASE2 : LS_BASE_SPEED_PHASE1;
-    // ★ ФИКС: скорость через lsSpeedMult (Анти-спираль меняет его) ★
+    // ★ ФИКС: скорость через lsSpeedMult (Антиспиральщик меняет его) ★
     var speed = baseSpeed * lsSpeedMult * 2 *
         (typeof window.getDrinkTeaEmergencySpeedMultiplier === "function" ? window.getDrinkTeaEmergencySpeedMultiplier() : 1) *
         (typeof window.getFoodMovementSpeedMultiplier === "function" ? window.getFoodMovementSpeedMultiplier() : 1); // *2 потому что базовый lsSpeedMult был 0.5
@@ -4253,7 +4253,7 @@ window.MBLivingStoneClearBossAttacks = function() {
     activeGravityWell = false;
 };
 
-console.log("[LIVING STONE] v8.0 + ФИКС СУПЕРОВ (Гароу стоп, Анти-спираль, урон, заморозка)");
+console.log("[LIVING STONE] v8.0 + ФИКС СУПЕРОВ (Гароу стоп, Антиспиральщик, урон, заморозка)");
 
 
 // Made in Heaven speeds up Living Stone enemy attack simulation.
