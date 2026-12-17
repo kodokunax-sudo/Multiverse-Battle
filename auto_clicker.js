@@ -1050,14 +1050,6 @@
         }, Math.round(clampNumber(point.intervalMs, MIN_INTERVAL_MS, MAX_INTERVAL_MS, 1000)));
     }
 
-    function pauseTimers() {
-        // Keep "running" as the user's desired state; only release active
-        // intervals while the browser tab/window is not in the foreground.
-        Object.keys(timers).forEach(stopPoint);
-        if (launcher) launcher.textContent = running ? "🟢 Авто-кликер" : "🖱️ Авто-кликер";
-        updateStatus();
-    }
-
     function resumeTimers() {
         if (!running) return;
         var config = ensureConfig();
