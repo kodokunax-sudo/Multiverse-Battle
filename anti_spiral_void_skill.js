@@ -18,10 +18,26 @@
                 var c = getSuperMainCardForCurrentFight();
                 if (c) return c;
             }
-            return typeof getMainCard === "function" ? getMainCard() : null;
+            if (typeof getMainCard === "function") {
+                var current = getMainCard();
+                if (current) return current;
+            }
+            if (typeof window.getSecretHeartMainCardName === "function") {
+                var currentName = window.getSecretHeartMainCardName();
+                if (currentName) return { name: currentName };
+            }
+            return null;
         } catch (e) { return null; }
     }
-    function isCard() { var c = mainCard(); return !!(c && CARD_NAMES[c.name]); }
+    function isCard() {
+        var c = mainCard();
+        if (c && CARD_NAMES[c.name]) return true;
+        try {
+            var name = typeof window.getSecretHeartMainCardName === "function"
+                ? window.getSecretHeartMainCardName() : "";
+            return !!CARD_NAMES[name];
+        } catch (e) { return false; }
+    }
     function context() {
         try { return typeof getBossContext === "function" ? getBossContext() : null; }
         catch (e) { return null; }
@@ -479,8 +495,32 @@
 
     window.MBDrawAntiSpiralVoidField = drawFieldOnArena;
 
+    // Уникальные боссы рисуют свои арены отдельными render-циклами.
+    // Все их циклы вызывают renderSuperVisuals(), поэтому подключаем поле
+    // к этому общему слою, а обычную арену не дублируем (там уже есть свой hook).
+    if (typeof window.renderSuperVisuals === "function" &&
+        !window.renderSuperVisuals._mbVoidFieldWrapped) {
+        var originalRenderSuperVisuals = window.renderSuperVisuals;
+        var wrappedRenderSuperVisuals = function (renderContext) {
+            var result = originalRenderSuperVisuals.apply(this, arguments);
+            var bossCtx = context();
+            var drawCtx = renderContext && typeof renderContext.drawImage === "function"
+                ? renderContext
+                : (typeof ctx !== "undefined" && ctx ? ctx : null);
+            if (field && bossCtx && bossCtx.type !== "arena" && drawCtx) {
+                try { drawFieldOnArena(drawCtx, now()); } catch (e) {}
+            }
+            return result;
+        };
+        wrappedRenderSuperVisuals._mbVoidFieldWrapped = true;
+        window.renderSuperVisuals = wrappedRenderSuperVisuals;
+    }
+
     function syncUseLimit(ctx) {
-        var nextType = ctx ? ctx.type : null;
+        // Не сбрасываем лимит из-за краткого промежутка между сценами/фазами,
+        // когда getBossContext() на один кадр может вернуть null.
+        if (!ctx) return;
+        var nextType = ctx.type;
         if (nextType !== trackedBossType) {
             trackedBossType = nextType;
             usesThisFight = 0;
