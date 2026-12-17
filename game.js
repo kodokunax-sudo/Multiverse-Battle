@@ -4084,8 +4084,6 @@ window.MBGetWaveEnemyStrengthMultiplier = getWaveEnemyStrengthMultiplier;
 window.MBAdvanceActiveCheckpointToHighest = mbAdvanceActiveCheckpointToHighest;
 
 function generateEnemy() { 
-    // Lock the wave-1000 skip to a single use per encounter.
-    if (Number(wave) !== 1000 && window.__mbSkipRwbUsedWave === 1000) window.__mbSkipRwbUsedWave = null;
     firstAttackThisFight = true; 
     bossSupportUsedThisFight = false; 
     if (hpDecayInterval) { clearInterval(hpDecayInterval); hpDecayInterval = null; } 
@@ -4215,44 +4213,13 @@ function generateEnemy() {
             if (container) container.insertBefore(rwbBtn, container.firstChild);
         }
         
-        let skipRwbBtn = document.getElementById("skipRWBBtn");
-        if (!skipRwbBtn) {
-            skipRwbBtn = document.createElement('button');
-            skipRwbBtn.id = "skipRWBBtn";
-            skipRwbBtn.className = "btn btn-skip-arena";
-            skipRwbBtn.style.cssText = "width:100%;padding:12px;font-size:16px;margin-bottom:10px;display:none;";
-            skipRwbBtn.innerHTML = "⏭️ ПРОПУСТИТЬ АРЕНУ (уже побеждён)";
-            skipRwbBtn.onclick = function() {
-                // Reject double-clicks/repeated reward calls for this wave.
-                if (Number(wave) !== 1000 || window.__mbSkipRwbUsedWave === 1000) return;
-                if (typeof currentEnemy === 'undefined' || !currentEnemy || currentEnemy.hp <= 0) return;
-                if (typeof defeatedBosses === 'undefined' || !Array.isArray(defeatedBosses) || !defeatedBosses.includes(1000)) return;
-                window.__mbSkipRwbUsedWave = 1000;
-                skipRwbBtn.disabled = true;
-                skipRwbBtn.style.display = "none";
-                skipRwbBtn.setAttribute('aria-disabled', 'true');
-                var genericSkip = document.getElementById("skipArenaBtn");
-                if (genericSkip) genericSkip.style.display = "none";
-                if (typeof showFloatingText === 'function') showFloatingText("⏭️ Босс пропущен!", "#ffaa00");
-                currentEnemy.hp = 0;
-                if (typeof victory === 'function') victory();
-            };
-            let container2 = document.querySelector('#fightSubTab .card') || document.body;
-            if (container2) container2.insertBefore(skipRwbBtn, container2.firstChild);
-        }
-        
         if (alreadyDefeatedRogerWB) {
             rwbBtn.style.display = "none";
-            let skipRwbAlreadyUsed = window.__mbSkipRwbUsedWave === 1000;
-            skipRwbBtn.disabled = skipRwbAlreadyUsed;
-            skipRwbBtn.setAttribute('aria-disabled', skipRwbAlreadyUsed ? 'true' : 'false');
-            skipRwbBtn.style.display = skipRwbAlreadyUsed ? "none" : "block";
             currentEnemy.hp = Math.floor(currentEnemy.hp * 0.3);
             currentEnemy.maxHp = currentEnemy.hp;
             currentEnemy.name = "👑 РОДЖЕР и БЕЛОУС (ослабленные)";
         } else {
             rwbBtn.style.display = "block";
-            skipRwbBtn.style.display = "none";
         }
     }
     else if (Number(wave) === 1500) {
@@ -4297,7 +4264,7 @@ function generateEnemy() {
     
     if (skipBtn) {
         let alreadyDefeated = isUniqueBoss && mbWasUniqueBossDefeatedForAutoSkip(wave);
-        // Wave 1000 uses a separate guarded control. Avoid showing two skip buttons.
+        // Wave 1000 intentionally has no manual skip option.
         skipBtn.style.display = Number(wave) === 1000 ? "none" : (alreadyDefeated ? "block" : "none");
     }
     
@@ -4564,7 +4531,7 @@ function mbHasPendingBossStart() {
 
     // If the player already has a skip button for this defeated unique boss,
     // the premium template must leave it alone instead of fleeing to wave 50.
-    var skipButtonIds = ["skipArenaBtn", "skipRWBBtn"];
+    var skipButtonIds = ["skipArenaBtn"];
     for (var skipIndex = 0; skipIndex < skipButtonIds.length; skipIndex++) {
         var skipButton = document.getElementById(skipButtonIds[skipIndex]);
         if (mbAutoClickerControlIsVisible(skipButton)) return false;
