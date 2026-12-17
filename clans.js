@@ -63,7 +63,7 @@
     var STAT_DEFS = [
         { key: 'total_wins', label: '🏆 Победы' },
         { key: 'highest_wave', label: '🌊 Макс. волна' },
-        { key: 'rebirth_count', label: '♻️ Ребёрны' },
+        { key: 'rebirth_count', label: '♻️ Ребирты' },
         { key: 'cards_collected', label: '🎴 Получено карт' },
         { key: 'bosses_defeated', label: '👹 Боссы' },
         { key: 'total_clicks', label: '👆 Кликов' }
@@ -359,7 +359,7 @@
         { id: 'boss_hunter', icon: '👹', label: 'Убийца боссов', description: 'Победить 100 боссов', reward: {"stars":7500,"powerPoints":100,"freeSpins":1,"legendarySpins":1,"secretSpins":0}, unlocked: function (s) { return safeCount(s.bosses_defeated) >= 100; } },
         { id: 'collector', icon: '🎴', label: 'Коллекционер', description: 'Собрать всего 400 карт', reward: {"stars":10000,"powerPoints":250,"freeSpins":1,"legendarySpins":0,"secretSpins":0}, unlocked: function (s) { return safeCount(s.cards_collected) >= 400; } },
         { id: 'champion', icon: '🏆', label: 'Чемпион', description: 'Одержать 1000 побед', reward: {"stars":15000,"powerPoints":300,"freeSpins":1,"legendarySpins":1,"secretSpins":0}, unlocked: function (s) { return safeCount(s.total_wins) >= 1000; } },
-        { id: 'reborn', icon: '♻️', label: 'Перерождённый', description: 'Совершить 15 перерождений', reward: {"stars":10000,"powerPoints":200,"freeSpins":1,"legendarySpins":0,"secretSpins":0}, unlocked: function (s) { return safeCount(s.rebirth_count, 1000000) >= 15; } },
+        { id: 'reborn', icon: '♻️', label: 'Ребиртный', description: 'Совершить 15 ребиртов', reward: {"stars":10000,"powerPoints":200,"freeSpins":1,"legendarySpins":0,"secretSpins":0}, unlocked: function (s) { return safeCount(s.rebirth_count, 1000000) >= 15; } },
         { id: 'multiverse_legend', icon: '🌌', label: 'Легенда мультивселенной', description: 'Достичь 1500-й волны и победить 50 боссов', reward: {"stars":100000,"powerPoints":1000,"freeSpins":2,"legendarySpins":1,"secretSpins":1}, unlocked: function (s) { return safeCount(s.highest_wave)  >= 1500 && safeCount(s.bosses_defeated) >= 50; } },
         { id: 'wave_200', icon: '🌊', label: 'Морской налоговик', description: 'Достичь 400-й волны', reward: {"stars":3000,"powerPoints":10,"freeSpins":0,"legendarySpins":0,"secretSpins":0}, unlocked: function (s) { return safeCount(s.highest_wave) >= 400; } },
         { id: 'wave_300', icon: '🏄', label: 'Сёрфер апокалипсиса', description: 'Достичь 600-й волны', reward: {"stars":5000,"powerPoints":25,"freeSpins":1,"legendarySpins":0,"secretSpins":0}, unlocked: function (s) { return safeCount(s.highest_wave) >= 600; } },
@@ -386,11 +386,11 @@
         { id: 'cards_250', icon: '💼', label: 'Карточный барон', description: 'Собрать 400 карт', reward: {"stars":5000,"powerPoints":50,"freeSpins":1,"legendarySpins":0,"secretSpins":0}, unlocked: function (s) { return safeCount(s.cards_collected) >= 400; } },
         { id: 'cards_500', icon: '📦', label: 'Хранитель склада', description: 'Собрать 900 карт', reward: {"stars":25000,"powerPoints":250,"freeSpins":1,"legendarySpins":1,"secretSpins":0}, unlocked: function (s) { return safeCount(s.cards_collected) >= 900; } },
         { id: 'cards_1000', icon: '🕳️', label: 'Карточная чёрная дыра', description: 'Собрать 2000 карт', reward: {"stars":250000,"powerPoints":2500,"freeSpins":2,"legendarySpins":1,"secretSpins":1}, unlocked: function (s) { return safeCount(s.cards_collected) >= 2000; } },
-        { id: 'rebirth_1', icon: '🔁', label: 'Обновление личности', description: 'Совершить 3 перерождений', reward: {"stars":5000,"powerPoints":50,"freeSpins":0,"legendarySpins":0,"secretSpins":0}, unlocked: function (s) { return safeCount(s.rebirth_count, 1000000) >= 3; } },
-        { id: 'rebirth_10', icon: '♻️', label: 'Перезагрузился и вернулся', description: 'Совершить 20 перерождений', reward: {"stars":15000,"powerPoints":150,"freeSpins":1,"legendarySpins":0,"secretSpins":0}, unlocked: function (s) { return safeCount(s.rebirth_count, 1000000) >= 20; } },
-        { id: 'rebirth_25', icon: '🔥', label: 'Феникс с подпиской', description: 'Совершить 50 перерождений', reward: {"stars":50000,"powerPoints":500,"freeSpins":0,"legendarySpins":1,"secretSpins":0}, unlocked: function (s) { return safeCount(s.rebirth_count, 1000000) >= 50; } },
-        { id: 'rebirth_50', icon: '💀', label: 'Смерть, отмена', description: 'Совершить 100 перерождений', reward: {"stars":150000,"powerPoints":1500,"freeSpins":2,"legendarySpins":1,"secretSpins":0}, unlocked: function (s) { return safeCount(s.rebirth_count, 1000000) >= 100; } },
-        { id: 'rebirth_100', icon: '🧬', label: 'Бессмертие по договору', description: 'Совершить 200 перерождений', reward: {"stars":500000,"powerPoints":5000,"freeSpins":0,"legendarySpins":2,"secretSpins":1}, unlocked: function (s) { return safeCount(s.rebirth_count, 1000000) >= 200; } },
+        { id: 'rebirth_1', icon: '🔁', label: 'Обновление личности', description: 'Совершить 3 ребиртов', reward: {"stars":5000,"powerPoints":50,"freeSpins":0,"legendarySpins":0,"secretSpins":0}, unlocked: function (s) { return safeCount(s.rebirth_count, 1000000) >= 3; } },
+        { id: 'rebirth_10', icon: '♻️', label: 'Перезагрузился и вернулся', description: 'Совершить 20 ребиртов', reward: {"stars":15000,"powerPoints":150,"freeSpins":1,"legendarySpins":0,"secretSpins":0}, unlocked: function (s) { return safeCount(s.rebirth_count, 1000000) >= 20; } },
+        { id: 'rebirth_25', icon: '🔥', label: 'Феникс с подпиской', description: 'Совершить 50 ребиртов', reward: {"stars":50000,"powerPoints":500,"freeSpins":0,"legendarySpins":1,"secretSpins":0}, unlocked: function (s) { return safeCount(s.rebirth_count, 1000000) >= 50; } },
+        { id: 'rebirth_50', icon: '💀', label: 'Смерть, отмена', description: 'Совершить 100 ребиртов', reward: {"stars":150000,"powerPoints":1500,"freeSpins":2,"legendarySpins":1,"secretSpins":0}, unlocked: function (s) { return safeCount(s.rebirth_count, 1000000) >= 100; } },
+        { id: 'rebirth_100', icon: '🧬', label: 'Бессмертие по договору', description: 'Совершить 200 ребиртов', reward: {"stars":500000,"powerPoints":5000,"freeSpins":0,"legendarySpins":2,"secretSpins":1}, unlocked: function (s) { return safeCount(s.rebirth_count, 1000000) >= 200; } },
         { id: 'clicks_1000', icon: '🖱️', label: 'Мышь просит отпуск', description: 'Сделать 5000 кликов', reward: {"stars":1000,"powerPoints":5,"freeSpins":0,"legendarySpins":0,"secretSpins":0}, unlocked: function (s) { return safeCount(s.total_clicks) >= 5000; } },
         { id: 'clicks_10000', icon: '👆', label: 'Авто-кликер в соло!', description: 'Сделать 25000 кликов', reward: {"stars":5000,"powerPoints":20,"freeSpins":1,"legendarySpins":0,"secretSpins":0}, unlocked: function (s) { return safeCount(s.total_clicks) >= 25000; } },
         { id: 'clicks_50000', icon: '⚡', label: 'Пальцы в эндгейме', description: 'Сделать 100000 кликов', reward: {"stars":15000,"powerPoints":50,"freeSpins":1,"legendarySpins":0,"secretSpins":0}, unlocked: function (s) { return safeCount(s.total_clicks) >= 100000; } },
@@ -516,7 +516,7 @@
             bosses: { key: 'bosses_defeated', label: 'Побеждённые боссы' },
             wins: { key: 'total_wins', label: 'Победы' },
             cards: { key: 'cards_collected', label: 'Полученные карты' },
-            rebirth: { key: 'rebirth_count', label: 'Перерождения' },
+            rebirth: { key: 'rebirth_count', label: 'Ребирты' },
             clicks: { key: 'total_clicks', label: 'Клики' }
         };
         if (match && simple[match[1]]) {
@@ -526,7 +526,7 @@
             boss_hunter: [{ key: 'bosses_defeated', label: 'Побеждённые боссы', target: 100 }],
             collector: [{ key: 'cards_collected', label: 'Полученные карты', target: 400 }],
             champion: [{ key: 'total_wins', label: 'Победы', target: 1000 }],
-            reborn: [{ key: 'rebirth_count', label: 'Перерождения', target: 15 }],
+            reborn: [{ key: 'rebirth_count', label: 'Ребирты', target: 15 }],
             multiverse_legend: [
                 { key: 'highest_wave', label: 'Максимальная волна', target: 1500 },
                 { key: 'bosses_defeated', label: 'Побеждённые боссы', target: 50 }
@@ -1184,7 +1184,7 @@
         var progressMetrics = [
             {label:'Победы за всё время', value:formatCount(safeCount(progress.total_wins))},
             {label:'Рекорд волны', value:formatCount(safeCount(progress.highest_wave))},
-            {label:'Ребёрны', value:formatCount(safeCount(progress.rebirth_count, 1000000))},
+            {label:'Ребирты', value:formatCount(safeCount(progress.rebirth_count, 1000000))},
             {label:'Получено карт', value:formatCount(safeCount(progress.cards_collected))},
             {label:'Побеждено боссов', value:formatCount(safeCount(progress.bosses_defeated))},
             {label:'Всего кликов', value:formatCount(safeCount(progress.total_clicks))},
@@ -1254,7 +1254,7 @@
                 identity.style.cssText = 'min-width:0;flex:1;';
                 var name = node('strong', '', (index + 1) + '. ' + (player.display_name || 'Игрок'));
                 name.style.cssText = 'display:block;overflow-wrap:anywhere;font-size:11px;color:#eee6ff;';
-                var detail = node('span', '', '♻️ ' + safeCount(player.rebirth, 1000000) + '-й ребёрн · 🌊 волна ' +
+                var detail = node('span', '', '♻️ ' + safeCount(player.rebirth, 1000000) + '-й ребирт · 🌊 волна ' +
                     formatCount(safeCount(player.highest_wave, 1000000000)) + ' · 🏆 ' +
                     formatCount(safeCount(player.total_wins)) + ' побед · 👹 ' +
                     formatCount(safeCount(player.bosses_defeated)) + ' боссов · ' +
@@ -1562,7 +1562,7 @@
                 left.style.cssText = 'min-width:0;flex:1;';
                 var bossName = node('strong', '', meta.label + ' · волна ' + formatCount(meta.wave));
                 bossName.style.cssText = 'display:block;overflow-wrap:anywhere;color:#f2e4f0;font-size:10px;';
-                var details = node('span', '', 'Ребёрн ' + safeCount(item.rebirth_count, 1000000) + ' · ' +
+                var details = node('span', '', 'Ребирт ' + safeCount(item.rebirth_count, 1000000) + ' · ' +
                     formatActivityDate(item.started_at) + (item.outcome === 'in_progress' ? '' : ' · ' + formatBossDuration(item.duration_seconds)));
                 details.style.cssText = 'display:block;margin-top:3px;color:#aaa0b3;font-size:9px;line-height:1.45;';
                 left.appendChild(bossName);
@@ -1765,11 +1765,11 @@
         var distribution = Array.isArray(stats.rebirth_distribution) ? stats.rebirth_distribution : [];
         var rebirthSection = node('section', 'mb-population-rebirths');
         rebirthSection.style.cssText = 'margin-top:8px;';
-        var rebirthHeading = node('strong', '', '♻️ Сколько игроков на каждом ребёрне');
+        var rebirthHeading = node('strong', '', '♻️ Сколько игроков на каждом ребирте');
         rebirthHeading.style.cssText = 'display:block;margin-bottom:9px;font-size:12px;color:#e5d9ff;';
         rebirthSection.appendChild(rebirthHeading);
         if (!distribution.length) {
-            rebirthSection.appendChild(node('p', 'clan-muted', 'Пока нет статистики ребёрнов.'));
+            rebirthSection.appendChild(node('p', 'clan-muted', 'Пока нет статистики ребиртов.'));
         } else {
             var maxPlayers = distribution.reduce(function (max, item) {
                 return Math.max(max, safeCount(item && item.players));
@@ -1778,7 +1778,7 @@
                 var count = safeCount(item && item.players);
                 var line = node('div', 'mb-population-rebirth-row');
                 line.style.cssText = 'display:grid;grid-template-columns:minmax(88px,1fr) minmax(70px,2fr) auto;align-items:center;gap:8px;margin:8px 0;';
-                var name = node('span', '', safeCount(item && item.rebirth, 1000000) + '-й ребёрн');
+                var name = node('span', '', safeCount(item && item.rebirth, 1000000) + '-й ребирт');
                 name.style.cssText = 'font-size:11px;color:#d4c7ed;';
                 var track = node('div', 'mb-population-track');
                 track.style.cssText = 'height:7px;overflow:hidden;border-radius:99px;background:rgba(255,255,255,.07);';
@@ -1795,7 +1795,7 @@
             if (stats.most_popular_rebirth) {
                 rebirthSection.appendChild(node('p', 'clan-muted',
                     'Самый населённый: ' + safeCount(stats.most_popular_rebirth.rebirth, 1000000) +
-                    '-й ребёрн · ' + formatCount(safeCount(stats.most_popular_rebirth.players)) +
+                    '-й ребирт · ' + formatCount(safeCount(stats.most_popular_rebirth.players)) +
                     (safeCount(stats.most_popular_rebirth.players) === 1 ? ' игрок.' : ' игрока.')));
             }
         }
@@ -1818,7 +1818,7 @@
                 identity.style.cssText = 'min-width:0;flex:1;';
                 var playerName = node('strong', '', player.display_name || 'Игрок');
                 playerName.style.cssText = 'display:block;overflow-wrap:anywhere;color:#f2eaff;font-size:11px;';
-                var detail = node('span', '', '♻️ ' + safeCount(player.rebirth, 1000000) + '-й ребёрн · 🌊 волна ' + formatCount(safeCount(player.highest_wave, 1000000000)));
+                var detail = node('span', '', '♻️ ' + safeCount(player.rebirth, 1000000) + '-й ребирт · 🌊 волна ' + formatCount(safeCount(player.highest_wave, 1000000000)));
                 detail.style.cssText = 'display:block;margin-top:3px;color:#afa5c4;font-size:10px;';
                 identity.appendChild(playerName);
                 identity.appendChild(detail);
@@ -1907,7 +1907,7 @@
                 ['🎴', 'Новых карт получено с обновления', hasLifetimeData ? lifetime.cardsObtained : '—'],
                 ['👆', 'Всего кликов', hasLifetimeData ? lifetime.clicks : safeCount(data && data.total_clicks, 1000000000)],
                 ['🌌', 'Лучшая волна за всё время', Math.max(1, safeCount(lifetime.highestWave, 1000000000), safeCount(data && data.highest_wave, 1000000000))],
-                ['♻️', 'Количество ребёрнов', Math.max(0, safeCount(lifetime.rebirths, 1000000), safeCount(data && data.rebirth_count, 1000000))],
+                ['♻️', 'Количество ребиртов', Math.max(0, safeCount(lifetime.rebirths, 1000000), safeCount(data && data.rebirth_count, 1000000))],
                 ['🏰', 'Максимальный чекпоинт', hasLifetimeData ? lifetime.highestCheckpoint : '—'],
                 ['⭐', 'Максимум звёзд', hasLifetimeData ? lifetime.maxPoints : '—'],
                 ['📦', 'Карт сейчас', hasLifetimeData ? lifetime.cardsOwned : '—'],
@@ -1915,15 +1915,15 @@
             ];
         } else {
             entries = [
-                ['♻️', 'Текущий ребёрн', safeCount(data && data.rebirth_count, safeCount(current.rebirth, 1000000))],
-                ['💀', 'Смертей в этом ребёрне', hasCurrentData ? statsShownValue(current.deaths, current.deathsApproximate) : 'С обновления'],
+                ['♻️', 'Текущий ребирт', safeCount(data && data.rebirth_count, safeCount(current.rebirth, 1000000))],
+                ['💀', 'Смертей в этом ребирте', hasCurrentData ? statsShownValue(current.deaths, current.deathsApproximate) : 'С обновления'],
                 ['🌊', 'Волн пройдено', hasCurrentData ? statsShownValue(current.wavesCleared, current.wavesClearedApproximate) : 'С обновления'],
                 ['👹', 'Боссов побеждено', hasCurrentData ? statsShownValue(current.bossesDefeated, current.bossesDefeatedApproximate) : 'С обновления'],
                 ['🎴', 'Карт получено (известный минимум)', hasCurrentData ? statsShownValue(current.cardsObtained, current.cardsObtainedApproximate) : 'С обновления'],
-                ['👆', 'Кликов в этом ребёрне', hasCurrentData ? statsShownValue(current.clicks, current.clicksApproximate) : 'С обновления'],
-                ['🚩', 'Максимальная волна ребёрна', hasCurrentData ? Math.max(1, safeCount(current.highestWave, 1000000000)) : '—'],
+                ['👆', 'Кликов в этом ребирте', hasCurrentData ? statsShownValue(current.clicks, current.clicksApproximate) : 'С обновления'],
+                ['🚩', 'Максимальная волна ребирта', hasCurrentData ? Math.max(1, safeCount(current.highestWave, 1000000000)) : '—'],
                 ['🏰', 'Чекпоинт', hasCurrentData ? current.highestCheckpoint : '—'],
-                ['⭐', 'Максимум звёзд в ребёрне', hasCurrentData ? current.maxPoints : '—'],
+                ['⭐', 'Максимум звёзд в ребирте', hasCurrentData ? current.maxPoints : '—'],
                 ['⚔️', 'Текущая волна', hasCurrentData ? current.currentWave : '—'],
                 ['📈', 'Текущий уровень', hasCurrentData ? current.currentLevel : '—'],
                 ['🎴', 'Карт в коллекции', hasCurrentData ? current.cardsOwned : '—'],
@@ -1954,14 +1954,14 @@
         container.replaceChildren();
         var history = Array.isArray(historyData) ? historyData.slice().reverse() : [];
         if (!history.length) {
-            container.appendChild(node('div', 'stats-history-empty', 'История ребёрнов начнёт заполняться после следующих ребёрнов. Старые сохранения не записывали подробную статистику каждого цикла.'));
+            container.appendChild(node('div', 'stats-history-empty', 'История ребиртов начнёт заполняться после следующих ребиртов. Старые сохранения не записывали подробную статистику каждого цикла.'));
             return;
         }
         history.forEach(function (entry) {
             var card = node('section', 'rebirth-history-entry');
             var header = node('div', 'rebirth-history-header');
             var number = safeCount(entry && entry.rebirth, 1000000) + 1;
-            header.appendChild(node('strong', '', 'До ребёрна №' + formatCount(number)));
+            header.appendChild(node('strong', '', 'До ребирта №' + formatCount(number)));
             header.appendChild(node('span', 'rebirth-history-world', entry && entry.world ? entry.world : 'Мультивселенная'));
             card.appendChild(header);
             var legacy = [
@@ -1988,14 +1988,14 @@
                     ['🌊', 'Волн пройдено', stats.wavesCleared],
                     ['👹', 'Боссы', stats.bossesDefeated],
                     ['🎴', 'Карт получено', stats.cardsObtained],
-                    ['👆', 'Кликов за ребёрн', stats.clicks]
+                    ['👆', 'Кликов за ребирт', stats.clicks]
                 ].forEach(function (metric) {
                     var item = node('span', 'rebirth-history-chip', metric[0] + ' ' + metric[1] + ': ' + (metric[2] === undefined ? '—' : formatCount(metric[2])));
                     extended.appendChild(item);
                 });
                 card.appendChild(extended);
             } else {
-                card.appendChild(node('p', 'clan-muted rebirth-history-note', 'Этот ребёрн был завершён до расширенной статистики. Сохранились только волна, чекпоинт и часть старых показателей.'));
+                card.appendChild(node('p', 'clan-muted rebirth-history-note', 'Этот ребирт был завершён до расширенной статистики. Сохранились только волна, чекпоинт и часть старых показателей.'));
             }
             container.appendChild(card);
         });
@@ -2147,7 +2147,7 @@
                 var details = node('span', 'clan-leaderboard-player');
                 details.appendChild(node('strong', '', player.display_name || 'Игрок'));
                 if (player.active_title && titleById(player.active_title)) details.appendChild(node('small', '', '🏅 ' + titleLabel(player.active_title)));
-                details.appendChild(node('small', '', '🌊 Волна ' + formatCount(player.highest_wave) + ' · 🏆 Победы ' + formatCount(player.total_wins) + ' · ♻️ Ребёрны ' + formatCount(player.rebirth_count)));
+                details.appendChild(node('small', '', '🌊 Волна ' + formatCount(player.highest_wave) + ' · 🏆 Победы ' + formatCount(player.total_wins) + ' · ♻️ Ребирты ' + formatCount(player.rebirth_count)));
                 row.appendChild(details);
                 row.appendChild(node('span', 'clan-leaderboard-open', 'Профиль ↗'));
                 container.appendChild(row);
