@@ -4491,6 +4491,7 @@ function mbHasPendingBossStart() {
     }
     return false;
 }
+window.MBAutoClickerHasPendingBossStart = mbHasPendingBossStart;
 
 // ============================================================
 // Всплывающий боевой текст обычных кликов
@@ -5173,6 +5174,33 @@ function runAfkTick() {
 
 // ========== ЧЕКПОИНТЫ ==========
 function toggleCheckpoint(cp) { if (activeCheckpoint === cp) { activeCheckpoint = 0; saveAll(); renderCheckpoints(); return; } let action = confirm("🚩 Чекпоинт " + cp + " волна\n\nOK — перейти СЕЙЧАС\nОтмена — использовать при смерти"); if (action) { activeCheckpoint = cp; wave = cp; playerHp = window.playerMaxHp || 100; clicksSinceLastCounter = 0; fatigue = Math.max(0, fatigue - 30); updateFatigue(); updateRestBtn(); resurrectedThisFight = false; generateEnemy(); saveAll(); renderAll(); updatePlayerStats(); renderCheckpoints(); showFloatingText("🚩 Телепорт на волну " + cp + "!", "#ffdd00"); } else { activeCheckpoint = cp; saveAll(); renderCheckpoints(); } }
+
+/* Internal checkpoint transition used by the premium auto-clicker template.
+   It performs the same in-game state update as choosing a checkpoint manually,
+   but does not open a confirmation dialog. */
+window.MBAutoClickerSelectCheckpoint = function (cp) {
+    cp = Math.floor(Number(cp));
+    if (!Number.isFinite(cp) || cp < 50 || cp % 50 !== 0 ||
+        cp > Number(highestCheckpoint || 0)) return false;
+
+    activeCheckpoint = cp;
+    wave = cp;
+    playerHp = window.playerMaxHp || 100;
+    clicksSinceLastCounter = 0;
+    fatigue = Math.max(0, fatigue - 30);
+    updateFatigue();
+    updateRestBtn();
+    resurrectedThisFight = false;
+    generateEnemy();
+    saveAll();
+    renderAll();
+    updatePlayerStats();
+    renderCheckpoints();
+    if (typeof showFloatingText === "function") {
+        showFloatingText("👑 Авто-фарм: возврат на волну " + cp + "!", "#ffdd00");
+    }
+    return true;
+};
 function pickWeightedShopItem(items) {
     if (!Array.isArray(items) || !items.length) return null;
     const validItems = items.filter(function(item) { return item && typeof item === "object"; });
