@@ -2,7 +2,7 @@
 // EASTER EGGS v1.4 — Промокоды и пасхалки
 // ============================================================
 // ★ v1.3:
-// - ФИКС: пасхалки больше НЕ дублируются при ребиртхе
+// - ФИКС: пасхалки больше НЕ дублируются при ребирте
 // - Модеры могут ПРОДАВАТЬ пасхалки (снимаем unsellable)
 // - Проверка по id при восстановлении
 // ============================================================
@@ -361,7 +361,7 @@ function restoreEasterCards(savedCards) {
 }
 
 // ============================================================
-// ★ ПАТЧ КНОПКИ РЕБИРТХА ★
+// ★ ПАТЧ КНОПКИ РЕБИРТА ★
 // ============================================================
 function patchRebirthButton() {
     let btn = document.getElementById("doRebirthBtn");
@@ -373,7 +373,7 @@ function patchRebirthButton() {
 
     newBtn.addEventListener("click", function() {
         let savedEasterCards = saveEasterCards();
-        console.log("[EASTER] Перед ребиртхом сохранено пасхалок:", savedEasterCards.length);
+        console.log("[EASTER] Перед ребиртом сохранено пасхалок:", savedEasterCards.length);
 
         if (typeof doRebirth === 'function') {
             try {
@@ -383,7 +383,7 @@ function patchRebirthButton() {
             }
         }
 
-        // ★ Восстанавливаем ПОСЛЕ ребиртха ★
+        // ★ Восстанавливаем ПОСЛЕ ребирта ★
         let restored = restoreEasterCards(savedEasterCards);
 
         if (typeof saveAll === 'function') saveAll();
@@ -395,7 +395,7 @@ function patchRebirthButton() {
     });
 
     window._easterRebirthBtnPatched = true;
-    console.log("[EASTER] Кнопка ребиртха пропатчена");
+    console.log("[EASTER] Кнопка ребирта пропатчена");
     return true;
 }
 
@@ -410,7 +410,7 @@ function patchRebirthFunction() {
 
     window.doRebirth = function() {
         let savedEasterCards = saveEasterCards();
-        console.log("[EASTER] Программный ребиртх, сохранено пасхалок:", savedEasterCards.length);
+        console.log("[EASTER] Программный ребирт, сохранено пасхалок:", savedEasterCards.length);
 
         originalRebirth.apply(this, arguments);
 
