@@ -4463,12 +4463,38 @@ function checkEvolutionQuests() {
 // ============================================================
 var mbBossStartHintAt = 0;
 
+function mbAutoClickerControlIsVisible(button) {
+    if (!button || button.disabled) return false;
+    var node = button;
+    while (node && node.nodeType === 1) {
+        if (node.hidden) return false;
+        if (typeof window.getComputedStyle === "function") {
+            var style = window.getComputedStyle(node);
+            if (style.display === "none" || style.visibility === "hidden" ||
+                style.visibility === "collapse") return false;
+        } else if (node.style && node.style.display === "none") {
+            return false;
+        }
+        node = node.parentElement;
+    }
+    var rect = button.getBoundingClientRect();
+    return !!(rect && rect.width > 0 && rect.height > 0);
+}
+
 function mbHasPendingBossStart() {
     if (typeof currentEnemy === "undefined" || !currentEnemy ||
-        !currentEnemy.isBoss || currentEnemy.hp <= 0) return false;
+        currentEnemy.isBoss !== true || Number(currentEnemy.hp) <= 0) return false;
 
-    if (mbIsWaystarChallengeLocked()) return true;
+    // If the player already has a skip button for this defeated unique boss,
+    // the premium template must leave it alone instead of fleeing to wave 50.
+    var skipButtonIds = ["skipArenaBtn", "skipRWBBtn"];
+    for (var skipIndex = 0; skipIndex < skipButtonIds.length; skipIndex++) {
+        var skipButton = document.getElementById(skipButtonIds[skipIndex]);
+        if (mbAutoClickerControlIsVisible(skipButton)) return false;
+    }
 
+    // Only treat an actually visible, usable dedicated fight button as a
+    // blocking encounter. Buttons inside inactive tabs do not count.
     var startButtonIds = [
         "startArenaBtn",
         "startLivingStoneBtn",
@@ -4477,17 +4503,10 @@ function mbHasPendingBossStart() {
         "startRogerWB",
         "startAntiSpiralBossBtn"
     ];
-
     for (var i = 0; i < startButtonIds.length; i++) {
-        var button = document.getElementById(startButtonIds[i]);
-        if (!button || button.disabled) continue;
-
-        var visible = !button.style || button.style.display !== "none";
-        if (visible && typeof window !== "undefined" &&
-            typeof window.getComputedStyle === "function") {
-            visible = window.getComputedStyle(button).display !== "none";
+        if (mbAutoClickerControlIsVisible(document.getElementById(startButtonIds[i]))) {
+            return true;
         }
-        if (visible) return true;
     }
     return false;
 }
