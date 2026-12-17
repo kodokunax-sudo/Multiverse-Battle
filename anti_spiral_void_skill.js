@@ -6,7 +6,7 @@
     var CARD_NAMES = { "Антиспиральщик": true, "Анти-спираль": true };
     var COOLDOWN = 20000, DURATION = 3000, PULSE = 1000;
     var TOTAL_REDUCTION = 0.60, ERASE_AT = 0.10;
-    var DIMENSIONS = ["size", "radius", "width", "height", "thickness", "w", "h"];
+    var DIMENSIONS = ["size", "radius", "width", "height", "thickness", "length", "maxRadius", "w", "h"];
     var cooldownUntil = 0, field = null, tickTimer = null, renderFrame = 0, overlayCanvas = null;
 
     function now() { return Date.now(); }
@@ -37,11 +37,20 @@
             if (typeof arenaBlasters !== "undefined") addArray(out, arenaBlasters);
         } else if (ctx.type === "stone") {
             if (typeof livingStoneAttacks !== "undefined") addArray(out, livingStoneAttacks);
+            if (typeof livingStoneBullets !== "undefined") addArray(out, livingStoneBullets);
+            if (typeof qteBullets !== "undefined") addArray(out, qteBullets);
         } else if (ctx.type === "stoneSuper") {
+            if (typeof livingStoneAttacks !== "undefined") addArray(out, livingStoneAttacks);
+            if (typeof livingStoneBullets !== "undefined") addArray(out, livingStoneBullets);
             if (typeof window.getLivingStoneSuperAttacks === "function") addArray(out, window.getLivingStoneSuperAttacks());
         } else if (ctx.type === "waystar") {
             if (typeof waystarAttacks !== "undefined") addArray(out, waystarAttacks);
             if (typeof waystarEnemyBullets !== "undefined") addArray(out, waystarEnemyBullets);
+            if (typeof waystarBombs !== "undefined") addArray(out, waystarBombs);
+            if (typeof waystarShockwaves !== "undefined") addArray(out, waystarShockwaves);
+            if (typeof waystarLightningBolts !== "undefined") addArray(out, waystarLightningBolts);
+            if (typeof waystarSlashMarks !== "undefined") addArray(out, waystarSlashMarks);
+            if (typeof waystarFlashBursts !== "undefined") addArray(out, waystarFlashBursts);
         } else if (ctx.type === "rwb") {
             if (typeof window.getRWBAttacks === "function") addArray(out, window.getRWBAttacks());
             if (typeof window.getRWBShockwaves === "function") addArray(out, window.getRWBShockwaves());
@@ -66,12 +75,17 @@
         } else {
             x = Number(a.x !== undefined ? a.x : a.cx);
             y = Number(a.y !== undefined ? a.y : a.cy);
+            // Для линейных атак (лучи, горизонтальные/вертикальные проходы)
+            // позиция может быть задана только одной координатой.
+            if (!isFinite(x) && isFinite(y) && /sweep|laser|beam|line/.test(type)) { x = 200; bound = 200; }
+            if (!isFinite(y) && isFinite(x) && /sweep|laser|beam|line/.test(type)) { y = 250; bound = 250; }
             if (!isFinite(x) || !isFinite(y)) return null;
             var w = Number(a.width || a.w || a.size || (Number(a.radius) > 0 ? Number(a.radius) * 2 : 0)) || 0;
             var h = Number(a.height || a.h || a.size || (Number(a.radius) > 0 ? Number(a.radius) * 2 : 0)) || 0;
+            var length = Number(a.length) || 0;
             if (/square|rect|block|wall|platform/.test(type)) {
-                x += w / 2; y += h / 2; bound = Math.hypot(w / 2, h / 2);
-            } else bound = Math.max(Number(a.radius) || 0, w / 2, h / 2);
+                x += w / 2; y += h / 2; bound = Math.max(bound, Math.hypot(w / 2, h / 2));
+            } else bound = Math.max(bound, Number(a.radius) || 0, w / 2, h / 2, length / 2);
         }
         return { x: x, y: y, bound: bound };
     }
