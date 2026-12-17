@@ -343,7 +343,7 @@
 
         var playerSize = 14;
         try { playerSize = Math.max(8, Number(ctx.getHeartSize()) || 14); } catch (e) {}
-        var radius = Math.max(22, Math.min(96, playerSize * 2));
+        var radius = Math.max(88, Math.min(384, playerSize * 8));
         var x = Number(ctx.getHeartX()), y = Number(ctx.getHeartY());
         if (!isFinite(x) || !isFinite(y)) return false;
 
