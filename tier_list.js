@@ -164,7 +164,7 @@
             "Здоровье: " + (t.hp != null ? t.hp : (stats.hp != null ? stats.hp : "?")),
             "Скорость: " + (t.speed != null ? t.speed : (stats.speed != null ? stats.speed : "?"))
         ];
-        if (t.minRebirth) lines.push("Минимальный ребёрн: " + t.minRebirth);
+        if (t.minRebirth) lines.push("Минимальный ребирт: " + t.minRebirth);
         if (t.desc) lines.push("", "Описание:", t.desc);
         if (t.ability) lines.push("", "Обычная способность:", t.ability.desc || t.ability.name || "Есть");
         if (t.statusAbility) lines.push("", "Статус-эффект:", t.statusAbility.desc || t.statusAbility.name || "Есть");
