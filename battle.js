@@ -180,7 +180,7 @@ let wallSpeedMult = 1.0;
 let wallCountMult = 1.0;
 let wallWarningTimer = null;
 
-// Anti-Spiral: blue soul, downward gravity, shifting arena dimensions.
+// Antispiralshchik: blue soul, downward gravity, shifting arena dimensions.
 let antiSpiralMusic = null;
 let antiSpiralGravityVelocity = 0;
 let antiSpiralArenaWidth = 396;
@@ -286,7 +286,7 @@ function startAntiSpiralDodgePhase() {
     ];
     arenaDodgeTimer = 9;
     var title = function() {
-        return "АНТИ-СПИРАЛЬ — " + names[antiSpiralActivePattern] +
+        return "АНТИСПИРАЛЬЩИК — " + names[antiSpiralActivePattern] +
             " | ↑ / W / SPACE — ПРЫЖОК | " + arenaDodgeTimer + "с";
     };
     var bossNameEl = document.getElementById("arenaBossName");
@@ -820,7 +820,7 @@ function getAttackTypes(bossWave) {
     }
 
     // Ten new ordinary-boss patterns unlock gradually from wave 1100 to 2100.
-    // Wave 1500 is reserved for the unique Anti-Spiral encounter and receives none.
+    // Wave 1500 is reserved for the unique Antispiralshchik encounter and receives none.
     if (bossWave !== 1500) {
         var extendedUnlockWaves = [1100, 1200, 1300, 1400, 1600, 1700, 1800, 1900, 2000, 2100];
         for (var e = 0; e < extendedUnlockWaves.length; e++) {
@@ -828,7 +828,7 @@ function getAttackTypes(bossWave) {
         }
 
         // From wave 1100 onward ordinary bosses use only the new extended patterns.
-        // Preserve the unique Anti-Spiral fight at wave 1500 unchanged.
+        // Preserve the unique Antispiralshchik fight at wave 1500 unchanged.
         if (bossWave >= 1100) {
             types = types.filter(function(type) { return type >= 11 && type <= 20; });
         }
@@ -1134,7 +1134,7 @@ function updateDodgeTimerDisplay() {
     if (arenaCurrentWave === 1500 && arenaPhase === "dodge") {
         var antiName = ["СПИРАЛЬНЫЙ ШТОРМ", "ВОЛНА ГОРИЗОНТА — ПРЫГАЙ!", "ДОЖДЬ СИНГУЛЯРНОСТЕЙ", "ГРАВИТАЦИОННЫЙ РАЗЛОМ"][antiSpiralActivePattern];
         var antiTitle = document.getElementById("arenaBossName");
-        if (antiTitle) antiTitle.innerText = "АНТИ-СПИРАЛЬ — " + antiName + " | ↑ / W / SPACE — ПРЫЖОК | " + arenaDodgeTimer + "с";
+        if (antiTitle) antiTitle.innerText = "АНТИСПИРАЛЬЩИК — " + antiName + " | ↑ / W / SPACE — ПРЫЖОК | " + arenaDodgeTimer + "с";
         var antiTimer = document.getElementById("arenaTimer"); if (antiTimer) antiTimer.innerText = arenaDodgeTimer + "с";
         return;
     }
@@ -2979,7 +2979,7 @@ function drawActiveBuffs() {
     if (_superState.garpChargeTimer > 0) lines.push("🔴Гарп: зарядка Хаки " + _superState.garpChargeTimer.toFixed(1) + "с");
     if (_superState.garpHakiActive) lines.push("🔴Гарп: Хаки " + _superState.garpHakiTimer.toFixed(1) + "с");
     if (_superState.imAuraActive) lines.push("🟣Им: аура");
-    if (_superState.antispiralActive) lines.push("🔵Анти-спираль: сжатие");
+    if (_superState.antispiralActive) lines.push("🔵Антиспиральщик: сжатие");
     if (_superState.dandyInvuln) lines.push("🌟Дэнди: неуязвимость");
     if (_superState.dandyShield && _superState.dandyShield.timer > 0) lines.push("🛡️Дэнди: щит " + _superState.dandyShield.timer.toFixed(1) + "с");
     if (_superState.dandyVulnerable && _superState.dandyVulnerable.timer > 0) lines.push("☠️Дэнди: уязвимость " + _superState.dandyVulnerable.timer.toFixed(1) + "с");
