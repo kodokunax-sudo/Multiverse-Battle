@@ -259,7 +259,7 @@
         html += '<div style="opacity:' + (lvl >= 3 ? 1 : 0.4) + ';">' + (lvl >= 3 ? "✅" : "🔒") + ' 3: +10% + статус</div>';
         html += '<div style="opacity:0.4;">🔒 4: +10% + способность</div><div style="opacity:0.4;">🔒 5: +5% + СУПЕР (арена)</div>';
         html += '<div style="opacity:0.4;color:#ff8800;">🔒 6: <b>СУПЕР на УНИКАЛЬНЫХ БОССАХ (3 заряда)</b></div>';
-        html += '<div style="opacity:0.4;color:#ff00ff;">🔒 7: <b>+25% статов + переживает 1 ребиртх</b><br><span style="font-size:10px;color:#aaa;">Только ОДНА карта на сейв!</span></div></div>';
+        html += '<div style="opacity:0.4;color:#ff00ff;">🔒 7: <b>+25% статов + переживает 1 ребирт</b><br><span style="font-size:10px;color:#aaa;">Только ОДНА карта на сейв!</span></div></div>';
         html += '<div style="background:rgba(0,0,0,0.4);border-radius:12px;padding:12px;margin-bottom:12px;"><div style="font-size:12px;color:#aaa;margin-bottom:6px;text-align:center;">📊 Опыт карты:</div>';
         html += '<div style="background:rgba(0,0,0,0.5);border-radius:8px;height:16px;overflow:hidden;position:relative;"><div style="width:' + expPct + '%;height:100%;background:linear-gradient(90deg, #00d4ff, #0099ff);"></div>';
         html += '<div style="position:absolute;top:0;left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;text-shadow:0 0 4px #000;">' + Math.floor(currentExp) + ' / ' + expNeeded.toLocaleString() + '</div></div>';
