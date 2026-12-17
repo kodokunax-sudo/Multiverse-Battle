@@ -4,7 +4,8 @@
     "use strict";
 
     var CARD_NAMES = { "Антиспиральщик": true, "Анти-спираль": true };
-    var COOLDOWN = 20000, DURATION = 3000, PULSE = 1000;
+    var COOLDOWN = 20000, DURATION = 6000, PULSE = 2000;
+    var ATTACK_SLOW_FACTOR = 0.70;
     var TOTAL_REDUCTION = 0.60, ERASE_AT = 0.10;
     var DIMENSIONS = ["size", "radius", "width", "height", "thickness", "length", "maxRadius", "w", "h"];
     var cooldownUntil = 0, field = null, tickTimer = null;
@@ -117,6 +118,96 @@
         return !!(p && Math.hypot(p.x - f.x, p.y - f.y) <= f.radius + p.bound);
     }
 
+    var VELOCITY_KEYS = ["spd", "spdX", "spdY", "vx", "vy", "speedX", "speedY", "velocityX", "velocityY"];
+    function getVelocityKeys(a) {
+        var keys = [];
+        for (var i = 0; i < VELOCITY_KEYS.length; i++) {
+            var key = VELOCITY_KEYS[i];
+            if (key in a && isFinite(Number(a[key]))) keys.push(key);
+        }
+        // Некоторые снаряды задают направление через angle и только speed.
+        if (!keys.length && "speed" in a && isFinite(Number(a.speed))) keys.push("speed");
+        return keys;
+    }
+
+    function restoreSlowAttack(a) {
+        if (!a || !a._mbAntiVoidSlowState) return;
+        var state = a._mbAntiVoidSlowState;
+        for (var i = 0; i < state.keys.length; i++) {
+            var key = state.keys[i];
+            if (!(key in a)) continue;
+            var current = Number(a[key]), applied = Number(state.applied[key]);
+            if (isFinite(current) && isFinite(applied) && Math.abs(current - applied) < 0.000001) {
+                a[key] = state.base[key];
+            }
+        }
+        try { delete a._mbAntiVoidSlowState; } catch (e) { a._mbAntiVoidSlowState = null; }
+    }
+
+    function slowAttack(a, f) {
+        if (!a || typeof a !== "object" || a._mbAntiVoidErased) return false;
+        if (!Object.keys(dimensions(a)).length || !inField(a, f)) return false;
+
+        var keys = getVelocityKeys(a);
+        if (!keys.length) return false;
+        var state = a._mbAntiVoidSlowState;
+        if (!state) {
+            state = { keys: [], base: {}, applied: {} };
+            a._mbAntiVoidSlowState = state;
+        }
+
+        for (var i = 0; i < keys.length; i++) {
+            var key = keys[i], current = Number(a[key]);
+            if (!isFinite(current)) continue;
+            if (state.keys.indexOf(key) < 0) {
+                state.keys.push(key);
+                state.base[key] = current;
+            } else if (Object.prototype.hasOwnProperty.call(state.applied, key) &&
+                       Math.abs(current - state.applied[key]) > 0.000001) {
+                // Если другая механика меняет скорость внутри зоны,
+                // запоминаем новое значение и сохраняем её модификатор.
+                state.base[key] = current;
+            }
+            var slowed = state.base[key] * ATTACK_SLOW_FACTOR;
+            a[key] = slowed;
+            state.applied[key] = slowed;
+        }
+        return state.keys.length > 0;
+    }
+
+    function updateAttackSlow(ctx) {
+        if (!field) return;
+        var arrays = attackArrays(ctx), seen = new Set();
+        for (var i = 0; i < arrays.length; i++) {
+            var arr = arrays[i];
+            for (var j = 0; j < arr.length; j++) {
+                var a = arr[j];
+                if (!a || typeof a !== "object" || seen.has(a)) continue;
+                seen.add(a);
+                if (slowAttack(a, field)) field.slowedTargets.add(a);
+                else if (field.slowedTargets.has(a)) {
+                    restoreSlowAttack(a);
+                    field.slowedTargets.delete(a);
+                }
+            }
+        }
+
+        // Восстанавливаем скорость и у объектов, которые исчезли из массива.
+        var tracked = Array.from(field.slowedTargets);
+        for (var k = 0; k < tracked.length; k++) {
+            if (!seen.has(tracked[k])) {
+                restoreSlowAttack(tracked[k]);
+                field.slowedTargets.delete(tracked[k]);
+            }
+        }
+    }
+
+    function restoreAllSlowedAttacks(f) {
+        if (!f || !f.slowedTargets) return;
+        f.slowedTargets.forEach(function (a) { restoreSlowAttack(a); });
+        f.slowedTargets.clear();
+    }
+
     function eraseTarget(target, arrays) {
         for (var i = 0; i < arrays.length; i++) {
             var arr = arrays[i];
@@ -145,6 +236,17 @@
         f.pulseStartedAt = pulseTime;
         f.pulseCount++;
         if (!targets.length) return;
+
+        // Чем больше целей сжато одним импульсом, тем слабее отдача.
+        var impactStrength = 1 / Math.sqrt(Math.max(1, targets.length));
+        f.impactStartedAt = pulseTime;
+        f.impactStrength = impactStrength;
+        f.impactTargetCount = targets.length;
+        try {
+            if (ctx.addShake) ctx.addShake(18 * impactStrength);
+            if (ctx.addShockwave) ctx.addShockwave(f.x, f.y, "#b8e9ff",
+                6 + 5 * impactStrength, 24, 1.5 + 2.5 * impactStrength);
+        } catch (e) {}
 
         // Один импульс уменьшает суммарный размер всех целей на 60%.
         // При двух целях каждая получает -30%, при трёх -20% и т.д.
@@ -280,6 +382,69 @@
         c.fill();
         c.restore();
 
+        // Мощный импульс с верхней стороны зоны в момент сжатия.
+        var impactAge = t - Number(f.impactStartedAt || 0);
+        if (f.impactStartedAt && impactAge >= 0 && impactAge < 720) {
+            var impactPower = Math.max(0.05, Math.min(1, Number(f.impactStrength) || 1));
+            var descent = Math.max(0, Math.min(1, impactAge / 185));
+            var easeDescent = 1 - Math.pow(1 - descent, 3);
+            var impactTipY = Math.max(0, y - r) + (y - Math.max(0, y - r)) * easeDescent;
+            c.save();
+            c.beginPath();
+            c.arc(x, y, r, 0, Math.PI * 2);
+            c.clip();
+            c.globalCompositeOperation = "lighter";
+            if (impactAge < 210) {
+                var beam = c.createLinearGradient(x, 0, x, Math.max(1, impactTipY));
+                beam.addColorStop(0, "rgba(130,190,255,0)");
+                beam.addColorStop(0.65, "rgba(145,215,255," + (0.28 * impactPower) + ")");
+                beam.addColorStop(1, "rgba(255,255,255," + (0.95 * impactPower) + ")");
+                c.strokeStyle = beam;
+                c.lineWidth = 3 + 17 * impactPower;
+                c.shadowColor = "#8bcaff";
+                c.shadowBlur = 10 + 22 * impactPower;
+                c.beginPath();
+                c.moveTo(x, 0);
+                c.lineTo(x, impactTipY);
+                c.stroke();
+                c.strokeStyle = "rgba(235,249,255," + (0.7 * impactPower) + ")";
+                c.lineWidth = 1 + 3 * impactPower;
+                c.shadowBlur = 7 * impactPower;
+                c.beginPath();
+                c.moveTo(x, 0);
+                c.lineTo(x, impactTipY);
+                c.stroke();
+            }
+
+            var ringAge = Math.max(0, impactAge - 150);
+            if (ringAge < 570) {
+                var ringProgress = ringAge / 570;
+                var ringRadius = 8 + ringProgress * r * 0.92;
+                c.globalAlpha = impactPower * (1 - ringProgress) * 0.9;
+                c.strokeStyle = "#d9f5ff";
+                c.shadowColor = "#80caff";
+                c.shadowBlur = 9 + 12 * impactPower;
+                c.lineWidth = 1.2 + 5 * impactPower * (1 - ringProgress);
+                c.beginPath();
+                c.arc(x, y, ringRadius, 0, Math.PI * 2);
+                c.stroke();
+            }
+
+            if (impactAge < 260) {
+                var flashRadius = 12 + Math.max(0, impactAge) * 0.22;
+                var flash = c.createRadialGradient(x, y, 0, x, y, flashRadius);
+                flash.addColorStop(0, "rgba(245,252,255," + (0.62 * impactPower) + ")");
+                flash.addColorStop(0.34, "rgba(135,207,255," + (0.24 * impactPower) + ")");
+                flash.addColorStop(1, "rgba(90,145,255,0)");
+                c.globalAlpha = 1;
+                c.fillStyle = flash;
+                c.beginPath();
+                c.arc(x, y, flashRadius, 0, Math.PI * 2);
+                c.fill();
+            }
+            c.restore();
+        }
+
         // Ненавязчивая граница зоны, без толстого неонового обода.
         c.save();
         c.globalAlpha = fade * 0.44;
@@ -345,6 +510,7 @@
     }
 
     function stopField(resetCooldown) {
+        restoreAllSlowedAttacks(field);
         field = null;
         if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
         if (resetCooldown) cooldownUntil = 0;
@@ -356,6 +522,7 @@
         var ctx = context();
         if (!ctx || !isCard() || ctx.type !== field.contextType) { stopField(true); return; }
         var t = now();
+        updateAttackSlow(ctx);
         while (field.pulseCount < 3 && t >= field.nextPulseAt && field.nextPulseAt < field.endsAt) {
             pulse(ctx, field, field.nextPulseAt);
             field.nextPulseAt += PULSE;
@@ -388,11 +555,13 @@
         field = {
             x: x, y: y, radius: radius, startedAt: t, endsAt: t + DURATION,
             nextPulseAt: t + PULSE, pulseStartedAt: t, pulseCount: 0,
-            lastAffectedCount: 0, contextType: ctx.type
+            lastAffectedCount: 0, contextType: ctx.type, slowedTargets: new Set(),
+            impactStartedAt: 0, impactStrength: 1, impactTargetCount: 0
         };
 
         // Первый удар сразу; ещё два импульса проходят через 1 и 2 секунды.
         pulse(ctx, field, t);
+        updateAttackSlow(ctx);
         try {
             if (ctx.spawnFloatingText) ctx.spawnFloatingText(x, y - radius - 12, "БЕЗДНА!", "#a8d7ff");
             if (ctx.playSound) ctx.playSound(120, "sine", 0.24, 0.08);
