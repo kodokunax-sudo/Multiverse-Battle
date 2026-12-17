@@ -5286,7 +5286,7 @@ function pickWeightedShopItem(items) {
 function mbGenerateShopCardOffer() {
     let roll = Math.random();
 
-    // Редкие артефакты могут появиться в обычных товарах на любом ребёрне.
+    // Редкие артефакты могут появиться в обычных товарах на любом ребирте.
     // Вероятность на один товар: Препарат V — 1%, Пальцы Сукуны — 0,1%.
     if (roll < 0.001) {
         if (hasSukunaFingers) return null;
@@ -5836,7 +5836,18 @@ function doRebirth() {
         }
         return; 
     }
-    
+
+    // Auto-clicker is a permanent slot purchase/configuration, not part of the reset.
+    let _autoClickerConfigSave = null;
+    try {
+        if (typeof slotData !== "undefined" && slotData &&
+            slotData.autoClicker && typeof slotData.autoClicker === "object") {
+            _autoClickerConfigSave = JSON.parse(JSON.stringify(slotData.autoClicker));
+        }
+    } catch (error) {
+        console.warn("[РЕБИРТ] Не удалось создать копию настроек авто-кликера:", error);
+    }
+
     if (hpDecayInterval) { clearInterval(hpDecayInterval); hpDecayInterval = null; } 
     if (fireInterval) { clearInterval(fireInterval); fireInterval = null; } 
     
@@ -5973,20 +5984,26 @@ function doRebirth() {
     }
 
     team = [0, 1, 2]; 
-    normalizeMainCard(); 
+    normalizeMainCard();
+
+    // Restore the exact clicker settings before any rebirth autosave can write the slot.
+    if (_autoClickerConfigSave && typeof slotData !== "undefined" && slotData) {
+        slotData.autoClicker = _autoClickerConfigSave;
+    }
+
     sfxRebirth(); 
     refreshShop(); 
     generateEnemy(); 
-    saveAll(); 
+    saveAll(true); 
     renderAll(); 
     startMainMusic(); 
     
-    let rebirthMsg = '🔄 Ребёрн ' + rebirthCount + '! Множитель x' + getRebirthMult().toFixed(1) + '\n\n🧬 Вкладка «Эволюция» остаётся открытой. Путеводную Звезду на 500-й волне нужно победить заново в этом забеге.\n\n🌟 БОНУС: Звёзды x2 на ' + NEWCOMER_BONUS_MINUTES + ' минут!';
+    let rebirthMsg = '🔄 Ребирт ' + rebirthCount + '! Множитель x' + getRebirthMult().toFixed(1) + '\n\n🧬 Вкладка «Эволюция» остаётся открытой. Путеводную Звезду на 500-й волне нужно победить заново в этом забеге.\n\n🌟 БОНУС: Звёзды x2 на ' + NEWCOMER_BONUS_MINUTES + ' минут!';
     if (_level7CardSave) {
         if (_level7CardSave.gurrenCard === true && Number(_level7CardSave.gurrenLevel) >= 8) {
             rebirthMsg += '\n\n🌀 Гуррен "' + _level7CardSave.name + '" сохранён благодаря 8 уровню развития и останется после следующих ребиртов.';
         } else {
-            rebirthMsg += '\n\n⭐ Level 7 карта "' + _level7CardSave.name + '" перешла с тобой! Следующий ребиртх её потеряет.';
+            rebirthMsg += '\n\n⭐ Level 7 карта "' + _level7CardSave.name + '" перешла с тобой! Следующий ребирт её потеряет.';
         }
     }
     if (_gurrenLevel8CardSave && (!_level7CardSave || _gurrenLevel8CardSave.id !== _level7CardSave.id)) {
