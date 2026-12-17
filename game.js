@@ -4047,7 +4047,7 @@ function mbWasUniqueBossDefeatedForAutoSkip(bossWave) {
     return typeof defeatedBosses !== 'undefined' && Array.isArray(defeatedBosses) && defeatedBosses.includes(Number(bossWave));
 }
 function mbScheduleAutoSkipDefeatedBoss(bossWave, isUniqueBoss) {
-    if (Number(bossWave) === 1500) return false; // Anti-Spiral can be challenged again; keep replay manual.
+    if (Number(bossWave) === 1000 || Number(bossWave) === 1500) return false; // Roger/Whitebeard and Anti-Spiral replays stay manual.
     if (!isUniqueBoss || !arenaSettings || arenaSettings.autoSkipDefeatedBosses !== true) return false;
     const targetWave = Number(bossWave);
     if (!mbWasUniqueBossDefeatedForAutoSkip(targetWave)) return false;
