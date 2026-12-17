@@ -5837,15 +5837,18 @@ function doRebirth() {
         return; 
     }
 
-    // Auto-clicker is a permanent slot purchase/configuration, not part of the reset.
-    let _autoClickerConfigSave = null;
-    try {
-        if (typeof slotData !== "undefined" && slotData &&
-            slotData.autoClicker && typeof slotData.autoClicker === "object") {
-            _autoClickerConfigSave = JSON.parse(JSON.stringify(slotData.autoClicker));
-        }
-    } catch (error) {
-        console.warn("[РЕБИРТ] Не удалось создать копию настроек авто-кликера:", error);
+    // Ребирт полностью сбрасывает покупку и настройки авто-кликера.
+    if (typeof window !== "undefined" && typeof window.MBAutoClickerStop === "function") {
+        window.MBAutoClickerStop();
+    }
+    if (typeof slotData !== "undefined" && slotData) {
+        slotData.autoClicker = {
+            unlocked: false,
+            markersHidden: false,
+            bossFarmUnlocked: false,
+            activePreset: "",
+            points: []
+        };
     }
 
     if (hpDecayInterval) { clearInterval(hpDecayInterval); hpDecayInterval = null; } 
@@ -5985,11 +5988,6 @@ function doRebirth() {
 
     team = [0, 1, 2]; 
     normalizeMainCard();
-
-    // Restore the exact clicker settings before any rebirth autosave can write the slot.
-    if (_autoClickerConfigSave && typeof slotData !== "undefined" && slotData) {
-        slotData.autoClicker = _autoClickerConfigSave;
-    }
 
     sfxRebirth(); 
     refreshShop(); 
