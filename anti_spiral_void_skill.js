@@ -5,6 +5,7 @@
 
     var CARD_NAMES = { "Антиспиральщик": true, "Анти-спираль": true };
     var COOLDOWN = 20000, DURATION = 6000, PULSE = 1000;
+    var MAX_USES_PER_FIGHT = 2, usesThisFight = 0, trackedBossType = null;
     var ATTACK_SLOW_FACTOR = 0.70;
     var TOTAL_REDUCTION = 0.60, ERASE_AT = 0.10;
     var DIMENSIONS = ["size", "radius", "width", "height", "thickness", "length", "maxRadius", "w", "h"];
@@ -30,35 +31,12 @@
     }
 
     function attackArrays(ctx) {
+        if (ctx && typeof window.MBAntiSpiralGetAttackArrays === "function") {
+            var shared = window.MBAntiSpiralGetAttackArrays(ctx);
+            if (Array.isArray(shared)) return shared;
+        }
         var out = [];
         if (!ctx) return out;
-        if (ctx.type === "arena") {
-            if (typeof attacks !== "undefined") addArray(out, attacks);
-            addArray(out, window.__mbGERUniqueTrainingAttacks);
-            if (typeof arenaBlasters !== "undefined") addArray(out, arenaBlasters);
-        } else if (ctx.type === "stone") {
-            if (typeof livingStoneAttacks !== "undefined") addArray(out, livingStoneAttacks);
-            if (typeof livingStoneBullets !== "undefined") addArray(out, livingStoneBullets);
-            if (typeof qteBullets !== "undefined") addArray(out, qteBullets);
-        } else if (ctx.type === "stoneSuper") {
-            if (typeof livingStoneAttacks !== "undefined") addArray(out, livingStoneAttacks);
-            if (typeof livingStoneBullets !== "undefined") addArray(out, livingStoneBullets);
-            if (typeof window.getLivingStoneSuperAttacks === "function") addArray(out, window.getLivingStoneSuperAttacks());
-        } else if (ctx.type === "waystar") {
-            if (typeof waystarAttacks !== "undefined") addArray(out, waystarAttacks);
-            if (typeof waystarEnemyBullets !== "undefined") addArray(out, waystarEnemyBullets);
-            if (typeof waystarBombs !== "undefined") addArray(out, waystarBombs);
-            if (typeof waystarShockwaves !== "undefined") addArray(out, waystarShockwaves);
-            if (typeof waystarLightningBolts !== "undefined") addArray(out, waystarLightningBolts);
-            if (typeof waystarSlashMarks !== "undefined") addArray(out, waystarSlashMarks);
-            if (typeof waystarFlashBursts !== "undefined") addArray(out, waystarFlashBursts);
-        } else if (ctx.type === "rwb") {
-            if (typeof window.getRWBAttacks === "function") addArray(out, window.getRWBAttacks());
-            if (typeof window.getRWBShockwaves === "function") addArray(out, window.getRWBShockwaves());
-        } else if (ctx.type === "antispiral") {
-            if (typeof window.getAntiSpiralBossAttacks === "function") addArray(out, window.getAntiSpiralBossAttacks());
-            if (typeof window.getAntiSpiralBossMugannBullets === "function") addArray(out, window.getAntiSpiralBossMugannBullets());
-        }
         try { if (ctx.getAttacks) addArray(out, ctx.getAttacks()); } catch (e) {}
         try { if (ctx.getBlasters) addArray(out, ctx.getBlasters()); } catch (e) {}
         try { if (ctx.getShockwaves) addArray(out, ctx.getShockwaves()); } catch (e) {}
@@ -501,25 +479,37 @@
 
     window.MBDrawAntiSpiralVoidField = drawFieldOnArena;
 
+    function syncUseLimit(ctx) {
+        var nextType = ctx ? ctx.type : null;
+        if (nextType !== trackedBossType) {
+            trackedBossType = nextType;
+            usesThisFight = 0;
+        }
+    }
+
     function updateButton() {
         var btn = document.getElementById("antiSpiralVoidSkillBtn");
         if (!btn) return;
         var ctx = context();
+        syncUseLimit(ctx);
         var visible = isCard() && !!ctx && !(window.__mbBossTestMode && window.__mbBossTestAbilityMode === "passive");
         btn.style.display = visible ? "block" : "none";
         if (!visible) return;
 
         var left = Math.max(0, cooldownUntil - now());
-        btn.disabled = left > 0;
-        btn.style.animation = left > 0 ? "none" : "superPulse 2s infinite";
+        var remainingUses = Math.max(0, MAX_USES_PER_FIGHT - usesThisFight);
+        btn.disabled = left > 0 || remainingUses <= 0 || !!field;
+        btn.style.animation = btn.disabled ? "none" : "superPulse 2s infinite";
         btn.style.background = left > 0
             ? "linear-gradient(135deg,#25243f,#343052)"
             : "linear-gradient(135deg,#17152f,#49328e,#087c9c)";
         btn.style.border = "1px solid rgba(147,204,255,.82)";
         btn.style.boxShadow = left > 0 ? "none" : "0 0 14px rgba(90,180,255,.35)";
         btn.textContent = field
-            ? "🌌 БЕЗДНА · " + Math.max(0, Math.ceil((field.endsAt - now()) / 1000)) + "с"
-            : (left > 0 ? "⏳ БЕЗДНА (" + Math.ceil(left / 1000) + "с)" : "🌌 БЕЗДНА [R]");
+            ? "🌌 БЕЗДНА · " + Math.max(0, Math.ceil((field.endsAt - now()) / 1000)) + "с · " + remainingUses + "/" + MAX_USES_PER_FIGHT
+            : (remainingUses <= 0 ? "⛔ БЕЗДНА (0/" + MAX_USES_PER_FIGHT + ")"
+                : left > 0 ? "⏳ БЕЗДНА (" + Math.ceil(left / 1000) + "с) · " + remainingUses + "/" + MAX_USES_PER_FIGHT
+                : "🌌 БЕЗДНА [R] · " + remainingUses + "/" + MAX_USES_PER_FIGHT);
 
         var hint = document.getElementById("arenaSkillHint");
         if (hint) hint.textContent = "⌨️ E: СЖАТИЕ ПРОСТРАНСТВА · R: БЕЗДНА";
@@ -564,6 +554,13 @@
             if (typeof showFloatingText === "function") showFloatingText("«БЕЗДНА» доступна главной карте Антиспиральщика только в бою.", "#ff7777");
             return false;
         }
+        syncUseLimit(ctx);
+        var remainingUses = MAX_USES_PER_FIGHT - usesThisFight;
+        if (remainingUses <= 0) {
+            if (typeof showFloatingText === "function") showFloatingText("⛔ БЕЗДНА: лимит 2 применения за бой исчерпан.", "#ff7777");
+            updateButton();
+            return false;
+        }
         var t = now(), left = cooldownUntil - t;
         if (left > 0) {
             if (typeof showFloatingText === "function") showFloatingText("⏳ БЕЗДНА: " + Math.ceil(left / 1000) + "с", "#a9a0ff");
@@ -578,6 +575,7 @@
         if (!isFinite(x) || !isFinite(y)) return false;
 
         cooldownUntil = t + COOLDOWN;
+        usesThisFight++;
         field = {
             x: x, y: y, radius: radius, startedAt: t, endsAt: t + DURATION,
             nextPulseAt: t + PULSE, pulseStartedAt: t, pulseCount: 0,
@@ -616,6 +614,8 @@
         var originalReset = window.resetAllSupers;
         var wrappedReset = function () {
             stopField(true);
+            usesThisFight = 0;
+            trackedBossType = null;
             return originalReset.apply(this, arguments);
         };
         wrappedReset._mbVoidWrapped = true;
