@@ -331,8 +331,10 @@ n        }
         var fixedCut = baseMaxForCut * 0.01 * ls2MaxHpCutHits;
         ls2PlayerMaxHp = Math.max(0, Math.round((baseMaxForCut - fixedCut) * 100) / 100);
         // Current HP loses only the incoming damage. The reduced max is a healing cap, not extra damage.
+        var avoidanceHpBefore = Number(ls2PlayerHp) || 0;
         ls2PlayerHp = Math.max(0, ls2PlayerHp - incoming);
-        if (sourceAction && typeof window.MBAntiSpiralMarkAvoidanceZoneHit === "function") {
+        if (sourceAction && ls2PlayerHp < avoidanceHpBefore &&
+            typeof window.MBAntiSpiralMarkAvoidanceZoneHit === "function") {
             window.MBAntiSpiralMarkAvoidanceZoneHit(sourceAction);
         }
         if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = ls2PlayerMaxHp;
