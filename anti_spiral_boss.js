@@ -23,6 +23,9 @@
     let asPlayer = { x: 200, y: 430, vx: 0, vy: 0, size: 12, invuln: 0, grounded: true };
     let asSuperSpeedMult = 1;
     let asBoss = { x: 200, y: 135, size: 48, rotation: 0, pulse: 0, flash: 0 };
+    const AS_ANTISPIRAL_MODEL_SCALE = 0.7;
+    const AS_ANTISPIRAL_HITBOX_RADIUS = 42;
+    const AS_ANTISPIRAL_HITBOX_CENTER_Y = 4;
     let asAttacks = [];
     let asParticles = [];
     // Persistent Mugann state is separate from timed attack-pattern hazards.
@@ -2269,14 +2272,14 @@
         if (asCloneMode) {
             for (let ci = 0; ci < asClones.length; ci++) {
                 const clone = asClones[ci];
-                if (clone.alive && Math.hypot(x - clone.x, y - clone.y) < 34) {
+                if (clone.alive && Math.hypot(x - clone.x, y - clone.y) < 24) {
                     asFireDrill(x, y);
                     return;
                 }
             }
         }
         // Прямое нажатие на босса тоже направляет выстрел точно в точку касания.
-        if (Math.hypot(x - asBoss.x, y - (asBoss.y + 36)) < asBoss.size * 1.75) {
+        if (Math.hypot(x - asBoss.x, y - (asBoss.y + AS_ANTISPIRAL_HITBOX_CENTER_Y)) < AS_ANTISPIRAL_HITBOX_RADIUS) {
             asFireDrill(x, y);
             return;
         }
@@ -3266,7 +3269,7 @@
         const baseAlpha = opacity === undefined ? 1 : opacity;
         c.save();
         c.translate(x, y + bob);
-        c.scale(scale, scale);
+        c.scale(scale * AS_ANTISPIRAL_MODEL_SCALE, scale * AS_ANTISPIRAL_MODEL_SCALE);
         c.globalAlpha = baseAlpha;
         c.fillStyle = "#020207";
         c.strokeStyle = "#f7f5ff";
@@ -3491,10 +3494,10 @@
         const imageWidth = Number(image.displayWidth || image.naturalWidth || image.width) || 0;
         const imageHeight = Number(image.displayHeight || image.naturalHeight || image.height) || 0;
         if (!imageWidth || !imageHeight || (image === asBossModelGif && !image.complete)) return false;
-        const safeScale = Math.max(.55, Math.min(1.7, Number(scale) || 1));
-        // Main model keeps the former large head scale; miniatures pass their own smaller height.
+        const safeScale = Math.max(.1, Math.min(1.7, Number(scale) || 1));
+        // Keep every Antispiralshchik model at exactly 70% of its previous size.
         const requestedHeight = Number(baseHeight) > 0 ? Number(baseHeight) : 120;
-        const drawHeight = requestedHeight * safeScale;
+        const drawHeight = requestedHeight * safeScale * AS_ANTISPIRAL_MODEL_SCALE;
         const drawWidth = drawHeight * (imageWidth / imageHeight);
         c.save();
         c.globalAlpha *= opacity === undefined ? 1 : opacity;
@@ -5489,7 +5492,16 @@
     window.getAntiSpiralBossActive = function(){return asActive;};
     window.getAntiSpiralBossState = function(){return asState;};
     window.getAntiSpiralBossPlayer = function(){return asPlayer;};
-    window.getAntiSpiralBossTarget = function(){return asBoss;};
+    window.getAntiSpiralBossTarget = function(){
+        return {
+            x: Number(asBoss.x) || 200,
+            y: (Number(asBoss.y) || 135) + AS_ANTISPIRAL_HITBOX_CENTER_Y,
+            size: AS_ANTISPIRAL_HITBOX_RADIUS,
+            hp: asBossHp,
+            maxHp: asBossMaxHp,
+            ref: asBoss
+        };
+    };
     window.getAntiSpiralBossPosition = function(){return {x:Number(asBoss.x)||200,y:Number(asBoss.y)||135,id:"antispiral"};};
     window.getAntiSpiralBossAttacks = function(){return asAttacks;};
     window.getAntiSpiralBossMugannBullets = function(){return asMugannBullets;};
