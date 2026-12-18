@@ -250,7 +250,8 @@ function initLSSupers() {
 // ★★★ ФИКС: Заморозка атак суперами ★★★
 function lsIsTimeStopped() {
     if (typeof _superState === 'undefined') return false;
-    return _superState.garouTimeStop === true || _superState.dioTimeStop > 0 || _superState.dioTeleportStop > 0 || _superState.antispiralFrozen === true;
+    return _superState.garouTimeStop === true || _superState.dioTimeStop > 0 || _superState.dioTeleportStop > 0 ||
+        _superState.takabaTimeStop === true || _superState.antispiralFrozen === true;
 }
 function lsIsZenoEraseActive() {
     return typeof window.MBIsZenoEraseActive === "function" &&
@@ -259,7 +260,9 @@ function lsIsZenoEraseActive() {
 function lsIsPlayerFrozen() {
     if (typeof _superState === 'undefined') return false;
     // ZA WARUDO freezes the world, not DIO/the player.
-    return (_superState.dioTimeStopWindupUntil || 0) > performance.now() || (typeof window.dioIsKnifeWindupActive==="function" && window.dioIsKnifeWindupActive()) || _superState.garouTimeStop === true || _superState.usoppStunTimer > 0;
+    return (_superState.dioTimeStopWindupUntil || 0) > performance.now() ||
+        (typeof window.dioIsKnifeWindupActive==="function" && window.dioIsKnifeWindupActive()) ||
+        _superState.garouTimeStop === true || _superState.takabaTimeStop === true || _superState.usoppStunTimer > 0;
 }
 
 // ★★★ ФИКС: Применение супер-множителей урона ★★★
