@@ -841,8 +841,12 @@
             var geRedirectedAmount = window.MBGoldExperienceRedirectDamage(amount, typeof getBossContext === "function" ? getBossContext() : null, sourceAction);
             if (geRedirectedAmount !== null) amount = geRedirectedAmount;
         }
-        var avoidanceHpBefore = Number(asPlayerHp) || 0;
-        asPlayerHp = Math.max(0, asPlayerHp - amount);
+        var avoidanceHpBefore = Math.max(0, Number(asPlayerHp) || 0);
+        asPlayerHp = Math.max(0, asPlayerHp - Math.max(0, Number(amount) || 0));
+        var takabaAntiHpLost = Math.max(0, avoidanceHpBefore - Math.max(0, Number(asPlayerHp) || 0));
+        if (takabaAntiHpLost > 0 && typeof window.onTakabaDamageTaken === "function") {
+            try { window.onTakabaDamageTaken(takabaAntiHpLost); } catch(e) {}
+        }
         if (sourceAction && asPlayerHp < avoidanceHpBefore &&
             typeof window.MBAntiSpiralMarkAvoidanceZoneHit === "function") {
             window.MBAntiSpiralMarkAvoidanceZoneHit(sourceAction);
