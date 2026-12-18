@@ -1407,7 +1407,12 @@ function damageLivingStone(dmg) {
     if (typeof window.MBKarsApplyDamageBonus === "function") dmg = window.MBKarsApplyDamageBonus(dmg);
     if (typeof window.MBGurrenBoostOutgoingDamage === "function") dmg = window.MBGurrenBoostOutgoingDamage(dmg);
     if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") dmg=window.MBBossTestModifyOutgoingDamage(dmg,1);
+    var takabaHpBefore = Math.max(0, Number(livingStoneBossHp) || 0);
     livingStoneBossHp -= dmg;
+    var takabaAppliedDamage = Math.max(0, takabaHpBefore - Math.max(0, Number(livingStoneBossHp) || 0));
+    if (takabaAppliedDamage > 0 && typeof window.MBTakabaRegisterUniqueBossHit === "function") {
+        window.MBTakabaRegisterUniqueBossHit(takabaAppliedDamage, "stone");
+    }
     livingStoneBossFlash = 5;
     if (livingStoneBossHp <= livingStoneBossMaxHp * 0.05 && livingStoneRestoreCount === 0) { triggerRestoreScene(); return; }
     if (livingStoneBossHp <= 0 && livingStoneState === "phase2") { livingStoneBossHp = 0; livingStoneVictory(); }
