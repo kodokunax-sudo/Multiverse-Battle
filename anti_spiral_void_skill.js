@@ -257,35 +257,65 @@
     }
 
     function pulse(ctx, f, pulseTime) {
-        var arrays = attackArrays(ctx), seen = new Set(), targets = [];
+        var arrays = attackArrays(ctx), seen = new Set(), targets = [], wallGroups = new Set();
         for (var i = 0; i < arrays.length; i++) {
             for (var j = 0; j < arrays[i].length; j++) {
                 var a = arrays[i][j];
                 if (!a || typeof a !== "object" || seen.has(a) || a._mbAntiVoidErased) continue;
                 seen.add(a);
                 if (isPlayerObject(a, ctx)) continue;
+                if (a._mbWallAttackGroup) {
+                    if (inField(a, f)) wallGroups.add(a._mbWallAttackGroup);
+                    continue;
+                }
                 if (Object.keys(dimensions(a)).length && inField(a, f)) targets.push(a);
             }
         }
 
-        f.lastAffectedCount = targets.length;
         f.pulseStartedAt = pulseTime;
         f.pulseCount++;
         playVoidPulseSound(ctx);
         f.impactTargets = [];
-        if (!targets.length) {
+
+        // Стена не сжимается: каждый импульс постепенно расширяет её безопасный проход.
+        wallGroups.forEach(function(group) {
+            var progress = Math.min(1, f.pulseCount / 8);
+            if (typeof window.MBExpandWallAttackPassage === "function") {
+                window.MBExpandWallAttackPassage(group, "void", TOTAL_REDUCTION * progress);
+            }
+            var liveBlock = null;
+            if (Array.isArray(group.blocks) && Array.isArray(group.attackArray)) {
+                for (var bi = 0; bi < group.blocks.length; bi++) {
+                    if (group.attackArray.indexOf(group.blocks[bi]) >= 0) {
+                        liveBlock = group.blocks[bi];
+                        break;
+                    }
+                }
+            }
+            if (liveBlock) {
+                var blockSize = Math.max(5, Math.min(24, Number(liveBlock.size) || 8));
+                f.impactTargets.push({
+                    x: group.vertical ? Number(liveBlock.x) + blockSize / 2 : Number(group.center),
+                    y: group.vertical ? Number(group.center) : Number(liveBlock.y) + blockSize / 2,
+                    size: Math.max(blockSize, Math.min(24, Number(group.currentGapSize) * 0.12))
+                });
+            }
+        });
+
+        var affectedCount = targets.length + wallGroups.size;
+        f.lastAffectedCount = affectedCount;
+        if (!affectedCount) {
             f.impactStartedAt = 0;
             f.impactStrength = 0;
             f.impactTargetCount = 0;
             return;
         }
 
-        // Импульс прицельно бьёт по каждой цели. Чем больше целей,
-        // тем менее яркими и тяжёлыми выглядят лучи и тряска.
-        var impactStrength = 1 / Math.sqrt(Math.max(1, targets.length));
+        // Импульс прицельно бьёт по отдельным целям и одновременно раскрывает проход в стене.
+        var impactStrength = 1 / Math.sqrt(Math.max(1, affectedCount));
         f.impactStartedAt = pulseTime;
         f.impactStrength = impactStrength;
-        f.impactTargetCount = targets.length;
+        f.impactTargetCount = affectedCount;
         for (var hitIndex = 0; hitIndex < targets.length; hitIndex++) {
             var hitPoint = centerOf(targets[hitIndex]);
             if (hitPoint) {
@@ -300,13 +330,9 @@
             if (ctx.addShake) ctx.addShake(22 * impactStrength);
         } catch (e) {}
 
-        // Каждый импульс снимает долю от исходного размера каждой цели:
-        // при двух целях -40% исходного размера за импульс, при трёх -26,7% и т.д.
+        // Обычные цели уменьшаются от исходного размера; блоки стен в этот список не входят.
         for (var k = 0; k < targets.length; k++) {
             var target = targets[k];
-            // Исходный размер фиксируется при первом попадании в рамках этого применения навыка.
-            // Каждый следующий импульс вычитает долю именно от исходного размера,
-            // а не умножает уже уменьшенное текущее значение.
             if (target._mbAntiVoidReductionToken !== f.reductionToken) {
                 target._mbAntiVoidOriginalDimensions = dimensions(target);
                 target._mbAntiVoidRemovedDimensions = {};
@@ -318,7 +344,7 @@
             for (var d = 0; d < DIMENSIONS.length; d++) {
                 var key = DIMENSIONS[d];
                 if (!(original[key] > 0) || !(Number(target[key]) > 0)) continue;
-                var pulseReduction = original[key] * (TOTAL_REDUCTION / targets.length);
+                var pulseReduction = original[key] * (TOTAL_REDUCTION / Math.max(1, targets.length));
                 removed[key] = Math.min(original[key], (Number(removed[key]) || 0) + pulseReduction);
                 target[key] = Math.max(0.01, original[key] - removed[key]);
                 maxRatio = Math.max(maxRatio, Number(target[key]) / original[key]);
