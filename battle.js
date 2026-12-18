@@ -1234,13 +1234,58 @@ function spawnBlaster(w) {
 
 function shrinkAttack(a) { if (a.size) a.size *= 0.7; if (a.radius) a.radius *= 0.7; if (a.spd) a.spd *= 0.7; if (a.spdY) a.spdY *= 0.7; if (a.width) a.width *= 0.7; }
 
+window.MBExpandWallAttackPassage = function(group, source, bonusRatio) {
+    if (!group || !Array.isArray(group.blocks) || !Array.isArray(group.attackArray)) return false;
+    var baseGap = Math.max(1, Number(group.baseGapSize) || 0);
+    if (!baseGap) return false;
+
+    source = String(source || "ability");
+    var bonus = Math.max(0, Math.min(1.5, Number(bonusRatio) || 0));
+    if (!group.gapBonuses) group.gapBonuses = Object.create(null);
+    group.gapBonuses[source] = Math.max(Number(group.gapBonuses[source]) || 0, bonus);
+
+    var totalBonus = 0;
+    Object.keys(group.gapBonuses).forEach(function(key) {
+        totalBonus += Math.max(0, Number(group.gapBonuses[key]) || 0);
+    });
+    var maxGap = Math.max(baseGap, Number(group.maxGapSize) || (group.vertical ? 470 : 370));
+    var targetGap = Math.min(maxGap, baseGap * (1 + totalBonus));
+    var currentGap = Math.max(baseGap, Number(group.currentGapSize) || baseGap);
+    if (targetGap <= currentGap + 0.01) return false;
+
+    group.currentGapSize = targetGap;
+    // Удаляем только блоки, которые теперь перекрывают расширенный безопасный проход.
+    // Размер оставшихся блоков не меняется.
+    for (var i = 0; i < group.blocks.length; i++) {
+        var block = group.blocks[i];
+        if (!block || block._mbWallGapRemoved) continue;
+        var lane = Number(block._mbWallLaneCoordinate);
+        if (!isFinite(lane) || Math.abs(lane - group.center) >= targetGap / 2) continue;
+        var index = group.attackArray.indexOf(block);
+        if (index >= 0) {
+            group.attackArray.splice(index, 1);
+            block._mbWallGapRemoved = true;
+        }
+    }
+
+    // Если предупреждение о стене ещё видно, синхронизируем ширину показанного прохода.
+    if (typeof wallGapIndicator !== "undefined" && wallGapIndicator &&
+        Math.abs((group.vertical ? Number(wallGapIndicator.y) : Number(wallGapIndicator.x)) - group.center) < 1) {
+        if (group.vertical) wallGapIndicator.h = targetGap;
+        else wallGapIndicator.w = targetGap;
+    }
+    return true;
+};
+
 function spawnWallAttack(isEarly, dmg, shouldShrink) {
     var isVertical = Math.random() > 0.5;
     var wallSeriesCount = 1;
     if (wallCountMult >= 1.3) wallSeriesCount = 2;
     if (wallCountMult >= 1.7) wallSeriesCount = 3;
     var wallSpeed = wallSpeedMult;
-    var gapSize = 90 + Math.random() * 30;
+    var baseGapSize = 90 + Math.random() * 30;
+    var superGapBonus = shouldShrink ? 0.30 : 0;
+    var gapSize = baseGapSize * (1 + superGapBonus);
     var gapCenter;
     if (isVertical) {
         var minGap = gapSize / 2 + 15;
@@ -1267,13 +1312,25 @@ function spawnWallAttack(isEarly, dmg, shouldShrink) {
                 var seriesDelay = idx * 500;
                 setTimeout(function() {
                     if (arenaPhase !== "dodge" || !arenaActive) return;
+                    var wallGroup = {
+                        center: gapCenter,
+                        vertical: isVertical,
+                        baseGapSize: baseGapSize,
+                        currentGapSize: gapSize,
+                        maxGapSize: isVertical ? 470 : 370,
+                        gapBonuses: superGapBonus ? { super: superGapBonus } : Object.create(null),
+                        superGapApplied: !!superGapBonus,
+                        blocks: [],
+                        attackArray: attacks
+                    };
                     if (isVertical) {
                         var startX = Math.random() > 0.5 ? -30 : 430;
                         var dirX = startX < 0 ? 3.0 * wallSpeed : -3.0 * wallSpeed;
                         for (var i = 10; i < 490; i += 22) {
                             if (Math.abs(i - gapCenter) < gapSize / 2) continue;
-                            var atk = { type: "square", x: startX, y: i, size: 24, spd: dirX, spdY: 0, color: "#fff", damage: dmg, bouncesLeft: 0 };
-                            if (shouldShrink) shrinkAttack(atk);
+                            var atk = { type: "square", x: startX, y: i, size: 24, spd: dirX, spdY: 0, color: "#fff", damage: dmg, bouncesLeft: 0,
+                                _mbWallAttackGroup: wallGroup, _mbWallLaneCoordinate: i };
+                            wallGroup.blocks.push(atk);
                             attacks.push(atk);
                         }
                     } else {
@@ -1281,8 +1338,9 @@ function spawnWallAttack(isEarly, dmg, shouldShrink) {
                         var dirY = startY < 0 ? 2.4 * wallSpeed : -2.4 * wallSpeed;
                         for (var i = 10; i < 390; i += 22) {
                             if (Math.abs(i - gapCenter) < gapSize / 2) continue;
-                            var atk = { type: "square", x: i, y: startY, size: 24, spd: 0, spdY: dirY, color: "#fff", damage: dmg, bouncesLeft: 0 };
-                            if (shouldShrink) shrinkAttack(atk);
+                            var atk = { type: "square", x: i, y: startY, size: 24, spd: 0, spdY: dirY, color: "#fff", damage: dmg, bouncesLeft: 0,
+                                _mbWallAttackGroup: wallGroup, _mbWallLaneCoordinate: i };
+                            wallGroup.blocks.push(atk);
                             attacks.push(atk);
                         }
                     }
