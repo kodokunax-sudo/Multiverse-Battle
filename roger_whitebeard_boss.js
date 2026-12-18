@@ -3379,7 +3379,12 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                         if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") dmg=window.MBBossTestModifyOutgoingDamage(dmg,1);
                         if (typeof window.MBKarsApplyDamageBonus === "function") dmg = window.MBKarsApplyDamageBonus(dmg);
                         if (typeof window.MBGurrenBoostOutgoingDamage === "function") dmg = window.MBGurrenBoostOutgoingDamage(dmg);
+                        var rwbHpBeforeHit = Math.max(0, Number(boss.hp) || 0);
                         boss.hp = Math.max(0, boss.hp - dmg);
+                        var rwbAppliedHitDamage = Math.max(0, rwbHpBeforeHit - Math.max(0, Number(boss.hp) || 0));
+                        if (rwbAppliedHitDamage > 0 && typeof window.MBTakabaRegisterUniqueBossHit === "function") {
+                            window.MBTakabaRegisterUniqueBossHit(rwbAppliedHitDamage, "rwb");
+                        }
                         if (rwbState === "fight1") rwbPlayerFocusTargetId = boss.id;
                         // During the two-boss opening phase there is no single active boss HP
                         // for the common tracker, so charge directly from real, unblocked hits.
@@ -6732,7 +6737,12 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         var dealt=Math.min(Number(target.hp),window.__mbGERTrainingSwarmActive===true
             ? Math.max(0,Number(amount)||0)
             : Math.max(1,Math.floor(Number(amount)||1)));
+        var takabaRwbBeforeSuper = Math.max(0, Number(target.hp) || 0);
         target.hp=Math.max(0,target.hp-dealt);
+        var takabaRwbAppliedSuper = Math.max(0, takabaRwbBeforeSuper - Math.max(0, Number(target.hp) || 0));
+        if (takabaRwbAppliedSuper > 0 && typeof window.MBTakabaRegisterUniqueBossHit === "function") {
+            window.MBTakabaRegisterUniqueBossHit(takabaRwbAppliedSuper, "rwb");
+        }
         target.hitFlash=12;
         if(target.id==="whitebeard")target.damageFlashTimer=12;
         rwbScreenFlash=Math.max(rwbScreenFlash,4);rwbScreenFlashColor="#ffffff";
@@ -6748,7 +6758,13 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         var dioDamage=window.__mbGERTrainingSwarmActive===true
             ? Math.max(0,Number(amount)||0)
             : Math.max(1,Math.floor(Number(amount)||1));
-        target.hp=Math.max(0,target.hp-dioDamage);target.hitFlash=10;
+        var takabaRwbBeforeDio = Math.max(0, Number(target.hp) || 0);
+        target.hp=Math.max(0,target.hp-dioDamage);
+        var takabaRwbAppliedDio = Math.max(0, takabaRwbBeforeDio - Math.max(0, Number(target.hp) || 0));
+        if (takabaRwbAppliedDio > 0 && typeof window.MBTakabaRegisterUniqueBossHit === "function") {
+            window.MBTakabaRegisterUniqueBossHit(takabaRwbAppliedDio, "rwb");
+        }
+        target.hitFlash=10;
         if(target.id==="whitebeard")target.damageFlashTimer=10;
         rwbShockwaves.push({x:target.x,y:target.y,radius:10,maxRadius:100,speed:9,color:"#fff0a0",damage:0,hit:true,life:18,maxLife:18,width:4});
         rwbFloatingTexts.push({x:target.x,y:target.y-35,text:"DIO −"+dioDamage,color:"#fff0a0",life:55,maxLife:55,vy:-.6,vx:0,size:14});
