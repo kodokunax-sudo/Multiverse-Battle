@@ -2580,7 +2580,6 @@ function damageLivingStonePlayer(dmg, sourceAction, damageCategory) {
         dmg=window.MBBossTestModifyIncomingDamage(dmg, window.livingStoneSuperActive ? "stoneSuper" : "stone");
         if(dmg<=0)return;
     }
-    if (typeof window.MBGurrenBlockSourceAttack === "function" && window.MBGurrenBlockSourceAttack(sourceAction)) return;
     if (typeof window.MBGurrenReduceIncomingDamage === "function") dmg = window.MBGurrenReduceIncomingDamage(dmg);
     if (livingStoneInvulnTimer > 0) return;
     if (typeof window.gojoTryNegateIncoming === "function" && window.gojoTryNegateIncoming(dmg, "stone")) return;
@@ -2616,6 +2615,7 @@ function damageLivingStonePlayer(dmg, sourceAction, damageCategory) {
         livingStoneInvulnTimer = 50;
         return;
     }
+    if (typeof window.MBGurrenBlockSourceAttack === "function" && window.MBGurrenBlockSourceAttack(sourceAction)) return;
     dmg = Math.max(0, Number(dmg) || 0);
     if (dmg <= 0) return;
     if (sourceAction && typeof window.MBAntiSpiralMarkAvoidanceZoneHit === "function") {
