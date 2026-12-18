@@ -2431,6 +2431,15 @@ function checkLivingStoneCollisions() {
     for (var i = 0; i < livingStoneAttacks.length; i++) {
         var a = livingStoneAttacks[i];
         if (a.type === "reflected") continue;
+        if ((a.type === "rock" || a.type === "homing" || a.type === "orb" ||
+             a.type === "falling_star" || a.type === "gravity_stone") &&
+            typeof window.MBImAuraTryDestroyAttack === "function" &&
+            window.MBImAuraTryDestroyAttack(a, a.x, a.y, px, py)) {
+            spawnLivingStoneParticles(a.x, a.y, 10, "#c77dff", 5);
+            livingStoneAttacks.splice(i, 1);
+            i--;
+            continue;
+        }
         var dioStandHit=!!(dioStoneStand&&typeof window.dioAttackTouchesStand==="function"&&window.dioAttackTouchesStand(dioStoneCtx,a));
         var hit = false;
         if (a.type === "rock" || a.type === "homing" || a.type === "orb" || a.type === "falling_star") {
