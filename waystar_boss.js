@@ -940,6 +940,9 @@ function updateWaystarSpaceInvaders() {
             var p = waystarPieces[j]; if (!p.alive) continue;
             if (Math.abs(b.x - p.x) < p.size + 5 && Math.abs(b.y - p.y) < p.size + 5) {
                 p.hp--;
+                if (typeof window.MBTakabaRegisterUniqueBossHit === "function") {
+                    window.MBTakabaRegisterUniqueBossHit(1, "waystar");
+                }
                 if (window.MBOnlineWaystar && window.MBOnlineWaystar.active) window.MBOnlineWaystar.onPieceHit(j);
                 wsPlaySound(1200, 'square', 0.08, 0.1);
                 spawnWaystarParticles(p.x, p.y, 6, "#ffd700", 3);
@@ -1827,7 +1830,12 @@ function renderWaystarSimpleCoopFrame() {
                 else if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") hitDamage=window.MBBossTestModifyOutgoingDamage(hitDamage,1);
                 if (typeof window.MBKarsApplyDamageBonus === "function") hitDamage = window.MBKarsApplyDamageBonus(hitDamage);
                 if (typeof window.MBGurrenBoostOutgoingDamage === "function") hitDamage = window.MBGurrenBoostOutgoingDamage(hitDamage);
+                var waystarSimpleHpBefore = Math.max(0, Number(waystarBossHp) || 0);
                 waystarBossHp = Math.max(0, waystarBossHp - hitDamage);
+                var waystarSimpleApplied = Math.max(0, waystarSimpleHpBefore - Math.max(0, Number(waystarBossHp) || 0));
+                if (waystarSimpleApplied > 0 && typeof window.MBTakabaRegisterUniqueBossHit === "function") {
+                    window.MBTakabaRegisterUniqueBossHit(waystarSimpleApplied, "waystar");
+                }
                 waystarBossFlash = 5;
                 api.onBossDamage(hitDamage, "phase1");
                 waystarPlayerBullets.splice(i, 1);
@@ -2018,7 +2026,13 @@ function waystarRenderLoop() {
                         else if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") testBossDamage=window.MBBossTestModifyOutgoingDamage(testBossDamage,1);
                         if (typeof window.MBKarsApplyDamageBonus === "function") testBossDamage = window.MBKarsApplyDamageBonus(testBossDamage);
                         if (typeof window.MBGurrenBoostOutgoingDamage === "function") testBossDamage = window.MBGurrenBoostOutgoingDamage(testBossDamage);
+                        var waystarPhase1HpBefore = Math.max(0, Number(waystarBossHp) || 0);
                         waystarBossHp -= testBossDamage; waystarBossFlash = 6;
+                        var waystarPhase1EffectiveHp = Math.max(waystarBossMaxHp * 0.5, Number(waystarBossHp) || 0);
+                        var waystarPhase1Applied = Math.max(0, waystarPhase1HpBefore - waystarPhase1EffectiveHp);
+                        if (waystarPhase1Applied > 0 && typeof window.MBTakabaRegisterUniqueBossHit === "function") {
+                            window.MBTakabaRegisterUniqueBossHit(waystarPhase1Applied, "waystar");
+                        }
                         if (window.MBOnlineWaystar && window.MBOnlineWaystar.active) window.MBOnlineWaystar.onBossDamage(testBossDamage, waystarState);
                         spawnWaystarParticles(b.x, b.y, 6, "#ffd700", 4); addWaystarFlash(b.x, b.y, 12);
                         if (Math.random() < 0.3) addWaystarLightning(b.x, b.y, b.x+(Math.random()-0.5)*50, b.y+(Math.random()-0.5)*50, "#ffffff", 0.6, 2);
@@ -2055,7 +2069,12 @@ function waystarRenderLoop() {
                     else if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") testBossDamage=window.MBBossTestModifyOutgoingDamage(testBossDamage,1);
                     if (typeof window.MBKarsApplyDamageBonus === "function") testBossDamage = window.MBKarsApplyDamageBonus(testBossDamage);
                     if (typeof window.MBGurrenBoostOutgoingDamage === "function") testBossDamage = window.MBGurrenBoostOutgoingDamage(testBossDamage);
+                    var waystarPhase3HpBefore = Math.max(0, Number(waystarBossHp) || 0);
                     waystarBossHp = Math.max(0, waystarBossHp - Math.max(0, Number(testBossDamage) || 0));
+                    var waystarPhase3Applied = Math.max(0, waystarPhase3HpBefore - Math.max(0, Number(waystarBossHp) || 0));
+                    if (waystarPhase3Applied > 0 && typeof window.MBTakabaRegisterUniqueBossHit === "function") {
+                        window.MBTakabaRegisterUniqueBossHit(waystarPhase3Applied, "waystar");
+                    }
                     waystarBossFlash = 6;
                     checkWaystarRage();
                     if (window.MBOnlineWaystar && window.MBOnlineWaystar.active) window.MBOnlineWaystar.onBossDamage(testBossDamage, waystarState);
@@ -2532,7 +2551,12 @@ window.damageWaystarBoss = function(dmg) {
     if (waystarState !== "phase1") return;
     var amount = Math.max(0, Number(dmg) || 0);
     if (typeof window.MBKarsApplyDamageBonus === "function") amount = window.MBKarsApplyDamageBonus(amount);
+    var waystarApiHpBefore = Math.max(0, Number(waystarBossHp) || 0);
     waystarBossHp = Math.max(0, waystarBossHp - amount);
+    var waystarApiApplied = Math.max(0, waystarApiHpBefore - Math.max(0, Number(waystarBossHp) || 0));
+    if (waystarApiApplied > 0 && typeof window.MBTakabaRegisterUniqueBossHit === "function") {
+        window.MBTakabaRegisterUniqueBossHit(waystarApiApplied, "waystar");
+    }
     if (window.MBOnlineWaystar && window.MBOnlineWaystar.active && amount > 0) {
         window.MBOnlineWaystar.onBossDamage(amount, waystarState);
     }
