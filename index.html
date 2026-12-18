@@ -566,6 +566,20 @@
             box-shadow: none;
             cursor: not-allowed;
         }
+        .btn-void {
+            background: linear-gradient(135deg, #162b52, #315c91, #087c9c);
+            color: #f2f8ff;
+            border: 1px solid rgba(147,204,255,.82);
+            box-shadow: 0 4px 15px rgba(90,180,255,.32);
+            animation: superPulse 2s infinite;
+            font-weight: 900;
+        }
+        .btn-void:disabled {
+            background: #555;
+            animation: none;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
         .btn:hover { transform: translateY(-2px); filter: brightness(1.1); box-shadow: 0 6px 20px rgba(245, 175, 25, 0.4); }
         .btn:active { transform: scale(0.95); box-shadow: 0 2px 5px rgba(0,0,0,0.3); }
         .btn:disabled { opacity: 0.5; pointer-events: none; filter: grayscale(1); }
@@ -2435,7 +2449,7 @@
     <div style="display:flex;gap:10px;margin-top:8px;flex-wrap:wrap;justify-content:center;">
         <button id="skipBossBtn" class="btn btn-skip" style="padding:8px 18px;font-size:14px;display:none;" onclick="skipDefeatedBoss()">⏭️ Пропустить</button>
         <button id="superBtn" data-mb-skill-slot="1" class="btn btn-super" style="padding:8px 18px;font-size:14px;display:none;" onclick="toggleSuper()">⚡ СУПЕР</button>
-        <button id="antiSpiralVoidSkillBtn" data-mb-skill-slot="2" class="btn" style="padding:8px 18px;font-size:14px;display:none;min-width:160px;box-sizing:border-box;color:#f2efff;" onclick="useAntiSpiralVoidSkill()">🌌 БЕЗДНА [R]</button>
+        <button id="antiSpiralVoidSkillBtn" data-mb-skill-slot="2" class="btn btn-void" title="Клавиша: R" style="padding:8px 18px;font-size:14px;display:none;min-width:160px;box-sizing:border-box;" onclick="useAntiSpiralVoidSkill()">🌌 БЕЗДНА [R]</button>
         <button id="whitebeardSkillBtn" data-mb-skill-slot="2" class="btn" style="padding:8px 18px;font-size:14px;display:none;min-width:190px;box-sizing:border-box;background:linear-gradient(135deg,#00ccff,#0066aa);" onclick="useWhitebeardSkill()">💥 БЕЛОУС: УДАР</button>
         <button id="superBtnDeactivate" class="btn btn-super" style="padding:8px 18px;font-size:14px;display:none;background:#ff4444;animation:none;" onclick="deactivateDeku100()">💚 ВЫКЛ 100%</button>
         <button id="superBtn2" data-mb-skill-slot="2" class="btn btn-super" style="padding:8px 18px;font-size:14px;display:none;background:linear-gradient(135deg, #44ff44, #00ffff);" onclick="activateDekuDashSmash()">💨 РЫВОК</button>
@@ -2457,7 +2471,7 @@
 <script src="music/loading_screen.js?v=36" defer></script>
 
 <!-- Остальные скрипты игры -->
-<script src="data.js?v=99" defer></script>
+<script src="data.js?v=100" defer></script>
 <script src="easter_eggs.js?v=12" defer></script>
 <script src="mastery.js?v=13" defer></script>
 <script src="daily.js?v=10" defer></script>
@@ -2466,7 +2480,7 @@
 <script src="game.js?v=198" defer></script>
 <script src="battle.js?v=81" defer></script>
 <script src="supers.js?v=137" defer></script>
-<script src="anti_spiral_void_skill.js?v=12" defer></script>
+<script src="anti_spiral_void_skill.js?v=13" defer></script>
 <script src="dio.js?v=28" defer></script>
 <script src="gojo.js?v=9" defer></script>
 <script src="takaba.js?v=10" defer></script>
