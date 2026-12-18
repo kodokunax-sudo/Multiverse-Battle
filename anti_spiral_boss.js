@@ -1591,6 +1591,12 @@
                 bullet.y = nextY;
             }
             bullet.life -= asTimeScale;
+            if (asPlayer.invuln <= 0 && typeof window.MBImAuraTryDestroyAttack === "function" &&
+                window.MBImAuraTryDestroyAttack(bullet, bullet.x, bullet.y, asPlayer.x, asPlayer.y)) {
+                asParticles.push({x:bullet.x,y:bullet.y,vx:0,vy:0,life:16,maxLife:16,color:"#c77dff",size:5});
+                asMugannBullets.splice(i,1);
+                continue;
+            }
             c.save();
             c.lineCap = "round";
             c.lineJoin = "round";
@@ -1643,6 +1649,12 @@
             if (shard.dome) asMugannKeepShardInsideDome(shard, previousX, previousY, nextX, nextY);
             shard.rotation += shard.rotSpeed * asTimeScale;
             shard.life -= asTimeScale;
+            if (asPlayer.invuln <= 0 && typeof window.MBImAuraTryDestroyAttack === "function" &&
+                window.MBImAuraTryDestroyAttack(shard, shard.x, shard.y, asPlayer.x, asPlayer.y)) {
+                asParticles.push({x:shard.x,y:shard.y,vx:0,vy:0,life:16,maxLife:16,color:"#c77dff",size:5});
+                asMugannShards.splice(i,1);
+                continue;
+            }
 
             asDrawMugannShardShape(c, shard, reduceGraphics);
 
@@ -4890,6 +4902,12 @@
                     if(typeof a.spdY==="number")a.vy=a.spdY;
                 }
                 a.x+=a.vx*asTimeScale;a.y+=a.vy*asTimeScale;a.life-=asTimeScale;a.phase+=.1*asTimeScale;
+                if (asPlayer.invuln <= 0 && typeof window.MBImAuraTryDestroyAttack === "function" &&
+                    window.MBImAuraTryDestroyAttack(a, a.x, a.y, asPlayer.x, asPlayer.y)) {
+                    asParticles.push({x:a.x,y:a.y,vx:0,vy:0,life:16,maxLife:16,color:"#c77dff",size:5});
+                    asAttacks.splice(i,1);
+                    continue;
+                }
                 c.save();c.globalAlpha=a.homing?.72:.48;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(a.homing?22:14))):(a.homing?22:14);c.lineWidth=a.homing?4:2.5;
                 c.beginPath();c.moveTo(a.x-a.vx*(a.homing?7:4),a.y-a.vy*(a.homing?7:4));c.lineTo(a.x+a.vx*1.5,a.y+a.vy*1.5);c.stroke();c.restore();
                 if(asFrame%3===0&&(a.homing||a.kind==="fall"||a.kind==="spiral")){
