@@ -331,8 +331,12 @@ n        }
         var fixedCut = baseMaxForCut * 0.01 * ls2MaxHpCutHits;
         ls2PlayerMaxHp = Math.max(0, Math.round((baseMaxForCut - fixedCut) * 100) / 100);
         // Current HP loses only the incoming damage. The reduced max is a healing cap, not extra damage.
-        var avoidanceHpBefore = Number(ls2PlayerHp) || 0;
+        var avoidanceHpBefore = Math.max(0, Number(ls2PlayerHp) || 0);
         ls2PlayerHp = Math.max(0, ls2PlayerHp - incoming);
+        var takabaLs2HpLost = Math.max(0, avoidanceHpBefore - Math.max(0, Number(ls2PlayerHp) || 0));
+        if (takabaLs2HpLost > 0 && typeof window.onTakabaDamageTaken === "function") {
+            try { window.onTakabaDamageTaken(takabaLs2HpLost); } catch (e) {}
+        }
         if (sourceAction && ls2PlayerHp < avoidanceHpBefore &&
             typeof window.MBAntiSpiralMarkAvoidanceZoneHit === "function") {
             window.MBAntiSpiralMarkAvoidanceZoneHit(sourceAction);
