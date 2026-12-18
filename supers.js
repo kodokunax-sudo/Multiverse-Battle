@@ -6710,52 +6710,118 @@ function renderSuperVisuals(renderContext) {
     else if(typeof window.dioRenderSkillEffects==="function")window.dioRenderSkillEffects(ctxB);
     if (typeof window.gojoRenderVisuals === "function") window.gojoRenderVisuals(ctxB);
 
-    // ★ ТАКАБА: дополнительные визуалы для уникальных боссов.
-    if (ctxB.type !== "arena" && _superState.takabaRandomEventTimer > 0) {
-        ctx.save();
+    // ★ ТАКАБА: шутка и комедийные модели рисуются в canvas текущего уникального босса.
+    var takabaDrawCtx = drillDrawContext;
+    if (ctxB.type !== "arena" && takabaDrawCtx &&
+        (_superState.takabaRandomEventTimer > 0 || _superState.takabaJokeActive)) {
+        takabaDrawCtx.save();
         if (_superState.takabaBgColor) {
-            ctx.globalAlpha = 0.22;
-            ctx.fillStyle = _superState.takabaBgColor;
-            ctx.fillRect(0, 0, 400, 500);
+            takabaDrawCtx.globalAlpha = _superState.takabaJokeActive ? 0.16 : 0.10;
+            takabaDrawCtx.fillStyle = _superState.takabaBgColor;
+            takabaDrawCtx.fillRect(0, 0, 400, 500);
         }
-        var ta = ctxB.getAttacks ? ctxB.getAttacks() : [];
+
+        var ta = [];
+        try {
+            ta = ctxB.getAttacks ? ctxB.getAttacks() : [];
+            if (!Array.isArray(ta)) ta = [];
+        } catch (_takabaAttackError) { ta = []; }
+
         if (_superState.takabaBallMode) {
-            ctx.font = "16px sans-serif";
-            ctx.textAlign = "center";
-            for (var ti = 0; ti < Math.min(18, ta.length); ti++) {
+            takabaDrawCtx.font = "16px sans-serif";
+            takabaDrawCtx.textAlign = "center";
+            for (var ti = 0; ti < Math.min(24, ta.length); ti++) {
                 var tv = ta[ti];
-                ctx.fillText("🎈", (tv.x || 0) + ((tv.size || tv.radius || 16) / 2), (tv.y || 0) + 6);
+                if (!tv || !Number.isFinite(Number(tv.x)) || !Number.isFinite(Number(tv.y))) continue;
+                takabaDrawCtx.globalAlpha = 0.9;
+                takabaDrawCtx.fillText("🎈", Number(tv.x), Number(tv.y) + 5);
             }
         }
+
+        if (_superState.takabaDuckMode) {
+            takabaDrawCtx.font = "20px sans-serif";
+            takabaDrawCtx.textAlign = "center";
+            var duckOffsets = [[-32,-18],[30,-28],[-22,25],[27,30]];
+            for (var di = 0; di < duckOffsets.length; di++) {
+                takabaDrawCtx.globalAlpha = 0.85;
+                takabaDrawCtx.fillText("🦆", hx + duckOffsets[di][0], hy + duckOffsets[di][1]);
+            }
+        }
+
+        if (_superState.takabaRainbowTrail) {
+            var trail = window.__mbTakabaUniqueTrail || (window.__mbTakabaUniqueTrail = []);
+            trail.push({x:hx,y:hy});
+            if (trail.length > 12) trail.shift();
+            for (var tr = 1; tr < trail.length; tr++) {
+                takabaDrawCtx.globalAlpha = (tr / trail.length) * 0.55;
+                takabaDrawCtx.strokeStyle = "hsl(" + ((performance.now() / 7 + tr * 32) % 360) + ",100%,60%)";
+                takabaDrawCtx.lineWidth = 2 + tr * 0.35;
+                takabaDrawCtx.beginPath();
+                takabaDrawCtx.moveTo(trail[tr-1].x, trail[tr-1].y);
+                takabaDrawCtx.lineTo(trail[tr].x, trail[tr].y);
+                takabaDrawCtx.stroke();
+            }
+        } else if (window.__mbTakabaUniqueTrail) {
+            window.__mbTakabaUniqueTrail.length = 0;
+        }
+
+        if (_superState.takabaRandomColors) {
+            takabaDrawCtx.save();
+            takabaDrawCtx.globalAlpha = 0.8;
+            for (var ci = 0; ci < Math.min(18, ta.length); ci++) {
+                var ca = ta[ci];
+                if (!ca || !Number.isFinite(Number(ca.x)) || !Number.isFinite(Number(ca.y))) continue;
+                var cr = Math.max(5, Math.min(22, Number(ca.size || ca.radius || 9)));
+                takabaDrawCtx.strokeStyle = "hsl(" + ((performance.now() / 5 + ci * 41) % 360) + ",100%,65%)";
+                takabaDrawCtx.lineWidth = 2;
+                takabaDrawCtx.beginPath();
+                takabaDrawCtx.arc(Number(ca.x), Number(ca.y), cr + 3, 0, Math.PI * 2);
+                takabaDrawCtx.stroke();
+            }
+            takabaDrawCtx.restore();
+        }
+
         if (_superState.takabaLaughText) {
-            ctx.font = "bold 14px monospace";
-            ctx.fillStyle = "#ff66ff";
+            takabaDrawCtx.font = "bold 14px monospace";
+            takabaDrawCtx.textAlign = "center";
             for (var li = 0; li < 5; li++) {
-                ctx.globalAlpha = 0.25 + 0.15 * Math.sin(performance.now() / 120 + li);
-                ctx.fillText("ХА-ХА-ХА", 55 + li * 75, 55 + Math.sin(performance.now() / 180 + li) * 18);
+                takabaDrawCtx.globalAlpha = 0.25 + 0.15 * Math.sin(performance.now() / 120 + li);
+                takabaDrawCtx.fillStyle = "#ff66ff";
+                takabaDrawCtx.fillText("ХА-ХА-ХА", 55 + li * 75, 55 + Math.sin(performance.now() / 180 + li) * 18);
             }
         }
+
         if (_superState.takabaJokeActive && _superState.takabaCurrentJoke) {
-            ctx.globalAlpha = 0.95;
-            ctx.fillStyle = "rgba(255,102,255,0.94)";
-            ctx.fillRect(35, 205, 330, 90);
-            ctx.strokeStyle = "#ffffff";
-            ctx.lineWidth = 3;
-            ctx.strokeRect(35, 205, 330, 90);
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "bold 12px sans-serif";
-            ctx.textAlign = "center";
-            var words = String(_superState.takabaCurrentJoke).split(" ");
-            var line = "", lines = [];
-            for (var wi = 0; wi < words.length; wi++) {
-                var test = line ? line + " " + words[wi] : words[wi];
-                if (test.length > 42) { lines.push(line); line = words[wi]; } else line = test;
+            var jokeText = String(_superState.takabaCurrentJoke);
+            var jokeWords = jokeText.split(/\s+/);
+            var jokeLines = [], jokeLine = "";
+            takabaDrawCtx.font = "bold 14px Arial, sans-serif";
+            for (var wi = 0; wi < jokeWords.length; wi++) {
+                var candidate = jokeLine ? jokeLine + " " + jokeWords[wi] : jokeWords[wi];
+                if (jokeLine && takabaDrawCtx.measureText(candidate).width > 306) {
+                    jokeLines.push(jokeLine);
+                    jokeLine = jokeWords[wi];
+                } else jokeLine = candidate;
             }
-            if (line) lines.push(line);
-            ctx.fillText("🎭 ТАКАБА", 200, 228);
-            for (var wli = 0; wli < Math.min(4, lines.length); wli++) ctx.fillText(lines[wli], 200, 250 + wli * 16);
+            if (jokeLine) jokeLines.push(jokeLine);
+            var jokeBoxH = 48 + Math.min(4, jokeLines.length) * 19;
+            var jokeBoxY = Math.max(105, Math.min(500 - jokeBoxH - 18, hy - jokeBoxH / 2));
+            takabaDrawCtx.globalAlpha = 0.97;
+            takabaDrawCtx.fillStyle = "rgba(35, 7, 42, 0.96)";
+            takabaDrawCtx.fillRect(22, jokeBoxY, 356, jokeBoxH);
+            takabaDrawCtx.strokeStyle = "#ff8cff";
+            takabaDrawCtx.lineWidth = 3;
+            takabaDrawCtx.strokeRect(22, jokeBoxY, 356, jokeBoxH);
+            takabaDrawCtx.fillStyle = "#ffffff";
+            takabaDrawCtx.textAlign = "center";
+            takabaDrawCtx.font = "900 17px Arial, sans-serif";
+            takabaDrawCtx.fillText("🎭 ШУТКА ТАКАБЫ", 200, jokeBoxY + 22);
+            takabaDrawCtx.font = "bold 14px Arial, sans-serif";
+            for (var wli = 0; wli < Math.min(4, jokeLines.length); wli++) {
+                takabaDrawCtx.fillText(jokeLines[wli], 200, jokeBoxY + 45 + wli * 19);
+            }
         }
-        ctx.restore();
+        takabaDrawCtx.restore();
     }
 
     if (_superState.realityCracks.length > 0) {
