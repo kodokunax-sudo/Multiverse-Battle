@@ -4086,9 +4086,14 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                 } else {
                     // Сохраняем сам визуал ДИО и его стенд, отключая тяжёлые VFX-слои суперспособностей.
                     var mobileSuperCtx = typeof window.getBossContext === "function" ? window.getBossContext() : null;
-                    if (mobileSuperCtx && mobileSuperCtx.type !== "arena" &&
-                        typeof window.dioRenderPlayerAndStand === "function") {
-                        window.dioRenderPlayerAndStand(mobileSuperCtx);
+                    if (mobileSuperCtx && mobileSuperCtx.type !== "arena") {
+                        // Ключевой визуал подкопа Гуррена остаётся видимым и в мобильной графике.
+                        if (typeof window.MBDrawGurrenBurrowVisuals === "function") {
+                            window.MBDrawGurrenBurrowVisuals(ctx,mobileSuperCtx);
+                        }
+                        if (typeof window.dioRenderPlayerAndStand === "function") {
+                            window.dioRenderPlayerAndStand(mobileSuperCtx);
+                        }
                     }
                 }
             } catch(e) { console.error("[ROGER-WB] renderSuperVisuals error:", e); }
