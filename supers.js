@@ -2283,31 +2283,32 @@ window.MBDrawKarsBuffHud = function(targetCtx, startY) {
     var streakRunning = streakStart > 0 && sinceHit <= 2.0 && !adaptationActive;
     var streakProgress = streakRunning ? Math.min(3, Math.max(0, (now - streakStart) / 1000)) : 0;
 
+    // Четыре короткие строки вместо большого списка подписей.
     var rows = [];
     rows.push({
-        text: adaptationActive ? "ЗАЩИТА -35%  |  СКОРОСТЬ +35%" : "ЗАЩИТА нет  |  СКОРОСТЬ обычная",
-        color: adaptationActive ? "#d7c0ff" : "#c2c6d2"
+        text: adaptationActive ? "ЗАЩ -35%  |  СКОР +35%" : "ЗАЩ нет  |  СКОР обычная",
+        color: adaptationActive ? "#d9c4ff" : "#b9bfce"
     });
     if (adaptationActive) {
         rows.push({
-            text: "АДАПТАЦИЯ активна · смена через " + Math.max(0, 8 - sinceHit).toFixed(1) + "с",
+            text: "АДАПТАЦИЯ: активна · " + Math.max(0, 8 - sinceHit).toFixed(1) + "с",
             color: "#e1caff"
         });
     } else if (streakRunning) {
         rows.push({
-            text: "СЕРИЯ попаданий " + streakProgress.toFixed(1) + "/3.0с · ещё " + Math.max(0, 3 - streakProgress).toFixed(1) + "с",
+            text: "СЕРИЯ: " + streakProgress.toFixed(1) + "/3.0с",
             color: "#ffdb91"
         });
     } else if (_superState.karsDamageBonusActive) {
-        rows.push({ text: "АДАПТАЦИЯ завершена · ждёт нового попадания", color: "#c2c6d2" });
+        rows.push({ text: "АДАПТАЦИЯ: готова к новой серии", color: "#b9bfce" });
     } else {
-        rows.push({ text: "АДАПТАЦИЯ: серия попаданий 3.0с", color: "#c2c6d2" });
+        rows.push({ text: "СЕРИЯ: нужна · 3.0с", color: "#b9bfce" });
     }
 
     rows.push({
         text: _superState.karsDamageBonusActive
-            ? "УРОН ПО БОССУ +50% · активен"
-            : (adaptationActive ? "БОНУС УРОНА +50% · следующий эффект" : "БОНУС УРОНА +50% через " + Math.max(0, 8 - sinceHit).toFixed(1) + "с без урона"),
+            ? "УРОН БОССУ: +50% АКТИВЕН"
+            : (adaptationActive ? "УРОН БОССУ: +50% далее" : "УРОН БОССУ: +50% через " + Math.max(0, 8 - sinceHit).toFixed(1) + "с"),
         color: "#ffe38a"
     });
 
@@ -2320,55 +2321,52 @@ window.MBDrawKarsBuffHud = function(targetCtx, startY) {
     } catch (e) {}
     if (Number.isFinite(hp) && Number.isFinite(maxHp) && maxHp > 0 && hp > 0 && hp < maxHp * 0.4) {
         var regenAt = Number(_superState.karsRegenNextAt) || 0;
-        var regenWait = regenAt > 0 ? Math.max(0, (regenAt - now) / 1000).toFixed(1) + "с" : "готовится";
-        rows.push({
-            text: "РЕГЕН +2% макс. HP/4с · тик " + regenWait + " · предел 40%",
-            color: "#a6f5ad"
-        });
+        var regenWait = regenAt > 0 ? Math.max(0, (regenAt - now) / 1000).toFixed(1) + "с" : "скоро";
+        rows.push({ text: "РЕГЕН: +2%/4с · тик " + regenWait, color: "#a6f5ad" });
     } else {
-        rows.push({ text: "РЕГЕН: при HP ниже 40% · +2%/4с", color: "#a6f5ad" });
+        rows.push({ text: "РЕГЕН: +2%/4с при HP<40%", color: "#a6f5ad" });
     }
 
-    var x = 10, y = Math.max(50, Number(startY) || 52), padding = 8;
-    var title = "КАРС / АДАПТАЦИЯ";
-    var titleHeight = 19, rowHeight = 13, maxWidth = 0;
+    var x = 10, y = Math.max(50, Number(startY) || 52);
+    var paddingX = 6, paddingY = 4, title = "КАРС · АДАПТАЦИЯ";
+    var titleFont = "800 9px Arial, Helvetica, sans-serif";
+    var rowFont = "700 8px Arial, Helvetica, sans-serif";
+    var titleHeight = 14, rowHeight = 10, maxWidth = 0;
+
     targetCtx.save();
     targetCtx.textAlign = "left";
     targetCtx.textBaseline = "middle";
-    targetCtx.font = "700 10px Arial, Helvetica, sans-serif";
+    targetCtx.font = rowFont;
     for (var i = 0; i < rows.length; i++) {
         maxWidth = Math.max(maxWidth, targetCtx.measureText(rows[i].text).width);
     }
-    targetCtx.font = "800 12px Arial, Helvetica, sans-serif";
+    targetCtx.font = titleFont;
     maxWidth = Math.max(maxWidth, targetCtx.measureText(title).width);
-    var boxWidth = Math.ceil(maxWidth + padding * 2 + 5);
-    var boxY = y - 5;
-    var boxHeight = titleHeight + rows.length * rowHeight + 7;
+    var boxWidth = Math.ceil(maxWidth + paddingX * 2 + 3);
+    var boxY = y - 4;
+    var boxHeight = paddingY * 2 + titleHeight + rows.length * rowHeight + 2;
 
-    targetCtx.shadowColor = "rgba(0,0,0,0.55)";
-    targetCtx.shadowBlur = 4;
-    targetCtx.fillStyle = "rgba(10, 7, 22, 0.95)";
+    targetCtx.fillStyle = "rgba(8, 6, 18, 0.92)";
     targetCtx.fillRect(x, boxY, boxWidth, boxHeight);
-    targetCtx.shadowBlur = 0;
-    targetCtx.fillStyle = "#b56cff";
-    targetCtx.fillRect(x, boxY, 3, boxHeight);
-    targetCtx.strokeStyle = "rgba(199, 151, 255, 0.9)";
+    targetCtx.fillStyle = "#aa68e8";
+    targetCtx.fillRect(x, boxY, 2, boxHeight);
+    targetCtx.strokeStyle = "rgba(190, 145, 245, 0.78)";
     targetCtx.lineWidth = 1;
     targetCtx.strokeRect(x + 0.5, boxY + 0.5, boxWidth - 1, boxHeight - 1);
 
-    targetCtx.font = "800 12px Arial, Helvetica, sans-serif";
-    targetCtx.fillStyle = "#f0dcff";
-    targetCtx.fillText(title, x + padding, y + 5);
-    targetCtx.strokeStyle = "rgba(208, 174, 255, 0.25)";
+    targetCtx.font = titleFont;
+    targetCtx.fillStyle = "#ead7ff";
+    targetCtx.fillText(title, x + paddingX, y + 3);
+    targetCtx.strokeStyle = "rgba(208, 174, 255, 0.22)";
     targetCtx.beginPath();
-    targetCtx.moveTo(x + padding, y + 14);
-    targetCtx.lineTo(x + boxWidth - padding, y + 14);
+    targetCtx.moveTo(x + paddingX, y + 10);
+    targetCtx.lineTo(x + boxWidth - paddingX, y + 10);
     targetCtx.stroke();
 
-    targetCtx.font = "700 10px Arial, Helvetica, sans-serif";
+    targetCtx.font = rowFont;
     for (var ri = 0; ri < rows.length; ri++) {
         targetCtx.fillStyle = rows[ri].color;
-        targetCtx.fillText(rows[ri].text, x + padding, y + titleHeight + ri * rowHeight);
+        targetCtx.fillText(rows[ri].text, x + paddingX, y + titleHeight + ri * rowHeight + 4);
     }
     targetCtx.restore();
 };
