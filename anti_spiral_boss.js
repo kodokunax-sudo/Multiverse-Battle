@@ -4299,7 +4299,8 @@
         const pucciWorldScale = window.MBPucciIsMadeInHeavenActive && window.MBPucciIsMadeInHeavenActive()
             ? window.MBPucciGetWorldTimeMultiplier() : 1;
         const asWorldSlowActive = rafNow < asSlowUntilReal;
-        asTimeScale = (asWorldSlowActive ? .5 : 1) * pucciWorldScale;
+        var takabaWorldStopped = typeof _superState !== "undefined" && _superState.takabaTimeStop === true;
+        asTimeScale = takabaWorldStopped ? 0 : (asWorldSlowActive ? .5 : 1) * pucciWorldScale;
         if (asAimMode && !asWorldSlowActive) {
             asAimMode = false;
             asUpdateControls();
