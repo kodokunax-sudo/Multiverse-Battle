@@ -3746,11 +3746,10 @@ function renderArena() {
                 var ax = a.x + (a.size || a.radius || 20) / 2;
                 var ay = a.y + (a.size || a.radius || 20) / 2;
                 var dist = Math.hypot(ax - heart.x, ay - heart.y);
-                var auraActivationId = Number(_superState.imAuraActivationId) || 0;
-                // 50% проверяется один раз на снаряд за одно включение ауры,
-                // а не каждый кадр, пока снаряд находится рядом с игроком.
-                if (dist < 55 && a._mbImAuraCheckedActivation !== auraActivationId) {
-                    a._mbImAuraCheckedActivation = auraActivationId;
+                // Каждый снаряд получает только одну попытку за всё время жизни.
+                // Повторная активация ауры не перебрасывает шанс для уже проверенных снарядов.
+                if (dist < 55 && !a._mbImAuraChecked) {
+                    a._mbImAuraChecked = true;
                     if (Math.random() < 0.5) {
                         attacks.splice(i, 1);
                         arenaParticles.push({ x: ax, y: ay, vx: 0, vy: 0, life: 15, maxLife: 15, color: "#ff00ff", size: 5 });
