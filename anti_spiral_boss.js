@@ -3443,6 +3443,34 @@
         c.fill();
         c.restore();
     }
+    // The boss uses the exact animated model stored in Model/. The browser keeps
+    // advancing the GIF while drawImage paints its current frame onto the arena canvas.
+    let asBossModelGif = null;
+    let asBossModelGifFailed = false;
+    function asDrawAntiSpiralGif(c, x, y, scale, opacity) {
+        if (asBossModelGifFailed) return false;
+        if (!asBossModelGif) {
+            if (typeof Image === "undefined") return false;
+            asBossModelGif = new Image();
+            asBossModelGif.decoding = "async";
+            asBossModelGif.onerror = function () {
+                asBossModelGifFailed = true;
+                console.warn("[АНТИСПИРАЛЬЩИК] Не удалось загрузить модель Model/20261218_231100.gif");
+            };
+            asBossModelGif.src = "Model/20261218_231100.gif";
+        }
+        const image = asBossModelGif;
+        if (!image.complete || !image.naturalWidth || !image.naturalHeight) return false;
+        const safeScale = Math.max(.55, Math.min(1.35, Number(scale) || 1));
+        const drawHeight = 240 * safeScale;
+        const drawWidth = drawHeight * (image.naturalWidth / image.naturalHeight);
+        c.save();
+        c.globalAlpha *= opacity === undefined ? 1 : opacity;
+        c.translate(x, y);
+        c.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+        c.restore();
+        return true;
+    }
     function asDrawBoss(c, now) {
         var gurrenBossLock = typeof window.MBGurrenGetBossLockPosition === "function"
             ? window.MBGurrenGetBossLockPosition("antispiral") : null;
@@ -3473,7 +3501,9 @@
         c.save();
         c.translate(asBoss.x, asBoss.y + 70);
         c.rotate(asGravityDirection * Math.PI / 2);
-        asDrawAntiSpiralFigure(c, 0, 0, 1.04 * (asBoss.size / 48), now, 1, true);
+        if (!asDrawAntiSpiralGif(c, 0, 0, asBoss.size / 48, 1)) {
+            asDrawAntiSpiralFigure(c, 0, 0, 1.04 * (asBoss.size / 48), now, 1, true);
+        }
         c.restore();
     }
     function asDrawRedHeart(c,x,y,now,shot) {
@@ -3696,7 +3726,9 @@
         // The Antispiralshchik materializes without an orb or armor shell: a chalk-eyed living shadow.
         let emerge=Math.max(0,Math.min(1,(t-2.3)/1.1));
         const bossX=285,bossY=223;
-        if(emerge>0)asDrawAntiSpiralFigure(c,bossX,bossY,1.7*emerge,now,Math.min(1,emerge*1.4));
+        if (emerge > 0 && !asDrawAntiSpiralGif(c, bossX, bossY + 45, 1.0, Math.min(1, emerge * 1.4))) {
+            asDrawAntiSpiralFigure(c, bossX, bossY, 1.7 * emerge, now, Math.min(1, emerge * 1.4));
+        }
         // The three shots rush forward, strike an invisible wall, and return toward the soul.
         if(t>=11.9&&t<14.8){
             for(let i=0;i<3;i++){
