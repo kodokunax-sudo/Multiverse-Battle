@@ -3229,6 +3229,13 @@ window.MBGurrenReduceIncomingDamage=mbGurrenReduceIncomingDamage;
 window.MBGurrenBoostOutgoingDamage=mbGurrenBoostOutgoingDamage;
 window.MBGurrenBlockSourceAttack=mbGurrenBlockSourceAttack;
 
+function mbGurrenIsBurrowed() {
+    return !!(_superState &&
+        _superState.gurrenTransformed === true &&
+        Number(_superState.gurrenBurrowUntil) > Date.now());
+}
+window.MBGurrenIsBurrowed = mbGurrenIsBurrowed;
+
 
 
 function getGurrenSteeringDirection(ctxB, dash) {
