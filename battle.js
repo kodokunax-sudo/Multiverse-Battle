@@ -3052,14 +3052,20 @@ function drawActiveBuffs() {
     if (_superState.allmightPermaSlow) lines.push("💔Всемогущий: истощён НАВСЕГДА");
     if (_superState.markBuffActive) lines.push("💛Марк: бафф " + _superState.markBuffTimer.toFixed(1) + "с");
     if (_superState.invertControls) lines.push("🔄Инверт упр.");
-    if (lines.length === 0) return;
+    var hasOtherBuffs = lines.length > 0;
     var textX = 14, textY = 52, lineHeight = 12, padding = 4, maxWidth = 0;
-    ctx.font = "bold 9px monospace";
-    for (var li = 0; li < lines.length; li++) { var w = ctx.measureText(lines[li]).width; if (w > maxWidth) maxWidth = w; }
-    ctx.fillStyle = "rgba(0,0,0,0.7)"; ctx.fillRect(textX - padding, textY - padding - 2, maxWidth + padding * 2, lines.length * lineHeight + padding * 2);
-    ctx.strokeStyle = "rgba(255,255,255,0.2)"; ctx.lineWidth = 1; ctx.strokeRect(textX - padding, textY - padding - 2, maxWidth + padding * 2, lines.length * lineHeight + padding * 2);
-    ctx.fillStyle = "#ffffff"; ctx.font = "bold 9px monospace"; ctx.textBaseline = "middle";
-    for (var li = 0; li < lines.length; li++) { ctx.fillText(lines[li], textX, textY + li * lineHeight); }
+    if (hasOtherBuffs) {
+        ctx.font = "bold 9px monospace";
+        for (var li = 0; li < lines.length; li++) { var w = ctx.measureText(lines[li]).width; if (w > maxWidth) maxWidth = w; }
+        ctx.fillStyle = "rgba(0,0,0,0.7)"; ctx.fillRect(textX - padding, textY - padding - 2, maxWidth + padding * 2, lines.length * lineHeight + padding * 2);
+        ctx.strokeStyle = "rgba(255,255,255,0.2)"; ctx.lineWidth = 1; ctx.strokeRect(textX - padding, textY - padding - 2, maxWidth + padding * 2, lines.length * lineHeight + padding * 2);
+        ctx.fillStyle = "#ffffff"; ctx.font = "bold 9px monospace"; ctx.textBaseline = "middle";
+        for (var li = 0; li < lines.length; li++) { ctx.fillText(lines[li], textX, textY + li * lineHeight); }
+    }
+    if (typeof window.MBDrawKarsBuffHud === "function") {
+        var karsHudY = hasOtherBuffs ? textY + lines.length * lineHeight + 8 : textY;
+        try { window.MBDrawKarsBuffHud(ctx, karsHudY); } catch (e) {}
+    }
 }
 
 function drawMarkResurrections() {
