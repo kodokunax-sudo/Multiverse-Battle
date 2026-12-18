@@ -2290,7 +2290,7 @@ window.MBDrawKarsBuffHud = function(targetCtx, startY) {
     });
     if (adaptationActive) {
         rows.push({
-            text: "АДАПТАЦИЯ активна · до бонуса урона " + Math.max(0, 8 - sinceHit).toFixed(1) + "с",
+            text: "АДАПТАЦИЯ активна · смена через " + Math.max(0, 8 - sinceHit).toFixed(1) + "с",
             color: "#e1caff"
         });
     } else if (streakRunning) {
@@ -2298,6 +2298,8 @@ window.MBDrawKarsBuffHud = function(targetCtx, startY) {
             text: "СЕРИЯ попаданий " + streakProgress.toFixed(1) + "/3.0с · ещё " + Math.max(0, 3 - streakProgress).toFixed(1) + "с",
             color: "#ffdb91"
         });
+    } else if (_superState.karsDamageBonusActive) {
+        rows.push({ text: "АДАПТАЦИЯ завершена · ждёт нового попадания", color: "#c2c6d2" });
     } else {
         rows.push({ text: "АДАПТАЦИЯ: серия попаданий 3.0с", color: "#c2c6d2" });
     }
@@ -2305,7 +2307,7 @@ window.MBDrawKarsBuffHud = function(targetCtx, startY) {
     rows.push({
         text: _superState.karsDamageBonusActive
             ? "УРОН ПО БОССУ +50% · активен"
-            : "БОНУС УРОНА +50% через " + Math.max(0, 8 - sinceHit).toFixed(1) + "с без урона",
+            : (adaptationActive ? "БОНУС УРОНА +50% · следующий эффект" : "БОНУС УРОНА +50% через " + Math.max(0, 8 - sinceHit).toFixed(1) + "с без урона"),
         color: "#ffe38a"
     });
 
