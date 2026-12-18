@@ -3214,6 +3214,7 @@
     // Hand-drawn outline helper. The silhouette stays stable while the chalk contour
     // continuously breathes and redraws itself, matching the shifting anime linework.
     function asDrawSketchEllipse(c, cx, cy, rx, ry, now, phase, reduceGraphics) {
+        const inheritedAlpha = c.globalAlpha;
         const steps = reduceGraphics ? 30 : 58;
         const passes = reduceGraphics ? 2 : 3;
         for (let pass = 0; pass < passes; pass++) {
@@ -3229,12 +3230,13 @@
                 if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
             }
             c.closePath();
-            c.globalAlpha = (pass === 0 ? .92 : pass === 1 ? .55 : .32);
+            c.globalAlpha = inheritedAlpha * (pass === 0 ? .92 : pass === 1 ? .55 : .32);
             c.lineWidth = pass === 0 ? 1.45 : (pass === 1 ? .9 : .62);
             c.stroke();
         }
     }
     function asDrawSketchPolyline(c, points, now, phase, reduceGraphics) {
+        const inheritedAlpha = c.globalAlpha;
         const passes = reduceGraphics ? 2 : 3;
         for (let pass = 0; pass < passes; pass++) {
             const passPhase = phase + pass * 2.11;
@@ -3253,7 +3255,7 @@
                 c.quadraticCurveTo(current[0], current[1], mx, my);
             }
             c.closePath();
-            c.globalAlpha = pass === 0 ? .96 : (pass === 1 ? .54 : .28);
+            c.globalAlpha = inheritedAlpha * (pass === 0 ? .96 : (pass === 1 ? .54 : .28));
             c.lineWidth = pass === 0 ? 1.35 : (pass === 1 ? .82 : .55);
             c.stroke();
         }
