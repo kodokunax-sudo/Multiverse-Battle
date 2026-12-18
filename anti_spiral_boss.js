@@ -3405,9 +3405,9 @@
         c.restore();
     }
     function asDrawAntiSpiralHead(c, x, y, scale, now, opacity) {
-        // Every small/alternate Antispiralshchik model reuses the same animated GIF.
+        // Every small/alternate Antispiralshchik model reuses the same animated GIF at its old miniature size.
         const bob = Math.sin(now / 360) * 1.2;
-        return asDrawAntiSpiralGif(c, x, y + bob, scale, opacity);
+        return asDrawAntiSpiralGif(c, x, y + bob, scale, opacity, 67);
     }
     // One shared GIF renderer is used by the boss, clones, miniature heads and cinematic shots.
     // ImageDecoder advances the GIF frame explicitly; a plain canvas drawImage(Image) can keep
@@ -3484,7 +3484,7 @@
             });
     }
 
-    function asDrawAntiSpiralGif(c, x, y, scale, opacity) {
+    function asDrawAntiSpiralGif(c, x, y, scale, opacity, baseHeight) {
         asStartAntiSpiralGif();
         const image = asBossModelGifFrame || asBossModelGif;
         if (!image) return false;
@@ -3492,8 +3492,9 @@
         const imageHeight = Number(image.displayHeight || image.naturalHeight || image.height) || 0;
         if (!imageWidth || !imageHeight || (image === asBossModelGif && !image.complete)) return false;
         const safeScale = Math.max(.55, Math.min(1.7, Number(scale) || 1));
-        // The GIF is a head model. Keep the pre-GIF head footprint, including on clones.
-        const drawHeight = 120 * safeScale;
+        // Main model keeps the former large head scale; miniatures pass their own smaller height.
+        const requestedHeight = Number(baseHeight) > 0 ? Number(baseHeight) : 120;
+        const drawHeight = requestedHeight * safeScale;
         const drawWidth = drawHeight * (imageWidth / imageHeight);
         c.save();
         c.globalAlpha *= opacity === undefined ? 1 : opacity;
