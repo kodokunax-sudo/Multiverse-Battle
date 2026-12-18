@@ -284,10 +284,10 @@
                 window.MBExpandWallAttackPassage(group, "void", TOTAL_REDUCTION * progress);
             }
             var liveBlock = null;
-            if (Array.isArray(group.blocks) && Array.isArray(group.attackArray)) {
-                for (var bi = 0; bi < group.blocks.length; bi++) {
-                    if (group.attackArray.indexOf(group.blocks[bi]) >= 0) {
-                        liveBlock = group.blocks[bi];
+            for (var ai = 0; ai < arrays.length && !liveBlock; ai++) {
+                for (var aj = 0; aj < arrays[ai].length; aj++) {
+                    if (arrays[ai][aj] && arrays[ai][aj]._mbWallGroupId === group.id) {
+                        liveBlock = arrays[ai][aj];
                         break;
                     }
                 }
