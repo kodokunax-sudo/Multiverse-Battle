@@ -1695,7 +1695,7 @@ const superAbilities = {
         _superState.imSpeedPenalty = true;
         if (ctxB) {
             var curSpd = ctxB.getHeartSpeed();
-            ctxB.setHeartSpeed(curSpd * 0.7);
+            ctxB.setHeartSpeed(curSpd * 0.8);
         }
         if (ctxB) ctxB.spawnFloatingText(ctxB.getHeartX(), ctxB.getHeartY() - 30, "ТЬМА!", "#800080");
     }, onDeactivate() {
@@ -1704,7 +1704,7 @@ const superAbilities = {
         _superState.imSpeedPenalty = false;
         if (ctxB) {
             var curSpd = ctxB.getHeartSpeed();
-            ctxB.setHeartSpeed(curSpd / 0.7);
+            ctxB.setHeartSpeed(curSpd / 0.8);
         }
     }, onTick(dt) {} },
     "Космический Дэнди": { name: "КОСМИЧЕСКАЯ УДАЧА", cooldown: 20000, toggleable: false, duration: 0, onActivate() {
@@ -7229,19 +7229,30 @@ function renderSuperVisuals(renderContext) {
         ctx.restore();
     }
     if (_superState.imAuraActive) {
+        // Тонкая пунктирная граница показывает радиус ауры, не закрывая снаряды и путь уклонения.
         ctx.save();
-        var gradient = ctx.createRadialGradient(hx, hy, 40, hx, hy, 55);
-        gradient.addColorStop(0, 'rgba(128, 0, 128, 0.1)');
-        gradient.addColorStop(1, 'rgba(128, 0, 128, 0.6)');
-        ctx.fillStyle = gradient;
+        var auraPulse = 0.20 + Math.sin(performance.now() / 360) * 0.045;
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = auraPulse;
+        ctx.strokeStyle = "#bd72ff";
+        ctx.lineWidth = 1.6;
+        ctx.shadowColor = "#8c35c9";
+        ctx.shadowBlur = 7;
+        ctx.setLineDash([3, 13]);
+        ctx.lineDashOffset = -performance.now() / 95;
         ctx.beginPath();
-        ctx.arc(hx, hy, 55, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "rgba(200, 0, 200, 0.9)";
-        ctx.lineWidth = 4;
-        ctx.shadowColor = "#800080";
-        ctx.shadowBlur = 25;
+        ctx.arc(hx, hy, 70, 0, Math.PI * 2);
         ctx.stroke();
+
+        // Вторая, ещё более слабая дуга добавляет глубину, но оставляет центр полностью прозрачным.
+        ctx.globalAlpha = 0.10;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([10, 25]);
+        ctx.lineDashOffset = performance.now() / 150;
+        ctx.beginPath();
+        ctx.arc(hx, hy, 66, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
         ctx.restore();
     }
     if (_superState.allmightPermaSlow) {
