@@ -2055,6 +2055,26 @@ function tickWhitebeardRegen(dt) {
 window.tickWhitebeardRegen = tickWhitebeardRegen;
 
 // ============================================================
+// Общий перехват вражеских снарядов аурой Има для отдельных циклов уникальных боссов.
+window.MBImAuraTryDestroyAttack = function(attack, attackX, attackY, playerX, playerY) {
+    if (!attack || typeof _superState === "undefined" || !_superState.imAuraActive) return false;
+    if (attack._mbImAuraChecked) return false;
+    var type = String(attack.type || attack.kind || "");
+    if (type === "reflected" || type === "wb_reflected_bullet" ||
+        attack.owner === "player" || attack.team === "player" || attack.friendly === true) return false;
+    if (/_warning$|_telegraph$/.test(type) ||
+        attack.state === "warning" || attack.state === "windup" || attack.state === "telegraph") return false;
+    var ax = Number(attackX), ay = Number(attackY);
+    var px = Number(playerX), py = Number(playerY);
+    if (!Number.isFinite(ax) || !Number.isFinite(ay) ||
+        !Number.isFinite(px) || !Number.isFinite(py)) return false;
+    if (Math.hypot(ax - px, ay - py) >= 70) return false;
+
+    // Ровно одна попытка на снаряд за всё время его существования.
+    attack._mbImAuraChecked = true;
+    return Math.random() < 0.5;
+};
+
 // ★ КАРС (ВЫСШЕЕ СУЩЕСТВО): АДАПТАЦИЯ В БОССОВЫХ БОЯХ ★
 // Серия попаданий в течение 3 сек. (интервал не более 2 сек.): +35% скорости и 35% снижения входящего урона.
 // Адаптация держится до 8 сек. без полученного урона, затем сменяется на +50% исходящего урона.
