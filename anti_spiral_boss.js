@@ -3534,10 +3534,15 @@
         }
         // Draw the complete reference-style silhouette during the actual boss fight.
         c.save();
-        c.translate(asBoss.x, asBoss.y + 70);
+        // Keep the GIF's center attached to the boss. Rotate the model around itself,
+        // never the old head offset, otherwise changing gravity throws the sprite off-screen.
+        c.translate(asBoss.x, asBoss.y + AS_ANTISPIRAL_HITBOX_CENTER_Y);
         c.rotate(asGravityDirection * Math.PI / 2);
-        // The GIF is the head only: place it over the old head position and keep the old head's size.
-        if (!asDrawAntiSpiralGif(c, 0, -66, asBoss.size / 48, 1)) {
+        if (!asDrawAntiSpiralGif(c, 0, 0, asBoss.size / 48, 1)) {
+            c.restore();
+            c.save();
+            c.translate(asBoss.x, asBoss.y + 70);
+            c.rotate(asGravityDirection * Math.PI / 2);
             asDrawAntiSpiralFigure(c, 0, 0, 1.04 * (asBoss.size / 48), now, 1, true);
         }
         c.restore();
