@@ -6,8 +6,8 @@
     var CARD_NAMES = { "Антиспиральщик": true, "Анти-спираль": true };
     var COOLDOWN = 20000, DURATION = 6000, PULSE = 1000;
     var MAX_USES_PER_FIGHT = 2, usesThisFight = 0, trackedBossType = null;
-    var ATTACK_SLOW_FACTOR = 0.70;
-    var TOTAL_REDUCTION = 0.60, ERASE_AT = 0.10;
+    var ATTACK_SLOW_FACTOR = 0.61; // 39% замедления, на 30% сильнее прежних 30%.
+    var TOTAL_REDUCTION = 0.75, ERASE_AT = 0.10;
     var DIMENSIONS = ["size", "radius", "width", "height", "thickness", "length", "maxRadius", "w", "h"];
     var cooldownUntil = 0, field = null, tickTimer = null;
 
