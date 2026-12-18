@@ -3427,7 +3427,7 @@ n        }
                 if (a.timer>=58 && !a.active) {
                     a.active=true;
                     if ((typeof window.MBGurrenHitboxTouchesCircle==="function" ? window.MBGurrenHitboxTouchesCircle(p.x,p.y,a.x,a.y,a.radius,14) : Math.hypot(p.x-a.x,p.y-a.y)<a.radius+14) && livingStoneInvulnTimer<=0) {
-                        damageLivingStonePlayer(a.damage);
+                        damageLivingStonePlayer(a.damage, a);
                     }
                     ls2SpawnOrbBurst(a.x,a.y,5,2.5,"#ffcf8c",7);
                     a.life=0;
@@ -3488,7 +3488,7 @@ n        }
                         } else if (livingStoneInvulnTimer<=0) {
                             ls2GreenBlockStreak=0;
                             if (typeof window.MBWaystarResetGreenBlocks === "function") window.MBWaystarResetGreenBlocks();
-                            damageLivingStonePlayer(a.damage||10);
+                            damageLivingStonePlayer(a.damage||10, a);
                         } else {
                             ls2GreenBlockStreak=0;
                             if (typeof window.MBWaystarResetGreenBlocks === "function") window.MBWaystarResetGreenBlocks();
@@ -3513,7 +3513,7 @@ n        }
                     } else {
                         ls2GreenBlockStreak=0;
                         if (typeof window.MBWaystarResetGreenBlocks === "function") window.MBWaystarResetGreenBlocks();
-                        damageLivingStonePlayer(a.damage||12);
+                        damageLivingStonePlayer(a.damage||12, a);
                     }
                     a.life=0;
                 }
