@@ -6623,49 +6623,103 @@ function renderSuperVisuals(renderContext) {
     var hy = ctxB.getHeartY();
     var hSize = ctxB.getHeartSize();
 
+    // Подкоп и камни рисуются на canvas текущего боя, а не на глобальный canvas обычной арены.
+    var gurrenDrawCtx = drillDrawContext;
     var gurrenStones = getGurrenStonePositions(ctxB);
-    if (gurrenStones.length) {
-        ctx.save();
-        ctx.globalCompositeOperation = "lighter";
+    if (gurrenDrawCtx && gurrenStones.length) {
+        gurrenDrawCtx.save();
+        gurrenDrawCtx.globalCompositeOperation = "lighter";
         gurrenStones.forEach(function (stone, index) {
-            ctx.save();
-            ctx.translate(stone.x, stone.y);
-            ctx.rotate(Math.sin(performance.now() / 520 + index * 1.7) * 0.12);
-            ctx.shadowColor = "#d5a26c";
-            ctx.shadowBlur = 12;
-            var rock = ctx.createLinearGradient(-12, -9, 12, 9);
+            gurrenDrawCtx.save();
+            gurrenDrawCtx.translate(stone.x, stone.y);
+            gurrenDrawCtx.rotate(Math.sin(performance.now() / 520 + index * 1.7) * 0.12);
+            gurrenDrawCtx.shadowColor = "#d5a26c";
+            gurrenDrawCtx.shadowBlur = 12;
+            var rock = gurrenDrawCtx.createLinearGradient(-12, -9, 12, 9);
             rock.addColorStop(0, "#f3d09a");
             rock.addColorStop(0.45, "#9d7650");
             rock.addColorStop(1, "#49382b");
-            ctx.fillStyle = rock;
-            ctx.strokeStyle = "#ffe0aa";
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.moveTo(-11, -3); ctx.lineTo(-5, -10); ctx.lineTo(6, -8);
-            ctx.lineTo(12, -1); ctx.lineTo(7, 9); ctx.lineTo(-5, 8); ctx.closePath();
-            ctx.fill(); ctx.stroke();
-            ctx.strokeStyle = "rgba(255,235,195,.8)";
-            ctx.lineWidth = 1.3;
-            ctx.beginPath(); ctx.moveTo(-5, -5); ctx.lineTo(3, 4); ctx.stroke();
-            ctx.restore();
+            gurrenDrawCtx.fillStyle = rock;
+            gurrenDrawCtx.strokeStyle = "#ffe0aa";
+            gurrenDrawCtx.lineWidth = 1.5;
+            gurrenDrawCtx.beginPath();
+            gurrenDrawCtx.moveTo(-11, -3); gurrenDrawCtx.lineTo(-5, -10); gurrenDrawCtx.lineTo(6, -8);
+            gurrenDrawCtx.lineTo(12, -1); gurrenDrawCtx.lineTo(7, 9); gurrenDrawCtx.lineTo(-5, 8); gurrenDrawCtx.closePath();
+            gurrenDrawCtx.fill(); gurrenDrawCtx.stroke();
+            gurrenDrawCtx.strokeStyle = "rgba(255,235,195,.8)";
+            gurrenDrawCtx.lineWidth = 1.3;
+            gurrenDrawCtx.beginPath(); gurrenDrawCtx.moveTo(-5, -5); gurrenDrawCtx.lineTo(3, 4); gurrenDrawCtx.stroke();
+            gurrenDrawCtx.restore();
         });
-        ctx.restore();
+        gurrenDrawCtx.restore();
     }
 
     var gurrenDirt = Array.isArray(_superState.gurrenDigParticles) ? _superState.gurrenDigParticles : [];
-    if (gurrenDirt.length) {
-        ctx.save();
-        ctx.globalCompositeOperation = "source-over";
+    if (gurrenDrawCtx && gurrenDirt.length) {
+        gurrenDrawCtx.save();
+        gurrenDrawCtx.globalCompositeOperation = "source-over";
         gurrenDirt.forEach(function (piece) {
             var alpha = Math.max(0,Math.min(1,piece.life/Math.max(0.01,piece.maxLife)));
-            ctx.save(); ctx.translate(piece.x,piece.y); ctx.rotate(piece.rotation);
-            ctx.globalAlpha = alpha; ctx.fillStyle = piece.color; ctx.strokeStyle = "rgba(235,195,145,.65)";
-            ctx.lineWidth = 0.8; ctx.shadowColor = "#9c6a3d"; ctx.shadowBlur = 4;
-            ctx.beginPath(); ctx.moveTo(-piece.size,-piece.size*0.25); ctx.lineTo(-piece.size*0.25,-piece.size);
-            ctx.lineTo(piece.size,piece.size*0.1); ctx.lineTo(piece.size*0.2,piece.size*0.8);
-            ctx.lineTo(-piece.size*0.8,piece.size*0.55); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+            gurrenDrawCtx.save();
+            gurrenDrawCtx.translate(piece.x,piece.y);
+            gurrenDrawCtx.rotate(piece.rotation);
+            gurrenDrawCtx.globalAlpha = alpha;
+            gurrenDrawCtx.fillStyle = piece.color;
+            gurrenDrawCtx.strokeStyle = "rgba(235,195,145,.65)";
+            gurrenDrawCtx.lineWidth = 0.8;
+            gurrenDrawCtx.shadowColor = "#9c6a3d";
+            gurrenDrawCtx.shadowBlur = 4;
+            gurrenDrawCtx.beginPath();
+            gurrenDrawCtx.moveTo(-piece.size,-piece.size*0.25);
+            gurrenDrawCtx.lineTo(-piece.size*0.25,-piece.size);
+            gurrenDrawCtx.lineTo(piece.size,piece.size*0.1);
+            gurrenDrawCtx.lineTo(piece.size*0.2,piece.size*0.8);
+            gurrenDrawCtx.lineTo(-piece.size*0.8,piece.size*0.55);
+            gurrenDrawCtx.closePath();
+            gurrenDrawCtx.fill();
+            gurrenDrawCtx.stroke();
+            gurrenDrawCtx.restore();
         });
-        ctx.restore();
+        gurrenDrawCtx.restore();
+    }
+
+    // Явная анимация разрыва поверхности: вращающиеся кольца земли вокруг игрока.
+    var activeBurrow = _superState.gurrenDrill;
+    if (gurrenDrawCtx && activeBurrow && activeBurrow.active && Number(activeBurrow.endsAt) > Date.now()) {
+        var burrowTime = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+        var burrowScale = Math.max(0.8,Math.min(1.65,(Number(hSize)||12)/12));
+        var burrowAngle = burrowTime * 0.0045;
+        var burrowReduced = !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
+        gurrenDrawCtx.save();
+        gurrenDrawCtx.translate(hx,hy+Math.max(5,(Number(hSize)||12)*0.55));
+        gurrenDrawCtx.globalCompositeOperation = "lighter";
+        for (var burrowRing=0;burrowRing<2;burrowRing++) {
+            gurrenDrawCtx.save();
+            gurrenDrawCtx.rotate(burrowAngle*(burrowRing===0?1:-0.72)+burrowRing*0.8);
+            gurrenDrawCtx.globalAlpha = 0.72-burrowRing*0.16;
+            gurrenDrawCtx.strokeStyle = burrowRing===0 ? "#e5b879" : "#8a5634";
+            gurrenDrawCtx.shadowColor = gurrenDrawCtx.strokeStyle;
+            gurrenDrawCtx.shadowBlur = burrowReduced ? 2 : 7;
+            gurrenDrawCtx.lineWidth = (burrowRing===0?3.2:2.2)*burrowScale;
+            gurrenDrawCtx.beginPath();
+            gurrenDrawCtx.ellipse(0,0,(24+burrowRing*9)*burrowScale,(7+burrowRing*3)*burrowScale,
+                0,burrowRing*0.8,Math.PI*1.72+burrowRing*0.8);
+            gurrenDrawCtx.stroke();
+            gurrenDrawCtx.restore();
+        }
+        var dirtClods = burrowReduced ? 5 : 8;
+        for (var dirtClod=0;dirtClod<dirtClods;dirtClod++) {
+            var clodAngle = burrowAngle*1.35 + dirtClod*Math.PI*2/dirtClods;
+            var clodRadius = (22+Math.sin(burrowTime*0.012+dirtClod)*5)*burrowScale;
+            var clodX = Math.cos(clodAngle)*clodRadius;
+            var clodY = Math.sin(clodAngle)*clodRadius*0.34;
+            gurrenDrawCtx.globalAlpha = 0.78;
+            gurrenDrawCtx.fillStyle = dirtClod%2 ? "#b17b49" : "#e0b47a";
+            gurrenDrawCtx.beginPath();
+            gurrenDrawCtx.arc(clodX,clodY,burrowScale*(2.2+(dirtClod%3)*0.8),0,Math.PI*2);
+            gurrenDrawCtx.fill();
+        }
+        gurrenDrawCtx.restore();
     }
 
     var arkShip=mbGurrenArkShipForContext(ctxB);
