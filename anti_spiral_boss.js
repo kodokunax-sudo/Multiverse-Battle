@@ -838,8 +838,10 @@
             var geRedirectedAmount = window.MBGoldExperienceRedirectDamage(amount, typeof getBossContext === "function" ? getBossContext() : null, sourceAction);
             if (geRedirectedAmount !== null) amount = geRedirectedAmount;
         }
+        var avoidanceHpBefore = Number(asPlayerHp) || 0;
         asPlayerHp = Math.max(0, asPlayerHp - amount);
-        if (sourceAction && typeof window.MBAntiSpiralMarkAvoidanceZoneHit === "function") {
+        if (sourceAction && asPlayerHp < avoidanceHpBefore &&
+            typeof window.MBAntiSpiralMarkAvoidanceZoneHit === "function") {
             window.MBAntiSpiralMarkAvoidanceZoneHit(sourceAction);
         }
         // Getting hit pauses recharge for 3 seconds and removes 50 percentage points:
