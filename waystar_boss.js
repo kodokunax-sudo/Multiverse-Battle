@@ -1376,8 +1376,10 @@ function applyWaystarHit(dmg, textMsg, sourceAction, damageCategory) {
         var geRedirectedDamage = window.MBGoldExperienceRedirectDamage(dmg, typeof getBossContext === "function" ? getBossContext() : null, sourceAction);
         if (geRedirectedDamage !== null) { dmg = geRedirectedDamage; textMsg = "удар по Gold Experience. Джорно получает 50% урона"; }
     }
+    var avoidanceHpBefore = Number(waystarPlayerHp) || 0;
     waystarPlayerHp = Math.max(0, waystarPlayerHp - Math.max(0, Number(dmg) || 0));
-    if (sourceAction && typeof window.MBAntiSpiralMarkAvoidanceZoneHit === "function") {
+    if (sourceAction && waystarPlayerHp < avoidanceHpBefore &&
+        typeof window.MBAntiSpiralMarkAvoidanceZoneHit === "function") {
         window.MBAntiSpiralMarkAvoidanceZoneHit(sourceAction);
     }
     waystarInvulnTimer = 45;
