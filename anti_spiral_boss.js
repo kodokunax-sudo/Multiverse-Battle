@@ -815,7 +815,6 @@
             damage=window.MBBossTestModifyIncomingDamage(damage,"antispiral");
             if(damage<=0)return;
         }
-        if (typeof window.MBGurrenBlockSourceAttack === "function" && window.MBGurrenBlockSourceAttack(sourceAction)) return;
         if (typeof window.MBGurrenReduceIncomingDamage === "function") damage = window.MBGurrenReduceIncomingDamage(damage);
         if (!asActive || asPlayer.invuln > 0 || asState !== "fight" || asState === "victory" || asDefeatPending) return;
         // Boss damage is reduced by 1.5x while keeping every hit at least 1 HP.
@@ -842,6 +841,7 @@
             var geRedirectedAmount = window.MBGoldExperienceRedirectDamage(amount, typeof getBossContext === "function" ? getBossContext() : null, sourceAction);
             if (geRedirectedAmount !== null) amount = geRedirectedAmount;
         }
+        if (typeof window.MBGurrenBlockSourceAttack === "function" && window.MBGurrenBlockSourceAttack(sourceAction)) return;
         var avoidanceHpBefore = Math.max(0, Number(asPlayerHp) || 0);
         asPlayerHp = Math.max(0, asPlayerHp - Math.max(0, Number(amount) || 0));
         var takabaAntiHpLost = Math.max(0, avoidanceHpBefore - Math.max(0, Number(asPlayerHp) || 0));
