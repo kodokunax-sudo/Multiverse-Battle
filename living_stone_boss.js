@@ -2603,6 +2603,9 @@ function damageLivingStonePlayer(dmg, sourceAction, damageCategory) {
     }
     dmg = Math.max(0, Number(dmg) || 0);
     if (dmg <= 0) return;
+    if (sourceAction && typeof window.MBAntiSpiralMarkAvoidanceZoneHit === "function") {
+        window.MBAntiSpiralMarkAvoidanceZoneHit(sourceAction);
+    }
     applyLivingStonePlayerDamage(dmg);
     livingStoneInvulnTimer = 50;
     livingStoneShake = 12; livingStoneScreenFlash = 8; livingStoneScreenFlashColor = "#ff0000";
