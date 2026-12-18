@@ -3481,6 +3481,9 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             return;
         }
         rwbPlayer.hp -= dmg;
+        if (sourceAction && typeof window.MBAntiSpiralMarkAvoidanceZoneHit === "function") {
+            window.MBAntiSpiralMarkAvoidanceZoneHit(sourceAction);
+        }
         rwbPlayer.invulnTimer = 50;
         rwbShake = 12; rwbScreenFlash = 8; rwbScreenFlashColor = "#ff0000";
         playImpactSound(0.5, 0.6); playWhooshSound(0.2);
