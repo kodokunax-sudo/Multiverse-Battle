@@ -3424,6 +3424,14 @@ n        }
         }
         for (var ai=ls2UniqueAttacks.length-1;ai>=0;ai--) {
             var a=ls2UniqueAttacks[ai];
+            var ls2AuraProjectile = ["plate","greenStrike","boulder","boomerang","falling_star","homing","orb","rock","shell","blade","spike","heavy","unstable","ring"].indexOf(a.type) >= 0;
+            if (ls2AuraProjectile && livingStoneInvulnTimer <= 0 &&
+                typeof window.MBImAuraTryDestroyAttack === "function" &&
+                window.MBImAuraTryDestroyAttack(a, a.x, a.y, p.x, p.y)) {
+                if (typeof spawnLivingStoneParticles === "function") spawnLivingStoneParticles(a.x, a.y, 10, "#c77dff", 5);
+                ls2UniqueAttacks.splice(ai,1);
+                continue;
+            }
             a.timer++; a.life--;
             if (a.type==="predict") {
                 if (a.timer>=58 && !a.active) {
