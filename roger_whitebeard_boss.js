@@ -3438,7 +3438,6 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             dmg=window.MBBossTestModifyIncomingDamage(dmg,"rwb");
             if(dmg<=0)return;
         }
-        if (typeof window.MBGurrenBlockSourceAttack === "function" && window.MBGurrenBlockSourceAttack(sourceAction)) return;
         if (typeof window.MBGurrenReduceIncomingDamage === "function") dmg = window.MBGurrenReduceIncomingDamage(dmg);
         if (isModerActive()) return;
 
@@ -3491,6 +3490,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             if (typeof window.rwbAddFlash === "function") window.rwbAddFlash(7,"#ffe27a");
             return;
         }
+        if (typeof window.MBGurrenBlockSourceAttack === "function" && window.MBGurrenBlockSourceAttack(sourceAction)) return;
         var avoidanceHpBefore = Math.max(0, Number(rwbPlayer.hp) || 0);
         rwbPlayer.hp = Math.max(0, avoidanceHpBefore - Math.max(0, Number(dmg) || 0));
         var takabaRwbHpLost = Math.max(0, avoidanceHpBefore - Math.max(0, Number(rwbPlayer.hp) || 0));
