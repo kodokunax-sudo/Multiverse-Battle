@@ -2933,6 +2933,8 @@ function getGurrenForm1Sprite() {
     return entry.image&&entry.image.complete&&entry.image.naturalWidth>0?entry.image:null;
 }
 function drawGurrenForm1Sprite(ctx,cx,cy,heartSize,scale,rotation,alpha) {
+    // Во время подкопа модель полностью уходит под поверхность.
+    if (typeof mbGurrenIsBurrowed === "function" && mbGurrenIsBurrowed()) return true;
     if(!ctx)return false;
     var img=getGurrenForm1Sprite();
     if(!img)return false;
@@ -3000,6 +3002,8 @@ function getGurrenForm2Sprite() {
     return entry.image&&entry.image.complete&&entry.image.naturalWidth>0?entry.image:null;
 }
 function drawGurrenForm2Sprite(ctx,cx,cy,heartSize,scale,rotation,alpha) {
+    // Единая проверка скрывает модель во всех аренах, включая прямой рендер уникальных боссов.
+    if (typeof mbGurrenIsBurrowed === "function" && mbGurrenIsBurrowed()) return true;
     if(!ctx)return false;
     var img=getGurrenForm2Sprite();
     if(!img)return false;
