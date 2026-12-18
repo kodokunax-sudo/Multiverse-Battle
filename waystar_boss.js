@@ -1377,6 +1377,9 @@ function applyWaystarHit(dmg, textMsg, sourceAction, damageCategory) {
         if (geRedirectedDamage !== null) { dmg = geRedirectedDamage; textMsg = "удар по Gold Experience. Джорно получает 50% урона"; }
     }
     waystarPlayerHp = Math.max(0, waystarPlayerHp - Math.max(0, Number(dmg) || 0));
+    if (sourceAction && typeof window.MBAntiSpiralMarkAvoidanceZoneHit === "function") {
+        window.MBAntiSpiralMarkAvoidanceZoneHit(sourceAction);
+    }
     waystarInvulnTimer = 45;
     if (!waystarIsCoopSimpleMode()) {
         waystarShake = 15;
