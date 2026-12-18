@@ -1639,9 +1639,10 @@ const superAbilities = {
         ctxB.spawnFloatingText(ctxB.getHeartX(), ctxB.getHeartY() - 30,
             ctxB.type === "rwb" ? "СТЁРТО! −10% ВСЕМ" : "СТЁРТО! −10% HP", "#ff00ff");
     }, onTick() {} },
-    "Анти-спираль": { name: "СЖАТИЕ ПРОСТРАНСТВА", cooldown: 25000, toggleable: true, duration: Infinity, onActivate() {
+    "Анти-спираль": { name: "СЖАТИЕ ПРОСТРАНСТВА", cooldown: 25000, toggleable: false, duration: 0, onActivate(durationMs) {
         var ctxB = getBossContext();
         if (!ctxB) return;
+        _superState.antispiralDurationUntil = Date.now() + Math.max(100, Number(durationMs) || 100);
         _superState.antispiralActive = true;
         _superState.antispiralOrigHitbox = ctxB.getHeartHitbox();
         _superState.antispiralOrigSize = ctxB.getHeartSize();
@@ -1663,6 +1664,7 @@ const superAbilities = {
     }, onDeactivate() {
         var ctxB = getBossContext();
         _superState.antispiralActive = false;
+        _superState.antispiralDurationUntil = 0;
         _superState.antispiralShrinkAttacks = false;
         _superState.antispiralFrozen = false;
         if (ctxB) {
@@ -4288,6 +4290,21 @@ function toggleSuper() {
         return;
     }
 
+    if (mainCard.name === "Антиспиральщик") {
+        var storedAvoids = typeof window.MBAntiSpiralGetAvoidCounter === "function"
+            ? Number(window.MBAntiSpiralGetAvoidCounter()) || 0 : 0;
+        if (storedAvoids <= 0) {
+            if (typeof showFloatingText === "function") showFloatingText("Сначала накопи очки: уведи атаки через голубую зону и дождись их выхода!", "#8fdfff");
+            updateSuperButton();
+            return;
+        }
+        var antiSpiralCooldown = _superCooldowns[mainCard.name] || { ready: true };
+        if (!antiSpiralCooldown.ready) {
+            if (typeof showFloatingText === "function") showFloatingText("СЖАТИЕ ПРОСТРАНСТВА перезаряжается!", "#ffaa00");
+            return;
+        }
+    }
+
     if (isUnique && !isBossTestUltimate) {
         if (getHeroCurrentCharges(mainCard.name) === null) {
             var limit = getEffectiveHeroChargeLimit(mainCard.name, bossType);
@@ -4358,6 +4375,29 @@ function toggleSuper() {
     if (isUnique && !isBossTestUltimate) {
         consumeHeroCharge(mainCard.name, bossType);
         window._uniqueSuperCharges--;
+    }
+
+    if (mainCard.name === "Антиспиральщик") {
+        var consumedAvoids = typeof window.MBAntiSpiralConsumeAvoidCounter === "function"
+            ? Number(window.MBAntiSpiralConsumeAvoidCounter()) || 0 : 0;
+        if (consumedAvoids <= 0) {
+            if (typeof showFloatingText === "function") showFloatingText("Счётчик опустел. Накопи безопасные проходы заново!", "#8fdfff");
+            updateSuperButton();
+            return;
+        }
+        var antiSpiralDurationMs = Math.min(10000, Math.max(100, Math.round(consumedAvoids * 100)));
+        ab.onActivate(antiSpiralDurationMs);
+        _activeSuperName = mainCard.name;
+        startCooldown(mainCard.name, ab.cooldown);
+        setTimeout(function() {
+            if (_activeSuperName !== mainCard.name) return;
+            if (ab.onDeactivate) ab.onDeactivate();
+            _activeSuperName = null;
+            updateSuperButton();
+        }, antiSpiralDurationMs);
+        updateSuperButton();
+        notifyWaystarSuperAction(mainCard.name);
+        return;
     }
 
     if (ab.toggleable) {
