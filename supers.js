@@ -77,7 +77,7 @@ let _superState = {
     positionHistory: [], garouLastHistorySample: 0, garouMarker: null, garouInvulnTimer: 0, garouTimeStop: false,
     garpChargeTimer: 0, garpImpactActive: false, garpImpactRadius: 0, garpImpactX: 0, garpImpactY: 0,
     garpHakiActive: false, garpHakiTimer: 0,
-    imAuraActive: false, imAuraActivationId: 0, imSpeedPenalty: false,
+    imAuraActive: false, imSpeedPenalty: false,
     antispiralActive: false, antispiralOrigHitbox: 4, antispiralOrigSize: 14, antispiralOrigSpeed: 1.2, antispiralShrinkAttacks: false,
     antispiralFrozen: false,
     dandyLightnings: false, dandyInvuln: false, dandyDmgBuff: null, dandyShield: null, dandyVulnerable: null, dandyDoubleTargets: false, dandyRoulette: null,
@@ -1691,7 +1691,6 @@ const superAbilities = {
     }, onTick(dt) {} },
     "Им (Правитель)": { name: "ТЕНЕВОЕ ПРАВЛЕНИЕ", cooldown: 30000, toggleable: true, duration: Infinity, onActivate() {
         var ctxB = getBossContext();
-        _superState.imAuraActivationId = (Number(_superState.imAuraActivationId) || 0) + 1;
         _superState.imAuraActive = true;
         _superState.imSpeedPenalty = true;
         if (ctxB) {
