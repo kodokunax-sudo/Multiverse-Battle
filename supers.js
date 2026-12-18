@@ -6612,6 +6612,117 @@ function renderGurrenDrillImpact(drawCtx,impact){
     drawCtx.restore();
     return true;
 }
+function renderGurrenBurrowVisuals(targetCtx, context) {
+    if (!targetCtx || !_superState) return false;
+    var visualContext = context || (typeof getBossContext === "function" ? getBossContext() : null);
+    if (!visualContext) return false;
+    var hx = Number(visualContext.getHeartX()) || 0;
+    var hy = Number(visualContext.getHeartY()) || 0;
+    var hSize = Number(visualContext.getHeartSize()) || 12;
+    var drew = false;
+
+    var gurrenStones = getGurrenStonePositions(visualContext);
+    if (gurrenStones.length) {
+        targetCtx.save();
+        targetCtx.globalCompositeOperation = "lighter";
+        gurrenStones.forEach(function (stone, index) {
+            targetCtx.save();
+            targetCtx.translate(stone.x, stone.y);
+            targetCtx.rotate(Math.sin(performance.now() / 520 + index * 1.7) * 0.12);
+            targetCtx.shadowColor = "#d5a26c";
+            targetCtx.shadowBlur = 12;
+            var rock = targetCtx.createLinearGradient(-12, -9, 12, 9);
+            rock.addColorStop(0, "#f3d09a");
+            rock.addColorStop(0.45, "#9d7650");
+            rock.addColorStop(1, "#49382b");
+            targetCtx.fillStyle = rock;
+            targetCtx.strokeStyle = "#ffe0aa";
+            targetCtx.lineWidth = 1.5;
+            targetCtx.beginPath();
+            targetCtx.moveTo(-11, -3); targetCtx.lineTo(-5, -10); targetCtx.lineTo(6, -8);
+            targetCtx.lineTo(12, -1); targetCtx.lineTo(7, 9); targetCtx.lineTo(-5, 8); targetCtx.closePath();
+            targetCtx.fill(); targetCtx.stroke();
+            targetCtx.strokeStyle = "rgba(255,235,195,.8)";
+            targetCtx.lineWidth = 1.3;
+            targetCtx.beginPath(); targetCtx.moveTo(-5, -5); targetCtx.lineTo(3, 4); targetCtx.stroke();
+            targetCtx.restore();
+        });
+        targetCtx.restore();
+        drew = true;
+    }
+
+    var dirtParticles = Array.isArray(_superState.gurrenDigParticles) ? _superState.gurrenDigParticles : [];
+    if (dirtParticles.length) {
+        targetCtx.save();
+        targetCtx.globalCompositeOperation = "source-over";
+        dirtParticles.forEach(function (piece) {
+            var alpha = Math.max(0,Math.min(1,piece.life/Math.max(0.01,piece.maxLife)));
+            targetCtx.save();
+            targetCtx.translate(piece.x,piece.y);
+            targetCtx.rotate(piece.rotation);
+            targetCtx.globalAlpha = alpha;
+            targetCtx.fillStyle = piece.color;
+            targetCtx.strokeStyle = "rgba(235,195,145,.65)";
+            targetCtx.lineWidth = 0.8;
+            targetCtx.shadowColor = "#9c6a3d";
+            targetCtx.shadowBlur = 4;
+            targetCtx.beginPath();
+            targetCtx.moveTo(-piece.size,-piece.size*0.25);
+            targetCtx.lineTo(-piece.size*0.25,-piece.size);
+            targetCtx.lineTo(piece.size,piece.size*0.1);
+            targetCtx.lineTo(piece.size*0.2,piece.size*0.8);
+            targetCtx.lineTo(-piece.size*0.8,piece.size*0.55);
+            targetCtx.closePath();
+            targetCtx.fill();
+            targetCtx.stroke();
+            targetCtx.restore();
+        });
+        targetCtx.restore();
+        drew = true;
+    }
+
+    var activeBurrow = _superState.gurrenDrill;
+    if (activeBurrow && activeBurrow.active && Number(activeBurrow.endsAt) > Date.now()) {
+        var burrowTime = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+        var burrowScale = Math.max(0.8,Math.min(1.65,hSize/12));
+        var burrowAngle = burrowTime * 0.0045;
+        var burrowReduced = !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
+        targetCtx.save();
+        targetCtx.translate(hx,hy+Math.max(5,hSize*0.55));
+        targetCtx.globalCompositeOperation = "lighter";
+        for (var burrowRing=0;burrowRing<2;burrowRing++) {
+            targetCtx.save();
+            targetCtx.rotate(burrowAngle*(burrowRing===0?1:-0.72)+burrowRing*0.8);
+            targetCtx.globalAlpha = 0.72-burrowRing*0.16;
+            targetCtx.strokeStyle = burrowRing===0 ? "#e5b879" : "#8a5634";
+            targetCtx.shadowColor = targetCtx.strokeStyle;
+            targetCtx.shadowBlur = burrowReduced ? 2 : 7;
+            targetCtx.lineWidth = (burrowRing===0?3.2:2.2)*burrowScale;
+            targetCtx.beginPath();
+            targetCtx.ellipse(0,0,(24+burrowRing*9)*burrowScale,(7+burrowRing*3)*burrowScale,
+                0,burrowRing*0.8,Math.PI*1.72+burrowRing*0.8);
+            targetCtx.stroke();
+            targetCtx.restore();
+        }
+        var dirtClods = burrowReduced ? 5 : 8;
+        for (var dirtClod=0;dirtClod<dirtClods;dirtClod++) {
+            var clodAngle = burrowAngle*1.35 + dirtClod*Math.PI*2/dirtClods;
+            var clodRadius = (22+Math.sin(burrowTime*0.012+dirtClod)*5)*burrowScale;
+            var clodX = Math.cos(clodAngle)*clodRadius;
+            var clodY = Math.sin(clodAngle)*clodRadius*0.34;
+            targetCtx.globalAlpha = 0.78;
+            targetCtx.fillStyle = dirtClod%2 ? "#b17b49" : "#e0b47a";
+            targetCtx.beginPath();
+            targetCtx.arc(clodX,clodY,burrowScale*(2.2+(dirtClod%3)*0.8),0,Math.PI*2);
+            targetCtx.fill();
+        }
+        targetCtx.restore();
+        drew = true;
+    }
+    return drew;
+}
+window.MBDrawGurrenBurrowVisuals = renderGurrenBurrowVisuals;
+
 function renderSuperVisuals(renderContext) {
     // Не отключаем весь слой супер-эффектов на телефоне: ключевые визуалы способностей должны оставаться видимыми.
     // Более тяжёлые декоративные слои ограничиваются отдельно в рендерерах соответствующих боссов.
@@ -6623,104 +6734,8 @@ function renderSuperVisuals(renderContext) {
     var hy = ctxB.getHeartY();
     var hSize = ctxB.getHeartSize();
 
-    // Подкоп и камни рисуются на canvas текущего боя, а не на глобальный canvas обычной арены.
-    var gurrenDrawCtx = drillDrawContext;
-    var gurrenStones = getGurrenStonePositions(ctxB);
-    if (gurrenDrawCtx && gurrenStones.length) {
-        gurrenDrawCtx.save();
-        gurrenDrawCtx.globalCompositeOperation = "lighter";
-        gurrenStones.forEach(function (stone, index) {
-            gurrenDrawCtx.save();
-            gurrenDrawCtx.translate(stone.x, stone.y);
-            gurrenDrawCtx.rotate(Math.sin(performance.now() / 520 + index * 1.7) * 0.12);
-            gurrenDrawCtx.shadowColor = "#d5a26c";
-            gurrenDrawCtx.shadowBlur = 12;
-            var rock = gurrenDrawCtx.createLinearGradient(-12, -9, 12, 9);
-            rock.addColorStop(0, "#f3d09a");
-            rock.addColorStop(0.45, "#9d7650");
-            rock.addColorStop(1, "#49382b");
-            gurrenDrawCtx.fillStyle = rock;
-            gurrenDrawCtx.strokeStyle = "#ffe0aa";
-            gurrenDrawCtx.lineWidth = 1.5;
-            gurrenDrawCtx.beginPath();
-            gurrenDrawCtx.moveTo(-11, -3); gurrenDrawCtx.lineTo(-5, -10); gurrenDrawCtx.lineTo(6, -8);
-            gurrenDrawCtx.lineTo(12, -1); gurrenDrawCtx.lineTo(7, 9); gurrenDrawCtx.lineTo(-5, 8); gurrenDrawCtx.closePath();
-            gurrenDrawCtx.fill(); gurrenDrawCtx.stroke();
-            gurrenDrawCtx.strokeStyle = "rgba(255,235,195,.8)";
-            gurrenDrawCtx.lineWidth = 1.3;
-            gurrenDrawCtx.beginPath(); gurrenDrawCtx.moveTo(-5, -5); gurrenDrawCtx.lineTo(3, 4); gurrenDrawCtx.stroke();
-            gurrenDrawCtx.restore();
-        });
-        gurrenDrawCtx.restore();
-    }
-
-    var gurrenDirt = Array.isArray(_superState.gurrenDigParticles) ? _superState.gurrenDigParticles : [];
-    if (gurrenDrawCtx && gurrenDirt.length) {
-        gurrenDrawCtx.save();
-        gurrenDrawCtx.globalCompositeOperation = "source-over";
-        gurrenDirt.forEach(function (piece) {
-            var alpha = Math.max(0,Math.min(1,piece.life/Math.max(0.01,piece.maxLife)));
-            gurrenDrawCtx.save();
-            gurrenDrawCtx.translate(piece.x,piece.y);
-            gurrenDrawCtx.rotate(piece.rotation);
-            gurrenDrawCtx.globalAlpha = alpha;
-            gurrenDrawCtx.fillStyle = piece.color;
-            gurrenDrawCtx.strokeStyle = "rgba(235,195,145,.65)";
-            gurrenDrawCtx.lineWidth = 0.8;
-            gurrenDrawCtx.shadowColor = "#9c6a3d";
-            gurrenDrawCtx.shadowBlur = 4;
-            gurrenDrawCtx.beginPath();
-            gurrenDrawCtx.moveTo(-piece.size,-piece.size*0.25);
-            gurrenDrawCtx.lineTo(-piece.size*0.25,-piece.size);
-            gurrenDrawCtx.lineTo(piece.size,piece.size*0.1);
-            gurrenDrawCtx.lineTo(piece.size*0.2,piece.size*0.8);
-            gurrenDrawCtx.lineTo(-piece.size*0.8,piece.size*0.55);
-            gurrenDrawCtx.closePath();
-            gurrenDrawCtx.fill();
-            gurrenDrawCtx.stroke();
-            gurrenDrawCtx.restore();
-        });
-        gurrenDrawCtx.restore();
-    }
-
-    // Явная анимация разрыва поверхности: вращающиеся кольца земли вокруг игрока.
-    var activeBurrow = _superState.gurrenDrill;
-    if (gurrenDrawCtx && activeBurrow && activeBurrow.active && Number(activeBurrow.endsAt) > Date.now()) {
-        var burrowTime = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
-        var burrowScale = Math.max(0.8,Math.min(1.65,(Number(hSize)||12)/12));
-        var burrowAngle = burrowTime * 0.0045;
-        var burrowReduced = !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
-        gurrenDrawCtx.save();
-        gurrenDrawCtx.translate(hx,hy+Math.max(5,(Number(hSize)||12)*0.55));
-        gurrenDrawCtx.globalCompositeOperation = "lighter";
-        for (var burrowRing=0;burrowRing<2;burrowRing++) {
-            gurrenDrawCtx.save();
-            gurrenDrawCtx.rotate(burrowAngle*(burrowRing===0?1:-0.72)+burrowRing*0.8);
-            gurrenDrawCtx.globalAlpha = 0.72-burrowRing*0.16;
-            gurrenDrawCtx.strokeStyle = burrowRing===0 ? "#e5b879" : "#8a5634";
-            gurrenDrawCtx.shadowColor = gurrenDrawCtx.strokeStyle;
-            gurrenDrawCtx.shadowBlur = burrowReduced ? 2 : 7;
-            gurrenDrawCtx.lineWidth = (burrowRing===0?3.2:2.2)*burrowScale;
-            gurrenDrawCtx.beginPath();
-            gurrenDrawCtx.ellipse(0,0,(24+burrowRing*9)*burrowScale,(7+burrowRing*3)*burrowScale,
-                0,burrowRing*0.8,Math.PI*1.72+burrowRing*0.8);
-            gurrenDrawCtx.stroke();
-            gurrenDrawCtx.restore();
-        }
-        var dirtClods = burrowReduced ? 5 : 8;
-        for (var dirtClod=0;dirtClod<dirtClods;dirtClod++) {
-            var clodAngle = burrowAngle*1.35 + dirtClod*Math.PI*2/dirtClods;
-            var clodRadius = (22+Math.sin(burrowTime*0.012+dirtClod)*5)*burrowScale;
-            var clodX = Math.cos(clodAngle)*clodRadius;
-            var clodY = Math.sin(clodAngle)*clodRadius*0.34;
-            gurrenDrawCtx.globalAlpha = 0.78;
-            gurrenDrawCtx.fillStyle = dirtClod%2 ? "#b17b49" : "#e0b47a";
-            gurrenDrawCtx.beginPath();
-            gurrenDrawCtx.arc(clodX,clodY,burrowScale*(2.2+(dirtClod%3)*0.8),0,Math.PI*2);
-            gurrenDrawCtx.fill();
-        }
-        gurrenDrawCtx.restore();
-    }
+    // Рисуем эффекты Гуррена на canvas текущего боя, в том числе в уникальных аренах.
+    renderGurrenBurrowVisuals(drillDrawContext,ctxB);
 
     var arkShip=mbGurrenArkShipForContext(ctxB);
     if(arkShip)renderGurrenArkShip(ctx,arkShip);
