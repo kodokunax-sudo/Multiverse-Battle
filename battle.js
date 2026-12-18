@@ -2938,6 +2938,7 @@ function applyHit(dmg, textMsg, isTrueOneshot, ignoreInvulnerability, sourceActi
     if (typeof onTakabaDamageTaken === "function") {
         try { onTakabaDamageTaken(dmg); } catch(e) {}
     }
+    var avoidanceHpBeforeHit = Number(arenaHP) || 0;
     if (isJoystickTrainingMode()) {
         // Preserve hit reactions and passive triggers, but never reduce training HP.
         arenaHP = arenaMaxHP;
@@ -2959,6 +2960,10 @@ function applyHit(dmg, textMsg, isTrueOneshot, ignoreInvulnerability, sourceActi
             if (isTrueOneshot || dmg >= arenaMaxHP) { arenaHP = 0; }
             else { var directDmg = 1; var karmaDmg = dmg - directDmg; if (karmaDmg < 0) karmaDmg = 0; arenaHP -= directDmg; arenaKarma += karmaDmg; }
         }
+    }
+    if (sourceAction && Number(arenaHP) < avoidanceHpBeforeHit &&
+        typeof window.MBAntiSpiralMarkAvoidanceZoneHit === "function") {
+        window.MBAntiSpiralMarkAvoidanceZoneHit(sourceAction);
     }
     arenaHitFlash = 12; arenaShake = 18; sfxArenaHit(); screenFlash = 6; screenFlashColor = "#ff4444"; arenaVignette = 15;
     arenaShockwaves.push({ x: heart.x, y: heart.y, r: 5, v: 5, life: 20, maxLife: 20, color: "rgba(255,50,50,0.8)" });
