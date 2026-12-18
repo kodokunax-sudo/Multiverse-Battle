@@ -951,6 +951,13 @@ function updateWaystarSpaceInvaders() {
         var b = waystarEnemyBullets[i]; b.y += b.vy; b.life--;
         if (b.trail) { b.trail.push({ x: b.x, y: b.y, life: 8 }); if (b.trail.length > 4) b.trail.shift(); }
         if (b.y > 520 || b.life <= 0) { waystarEnemyBullets.splice(i, 1); continue; }
+        if (waystarInvulnTimer <= 0 && typeof window.MBImAuraTryDestroyAttack === "function" &&
+            window.MBImAuraTryDestroyAttack(b, b.x, b.y, waystarPlayer.x, waystarPlayer.y)) {
+            if(window.MBOnlineWaystar&&window.MBOnlineWaystar.active)window.MBOnlineWaystar.onHazardConsumed(b);
+            spawnWaystarParticles(b.x, b.y, 8, "#c77dff", 4);
+            waystarEnemyBullets.splice(i,1);
+            continue;
+        }
         var dioCtxBullets=(typeof getBossContext==="function")?getBossContext():null;
         if(waystarInvulnTimer<=0&&typeof window.dioAttackTouchesStand==="function"&&dioCtxBullets&&window.dioAttackTouchesStand(dioCtxBullets,{type:"shotgun_bullet",x:b.x,y:b.y,size:b.size||8,damage:15})){if(window.MBOnlineWaystar&&window.MBOnlineWaystar.active)window.MBOnlineWaystar.onHazardConsumed(b);applyWaystarHit((typeof window.MBIsGoldExperienceNpcActive==="function"&&window.MBIsGoldExperienceNpcActive()&&typeof window.scaleStandBlockedDamage==="function")?window.scaleStandBlockedDamage(15):6,"удар по стенду. Джорно получает 50% урона",b);waystarEnemyBullets.splice(i,1);continue;}
         var playerHitRadius = typeof window.MBGurrenGetHitboxRadius === "function" ? window.MBGurrenGetHitboxRadius(8) : 8;
@@ -1270,6 +1277,13 @@ function updateWaystarAttacks() {
             if (a.trail.length > lightTrailLimit) a.trail.shift();
             a.x += a.vx; a.y += a.vy; a.rotation += (a.rotSpeed||0); a.life--;
             if (a.y > 520 || a.x < -30 || a.x > 430 || a.life <= 0) { if (a.y > 500 && a.type === "meteor") { addWaystarShockwave(a.x, 500, "#ff8800", 50, 12, 3); spawnWaystarParticles(a.x, 500, 10, "#ff8800", 5); } waystarAttacks.splice(i, 1); continue; }
+            if (waystarInvulnTimer <= 0 && typeof window.MBImAuraTryDestroyAttack === "function" &&
+                window.MBImAuraTryDestroyAttack(a, a.x, a.y, waystarPlayer.x, waystarPlayer.y)) {
+                if(window.MBOnlineWaystar&&window.MBOnlineWaystar.active)window.MBOnlineWaystar.onHazardConsumed(a);
+                spawnWaystarParticles(a.x, a.y, 10, "#c77dff", 5);
+                waystarAttacks.splice(i,1);
+                continue;
+            }
             if (waystarInvulnTimer <= 0 && (typeof window.MBGurrenHitboxTouchesCircle==="function" ? window.MBGurrenHitboxTouchesCircle(waystarPlayer.x,waystarPlayer.y,a.x,a.y,a.size,8) : Math.hypot(waystarPlayer.x-a.x,waystarPlayer.y-a.y)<a.size+8)) { var msg = a.type === "meteor" ? "МЕТЕОР!" : (a.type === "spiral" ? "ВИХРЬ!" : (a.type === "shotgun_bullet" ? "ДРОБЬ!" : "ЗВЕЗДА!")); if(window.MBOnlineWaystar&&window.MBOnlineWaystar.active)window.MBOnlineWaystar.onHazardConsumed(a); applyWaystarHit(a.damage, msg, a); waystarAttacks.splice(i, 1); }
         }
         else if (a.type === "laser") {
@@ -1286,6 +1300,14 @@ function updateWaystarAttacks() {
     for (var i = waystarBombs.length - 1; i >= 0; i--) {
         var bomb = waystarBombs[i];
         if (wsIsTimeStopped() || (typeof dioShouldFreezeEntity === 'function' && dioShouldFreezeEntity(bomb))) continue;
+        if (!bomb.exploded && waystarInvulnTimer <= 0 &&
+            typeof window.MBImAuraTryDestroyAttack === "function" &&
+            window.MBImAuraTryDestroyAttack(bomb, bomb.x, bomb.y, waystarPlayer.x, waystarPlayer.y)) {
+            if(window.MBOnlineWaystar&&window.MBOnlineWaystar.active)window.MBOnlineWaystar.onHazardConsumed(bomb);
+            spawnWaystarParticles(bomb.x, bomb.y, 12, "#c77dff", 5);
+            waystarBombs.splice(i,1);
+            continue;
+        }
         var dioBombCtx=(typeof getBossContext==="function")?getBossContext():null;
         if(waystarInvulnTimer<=0&&typeof window.dioAttackTouchesStand==="function"&&dioBombCtx&&window.dioAttackTouchesStand(dioBombCtx,bomb)){bomb.dioStandHitOnce=true;if(window.MBOnlineWaystar&&window.MBOnlineWaystar.active)window.MBOnlineWaystar.onHazardConsumed(bomb);applyWaystarHit((typeof window.MBIsGoldExperienceNpcActive==="function"&&window.MBIsGoldExperienceNpcActive()&&typeof window.scaleStandBlockedDamage==="function")?window.scaleStandBlockedDamage(Number(bomb.damage)||10):Math.max(1,Math.floor((Number(bomb.damage)||10)*.4)),"удар по стенду. Джорно получает 50% урона",bomb);waystarBombs.splice(i,1);continue;}
         if (!bomb.exploded) {
