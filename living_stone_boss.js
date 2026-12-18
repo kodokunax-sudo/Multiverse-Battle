@@ -2604,9 +2604,6 @@ function damageLivingStonePlayer(dmg, sourceAction, damageCategory) {
         typeof window.MBLivingStoneSuperResetGreenBlocks === "function") {
         window.MBLivingStoneSuperResetGreenBlocks();
     }
-    if (typeof onTakabaDamageTaken === "function") {
-        try { onTakabaDamageTaken(dmg); } catch(e) {}
-    }
     if (typeof window.MBWaystarTryProtect === "function" && window.MBWaystarTryProtect(dmg)) return;
     if (typeof window.MBKarsProcessIncomingDamage === "function") dmg = window.MBKarsProcessIncomingDamage(dmg);
     if (sourceAction && typeof window.MBGoldExperienceRedirectDamage === "function") {
@@ -2623,7 +2620,12 @@ function damageLivingStonePlayer(dmg, sourceAction, damageCategory) {
     if (sourceAction && typeof window.MBAntiSpiralMarkAvoidanceZoneHit === "function") {
         window.MBAntiSpiralMarkAvoidanceZoneHit(sourceAction);
     }
+    var takabaStoneHpBefore = Math.max(0, Number(livingStonePlayerHp) || 0);
     applyLivingStonePlayerDamage(dmg);
+    var takabaStoneHpLost = Math.max(0, takabaStoneHpBefore - Math.max(0, Number(livingStonePlayerHp) || 0));
+    if (takabaStoneHpLost > 0 && typeof window.onTakabaDamageTaken === "function") {
+        try { window.onTakabaDamageTaken(takabaStoneHpLost); } catch(e) {}
+    }
     livingStoneInvulnTimer = 50;
     livingStoneShake = 12; livingStoneScreenFlash = 8; livingStoneScreenFlashColor = "#ff0000";
     var hpEl = document.getElementById("arenaHP");
