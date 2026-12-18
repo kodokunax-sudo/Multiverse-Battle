@@ -82,9 +82,8 @@ window.MBTakabaRegisterUniqueBossHit = function(damage, bossType) {
   if (!hasTakaba()) return 0;
   var dealt = Math.max(0, Number(damage) || 0);
   if (!(dealt > 0)) return 0;
-  var activeCtx = ctx();
-  if (!activeCtx || activeCtx.type === "arena") return 0;
-  if (bossType && activeCtx.type !== bossType) return 0;
+  var validBossTypes = ["stone", "stoneSuper", "rwb", "antispiral", "waystar"];
+  if (validBossTypes.indexOf(String(bossType || "")) < 0) return 0;
   var current = Math.max(0, Math.min(100, Number(_superState.takabaConfidence) || 0));
   var gain = Math.min(1, 100 - current);
   if (!(gain > 0)) return 0;
