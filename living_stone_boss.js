@@ -2575,6 +2575,7 @@ function applyLivingStonePlayerDamage(dmg) {
 }
 
 function damageLivingStonePlayer(dmg, sourceAction, damageCategory) {
+    if (typeof window.MBGurrenIsBurrowed === "function" && window.MBGurrenIsBurrowed()) return;
     if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyIncomingDamage==="function") {
         dmg=window.MBBossTestModifyIncomingDamage(dmg, window.livingStoneSuperActive ? "stoneSuper" : "stone");
         if(dmg<=0)return;
