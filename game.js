@@ -1851,6 +1851,11 @@ function loadGameData(d) {
             if (myCards[i] && typeof myCards[i].mastery === 'undefined') myCards[i].mastery = 1;
             if (myCards[i] && typeof myCards[i].masteryExp === 'undefined') myCards[i].masteryExp = 0;
 
+            // Им (Правитель): обновить базовую скорость у уже сохранённых экземпляров.
+            if (myCards[i] && myCards[i].name === "Им (Правитель)") {
+                myCards[i].speed = 3;
+            }
+
             // ★ МИГРАЦИЯ ТАКАБЫ: раньше карта была Легендарной, теперь она Секретная.
             if (myCards[i] && myCards[i].name === "Такаба") {
                 myCards[i].rarity = "Секретная";
