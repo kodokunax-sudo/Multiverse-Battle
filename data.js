@@ -1948,7 +1948,7 @@ const customCardTemplates = {
             masteryTitle: "Дед до травмы", masteryTitleId: "mastery_character_245ef0f3", masteryTitleIcon: "✦"
         },
         { 
-            name: "Им (Правитель)", universe: "One Piece", damage: 290, hp: 450, speed: 2.2, sellPrice: 3000, minRebirth: 5, 
+            name: "Им (Правитель)", universe: "One Piece", damage: 290, hp: 450, speed: 3, sellPrice: 3000, minRebirth: 5, 
             ability: { type: "bossDamage", value: 0.20, desc: "+20% боссам" }, 
             desc: "Тайный правитель мира. +20% урона боссам.",
             superAbility: { name: "SUPER: ТЕНЕВОЕ ПРАВЛЕНИЕ", desc: "Тёмная аура вокруг сердца. Каждый снаряд, коснувшийся ауры, один раз проверяет 50% шанс быть уничтоженным. Шанс не перебрасывается каждый кадр. Но сердце замедлено на 30%. Это для тех, кто не умеет уворачиваться. Для тебя, хех!", passive: false },
