@@ -839,6 +839,9 @@
             if (geRedirectedAmount !== null) amount = geRedirectedAmount;
         }
         asPlayerHp = Math.max(0, asPlayerHp - amount);
+        if (sourceAction && typeof window.MBAntiSpiralMarkAvoidanceZoneHit === "function") {
+            window.MBAntiSpiralMarkAvoidanceZoneHit(sourceAction);
+        }
         // Getting hit pauses recharge for 3 seconds and removes 50 percentage points:
         // 80% becomes 30%, rather than being multiplied by one half.
         asLastDamageAt = asClockNow();
