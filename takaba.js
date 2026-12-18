@@ -230,12 +230,16 @@ superAbilities["Такаба"]={
   onActivate:function(){
     ensureTakabaState();var c=ctx();if(!c)return;
     _superState.takabaCurrentJoke=JOKES[Math.floor(Math.random()*JOKES.length)];
-    _superState.takabaTimeStop=true;_superState.takabaJokeActive=true;_superState.takabaEffectTimer=4;_superState.takabaBgColor="#ff66ff";
+    _superState.takabaTimeStop=true;_superState.takabaJokeActive=true;_superState.takabaEffectTimer=4;
+    _superState.takabaRandomEvent="superJoke";_superState.takabaRandomEventTimer=4;
+    _superState.takabaBgColor="#ff66ff";
     _superState.screenFlashWhite=12;_superState.screenShakeAmount=12;
     float("🎭 ХА-ХА-ХА!","#ff66ff");
   },
   onDeactivate:function(){
-    ensureTakabaState();_superState.takabaTimeStop=false;_superState.takabaJokeActive=false;_superState.takabaBgColor=null;_superState.screenShakeAmount=0;
+    ensureTakabaState();_superState.takabaTimeStop=false;_superState.takabaJokeActive=false;
+    _superState.takabaRandomEvent=null;_superState.takabaRandomEventTimer=0;_superState.takabaEffectTimer=0;
+    _superState.takabaBgColor=null;_superState.screenShakeAmount=0;
     confidence(30,true);float("🤣 "+Math.round(_superState.takabaConfidence)+"% УВЕРЕННОСТИ!","#ff66ff");
   },
   onTick:function(){}
