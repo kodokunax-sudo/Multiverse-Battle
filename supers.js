@@ -2271,23 +2271,24 @@ window.MBDrawKarsBuffHud = function(targetCtx, startY) {
     var streakRunning = streakStart > 0 && sinceHit <= 2.0 && !adaptationActive;
     var streakProgress = streakRunning ? Math.min(2, Math.max(0, (now - streakStart) / 1000)) : 0;
 
+    // Короткие подписи без эмодзи: шрифт остаётся чётким и не зависит от emoji-font браузера.
     var rows = [];
-    rows.push({ text: adaptationActive ? "🛡 Входящий урон: -35%" : "🛡 Снижение входящего урона: нет", color: adaptationActive ? "#b9a2ff" : "#b8b8c8" });
-    rows.push({ text: _superState.karsSpeedApplied ? "⚡ Скорость Карса: +35%" : "⚡ Скорость Карса: обычная", color: _superState.karsSpeedApplied ? "#7ee7ff" : "#b8b8c8" });
+    rows.push({ label: "ЗАЩИТА", value: adaptationActive ? "-35% входящего урона" : "не активна", color: adaptationActive ? "#d4b8ff" : "#c2c6d2" });
+    rows.push({ label: "СКОРОСТЬ", value: _superState.karsSpeedApplied ? "+35%" : "обычная", color: _superState.karsSpeedApplied ? "#8deaff" : "#c2c6d2" });
 
     if (adaptationActive) {
-        rows.push({ text: "⏱ Адаптация удерживается: " + Math.max(0, 2 - sinceHit).toFixed(1) + "с", color: "#e1c7ff" });
+        rows.push({ label: "АДАПТАЦИЯ", value: "активна · спад через " + Math.max(0, 2 - sinceHit).toFixed(1) + "с", color: "#e1caff" });
     } else if (streakRunning) {
-        rows.push({ text: "⏱ Серия попаданий: " + streakProgress.toFixed(1) + "/2.0с", color: "#ffd27a" });
-        rows.push({ text: "   До адаптации: " + Math.max(0, 2 - streakProgress).toFixed(1) + "с", color: "#ffd27a" });
+        rows.push({ label: "СЕРИЯ ПОПАДАНИЙ", value: streakProgress.toFixed(1) + " / 2.0с", color: "#ffdb91" });
+        rows.push({ label: "ДО АДАПТАЦИИ", value: Math.max(0, 2 - streakProgress).toFixed(1) + "с", color: "#ffdb91" });
     } else {
-        rows.push({ text: "⏱ Для адаптации: серия попаданий 2.0с", color: "#b8b8c8" });
+        rows.push({ label: "АДАПТАЦИЯ", value: "нужна серия попаданий 2.0с", color: "#c2c6d2" });
     }
 
     if (_superState.karsDamageBonusActive) {
-        rows.push({ text: "⚔ Урон по боссу: +50%", color: "#ffe27a" });
+        rows.push({ label: "УРОН ПО БОССУ", value: "+50%", color: "#ffe38a" });
     } else {
-        rows.push({ text: "⚔ Бонус урона через: " + Math.max(0, 8 - sinceHit).toFixed(1) + "с без попаданий", color: "#ffe27a" });
+        rows.push({ label: "БОНУС УРОНА", value: "через " + Math.max(0, 8 - sinceHit).toFixed(1) + "с без урона", color: "#ffe38a" });
     }
 
     var hp = null, maxHp = null;
@@ -2300,32 +2301,64 @@ window.MBDrawKarsBuffHud = function(targetCtx, startY) {
     if (Number.isFinite(hp) && Number.isFinite(maxHp) && maxHp > 0 && hp > 0 && hp < maxHp * 0.4) {
         var regenAt = Number(_superState.karsRegenNextAt) || 0;
         var regenWait = regenAt > 0 ? Math.max(0, (regenAt - now) / 1000).toFixed(1) + "с" : "готовится";
-        rows.push({ text: "💚 Регенерация: +" + Math.max(1, Math.floor(maxHp * 0.02)) + " HP через " + regenWait, color: "#9dff9d" });
-        rows.push({ text: "   +2% макс. HP / 4с · предел 40%", color: "#9dff9d" });
+        rows.push({ label: "РЕГЕНЕРАЦИЯ", value: "+" + Math.max(1, Math.floor(maxHp * 0.02)) + " HP · следующий тик " + regenWait, color: "#a6f5ad" });
+        rows.push({ label: "ПРЕДЕЛ РЕГЕНА", value: "40% максимального HP", color: "#a6f5ad" });
     } else {
-        rows.push({ text: "💚 Регенерация: включится при HP ниже 40%", color: "#9dff9d" });
+        rows.push({ label: "РЕГЕНЕРАЦИЯ", value: "включится при HP ниже 40%", color: "#a6f5ad" });
     }
 
-    var lineHeight = 12, padding = 5, x = 10, y = Math.max(50, Number(startY) || 52), maxWidth = 0;
+    var x = 10, y = Math.max(50, Number(startY) || 52);
+    var padX = 10, titleHeight = 28, rowHeight = 18, gap = 12;
+    var labelWidth = 0, valueWidth = 0;
     targetCtx.save();
-    targetCtx.font = "bold 9px monospace";
-    var title = "🧬 КАРС · АДАПТАЦИЯ";
-    maxWidth = targetCtx.measureText(title).width;
-    for (var i = 0; i < rows.length; i++) maxWidth = Math.max(maxWidth, targetCtx.measureText(rows[i].text).width);
-    var boxY = y - 5, boxH = 17 + rows.length * lineHeight + padding * 2;
-    targetCtx.fillStyle = "rgba(8, 5, 18, 0.86)";
-    targetCtx.fillRect(x, boxY, maxWidth + padding * 2, boxH);
-    targetCtx.strokeStyle = "rgba(184, 130, 255, 0.72)";
-    targetCtx.lineWidth = 1;
-    targetCtx.strokeRect(x, boxY, maxWidth + padding * 2, boxH);
+    targetCtx.textAlign = "left";
     targetCtx.textBaseline = "middle";
-    targetCtx.font = "bold 10px monospace";
-    targetCtx.fillStyle = "#e4c4ff";
-    targetCtx.fillText(title, x + padding, y + 1);
-    targetCtx.font = "bold 9px monospace";
+    targetCtx.font = "700 12px Arial, Helvetica, sans-serif";
+    for (var i = 0; i < rows.length; i++) {
+        labelWidth = Math.max(labelWidth, targetCtx.measureText(rows[i].label).width);
+        valueWidth = Math.max(valueWidth, targetCtx.measureText(rows[i].value).width);
+    }
+    var title = "КАРС  /  АДАПТАЦИЯ";
+    targetCtx.font = "800 14px Arial, Helvetica, sans-serif";
+    var titleWidth = targetCtx.measureText(title).width;
+    var boxWidth = Math.ceil(Math.max(titleWidth, labelWidth + gap + valueWidth) + padX * 2 + 5);
+    boxWidth = Math.min(380, boxWidth);
+    var boxY = y - 7;
+    var boxHeight = titleHeight + rows.length * rowHeight + 9;
+
+    // Контрастная панель с отступами и чёткой рамкой вместо мелкого текста прямо на фоне арены.
+    targetCtx.shadowColor = "rgba(0,0,0,0.65)";
+    targetCtx.shadowBlur = 7;
+    targetCtx.fillStyle = "rgba(10, 7, 22, 0.96)";
+    targetCtx.fillRect(x, boxY, boxWidth, boxHeight);
+    targetCtx.shadowBlur = 0;
+    targetCtx.fillStyle = "#b56cff";
+    targetCtx.fillRect(x, boxY, 4, boxHeight);
+    targetCtx.strokeStyle = "rgba(199, 151, 255, 0.95)";
+    targetCtx.lineWidth = 1.5;
+    targetCtx.strokeRect(x + 0.75, boxY + 0.75, boxWidth - 1.5, boxHeight - 1.5);
+
+    targetCtx.font = "800 14px Arial, Helvetica, sans-serif";
+    targetCtx.fillStyle = "#f0dcff";
+    targetCtx.shadowColor = "rgba(0,0,0,0.9)";
+    targetCtx.shadowBlur = 2;
+    targetCtx.fillText(title, x + padX, y + 7);
+    targetCtx.shadowBlur = 0;
+
+    targetCtx.strokeStyle = "rgba(208, 174, 255, 0.3)";
+    targetCtx.lineWidth = 1;
+    targetCtx.beginPath();
+    targetCtx.moveTo(x + padX, y + 20);
+    targetCtx.lineTo(x + boxWidth - padX, y + 20);
+    targetCtx.stroke();
+
+    targetCtx.font = "700 12px Arial, Helvetica, sans-serif";
     for (var ri = 0; ri < rows.length; ri++) {
+        var rowY = y + titleHeight + ri * rowHeight;
+        targetCtx.fillStyle = "#f0edf7";
+        targetCtx.fillText(rows[ri].label, x + padX, rowY);
         targetCtx.fillStyle = rows[ri].color;
-        targetCtx.fillText(rows[ri].text, x + padding, y + 15 + ri * lineHeight);
+        targetCtx.fillText(rows[ri].value, x + padX + labelWidth + gap, rowY);
     }
     targetCtx.restore();
 };
