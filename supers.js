@@ -2256,6 +2256,80 @@ window.MBKarsApplyDamageBonus = function(rawDamage) {
     return _superState.karsDamageBonusActive ? Math.max(1, Math.floor(damage * 1.5)) : damage;
 };
 
+// Компактная панель пассивки Карса. Используется в обычной арене и в рендерах уникальных боссов.
+window.MBDrawKarsBuffHud = function(targetCtx, startY) {
+    if (!targetCtx || typeof _superState === "undefined" || !isKarsSupremeMainActive()) return;
+    var ctxB = typeof getBossContext === "function" ? getBossContext() : null;
+    if (!ctxB) return;
+
+    var now = getKarsAdaptationNow();
+    var lastHitAt = Number(_superState.karsAdaptationLastDamageAt);
+    if (!Number.isFinite(lastHitAt) || lastHitAt <= 0 || !_superState.karsAdaptationInitialized) lastHitAt = now;
+    var sinceHit = Math.max(0, (now - lastHitAt) / 1000);
+    var streakStart = Number(_superState.karsAdaptationStreakStartAt) || 0;
+    var adaptationActive = !!_superState.karsAdaptationActive && sinceHit <= 2.0;
+    var streakRunning = streakStart > 0 && sinceHit <= 2.0 && !adaptationActive;
+    var streakProgress = streakRunning ? Math.min(2, Math.max(0, (now - streakStart) / 1000)) : 0;
+
+    var rows = [];
+    rows.push({ text: adaptationActive ? "🛡 Входящий урон: -35%" : "🛡 Снижение входящего урона: нет", color: adaptationActive ? "#b9a2ff" : "#b8b8c8" });
+    rows.push({ text: _superState.karsSpeedApplied ? "⚡ Скорость Карса: +35%" : "⚡ Скорость Карса: обычная", color: _superState.karsSpeedApplied ? "#7ee7ff" : "#b8b8c8" });
+
+    if (adaptationActive) {
+        rows.push({ text: "⏱ Адаптация удерживается: " + Math.max(0, 2 - sinceHit).toFixed(1) + "с", color: "#e1c7ff" });
+    } else if (streakRunning) {
+        rows.push({ text: "⏱ Серия попаданий: " + streakProgress.toFixed(1) + "/2.0с", color: "#ffd27a" });
+        rows.push({ text: "   До адаптации: " + Math.max(0, 2 - streakProgress).toFixed(1) + "с", color: "#ffd27a" });
+    } else {
+        rows.push({ text: "⏱ Для адаптации: серия попаданий 2.0с", color: "#b8b8c8" });
+    }
+
+    if (_superState.karsDamageBonusActive) {
+        rows.push({ text: "⚔ Урон по боссу: +50%", color: "#ffe27a" });
+    } else {
+        rows.push({ text: "⚔ Бонус урона через: " + Math.max(0, 8 - sinceHit).toFixed(1) + "с без попаданий", color: "#ffe27a" });
+    }
+
+    var hp = null, maxHp = null;
+    try {
+        if (typeof ctxB.getPlayerHp === "function" && typeof ctxB.getPlayerMaxHp === "function") {
+            hp = Number(ctxB.getPlayerHp());
+            maxHp = Number(ctxB.getPlayerMaxHp());
+        }
+    } catch (e) {}
+    if (Number.isFinite(hp) && Number.isFinite(maxHp) && maxHp > 0 && hp > 0 && hp < maxHp * 0.4) {
+        var regenAt = Number(_superState.karsRegenNextAt) || 0;
+        var regenWait = regenAt > 0 ? Math.max(0, (regenAt - now) / 1000).toFixed(1) + "с" : "готовится";
+        rows.push({ text: "💚 Регенерация: +" + Math.max(1, Math.floor(maxHp * 0.02)) + " HP через " + regenWait, color: "#9dff9d" });
+        rows.push({ text: "   +2% макс. HP / 4с · предел 40%", color: "#9dff9d" });
+    } else {
+        rows.push({ text: "💚 Регенерация: включится при HP ниже 40%", color: "#9dff9d" });
+    }
+
+    var lineHeight = 12, padding = 5, x = 10, y = Math.max(50, Number(startY) || 52), maxWidth = 0;
+    targetCtx.save();
+    targetCtx.font = "bold 9px monospace";
+    var title = "🧬 КАРС · АДАПТАЦИЯ";
+    maxWidth = targetCtx.measureText(title).width;
+    for (var i = 0; i < rows.length; i++) maxWidth = Math.max(maxWidth, targetCtx.measureText(rows[i].text).width);
+    var boxY = y - 5, boxH = 17 + rows.length * lineHeight + padding * 2;
+    targetCtx.fillStyle = "rgba(8, 5, 18, 0.86)";
+    targetCtx.fillRect(x, boxY, maxWidth + padding * 2, boxH);
+    targetCtx.strokeStyle = "rgba(184, 130, 255, 0.72)";
+    targetCtx.lineWidth = 1;
+    targetCtx.strokeRect(x, boxY, maxWidth + padding * 2, boxH);
+    targetCtx.textBaseline = "middle";
+    targetCtx.font = "bold 10px monospace";
+    targetCtx.fillStyle = "#e4c4ff";
+    targetCtx.fillText(title, x + padding, y + 1);
+    targetCtx.font = "bold 9px monospace";
+    for (var ri = 0; ri < rows.length; ri++) {
+        targetCtx.fillStyle = rows[ri].color;
+        targetCtx.fillText(rows[ri].text, x + padding, y + 15 + ri * lineHeight);
+    }
+    targetCtx.restore();
+};
+
 // Единый таймер обновляет адаптацию во всех типах боёв, даже когда в этот
 // момент игрок не получает урон и не стреляет: скорость спадает вовремя,
 // бонус урона включается через 8 секунд, а лечение идёт каждые 4 секунды.
@@ -7356,6 +7430,11 @@ function renderSuperVisuals(renderContext) {
         ctx.globalAlpha=.75;ctx.strokeStyle="#66eeff";ctx.lineWidth=7;
         for(var li2=0;li2<4;li2++){ctx.beginPath();for(var wi2=0;wi2<=30;wi2++){var wt2=wi2/30,x2=wt2*tw,y2=ty-30+li2*20+Math.sin(wt2*Math.PI*6+waveT+li2)*10;if(wi2===0)ctx.moveTo(x2,y2);else ctx.lineTo(x2,y2);}ctx.stroke();}
         ctx.globalAlpha=1;ctx.restore();
+    }
+    // В обычной арене панель размещается рядом с другими баффами через drawActiveBuffs().
+    // В остальных боях выводим её непосредственно из общего рендера SUPER.
+    if (ctxB.type !== "arena" && typeof window.MBDrawKarsBuffHud === "function") {
+        try { window.MBDrawKarsBuffHud(drillDrawContext, 52); } catch (e) {}
     }
 }
 
