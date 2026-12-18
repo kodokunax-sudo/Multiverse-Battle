@@ -3461,8 +3461,9 @@
         }
         const image = asBossModelGif;
         if (!image.complete || !image.naturalWidth || !image.naturalHeight) return false;
-        const safeScale = Math.max(.55, Math.min(1.35, Number(scale) || 1));
-        const drawHeight = 240 * safeScale;
+        const safeScale = Math.max(.55, Math.min(1.7, Number(scale) || 1));
+        // Match the old hand-drawn head footprint instead of scaling this head GIF to the full-body height.
+        const drawHeight = 120 * safeScale;
         const drawWidth = drawHeight * (image.naturalWidth / image.naturalHeight);
         c.save();
         c.globalAlpha *= opacity === undefined ? 1 : opacity;
@@ -3501,7 +3502,8 @@
         c.save();
         c.translate(asBoss.x, asBoss.y + 70);
         c.rotate(asGravityDirection * Math.PI / 2);
-        if (!asDrawAntiSpiralGif(c, 0, 0, asBoss.size / 48, 1)) {
+        // The GIF is the head only: place it over the old head position and keep the old head's size.
+        if (!asDrawAntiSpiralGif(c, 0, -66, asBoss.size / 48, 1)) {
             asDrawAntiSpiralFigure(c, 0, 0, 1.04 * (asBoss.size / 48), now, 1, true);
         }
         c.restore();
@@ -3726,7 +3728,7 @@
         // The Antispiralshchik materializes without an orb or armor shell: a chalk-eyed living shadow.
         let emerge=Math.max(0,Math.min(1,(t-2.3)/1.1));
         const bossX=285,bossY=223;
-        if (emerge > 0 && !asDrawAntiSpiralGif(c, bossX, bossY + 45, 1.0, Math.min(1, emerge * 1.4))) {
+        if (emerge > 0 && !asDrawAntiSpiralGif(c, bossX, bossY - 112, 1.7, Math.min(1, emerge * 1.4))) {
             asDrawAntiSpiralFigure(c, bossX, bossY, 1.7 * emerge, now, Math.min(1, emerge * 1.4));
         }
         // The three shots rush forward, strike an invisible wall, and return toward the soul.
