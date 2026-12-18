@@ -1396,16 +1396,17 @@ function applyWaystarHit(dmg, textMsg, sourceAction, damageCategory) {
         if (_superState.markBuffActive && _superState.markDmgReduction > 1) dmg = Math.floor(dmg / _superState.markDmgReduction);
     }
 
-    if (typeof onTakabaDamageTaken === "function") {
-        try { onTakabaDamageTaken(dmg); } catch(e) {}
-    }
     if (typeof window.MBKarsProcessIncomingDamage === "function") dmg = window.MBKarsProcessIncomingDamage(dmg);
     if (sourceAction && typeof window.MBGoldExperienceRedirectDamage === "function") {
         var geRedirectedDamage = window.MBGoldExperienceRedirectDamage(dmg, typeof getBossContext === "function" ? getBossContext() : null, sourceAction);
         if (geRedirectedDamage !== null) { dmg = geRedirectedDamage; textMsg = "удар по Gold Experience. Джорно получает 50% урона"; }
     }
-    var avoidanceHpBefore = Number(waystarPlayerHp) || 0;
+    var avoidanceHpBefore = Math.max(0, Number(waystarPlayerHp) || 0);
     waystarPlayerHp = Math.max(0, waystarPlayerHp - Math.max(0, Number(dmg) || 0));
+    var takabaWaystarHpLost = Math.max(0, avoidanceHpBefore - Math.max(0, Number(waystarPlayerHp) || 0));
+    if (takabaWaystarHpLost > 0 && typeof window.onTakabaDamageTaken === "function") {
+        try { window.onTakabaDamageTaken(takabaWaystarHpLost); } catch(e) {}
+    }
     if (sourceAction && waystarPlayerHp < avoidanceHpBefore &&
         typeof window.MBAntiSpiralMarkAvoidanceZoneHit === "function") {
         window.MBAntiSpiralMarkAvoidanceZoneHit(sourceAction);
