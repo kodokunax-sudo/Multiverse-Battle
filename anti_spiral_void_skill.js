@@ -4,10 +4,10 @@
     "use strict";
 
     var CARD_NAMES = { "Антиспиральщик": true, "Анти-спираль": true };
-    var COOLDOWN = 20000, DURATION = 6000, PULSE = 1000;
+    var COOLDOWN = 20000, DURATION = 8000, PULSE = 1000;
     var MAX_USES_PER_FIGHT = 2, usesThisFight = 0, trackedBossType = null;
     var ATTACK_SLOW_FACTOR = 0.61; // 39% замедления, на 30% сильнее прежних 30%.
-    var TOTAL_REDUCTION = 0.75, ERASE_AT = 0.10;
+    var TOTAL_REDUCTION = 0.80, ERASE_AT = 0.10;
     var DIMENSIONS = ["size", "radius", "width", "height", "thickness", "length", "maxRadius", "w", "h"];
     var cooldownUntil = 0, field = null, tickTimer = null;
 
@@ -215,6 +215,20 @@
         if ("hit" in target) target.hit = true;
     }
 
+    function playVoidPulseSound(ctx) {
+        var sound = typeof window.playArenaSound === "function"
+            ? window.playArenaSound
+            : (ctx && typeof ctx.playSound === "function" ? ctx.playSound : null);
+        if (!sound) return;
+        try {
+            // Тяжёлый низкий удар, за которым следуют резкий пробой и яркий верхний хвост.
+            sound(38, "sawtooth", 0.72, 0.32);
+            sound(58, "sawtooth", 0.56, 0.24);
+            setTimeout(function () { try { sound(118, "square", 0.34, 0.16); } catch (e) {} }, 55);
+            setTimeout(function () { try { sound(310, "triangle", 0.22, 0.10); } catch (e) {} }, 105);
+        } catch (e) {}
+    }
+
     function pulse(ctx, f, pulseTime) {
         var arrays = attackArrays(ctx), seen = new Set(), targets = [];
         for (var i = 0; i < arrays.length; i++) {
@@ -229,6 +243,7 @@
         f.lastAffectedCount = targets.length;
         f.pulseStartedAt = pulseTime;
         f.pulseCount++;
+        playVoidPulseSound(ctx);
         f.impactTargets = [];
         if (!targets.length) {
             f.impactStartedAt = 0;
@@ -258,7 +273,7 @@
         } catch (e) {}
 
         // Каждый импульс снимает долю от исходного размера каждой цели:
-        // при двух целях -30% исходного размера за импульс, при трёх -20% и т.д.
+        // при двух целях -40% исходного размера за импульс, при трёх -26,7% и т.д.
         for (var k = 0; k < targets.length; k++) {
             var target = targets[k];
             // Исходный размер фиксируется при первом попадании в рамках этого применения навыка.
@@ -579,10 +594,9 @@
                 try { if (ctx.addShake) ctx.addShake(shakePulse); } catch (e) {}
             }
         }
-        while (field.pulseCount < 6 && t >= field.nextPulseAt && field.nextPulseAt < field.endsAt) {
+        while (field.pulseCount < 8 && t >= field.nextPulseAt && field.nextPulseAt < field.endsAt) {
             pulse(ctx, field, field.nextPulseAt);
             field.nextPulseAt += PULSE;
-            try { if (ctx.playSound) ctx.playSound(170, "sine", 0.16, 0.055); } catch (e) {}
         }
         if (t >= field.endsAt) { stopField(false); return; }
         updateButton();
@@ -624,12 +638,11 @@
             impactTargets: [], reductionToken: {}
         };
 
-        // Первый удар сразу; ещё пять импульсов проходят через каждую следующую секунду.
+        // Первый удар сразу; ещё семь импульсов проходят через каждую следующую секунду.
         pulse(ctx, field, t);
         updateAttackSlow(ctx);
         try {
             if (ctx.spawnFloatingText) ctx.spawnFloatingText(x, y - radius - 12, "БЕЗДНА!", "#a8d7ff");
-            if (ctx.playSound) ctx.playSound(120, "sine", 0.24, 0.08);
         } catch (e) {}
 
         if (!tickTimer) tickTimer = setInterval(tick, 35);
