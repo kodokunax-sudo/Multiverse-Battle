@@ -1801,7 +1801,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             // During DIO's two-second windup the player stays still; normal time stop still lets DIO move.
             if ((_superState.dioTimeStopWindupUntil || 0) > performance.now()) return;
             // ZA WARUDO freezes Roger/Whitebeard and their attacks, but DIO/player can move.
-            if (_superState.garouTimeStop) return;
+            if (_superState.garouTimeStop || _superState.takabaTimeStop === true) return;
             if (_superState.usoppStunTimer > 0) return;
         }
 
@@ -4075,7 +4075,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         if (typeof renderSuperVisuals === 'function') {
             try {
                 if (!isRWBMobileGraphics()) {
-                    renderSuperVisuals();
+                    renderSuperVisuals(ctx);
                 } else {
                     // Сохраняем сам визуал ДИО и его стенд, отключая тяжёлые VFX-слои суперспособностей.
                     var mobileSuperCtx = typeof window.getBossContext === "function" ? window.getBossContext() : null;
