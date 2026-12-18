@@ -3480,8 +3480,10 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             if (typeof window.rwbAddFlash === "function") window.rwbAddFlash(7,"#ffe27a");
             return;
         }
+        var avoidanceHpBefore = Number(rwbPlayer.hp) || 0;
         rwbPlayer.hp -= dmg;
-        if (sourceAction && typeof window.MBAntiSpiralMarkAvoidanceZoneHit === "function") {
+        if (sourceAction && rwbPlayer.hp < avoidanceHpBefore &&
+            typeof window.MBAntiSpiralMarkAvoidanceZoneHit === "function") {
             window.MBAntiSpiralMarkAvoidanceZoneHit(sourceAction);
         }
         rwbPlayer.invulnTimer = 50;
