@@ -3405,66 +3405,96 @@
         c.restore();
     }
     function asDrawAntiSpiralHead(c, x, y, scale, now, opacity) {
+        // Every small/alternate Antispiralshchik model reuses the same animated GIF.
         const bob = Math.sin(now / 360) * 1.2;
-        const reduceGraphics = !!asFrameReduceGraphics;
-        const baseAlpha = opacity === undefined ? 1 : opacity;
-        c.save();
-        c.translate(x, y + bob);
-        c.scale(scale, scale);
-        c.globalAlpha = baseAlpha;
-        c.fillStyle = "#010105";
-        c.beginPath();
-        c.moveTo(-18, 15);
-        c.bezierCurveTo(-27, -4, -24, -23, -10, -30);
-        c.bezierCurveTo(1, -37, 15, -29, 19, -15);
-        c.bezierCurveTo(25, 2, 20, 17, 15, 23);
-        c.bezierCurveTo(2, 30, -10, 28, -18, 15);
-        c.closePath();
-        c.fill();
-        c.strokeStyle = "#f8f5ff";
-        c.shadowColor = "#ffffff";
-        c.shadowBlur = reduceGraphics ? 0 : 3;
-        asDrawSketchEllipse(c, 0, -3, 21, 31, now, 4.3, reduceGraphics);
-        c.shadowBlur = 0;
-        asDrawSpiralEye(c, -8, -8, 5.1, now, false);
-        asDrawSpiralEye(c, 8, -8, 5.1, now, true);
-        c.strokeStyle = "#f7f4ff";
-        c.lineWidth = 1;
-        c.beginPath();
-        c.moveTo(-4, 12);
-        c.quadraticCurveTo(0, 15 + Math.sin(now * .009) * .5, 4, 12);
-        c.stroke();
-        c.fillStyle = "#ffffff";
-        c.beginPath();
-        c.moveTo(-2.5, 16);
-        c.lineTo(2.5, 16);
-        c.lineTo(0, 21);
-        c.closePath();
-        c.fill();
-        c.restore();
+        return asDrawAntiSpiralGif(c, x, y + bob, scale, opacity);
     }
-    // The boss uses the exact animated model stored in Model/. The browser keeps
-    // advancing the GIF while drawImage paints its current frame onto the arena canvas.
+    // One shared GIF renderer is used by the boss, clones, miniature heads and cinematic shots.
+    // ImageDecoder advances the GIF frame explicitly; a plain canvas drawImage(Image) can keep
+    // painting only the first frame in browsers that do not expose animated GIF frames to canvas.
     let asBossModelGif = null;
-    let asBossModelGifFailed = false;
-    function asDrawAntiSpiralGif(c, x, y, scale, opacity) {
-        if (asBossModelGifFailed) return false;
-        if (!asBossModelGif) {
-            if (typeof Image === "undefined") return false;
+    let asBossModelGifDecoder = null;
+    let asBossModelGifFrame = null;
+    let asBossModelGifFrameCount = 0;
+    let asBossModelGifLoading = false;
+    let asBossModelGifDecodeFailed = false;
+    let asBossModelGifTimer = null;
+
+    async function asDecodeAntiSpiralGifFrame(frameIndex) {
+        const decoder = asBossModelGifDecoder;
+        if (!decoder || asBossModelGifDecodeFailed || asBossModelGifFrameCount < 1) return;
+        try {
+            const result = await decoder.decode({ frameIndex: frameIndex, completeFramesOnly: true });
+            if (decoder !== asBossModelGifDecoder || asBossModelGifDecodeFailed) {
+                try { result.image.close(); } catch (e) {}
+                return;
+            }
+            const previousFrame = asBossModelGifFrame;
+            asBossModelGifFrame = result.image;
+            if (previousFrame && previousFrame !== asBossModelGifFrame) {
+                try { previousFrame.close(); } catch (e) {}
+            }
+            const durationUs = Number(result.image.duration) || 80000;
+            const delayMs = Math.max(24, Math.min(1000, durationUs / 1000));
+            if (asBossModelGifTimer) clearTimeout(asBossModelGifTimer);
+            const nextFrame = (frameIndex + 1) % asBossModelGifFrameCount;
+            asBossModelGifTimer = setTimeout(function () {
+                asDecodeAntiSpiralGifFrame(nextFrame);
+            }, delayMs);
+        } catch (error) {
+            asBossModelGifDecodeFailed = true;
+            console.warn("[АНТИСПИРАЛЬЩИК] Ошибка покадрового декодирования GIF; используется резервная загрузка", error);
+        }
+    }
+
+    function asStartAntiSpiralGif() {
+        if (asBossModelGifLoading) return;
+        asBossModelGifLoading = true;
+        if (typeof Image !== "undefined") {
             asBossModelGif = new Image();
             asBossModelGif.decoding = "async";
             asBossModelGif.onerror = function () {
-                asBossModelGifFailed = true;
-                console.warn("[АНТИСПИРАЛЬЩИК] Не удалось загрузить модель Model/20261218_231100.gif");
+                console.warn("[АНТИСПИРАЛЬЩИК] Не удалось загрузить резервную копию Model/20261218_231100.gif");
             };
             asBossModelGif.src = "Model/20261218_231100.gif";
         }
-        const image = asBossModelGif;
-        if (!image.complete || !image.naturalWidth || !image.naturalHeight) return false;
+        if (typeof ImageDecoder !== "function" || typeof fetch !== "function") return;
+        fetch("Model/20261218_231100.gif", { cache: "force-cache" })
+            .then(function (response) {
+                if (!response.ok) throw new Error("HTTP " + response.status);
+                return response.arrayBuffer();
+            })
+            .then(async function (buffer) {
+                const decoder = new ImageDecoder({
+                    data: new Uint8Array(buffer),
+                    type: "image/gif"
+                });
+                asBossModelGifDecoder = decoder;
+                await decoder.tracks.ready;
+                await decoder.completed;
+                const track = decoder.tracks.selectedTrack;
+                const frameCount = Math.floor(Number(track && track.frameCount) || 0);
+                if (frameCount < 1) throw new Error("GIF не содержит декодируемых кадров");
+                asBossModelGifFrameCount = frameCount;
+                await asDecodeAntiSpiralGifFrame(0);
+            })
+            .catch(function (error) {
+                asBossModelGifDecodeFailed = true;
+                console.warn("[АНТИСПИРАЛЬЩИК] Не удалось запустить анимацию GIF", error);
+            });
+    }
+
+    function asDrawAntiSpiralGif(c, x, y, scale, opacity) {
+        asStartAntiSpiralGif();
+        const image = asBossModelGifFrame || asBossModelGif;
+        if (!image) return false;
+        const imageWidth = Number(image.displayWidth || image.naturalWidth || image.width) || 0;
+        const imageHeight = Number(image.displayHeight || image.naturalHeight || image.height) || 0;
+        if (!imageWidth || !imageHeight || (image === asBossModelGif && !image.complete)) return false;
         const safeScale = Math.max(.55, Math.min(1.7, Number(scale) || 1));
-        // Match the old hand-drawn head footprint instead of scaling this head GIF to the full-body height.
+        // The GIF is a head model. Keep the pre-GIF head footprint, including on clones.
         const drawHeight = 120 * safeScale;
-        const drawWidth = drawHeight * (image.naturalWidth / image.naturalHeight);
+        const drawWidth = drawHeight * (imageWidth / imageHeight);
         c.save();
         c.globalAlpha *= opacity === undefined ? 1 : opacity;
         c.translate(x, y);
@@ -3784,7 +3814,9 @@
         // During the fall, the camera dips while the Antispiralshchik watches from above.
         if(t>=15.45&&t<18.15){
             c.save();c.globalAlpha=Math.min(1,(t-15.45)*2);c.fillStyle="#e7d9ff";c.font="bold 10px monospace";c.textAlign="center";c.fillText("АНТИСПИРАЛЬЩИК СОЗДАЛ КАРМАННУЮ ВСЕЛЕННУЮ",200,93);c.restore();
-            asDrawAntiSpiralFigure(c,285,196,1.15,now,.95);
+            if (!asDrawAntiSpiralGif(c,285,196,1.15,.95)) {
+                asDrawAntiSpiralFigure(c,285,196,1.15,now,.95);
+            }
         }
         if(t>=18.15) asFinishCinematic(false);
     }
