@@ -596,6 +596,13 @@
         }
     }
 
+    function getRemainingUses(ctx) {
+        // В обычных боях с боссами навык ограничен только перезарядкой.
+        // Лимит в 2 применения оставлен только для уникальных боссов.
+        if (ctx && ctx.type === "arena") return Infinity;
+        return Math.max(0, MAX_USES_PER_FIGHT - usesThisFight);
+    }
+
     function updateButton() {
         var btn = document.getElementById("antiSpiralVoidSkillBtn");
         if (!btn) return;
@@ -606,19 +613,17 @@
         if (!visible) return;
 
         var left = Math.max(0, cooldownUntil - now());
-        var remainingUses = Math.max(0, MAX_USES_PER_FIGHT - usesThisFight);
-        btn.disabled = left > 0 || remainingUses <= 0 || !!field;
-        btn.style.animation = btn.disabled ? "none" : "superPulse 2s infinite";
-        btn.style.background = left > 0
-            ? "linear-gradient(135deg,#25243f,#343052)"
-            : "linear-gradient(135deg,#17152f,#49328e,#087c9c)";
-        btn.style.border = "1px solid rgba(147,204,255,.82)";
-        btn.style.boxShadow = left > 0 ? "none" : "0 0 14px rgba(90,180,255,.35)";
+        var remainingUses = getRemainingUses(ctx);
+        var isLimited = Number.isFinite(remainingUses);
+        var useLimitReached = isLimited && remainingUses <= 0;
+        btn.disabled = left > 0 || useLimitReached || !!field;
+
+        var useCounter = isLimited ? " · " + remainingUses + "/" + MAX_USES_PER_FIGHT : "";
         btn.textContent = field
-            ? "🌌 БЕЗДНА · " + Math.max(0, Math.ceil((field.endsAt - now()) / 1000)) + "с · " + remainingUses + "/" + MAX_USES_PER_FIGHT
-            : (remainingUses <= 0 ? "⛔ БЕЗДНА (0/" + MAX_USES_PER_FIGHT + ")"
-                : left > 0 ? "⏳ БЕЗДНА (" + Math.ceil(left / 1000) + "с) · " + remainingUses + "/" + MAX_USES_PER_FIGHT
-                : "🌌 БЕЗДНА [R] · " + remainingUses + "/" + MAX_USES_PER_FIGHT);
+            ? "🌌 БЕЗДНА · " + Math.max(0, Math.ceil((field.endsAt - now()) / 1000)) + "с" + useCounter
+            : (useLimitReached ? "⛔ БЕЗДНА (0/" + MAX_USES_PER_FIGHT + ")"
+                : left > 0 ? "⏳ БЕЗДНА (" + Math.ceil(left / 1000) + "с)" + useCounter
+                : "🌌 БЕЗДНА [R]" + useCounter);
 
         var hint = document.getElementById("arenaSkillHint");
         if (hint) hint.textContent = "⌨️ E: СЖАТИЕ ПРОСТРАНСТВА · R: БЕЗДНА";
@@ -663,9 +668,9 @@
             return false;
         }
         syncUseLimit(ctx);
-        var remainingUses = MAX_USES_PER_FIGHT - usesThisFight;
-        if (remainingUses <= 0) {
-            if (typeof showFloatingText === "function") showFloatingText("⛔ БЕЗДНА: лимит 2 применения за бой исчерпан.", "#ff7777");
+        var remainingUses = getRemainingUses(ctx);
+        if (Number.isFinite(remainingUses) && remainingUses <= 0) {
+            if (typeof showFloatingText === "function") showFloatingText("⛔ БЕЗДНА: лимит 2 применения за бой доступен только в битвах с уникальными боссами.", "#ff7777");
             updateButton();
             return false;
         }
@@ -683,7 +688,7 @@
         if (!isFinite(x) || !isFinite(y)) return false;
 
         cooldownUntil = t + COOLDOWN;
-        usesThisFight++;
+        if (ctx.type !== "arena") usesThisFight++;
         field = {
             x: x, y: y, radius: radius, startedAt: t, endsAt: t + DURATION,
             nextPulseAt: t + PULSE, pulseStartedAt: t, pulseCount: 0,
