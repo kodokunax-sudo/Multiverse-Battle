@@ -786,6 +786,9 @@
         const hpBefore = asBossHp;
         asBossHp = Math.max(0, asBossHp - amount);
         const appliedDamage = Math.max(1, Math.round(hpBefore - asBossHp));
+        if (appliedDamage > 0 && typeof window.MBTakabaRegisterUniqueBossHit === "function") {
+            window.MBTakabaRegisterUniqueBossHit(appliedDamage, "antispiral");
+        }
         asUpdatePhaseProgress(asClockNow());
         const gateReached = asPocketGateBlocked && asPocketGateBlockedPhase === asPhase;
         if (gateReached) {
