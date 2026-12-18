@@ -1234,8 +1234,9 @@ function spawnBlaster(w) {
 
 function shrinkAttack(a) { if (a.size) a.size *= 0.7; if (a.radius) a.radius *= 0.7; if (a.spd) a.spd *= 0.7; if (a.spdY) a.spdY *= 0.7; if (a.width) a.width *= 0.7; }
 
+var mbWallAttackGroupCounter = 0;
 window.MBExpandWallAttackPassage = function(group, source, bonusRatio) {
-    if (!group || !Array.isArray(group.blocks) || !Array.isArray(group.attackArray)) return false;
+    if (!group || !group.id || typeof attacks === "undefined" || !Array.isArray(attacks)) return false;
     var baseGap = Math.max(1, Number(group.baseGapSize) || 0);
     if (!baseGap) return false;
 
@@ -1254,21 +1255,17 @@ window.MBExpandWallAttackPassage = function(group, source, bonusRatio) {
     if (targetGap <= currentGap + 0.01) return false;
 
     group.currentGapSize = targetGap;
-    // Удаляем только блоки, которые теперь перекрывают расширенный безопасный проход.
-    // Размер оставшихся блоков не меняется.
-    for (var i = 0; i < group.blocks.length; i++) {
-        var block = group.blocks[i];
-        if (!block || block._mbWallGapRemoved) continue;
+    // Удаляем только те блоки стены, которые теперь перекрывают увеличенный проход.
+    // Сами оставшиеся блоки сохраняют исходные размеры.
+    for (var i = attacks.length - 1; i >= 0; i--) {
+        var block = attacks[i];
+        if (!block || block._mbWallGroupId !== group.id) continue;
         var lane = Number(block._mbWallLaneCoordinate);
         if (!isFinite(lane) || Math.abs(lane - group.center) >= targetGap / 2) continue;
-        var index = group.attackArray.indexOf(block);
-        if (index >= 0) {
-            group.attackArray.splice(index, 1);
-            block._mbWallGapRemoved = true;
-        }
+        attacks.splice(i, 1);
+        block._mbWallGapRemoved = true;
     }
 
-    // Если предупреждение о стене ещё видно, синхронизируем ширину показанного прохода.
     if (typeof wallGapIndicator !== "undefined" && wallGapIndicator &&
         Math.abs((group.vertical ? Number(wallGapIndicator.y) : Number(wallGapIndicator.x)) - group.center) < 1) {
         if (group.vertical) wallGapIndicator.h = targetGap;
@@ -1320,8 +1317,7 @@ function spawnWallAttack(isEarly, dmg, shouldShrink) {
                         maxGapSize: isVertical ? 470 : 370,
                         gapBonuses: superGapBonus ? { super: superGapBonus } : Object.create(null),
                         superGapApplied: !!superGapBonus,
-                        blocks: [],
-                        attackArray: attacks
+                        id: ++mbWallAttackGroupCounter
                     };
                     if (isVertical) {
                         var startX = Math.random() > 0.5 ? -30 : 430;
@@ -1329,8 +1325,7 @@ function spawnWallAttack(isEarly, dmg, shouldShrink) {
                         for (var i = 10; i < 490; i += 22) {
                             if (Math.abs(i - gapCenter) < gapSize / 2) continue;
                             var atk = { type: "square", x: startX, y: i, size: 24, spd: dirX, spdY: 0, color: "#fff", damage: dmg, bouncesLeft: 0,
-                                _mbWallAttackGroup: wallGroup, _mbWallLaneCoordinate: i };
-                            wallGroup.blocks.push(atk);
+                                _mbWallAttackGroup: wallGroup, _mbWallGroupId: wallGroup.id, _mbWallLaneCoordinate: i };
                             attacks.push(atk);
                         }
                     } else {
@@ -1339,8 +1334,7 @@ function spawnWallAttack(isEarly, dmg, shouldShrink) {
                         for (var i = 10; i < 390; i += 22) {
                             if (Math.abs(i - gapCenter) < gapSize / 2) continue;
                             var atk = { type: "square", x: i, y: startY, size: 24, spd: 0, spdY: dirY, color: "#fff", damage: dmg, bouncesLeft: 0,
-                                _mbWallAttackGroup: wallGroup, _mbWallLaneCoordinate: i };
-                            wallGroup.blocks.push(atk);
+                                _mbWallAttackGroup: wallGroup, _mbWallGroupId: wallGroup.id, _mbWallLaneCoordinate: i };
                             attacks.push(atk);
                         }
                     }
