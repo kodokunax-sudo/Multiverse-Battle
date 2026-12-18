@@ -2175,9 +2175,9 @@
             c.globalAlpha = .22 + Math.abs(Math.sin(now / 130 + clone.phase)) * .14;
             c.strokeStyle = "#8e67ff"; c.lineWidth = 1.4;
             c.shadowColor = "#a968ff"; c.shadowBlur = reduceGraphics ? 3 : 14;
-            c.beginPath(); c.ellipse(clone.x, clone.y, 30, 38, Math.sin(now / 700 + clone.phase) * .12, 0, Math.PI * 2); c.stroke();
+            c.beginPath(); c.ellipse(clone.x, clone.y, 39, 49.4, Math.sin(now / 700 + clone.phase) * .12, 0, Math.PI * 2); c.stroke();
             c.restore();
-            asDrawAntiSpiralHead(c, clone.x, clone.y, .86, now + clone.phase * 120, 1);
+            asDrawAntiSpiralHead(c, clone.x, clone.y, .86 * 1.3, now + clone.phase * 120, 1);
             c.save();
             c.globalAlpha = .9; c.fillStyle = asClonePhase === "reveal" ? "#8ff8ff" : "#bdf5ff";
             c.textAlign = "center"; c.font = "bold 9px monospace";
@@ -2272,7 +2272,7 @@
         if (asCloneMode) {
             for (let ci = 0; ci < asClones.length; ci++) {
                 const clone = asClones[ci];
-                if (clone.alive && Math.hypot(x - clone.x, y - clone.y) < 24) {
+                if (clone.alive && Math.hypot(x - clone.x, y - clone.y) < 31.2) {
                     asFireDrill(x, y);
                     return;
                 }
