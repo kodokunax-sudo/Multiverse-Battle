@@ -791,7 +791,9 @@ n        }
     function ls2Render(now) {
         if (!ls2Active || !ls2Ctx) return;
         var dt=ls2LastTime?Math.min(2.2,Math.max(.35,(now-ls2LastTime)/(1000/60))):1;
-        ls2LastTime=now; ls2Update(dt);
+        ls2LastTime=now;
+        if (typeof _superState !== "undefined" && _superState.takabaTimeStop === true) dt=0;
+        ls2Update(dt);
         if (!ls2Active || !ls2Ctx || ls2NativeMode) return;
         if(typeof tickSupers==="function"){try{tickSupers();}catch(e){}}
         var c=ls2Ctx; c.save(); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,400,500);
