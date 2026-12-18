@@ -1359,6 +1359,7 @@ function updateWaystarAttacks() {
 }
 
 function applyWaystarHit(dmg, textMsg, sourceAction, damageCategory) {
+    if (typeof window.MBGurrenIsBurrowed === "function" && window.MBGurrenIsBurrowed()) return;
     if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyIncomingDamage==="function") {
         dmg=window.MBBossTestModifyIncomingDamage(dmg,"waystar");
         if(dmg<=0)return;
