@@ -10,6 +10,8 @@
     var TOTAL_REDUCTION = 0.80, ERASE_AT = 0.10;
     var DIMENSIONS = ["size", "radius", "width", "height", "thickness", "length", "maxRadius", "w", "h"];
     var cooldownUntil = 0, field = null, tickTimer = null;
+    var AVOID_COUNTER_MAX = 100, AVOID_ZONE_RADIUS_MULT = 3.2;
+    var avoidCounter = 0, avoidStates = new Map(), avoidContextType = null;
 
     function now() { return Date.now(); }
     function mainCard() {
@@ -133,6 +135,137 @@
         var p = centerOf(a);
         return !!(p && Math.hypot(p.x - f.x, p.y - f.y) <= f.radius + p.bound);
     }
+
+    function getAvoidanceZone(ctx) {
+        if (!ctx || !isCard()) return null;
+        var x = Number(ctx.getHeartX()), y = Number(ctx.getHeartY());
+        if (!isFinite(x) || !isFinite(y)) return null;
+        var size = 12;
+        try { size = Math.max(5, Number(ctx.getHeartSize()) || 12); } catch (e) {}
+        return { x: x, y: y, radius: Math.max(30, Math.min(56, size * AVOID_ZONE_RADIUS_MULT)) };
+    }
+    function segmentTouchesCircle(x1, y1, x2, y2, radius) {
+        var dx = x2 - x1, dy = y2 - y1, lenSq = dx * dx + dy * dy;
+        var t = lenSq > 0.0001 ? Math.max(0, Math.min(1, -(x1 * dx + y1 * dy) / lenSq)) : 0;
+        var cx = x1 + dx * t, cy = y1 + dy * t;
+        return cx * cx + cy * cy <= radius * radius;
+    }
+    function awardAvoidancePoint(attack) {
+        if (avoidCounter >= AVOID_COUNTER_MAX) return;
+        if (attack) attack._mbAntispiralAvoidZoneCounted = true;
+        avoidCounter = Math.min(AVOID_COUNTER_MAX, avoidCounter + 1);
+        updateAvoidanceHud();
+    }
+    function resetAvoidanceCounter() {
+        avoidCounter = 0;
+        avoidStates.clear();
+        avoidContextType = null;
+        updateAvoidanceHud();
+    }
+    function updateAvoidanceHud() {
+        var el = document.getElementById("antispiralAvoidCounterHud");
+        if (!el) return;
+        var ctx = context(), visible = isCard() && !!ctx;
+        el.style.display = visible ? "block" : "none";
+        if (!visible) return;
+        var activeLeft = 0;
+        try {
+            if (typeof _superState !== "undefined" && _superState.antispiralActive)
+                activeLeft = Math.max(0, (Number(_superState.antispiralDurationUntil) - now()) / 1000);
+        } catch (e) {}
+        el.textContent = activeLeft > 0
+            ? "🌀 ПРОХОДЫ " + avoidCounter + "/100 · СЖАТИЕ " + activeLeft.toFixed(1) + "с"
+            : "🌀 ПРОХОДЫ " + avoidCounter + "/100 · SUPER " + (avoidCounter / 10).toFixed(1) + "с";
+    }
+    function updateAvoidanceCounter() {
+        var ctx = context();
+        if (!ctx) return;
+        if (!isCard()) {
+            if (avoidCounter || avoidStates.size) resetAvoidanceCounter();
+            return;
+        }
+        if (avoidContextType !== ctx.type) {
+            if (avoidContextType !== null) resetAvoidanceCounter();
+            avoidContextType = ctx.type;
+        }
+        if (avoidCounter >= AVOID_COUNTER_MAX ||
+            (typeof _superState !== "undefined" && _superState.antispiralActive)) {
+            avoidStates.clear();
+            updateAvoidanceHud();
+            return;
+        }
+        var zone = getAvoidanceZone(ctx);
+        if (!zone) return;
+        var arrays = attackArrays(ctx), seen = new Set(), t = now();
+        var player = getPlayerObject(ctx);
+        for (var i = 0; i < arrays.length; i++) {
+            var list = arrays[i];
+            for (var j = 0; j < list.length; j++) {
+                var a = list[j];
+                if (!a || typeof a !== "object" || seen.has(a) || a === player ||
+                    a._mbAntispiralAvoidZoneCounted) continue;
+                seen.add(a);
+                var p = centerOf(a);
+                if (!p) continue;
+                var rx = p.x - zone.x, ry = p.y - zone.y;
+                var edge = zone.radius + Math.max(0, Math.min(14, Number(p.bound) || 0));
+                var inside = rx * rx + ry * ry <= edge * edge;
+                var state = avoidStates.get(a);
+                if (a._mbAntispiralAvoidZonePlayerHit) {
+                    if (state) state.hit = true;
+                    continue;
+                }
+                if (!state) {
+                    avoidStates.set(a, { entered:false, inside:inside, prevX:rx, prevY:ry, lastSeen:t, hit:false });
+                    continue;
+                }
+                state.lastSeen = t;
+                if (state.hit) continue;
+                var crossed = segmentTouchesCircle(state.prevX, state.prevY, rx, ry, edge);
+                var wasOutside = !state.inside;
+                if (!state.entered && wasOutside && crossed) {
+                    if (inside) {
+                        state.entered = true;
+                        state.inside = true;
+                    } else {
+                        awardAvoidancePoint(a);
+                        avoidStates.delete(a);
+                        continue;
+                    }
+                } else if (state.entered && state.inside && !inside) {
+                    awardAvoidancePoint(a);
+                    avoidStates.delete(a);
+                    continue;
+                } else if (state.entered && inside) {
+                    state.inside = true;
+                } else if (!state.entered) {
+                    state.inside = inside;
+                }
+                state.prevX = rx;
+                state.prevY = ry;
+            }
+        }
+        // Снаряд, исчезнувший внутри кольца, не считается безопасно прошедшим.
+        avoidStates.forEach(function(state, attack) {
+            if (!seen.has(attack) && t - state.lastSeen > 90) avoidStates.delete(attack);
+        });
+        updateAvoidanceHud();
+    }
+    window.MBAntiSpiralMarkAvoidanceZoneHit = function(attack) {
+        if (!attack || typeof attack !== "object") return;
+        attack._mbAntispiralAvoidZonePlayerHit = true;
+        var state = avoidStates.get(attack);
+        if (state) state.hit = true;
+    };
+    window.MBAntiSpiralGetAvoidCounter = function() { return avoidCounter; };
+    window.MBAntiSpiralConsumeAvoidCounter = function() {
+        var value = avoidCounter;
+        avoidCounter = 0;
+        avoidStates.clear();
+        updateAvoidanceHud();
+        return value;
+    };
+    window.MBAntiSpiralResetAvoidCounter = resetAvoidanceCounter;
 
     var VELOCITY_KEYS = ["spd", "spdX", "spdY", "vx", "vy", "speedX", "speedY", "velocityX", "velocityY"];
     function getVelocityKeys(a) {
@@ -368,6 +501,29 @@
         c.restore();
     }
 
+    function drawAvoidanceZone(c, ctxB, frameTime) {
+        var zone = getAvoidanceZone(ctxB);
+        if (!zone || !c) return;
+        var active = typeof _superState !== "undefined" && _superState.antispiralActive;
+        var t = Number(frameTime) || now();
+        c.save();
+        var glow = c.createRadialGradient(zone.x, zone.y, zone.radius * 0.48, zone.x, zone.y, zone.radius * 1.08);
+        glow.addColorStop(0, "rgba(90,175,255,0)");
+        glow.addColorStop(0.78, active ? "rgba(92,184,255,0.012)" : "rgba(92,184,255,0.035)");
+        glow.addColorStop(1, "rgba(92,184,255,0)");
+        c.fillStyle = glow;
+        c.beginPath(); c.arc(zone.x, zone.y, zone.radius * 1.08, 0, Math.PI * 2); c.fill();
+        c.globalAlpha = active ? 0.13 : 0.28;
+        c.strokeStyle = "#8fcfff"; c.lineWidth = 1;
+        c.setLineDash([5, 8]); c.lineDashOffset = -t / 100;
+        c.beginPath(); c.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2); c.stroke();
+        c.setLineDash([]);
+        c.globalAlpha = active ? 0.10 : 0.18;
+        c.strokeStyle = "#d9f3ff";
+        c.beginPath(); c.arc(zone.x, zone.y, zone.radius - 3, 0, Math.PI * 2); c.stroke();
+        c.restore();
+    }
+
     // Отрисовка вызывается из renderArena: эффект находится внутри игрового
     // canvas и поэтому всегда остаётся позади атак, игрока и интерфейса.
     function drawFieldOnArena(c, frameTime) {
@@ -576,8 +732,11 @@
             var drawCtx = renderContext && typeof renderContext.drawImage === "function"
                 ? renderContext
                 : (typeof ctx !== "undefined" && ctx ? ctx : null);
-            if (field && bossCtx && bossCtx.type !== "arena" && drawCtx) {
-                try { drawFieldOnArena(drawCtx, now()); } catch (e) {}
+            if (drawCtx && bossCtx) {
+                try { drawAvoidanceZone(drawCtx, bossCtx, now()); } catch (e) {}
+                if (field && bossCtx.type !== "arena") {
+                    try { drawFieldOnArena(drawCtx, now()); } catch (e) {}
+                }
             }
             return result;
         };
@@ -728,6 +887,7 @@
             stopField(true);
             usesThisFight = 0;
             trackedBossType = null;
+            resetAvoidanceCounter();
             return originalReset.apply(this, arguments);
         };
         wrappedReset._mbVoidWrapped = true;
@@ -735,6 +895,11 @@
     }
 
     setInterval(updateButton, 180);
-    if (document.readyState === "complete" || document.readyState === "interactive") setTimeout(updateButton, 0);
+    setInterval(updateAvoidanceCounter, 45);
+    setInterval(updateAvoidanceHud, 180);
+    if (document.readyState === "complete" || document.readyState === "interactive") {
+        setTimeout(updateButton, 0);
+        setTimeout(updateAvoidanceHud, 0);
+    }
     else document.addEventListener("DOMContentLoaded", updateButton, { once: true });
 })();
