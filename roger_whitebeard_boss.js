@@ -3433,6 +3433,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
     }
 
     function hitPlayer(dmg, sourceAction, damageCategory) {
+        if (typeof window.MBGurrenIsBurrowed === "function" && window.MBGurrenIsBurrowed()) return;
         if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyIncomingDamage==="function") {
             dmg=window.MBBossTestModifyIncomingDamage(dmg,"rwb");
             if(dmg<=0)return;
