@@ -1364,7 +1364,6 @@ function applyWaystarHit(dmg, textMsg, sourceAction, damageCategory) {
         dmg=window.MBBossTestModifyIncomingDamage(dmg,"waystar");
         if(dmg<=0)return;
     }
-    if (typeof window.MBGurrenBlockSourceAttack === "function" && window.MBGurrenBlockSourceAttack(sourceAction)) return;
     if (typeof window.MBGurrenReduceIncomingDamage === "function") dmg = window.MBGurrenReduceIncomingDamage(dmg);
     if (waystarEvolutionChallenge) dmg = Math.ceil((Number(dmg) || 0) * 1.25);
     // ★ БЕЛОУС: 10% поглощение урона ★
@@ -1402,6 +1401,7 @@ function applyWaystarHit(dmg, textMsg, sourceAction, damageCategory) {
         var geRedirectedDamage = window.MBGoldExperienceRedirectDamage(dmg, typeof getBossContext === "function" ? getBossContext() : null, sourceAction);
         if (geRedirectedDamage !== null) { dmg = geRedirectedDamage; textMsg = "удар по Gold Experience. Джорно получает 50% урона"; }
     }
+    if (typeof window.MBGurrenBlockSourceAttack === "function" && window.MBGurrenBlockSourceAttack(sourceAction)) return;
     var avoidanceHpBefore = Math.max(0, Number(waystarPlayerHp) || 0);
     waystarPlayerHp = Math.max(0, waystarPlayerHp - Math.max(0, Number(dmg) || 0));
     var takabaWaystarHpLost = Math.max(0, avoidanceHpBefore - Math.max(0, Number(waystarPlayerHp) || 0));
