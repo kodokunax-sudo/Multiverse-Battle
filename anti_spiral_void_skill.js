@@ -46,6 +46,28 @@
         if (Array.isArray(arr) && out.indexOf(arr) < 0) out.push(arr);
     }
 
+    // Защитная проверка: игрок никогда не является целью «БЕЗДНЫ»,
+    // даже если его объект случайно окажется в одном из массивов атак.
+    function getPlayerObject(ctx) {
+        if (!ctx) return null;
+        try {
+            switch (ctx.type) {
+                case "arena": return typeof heart !== "undefined" ? heart : null;
+                case "waystar": return typeof waystarPlayer !== "undefined" ? waystarPlayer : null;
+                case "stone": return typeof livingStonePlayer !== "undefined" ? livingStonePlayer : null;
+                case "stoneSuper": return typeof window.getLivingStoneSuperHeart === "function" ? window.getLivingStoneSuperHeart() : null;
+                case "rwb": return typeof window.getRWBPlayer === "function" ? window.getRWBPlayer() : null;
+                case "antispiral": return typeof window.getAntiSpiralBossPlayer === "function" ? window.getAntiSpiralBossPlayer() : null;
+                default: return null;
+            }
+        } catch (e) { return null; }
+    }
+
+    function isPlayerObject(a, ctx) {
+        var player = getPlayerObject(ctx);
+        return !!(player && a === player);
+    }
+
     function attackArrays(ctx) {
         if (ctx && typeof window.MBAntiSpiralGetAttackArrays === "function") {
             var shared = window.MBAntiSpiralGetAttackArrays(ctx);
@@ -178,6 +200,11 @@
                 var a = arr[j];
                 if (!a || typeof a !== "object" || seen.has(a)) continue;
                 seen.add(a);
+                if (isPlayerObject(a, ctx)) {
+                    restoreSlowAttack(a);
+                    field.slowedTargets.delete(a);
+                    continue;
+                }
                 if (slowAttack(a, field)) field.slowedTargets.add(a);
                 else if (field.slowedTargets.has(a)) {
                     restoreSlowAttack(a);
@@ -236,6 +263,7 @@
                 var a = arrays[i][j];
                 if (!a || typeof a !== "object" || seen.has(a) || a._mbAntiVoidErased) continue;
                 seen.add(a);
+                if (isPlayerObject(a, ctx)) continue;
                 if (Object.keys(dimensions(a)).length && inField(a, f)) targets.push(a);
             }
         }
