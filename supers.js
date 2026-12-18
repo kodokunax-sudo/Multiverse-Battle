@@ -798,6 +798,20 @@ var _mbAntiSpiralVelocityKeys = ["spd", "spdX", "spdY", "vx", "vy", "speed", "sp
 function mbApplyAntiSpiralAttackCompression(ctxB) {
     if (!ctxB || typeof window.MBAntiSpiralGetAttackArrays !== "function") return;
     var arrays = window.MBAntiSpiralGetAttackArrays(ctxB);
+    var wallGroups = new Set();
+    for (var wi = 0; wi < arrays.length; wi++) {
+        var wallList = arrays[wi];
+        for (var wj = 0; wj < wallList.length; wj++) {
+            var wallBlock = wallList[wj];
+            if (wallBlock && wallBlock._mbWallAttackGroup) wallGroups.add(wallBlock._mbWallAttackGroup);
+        }
+    }
+    wallGroups.forEach(function(group) {
+        if (typeof window.MBExpandWallAttackPassage === "function") {
+            window.MBExpandWallAttackPassage(group, "super", 0.30);
+        }
+    });
+
     var seen = new Set();
     var t = Date.now();
 
@@ -811,13 +825,18 @@ function mbApplyAntiSpiralAttackCompression(ctxB) {
             if (!state) {
                 state = { original: Object.create(null), applied: Object.create(null), frozen: false };
                 var voidSlow = a._mbAntiVoidSlowState;
-                for (var d = 0; d < _mbAntiSpiralDimensionKeys.length; d++) {
-                    var dk = _mbAntiSpiralDimensionKeys[d];
-                    var dim = Number(a[dk]);
-                    if (isFinite(dim) && dim > 0) {
-                        state.original[dk] = dim;
-                        a[dk] = dim * 0.7;
-                        state.applied[dk] = a[dk];
+                var isWallBlock = !!a._mbWallAttackGroup;
+                // Для стеновой атаки меняем ширину безопасного прохода выше,
+                // сами блоки сохраняют исходные размеры.
+                if (!isWallBlock) {
+                    for (var d = 0; d < _mbAntiSpiralDimensionKeys.length; d++) {
+                        var dk = _mbAntiSpiralDimensionKeys[d];
+                        var dim = Number(a[dk]);
+                        if (isFinite(dim) && dim > 0) {
+                            state.original[dk] = dim;
+                            a[dk] = dim * 0.7;
+                            state.applied[dk] = a[dk];
+                        }
                     }
                 }
                 for (var v = 0; v < _mbAntiSpiralVelocityKeys.length; v++) {
