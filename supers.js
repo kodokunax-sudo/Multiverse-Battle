@@ -3214,20 +3214,24 @@ function mbGurrenBoostOutgoingDamage(amount) {
 }
 function mbGurrenBlockSourceAttack(sourceAction) {
     if(!mbGurrenIsEmpowered()||!sourceAction||typeof sourceAction!=="object"||sourceAction._mbGurrenBlocked)return false;
-    var x=Number(sourceAction.x),y=Number(sourceAction.y);
-    if(!Number.isFinite(x)||!Number.isFinite(y))return false;
     var stones=getGurrenStonePositions();
-    var radius=Math.max(6,Number(sourceAction.radius)||(Number(sourceAction.size)||20)*0.35);
-    for(var i=0;i<stones.length;i++){
-        if(Math.hypot(x-stones[i].x,y-stones[i].y)>stones[i].radius+radius)continue;
-        var index=_superState.gurrenTrailStones.indexOf(stones[i]);
-        if(index>=0)_superState.gurrenTrailStones.splice(index,1);
-        _superState.gurrenStoneCharges=_superState.gurrenTrailStones.length;
-        sourceAction._mbGurrenBlocked=true;
-        if(typeof showFloatingText==="function")showFloatingText("🪨 КАМЕНЬ РАЗБИТ!","#e7c39a");
-        return true;
+    if(!stones.length)return false;
+
+    // Уникальные боссы применяют разный урон через отдельные damage-handler'ы,
+    // поэтому их атаки не проходят через общий покадровый перехват обычной арены.
+    // Здесь каждый оставшийся камень работает как один гарантированный заряд защиты.
+    var stone=stones[0];
+    var index=_superState.gurrenTrailStones.indexOf(stone);
+    if(index>=0)_superState.gurrenTrailStones.splice(index,1);
+    _superState.gurrenStoneCharges=_superState.gurrenTrailStones.length;
+    sourceAction._mbGurrenBlocked=true;
+
+    var ctxB=typeof getBossContext==="function"?getBossContext():null;
+    if(ctxB&&typeof ctxB.spawnFloatingText==="function"){
+        try{ctxB.spawnFloatingText(stone.x,stone.y-18,"🪨 КАМЕНЬ РАЗБИТ!","#e7c39a");}catch(e){}
     }
-    return false;
+    if(typeof showFloatingText==="function")showFloatingText("🪨 КАМЕНЬ РАЗБИТ!","#e7c39a");
+    return true;
 }
 window.MBGurrenReduceIncomingDamage=mbGurrenReduceIncomingDamage;
 window.MBGurrenBoostOutgoingDamage=mbGurrenBoostOutgoingDamage;
