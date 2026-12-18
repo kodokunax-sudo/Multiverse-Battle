@@ -2915,6 +2915,14 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                 continue;
             }
 
+            if (rwbPlayer.invulnTimer <= 0 &&
+                typeof window.MBImAuraTryDestroyAttack === "function" &&
+                window.MBImAuraTryDestroyAttack(a, a.x, a.y, rwbPlayer.x, rwbPlayer.y)) {
+                spawnDestroyParticles(a.x, a.y, "#c77dff");
+                rwbAttacks.splice(i,1);
+                continue;
+            }
+
             var dioRWBCtx=(typeof getBossContext==="function")?getBossContext():null;
             if(rwbPlayer.invulnTimer<=0&&typeof window.dioAttackTouchesStand==="function"&&dioRWBCtx&&window.dioAttackTouchesStand(dioRWBCtx,a)){
 
