@@ -810,6 +810,7 @@
         if (asBossHp <= 0 && asPhase >= 4 && asPocketDimensionClears >= 3) asWin();
     }
     function asDamagePlayer(damage, label, sourceAction, damageCategory, standIntercepted) {
+        if (typeof window.MBGurrenIsBurrowed === "function" && window.MBGurrenIsBurrowed()) return;
         if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyIncomingDamage==="function") {
             damage=window.MBBossTestModifyIncomingDamage(damage,"antispiral");
             if(damage<=0)return;
