@@ -3211,89 +3211,237 @@
         c.stroke();
         c.restore();
     }
-    function asDrawAntiSpiralFigure(c, x, y, scale, now, opacity, enhancedFightBody) {
-        const bob=Math.sin(now/360)*2.2;
-        c.save(); c.translate(x,y+bob); c.scale(scale,scale); c.globalAlpha=opacity===undefined?1:opacity;
-        const reduceGraphics = !!(asFrameReduceGraphics);
-        c.shadowColor=enhancedFightBody?"#873bff":"#a855ff"; c.shadowBlur=reduceGraphics?3:(enhancedFightBody?28:16);
-        // Fight-only outline makes the complete silhouette visible without altering the cinematic rendering.
-        c.fillStyle=enhancedFightBody?"#0b071b":"#030207"; c.strokeStyle=enhancedFightBody?"#c9adff":"#eeeaff"; c.lineWidth=enhancedFightBody?2.5:1.6;
-        c.lineJoin="round"; c.lineCap="round";
-        // Back tendril / cape shadow.
-        c.beginPath(); c.moveTo(-13,-25);c.lineTo(-31,-3);c.lineTo(-40,29);c.lineTo(-29,18);c.lineTo(-22,4);c.lineTo(-16,23);c.closePath();c.fill();
-        // Legs, posed as if hovering in space.
-        c.beginPath();c.moveTo(-13,33);c.lineTo(-4,36);c.lineTo(-8,57);c.lineTo(-21,78);c.lineTo(-27,76);c.lineTo(-17,53);c.closePath();c.fill();c.stroke();
-        c.beginPath();c.moveTo(6,34);c.lineTo(15,31);c.lineTo(21,51);c.lineTo(34,68);c.lineTo(28,75);c.lineTo(12,57);c.lineTo(4,43);c.closePath();c.fill();c.stroke();
-        // Torso and shoulders.
-        c.beginPath();c.moveTo(-13,-18);c.lineTo(-25,-13);c.lineTo(-30,1);c.lineTo(-18,10);
-        c.lineTo(-15,28);c.lineTo(-19,38);c.lineTo(-10,43);c.lineTo(10,43);c.lineTo(18,35);
-        c.lineTo(14,17);c.lineTo(25,3);c.lineTo(19,-13);c.lineTo(10,-19);c.closePath();c.fill();c.stroke();
-        // Left arm hangs like a thin shadow.
-        c.beginPath();c.moveTo(-23,-12);c.lineTo(-32,-2);c.lineTo(-35,19);c.lineTo(-30,23);
-        c.lineTo(-25,6);c.lineTo(-15,-1);c.closePath();c.fill();c.stroke();
-        // Right arm extended, the gesture that reflects the hero's shots.
-        const gesture=(now%6000>3600&&now%6000<5200)?-9*Math.sin((now%6000-3600)/1600*Math.PI):0;
-        c.beginPath();c.moveTo(18,-13);c.lineTo(28,-7);c.lineTo(39,-18+gesture);c.lineTo(47,-27+gesture);
-        c.lineTo(50,-23+gesture);c.lineTo(42,-10+gesture);c.lineTo(29,4);c.lineTo(15,4);c.closePath();c.fill();c.stroke();
-        // White, hand-scratched contour strokes on a black body.
-        c.shadowBlur=0;c.strokeStyle="#f7f4ff";c.lineWidth=.8;c.globalAlpha*=.85;
-        const scratches=[
-            [-22,-10,-16,-5,-18,4],[-15,9,-9,16,-12,27],[-8,34,-2,29,4,34],
-            [9,-11,15,-2,11,8],[18,-8,24,-4,29,-7],[-31,2,-27,8,-30,15],
-            [-15,48,-20,57,-23,69],[12,44,17,52,25,62],[-2,-19,0,-13,3,-18]
-        ];
-        scratches.forEach(function(p){c.beginPath();c.moveTo(p[0],p[1]);c.quadraticCurveTo(p[2],p[3],p[4],p[5]);c.stroke();});
-        // Head: smooth, nearly featureless black oval with sketched white face.
-        c.globalAlpha=opacity===undefined?1:opacity;
-        c.fillStyle="#020105";c.strokeStyle="#f5f2ff";c.lineWidth=1.9;
-        c.beginPath();c.moveTo(-17,-30);c.quadraticCurveTo(-22,-58,-7,-67);c.quadraticCurveTo(2,-73,13,-63);
-        c.quadraticCurveTo(23,-50,16,-30);c.quadraticCurveTo(1,-20,-17,-30);c.closePath();c.fill();c.stroke();
-        // Tiny white etched marks at the brow and jaw keep the face uncanny.
-        c.strokeStyle="#e9e5f2";c.lineWidth=.7;c.beginPath();c.moveTo(-12,-49);c.lineTo(-7,-51);c.moveTo(7,-51);c.lineTo(12,-49);c.stroke();
-        asDrawSpiralEye(c,-8,-45,5.4,now,false);asDrawSpiralEye(c,8,-45,5.4,now,true);
-        c.fillStyle="#f9f7ff";c.beginPath();c.moveTo(-3,-34);c.lineTo(4,-34);c.lineTo(0,-28);c.closePath();c.fill();
-        // A few shifting marks in the torso imply a pattern that never settles.
-        c.globalAlpha=.5;c.strokeStyle="#9b77c8";c.lineWidth=.65;
-        c.beginPath();c.moveTo(-5,1);c.lineTo(2,9);c.lineTo(-2,19);c.moveTo(5,18);c.lineTo(10,10);c.stroke();
-        c.restore();
-        // Purple-black reality distortion follows the figure without turning it into an orb.
-        c.save();c.globalAlpha=.1+.04*Math.sin(now/170);c.strokeStyle="#a04dff";c.lineWidth=1.4;c.shadowColor="#a04dff";c.shadowBlur=10;
-        for(let i=0;i<3;i++){c.beginPath();c.ellipse(x,y-6,48*scale+i*13*scale,74*scale+i*11*scale,now*.0002*(i%2?1:-1),0,Math.PI*2);c.stroke();}
-        c.restore();
-    }
-    function asDrawAntiSpiralHead(c,x,y,scale,now,opacity) {
-        const bob=Math.sin(now/360)*1.7;
-        c.save();c.translate(x,y+bob);c.scale(scale,scale);
-        c.globalAlpha=opacity===undefined?1:opacity;
-        const reduceGraphics = !!(asFrameReduceGraphics);
-        // A floating, oversized head with the same spiral eyes as the cinematic character.
-        c.shadowColor="#9d50ff";c.shadowBlur=reduceGraphics?3:24;
-        c.strokeStyle="#c8a9ff";c.lineWidth=1.5;
-        for(let ring=0;ring<3;ring++){
-            c.save();c.rotate(now*.0003*(ring%2?-1:1)+ring*.45);
-            c.globalAlpha=(opacity===undefined?1:opacity)*(.35+ring*.12);
-            c.beginPath();c.ellipse(0,0,24+ring*7,29+ring*8,.16*ring,0,Math.PI*2);c.stroke();
-            c.restore();
+    // Hand-drawn outline helper. The silhouette stays stable while the chalk contour
+    // continuously breathes and redraws itself, matching the shifting anime linework.
+    function asDrawSketchEllipse(c, cx, cy, rx, ry, now, phase, reduceGraphics) {
+        const steps = reduceGraphics ? 30 : 58;
+        const passes = reduceGraphics ? 2 : 3;
+        for (let pass = 0; pass < passes; pass++) {
+            const passPhase = phase + pass * 1.73;
+            c.beginPath();
+            for (let i = 0; i <= steps; i++) {
+                const a = i / steps * Math.PI * 2;
+                const waveA = Math.sin(i * 1.71 + now * 0.0065 + passPhase) * (1.15 + pass * .22);
+                const waveB = Math.sin(i * 3.83 - now * 0.0047 + passPhase * 1.9) * (.72 + pass * .12);
+                const drift = Math.sin(a * 5 + now * 0.0022 + passPhase) * 1.05;
+                const px = cx + Math.cos(a) * (rx + waveA + drift + waveB);
+                const py = cy + Math.sin(a) * (ry + waveA * .72 - drift * .55 + waveB);
+                if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+            }
+            c.closePath();
+            c.globalAlpha = (pass === 0 ? .92 : pass === 1 ? .55 : .32);
+            c.lineWidth = pass === 0 ? 1.45 : (pass === 1 ? .9 : .62);
+            c.stroke();
         }
-        c.globalAlpha=opacity===undefined?1:opacity;
-        c.fillStyle="#020105";c.strokeStyle="#f5f2ff";c.lineWidth=2.1;
-        c.beginPath();c.moveTo(-18,15);c.quadraticCurveTo(-24,-13,-8,-25);
-        c.quadraticCurveTo(2,-32,14,-21);c.quadraticCurveTo(24,-8,17,15);
-        c.quadraticCurveTo(1,27,-18,15);c.closePath();c.fill();c.stroke();
-        c.strokeStyle="#e9e5f2";c.lineWidth=.8;
-        c.beginPath();c.moveTo(-13,-5);c.lineTo(-7,-7);c.moveTo(7,-7);c.lineTo(13,-5);c.stroke();
-        asDrawSpiralEye(c,-8,0,5.8,now,false);asDrawSpiralEye(c,8,0,5.8,now,true);
-        c.fillStyle="#f9f7ff";c.beginPath();c.moveTo(-3,12);c.lineTo(4,12);c.lineTo(0,18);c.closePath();c.fill();
-        c.strokeStyle="#b995ef";c.globalAlpha=(opacity===undefined?1:opacity)*.75;c.lineWidth=.8;
-        c.beginPath();c.moveTo(-15,5);c.lineTo(-11,12);c.moveTo(15,5);c.lineTo(11,12);c.stroke();
+    }
+    function asDrawSketchPolyline(c, points, now, phase, reduceGraphics) {
+        const passes = reduceGraphics ? 2 : 3;
+        for (let pass = 0; pass < passes; pass++) {
+            const passPhase = phase + pass * 2.11;
+            const moved = points.map(function (p, i) {
+                const wobbleX = Math.sin(i * 1.87 + now * .007 + passPhase) * (1.05 + pass * .42);
+                const wobbleY = Math.cos(i * 1.43 - now * .0058 + passPhase * 1.4) * (1.15 + pass * .34);
+                return [p[0] + wobbleX, p[1] + wobbleY];
+            });
+            c.beginPath();
+            for (let i = 0; i < moved.length; i++) {
+                const current = moved[i];
+                const next = moved[(i + 1) % moved.length];
+                const mx = (current[0] + next[0]) * .5;
+                const my = (current[1] + next[1]) * .5;
+                if (i === 0) c.moveTo(mx, my);
+                c.quadraticCurveTo(current[0], current[1], mx, my);
+            }
+            c.closePath();
+            c.globalAlpha = pass === 0 ? .96 : (pass === 1 ? .54 : .28);
+            c.lineWidth = pass === 0 ? 1.35 : (pass === 1 ? .82 : .55);
+            c.stroke();
+        }
+    }
+    function asDrawAntiSpiralFigure(c, x, y, scale, now, opacity, enhancedFightBody) {
+        const bob = Math.sin(now / 360) * 1.8;
+        const reduceGraphics = !!asFrameReduceGraphics;
+        const baseAlpha = opacity === undefined ? 1 : opacity;
+        c.save();
+        c.translate(x, y + bob);
+        c.scale(scale, scale);
+        c.globalAlpha = baseAlpha;
+        c.fillStyle = "#020207";
+        c.strokeStyle = "#f7f5ff";
+        c.lineJoin = "round";
+        c.lineCap = "round";
+        c.shadowColor = "#e9e4ff";
+        c.shadowBlur = reduceGraphics ? 1.5 : 7;
+
+        // Broad shoulders and a long black torso, like the reference silhouette.
+        c.beginPath();
+        c.moveTo(-19, -31);
+        c.bezierCurveTo(-38, -30, -58, -18, -72, 1);
+        c.bezierCurveTo(-88, 21, -94, 52, -88, 79);
+        c.bezierCurveTo(-83, 106, -62, 129, -39, 139);
+        c.bezierCurveTo(-18, 147, 18, 147, 39, 139);
+        c.bezierCurveTo(62, 129, 83, 106, 88, 79);
+        c.bezierCurveTo(94, 52, 88, 21, 72, 1);
+        c.bezierCurveTo(58, -18, 38, -30, 19, -31);
+        c.closePath();
+        c.fill();
+
+        // A few long, uneven shoulder strands give the outline the chalk-sketched look.
+        c.shadowBlur = 0;
+        c.strokeStyle = "#f8f6ff";
+        c.globalAlpha = baseAlpha * .9;
+        c.lineWidth = 1.05;
+        for (let side = -1; side <= 1; side += 2) {
+            for (let strand = 0; strand < 8; strand++) {
+                const t = strand / 7;
+                const sway = Math.sin(now * .008 + strand * 1.7 + side) * 2.2;
+                const sx = side * (23 + t * 9);
+                const sy = -25 + t * 20;
+                const ex = side * (50 + t * 38 + sway);
+                const ey = 4 + t * 42 + Math.cos(now * .006 + strand) * 2.1;
+                c.beginPath();
+                c.moveTo(sx, sy);
+                c.quadraticCurveTo(side * (39 + t * 26) + sway, sy + 18 + t * 17, ex, ey);
+                c.stroke();
+            }
+        }
+
+        // The contour is redrawn from several slightly different chalk lines every frame.
+        const bodyContour = [
+            [-19,-31],[-34,-27],[-48,-19],[-61,-9],[-72,4],[-80,20],[-86,39],
+            [-90,58],[-87,77],[-80,96],[-68,114],[-53,128],[-36,138],[-18,143],
+            [0,145],[18,143],[36,138],[53,128],[68,114],[80,96],[87,77],
+            [90,58],[86,39],[80,20],[72,4],[61,-9],[48,-19],[34,-27],[19,-31]
+        ];
+        c.strokeStyle = "#f7f4ff";
+        c.shadowColor = "#ffffff";
+        c.shadowBlur = reduceGraphics ? 0 : 4;
+        asDrawSketchPolyline(c, bodyContour, now, 1.2, reduceGraphics);
+
+        // Large, smooth, almost featureless head.
+        c.globalAlpha = baseAlpha;
+        c.fillStyle = "#010105";
+        c.beginPath();
+        c.moveTo(-39, -18);
+        c.bezierCurveTo(-52, -49, -47, -94, -21, -111);
+        c.bezierCurveTo(-7, -122, 12, -123, 27, -108);
+        c.bezierCurveTo(49, -88, 49, -48, 37, -17);
+        c.bezierCurveTo(18, -4, -18, -4, -39, -18);
+        c.closePath();
+        c.fill();
+
+        c.strokeStyle = "#fbfaff";
+        c.shadowColor = "#ffffff";
+        c.shadowBlur = reduceGraphics ? 0 : 5;
+        asDrawSketchEllipse(c, 0, -66, 42, 53, now, 2.5, reduceGraphics);
+
+        // Fine white scratches travel across the cheeks and down into the shoulders.
+        c.shadowBlur = 0;
+        c.lineCap = "round";
+        for (let side = -1; side <= 1; side += 2) {
+            for (let mark = 0; mark < 6; mark++) {
+                const sway = Math.sin(now * .009 + mark * 1.8 + side) * 1.5;
+                const sx = side * (27 + mark * 1.5);
+                const sy = -29 + mark * 7;
+                const ex = side * (42 + mark * 2.2 + sway);
+                const ey = -3 + mark * 8;
+                c.strokeStyle = "#f4f1ff";
+                c.globalAlpha = baseAlpha * (.76 - mark * .055);
+                c.lineWidth = mark % 2 ? .72 : 1.05;
+                c.beginPath();
+                c.moveTo(sx, sy);
+                c.quadraticCurveTo(side * (34 + mark * 2) + sway, sy + 8, ex, ey);
+                c.stroke();
+            }
+        }
+
+        // White spiral eyes are larger and rougher, with a constantly moving pencil stroke.
+        c.globalAlpha = baseAlpha;
+        asDrawSpiralEye(c, -18, -69, 10.2, now, false);
+        asDrawSpiralEye(c, 18, -69, 10.2, now, true);
+
+        // Crooked white mouth and the small pointed mark beneath it.
+        c.strokeStyle = "#f6f3ff";
+        c.lineWidth = 1.8;
+        c.beginPath();
+        c.moveTo(-10, -38);
+        c.quadraticCurveTo(0, -31 + Math.sin(now * .008) * 1.1, 10, -38);
+        c.stroke();
+        c.fillStyle = "#fbfaff";
+        c.beginPath();
+        c.moveTo(-6, -27);
+        c.quadraticCurveTo(0, -25, 6, -27);
+        c.lineTo(0, -14);
+        c.closePath();
+        c.fill();
+
+        // A few additional moving white strokes keep the black surface from feeling static.
+        c.strokeStyle = "#eae6f5";
+        for (let i = 0; i < 10; i++) {
+            const px = Math.sin(i * 4.1 + now * .004) * (18 + (i % 3) * 7);
+            const py = 16 + (i * 13) % 104;
+            const drift = Math.sin(now * .009 + i * 2.3) * 3;
+            c.globalAlpha = baseAlpha * (.22 + (i % 4) * .09);
+            c.lineWidth = .55 + (i % 3) * .18;
+            c.beginPath();
+            c.moveTo(px, py);
+            c.quadraticCurveTo(px + drift, py + 4, px - drift * .6, py + 9);
+            c.stroke();
+        }
         c.restore();
-        // Compact distortion rings keep the visual anchored to the head only.
-        c.save();c.globalAlpha=.1+.045*Math.sin(now/170);c.strokeStyle="#a04dff";
-        c.lineWidth=1.3;c.shadowColor="#a04dff";c.shadowBlur=reduceGraphics?2:12;
-        for(let i=0;i<3;i++){c.beginPath();c.ellipse(x,y,25*scale+i*8*scale,31*scale+i*10*scale,now*.0002*(i%2?1:-1),0,Math.PI*2);c.stroke();}
+
+        // Only a faint violet distortion remains behind the body; no orbiting orb effect.
+        c.save();
+        c.globalAlpha = baseAlpha * (.075 + .025 * Math.sin(now / 170));
+        c.strokeStyle = "#a04dff";
+        c.lineWidth = 1.1;
+        c.shadowColor = "#a04dff";
+        c.shadowBlur = reduceGraphics ? 0 : 7;
+        c.beginPath();
+        c.ellipse(x, y + 6, 99 * scale, 143 * scale, Math.sin(now * .0002) * .025, 0, Math.PI * 2);
+        c.stroke();
         c.restore();
     }
-    function asDrawBoss(c,now) {
+    function asDrawAntiSpiralHead(c, x, y, scale, now, opacity) {
+        const bob = Math.sin(now / 360) * 1.2;
+        const reduceGraphics = !!asFrameReduceGraphics;
+        const baseAlpha = opacity === undefined ? 1 : opacity;
+        c.save();
+        c.translate(x, y + bob);
+        c.scale(scale, scale);
+        c.globalAlpha = baseAlpha;
+        c.fillStyle = "#010105";
+        c.beginPath();
+        c.moveTo(-18, 15);
+        c.bezierCurveTo(-27, -4, -24, -23, -10, -30);
+        c.bezierCurveTo(1, -37, 15, -29, 19, -15);
+        c.bezierCurveTo(25, 2, 20, 17, 15, 23);
+        c.bezierCurveTo(2, 30, -10, 28, -18, 15);
+        c.closePath();
+        c.fill();
+        c.strokeStyle = "#f8f5ff";
+        c.shadowColor = "#ffffff";
+        c.shadowBlur = reduceGraphics ? 0 : 3;
+        asDrawSketchEllipse(c, 0, -3, 21, 31, now, 4.3, reduceGraphics);
+        c.shadowBlur = 0;
+        asDrawSpiralEye(c, -8, -8, 5.1, now, false);
+        asDrawSpiralEye(c, 8, -8, 5.1, now, true);
+        c.strokeStyle = "#f7f4ff";
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(-4, 12);
+        c.quadraticCurveTo(0, 15 + Math.sin(now * .009) * .5, 4, 12);
+        c.stroke();
+        c.fillStyle = "#ffffff";
+        c.beginPath();
+        c.moveTo(-2.5, 16);
+        c.lineTo(2.5, 16);
+        c.lineTo(0, 21);
+        c.closePath();
+        c.fill();
+        c.restore();
+    }
+    function asDrawBoss(c, now) {
         var gurrenBossLock = typeof window.MBGurrenGetBossLockPosition === "function"
             ? window.MBGurrenGetBossLockPosition("antispiral") : null;
         if (gurrenBossLock) { asBoss.x = gurrenBossLock.x; asBoss.y = gurrenBossLock.y; }
@@ -3305,38 +3453,25 @@
             asDrawAntiSpiralHead(c, asBoss.x - 69, asBoss.y + 24, 0.58, now + 280, .22);
             asDrawAntiSpiralHead(c, asBoss.x + 69, asBoss.y + 24, 0.58, now - 360, .22);
         }
-        const reduceGraphics = !!(asFrameReduceGraphics);
+        const reduceGraphics = !!asFrameReduceGraphics;
         if (asBossExposed > 0) {
             c.save();
-            c.globalAlpha = .42 + Math.sin(asFrame * .32) * .18;
-            c.strokeStyle = "#8effff"; c.shadowColor = "#6ffaff"; c.shadowBlur = reduceGraphics ? 4 : 24; c.lineWidth = 2.5;
-            c.beginPath(); c.ellipse(asBoss.x, asBoss.y + 37, 25 + Math.sin(asFrame * .15) * 5, 31 + Math.sin(asFrame * .15) * 5, 0, 0, Math.PI * 2); c.stroke();
+            c.globalAlpha = .36 + Math.sin(asFrame * .32) * .14;
+            c.strokeStyle = "#e9ddff";
+            c.shadowColor = "#b98cff";
+            c.shadowBlur = reduceGraphics ? 1 : 9;
+            c.lineWidth = 1.7;
+            c.beginPath();
+            c.ellipse(asBoss.x, asBoss.y + 88, 61 + Math.sin(asFrame * .15) * 4,
+                73 + Math.sin(asFrame * .15) * 4, 0, 0, Math.PI * 2);
+            c.stroke();
             c.restore();
         }
-        // Rotating dimensional halo and orbiting energy fragments, visible during the fight only.
+        // Draw the complete reference-style silhouette during the actual boss fight.
         c.save();
-        c.translate(asBoss.x, asBoss.y + 25);
-        c.globalAlpha=.68+.12*Math.sin(now/170);
-        c.shadowColor="#a04cff";c.shadowBlur=reduceGraphics?4:24;c.lineWidth=1.6;
-        for(let ring=0;ring<4;ring++){
-            c.save();c.rotate(now*.00035*(ring%2?-1:1)+ring*.52);
-            c.strokeStyle=ring%2?"#6cecff":"#bf76ff";
-            c.globalAlpha=.28+ring*.09;
-            c.beginPath();c.ellipse(0,0,asBoss.size+18+ring*12,11+ring*5,.22*ring,0,Math.PI*2);c.stroke();
-            c.restore();
-        }
-        for(let shard=0;shard<7;shard++){
-            const angle=now*.0011+shard*Math.PI*2/7;
-            const radius=asBoss.size+28+Math.sin(now/240+shard)*7;
-            const sx=Math.cos(angle)*radius,sy=Math.sin(angle)*radius*.62;
-            c.fillStyle=shard%2?"#7cecff":"#e0b4ff";c.globalAlpha=.62+.3*Math.sin(now/150+shard);
-            c.beginPath();c.moveTo(sx,sy-3.2);c.lineTo(sx+2.5,sy);c.lineTo(sx,sy+3.2);c.lineTo(sx-2.5,sy);c.closePath();c.fill();
-        }
-        c.restore();
-        c.save();
-        c.translate(asBoss.x, asBoss.y + 43);
+        c.translate(asBoss.x, asBoss.y + 70);
         c.rotate(asGravityDirection * Math.PI / 2);
-        asDrawAntiSpiralHead(c, 0, -35, 1.05 * (asBoss.size / 48), now, 1);
+        asDrawAntiSpiralFigure(c, 0, 0, 1.04 * (asBoss.size / 48), now, 1, true);
         c.restore();
     }
     function asDrawRedHeart(c,x,y,now,shot) {
