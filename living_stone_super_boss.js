@@ -4350,8 +4350,15 @@ n        }
                 amount = window.MBBossTestModifyOutgoingDamage(amount, 1);
             }
             if (!(amount > 0)) return true;
+            var nativeHpBefore = typeof livingStoneBossHp !== "undefined"
+                ? Math.max(0, Number(livingStoneBossHp) || 0)
+                : Math.max(0, Number(ls2BossHp) || 0);
             if (typeof livingStoneBossHp !== "undefined") livingStoneBossHp = Math.max(0, livingStoneBossHp - amount);
             ls2BossHp = typeof livingStoneBossHp !== "undefined" ? livingStoneBossHp : Math.max(0, ls2BossHp - amount);
+            var nativeAppliedDamage = Math.max(0, nativeHpBefore - Math.max(0, Number(ls2BossHp) || 0));
+            if (nativeAppliedDamage > 0 && typeof window.MBTakabaRegisterUniqueBossHit === "function") {
+                window.MBTakabaRegisterUniqueBossHit(nativeAppliedDamage, "stoneSuper");
+            }
             if (typeof livingStoneBossFlash !== "undefined") livingStoneBossFlash = 7;
             if (typeof currentEnemy !== "undefined" && currentEnemy) currentEnemy.hp = ls2BossHp;
             if (!ls2ChaseTriggered && !ls2EscapeTriggered && ls2BossHp <= ls2BossMaxHp * 0.05) {
@@ -4368,7 +4375,12 @@ n        }
         if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") {
             amount=window.MBBossTestModifyOutgoingDamage(amount,1);
         }
+        var standaloneHpBefore = Math.max(0, Number(ls2BossHp) || 0);
         ls2BossHp=Math.max(0,ls2BossHp-Number(amount));
+        var standaloneAppliedDamage = Math.max(0, standaloneHpBefore - Math.max(0, Number(ls2BossHp) || 0));
+        if (standaloneAppliedDamage > 0 && typeof window.MBTakabaRegisterUniqueBossHit === "function") {
+            window.MBTakabaRegisterUniqueBossHit(standaloneAppliedDamage, "stoneSuper");
+        }
         if (ls2BossHp<=0) {
             if (typeof window!=="undefined" && window.__mbBossTestMode && window.__mbBossTestMode.kind==="unique" && Number(window.__mbBossTestMode.bossWave)===2000) {
                 ls2Stop(false);
