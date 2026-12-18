@@ -3477,9 +3477,6 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         // ★ 5. Минимум 1 урона ★
         dmg = Math.max(1, Math.floor(dmg));
 
-        if (typeof onTakabaDamageTaken === "function") {
-            try { onTakabaDamageTaken(dmg); } catch(e) {}
-        }
         if (typeof window.MBKarsProcessIncomingDamage === "function") dmg = window.MBKarsProcessIncomingDamage(dmg);
         if (sourceAction && typeof window.MBGoldExperienceRedirectDamage === "function") {
             var geRedirectedDamage = window.MBGoldExperienceRedirectDamage(dmg, typeof getBossContext === "function" ? getBossContext() : null, sourceAction);
@@ -3493,8 +3490,12 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             if (typeof window.rwbAddFlash === "function") window.rwbAddFlash(7,"#ffe27a");
             return;
         }
-        var avoidanceHpBefore = Number(rwbPlayer.hp) || 0;
-        rwbPlayer.hp -= dmg;
+        var avoidanceHpBefore = Math.max(0, Number(rwbPlayer.hp) || 0);
+        rwbPlayer.hp = Math.max(0, avoidanceHpBefore - Math.max(0, Number(dmg) || 0));
+        var takabaRwbHpLost = Math.max(0, avoidanceHpBefore - Math.max(0, Number(rwbPlayer.hp) || 0));
+        if (takabaRwbHpLost > 0 && typeof window.onTakabaDamageTaken === "function") {
+            try { window.onTakabaDamageTaken(takabaRwbHpLost); } catch(e) {}
+        }
         if (sourceAction && rwbPlayer.hp < avoidanceHpBefore &&
             typeof window.MBAntiSpiralMarkAvoidanceZoneHit === "function") {
             window.MBAntiSpiralMarkAvoidanceZoneHit(sourceAction);
