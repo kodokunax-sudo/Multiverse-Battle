@@ -5480,7 +5480,7 @@ window.drawMarkPixelHeart = function(targetCtx, size) {
 var mbAntiSpiralHeartOverlay = null;
 var mbAntiSpiralHeartOverlayLastSeenAt = 0;
 var mbAntiSpiralHeartOverlayHideTimer = null;
-function drawAntiSpiralMainHeartGif(targetCtx, size) {
+function drawAntiSpiralMainHeartGif(targetCtx, size, options) {
     if (!targetCtx || !targetCtx.canvas || typeof document === "undefined" ||
         !document.body || typeof targetCtx.getTransform !== "function") return false;
     try {
@@ -5529,7 +5529,8 @@ function drawAntiSpiralMainHeartGif(targetCtx, size) {
         image.style.top = (rect.top + matrix.f * canvasScaleY) + "px";
         // Наследуем обычный наклон сердца при движении игрока.
         var heartAngle = Math.atan2(matrix.b, matrix.a);
-        image.style.transform = "translate(-50%, -50%) rotate(" + heartAngle + "rad)";
+        var movementAngle = Number(options && options.movementRotation) || 0;
+        image.style.transform = "translate(-50%, -50%) rotate(" + (heartAngle + movementAngle) + "rad)";
         image.style.width = (maxSide * transformScaleX * canvasScaleX) + "px";
         image.style.height = (maxSide * transformScaleY * canvasScaleY) + "px";
         image.style.display = "block";
@@ -5612,8 +5613,63 @@ function drawGodUsoppHeartImage(targetCtx, size) {
     }
 }
 
+// Общая анимация движения для пользовательских PNG/GIF-моделей в разных аренах.
+// Каждая canvas-арена хранит собственную последнюю позицию игрока.
+var mbSecretHeartMotionByCanvas = typeof WeakMap !== "undefined" ? new WeakMap() : null;
+function mbGetSecretHeartMotion(targetCtx, x, y) {
+    var fallback = { moving: false, movementRotation: 0, facingRight: false };
+    try {
+        if (!targetCtx || !targetCtx.canvas || !mbSecretHeartMotionByCanvas) return fallback;
+        var px = Number(x), py = Number(y);
+        // В большинстве уникальных арен сердце уже перенесено в локальную точку (0, 0).
+        // Тогда реальная позиция берётся из матрицы canvas. Роджер/Белоус передают x/y напрямую.
+        if (!(Math.abs(px) > 1 || Math.abs(py) > 1) && typeof targetCtx.getTransform === "function") {
+            var matrix = targetCtx.getTransform();
+            px = Number(matrix.e) || 0;
+            py = Number(matrix.f) || 0;
+        }
+        if (!Number.isFinite(px) || !Number.isFinite(py)) return fallback;
+
+        var canvas = targetCtx.canvas;
+        var state = mbSecretHeartMotionByCanvas.get(canvas);
+        if (!state) {
+            state = { x: px, y: py, facingRight: false };
+            mbSecretHeartMotionByCanvas.set(canvas, state);
+            return fallback;
+        }
+        var dx = px - state.x;
+        var dy = py - state.y;
+        var distance = Math.hypot(dx, dy);
+        state.x = px;
+        state.y = py;
+
+        // Сохраняем взгляд при движении по вертикали и после полной остановки.
+        if (dx > 0.2) state.facingRight = true;
+        else if (dx < -0.2) state.facingRight = false;
+
+        var moving = distance > 0.35 && distance < 100;
+        var movementRotation = 0;
+        if (moving) {
+            movementRotation = Math.max(-0.2, Math.min(0.2,
+                (dx / distance) * 0.18 - (dy / distance) * 0.07));
+        }
+        return {
+            moving: moving,
+            movementRotation: movementRotation,
+            facingRight: !!state.facingRight
+        };
+    } catch (e) {
+        return fallback;
+    }
+}
+
 function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
     if (!targetCtx) return false;
+    var detectedMotion = mbGetSecretHeartMotion(targetCtx, x, y);
+    options = Object.assign({}, options || {});
+    if (typeof options.moving !== "boolean") options.moving = detectedMotion.moving;
+    if (typeof options.movementRotation !== "number") options.movementRotation = detectedMotion.movementRotation;
+    if (typeof options.facingRight !== "boolean") options.facingRight = detectedMotion.facingRight;
     // Подменяем любой общий рендер обычного сердца на модель Лаганна во второй форме.
     var gurrenForm2Active = typeof _superState !== "undefined" &&
         _superState && _superState.gurrenTransformed === true &&
@@ -5832,7 +5888,7 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
         ctx0.strokeStyle="#dffaff"; ctx0.lineWidth=1; heartPath(ctx0,s); ctx0.stroke();
     } else if (n === "Анти-спираль" || n === "Антиспиральщик") {
         // Пока GIF загружается, используем прежний вариант сердца без визуального скачка.
-        if (!drawAntiSpiralMainHeartGif(ctx0, s)) {
+        if (!drawAntiSpiralMainHeartGif(ctx0, s, options)) {
             fillHeart(ctx0, s, "#09090f", "#ff4fc8", 2, null);
             ctx0.strokeStyle="#7d36ff"; ctx0.lineWidth=Math.max(1,s*.12);
             ctx0.beginPath();
