@@ -3430,7 +3430,8 @@ n        }
         }
         for (var ai=ls2UniqueAttacks.length-1;ai>=0;ai--) {
             var a=ls2UniqueAttacks[ai];
-            var ls2UsoppProjectile = ["plate","greenStrike","boulder","boomerang","falling_star","homing","orb","rock","shell","blade","heavy","unstable"].indexOf(a.type) >= 0;
+            var ls2UsoppProjectileType = String(a.type || a.kind || "");
+            var ls2UsoppProjectile = ["plate","greenStrike","boulder","boomerang","falling_star","homing","orb","rock","shell","blade","heavy","unstable"].indexOf(ls2UsoppProjectileType) >= 0;
             if (ls2UsoppProjectile && Number(a.delay || 0) <= 0 &&
                 typeof _superState !== "undefined" && _superState.usoppInvuln &&
                 typeof window.MBUsoppBounceAttack === "function") {
