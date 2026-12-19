@@ -1374,7 +1374,7 @@ function drawLightningBolt(x1, y1, x2, y2, color, alpha, width, innerColor) {
 function drawSaitamaArm(f, hx, hy, hSize) {
     if (!ctx || !f || f.owner !== "Сайтама") return;
 
-    // Рука тянется от верхней кромки сердца к нижней части летящего кулака.
+    // Рука состоит из двух резиновых сегментов, соединённых подвижным локтем.
     var startX = hx;
     var startY = hy - Math.max(4, (Number(hSize) || 14) * 0.62);
     var endX = f.x;
@@ -1384,78 +1384,144 @@ function drawSaitamaArm(f, hx, hy, hSize) {
     var length = Math.sqrt(dx * dx + dy * dy) || 1;
     var nx = -dy / length;
     var ny = dx / length;
-    var phase = performance.now() / 125 + (f.armPhase || 0);
-    var wave = Math.sin(phase) * Math.min(11, 2 + length * 0.016);
-    var secondaryWave = Math.sin(phase * 0.68 + 1.2) * Math.min(4, length * 0.008);
-
-    var c1x = startX + dx * 0.32 + nx * (wave + secondaryWave);
-    var c1y = startY + dy * 0.32 + ny * (wave + secondaryWave);
-    var c2x = startX + dx * 0.72 - nx * (wave * 0.82 - secondaryWave);
-    var c2y = startY + dy * 0.72 - ny * (wave * 0.82 - secondaryWave);
+    var phase = performance.now() / 175 + (f.armPhase || 0);
+    var bend = Math.sin(phase) * Math.min(20, Math.max(7, length * 0.055));
+    var elbowX = startX + dx * 0.52 + nx * bend;
+    var elbowY = startY + dy * 0.52 + ny * bend;
     var baseWidth = Math.max(9, Math.min(17, (Number(hSize) || 14) * 0.92));
-    var armWidth = baseWidth * (1 - Math.min(0.16, length / 3000));
+    var upperWidth = baseWidth * 1.02;
+    var lowerWidth = baseWidth * 0.9;
     var alpha = f.life > 10 ? 1 : Math.max(0, f.life / 10);
+
+    // Контрольные точки двух независимых кривых дают руке настоящий локтевой изгиб.
+    var upperC1 = {
+        x: startX + dx * 0.19 + nx * bend * 0.35,
+        y: startY + dy * 0.19 + ny * bend * 0.35
+    };
+    var upperC2 = {
+        x: elbowX - dx * 0.18 + nx * bend * 0.32,
+        y: elbowY - dy * 0.18 + ny * bend * 0.32
+    };
+    var lowerC1 = {
+        x: elbowX + dx * 0.17 - nx * bend * 0.28,
+        y: elbowY + dy * 0.17 - ny * bend * 0.28
+    };
+    var lowerC2 = {
+        x: endX - dx * 0.2 - nx * bend * 0.12,
+        y: endY - dy * 0.2 - ny * bend * 0.12
+    };
+
+    function drawRubberSegment(from, to, c1, c2, width, lightOffset) {
+        ctx.beginPath();
+        ctx.moveTo(from.x, from.y);
+        ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, to.x, to.y);
+        ctx.strokeStyle = "#701713";
+        ctx.lineWidth = width + 5;
+        ctx.shadowColor = "#e52c20";
+        ctx.shadowBlur = 13;
+        ctx.stroke();
+
+        var gradient = ctx.createLinearGradient(from.x, from.y, to.x, to.y);
+        gradient.addColorStop(0, "#ff9a55");
+        gradient.addColorStop(0.48, "#ee4936");
+        gradient.addColorStop(1, "#bd171b");
+        ctx.beginPath();
+        ctx.moveTo(from.x, from.y);
+        ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, to.x, to.y);
+        ctx.strokeStyle = gradient;
+        ctx.lineWidth = width;
+        ctx.shadowBlur = 4;
+        ctx.stroke();
+
+        // Светлая продольная полоса подчёркивает резиновую поверхность.
+        var tx = to.x - from.x;
+        var ty = to.y - from.y;
+        var segmentLength = Math.sqrt(tx * tx + ty * ty) || 1;
+        var lightX = -ty / segmentLength * lightOffset;
+        var lightY = tx / segmentLength * lightOffset;
+        ctx.beginPath();
+        ctx.moveTo(from.x + lightX, from.y + lightY);
+        ctx.bezierCurveTo(
+            c1.x + lightX, c1.y + lightY,
+            c2.x + lightX, c2.y + lightY,
+            to.x + lightX, to.y + lightY
+        );
+        ctx.strokeStyle = "rgba(255, 218, 180, 0.72)";
+        ctx.lineWidth = Math.max(1.5, width * 0.19);
+        ctx.shadowBlur = 0;
+        ctx.stroke();
+
+        // Складки на каждом сегменте отдельно, чтобы подчеркнуть деление руки.
+        for (var k = 1; k <= 2; k++) {
+            var t = k / 3;
+            var u = 1 - t;
+            var px = u*u*u*from.x + 3*u*u*t*c1.x + 3*u*t*t*c2.x + t*t*t*to.x;
+            var py = u*u*u*from.y + 3*u*u*t*c1.y + 3*u*t*t*c2.y + t*t*t*to.y;
+            var vx = 3*u*u*(c1.x-from.x) + 6*u*t*(c2.x-c1.x) + 3*t*t*(to.x-c2.x);
+            var vy = 3*u*u*(c1.y-from.y) + 6*u*t*(c2.y-c1.y) + 3*t*t*(to.y-c2.y);
+            var tangentLength = Math.sqrt(vx*vx + vy*vy) || 1;
+            var foldX = -vy / tangentLength;
+            var foldY = vx / tangentLength;
+            ctx.beginPath();
+            ctx.moveTo(px - foldX * width * 0.27, py - foldY * width * 0.27);
+            ctx.lineTo(px + foldX * width * 0.27, py + foldY * width * 0.27);
+            ctx.strokeStyle = "rgba(112, 23, 19, 0.42)";
+            ctx.lineWidth = 1.3;
+            ctx.stroke();
+        }
+    }
 
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // Тёмный контур отделяет резиновую руку от эффектов арены.
-    ctx.beginPath();
-    ctx.moveTo(startX, startY);
-    ctx.bezierCurveTo(c1x, c1y, c2x, c2y, endX, endY);
-    ctx.strokeStyle = "#701713";
-    ctx.lineWidth = armWidth + 5;
-    ctx.shadowColor = "#e52c20";
-    ctx.shadowBlur = 13;
-    ctx.stroke();
-
-    var armGradient = ctx.createLinearGradient(startX, startY, endX, endY);
-    armGradient.addColorStop(0, "#ff9a55");
-    armGradient.addColorStop(0.48, "#ee4936");
-    armGradient.addColorStop(1, "#bd171b");
-    ctx.beginPath();
-    ctx.moveTo(startX, startY);
-    ctx.bezierCurveTo(c1x, c1y, c2x, c2y, endX, endY);
-    ctx.strokeStyle = armGradient;
-    ctx.lineWidth = armWidth;
-    ctx.shadowBlur = 4;
-    ctx.stroke();
-
-    // Узкая светлая полоса создаёт блеск натянутой поверхности.
-    ctx.beginPath();
-    ctx.moveTo(startX + nx * 2, startY + ny * 2);
-    ctx.bezierCurveTo(
-        c1x + nx * 2, c1y + ny * 2,
-        c2x + nx * 2, c2y + ny * 2,
-        endX + nx * 2, endY + ny * 2
+    // Сначала верхняя часть, затем предплечье.
+    drawRubberSegment(
+        { x: startX, y: startY },
+        { x: elbowX, y: elbowY },
+        upperC1, upperC2, upperWidth, 2
     );
-    ctx.strokeStyle = "rgba(255, 218, 180, 0.72)";
-    ctx.lineWidth = Math.max(1.5, armWidth * 0.19);
+    drawRubberSegment(
+        { x: elbowX, y: elbowY },
+        { x: endX, y: endY },
+        lowerC1, lowerC2, lowerWidth, 1.5
+    );
+
+    // Отдельный локтевой узел визуально разделяет две части и соединяет их.
+    var jointRadius = Math.max(5, baseWidth * 0.43);
+    var jointGradient = ctx.createRadialGradient(
+        elbowX - jointRadius * 0.3, elbowY - jointRadius * 0.35, 1,
+        elbowX, elbowY, jointRadius * 1.25
+    );
+    jointGradient.addColorStop(0, "#ffb078");
+    jointGradient.addColorStop(0.55, "#ef513a");
+    jointGradient.addColorStop(1, "#a91b1b");
+    ctx.beginPath();
+    ctx.arc(elbowX, elbowY, jointRadius, 0, Math.PI * 2);
+    ctx.fillStyle = jointGradient;
+    ctx.strokeStyle = "#701713";
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = "#e52c20";
+    ctx.shadowBlur = 9;
+    ctx.fill();
+    ctx.stroke();
+
+    // Тонкая поперечная складка делает локоть заметным, но не превращает его в шарнир робота.
+    var seamAngle = Math.atan2(dy, dx) + Math.PI / 2;
+    ctx.beginPath();
+    ctx.moveTo(
+        elbowX + Math.cos(seamAngle) * jointRadius * 0.62,
+        elbowY + Math.sin(seamAngle) * jointRadius * 0.62
+    );
+    ctx.lineTo(
+        elbowX - Math.cos(seamAngle) * jointRadius * 0.62,
+        elbowY - Math.sin(seamAngle) * jointRadius * 0.62
+    );
+    ctx.strokeStyle = "rgba(112, 23, 19, 0.58)";
+    ctx.lineWidth = 1.4;
     ctx.shadowBlur = 0;
     ctx.stroke();
-
-    // Несколько поперечных складок подчёркивают растяжение руки.
-    if (length > 45) {
-        for (var k = 0; k < 3; k++) {
-            var t = 0.28 + k * 0.2;
-            var u = 1 - t;
-            var px = u*u*u*startX + 3*u*u*t*c1x + 3*u*t*t*c2x + t*t*t*endX;
-            var py = u*u*u*startY + 3*u*u*t*c1y + 3*u*t*t*c2y + t*t*t*endY;
-            var tx = 3*u*u*(c1x-startX) + 6*u*t*(c2x-c1x) + 3*t*t*(endX-c2x);
-            var ty = 3*u*u*(c1y-startY) + 6*u*t*(c2y-c1y) + 3*t*t*(endY-c2y);
-            var tangentLength = Math.sqrt(tx*tx + ty*ty) || 1;
-            var foldX = -ty / tangentLength;
-            var foldY = tx / tangentLength;
-            ctx.beginPath();
-            ctx.moveTo(px - foldX * armWidth * 0.3, py - foldY * armWidth * 0.3);
-            ctx.lineTo(px + foldX * armWidth * 0.3, py + foldY * armWidth * 0.3);
-            ctx.strokeStyle = "rgba(112, 23, 19, 0.42)";
-            ctx.lineWidth = 1.3;
-            ctx.stroke();
-        }
-    }
     ctx.restore();
 }
 
