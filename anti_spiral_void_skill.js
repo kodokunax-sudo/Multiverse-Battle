@@ -10,7 +10,7 @@
     var TOTAL_REDUCTION = 0.80, ERASE_AT = 0.10;
     var DIMENSIONS = ["size", "radius", "width", "height", "thickness", "length", "maxRadius", "w", "h"];
     var cooldownUntil = 0, field = null, tickTimer = null;
-    var AVOID_COUNTER_MAX = 100, AVOID_ZONE_RADIUS_MULT = 3.2;
+    var AVOID_COUNTER_MAX = 100, AVOID_ZONE_RADIUS_MULT = 9.6;
     var avoidCounter = 0, avoidStates = new Map(), avoidContextType = null;
 
     function now() { return Date.now(); }
@@ -142,7 +142,7 @@
         if (!isFinite(x) || !isFinite(y)) return null;
         var size = 12;
         try { size = Math.max(5, Number(ctx.getHeartSize()) || 12); } catch (e) {}
-        return { x: x, y: y, radius: Math.max(30, Math.min(56, size * AVOID_ZONE_RADIUS_MULT)) };
+        return { x: x, y: y, radius: Math.max(90, Math.min(168, size * AVOID_ZONE_RADIUS_MULT)) };
     }
     function segmentTouchesCircle(x1, y1, x2, y2, radius) {
         var dx = x2 - x1, dy = y2 - y1, lenSq = dx * dx + dy * dy;
