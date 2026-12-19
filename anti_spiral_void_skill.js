@@ -142,7 +142,36 @@
         if (!isFinite(x) || !isFinite(y)) return null;
         var size = 12;
         try { size = Math.max(5, Number(ctx.getHeartSize()) || 12); } catch (e) {}
-        return { x: x, y: y, radius: Math.max(90, Math.min(168, size * AVOID_ZONE_RADIUS_MULT)) };
+        return { id: "blue", stamp: 0, x: x, y: y, radius: Math.max(90, Math.min(168, size * AVOID_ZONE_RADIUS_MULT)) };
+    }
+    function getAvoidanceZones(ctx) {
+        var zones = [];
+        var blueZone = getAvoidanceZone(ctx);
+        if (blueZone) zones.push(blueZone);
+
+        // «БЕЗДНА» становится второй зоной учёта на всё время существования поля.
+        // Её край виден как большая граница самой Безды и отдельно считает безопасные проходы.
+        if (field && ctx && field.contextType === ctx.type && field.endsAt > now()) {
+            zones.push({
+                id: "abyss",
+                stamp: Number(field.startedAt) || 0,
+                x: field.x,
+                y: field.y,
+                radius: field.radius
+            });
+        }
+        return zones;
+    }
+    function makeAvoidanceZoneState(point, zone) {
+        var rx = point.x - zone.x, ry = point.y - zone.y;
+        var edge = zone.radius + Math.max(0, Math.min(14, Number(point.bound) || 0));
+        return {
+            stamp: zone.stamp,
+            entered: false,
+            inside: rx * rx + ry * ry <= edge * edge,
+            prevX: rx,
+            prevY: ry
+        };
     }
     function segmentTouchesCircle(x1, y1, x2, y2, radius) {
         var dx = x2 - x1, dy = y2 - y1, lenSq = dx * dx + dy * dy;
@@ -150,11 +179,24 @@
         var cx = x1 + dx * t, cy = y1 + dy * t;
         return cx * cx + cy * cy <= radius * radius;
     }
-    function awardAvoidancePoint(attack) {
-        if (avoidCounter >= AVOID_COUNTER_MAX) return;
-        if (attack) attack._mbAntispiralAvoidZoneCounted = true;
+    function wasCountedInAvoidanceZone(attack, zoneId) {
+        var counted = attack && attack._mbAntispiralAvoidZonesCounted;
+        return !!(counted && typeof counted === "object" && counted[zoneId]);
+    }
+    function awardAvoidancePoint(attack, zoneId) {
+        if (avoidCounter >= AVOID_COUNTER_MAX || wasCountedInAvoidanceZone(attack, zoneId)) return false;
+        if (attack) {
+            try {
+                if (!attack._mbAntispiralAvoidZonesCounted ||
+                    typeof attack._mbAntispiralAvoidZonesCounted !== "object") {
+                    attack._mbAntispiralAvoidZonesCounted = {};
+                }
+                attack._mbAntispiralAvoidZonesCounted[zoneId] = true;
+            } catch (e) {}
+        }
         avoidCounter = Math.min(AVOID_COUNTER_MAX, avoidCounter + 1);
         updateAvoidanceHud();
+        return true;
     }
     function resetAvoidanceCounter() {
         avoidCounter = 0;
@@ -194,58 +236,86 @@
             updateAvoidanceHud();
             return;
         }
-        var zone = getAvoidanceZone(ctx);
-        if (!zone) return;
+
+        var zones = getAvoidanceZones(ctx);
+        if (!zones.length) return;
+        var activeZoneIds = new Set(zones.map(function(zone) { return zone.id; }));
         var arrays = attackArrays(ctx), seen = new Set(), t = now();
         var player = getPlayerObject(ctx);
+
         for (var i = 0; i < arrays.length; i++) {
             var list = arrays[i];
             for (var j = 0; j < list.length; j++) {
                 var a = list[j];
-                if (!a || typeof a !== "object" || seen.has(a) || a === player ||
-                    a._mbAntispiralAvoidZoneCounted) continue;
+                if (!a || typeof a !== "object" || seen.has(a) || a === player) continue;
                 seen.add(a);
-                var p = centerOf(a);
-                if (!p) continue;
-                var rx = p.x - zone.x, ry = p.y - zone.y;
-                var edge = zone.radius + Math.max(0, Math.min(14, Number(p.bound) || 0));
-                var inside = rx * rx + ry * ry <= edge * edge;
+
                 var state = avoidStates.get(a);
                 if (a._mbAntispiralAvoidZonePlayerHit) {
                     if (state) state.hit = true;
                     continue;
                 }
+
+                var p = centerOf(a);
+                if (!p) continue;
                 if (!state) {
-                    avoidStates.set(a, { entered:false, inside:inside, prevX:rx, prevY:ry, lastSeen:t, hit:false });
+                    state = { zones: {}, lastSeen: t, hit: false };
+                    for (var zi = 0; zi < zones.length; zi++) {
+                        state.zones[zones[zi].id] = makeAvoidanceZoneState(p, zones[zi]);
+                    }
+                    avoidStates.set(a, state);
                     continue;
                 }
+
                 state.lastSeen = t;
                 if (state.hit) continue;
-                var crossed = segmentTouchesCircle(state.prevX, state.prevY, rx, ry, edge);
-                var wasOutside = !state.inside;
-                if (!state.entered && wasOutside && crossed) {
-                    if (inside) {
-                        state.entered = true;
-                        state.inside = true;
-                    } else {
-                        awardAvoidancePoint(a);
-                        avoidStates.delete(a);
+
+                // Убираем состояние исчезнувшей зоны. Новая активация Бездыни
+                // получает свежую геометрию, не сбрасывая уже начисленные очки.
+                Object.keys(state.zones).forEach(function(zoneId) {
+                    if (!activeZoneIds.has(zoneId)) delete state.zones[zoneId];
+                });
+
+                for (var zi2 = 0; zi2 < zones.length; zi2++) {
+                    var zone = zones[zi2];
+                    if (wasCountedInAvoidanceZone(a, zone.id)) continue;
+
+                    var zoneState = state.zones[zone.id];
+                    if (!zoneState || zoneState.stamp !== zone.stamp) {
+                        state.zones[zone.id] = makeAvoidanceZoneState(p, zone);
                         continue;
                     }
-                } else if (state.entered && state.inside && !inside) {
-                    awardAvoidancePoint(a);
-                    avoidStates.delete(a);
-                    continue;
-                } else if (state.entered && inside) {
-                    state.inside = true;
-                } else if (!state.entered) {
-                    state.inside = inside;
+
+                    var rx = p.x - zone.x, ry = p.y - zone.y;
+                    var edge = zone.radius + Math.max(0, Math.min(14, Number(p.bound) || 0));
+                    var inside = rx * rx + ry * ry <= edge * edge;
+                    var crossed = segmentTouchesCircle(zoneState.prevX, zoneState.prevY, rx, ry, edge);
+                    var wasOutside = !zoneState.inside;
+
+                    if (!zoneState.entered && wasOutside && crossed) {
+                        if (inside) {
+                            zoneState.entered = true;
+                            zoneState.inside = true;
+                        } else {
+                            awardAvoidancePoint(a, zone.id);
+                            continue;
+                        }
+                    } else if (zoneState.entered && zoneState.inside && !inside) {
+                        awardAvoidancePoint(a, zone.id);
+                        continue;
+                    } else if (zoneState.entered && inside) {
+                        zoneState.inside = true;
+                    } else if (!zoneState.entered) {
+                        zoneState.inside = inside;
+                    }
+
+                    zoneState.prevX = rx;
+                    zoneState.prevY = ry;
                 }
-                state.prevX = rx;
-                state.prevY = ry;
             }
         }
-        // Снаряд, исчезнувший внутри кольца, не считается безопасно прошедшим.
+
+        // Снаряд, исчезнувший внутри любой зоны, не считается безопасно прошедшим.
         avoidStates.forEach(function(state, attack) {
             if (!seen.has(attack) && t - state.lastSeen > 90) avoidStates.delete(attack);
         });
