@@ -2877,6 +2877,18 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                 var usoppRwbVx = Number(a.vx) || 0;
                 var usoppRwbVy = Number(a.vy) || 0;
                 var usoppRwbSpeed = Math.hypot(usoppRwbVx, usoppRwbVy);
+                if (usoppRwbSpeed <= 0.01 && a.state === "flying" &&
+                    Number.isFinite(Number(a.targetX)) && Number.isFinite(Number(a.targetY))) {
+                    var usoppRwbTargetDx = Number(a.targetX) - Number(a.x);
+                    var usoppRwbTargetDy = Number(a.targetY) - Number(a.y);
+                    var usoppRwbTargetDistance = Math.hypot(usoppRwbTargetDx, usoppRwbTargetDy);
+                    var usoppRwbTargetSpeed = Number(a.speed) || Number(a.homingSpeed) || 0;
+                    if (usoppRwbTargetDistance > 0.01 && usoppRwbTargetSpeed > 0) {
+                        usoppRwbVx = usoppRwbTargetDx / usoppRwbTargetDistance * usoppRwbTargetSpeed;
+                        usoppRwbVy = usoppRwbTargetDy / usoppRwbTargetDistance * usoppRwbTargetSpeed;
+                        usoppRwbSpeed = Math.hypot(usoppRwbVx, usoppRwbVy);
+                    }
+                }
                 if (usoppRwbSpeed > 0.01 && Number.isFinite(Number(a.x)) && Number.isFinite(Number(a.y))) {
                     var usoppRwbNextX = Number(a.x) + usoppRwbVx;
                     var usoppRwbNextY = Number(a.y) + usoppRwbVy;
