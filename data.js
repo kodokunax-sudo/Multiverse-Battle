@@ -1907,7 +1907,7 @@ const customCardTemplates = {
             name: "Сайтама", universe: "OPM", damage: 200, hp: 300, speed: 4.0, sellPrice: 1500, minRebirth: 3, 
             ability: { type: "oneShot", chance: 0.05, desc: "5% ваншот" }, 
             desc: "Лысый плащ. 5% шанс убить врага с одного удара.",
-            superAbility: { name: "SUPER: ОБЫЧНЫЙ УДАР", desc: "Огромный красный кулак летит вверх, сметая все атаки. Шанс 1% ваншотнуть босса с SUPER атаки.", passive: false },
+            superAbility: { name: "SUPER: ОБЫЧНЫЙ УДАР", desc: "Красный кулак тянется вверх на гибкой резиновой руке и сметает все атаки. Кулак движется в 1,5 раза медленнее; шанс 1% ваншотнуть босса с SUPER атаки.", passive: false },
             masteryTitle: "Гонять лысого", masteryTitleId: "mastery_character_dc8f9149", masteryTitleIcon: "✦"
         },
         { 
