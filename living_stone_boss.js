@@ -27,6 +27,7 @@ let livingStoneAttackType = 0;
 let livingStoneTypeTimer = 0;
 let livingStoneShootTimer = 0;
 let livingStoneInvulnTimer = 0;
+let livingStoneHeartDamageFlashUntil = 0;
 let livingStoneShake = 0;
 let livingStoneScreenFlash = 0;
 let livingStoneScreenFlashColor = "#ffffff";
@@ -2624,6 +2625,7 @@ function damageLivingStonePlayer(dmg, sourceAction, damageCategory) {
     var takabaStoneHpBefore = Math.max(0, Number(livingStonePlayerHp) || 0);
     applyLivingStonePlayerDamage(dmg);
     var takabaStoneHpLost = Math.max(0, takabaStoneHpBefore - Math.max(0, Number(livingStonePlayerHp) || 0));
+    if (takabaStoneHpLost > 0) livingStoneHeartDamageFlashUntil = Date.now() + 420;
     if (takabaStoneHpLost > 0 && typeof window.onTakabaDamageTaken === "function") {
         try { window.onTakabaDamageTaken(takabaStoneHpLost); } catch(e) {}
     }
@@ -4140,8 +4142,8 @@ function drawLivingStonePlayer() {
         ctx.scale(gurrenScale, gurrenScale);
     }
     var markCardName = typeof getSecretHeartMainCardName === "function" ? getSecretHeartMainCardName() : "";
-    if ((markCardName === "Император Марк" || markCardName === "Антиспиральщик" || markCardName === "Анти-спираль") && typeof drawSecretHeartTexture === "function" &&
-        drawSecretHeartTexture(ctx, 0, 0, 12, markCardName, {rotation:0})) {
+    if ((markCardName === "Император Марк" || markCardName === "Антиспиральщик" || markCardName === "Анти-спираль" || markCardName === "Такаба") && typeof drawSecretHeartTexture === "function" &&
+        drawSecretHeartTexture(ctx, 0, 0, 12, markCardName, {rotation:0, damaged: Date.now() < livingStoneHeartDamageFlashUntil})) {
         if (typeof window.MBDrawGurrenHeadDrill === "function") window.MBDrawGurrenHeadDrill(ctx, 0, 0, 1);
         ctx.restore();
         return;
