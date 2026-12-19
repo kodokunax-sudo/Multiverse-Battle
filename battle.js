@@ -695,7 +695,37 @@ function moveHeart() {
     clampHeart();
 
     if (Math.random() > 0.3) {
-        arenaTrail.push({ x: heart.x, y: heart.y, life: 12, maxLife: 12, size: Math.max(1, heart.size * 0.75), color: (typeof _superState !== 'undefined' && _superState.takabaRainbowTrail) ? "hsl(" + ((performance.now()/3)%360) + ",100%,60%)" : (arenaCurrentWave === 1500 ? "rgba(38, 191, 255, 0.45)" : "rgba(255, 30, 30, 0.35)") });
+        var trailMainCard = typeof getSecretHeartMainCardName === "function" ? getSecretHeartMainCardName() : "";
+        var antiSpiralWhiteTrail = trailMainCard === "Антиспиральщик" || trailMainCard === "Анти-спираль";
+        if (antiSpiralWhiteTrail) {
+            var trailVX = Number(heart.vx) || 0;
+            var trailVY = Number(heart.vy) || 0;
+            var trailAngle = Math.atan2(trailVY, trailVX) + Math.PI;
+            if (Math.abs(trailVX) + Math.abs(trailVY) < 0.2) trailAngle += (Math.random() - 0.5) * Math.PI;
+            trailAngle += (Math.random() - 0.5) * 0.75;
+            var trailLife = 14 + Math.floor(Math.random() * 7);
+            arenaTrail.push({
+                x: heart.x + (Math.random() - 0.5) * 3,
+                y: heart.y + (Math.random() - 0.5) * 3,
+                life: trailLife,
+                maxLife: trailLife,
+                size: Math.max(1, heart.size * (0.22 + Math.random() * 0.2)),
+                color: "#ffffff",
+                antiSpiral: true,
+                angle: trailAngle,
+                length: 5 + Math.random() * 11,
+                bend: (Math.random() - 0.5) * 9,
+                split: (Math.random() - 0.5) * 4
+            });
+        } else {
+            arenaTrail.push({
+                x: heart.x, y: heart.y, life: 12, maxLife: 12,
+                size: Math.max(1, heart.size * 0.75),
+                color: (typeof _superState !== 'undefined' && _superState.takabaRainbowTrail)
+                    ? "hsl(" + ((performance.now()/3)%360) + ",100%,60%)"
+                    : (arenaCurrentWave === 1500 ? "rgba(38, 191, 255, 0.45)" : "rgba(255, 30, 30, 0.35)")
+            });
+        }
     }
 
     if (arenaAttackType === 4) {
@@ -3733,7 +3763,53 @@ function renderArena() {
     }
 
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (var i = arenaTrail.length - 1; i >= 0; i--) { var t = arenaTrail[i]; t.life--; var ratio = Math.max(0, t.life / t.maxLife); var trailRadius = Math.max(0.1, t.size * ratio); ctx.fillStyle = t.color; ctx.globalAlpha = ratio * 0.7; ctx.beginPath(); ctx.arc(t.x, t.y - 2, trailRadius, 0, Math.PI * 2); ctx.fill(); if (t.life <= 0) arenaTrail.splice(i, 1); } ctx.restore();
+    for (var i = arenaTrail.length - 1; i >= 0; i--) {
+        var t = arenaTrail[i];
+        t.life--;
+        var ratio = Math.max(0, t.life / t.maxLife);
+        if (t.antiSpiral) {
+            // Белые неровные спиральные штрихи вместо ровных голубых кругов.
+            var trailDX = Math.cos(t.angle) * t.length * ratio;
+            var trailDY = Math.sin(t.angle) * t.length * ratio;
+            var trailSX = Math.cos(t.angle + Math.PI / 2) * t.bend * ratio;
+            var trailSY = Math.sin(t.angle + Math.PI / 2) * t.bend * ratio;
+            ctx.save();
+            ctx.globalAlpha = ratio * 0.9;
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+            ctx.lineWidth = Math.max(0.55, t.size * 0.62 * ratio);
+            ctx.beginPath();
+            ctx.moveTo(t.x, t.y - 2);
+            ctx.quadraticCurveTo(
+                t.x + trailDX * 0.45 + trailSX,
+                t.y + trailDY * 0.45 + trailSY - 2,
+                t.x + trailDX,
+                t.y + trailDY - 2
+            );
+            ctx.stroke();
+
+            ctx.globalAlpha = ratio * 0.52;
+            ctx.lineWidth = Math.max(0.4, t.size * 0.24 * ratio);
+            ctx.beginPath();
+            ctx.moveTo(t.x + trailSX * 0.25, t.y + trailSY * 0.25 - 2);
+            ctx.lineTo(
+                t.x + trailDX * 0.72 - trailSY * 0.35 + t.split,
+                t.y + trailDY * 0.72 + trailSX * 0.35 - 2
+            );
+            ctx.stroke();
+            ctx.restore();
+        } else {
+            var trailRadius = Math.max(0.1, t.size * ratio);
+            ctx.fillStyle = t.color;
+            ctx.globalAlpha = ratio * 0.7;
+            ctx.beginPath();
+            ctx.arc(t.x, t.y - 2, trailRadius, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        if (t.life <= 0) arenaTrail.splice(i, 1);
+    }
+    ctx.restore();
 
     // Draw/advance extended patterns after clearing the canvas; drawing earlier erased every frame.
     if (arenaPhase === "dodge" && !takabaFreeze && arenaExtendedState && arenaAttackType >= 11 && arenaAttackType <= 20 && arenaCurrentWave !== 1500) updateExtendedArenaAttack(now);
