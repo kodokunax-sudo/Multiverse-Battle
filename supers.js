@@ -5338,6 +5338,37 @@ window.drawMarkPixelHeart = function(targetCtx, size) {
     return true;
 };
 
+// Кэшированная анимированная модель главной карты «Антиспиральщик».
+var mbAntiSpiralMainHeartGif = null;
+function drawAntiSpiralMainHeartGif(targetCtx, size) {
+    if (!targetCtx || typeof Image === "undefined") return false;
+    try {
+        if (!mbAntiSpiralMainHeartGif) {
+            mbAntiSpiralMainHeartGif = new Image();
+            mbAntiSpiralMainHeartGif.src = "Model/20261219_175325.gif";
+        }
+        var image = mbAntiSpiralMainHeartGif;
+        if (!image.complete || !image.naturalWidth || !image.naturalHeight) return false;
+
+        // Сохраняем пропорции GIF, вписывая модель в размер сердечка.
+        var maxSide = Math.max(12, Math.max(4, Number(size) || 11) * 2.9);
+        var fit = maxSide / Math.max(image.naturalWidth, image.naturalHeight);
+        var drawWidth = image.naturalWidth * fit;
+        var drawHeight = image.naturalHeight * fit;
+        targetCtx.save();
+        try {
+            targetCtx.shadowColor = "#42cfff";
+            targetCtx.shadowBlur = Math.max(2, (Number(size) || 11) * 0.48);
+            targetCtx.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+        } finally {
+            targetCtx.restore();
+        }
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
 function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
     if (!targetCtx) return false;
     // Подменяем любой общий рендер обычного сердца на модель Лаганна во второй форме.
@@ -5520,12 +5551,15 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
         ctx0.fillStyle="#a9f1ff"; ctx0.globalAlpha=.35; ctx0.fillRect(-s*1.3,-s*1.3,s*.6,s*2.6); ctx0.globalAlpha=1; ctx0.restore();
         ctx0.strokeStyle="#dffaff"; ctx0.lineWidth=1; heartPath(ctx0,s); ctx0.stroke();
     } else if (n === "Анти-спираль" || n === "Антиспиральщик") {
-        fillHeart(ctx0, s, "#09090f", "#ff4fc8", 2, "#ff00a8");
-        ctx0.strokeStyle="#7d36ff"; ctx0.lineWidth=Math.max(1,s*.12);
-        ctx0.beginPath();
-        for(var t=0;t<Math.PI*4.5;t+=.18){var rr2=s*.08+t*s*.045;var xx=Math.cos(t)*rr2, yy=Math.sin(t)*rr2; if(t===0)ctx0.moveTo(xx,yy);else ctx0.lineTo(xx,yy);}
-        ctx0.stroke();
-        dot(ctx0,0,0,s*.09,"#ffffff");
+        // Пока GIF загружается, используем прежний вариант сердца без визуального скачка.
+        if (!drawAntiSpiralMainHeartGif(ctx0, s)) {
+            fillHeart(ctx0, s, "#09090f", "#ff4fc8", 2, "#ff00a8");
+            ctx0.strokeStyle="#7d36ff"; ctx0.lineWidth=Math.max(1,s*.12);
+            ctx0.beginPath();
+            for(var t=0;t<Math.PI*4.5;t+=.18){var rr2=s*.08+t*s*.045;var xx=Math.cos(t)*rr2, yy=Math.sin(t)*rr2; if(t===0)ctx0.moveTo(xx,yy);else ctx0.lineTo(xx,yy);}
+            ctx0.stroke();
+            dot(ctx0,0,0,s*.09,"#ffffff");
+        }
     } else if (n === "Молодой Гарп") {
         /* Молодой Гарп: белая форма, длинный плащ с холодно-синим оттенком и синие узоры. */
         ctx0.save();
