@@ -2867,6 +2867,31 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
 
         for (let i = rwbAttacks.length - 1; i >= 0; i--) {
             let a = rwbAttacks[i];
+
+            // Бог Усопп: отражаем летящие снаряды до их индивидуальных collision-веток.
+            // Это важно для RWB: tickSupers вызывается уже после updateRWBAttacks().
+            if (typeof _superState !== "undefined" && _superState.usoppInvuln &&
+                typeof window.MBUsoppBounceAttack === "function" && a &&
+                a.type !== "wb_reflected_bullet" &&
+                !/warning|telegraph|wave|slash|cross|laser|beam|crack|vortex|tsunami|haki_wave/.test(String(a.type || ""))) {
+                var usoppRwbVx = Number(a.vx) || 0;
+                var usoppRwbVy = Number(a.vy) || 0;
+                var usoppRwbSpeed = Math.hypot(usoppRwbVx, usoppRwbVy);
+                if (usoppRwbSpeed > 0.01 && Number.isFinite(Number(a.x)) && Number.isFinite(Number(a.y))) {
+                    var usoppRwbNextX = Number(a.x) + usoppRwbVx;
+                    var usoppRwbNextY = Number(a.y) + usoppRwbVy;
+                    var usoppRwbPlayerRadius = Math.max(8, rwbPlayerBodyRadius + getRWBSuperHitboxBonus());
+                    var usoppRwbAttackRadius = Math.max(3, Number(a.radius) || (Number(a.size) || 8) * 0.75);
+                    var usoppRwbReach = usoppRwbPlayerRadius + usoppRwbAttackRadius + usoppRwbSpeed + 2;
+                    if (Math.hypot(usoppRwbNextX - rwbPlayer.x, usoppRwbNextY - rwbPlayer.y) <= usoppRwbReach &&
+                        window.MBUsoppBounceAttack(a, usoppRwbNextX, usoppRwbNextY,
+                            rwbPlayer.x, rwbPlayer.y, usoppRwbPlayerRadius,
+                            usoppRwbAttackRadius + usoppRwbSpeed)) {
+                        continue;
+                    }
+                }
+            }
+
             if (dioIsWindupActive() && typeof dioShouldFreezeEntity === 'function' && dioShouldFreezeEntity(a)) continue;
 
             // ★★★ ФИКС: при остановке времени — только визуал, никакой логики ★
