@@ -1594,8 +1594,9 @@
         for (let i = asMugannBullets.length - 1; i >= 0; i--) {
             const bullet = asMugannBullets[i];
             const previousX = bullet.x, previousY = bullet.y;
-            bullet.trail.push({x:bullet.x,y:bullet.y});
-            const trailLimit = reduceGraphics ? 4 : 9;
+            if (asFramePotatoGraphics) bullet.trail.length = 0;
+            else bullet.trail.push({x:bullet.x,y:bullet.y});
+            const trailLimit = asFramePotatoGraphics ? 0 : (reduceGraphics ? 4 : 9);
             if (bullet.trail.length > trailLimit) bullet.trail.shift();
             const nextX = bullet.x + bullet.vx * asTimeScale;
             const nextY = bullet.y + bullet.vy * asTimeScale;
@@ -4897,7 +4898,8 @@
                             const sx=sideIndex===0?leftX:rightX;
                             const sy=sideIndex===0?leftY:rightY;
                             const streamColor=sideIndex===0?"#ff9b72":"#77eaff";
-                            for(let strand=0;strand<3;strand++){
+                            const streamStrandCount = asFramePotatoGraphics ? 1 : 3;
+                            for(let strand=0;strand<streamStrandCount;strand++){
                                 const offset=(strand-1)*9;
                                 c.globalAlpha=.3+gather*.42;
                                 c.strokeStyle=streamColor;
@@ -4937,7 +4939,8 @@
                         c.translate(cx,cy);
                         c.rotate(asFrame*.08);
                         c.strokeStyle="#fff6e8";c.lineWidth=1.5;c.globalAlpha=.8;
-                        for(let ring=0;ring<4;ring++){
+                        const convergenceRingCount = asFramePotatoGraphics ? 1 : 4;
+                        for(let ring=0;ring<convergenceRingCount;ring++){
                             c.beginPath();
                             c.ellipse(0,0,coreRadius*(1.15+ring*.38),coreRadius*(.28+ring*.1),ring*.34,0,Math.PI*1.88);
                             c.stroke();
@@ -4950,7 +4953,8 @@
                             c.globalAlpha=.18+pulse*.45;
                             c.strokeStyle="#ffffff";c.lineWidth=1.5+pulse*2;
                             c.beginPath();c.arc(cx,cy,coreRadius*(1.8+pulse*1.8),0,Math.PI*2);c.stroke();
-                            for(let ray=0;ray<12;ray++){
+                            const convergenceRayCount = asFramePotatoGraphics ? 4 : 12;
+                            for(let ray=0;ray<convergenceRayCount;ray++){
                                 const angle=ray*Math.PI/6+asFrame*.025;
                                 const length=coreRadius*(1.7+pulse*2.2);
                                 c.globalAlpha=.15+pulse*.34;
@@ -5153,7 +5157,8 @@
                             c.save();c.translate(a.x,a.y);
                             c.globalAlpha=.5+Math.abs(Math.sin(asFrame*.24))*.42;
                             c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(24))):(24);c.lineWidth=2.2;
-                            for(let ring=0;ring<4;ring++){
+                            const chargedWellRingCount = asFramePotatoGraphics ? 1 : 4;
+                            for(let ring=0;ring<chargedWellRingCount;ring++){
                                 const radius=(a.radius*.48+ring*13+charge*17)*pulse;
                                 c.beginPath();c.ellipse(0,0,radius,radius*.56,asFrame*.025*(ring%2?1:-1),0,Math.PI*2);c.stroke();
                             }
