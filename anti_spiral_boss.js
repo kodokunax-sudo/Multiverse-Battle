@@ -3182,7 +3182,7 @@
         }
         c.scale(asPlayer.size/12,asPlayer.size/12);
         const markCardName = typeof window.getSecretHeartMainCardName === "function" ? window.getSecretHeartMainCardName() : "";
-        if (markCardName === "Император Марк" && typeof window.drawSecretHeartTexture === "function" &&
+        if ((markCardName === "Император Марк" || markCardName === "Антиспиральщик" || markCardName === "Анти-спираль") && typeof window.drawSecretHeartTexture === "function" &&
             window.drawSecretHeartTexture(c, 0, 0, 12, markCardName, {rotation:0})) {
             c.restore();
             return;
