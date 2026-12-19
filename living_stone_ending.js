@@ -739,6 +739,15 @@
         c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("✦", 0, 0.5);
         c.restore();
     }
+    function trainRoundRectPath(c,x,y,w,h,r) {
+        var radius=Math.min(Math.abs(Number(r)||0),Math.abs(w)*.5,Math.abs(h)*.5);
+        c.beginPath();
+        c.moveTo(x+radius,y);c.lineTo(x+w-radius,y);
+        c.quadraticCurveTo(x+w,y,x+w,y+radius);
+        c.lineTo(x+w,y+h-radius);c.quadraticCurveTo(x+w,y+h,x+w-radius,y+h);
+        c.lineTo(x+radius,y+h);c.quadraticCurveTo(x,y+h,x,y+h-radius);
+        c.lineTo(x,y+radius);c.quadraticCurveTo(x,y,x+radius,y);c.closePath();
+    }
     function drawTrainCar(c,x,y,s,kind,now,laneIndex) {
         var w=38*s,h=76*s,isEngine=kind==="engine",isTail=kind==="tail";
         var accent=laneIndex===0?"#e35e49":(laneIndex===2?"#e2b451":"#42a8b7");
@@ -796,7 +805,7 @@
 
         // Low roof equipment stays near the rear edge, leaving a clear running strip.
         c.fillStyle="#526a75";c.strokeStyle="#c1cdd1";c.lineWidth=.8*s;
-        c.beginPath();c.roundRect(x-w*.18,y-h*1.075,w*.36,h*.075,2*s);c.fill();c.stroke();
+        trainRoundRectPath(c,x-w*.18,y-h*1.075,w*.36,h*.075,2*s);c.fill();c.stroke();
         c.fillStyle="#273e49";
         for(var vent=0;vent<4;vent++)c.fillRect(x-w*.13+vent*w*.075,y-h*1.063,w*.035,h*.043);
 
@@ -804,13 +813,13 @@
         c.fillStyle="#142b39";c.strokeStyle="#c0d0d5";c.lineWidth=.85*s;
         for(var win=0;win<3;win++){
             var wx=x-w*.59+win*w*.39;
-            c.beginPath();c.roundRect(wx,y-h*.75,w*.29,h*.20,2*s);c.fill();c.stroke();
+            trainRoundRectPath(c,wx,y-h*.75,w*.29,h*.20,2*s);c.fill();c.stroke();
             c.fillStyle="rgba(150,225,244,.58)";
             c.fillRect(wx+1.5*s,y-h*.735,w*.25,h*.045);
             c.fillStyle="#142b39";
         }
         c.fillStyle="#304956";c.strokeStyle="#aebfc6";c.lineWidth=.8*s;
-        c.beginPath();c.roundRect(x-w*.105,y-h*.51,w*.21,h*.34,1.5*s);c.fill();c.stroke();
+        trainRoundRectPath(c,x-w*.105,y-h*.51,w*.21,h*.34,1.5*s);c.fill();c.stroke();
         c.fillStyle="rgba(150,225,244,.3)";c.fillRect(x-w*.075,y-h*.48,w*.15,h*.12);
         c.fillStyle=accent;c.fillRect(x-w*.77,y-h*.285,w*1.54,h*.045);
         c.fillStyle="rgba(255,255,255,.52)";c.fillRect(x-w*.74,y-h*.235,w*1.48,h*.012);
@@ -832,9 +841,9 @@
         }else if(isTail){
             // The final carriage has an unmistakable rear wall, door and red marker lights.
             c.fillStyle="#172a35";c.strokeStyle="#e1e9eb";c.lineWidth=1.25*s;
-            c.beginPath();c.roundRect(x-w*.51,y-h*.80,w*1.02,h*.57,3*s);c.fill();c.stroke();
+            trainRoundRectPath(c,x-w*.51,y-h*.80,w*1.02,h*.57,3*s);c.fill();c.stroke();
             c.fillStyle="#263f4a";c.strokeStyle="#9fb4bc";c.lineWidth=.8*s;
-            c.beginPath();c.roundRect(x-w*.13,y-h*.72,w*.26,h*.39,1.5*s);c.fill();c.stroke();
+            trainRoundRectPath(c,x-w*.13,y-h*.72,w*.26,h*.39,1.5*s);c.fill();c.stroke();
             c.fillStyle="#ff4e4b";c.shadowColor="#ff3434";c.shadowBlur=reduced?0:9*s;
             c.beginPath();c.arc(x-w*.43,y-h*.19,4*s,0,Math.PI*2);c.fill();
             c.beginPath();c.arc(x+w*.43,y-h*.19,4*s,0,Math.PI*2);c.fill();
