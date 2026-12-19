@@ -100,7 +100,7 @@ function launchUniqueTrainingBoss(m){
     unlockUniqueForTest(m);
     if(m.bossWave===200)startLivingStoneFight("light");
     else if(m.bossWave===500)startWaystarFight("light");
-    else if(m.bossWave===1000)startRogerWhitebeardFight("potato");
+    else if(m.bossWave===1000)startRogerWhitebeardFight("light");
     else if(m.bossWave===1500&&window.startAntiSpiralBossFight)window.startAntiSpiralBossFight();
     else if(m.bossWave===2000)window.startLivingStoneSuperFight("light");
     else throw new Error("unsupported_unique_boss_"+m.bossWave);
