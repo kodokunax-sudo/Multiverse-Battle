@@ -2523,6 +2523,14 @@ function checkLivingStoneCollisions() {
             }
         }
 
+        if (hit && typeof window.MBUsoppBounceAttack === "function" &&
+            window.MBUsoppBounceAttack(a,
+                Number.isFinite(Number(a.x)) ? Number(a.x) : px,
+                Number.isFinite(Number(a.y)) ? Number(a.y) : py,
+                px, py, ph,
+                Math.max(3, Number(a.size) || Number(a.radius) || Number(a.width) / 2 || 8))) {
+            continue;
+        }
         if (hit) {
             if (a.type === "falling_star") {
                 var starX = a.x, starY = a.y, starDmg = a.damage;
