@@ -2136,12 +2136,12 @@ window.MBUsoppBounceAttack = function(attack, attackX, attackY, playerX, playerY
     // конечную точку вместо vx/vy. Для них восстанавливаем направление полёта.
     if (!hasVelocity && attack.state === "flying" &&
         Number.isFinite(Number(attack.targetX)) && Number.isFinite(Number(attack.targetY)) &&
-        Number(attack.speed) > 0) {
+        (Number(attack.speed) > 0 || Number(attack.homingSpeed) > 0)) {
         var targetDx = Number(attack.targetX) - ax;
         var targetDy = Number(attack.targetY) - ay;
         targetDistance = Math.hypot(targetDx, targetDy);
         if (targetDistance > 0.001) {
-            var targetSpeed = Number(attack.speed);
+            var targetSpeed = Number(attack.speed) || Number(attack.homingSpeed) || 0;
             vx = targetDx / targetDistance * targetSpeed;
             vy = targetDy / targetDistance * targetSpeed;
             hasVelocity = true;
