@@ -3754,7 +3754,7 @@ function renderArena() {
                 var dist = Math.hypot(ax - heart.x, ay - heart.y);
                 // Каждый снаряд получает только одну попытку за всё время жизни.
                 // Повторная активация ауры не перебрасывает шанс для уже проверенных снарядов.
-                if (dist < 70 && !a._mbImAuraChecked) {
+                if (dist < 210 && !a._mbImAuraChecked) {
                     a._mbImAuraChecked = true;
                     if (Math.random() < 0.5) {
                         attacks.splice(i, 1);
