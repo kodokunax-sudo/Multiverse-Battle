@@ -4,7 +4,7 @@
     "use strict";
 
     var CARD_NAMES = { "Антиспиральщик": true, "Анти-спираль": true };
-    var COOLDOWN = 20000, DURATION = 8000, PULSE = 1000;
+    var COOLDOWN = 15000, DURATION = 8000, PULSE = 1000;
     var MAX_USES_PER_FIGHT = 2, usesThisFight = 0, trackedBossType = null;
     var ATTACK_SLOW_FACTOR = 0.61; // 39% замедления, на 30% сильнее прежних 30%.
     var TOTAL_REDUCTION = 0.80, ERASE_AT = 0.10;
