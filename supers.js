@@ -1375,7 +1375,6 @@ function drawSaitamaArm(f, hx, hy, hSize) {
     if (!ctx || !f || f.owner !== "Сайтама") return;
 
     // Плечо крепится справа от сердечка, как рука персонажа, а не выходит из его центра.
-    var scale = Math.max(0.82, Math.min(1.35, (Number(hSize) || 14) / 14));
     var start = {
         x: hx + Math.max(7, (Number(hSize) || 14) * 0.78),
         y: hy - Math.max(1, (Number(hSize) || 14) * 0.12)
@@ -1638,20 +1637,6 @@ function drawFist(f) {
         ctx.stroke();
         ctx.restore();
         return;
-    }
-
-    if (f.owner === "Сайтама") {
-        var gradFire = ctx.createLinearGradient(f.x, f.y, f.x, f.y + 100);
-        gradFire.addColorStop(0, "rgba(255,100,0,0.8)");
-        gradFire.addColorStop(0.5, "rgba(255,200,0,0.4)");
-        gradFire.addColorStop(1, "rgba(255,0,0,0)");
-        ctx.fillStyle = gradFire;
-        ctx.beginPath();
-        ctx.moveTo(f.x - f.size/2, f.y);
-        ctx.lineTo(f.x, f.y + 120);
-        ctx.lineTo(f.x + f.size/2, f.y);
-        ctx.closePath();
-        ctx.fill();
     }
 
     ctx.translate(f.x, f.y);
