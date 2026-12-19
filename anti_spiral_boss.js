@@ -54,6 +54,7 @@
     let asChargeFrames = 0;
     let asCharging = false;
     let asLastDamageAt = 0;
+    let asHeartDamageFlashUntil = 0;
     let asNextShotAt = 0;
     let asMiniCooldownUntil = 0;
     let asMiniStartedAt = 0;
@@ -848,6 +849,7 @@
         var avoidanceHpBefore = Math.max(0, Number(asPlayerHp) || 0);
         asPlayerHp = Math.max(0, asPlayerHp - Math.max(0, Number(amount) || 0));
         var takabaAntiHpLost = Math.max(0, avoidanceHpBefore - Math.max(0, Number(asPlayerHp) || 0));
+        if (takabaAntiHpLost > 0) asHeartDamageFlashUntil = asClockNow() + 420;
         if (takabaAntiHpLost > 0 && typeof window.onTakabaDamageTaken === "function") {
             try { window.onTakabaDamageTaken(takabaAntiHpLost); } catch(e) {}
         }
@@ -3182,8 +3184,8 @@
         }
         c.scale(asPlayer.size/12,asPlayer.size/12);
         const markCardName = typeof window.getSecretHeartMainCardName === "function" ? window.getSecretHeartMainCardName() : "";
-        if ((markCardName === "Император Марк" || markCardName === "Антиспиральщик" || markCardName === "Анти-спираль") && typeof window.drawSecretHeartTexture === "function" &&
-            window.drawSecretHeartTexture(c, 0, 0, 12, markCardName, {rotation:0})) {
+        if ((markCardName === "Император Марк" || markCardName === "Антиспиральщик" || markCardName === "Анти-спираль" || markCardName === "Такаба") && typeof window.drawSecretHeartTexture === "function" &&
+            window.drawSecretHeartTexture(c, 0, 0, 12, markCardName, {rotation:0, damaged: asClockNow() < asHeartDamageFlashUntil})) {
             c.restore();
             return;
         }
