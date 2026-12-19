@@ -5449,6 +5449,30 @@ function drawTakabaHeartImage(targetCtx, size, damaged) {
     }
 }
 
+var mbGodUsoppHeartImage = null;
+function drawGodUsoppHeartImage(targetCtx, size) {
+    if (!targetCtx || typeof Image === "undefined") return false;
+    try {
+        if (!mbGodUsoppHeartImage) {
+            mbGodUsoppHeartImage = new Image();
+            mbGodUsoppHeartImage.src = "Model/Без названия16_20261219200331.png";
+        }
+        var image = mbGodUsoppHeartImage;
+        if (!image.complete || !image.naturalWidth || !image.naturalHeight) return false;
+        var imageSide = Math.max(9, Math.max(4, Number(size) || 11) * 2.35);
+        targetCtx.save();
+        try {
+            targetCtx.shadowBlur = 0;
+            targetCtx.drawImage(image, -imageSide / 2, -imageSide / 2, imageSide, imageSide);
+        } finally {
+            targetCtx.restore();
+        }
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
 function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
     if (!targetCtx) return false;
     // Подменяем любой общий рендер обычного сердца на модель Лаганна во второй форме.
@@ -5578,24 +5602,26 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
         ctx0.fillStyle="#a879e6"; ctx0.beginPath(); ctx0.arc(0,0,s*.18,0,Math.PI*2); ctx0.fill();
         ctx0.restore();
     } else if (n === "Бог Усопп") {
-        /* Бог Усопп: яркий оранжевый костюм и ОЧЕНЬ заметный длинный нос. */
-        fillHeart(ctx0,s,"#f28a25","#b94e15",1.8,"#ff9b38");
-        ctx0.save(); ctx0.beginPath(); heartPath(ctx0,s); ctx0.clip();
-        ctx0.fillStyle="#d96818"; ctx0.fillRect(-s*1.4,-s*.12,s*2.8,s*.18);
-        ctx0.fillStyle="#f2bd91";
-        ctx0.beginPath(); ctx0.arc(-s*.18,-s*.30,s*.30,0,Math.PI*2); ctx0.fill();
-        ctx0.fillStyle="#f2bd91";
-        ctx0.beginPath();
-        ctx0.moveTo(-s*.02,-s*.30);
-        ctx0.lineTo(s*.92,-s*.18);
-        ctx0.lineTo(s*.18,-s*.02);
-        ctx0.lineTo(-s*.02,-s*.30);
-        ctx0.fill();
-        ctx0.strokeStyle="#7b3e20"; ctx0.lineWidth=Math.max(1,s*.055);
-        ctx0.stroke();
-        ctx0.fillStyle="#5a2b1c";
-        ctx0.beginPath(); ctx0.ellipse(-s*.38,-s*.62,s*.34,s*.16,0,0,Math.PI*2); ctx0.fill();
-        ctx0.restore();
+        if (!drawGodUsoppHeartImage(ctx0, s)) {
+            /* Старый вариант остаётся запасным, пока PNG загружается. */
+            fillHeart(ctx0,s,"#f28a25","#b94e15",1.8,"#ff9b38");
+            ctx0.save(); ctx0.beginPath(); heartPath(ctx0,s); ctx0.clip();
+            ctx0.fillStyle="#d96818"; ctx0.fillRect(-s*1.4,-s*.12,s*2.8,s*.18);
+            ctx0.fillStyle="#f2bd91";
+            ctx0.beginPath(); ctx0.arc(-s*.18,-s*.30,s*.30,0,Math.PI*2); ctx0.fill();
+            ctx0.fillStyle="#f2bd91";
+            ctx0.beginPath();
+            ctx0.moveTo(-s*.02,-s*.30);
+            ctx0.lineTo(s*.92,-s*.18);
+            ctx0.lineTo(s*.18,-s*.02);
+            ctx0.lineTo(-s*.02,-s*.30);
+            ctx0.fill();
+            ctx0.strokeStyle="#7b3e20"; ctx0.lineWidth=Math.max(1,s*.055);
+            ctx0.stroke();
+            ctx0.fillStyle="#5a2b1c";
+            ctx0.beginPath(); ctx0.ellipse(-s*.38,-s*.62,s*.34,s*.16,0,0,Math.PI*2); ctx0.fill();
+            ctx0.restore();
+        }
     } else if (n === "Молодой Гарп") {
         /* Молодой Гарп: белая форма + длинный сине-серый плащ + синие узоры. */
         ctx0.save();
