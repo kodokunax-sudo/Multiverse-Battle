@@ -165,10 +165,14 @@
     function makeAvoidanceZoneState(point, zone) {
         var rx = point.x - zone.x, ry = point.y - zone.y;
         var edge = zone.radius + Math.max(0, Math.min(14, Number(point.bound) || 0));
+        var inside = rx * rx + ry * ry <= edge * edge;
         return {
             stamp: zone.stamp,
-            entered: false,
-            inside: rx * rx + ry * ry <= edge * edge,
+            // Если снаряд впервые обнаружен уже внутри круга, считаем,
+            // что он вошёл до первого кадра наблюдения. Его безопасный выход
+            // тоже должен засчитываться, особенно после увеличения радиуса зоны.
+            entered: inside,
+            inside: inside,
             prevX: rx,
             prevY: ry
         };
