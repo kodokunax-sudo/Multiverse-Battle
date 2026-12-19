@@ -2087,6 +2087,9 @@ window.MBUsoppBounceAttack = function(attack, attackX, attackY, playerX, playerY
     if (/_warning$|_telegraph$/.test(type) ||
         attack.state === "warning" || attack.state === "windup" || attack.state === "telegraph") return false;
 
+    var bounceNow = Date.now();
+    // Не переотражаем один и тот же снаряд несколько кадров подряд при контакте.
+    if (attack._mbUsoppWallBounceAt && bounceNow - attack._mbUsoppWallBounceAt < 100) return true;
     var ax = Number(attackX), ay = Number(attackY);
     var px = Number(playerX), py = Number(playerY);
     if (!Number.isFinite(ax) || !Number.isFinite(ay) ||
@@ -2158,9 +2161,9 @@ window.MBUsoppBounceAttack = function(attack, attackX, attackY, playerX, playerY
         }
     }
 
-    attack._mbUsoppWallBounceAt = Date.now();
-    if (!attack._mbUsoppBounceSoundAt || Date.now() - attack._mbUsoppBounceSoundAt > 140) {
-        attack._mbUsoppBounceSoundAt = Date.now();
+    attack._mbUsoppWallBounceAt = bounceNow;
+    if (!attack._mbUsoppBounceSoundAt || bounceNow - attack._mbUsoppBounceSoundAt > 140) {
+        attack._mbUsoppBounceSoundAt = bounceNow;
         try {
             if (typeof window.playArenaSound === "function") window.playArenaSound(720, "square", 0.08, 0.12);
         } catch (e) {}
