@@ -1552,7 +1552,7 @@ const superAbilities = {
             }
         }
     } },
-    "Бог Усопп": { name: "ЛОЖЬ СТАНОВИТСЯ ПРАВДОЙ", cooldown: 35000, toggleable: false, duration: 3000, onActivate() {
+    "Бог Усопп": { name: "ЛОЖЬ СТАНОВИТСЯ ПРАВДОЙ", cooldown: 25000, toggleable: false, duration: 6000, onActivate() {
         var ctxB = getBossContext();
         _superState.usoppInvuln = true;
         if (ctxB) ctxB.spawnFloatingText(ctxB.getHeartX(), ctxB.getHeartY() - 30, "НЕУЯЗВИМ!", "#ffff00");
@@ -2073,6 +2073,99 @@ window.MBImAuraTryDestroyAttack = function(attack, attackX, attackY, playerX, pl
     // Ровно одна попытка на снаряд за всё время его существования.
     attack._mbImAuraChecked = true;
     return Math.random() < 0.5;
+};
+
+// ★ БОГ УСОПП: отражение вражеских снарядов при неуязвимости ★
+// Координаты атаки передаются по её фактическому центру; offset сохраняет
+// исходную систему координат прямоугольных снарядов (x/y как левый верхний угол).
+window.MBUsoppBounceAttack = function(attack, attackX, attackY, playerX, playerY,
+    playerRadius, attackRadius, offsetX, offsetY) {
+    if (!attack || typeof _superState === "undefined" || !_superState.usoppInvuln) return false;
+    var type = String(attack.type || attack.kind || "").toLowerCase();
+    if (type === "reflected" || type === "wb_reflected_bullet" || type === "healcircle" ||
+        attack.owner === "player" || attack.team === "player" || attack.friendly === true) return false;
+    if (/_warning$|_telegraph$/.test(type) ||
+        attack.state === "warning" || attack.state === "windup" || attack.state === "telegraph") return false;
+
+    var ax = Number(attackX), ay = Number(attackY);
+    var px = Number(playerX), py = Number(playerY);
+    if (!Number.isFinite(ax) || !Number.isFinite(ay) ||
+        !Number.isFinite(px) || !Number.isFinite(py)) return false;
+
+    var nx = ax - px, ny = ay - py;
+    var distance = Math.hypot(nx, ny);
+    if (distance < 0.001) {
+        var fallbackVx = Number(attack.vx !== undefined ? attack.vx : attack.spd) || 0;
+        var fallbackVy = Number(attack.vy !== undefined ? attack.vy : attack.spdY) || 0;
+        var fallbackSpeed = Math.hypot(fallbackVx, fallbackVy);
+        if (fallbackSpeed > 0.001) { nx = -fallbackVx / fallbackSpeed; ny = -fallbackVy / fallbackSpeed; }
+        else { nx = 0; ny = -1; }
+        distance = 0.001;
+    } else {
+        nx /= distance;
+        ny /= distance;
+    }
+
+    var hasVx = "vx" in attack, hasVy = "vy" in attack;
+    var hasSpd = "spd" in attack, hasSpdY = "spdY" in attack;
+    var hasSpeedAngle = "speed" in attack && "angle" in attack && Number.isFinite(Number(attack.speed));
+    var vx = 0, vy = 0, hasVelocity = false;
+
+    if (hasVx || hasVy) {
+        vx = Number(attack.vx) || 0;
+        vy = Number(attack.vy) || 0;
+        hasVelocity = Math.hypot(vx, vy) > 0.001;
+    } else if (hasSpd || hasSpdY) {
+        vx = Number(attack.spd) || 0;
+        vy = Number(attack.spdY) || 0;
+        hasVelocity = Math.hypot(vx, vy) > 0.001;
+    } else if (hasSpeedAngle) {
+        var speed = Number(attack.speed) || 0;
+        var angle = Number(attack.angle) || 0;
+        vx = Math.cos(angle) * speed;
+        vy = Math.sin(angle) * speed;
+        hasVelocity = speed > 0.001;
+    }
+
+    if (hasVelocity) {
+        var dot = vx * nx + vy * ny;
+        // Отражаем только летящий в игрока снаряд. Если он уже отходит,
+        // оставляем направление и лишь выталкиваем его за границу хитбокса.
+        if (dot < -0.0001) {
+            var reflectedVx = vx - 2 * dot * nx;
+            var reflectedVy = vy - 2 * dot * ny;
+            if (hasVx) attack.vx = reflectedVx;
+            if (hasVy) attack.vy = reflectedVy;
+            if (hasSpd) attack.spd = reflectedVx;
+            if (hasSpdY) attack.spdY = reflectedVy;
+            if (hasSpeedAngle) {
+                attack.speed = Math.hypot(reflectedVx, reflectedVy);
+                attack.angle = Math.atan2(reflectedVy, reflectedVx);
+            }
+            if ("angle" in attack && !hasSpeedAngle &&
+                (hasVx || hasVy || hasSpd || hasSpdY)) {
+                attack.angle = Math.atan2(reflectedVy, reflectedVx);
+            }
+        }
+
+        // Учитываем смещение центра, чтобы квадратные снаряды не телепортировались
+        // внутрь хитбокса после отражения.
+        if (typeof attack.x === "number" && typeof attack.y === "number") {
+            var separation = Math.max(2, Number(playerRadius) || 0) +
+                Math.max(0, Number(attackRadius) || 0) + 2;
+            attack.x = px + nx * separation - (Number(offsetX) || 0);
+            attack.y = py + ny * separation - (Number(offsetY) || 0);
+        }
+    }
+
+    attack._mbUsoppWallBounceAt = Date.now();
+    if (!attack._mbUsoppBounceSoundAt || Date.now() - attack._mbUsoppBounceSoundAt > 140) {
+        attack._mbUsoppBounceSoundAt = Date.now();
+        try {
+            if (typeof window.playArenaSound === "function") window.playArenaSound(720, "square", 0.08, 0.12);
+        } catch (e) {}
+    }
+    return true;
 };
 
 // ★ КАРС (ВЫСШЕЕ СУЩЕСТВО): АДАПТАЦИЯ В БОССОВЫХ БОЯХ ★
