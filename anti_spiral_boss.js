@@ -1641,6 +1641,9 @@
             c.beginPath(); c.arc(bullet.x-1.6,bullet.y-1.6,bullet.radius*.43,0,Math.PI*2); c.fill();
             c.restore();
             if (asPlayerTouchesCircle(bullet.x,bullet.y,bullet.radius,.72)) {
+                if (typeof window.MBUsoppBounceAttack === "function" &&
+                    window.MBUsoppBounceAttack(bullet,bullet.x,bullet.y,asPlayer.x,asPlayer.y,
+                        Math.max(5,Number(asPlayer.size)||8),Math.max(2,Number(bullet.radius)||5))) continue;
                 asDamagePlayer(bullet.damage, "ВЫСТРЕЛ МУГАНА", bullet);
                 asMugannBullets.splice(i,1);
                 continue;
@@ -1673,6 +1676,9 @@
 
             let hitPlayer = asPlayerTouchesCircle(shard.x,shard.y,shard.size*.72,.6);
             if (hitPlayer) {
+                if (typeof window.MBUsoppBounceAttack === "function" &&
+                    window.MBUsoppBounceAttack(shard,shard.x,shard.y,asPlayer.x,asPlayer.y,
+                        Math.max(5,Number(asPlayer.size)||8),Math.max(2,Number(shard.size)||5))) continue;
                 asDamagePlayer(shard.damage, "ОСКОЛОК МУГАНА", shard);
                 asMugannAddExplosion(shard.x, shard.y, 1.05, 16);
                 asMugannShards.splice(i,1);
@@ -5337,7 +5343,12 @@
                     c.beginPath();c.arc(0,0,a.size*1.42+Math.sin(a.phase*1.7)*1.4,a.phase*.7,a.phase*.7+Math.PI*1.55);c.stroke();
                 }
                 c.restore();
-                if(asPlayerTouchesCircle(a.x,a.y,a.size,.75)){asDamagePlayer(a.damage,"СИНГУЛЯРНОСТЬ",a);asAttacks.splice(i,1);continue;}
+                if(asPlayerTouchesCircle(a.x,a.y,a.size,.75)){
+                    if(typeof window.MBUsoppBounceAttack==="function"&&
+                        window.MBUsoppBounceAttack(a,a.x,a.y,asPlayer.x,asPlayer.y,
+                            Math.max(5,Number(asPlayer.size)||8),Math.max(2,Number(a.size)||5))) continue;
+                    asDamagePlayer(a.damage,"СИНГУЛЯРНОСТЬ",a);asAttacks.splice(i,1);continue;
+                }
                 if(a.life<=0||a.x<-80||a.x>480||a.y<-80||a.y>580)asAttacks.splice(i,1);
             }
             for(let i=asParticles.length-1;i>=0;i--){
