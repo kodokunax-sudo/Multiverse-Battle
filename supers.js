@@ -5527,6 +5527,9 @@ function drawAntiSpiralMainHeartGif(targetCtx, size) {
 
         image.style.left = (rect.left + matrix.e * canvasScaleX) + "px";
         image.style.top = (rect.top + matrix.f * canvasScaleY) + "px";
+        // Наследуем обычный наклон сердца при движении игрока.
+        var heartAngle = Math.atan2(matrix.b, matrix.a);
+        image.style.transform = "translate(-50%, -50%) rotate(" + heartAngle + "rad)";
         image.style.width = (maxSide * transformScaleX * canvasScaleX) + "px";
         image.style.height = (maxSide * transformScaleY * canvasScaleY) + "px";
         image.style.display = "block";
@@ -5663,6 +5666,32 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
         ctx.fillStyle = color; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
     }
 
+    // Небольшая походка для PNG-персонажей: шаг, вертикальный отскок и наклон корпуса.
+    function withSpriteMotion(mirrorX, drawFn) {
+        var moving = !!(options && options.moving);
+        var movementRotation = Number(options && options.movementRotation) || 0;
+        var phase = now / 105;
+        var stride = Math.sin(phase);
+        var bob = moving
+            ? (0.5 + 0.5 * Math.sin(phase * 2)) * s * 0.10
+            : Math.sin(now / 420) * s * 0.025;
+        var lean = moving
+            ? Math.max(-0.18, Math.min(0.18, movementRotation * 0.24))
+            : Math.sin(now / 680) * 0.025;
+        var scaleX = moving ? 1 + stride * 0.022 : 1 + Math.sin(now / 620) * 0.008;
+        var scaleY = moving ? 1 - stride * 0.028 : 1 - Math.sin(now / 620) * 0.008;
+        ctx0.save();
+        try {
+            ctx0.translate(0, -bob);
+            ctx0.rotate(lean);
+            if (mirrorX) ctx0.scale(-1, 1);
+            ctx0.scale(scaleX, scaleY);
+            drawFn();
+        } finally {
+            ctx0.restore();
+        }
+    }
+
     ctx0.save();
     ctx0.translate(x, y);
     ctx0.rotate(rot);
@@ -5672,19 +5701,21 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
     ctx0.shadowBlur = 0;
 
     if (n === "Такаба") {
-        if (!drawTakabaHeartImage(ctx0, s, !!(options && options.damaged))) {
-            /* Векторный вариант остаётся только на время загрузки PNG. */
-            fillHeart(ctx0, s, "#f5d928", "#e53935", 2.2, "#ff3333");
-            ctx0.save();
-            ctx0.beginPath(); heartPath(ctx0, s); ctx0.clip();
-            ctx0.fillStyle = "#287bd6"; ctx0.fillRect(-s * 1.5, -s * 1.5, s * 0.95, s * 3);
-            ctx0.restore();
-            ctx0.strokeStyle = "#e53935"; ctx0.lineWidth = Math.max(1.8, s * 0.18); heartPath(ctx0, s); ctx0.stroke();
-            dot(ctx0, -s * 0.22, -s * 0.15, s * 0.11, "#ffffff");
-            dot(ctx0, s * 0.22, -s * 0.15, s * 0.11, "#ffffff");
-            ctx0.strokeStyle = "#e53935"; ctx0.lineWidth = 1.2;
-            ctx0.beginPath(); ctx0.arc(0, s * 0.02, s * 0.24, 0, Math.PI); ctx0.stroke();
-        }
+        withSpriteMotion(false, function () {
+            if (!drawTakabaHeartImage(ctx0, s, !!(options && options.damaged))) {
+                /* Векторный вариант остаётся только на время загрузки PNG. */
+                fillHeart(ctx0, s, "#f5d928", "#e53935", 2.2, "#ff3333");
+                ctx0.save();
+                ctx0.beginPath(); heartPath(ctx0, s); ctx0.clip();
+                ctx0.fillStyle = "#287bd6"; ctx0.fillRect(-s * 1.5, -s * 1.5, s * 0.95, s * 3);
+                ctx0.restore();
+                ctx0.strokeStyle = "#e53935"; ctx0.lineWidth = Math.max(1.8, s * 0.18); heartPath(ctx0, s); ctx0.stroke();
+                dot(ctx0, -s * 0.22, -s * 0.15, s * 0.11, "#ffffff");
+                dot(ctx0, s * 0.22, -s * 0.15, s * 0.11, "#ffffff");
+                ctx0.strokeStyle = "#e53935"; ctx0.lineWidth = 1.2;
+                ctx0.beginPath(); ctx0.arc(0, s * 0.02, s * 0.24, 0, Math.PI); ctx0.stroke();
+            }
+        });
     } else if (n === "Луффи: Ника, Бог Солнца") {
         /* Ника: белый костюм + соломенная шляпа сверху. */
         fillHeart(ctx0, s, "#fffdf2", "#f0f0e0", 1.8, "#ffffff");
@@ -5738,26 +5769,30 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
         ctx0.fillStyle="#a879e6"; ctx0.beginPath(); ctx0.arc(0,0,s*.18,0,Math.PI*2); ctx0.fill();
         ctx0.restore();
     } else if (n === "Бог Усопп") {
-        if (!drawGodUsoppHeartImage(ctx0, s)) {
-            /* Старый вариант остаётся запасным, пока PNG загружается. */
-            fillHeart(ctx0,s,"#f28a25","#b94e15",1.8,"#ff9b38");
-            ctx0.save(); ctx0.beginPath(); heartPath(ctx0,s); ctx0.clip();
-            ctx0.fillStyle="#d96818"; ctx0.fillRect(-s*1.4,-s*.12,s*2.8,s*.18);
-            ctx0.fillStyle="#f2bd91";
-            ctx0.beginPath(); ctx0.arc(-s*.18,-s*.30,s*.30,0,Math.PI*2); ctx0.fill();
-            ctx0.fillStyle="#f2bd91";
-            ctx0.beginPath();
-            ctx0.moveTo(-s*.02,-s*.30);
-            ctx0.lineTo(s*.92,-s*.18);
-            ctx0.lineTo(s*.18,-s*.02);
-            ctx0.lineTo(-s*.02,-s*.30);
-            ctx0.fill();
-            ctx0.strokeStyle="#7b3e20"; ctx0.lineWidth=Math.max(1,s*.055);
-            ctx0.stroke();
-            ctx0.fillStyle="#5a2b1c";
-            ctx0.beginPath(); ctx0.ellipse(-s*.38,-s*.62,s*.34,s*.16,0,0,Math.PI*2); ctx0.fill();
-            ctx0.restore();
-        }
+        // Исходная картинка смотрит влево. При движении вправо отражаем её,
+        // при движении влево сохраняем оригинальное направление.
+        withSpriteMotion(!!(options && options.facingRight), function () {
+            if (!drawGodUsoppHeartImage(ctx0, s)) {
+                /* Старый вариант остаётся запасным, пока PNG загружается. */
+                fillHeart(ctx0,s,"#f28a25","#b94e15",1.8,"#ff9b38");
+                ctx0.save(); ctx0.beginPath(); heartPath(ctx0,s); ctx0.clip();
+                ctx0.fillStyle="#d96818"; ctx0.fillRect(-s*1.4,-s*.12,s*2.8,s*.18);
+                ctx0.fillStyle="#f2bd91";
+                ctx0.beginPath(); ctx0.arc(-s*.18,-s*.30,s*.30,0,Math.PI*2); ctx0.fill();
+                ctx0.fillStyle="#f2bd91";
+                ctx0.beginPath();
+                ctx0.moveTo(-s*.02,-s*.30);
+                ctx0.lineTo(s*.92,-s*.18);
+                ctx0.lineTo(s*.18,-s*.02);
+                ctx0.lineTo(-s*.02,-s*.30);
+                ctx0.fill();
+                ctx0.strokeStyle="#7b3e20"; ctx0.lineWidth=Math.max(1,s*.055);
+                ctx0.stroke();
+                ctx0.fillStyle="#5a2b1c";
+                ctx0.beginPath(); ctx0.ellipse(-s*.38,-s*.62,s*.34,s*.16,0,0,Math.PI*2); ctx0.fill();
+                ctx0.restore();
+            }
+        });
     } else if (n === "Молодой Гарп") {
         /* Молодой Гарп: белая форма + длинный сине-серый плащ + синие узоры. */
         ctx0.save();
