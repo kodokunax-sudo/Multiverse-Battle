@@ -2113,21 +2113,40 @@ window.MBUsoppBounceAttack = function(attack, attackX, attackY, playerX, playerY
     var hasSpd = "spd" in attack, hasSpdY = "spdY" in attack;
     var hasSpeedAngle = "speed" in attack && "angle" in attack && Number.isFinite(Number(attack.speed));
     var vx = 0, vy = 0, hasVelocity = false;
+    var hasTargetVelocity = false, targetDistance = 0;
 
     if (hasVx || hasVy) {
         vx = Number(attack.vx) || 0;
         vy = Number(attack.vy) || 0;
         hasVelocity = Math.hypot(vx, vy) > 0.001;
-    } else if (hasSpd || hasSpdY) {
+    }
+    if (!hasVelocity && (hasSpd || hasSpdY)) {
         vx = Number(attack.spd) || 0;
         vy = Number(attack.spdY) || 0;
         hasVelocity = Math.hypot(vx, vy) > 0.001;
-    } else if (hasSpeedAngle) {
+    }
+    if (!hasVelocity && hasSpeedAngle) {
         var speed = Number(attack.speed) || 0;
         var angle = Number(attack.angle) || 0;
         vx = Math.cos(angle) * speed;
         vy = Math.sin(angle) * speed;
         hasVelocity = speed > 0.001;
+    }
+    // Целевые снаряды (например, летящий адский огонь Роджера) хранят
+    // конечную точку вместо vx/vy. Для них восстанавливаем направление полёта.
+    if (!hasVelocity && attack.state === "flying" &&
+        Number.isFinite(Number(attack.targetX)) && Number.isFinite(Number(attack.targetY)) &&
+        Number(attack.speed) > 0) {
+        var targetDx = Number(attack.targetX) - ax;
+        var targetDy = Number(attack.targetY) - ay;
+        targetDistance = Math.hypot(targetDx, targetDy);
+        if (targetDistance > 0.001) {
+            var targetSpeed = Number(attack.speed);
+            vx = targetDx / targetDistance * targetSpeed;
+            vy = targetDy / targetDistance * targetSpeed;
+            hasVelocity = true;
+            hasTargetVelocity = true;
+        }
     }
 
     if (hasVelocity) {
@@ -2149,6 +2168,13 @@ window.MBUsoppBounceAttack = function(attack, attackX, attackY, playerX, playerY
                 (hasVx || hasVy || hasSpd || hasSpdY)) {
                 attack.angle = Math.atan2(reflectedVy, reflectedVx);
             }
+            if (hasTargetVelocity) {
+                var reflectedTargetSpeed = Math.hypot(reflectedVx, reflectedVy);
+                if (reflectedTargetSpeed > 0.001) {
+                    attack._mbUsoppReflectedTargetVx = reflectedVx / reflectedTargetSpeed;
+                    attack._mbUsoppReflectedTargetVy = reflectedVy / reflectedTargetSpeed;
+                }
+            }
         }
 
         // Учитываем смещение центра, чтобы квадратные снаряды не телепортировались
@@ -2158,6 +2184,13 @@ window.MBUsoppBounceAttack = function(attack, attackX, attackY, playerX, playerY
                 Math.max(0, Number(attackRadius) || 0) + 2;
             attack.x = px + nx * separation - (Number(offsetX) || 0);
             attack.y = py + ny * separation - (Number(offsetY) || 0);
+            if (hasTargetVelocity && attack._mbUsoppReflectedTargetVx !== undefined) {
+                var redirectDistance = Math.max(120, Math.min(320, targetDistance || 180));
+                attack.targetX = attack.x + attack._mbUsoppReflectedTargetVx * redirectDistance;
+                attack.targetY = attack.y + attack._mbUsoppReflectedTargetVy * redirectDistance;
+                delete attack._mbUsoppReflectedTargetVx;
+                delete attack._mbUsoppReflectedTargetVy;
+            }
         }
     }
 
