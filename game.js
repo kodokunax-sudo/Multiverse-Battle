@@ -2655,6 +2655,8 @@ let musicEnabled = true;
         else resumeMusic();
     });
     window.addEventListener("pagehide", suspendMusic);
+    window.addEventListener("blur", suspendMusic);
+    window.addEventListener("focus", function() { if (!document.hidden) resumeMusic(); });
     window.addEventListener("pageshow", function() {
         if (!document.hidden) resumeMusic();
     });
