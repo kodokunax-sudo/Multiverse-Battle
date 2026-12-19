@@ -5351,14 +5351,16 @@ function drawAntiSpiralMainHeartGif(targetCtx, size) {
         if (!image.complete || !image.naturalWidth || !image.naturalHeight) return false;
 
         // Сохраняем пропорции GIF, вписывая модель в размер сердечка.
-        var maxSide = Math.max(12, Math.max(4, Number(size) || 11) * 2.9);
+        // GIF рисуется в пределах сердца; drawImage вызывается каждый кадр игрового цикла,
+        // поэтому браузер показывает текущий кадр анимации, а не растянутую статичную картинку.
+        var heartSize = Math.max(4, Number(size) || 11);
+        var maxSide = Math.max(10, heartSize * 2.0);
         var fit = maxSide / Math.max(image.naturalWidth, image.naturalHeight);
         var drawWidth = image.naturalWidth * fit;
         var drawHeight = image.naturalHeight * fit;
         targetCtx.save();
         try {
-            targetCtx.shadowColor = "#42cfff";
-            targetCtx.shadowBlur = Math.max(2, (Number(size) || 11) * 0.48);
+            targetCtx.shadowBlur = 0;
             targetCtx.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
         } finally {
             targetCtx.restore();
@@ -5401,7 +5403,8 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
     var ctx0 = targetCtx;
     var s = Math.max(4, Number(size) || 11);
     var now = (typeof performance !== "undefined" ? performance.now() : Date.now());
-    var pulse = 1 + Math.sin(now / 140) * 0.035;
+    var isAntiSpiralHeart = n === "Анти-спираль" || n === "Антиспиральщик";
+    var pulse = isAntiSpiralHeart ? 1 : 1 + Math.sin(now / 140) * 0.035;
     var rot = options && options.rotation ? options.rotation : 0;
 
     function heartPath(ctx, h) {
@@ -5553,7 +5556,7 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
     } else if (n === "Анти-спираль" || n === "Антиспиральщик") {
         // Пока GIF загружается, используем прежний вариант сердца без визуального скачка.
         if (!drawAntiSpiralMainHeartGif(ctx0, s)) {
-            fillHeart(ctx0, s, "#09090f", "#ff4fc8", 2, "#ff00a8");
+            fillHeart(ctx0, s, "#09090f", "#ff4fc8", 2, null);
             ctx0.strokeStyle="#7d36ff"; ctx0.lineWidth=Math.max(1,s*.12);
             ctx0.beginPath();
             for(var t=0;t<Math.PI*4.5;t+=.18){var rr2=s*.08+t*s*.045;var xx=Math.cos(t)*rr2, yy=Math.sin(t)*rr2; if(t===0)ctx0.moveTo(xx,yy);else ctx0.lineTo(xx,yy);}
