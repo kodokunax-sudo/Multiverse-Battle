@@ -3497,6 +3497,8 @@ n        }
                         ls2RegisterGreenBlock(a);
                         a.life=0;
                     } else if ((typeof window.MBGurrenHitboxTouchesCircle==="function" ? window.MBGurrenHitboxTouchesCircle(p.x,p.y,a.x,a.y,(a.size||12),9) : Math.hypot(p.x-a.x,p.y-a.y)<(a.size||12)+9)) {
+                        if (typeof window.MBUsoppBounceAttack === "function" &&
+                            window.MBUsoppBounceAttack(a,a.x,a.y,p.x,p.y,9,Math.max(3,Number(a.size)||12))) continue;
                         // Fallback handles a fast projectile that crosses the shield between frames.
                         var blocked=phase==="green" && a.type==="greenStrike" && shieldDirNow===a.sourceDir;
                         if (blocked) {
@@ -3521,7 +3523,12 @@ n        }
                     var sp=Math.hypot(a.vx,a.vy)||1; if(sp>5.2){a.vx=a.vx/sp*5.2;a.vy=a.vy/sp*5.2;}
                 }
                 a.x+=a.vx; a.y+=a.vy;
-                if ((typeof window.MBGurrenHitboxTouchesCircle==="function" ? window.MBGurrenHitboxTouchesCircle(p.x,p.y,a.x,a.y,a.size,9) : Math.hypot(p.x-a.x,p.y-a.y)<a.size+9) && livingStoneInvulnTimer<=0) {
+                var ls2BoomerangTouchesPlayer = typeof window.MBGurrenHitboxTouchesCircle==="function"
+                    ? window.MBGurrenHitboxTouchesCircle(p.x,p.y,a.x,a.y,a.size,9)
+                    : Math.hypot(p.x-a.x,p.y-a.y)<a.size+9;
+                if (ls2BoomerangTouchesPlayer && typeof window.MBUsoppBounceAttack === "function" &&
+                    window.MBUsoppBounceAttack(a,a.x,a.y,p.x,p.y,9,Math.max(3,Number(a.size)||12))) continue;
+                if (ls2BoomerangTouchesPlayer && livingStoneInvulnTimer<=0) {
                     if (phase==="green" && Math.hypot(p.x-a.x,p.y-a.y)<28 &&
                         ((Math.abs(a.x-p.x)>Math.abs(a.y-p.y)) ? (a.x>p.x?1:3):(a.y>p.y?2:0)) === (Number(window.__mbLS2ShieldDir)||0)) {
                         ls2RegisterGreenBlock(a);
