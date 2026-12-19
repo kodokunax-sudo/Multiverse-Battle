@@ -1639,7 +1639,7 @@ const superAbilities = {
         ctxB.spawnFloatingText(ctxB.getHeartX(), ctxB.getHeartY() - 30,
             ctxB.type === "rwb" ? "СТЁРТО! −10% ВСЕМ" : "СТЁРТО! −10% HP", "#ff00ff");
     }, onTick() {} },
-    "Анти-спираль": { name: "СЖАТИЕ ПРОСТРАНСТВА", cooldown: 25000, toggleable: false, duration: 0, onActivate(durationMs) {
+    "Анти-спираль": { name: "СЖАТИЕ ПРОСТРАНСТВА", cooldown: 10000, toggleable: false, duration: 0, onActivate(durationMs) {
         var ctxB = getBossContext();
         if (!ctxB) return;
         _superState.antispiralDurationUntil = Date.now() + Math.max(100, Number(durationMs) || 100);
@@ -2068,7 +2068,7 @@ window.MBImAuraTryDestroyAttack = function(attack, attackX, attackY, playerX, pl
     var px = Number(playerX), py = Number(playerY);
     if (!Number.isFinite(ax) || !Number.isFinite(ay) ||
         !Number.isFinite(px) || !Number.isFinite(py)) return false;
-    if (Math.hypot(ax - px, ay - py) >= 70) return false;
+    if (Math.hypot(ax - px, ay - py) >= 210) return false;
 
     // Ровно одна попытка на снаряд за всё время его существования.
     attack._mbImAuraChecked = true;
@@ -7452,7 +7452,7 @@ function renderSuperVisuals(renderContext) {
         ctx.setLineDash([3, 13]);
         ctx.lineDashOffset = -performance.now() / 95;
         ctx.beginPath();
-        ctx.arc(hx, hy, 70, 0, Math.PI * 2);
+        ctx.arc(hx, hy, 210, 0, Math.PI * 2);
         ctx.stroke();
 
         // Вторая, ещё более слабая дуга добавляет глубину, но оставляет центр полностью прозрачным.
@@ -7461,7 +7461,7 @@ function renderSuperVisuals(renderContext) {
         ctx.setLineDash([10, 25]);
         ctx.lineDashOffset = performance.now() / 150;
         ctx.beginPath();
-        ctx.arc(hx, hy, 66, 0, Math.PI * 2);
+        ctx.arc(hx, hy, 198, 0, Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.restore();
