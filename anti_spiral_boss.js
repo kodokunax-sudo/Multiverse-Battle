@@ -10,6 +10,11 @@
     let asGraphicsChoicePending = false;
     let asState = "idle";
     let asAnimFrame = null;
+    // The phone-light profile uses the browser's real RAF, avoiding multiple full
+    // canvas renders during FPS-FIX catch-up. Simulation time is accumulated below.
+    let asUsesDirectMobileRAF = false;
+    let asDirectNativeLastTimestamp = null;
+    let asDirectNativeAccumulator = 0;
     let asMusic = null;
     let asMusicSource = null;
     let asMusicFallbackTried = false;
@@ -2972,8 +2977,10 @@
         asPerfLastStats = { samples: 0, averageRenderMs: 0, maxRenderMs: 0, attacks: 0, turrets: 0, shards: 0 };
         if (typeof window.MBEndBossGraphicsModeForFight === "function") window.MBEndBossGraphicsModeForFight();
         asActive=false; asAimMode=false; asSlowUntilReal=0; asTimeScale=1; asPreviousTimeScale=1; asCloneMode=false;asClones=[];asCloneUntil=0;asCloneNextShuffleAt=0;asClonePhase="idle";asCloneStageUntil=0;asArenaLockUntil=0;asArenaWarpUntil=0; window.antiSpiralBossActive=false;
-        if(asAnimFrame) cancelAnimationFrame(asAnimFrame);
-        asAnimFrame=null; asUnbind(); stopASMusic();
+        if(asAnimFrame) asCancelRenderFrame(asAnimFrame);
+        asAnimFrame=null;
+        asUsesDirectMobileRAF=false;asDirectNativeLastTimestamp=null;asDirectNativeAccumulator=0;
+        asUnbind(); stopASMusic();
         asCharging=false; asChargeFrames=0; asLastDamageAt=0; asNextShotAt=0; asPointerChargeMode=false; asDrillShots=[];asMuganns=[];asMugannBullets=[];asMugannShards=[];asMugannExplosions=[];
         if(asControls && asControls.row && asControls.row.parentNode) asControls.row.parentNode.removeChild(asControls.row);
         asControls=null;
@@ -4668,8 +4675,46 @@
         }
         c.restore();
     }
+    function asRequestRenderFrame() {
+        if (asUsesDirectMobileRAF && typeof window.MBRequestAnimationFrameDirect === "function") {
+            return window.MBRequestAnimationFrameDirect(asRender);
+        }
+        return requestAnimationFrame(asRender);
+    }
+    function asCancelRenderFrame(frameId) {
+        if (asUsesDirectMobileRAF && typeof window.MBCancelAnimationFrameDirect === "function") {
+            window.MBCancelAnimationFrameDirect(frameId);
+        } else {
+            cancelAnimationFrame(frameId);
+        }
+    }
+
     function asRender(now) {
         if(!asActive) return;
+        const rafNow = Number(now) || performance.now();
+        let asDirectFrameElapsed = 0;
+        if (asUsesDirectMobileRAF) {
+            // Run no more than one visible render per browser frame. At 90/120 Hz,
+            // accumulate refresh intervals until one 60 Hz game step is due.
+            // At 30/20 FPS, consume the elapsed interval in one scaled simulation step.
+            if (asDirectNativeLastTimestamp === null) {
+                asDirectNativeLastTimestamp = rafNow;
+            } else {
+                const nativeDelta = Math.max(0, rafNow - asDirectNativeLastTimestamp);
+                asDirectNativeLastTimestamp = rafNow;
+                asDirectNativeAccumulator = Math.min(50, asDirectNativeAccumulator + nativeDelta);
+                const targetStepMs = 1000 / 60;
+                if (asDirectNativeAccumulator < targetStepMs - 0.1) {
+                    asAnimFrame = asRequestRenderFrame();
+                    return;
+                }
+                asDirectFrameElapsed = asDirectNativeAccumulator >= (1000 / 30)
+                    ? asDirectNativeAccumulator
+                    : targetStepMs;
+                asDirectFrameElapsed = Math.min(50, asDirectFrameElapsed);
+                asDirectNativeAccumulator = Math.max(0, asDirectNativeAccumulator - asDirectFrameElapsed);
+            }
+        }
         const asPerfStartedAt = performance.now();
         // Full keeps the original visuals. Potato is enabled only after the opening
         // cinematic, so selecting it cannot alter the intro animation.
@@ -4691,29 +4736,32 @@
             asParticles.splice(0, asParticles.length - 75);
         }
 
-        const rafNow = Number(now) || performance.now();
         if (!asClockReady || asLastRafTimestamp === null) {
             asClockReady = true; asGameClock = rafNow; asLastRafTimestamp = rafNow;
         }
-        const elapsed = Math.max(0, rafNow - asLastRafTimestamp);
+        const elapsed = asUsesDirectMobileRAF ? asDirectFrameElapsed : Math.max(0, rafNow - asLastRafTimestamp);
         asLastRafTimestamp = rafNow;
         const pucciWorldScale = window.MBPucciIsMadeInHeavenActive && window.MBPucciIsMadeInHeavenActive()
             ? window.MBPucciGetWorldTimeMultiplier() : 1;
         const asWorldSlowActive = rafNow < asSlowUntilReal;
         var takabaWorldStopped = typeof _superState !== "undefined" && _superState.takabaTimeStop === true;
-        asTimeScale = takabaWorldStopped ? 0 : (asWorldSlowActive ? .5 : 1) * pucciWorldScale;
+        const asWorldTimeScale = takabaWorldStopped ? 0 : (asWorldSlowActive ? .5 : 1) * pucciWorldScale;
+        const asMobileFrameStep = asUsesDirectMobileRAF
+            ? Math.max(.25, Math.min(3, elapsed / (1000 / 60)))
+            : 1;
+        asTimeScale = asWorldTimeScale * asMobileFrameStep;
         if (asAimMode && !asWorldSlowActive) {
             asAimMode = false;
             asUpdateControls();
         }
         if (asPreviousTimeScale < pucciWorldScale * .95 && !asWorldSlowActive) asFrame = Math.round(asFrame);
-        asPreviousTimeScale = asTimeScale;
-        asGameClock += elapsed * asTimeScale;
+        asPreviousTimeScale = asWorldTimeScale;
+        asGameClock += elapsed * asWorldTimeScale;
         now = asGameClock;
         // asPlatformIsVisible is queried by drawing, movement and companion AI.
         // Resolve the attack-dependent safe platform only once per rendered frame.
         asFrameSafePlatformIndex = asSafePlatformIndex();
-        const c=asCtx(); if(!c){asAnimFrame=requestAnimationFrame(asRender);return;}
+        const c=asCtx(); if(!c){asAnimFrame=asRequestRenderFrame();return;}
         asFrame += asTimeScale;
         if (asState === "fight") { asShiftArena(now); asUpdateArenaWarp(now); }
         asArenaWidth += (asTargetWidth-asArenaWidth)*.055*asTimeScale;
@@ -4741,14 +4789,14 @@
             asDrawPocketTransition(c, now);
             if (typeof window.MBDrawGoldExperience === "function") window.MBDrawGoldExperience(c);
             c.restore();
-            asAnimFrame = requestAnimationFrame(asRender);
+            asAnimFrame = asRequestRenderFrame();
             return;
         }
         if(asState==="cinematic"){
             asRenderCinematic(c,now);
             if (typeof window.MBDrawGoldExperience === "function") window.MBDrawGoldExperience(c);
             c.restore();
-            asAnimFrame=requestAnimationFrame(asRender);
+            asAnimFrame=asRequestRenderFrame();
             return;
         }
         if (asState === "mini") {
@@ -4756,7 +4804,7 @@
             if (typeof window.MBDrawGoldExperience === "function") window.MBDrawGoldExperience(c);
             c.restore();
             asUpdateBrokenReality(now);
-            asAnimFrame = requestAnimationFrame(asRender);
+            asAnimFrame = asRequestRenderFrame();
             return;
         }
         const b=asBounds();c.save();c.translate((Math.random()-.5)*asShake,(Math.random()-.5)*asShake);
@@ -5659,7 +5707,7 @@
                 asPerfFrameCount = 0; asPerfFrameTotalMs = 0; asPerfFrameMaxMs = 0;
             }
         }
-        asAnimFrame=requestAnimationFrame(asRender);
+        asAnimFrame=asRequestRenderFrame();
     }
     function startAntiSpiralBossFight(graphicsModeChoice) {
         if(asActive) return;
@@ -5680,6 +5728,13 @@
             typeof window.MBSetBossGraphicsModeForFight === "function") {
             window.MBSetBossGraphicsModeForFight(graphicsModeChoice);
         }
+        // Only the explicit phone-light profile bypasses FPS-FIX catch-up rendering.
+        // Potato and full graphics keep their existing scheduler and draw paths.
+        asUsesDirectMobileRAF = graphicsModeChoice === "light" &&
+            typeof window.MBRequestAnimationFrameDirect === "function" &&
+            typeof window.MBCancelAnimationFrameDirect === "function";
+        asDirectNativeLastTimestamp = asUsesDirectMobileRAF ? performance.now() : null;
+        asDirectNativeAccumulator = 0;
         asGameClock = performance.now();
         asLastRafTimestamp = asGameClock;
         asClockReady = true;
@@ -5724,8 +5779,12 @@
         const name=document.getElementById("arenaBossName");if(name)name.innerText="♾️ АНТИСПИРАЛЬЩИК";
         const hp=document.getElementById("arenaHP");if(hp)hp.innerText=asPlayerHp;
         const timer=document.getElementById("arenaTimer");if(timer)timer.innerText="∞";
-        if(!asBind()){asActive=false;window.antiSpiralBossActive=false;stopASMusic();return;}
-        asAnimFrame=requestAnimationFrame(asRender);
+        if(!asBind()){
+            asActive=false;window.antiSpiralBossActive=false;stopASMusic();
+            asUsesDirectMobileRAF=false;asDirectNativeLastTimestamp=null;asDirectNativeAccumulator=0;
+            return;
+        }
+        asAnimFrame=asRequestRenderFrame();
         // The cinematic plays automatically; the player only gains control after the final fall.
     }
 
