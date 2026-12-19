@@ -166,6 +166,7 @@ let ghostBossHP = 1000;
 let screenFlash = 0;
 let screenFlashColor = "#ffffff";
 let heartRotation = 0;
+let heartFacingRight = false;
 let arenaVignette = 0;
 let arenaGlobalSpeedMod = 1.0;
 let arenaDodgeTimer = 0;
@@ -635,6 +636,10 @@ function moveHeart() {
     if (keys.d || keys.right) mx += 1;
 
     if (typeof _superState !== 'undefined' && _superState.invertControls) { mx = -mx; my = -my; }
+
+    // Запоминаем последнее горизонтальное направление, чтобы Усопп не разворачивался обратно на месте.
+    if (mx > 0.05) heartFacingRight = true;
+    else if (mx < -0.05) heartFacingRight = false;
 
     var isMoving = Math.abs(mx) > 0.05 || Math.abs(my) > 0.05;
     heartWasMoving = isMoving;
@@ -4052,7 +4057,7 @@ function renderArena() {
             ctx.bezierCurveTo(9, -1, 3, 4, 0, 7);
             ctx.closePath(); ctx.fill();
             ctx.shadowBlur = 0; ctx.strokeStyle = "#d9f8ff"; ctx.lineWidth = 1.2; ctx.stroke();
-        } else if (!drawSecretHeartTexture(ctx, 0, 0, heart.size, getSecretHeartMainCardName(), {rotation: 0, damaged: invulnTimer > 0})) {
+        } else if (!drawSecretHeartTexture(ctx, 0, 0, heart.size, getSecretHeartMainCardName(), {rotation: 0, movementRotation: heartRotation, moving: heartWasMoving, facingRight: heartFacingRight, damaged: invulnTimer > 0})) {
             var heartGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 8);
             heartGrad.addColorStop(0, '#ff4444'); heartGrad.addColorStop(1, '#990000');
             ctx.fillStyle = heartGrad;
