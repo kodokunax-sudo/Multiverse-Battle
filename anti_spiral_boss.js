@@ -50,6 +50,7 @@
     let asSeals = [];
     let asFramePlatformCache = [];
     let asFrameSafePlatformIndex = -1;
+    let asLastControlUiUpdateAt = 0;
     let asDrillShots = [];
     let asChargeFrames = 0;
     let asCharging = false;
@@ -306,7 +307,7 @@
     function asPlatformIsVisible(index, now) {
         if (asState === "mini") return false;
         const t = asPatternTimer;
-        const safeIndex = asSafePlatformIndex();
+        const safeIndex = asFrameSafePlatformIndex;
         if (asPattern === 7) {
             if (safeIndex === index) return true;
             if (t >= 26 && t <= 105) return false;
@@ -451,8 +452,7 @@
     }
     function asDrawPlatforms(c, now) {
         if (!asPlatforms.length) asInitPlatforms();
-        const safeIndex = asSafePlatformIndex();
-        asFrameSafePlatformIndex = safeIndex;
+        const safeIndex = asFrameSafePlatformIndex;
         const reduceGraphics = asFrameReduceGraphics;
         asFramePlatformCache.length = asPlatforms.length;
         for (let i = 0; i < asPlatforms.length; i++) {
@@ -540,6 +540,11 @@
     }
     function asUpdateControls() {
         if (!asControls) return;
+        // Button text and CSS do not need 60 DOM writes per second. Keep the
+        // game simulation at 60 Hz and refresh this small HUD at 10 Hz.
+        const uiNow = performance.now();
+        if (asLastControlUiUpdateAt && uiNow - asLastControlUiUpdateAt < 100) return;
+        asLastControlUiUpdateAt = uiNow;
         const now = asClockNow();
         const pct = Math.floor(Math.min(1, asChargeFrames / 150) * 100 + 1e-7);
         if (asAimMode) {
@@ -4705,6 +4710,9 @@
         asPreviousTimeScale = asTimeScale;
         asGameClock += elapsed * asTimeScale;
         now = asGameClock;
+        // asPlatformIsVisible is queried by drawing, movement and companion AI.
+        // Resolve the attack-dependent safe platform only once per rendered frame.
+        asFrameSafePlatformIndex = asSafePlatformIndex();
         const c=asCtx(); if(!c){asAnimFrame=requestAnimationFrame(asRender);return;}
         asFrame += asTimeScale;
         if (asState === "fight") { asShiftArena(now); asUpdateArenaWarp(now); }
@@ -5553,7 +5561,7 @@
             asApplyLaserBarriers(px,py,bounds);
             let landed=false;
             for(let i=0;i<asPlatforms.length;i++){
-                if(!asPlatformIsVisible(i,now)&&i!==asSafePlatformIndex())continue;
+                if(!asPlatformIsVisible(i,now))continue;
                 const g=asPlatformGeometry(asPlatforms[i],i,now);
                 const ox=asPlayer.x+r>g.x&&asPlayer.x-r<g.x+g.w,oy=asPlayer.y+r>g.y&&asPlayer.y-r<g.y+g.h;
                 let hit=false;
@@ -5619,7 +5627,7 @@
         if (typeof window.MBHitboxDebugIsEnabled === "function" && window.MBHitboxDebugIsEnabled() && asState === "fight") {
             var debugPlatforms = [];
             for (var debugIndex = 0; debugIndex < asPlatforms.length; debugIndex++) {
-                if (!asPlatformIsVisible(debugIndex, now) && debugIndex !== asSafePlatformIndex()) continue;
+                if (!asPlatformIsVisible(debugIndex, now)) continue;
                 var debugGeometry = asPlatformGeometry(asPlatforms[debugIndex], debugIndex, now);
                 if (debugGeometry) debugPlatforms.push({
                     x: debugGeometry.x, y: debugGeometry.y,
@@ -5755,7 +5763,7 @@
             : [];
 
         if (asState === "fight") {
-            const safeIndex = asSafePlatformIndex();
+            const safeIndex = asFrameSafePlatformIndex;
             for (let i = 0; i < asPlatforms.length; i++) {
                 if (!asPlatformIsVisible(i, now) && i !== safeIndex) continue;
                 const geometry = asPlatformGeometry(asPlatforms[i], i, now);
