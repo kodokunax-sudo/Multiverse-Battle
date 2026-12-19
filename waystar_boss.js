@@ -49,6 +49,7 @@ var waystarAttackTimer = 0;
 var waystarAttackType = 0;
 var waystarTypeTimer = 600;
 var waystarInvulnTimer = 0;
+var waystarHeartDamageFlashUntil = 0;
 var waystarShake = 0;
 var waystarScreenFlash = 0;
 var waystarScreenFlashColor = "#ffffff";
@@ -1405,6 +1406,7 @@ function applyWaystarHit(dmg, textMsg, sourceAction, damageCategory) {
     var avoidanceHpBefore = Math.max(0, Number(waystarPlayerHp) || 0);
     waystarPlayerHp = Math.max(0, waystarPlayerHp - Math.max(0, Number(dmg) || 0));
     var takabaWaystarHpLost = Math.max(0, avoidanceHpBefore - Math.max(0, Number(waystarPlayerHp) || 0));
+    if (takabaWaystarHpLost > 0) waystarHeartDamageFlashUntil = Date.now() + 420;
     if (takabaWaystarHpLost > 0 && typeof window.onTakabaDamageTaken === "function") {
         try { window.onTakabaDamageTaken(takabaWaystarHpLost); } catch(e) {}
     }
@@ -2392,7 +2394,7 @@ function drawWaystarPlayer() {
     var glow = ctx.createRadialGradient(0,0,1,0,0,22);
     glow.addColorStop(0,"rgba(255,100,100,0.5)"); glow.addColorStop(1,"transparent");
     ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(0,0,22,0,Math.PI*2); ctx.fill();
-    if (!drawSecretHeartTexture(ctx,0,0,12,(typeof getSecretHeartMainCardName==="function"?getSecretHeartMainCardName():""),{rotation:0})) {
+    if (!drawSecretHeartTexture(ctx,0,0,12,(typeof getSecretHeartMainCardName==="function"?getSecretHeartMainCardName():""),{rotation:0,damaged:Date.now()<waystarHeartDamageFlashUntil})) {
         ctx.fillStyle="#ff1111"; var hs=12;
         ctx.beginPath(); ctx.moveTo(0,hs*.7); ctx.bezierCurveTo(-hs*1.4,-hs*.2,-hs*.7,-hs*1.1,0,-hs*.4); ctx.bezierCurveTo(hs*.7,-hs*1.1,hs*1.4,-hs*.2,0,hs*.7); ctx.closePath(); ctx.fill();
         ctx.strokeStyle="#ffffff";ctx.lineWidth=1.5;ctx.stroke();
