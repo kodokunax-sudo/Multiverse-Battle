@@ -366,7 +366,7 @@
             asSound(asPlayerScaleMode===.5?560:asPlayerScaleMode===2?95:300,asPlayerScaleMode===2?"sawtooth":"triangle",.28,.11);
             for(let i=0;i<26;i++){
                 const angle=Math.PI*2*i/26,speed=1.3+Math.random()*3.5;
-                asParticles.push({x:asPlayer.x,y:asPlayer.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:16+Math.floor(Math.random()*10),maxLife:26,color:i%3===0?"#ffffff":color,size:1.6+Math.random()*3});
+                if (!asFramePotatoGraphics) asParticles.push({x:asPlayer.x,y:asPlayer.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:16+Math.floor(Math.random()*10),maxLife:26,color:i%3===0?"#ffffff":color,size:1.6+Math.random()*3});
             }
         }
     }
@@ -655,7 +655,7 @@
         for (let i = 0; i < 18; i++) {
             const angle = Math.PI * 2 * i / 18;
             const speed = 1.4 + Math.random() * 3.2;
-            asParticles.push({
+            if (!asFramePotatoGraphics) asParticles.push({
                 x: asBoss.x, y: asBoss.y + 28,
                 vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
                 life: 15 + Math.floor(Math.random() * 8), maxLife: 23,
@@ -704,7 +704,7 @@
             for (let burst = 0; burst < 42; burst++) {
                 const angle = Math.PI * 2 * burst / 42;
                 const speed = 2 + Math.random() * 5;
-                asParticles.push({
+                if (!asFramePotatoGraphics) asParticles.push({
                     x:asBoss.x, y:asBoss.y + 25,
                     vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed,
                     life:24+Math.floor(Math.random()*12), maxLife:36,
@@ -808,7 +808,7 @@
         for (let i = 0; i < 8; i++) {
             const a = Math.random() * Math.PI * 2;
             const sp = 1 + Math.random() * 4;
-            asParticles.push({x:asBoss.x,y:asBoss.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:22,maxLife:22,color:gateReached?"#ff456b":"#50d6ff",size:2+Math.random()*3});
+            if (!asFramePotatoGraphics) asParticles.push({x:asBoss.x,y:asBoss.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:22,maxLife:22,color:gateReached?"#ff456b":"#50d6ff",size:2+Math.random()*3});
         }
         if (!gateReached) asSound(440 + Math.random()*180, "triangle", 0.08, 0.035);
         if (asBossHp <= 0 && asPhase >= 4 && asPocketDimensionClears >= 3) asWin();
@@ -872,7 +872,7 @@
         // Contact hit: burst of luminous fragments and a pair of expanding rings.
         for(let i=0;i<26;i++){
             const angle=Math.PI*2*i/26+(Math.random()-.5)*.18, speed=1.8+Math.random()*4.6;
-            asParticles.push({x:asPlayer.x,y:asPlayer.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:18+Math.floor(Math.random()*16),maxLife:34,color:i%3===0?"#ffffff":(i%2?"#69eaff":"#bd75ff"),size:1.8+Math.random()*3.5});
+            if (!asFramePotatoGraphics) asParticles.push({x:asPlayer.x,y:asPlayer.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:18+Math.floor(Math.random()*16),maxLife:34,color:i%3===0?"#ffffff":(i%2?"#69eaff":"#bd75ff"),size:1.8+Math.random()*3.5});
         }
         if(typeof window.antiSpiralAddShockwave==="function"){
             window.antiSpiralAddShockwave(asPlayer.x,asPlayer.y,"#64dbff",2,22,2);
@@ -948,7 +948,7 @@
         for (let i = 0; i < sparks; i++) {
             const angle = Math.PI * 2 * i / Math.max(1, sparks) + (Math.random() - .5) * .24;
             const speed = (2.1 + Math.random() * 4.6) * power;
-            asParticles.push({
+            if (!asFramePotatoGraphics) asParticles.push({
                 x: x, y: y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
                 life: 14 + Math.floor(Math.random() * 13), maxLife: 27,
                 color: palette[i % palette.length], size: 1.8 + Math.random() * 3.2 * power
@@ -1017,7 +1017,7 @@
         for (let p = 0; p < 7; p++) {
             const angle = Math.atan2(ny, nx) + Math.PI + (Math.random() - .5) * 1.15;
             const speed = 1 + Math.random() * 2.4;
-            asParticles.push({
+            if (!asFramePotatoGraphics) asParticles.push({
                 x: bullet.x, y: bullet.y,
                 vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
                 life: 9 + Math.floor(Math.random() * 6), maxLife: 15,
@@ -1067,7 +1067,7 @@
             for (let p = 0; p < 12; p++) {
                 const angle = Math.atan2(ny, nx) + Math.PI + (Math.random() - .5) * 1.3;
                 const speed = 1.2 + Math.random() * 3;
-                asParticles.push({
+                if (!asFramePotatoGraphics) asParticles.push({
                     x: shard.x, y: shard.y,
                     vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
                     life: 10 + Math.floor(Math.random() * 7), maxLife: 17,
@@ -1383,7 +1383,7 @@
             const angle=Math.PI*2*i/34;
             const speed=1.1+Math.random()*3.8;
             const colors=["#ffffff","#ff6bd2","#67eaff","#e6ff71","#a4ff6a"];
-            asParticles.push({
+            if (!asFramePotatoGraphics) asParticles.push({
                 x:originX,y:originY,
                 vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
                 life:18+Math.floor(Math.random()*15),maxLife:33,
@@ -1606,7 +1606,7 @@
             bullet.life -= asTimeScale;
             if (asPlayer.invuln <= 0 && typeof window.MBImAuraTryDestroyAttack === "function" &&
                 window.MBImAuraTryDestroyAttack(bullet, bullet.x, bullet.y, asPlayer.x, asPlayer.y)) {
-                asParticles.push({x:bullet.x,y:bullet.y,vx:0,vy:0,life:16,maxLife:16,color:"#c77dff",size:5});
+                if (!asFramePotatoGraphics) asParticles.push({x:bullet.x,y:bullet.y,vx:0,vy:0,life:16,maxLife:16,color:"#c77dff",size:5});
                 asMugannBullets.splice(i,1);
                 continue;
             }
@@ -1667,7 +1667,7 @@
             shard.life -= asTimeScale;
             if (asPlayer.invuln <= 0 && typeof window.MBImAuraTryDestroyAttack === "function" &&
                 window.MBImAuraTryDestroyAttack(shard, shard.x, shard.y, asPlayer.x, asPlayer.y)) {
-                asParticles.push({x:shard.x,y:shard.y,vx:0,vy:0,life:16,maxLife:16,color:"#c77dff",size:5});
+                if (!asFramePotatoGraphics) asParticles.push({x:shard.x,y:shard.y,vx:0,vy:0,life:16,maxLife:16,color:"#c77dff",size:5});
                 asMugannShards.splice(i,1);
                 continue;
             }
@@ -2868,7 +2868,7 @@
         asWinPending=true; asState="victory"; asAttacks=[];
         asText(200,245,"НЕВОЗМОЖНО...","#ffffff",120);
         asFlash=28; asFlashColor="#ffffff"; asShake=22;
-        for(let i=0;i<70;i++){const a=Math.random()*Math.PI*2,s=1+Math.random()*7;asParticles.push({x:asBoss.x,y:asBoss.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:45,maxLife:45,color:i%2?"#54d6ff":"#b45bff",size:2+Math.random()*5});}
+        for(let i=0;i<70;i++){const a=Math.random()*Math.PI*2,s=1+Math.random()*7;if (!asFramePotatoGraphics) asParticles.push({x:asBoss.x,y:asBoss.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:45,maxLife:45,color:i%2?"#54d6ff":"#b45bff",size:2+Math.random()*5});}
         asSound(740,"sine",0.75,0.16);
         setTimeout(function(){
             asStop();
@@ -2950,7 +2950,7 @@
         for (let q = 0; q < amount; q++) {
             const angle = Math.PI * 2 * q / amount + Math.random() * .16;
             const speed = 1.5 + Math.random() * (2.5 + power * 4);
-            asParticles.push({
+            if (!asFramePotatoGraphics) asParticles.push({
                 x:x, y:y, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed,
                 life:16 + Math.random()*10, maxLife:26,
                 color:q%3===0?"#ffffff":(q%2?color:"#bca0ff"),
@@ -2977,7 +2977,7 @@
         asShake = Math.max(asShake, 3 + power * 5);
         for (let p = 0; p < 7; p++) {
             const ang = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 3;
-            asParticles.push({
+            if (!asFramePotatoGraphics) asParticles.push({
                 x: seal.x, y: seal.y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
                 life: 20, maxLife: 20, color: "#c681ff", size: 2 + Math.random() * 2
             });
@@ -3015,8 +3015,10 @@
             shot.x += shot.vx / speed * step; shot.y += shot.vy / speed * step;
             shot.travelled = (shot.travelled || 0) + step; shot.life-=asTimeScale; shot.phase += .28*asTimeScale;
             shot.trail = shot.trail || [];
-            shot.trail.push({x:shot.x,y:shot.y});
-            if (shot.trail.length > 11) shot.trail.shift();
+            if (!asFramePotatoGraphics) shot.trail.push({x:shot.x,y:shot.y});
+            else shot.trail.length = 0;
+            const drillTrailLimit = asFramePotatoGraphics ? 0 : (reduceGraphics ? 4 : 11);
+            if (shot.trail.length > drillTrailLimit) shot.trail.shift();
             // This after-image belongs to the player's drill, not the boss's projectiles.
             c.save(); c.lineCap="round"; c.lineJoin="round";
             for (let t=1;t<shot.trail.length;t++) {
@@ -3034,10 +3036,14 @@
             c.globalAlpha=.32;c.fillStyle="#62edff";c.shadowColor="#5eeeff";c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(32))):(32);
             c.beginPath();c.arc(0,0,radius*1.65,0,Math.PI*2);c.fill();
             c.globalAlpha=1;c.shadowColor=shot.charge>.78?"#d19aff":"#55eaff";c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(26+shot.charge*30))):(26+shot.charge*30);
-            const core=c.createLinearGradient(0,-radius*2.1,0,radius*1.1);
-            core.addColorStop(0,"#ffffff");core.addColorStop(.28,shot.charge>.78?"#f4eaff":"#c8fbff");
-            core.addColorStop(.62,"#57ecff");core.addColorStop(1,shot.charge>.78?"#a56bff":"#1687ff");
-            c.fillStyle=core;
+            if (reduceGraphics) {
+                c.fillStyle = shot.charge > .78 ? "#a56bff" : "#30c5ff";
+            } else {
+                const core=c.createLinearGradient(0,-radius*2.1,0,radius*1.1);
+                core.addColorStop(0,"#ffffff");core.addColorStop(.28,shot.charge>.78?"#f4eaff":"#c8fbff");
+                core.addColorStop(.62,"#57ecff");core.addColorStop(1,shot.charge>.78?"#a56bff":"#1687ff");
+                c.fillStyle=core;
+            }
             c.beginPath();c.moveTo(0,-radius*2.05);c.lineTo(radius*.76,-radius*.16);
             c.lineTo(radius*.48,radius*.75);c.lineTo(0,radius*1.12);
             c.lineTo(-radius*.48,radius*.75);c.lineTo(-radius*.76,-radius*.16);c.closePath();c.fill();
@@ -3072,7 +3078,7 @@
                         asText(200, 132, "ВСЕ ФАЛЬШИВКИ РАССЫПАЛИСЬ!", "#8ff8ff", 76);
                         for (let q = 0; q < 28; q++) {
                             const ang = Math.PI * 2 * q / 28, speed = 1.5 + Math.random() * 4;
-                            asParticles.push({x:shot.x,y:shot.y,vx:Math.cos(ang)*speed,vy:Math.sin(ang)*speed,life:24,maxLife:24,color:q%2?"#6deaff":"#bd82ff",size:2+Math.random()*3});
+                            if (!asFramePotatoGraphics) asParticles.push({x:shot.x,y:shot.y,vx:Math.cos(ang)*speed,vy:Math.sin(ang)*speed,life:24,maxLife:24,color:q%2?"#6deaff":"#bd82ff",size:2+Math.random()*3});
                         }
                         asSound(780, "triangle", .4, .13);
                     } else {
@@ -3080,7 +3086,7 @@
                         asText(hitClone.x, hitClone.y + 48, "ФАЛЬШИВКА!", "#c4a5ff", 48);
                         for (let q = 0; q < 12; q++) {
                             const ang = Math.PI * 2 * q / 12, speed = 1 + Math.random() * 3;
-                            asParticles.push({x:hitClone.x,y:hitClone.y,vx:Math.cos(ang)*speed,vy:Math.sin(ang)*speed,life:18,maxLife:18,color:"#9e73ff",size:2+Math.random()*2});
+                            if (!asFramePotatoGraphics) asParticles.push({x:hitClone.x,y:hitClone.y,vx:Math.cos(ang)*speed,vy:Math.sin(ang)*speed,life:18,maxLife:18,color:"#9e73ff",size:2+Math.random()*2});
                         }
                         const remainingClones = asClones.filter(function(clone) { return clone.alive; });
                         if (remainingClones.length === 1 && remainingClones[0].isOriginal) {
@@ -3153,6 +3159,7 @@
         }
     }
     let asFrameReduceGraphics = false;
+    let asFramePotatoGraphics = false;
     function asDrawChargeAura(c,now) {
         if(asChargeFrames<=0)return;
         const pct=Math.min(1,asChargeFrames/150);
@@ -3568,6 +3575,29 @@
         c.save();
         c.translate(x, y);
         c.globalAlpha = alpha;
+        if (reduce) {
+            // Flat, readable planets for phone/Potato profiles: no shader gradients or cloud texture.
+            c.fillStyle = deep;
+            c.beginPath(); c.arc(0, 0, radius, 0, Math.PI * 2); c.fill();
+            c.save();
+            c.beginPath(); c.arc(0, 0, radius, 0, Math.PI * 2); c.clip();
+            c.fillStyle = mid;
+            c.beginPath(); c.arc(-radius * .2, -radius * .2, radius * .76, 0, Math.PI * 2); c.fill();
+            c.globalAlpha = alpha * .75;
+            c.fillStyle = bright;
+            for (let n = 0; n < 5; n++) {
+                const angle = n * 2.399963 + rotation * .12;
+                const distance = Math.sqrt((n + .5) / 5) * radius * .7;
+                c.fillRect(Math.cos(angle) * distance, Math.sin(angle) * distance * .7, 1.2, 1.2);
+            }
+            c.restore();
+            c.globalAlpha = alpha * .72;
+            c.strokeStyle = star;
+            c.lineWidth = 1;
+            c.beginPath(); c.ellipse(0, 0, radius * 1.2, radius * .36, rotation * .22, .08, Math.PI * 1.92); c.stroke();
+            c.restore();
+            return;
+        }
         c.globalCompositeOperation = "lighter";
         const aura = c.createRadialGradient(0, 0, radius * .18, 0, 0, radius * 1.95);
         aura.addColorStop(0, warm ? "rgba(255,111,91,.36)" : "rgba(75,220,255,.38)");
@@ -3735,14 +3765,6 @@
     function asDrawArenaAtmosphere(c, now, left, top, width, height) {
         c.save();
         c.beginPath();c.rect(left,top,width,height);c.clip();
-        if (asFrameReduceGraphics) {
-            // Minimal phone profile: no universe backdrop, gradients, stars,
-            // nebulae, orbit lines or animated background details.
-            c.fillStyle = "#050510";
-            c.fillRect(left, top, width, height);
-            c.restore();
-            return;
-        }
         const bg=c.createLinearGradient(left,top,left+width,top+height);
         bg.addColorStop(0,"#070719");bg.addColorStop(.5,"#0b0b29");bg.addColorStop(1,"#030712");
         c.fillStyle=bg;c.fillRect(left,top,width,height);
@@ -4020,13 +4042,22 @@
         c.save();
         c.translate(cx, cy);
         const outer = 28 + eased * 92;
-        const vortex = c.createRadialGradient(0, 0, 1, 0, 0, outer);
-        vortex.addColorStop(0, "rgba(0,0,0,.98)");
-        vortex.addColorStop(.24, "rgba(12,3,28,.98)");
-        vortex.addColorStop(.58, "rgba(105,37,181,.58)");
-        vortex.addColorStop(1, "rgba(122,63,255,0)");
-        c.fillStyle = vortex;
-        c.beginPath(); c.arc(0, 0, outer, 0, Math.PI * 2); c.fill();
+        if (asFrameReduceGraphics) {
+            c.fillStyle = "#020108";
+            c.beginPath(); c.arc(0, 0, outer, 0, Math.PI * 2); c.fill();
+            c.globalAlpha = .55;
+            c.fillStyle = "#6a2aa2";
+            c.beginPath(); c.arc(0, 0, outer * .62, 0, Math.PI * 2); c.fill();
+            c.globalAlpha = 1;
+        } else {
+            const vortex = c.createRadialGradient(0, 0, 1, 0, 0, outer);
+            vortex.addColorStop(0, "rgba(0,0,0,.98)");
+            vortex.addColorStop(.24, "rgba(12,3,28,.98)");
+            vortex.addColorStop(.58, "rgba(105,37,181,.58)");
+            vortex.addColorStop(1, "rgba(122,63,255,0)");
+            c.fillStyle = vortex;
+            c.beginPath(); c.arc(0, 0, outer, 0, Math.PI * 2); c.fill();
+        }
         c.lineWidth = 2;
         for (let ring = 0; ring < 6; ring++) {
             const r = outer * (.34 + ring * .105);
@@ -4140,7 +4171,7 @@
             for (let i = 0; i < 42; i++) {
                 const a = Math.random() * Math.PI * 2;
                 const sp = 2 + Math.random() * 5;
-                asParticles.push({
+                if (!asFramePotatoGraphics) asParticles.push({
                     x: asBoss.x, y: asBoss.y + 40,
                     vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
                     life: 38, maxLife: 38,
@@ -4168,7 +4199,7 @@
         asMiniCollected++;
         for (let p = 0; p < 12; p++) {
             const a = p * Math.PI / 6;
-            asParticles.push({
+            if (!asFramePotatoGraphics) asParticles.push({
                 x: spiral.x, y: spiral.y,
                 vx: Math.cos(a) * (1.5 + Math.random() * 2.3),
                 vy: Math.sin(a) * (1.5 + Math.random() * 2.3),
@@ -4195,7 +4226,7 @@
             for (let p = 0; p < 30; p++) {
                 const angle = Math.PI * 2 * p / 30;
                 const speed = 1.2 + Math.random() * 3.2;
-                asParticles.push({
+                if (!asFramePotatoGraphics) asParticles.push({
                     x: asMiniSealX, y: asMiniSealY,
                     vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
                     life: 22 + Math.floor(Math.random() * 12), maxLife: 34,
@@ -4247,7 +4278,7 @@
                     asSound(105,"sawtooth",.24,.1);
                     for(let p=0;p<20;p++){
                         const angle=Math.PI*2*p/20,speed=1.4+Math.random()*3.5;
-                        asParticles.push({x:asPlayer.x,y:asPlayer.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:16,maxLife:16,color:p%3===0?"#ffffff":"#ff609b",size:1.8+Math.random()*3});
+                        if (!asFramePotatoGraphics) asParticles.push({x:asPlayer.x,y:asPlayer.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:16,maxLife:16,color:p%3===0?"#ffffff":"#ff609b",size:1.8+Math.random()*3});
                     }
                     if(asMiniLaserHits>=3){
                         asFinishBrokenReality(false,now,true);
@@ -4564,11 +4595,16 @@
     }
     function asRender(now) {
         if(!asActive) return;
-        // The per-fight Full profile must keep the original visuals even on devices
-        // whose global phone/accessibility settings normally request reduced effects.
-        const fullGraphicsForFight = window.__mbBossGraphicsModeForFight === "full";
-        const reduceBossEffects = !fullGraphicsForFight && !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
+        // Full keeps the original visuals. Potato is enabled only after the opening
+        // cinematic, so selecting it cannot alter the intro animation.
+        const graphicsMode = window.__mbBossGraphicsModeForFight;
+        const fullGraphicsForFight = graphicsMode === "full";
+        const potatoGraphicsForFight = graphicsMode === "potato" && asState !== "cinematic";
+        const reduceBossEffects = !fullGraphicsForFight && (potatoGraphicsForFight ||
+            !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects()));
         asFrameReduceGraphics = reduceBossEffects;
+        asFramePotatoGraphics = potatoGraphicsForFight;
+        if (asFramePotatoGraphics && asParticles.length) asParticles.length = 0;
         const mediumGraphics = !!(window.MBIsMediumGraphics && window.MBIsMediumGraphics());
         if (reduceBossEffects) {
             // Light mode keeps camera shake and all character models. Remove screen flashes
@@ -4800,7 +4836,7 @@
                             asFlash=Math.max(asFlash,13);asFlashColor="#53eaff";asShake=Math.max(asShake,12);
                             for(let q=0;q<30;q++){
                                 const ang=Math.PI*2*q/30,sp=1.5+Math.random()*4;
-                                asParticles.push({x:safe.x,y:safe.y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:30,maxLife:30,color:q%2?"#64edff":"#c17aff",size:2+Math.random()*3});
+                                if (!asFramePotatoGraphics) asParticles.push({x:safe.x,y:safe.y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:30,maxLife:30,color:q%2?"#64edff":"#c17aff",size:2+Math.random()*3});
                             }
                             asSound(760,"triangle",.48,.14);
                             asAttacks.splice(i,1);
@@ -4870,15 +4906,23 @@
 
                         // The merged core becomes a tiny white singularity surrounded by both colors.
                         const coreRadius=6+t*7+gather*17;
-                        const halo=c.createRadialGradient(cx,cy,1,cx,cy,coreRadius*2.25);
-                        halo.addColorStop(0,"#ffffff");
-                        halo.addColorStop(.18,"#fff4d8");
-                        halo.addColorStop(.42,"#d4a0ff");
-                        halo.addColorStop(.68,"rgba(63,216,255,.62)");
-                        halo.addColorStop(1,"rgba(57,42,170,0)");
                         c.globalAlpha=.72+gather*.28;
-                        c.fillStyle=halo;
-                        c.beginPath();c.arc(cx,cy,coreRadius*2.25,0,Math.PI*2);c.fill();
+                        if (reduceBossEffects) {
+                            c.fillStyle = "#7d55b8";
+                            c.beginPath(); c.arc(cx,cy,coreRadius*2.25,0,Math.PI*2); c.fill();
+                            c.globalAlpha = .9;
+                            c.fillStyle = "#fff4d8";
+                            c.beginPath(); c.arc(cx,cy,coreRadius*.42,0,Math.PI*2); c.fill();
+                        } else {
+                            const halo=c.createRadialGradient(cx,cy,1,cx,cy,coreRadius*2.25);
+                            halo.addColorStop(0,"#ffffff");
+                            halo.addColorStop(.18,"#fff4d8");
+                            halo.addColorStop(.42,"#d4a0ff");
+                            halo.addColorStop(.68,"rgba(63,216,255,.62)");
+                            halo.addColorStop(1,"rgba(57,42,170,0)");
+                            c.fillStyle=halo;
+                            c.beginPath();c.arc(cx,cy,coreRadius*2.25,0,Math.PI*2);c.fill();
+                        }
 
                         c.save();
                         c.translate(cx,cy);
@@ -5078,7 +5122,7 @@
                         if(a.timer<=0){
                             a.burst=true;a.life=18;asShake=Math.max(asShake,5);
                             asSound(95,"sawtooth",.2,.07);
-                            for(let p=0;p<12;p++){const ang=p*Math.PI/6;asParticles.push({x:a.x,y:a.y,vx:Math.cos(ang)*3.2,vy:Math.sin(ang)*3.2,life:20,maxLife:20,color:a.color,size:2+Math.random()*2});}
+                            for(let p=0;p<12;p++){const ang=p*Math.PI/6;if (!asFramePotatoGraphics) asParticles.push({x:a.x,y:a.y,vx:Math.cos(ang)*3.2,vy:Math.sin(ang)*3.2,life:20,maxLife:20,color:a.color,size:2+Math.random()*2});}
                         }
                     }
                     if(a.burst){
@@ -5121,7 +5165,7 @@
                             c.fillText("ДО ВКЛЮЧЕНИЯ: "+Math.max(1,Math.ceil(a.warning/60))+"...",200,warningBounds.top+39);c.restore();
                             if(a.warning<=0){
                                 asShake=Math.max(asShake,13);asFlash=Math.max(asFlash,9);asFlashColor=a.color;asSound(55,"sawtooth",.48,.16);
-                                for(let q=0;q<34;q++){const ang=Math.PI*2*q/34,sp=1.5+Math.random()*5;asParticles.push({x:a.x,y:a.y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:28+Math.floor(Math.random()*22),maxLife:50,color:q%3===0?"#ffffff":a.color,size:2+Math.random()*3});}
+                                for(let q=0;q<34;q++){const ang=Math.PI*2*q/34,sp=1.5+Math.random()*5;if (!asFramePotatoGraphics) asParticles.push({x:a.x,y:a.y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:28+Math.floor(Math.random()*22),maxLife:50,color:q%3===0?"#ffffff":a.color,size:2+Math.random()*3});}
                                 if(typeof window.antiSpiralAddShockwave==="function")window.antiSpiralAddShockwave(a.x,a.y,a.color,4,30,3);
                             }
                             continue;
@@ -5129,19 +5173,29 @@
                         a.timer=Math.max(0,a.timer-asTimeScale);
                         const pulse=1+Math.sin(asFrame*.16)*.1;
                         c.save();c.translate(a.x,a.y);
-                        const distortion=c.createRadialGradient(0,0,2,0,0,a.pullRadius*.56);
-                        distortion.addColorStop(0,"rgba(0,0,0,.98)");distortion.addColorStop(.32,"rgba(4,2,18,.8)");distortion.addColorStop(.68,a.color+"22");distortion.addColorStop(1,"rgba(0,0,0,0)");
-                        c.globalAlpha=.7;c.fillStyle=distortion;c.beginPath();c.arc(0,0,a.pullRadius*.56,0,Math.PI*2);c.fill();
-                        c.globalAlpha=.92;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(32))):(32);
-                        const glow=c.createRadialGradient(0,0,2,0,0,a.radius*1.4);
-                        glow.addColorStop(0,"rgba(5,4,20,.96)");glow.addColorStop(.42,a.color);glow.addColorStop(1,"rgba(5,4,20,0)");
-                        c.fillStyle=glow;c.beginPath();c.arc(0,0,a.radius*1.4,0,Math.PI*2);c.fill();
+                        if (reduceBossEffects) {
+                            c.globalAlpha = .55;
+                            c.fillStyle = "#05030b";
+                            c.beginPath(); c.arc(0, 0, a.pullRadius * .56, 0, Math.PI * 2); c.fill();
+                            c.globalAlpha = .88;
+                            c.fillStyle = a.color;
+                            c.beginPath(); c.arc(0, 0, a.radius * 1.4, 0, Math.PI * 2); c.fill();
+                        } else {
+                            const distortion=c.createRadialGradient(0,0,2,0,0,a.pullRadius*.56);
+                            distortion.addColorStop(0,"rgba(0,0,0,.98)");distortion.addColorStop(.32,"rgba(4,2,18,.8)");distortion.addColorStop(.68,a.color+"22");distortion.addColorStop(1,"rgba(0,0,0,0)");
+                            c.globalAlpha=.7;c.fillStyle=distortion;c.beginPath();c.arc(0,0,a.pullRadius*.56,0,Math.PI*2);c.fill();
+                            c.globalAlpha=.92;c.shadowColor=a.color;c.shadowBlur=32;
+                            const glow=c.createRadialGradient(0,0,2,0,0,a.radius*1.4);
+                            glow.addColorStop(0,"rgba(5,4,20,.96)");glow.addColorStop(.42,a.color);glow.addColorStop(1,"rgba(5,4,20,0)");
+                            c.fillStyle=glow;c.beginPath();c.arc(0,0,a.radius*1.4,0,Math.PI*2);c.fill();
+                        }
                         c.strokeStyle=a.color;c.lineWidth=1.5;
-                        for(let ring=0;ring<7;ring++){c.globalAlpha=.24+ring*.075;c.lineWidth=ring<2?2.4:1.3;c.beginPath();c.ellipse(0,0,a.radius*pulse+ring*10,a.radius*.38+ring*5,asFrame*.012*(ring%2?1:-1),0,Math.PI*2);c.stroke();}
+                        const singularityRingCount = reduceBossEffects ? (asFramePotatoGraphics ? 1 : 2) : 7;
+                        for(let ring=0;ring<singularityRingCount;ring++){c.globalAlpha=.24+ring*.075;c.lineWidth=ring<2?2.4:1.3;c.beginPath();c.ellipse(0,0,a.radius*pulse+ring*10,a.radius*.38+ring*5,asFrame*.012*(ring%2?1:-1),0,Math.PI*2);c.stroke();}
                         c.globalAlpha=.95;c.strokeStyle="#e9e1ff";c.lineWidth=2.4;c.beginPath();c.arc(0,0,12+Math.sin(asFrame*.2)*4,0,Math.PI*2);c.stroke();
                         c.fillStyle="#000000";c.beginPath();c.arc(0,0,a.radius*.38,0,Math.PI*2);c.fill();
                         c.strokeStyle="#ffffff";c.globalAlpha=.7;c.lineWidth=1;c.beginPath();c.arc(0,0,a.radius*.38+3,0,Math.PI*2);c.stroke();
-                        for(let p=0;p<18;p++){const ang=asFrame*.035+p*Math.PI*2/18,rr=a.radius*.55+Math.sin(asFrame*.08+p)*8;c.globalAlpha=.55+Math.abs(Math.sin(asFrame*.1+p))*.4;c.fillStyle=p%3===0?"#ffffff":a.color;c.beginPath();c.arc(Math.cos(ang)*rr,Math.sin(ang)*rr*.48,1.4+(p%3)*.45,0,Math.PI*2);c.fill();}
+                        if (!reduceBossEffects) for(let p=0;p<18;p++){const ang=asFrame*.035+p*Math.PI*2/18,rr=a.radius*.55+Math.sin(asFrame*.08+p)*8;c.globalAlpha=.55+Math.abs(Math.sin(asFrame*.1+p))*.4;c.fillStyle=p%3===0?"#ffffff":a.color;c.beginPath();c.arc(Math.cos(ang)*rr,Math.sin(ang)*rr*.48,1.4+(p%3)*.45,0,Math.PI*2);c.fill();}
                         c.restore();
                         if(a.timer<=0){
                             a.burst=true;a.life=28;asShake=Math.max(asShake,8);
@@ -5183,7 +5237,7 @@
                             for(let spark=0;spark<28;spark++){
                                 const x=bounds.left+(bounds.right-bounds.left)*spark/27;
                                 [startTop,startTop+height].forEach(function(y,edge){
-                                    asParticles.push({x:x,y:y,vx:(Math.random()-.5)*2.8,vy:(edge===0?-1:1)*(1+Math.random()*3),life:15,maxLife:15,color:spark%3===0?"#ffffff":a.color,size:1.5+Math.random()*3});
+                                    if (!asFramePotatoGraphics) asParticles.push({x:x,y:y,vx:(Math.random()-.5)*2.8,vy:(edge===0?-1:1)*(1+Math.random()*3),life:15,maxLife:15,color:spark%3===0?"#ffffff":a.color,size:1.5+Math.random()*3});
                                 });
                             }
                         }
@@ -5194,13 +5248,20 @@
                             ?Math.min(bounds.bottom-height-2,startTop+travel*progress)
                             :Math.max(bounds.top+2,startTop-travel*progress);
                         c.save();
-                        const grad=c.createLinearGradient(0,zoneTop,0,zoneTop+height);
-                        grad.addColorStop(0,"rgba(0,0,0,0)");grad.addColorStop(.18,a.color+"55");grad.addColorStop(.5,a.color+"99");grad.addColorStop(.82,a.color+"55");grad.addColorStop(1,"rgba(0,0,0,0)");
-                        c.fillStyle=grad;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(28))):(28);c.fillRect(bounds.left,zoneTop,bounds.right-bounds.left,height);
+                        if (reduceBossEffects) {
+                            c.fillStyle = a.color;
+                            c.globalAlpha = .42;
+                            c.fillRect(bounds.left, zoneTop, bounds.right - bounds.left, height);
+                        } else {
+                            const grad=c.createLinearGradient(0,zoneTop,0,zoneTop+height);
+                            grad.addColorStop(0,"rgba(0,0,0,0)");grad.addColorStop(.18,a.color+"55");grad.addColorStop(.5,a.color+"99");grad.addColorStop(.82,a.color+"55");grad.addColorStop(1,"rgba(0,0,0,0)");
+                            c.fillStyle=grad;c.shadowColor=a.color;c.shadowBlur=28;c.fillRect(bounds.left,zoneTop,bounds.right-bounds.left,height);
+                        }
                         c.globalAlpha=.48;c.fillStyle=a.color;c.fillRect(bounds.left,zoneTop+height*.12,bounds.right-bounds.left,height*.76);
                         // Multiple moving filaments make it read as an enormous energized wall, not a thin line.
                         c.globalAlpha=.8;c.lineWidth=2;c.strokeStyle="#ffffff";c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(18))):(18);
-                        for(let stripe=0;stripe<7;stripe++){
+                        const wallStripeCount = reduceBossEffects ? (asFramePotatoGraphics ? 0 : 2) : 7;
+                        for(let stripe=0;stripe<wallStripeCount;stripe++){
                             const sy=zoneTop+((asFrame*4+stripe*29)%(Math.max(1,height)));
                             c.globalAlpha=.3+(stripe%3)*.18;c.beginPath();c.moveTo(bounds.left,sy);c.lineTo(bounds.right,sy+Math.sin(asFrame*.12+stripe)*2);c.stroke();
                         }
@@ -5211,7 +5272,7 @@
                         if(asFrame%4===0){
                             for(let p=0;p<5;p++){
                                 const x=bounds.left+Math.random()*(bounds.right-bounds.left);
-                                asParticles.push({x:x,y:zoneTop+(p%2?height:0),vx:(Math.random()-.5)*2.2,vy:(Math.random()-.5)*2.2,life:10,maxLife:10,color:p%2?"#ffffff":a.color,size:1.5+Math.random()*2.5});
+                                if (!asFramePotatoGraphics) asParticles.push({x:x,y:zoneTop+(p%2?height:0),vx:(Math.random()-.5)*2.2,vy:(Math.random()-.5)*2.2,life:10,maxLife:10,color:p%2?"#ffffff":a.color,size:1.5+Math.random()*2.5});
                             }
                         }
                         c.restore();
@@ -5275,14 +5336,14 @@
                 a.x+=a.vx*asTimeScale;a.y+=a.vy*asTimeScale;a.life-=asTimeScale;a.phase+=.1*asTimeScale;
                 if (asPlayer.invuln <= 0 && typeof window.MBImAuraTryDestroyAttack === "function" &&
                     window.MBImAuraTryDestroyAttack(a, a.x, a.y, asPlayer.x, asPlayer.y)) {
-                    asParticles.push({x:a.x,y:a.y,vx:0,vy:0,life:16,maxLife:16,color:"#c77dff",size:5});
+                    if (!asFramePotatoGraphics) asParticles.push({x:a.x,y:a.y,vx:0,vy:0,life:16,maxLife:16,color:"#c77dff",size:5});
                     asAttacks.splice(i,1);
                     continue;
                 }
                 c.save();c.globalAlpha=a.homing?.72:.48;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(a.homing?22:14))):(a.homing?22:14);c.lineWidth=a.homing?4:2.5;
                 c.beginPath();c.moveTo(a.x-a.vx*(a.homing?7:4),a.y-a.vy*(a.homing?7:4));c.lineTo(a.x+a.vx*1.5,a.y+a.vy*1.5);c.stroke();c.restore();
                 if(asFrame%3===0&&(a.homing||a.kind==="fall"||a.kind==="spiral")){
-                    asParticles.push({x:a.x,y:a.y,vx:-a.vx*.18+(Math.random()-.5)*.7,vy:-a.vy*.18+(Math.random()-.5)*.7,life:12,maxLife:12,color:a.color,size:a.homing?2.8:1.8});
+                    if (!asFramePotatoGraphics) asParticles.push({x:a.x,y:a.y,vx:-a.vx*.18+(Math.random()-.5)*.7,vy:-a.vy*.18+(Math.random()-.5)*.7,life:12,maxLife:12,color:a.color,size:a.homing?2.8:1.8});
                 }
                 c.save();c.translate(a.x,a.y);c.rotate(a.phase);c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(a.homing?26:17))):(a.homing?26:17);c.fillStyle=a.color;
                 if(a.kind==="ground"){
@@ -5489,7 +5550,7 @@
         if(asActive) return;
         if(Number(typeof wave!=="undefined"?wave:0)!==1500) return;
         if(typeof currentEnemy==="undefined"||!currentEnemy||currentEnemy.hp<=0) return;
-        if (graphicsModeChoice !== "full" && graphicsModeChoice !== "light" &&
+        if (graphicsModeChoice !== "full" && graphicsModeChoice !== "light" && graphicsModeChoice !== "potato" &&
             typeof window.MBChooseBossGraphicsMode === "function") {
             if (asGraphicsChoicePending) return;
             asGraphicsChoicePending = true;
@@ -5500,7 +5561,7 @@
             return;
         }
         asGraphicsChoicePending = false;
-        if ((graphicsModeChoice === "full" || graphicsModeChoice === "light") &&
+        if ((graphicsModeChoice === "full" || graphicsModeChoice === "light" || graphicsModeChoice === "potato") &&
             typeof window.MBSetBossGraphicsModeForFight === "function") {
             window.MBSetBossGraphicsModeForFight(graphicsModeChoice);
         }
@@ -5697,7 +5758,7 @@
     window.antiSpiralAddShake = function(v){asShake=Math.max(asShake||0,Number(v)||0);};
     window.antiSpiralAddFlash = function(v,color){asFlash=Math.max(asFlash||0,Number(v)||0);if(color)asFlashColor=color;};
     window.antiSpiralAddShockwave = function(x,y,color,speed,life,width){
-        for(let i=0;i<16;i++){const a=i*Math.PI/8;asParticles.push({x:x,y:y,vx:Math.cos(a)*(speed||3),vy:Math.sin(a)*(speed||3),life:life||24,maxLife:life||24,color:color||"#55cfff",size:Math.max(1,width||2)});}
+        for(let i=0;i<16;i++){const a=i*Math.PI/8;if (!asFramePotatoGraphics) asParticles.push({x:x,y:y,vx:Math.cos(a)*(speed||3),vy:Math.sin(a)*(speed||3),life:life||24,maxLife:life||24,color:color||"#55cfff",size:Math.max(1,width||2)});}
     };
     window.damageAntiSpiralBoss = asBossHit;
     window.MBAntiSpiralClearBossAttacks = function() {
