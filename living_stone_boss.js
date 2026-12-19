@@ -203,6 +203,7 @@ function silentWarmupMusic() {
     if (!qteMusicBlobUrl || qteMusic) return;
     try {
         qteMusic = new Audio(qteMusicBlobUrl);
+        if (typeof window.MBRegisterBackgroundMusic === "function") window.MBRegisterBackgroundMusic(qteMusic);
         qteMusic.volume = 0;
         qteMusic.currentTime = qteMusicStartOffset;
         var seek = function() { try { qteMusic.currentTime = qteMusicStartOffset; } catch(e) {} };
@@ -2671,6 +2672,7 @@ function startQTEMusic() {
 
 function playQTEMusicFromUrl(url) {
     qteMusic = new Audio(url);
+    if (typeof window.MBRegisterBackgroundMusic === "function") window.MBRegisterBackgroundMusic(qteMusic);
     qteMusic.volume = 0.6;
     var seek = function() { try { qteMusic.currentTime = qteMusicStartOffset; } catch(e) {} };
     qteMusic.addEventListener('loadedmetadata', seek);
