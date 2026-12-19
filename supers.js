@@ -2081,6 +2081,13 @@ window.MBImAuraTryDestroyAttack = function(attack, attackX, attackY, playerX, pl
 window.MBUsoppBounceAttack = function(attack, attackX, attackY, playerX, playerY,
     playerRadius, attackRadius, offsetX, offsetY) {
     if (!attack || typeof _superState === "undefined" || !_superState.usoppInvuln) return false;
+    // Отражение не должно срабатывать на замороженные атаки во время других стоп-эффектов.
+    if (_superState.garouTimeStop === true || _superState.takabaTimeStop === true ||
+        _superState.antispiralFrozen === true ||
+        Number(_superState.dioTimeStop) > 0 || Number(_superState.dioTeleportStop) > 0) return false;
+    try {
+        if (typeof window.dioShouldFreezeEntity === "function" && window.dioShouldFreezeEntity(attack)) return false;
+    } catch (e) {}
     var type = String(attack.type || attack.kind || "").toLowerCase();
     if (type === "reflected" || type === "wb_reflected_bullet" || type === "healcircle" ||
         attack.owner === "player" || attack.team === "player" || attack.friendly === true) return false;
