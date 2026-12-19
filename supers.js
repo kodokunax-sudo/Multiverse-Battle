@@ -784,9 +784,14 @@ window.MBAntiSpiralGetAttackArrays = function(ctxB) {
         }
     } catch (e) {}
 
-    try { if (ctxB.getAttacks) add(ctxB.getAttacks()); } catch (e) {}
-    try { if (ctxB.getBlasters) add(ctxB.getBlasters()); } catch (e) {}
-    try { if (ctxB.getShockwaves) add(ctxB.getShockwaves()); } catch (e) {}
+    // Antispiral's branch above has already added its two live attack arrays.
+    // Calling ctxB.getAttacks() here would allocate and iterate a duplicate copy
+    // on every Void/attack-compression scan.
+    if (ctxB.type !== "antispiral") {
+        try { if (ctxB.getAttacks) add(ctxB.getAttacks()); } catch (e) {}
+        try { if (ctxB.getBlasters) add(ctxB.getBlasters()); } catch (e) {}
+        try { if (ctxB.getShockwaves) add(ctxB.getShockwaves()); } catch (e) {}
+    }
     return out;
 };
 
