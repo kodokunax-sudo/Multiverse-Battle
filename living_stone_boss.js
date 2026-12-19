@@ -4142,7 +4142,7 @@ function drawLivingStonePlayer() {
         ctx.scale(gurrenScale, gurrenScale);
     }
     var markCardName = typeof getSecretHeartMainCardName === "function" ? getSecretHeartMainCardName() : "";
-    if ((markCardName === "Император Марк" || markCardName === "Антиспиральщик" || markCardName === "Анти-спираль" || markCardName === "Такаба") && typeof drawSecretHeartTexture === "function" &&
+    if ((markCardName === "Император Марк" || markCardName === "Антиспиральщик" || markCardName === "Анти-спираль" || markCardName === "Такаба" || markCardName === "Бог Усопп") && typeof drawSecretHeartTexture === "function" &&
         drawSecretHeartTexture(ctx, 0, 0, 12, markCardName, {rotation:0, damaged: Date.now() < livingStoneHeartDamageFlashUntil})) {
         if (typeof window.MBDrawGurrenHeadDrill === "function") window.MBDrawGurrenHeadDrill(ctx, 0, 0, 1);
         ctx.restore();
