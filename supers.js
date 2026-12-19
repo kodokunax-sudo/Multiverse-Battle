@@ -1374,71 +1374,74 @@ function drawLightningBolt(x1, y1, x2, y2, color, alpha, width, innerColor) {
 function drawSaitamaArm(f, hx, hy, hSize) {
     if (!ctx || !f || f.owner !== "Сайтама") return;
 
-    // Рука состоит из двух резиновых сегментов, соединённых подвижным локтем.
-    var startX = hx;
-    var startY = hy - Math.max(4, (Number(hSize) || 14) * 0.62);
-    var endX = f.x;
-    var endY = f.y + f.size * 0.52;
-    var dx = endX - startX;
-    var dy = endY - startY;
+    // Плечо крепится справа от сердечка, как рука персонажа, а не выходит из его центра.
+    var scale = Math.max(0.82, Math.min(1.35, (Number(hSize) || 14) / 14));
+    var start = {
+        x: hx + Math.max(7, (Number(hSize) || 14) * 0.78),
+        y: hy - Math.max(1, (Number(hSize) || 14) * 0.12)
+    };
+    var end = { x: f.x, y: f.y + f.size * 0.38 };
+    var dx = end.x - start.x;
+    var dy = end.y - start.y;
     var length = Math.sqrt(dx * dx + dy * dy) || 1;
     var nx = -dy / length;
     var ny = dx / length;
-    var phase = performance.now() / 175 + (f.armPhase || 0);
-    var bend = Math.sin(phase) * Math.min(20, Math.max(7, length * 0.055));
-    var elbowX = startX + dx * 0.52 + nx * bend;
-    var elbowY = startY + dy * 0.52 + ny * bend;
-    var baseWidth = Math.max(9, Math.min(17, (Number(hSize) || 14) * 0.92));
-    var upperWidth = baseWidth * 1.02;
-    var lowerWidth = baseWidth * 0.9;
-    var alpha = f.life > 10 ? 1 : Math.max(0, f.life / 10);
 
-    // Контрольные точки двух независимых кривых дают руке настоящий локтевой изгиб.
+    // В начале локоть собран, затем рука распрямляется вместе с движением кулака.
+    var punchProgress = Math.max(0, Math.min(1, (Number(f.age) || 0) / 13));
+    var sway = Math.sin(performance.now() / 155 + (f.armPhase || 0)) * (1.2 + (1 - punchProgress) * 2.2);
+    var bend = (1 - punchProgress) * Math.min(23, Math.max(8, length * 0.09)) + sway;
+    var elbow = {
+        x: start.x + dx * 0.51 + nx * bend,
+        y: start.y + dy * 0.51 + ny * bend
+    };
     var upperC1 = {
-        x: startX + dx * 0.19 + nx * bend * 0.35,
-        y: startY + dy * 0.19 + ny * bend * 0.35
+        x: start.x + dx * 0.2 + nx * bend * 0.34,
+        y: start.y + dy * 0.2 + ny * bend * 0.34
     };
     var upperC2 = {
-        x: elbowX - dx * 0.18 + nx * bend * 0.32,
-        y: elbowY - dy * 0.18 + ny * bend * 0.32
+        x: elbow.x - dx * 0.17 + nx * bend * 0.22,
+        y: elbow.y - dy * 0.17 + ny * bend * 0.22
     };
     var lowerC1 = {
-        x: elbowX + dx * 0.17 - nx * bend * 0.28,
-        y: elbowY + dy * 0.17 - ny * bend * 0.28
+        x: elbow.x + dx * 0.16 - nx * bend * 0.18,
+        y: elbow.y + dy * 0.16 - ny * bend * 0.18
     };
     var lowerC2 = {
-        x: endX - dx * 0.2 - nx * bend * 0.12,
-        y: endY - dy * 0.2 - ny * bend * 0.12
+        x: end.x - dx * 0.2 - nx * bend * 0.08,
+        y: end.y - dy * 0.2 - ny * bend * 0.08
     };
+    var baseWidth = Math.max(9, Math.min(16, (Number(hSize) || 14) * 0.88));
+    var alpha = f.life > 10 ? 1 : Math.max(0, f.life / 10);
 
-    function drawRubberSegment(from, to, c1, c2, width, lightOffset) {
+    function drawSuitSegment(from, to, c1, c2, width, highlightOffset) {
         ctx.beginPath();
         ctx.moveTo(from.x, from.y);
         ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, to.x, to.y);
-        ctx.strokeStyle = "#701713";
+        ctx.strokeStyle = "#815000";
         ctx.lineWidth = width + 5;
-        ctx.shadowColor = "#e52c20";
-        ctx.shadowBlur = 13;
+        ctx.shadowColor = "#e7a900";
+        ctx.shadowBlur = 8;
         ctx.stroke();
 
         var gradient = ctx.createLinearGradient(from.x, from.y, to.x, to.y);
-        gradient.addColorStop(0, "#ff9a55");
-        gradient.addColorStop(0.48, "#ee4936");
-        gradient.addColorStop(1, "#bd171b");
+        gradient.addColorStop(0, "#fff39a");
+        gradient.addColorStop(0.24, "#ffdc45");
+        gradient.addColorStop(0.62, "#ffc51b");
+        gradient.addColorStop(1, "#e99b00");
         ctx.beginPath();
         ctx.moveTo(from.x, from.y);
         ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, to.x, to.y);
         ctx.strokeStyle = gradient;
         ctx.lineWidth = width;
-        ctx.shadowBlur = 4;
+        ctx.shadowBlur = 2;
         ctx.stroke();
 
-        // Светлая продольная полоса подчёркивает резиновую поверхность.
         var tx = to.x - from.x;
         var ty = to.y - from.y;
         var segmentLength = Math.sqrt(tx * tx + ty * ty) || 1;
-        var lightX = -ty / segmentLength * lightOffset;
-        var lightY = tx / segmentLength * lightOffset;
+        var lightX = -ty / segmentLength * highlightOffset;
+        var lightY = tx / segmentLength * highlightOffset;
         ctx.beginPath();
         ctx.moveTo(from.x + lightX, from.y + lightY);
         ctx.bezierCurveTo(
@@ -1446,12 +1449,12 @@ function drawSaitamaArm(f, hx, hy, hSize) {
             c2.x + lightX, c2.y + lightY,
             to.x + lightX, to.y + lightY
         );
-        ctx.strokeStyle = "rgba(255, 218, 180, 0.72)";
-        ctx.lineWidth = Math.max(1.5, width * 0.19);
+        ctx.strokeStyle = "rgba(255, 255, 210, 0.82)";
+        ctx.lineWidth = Math.max(1.5, width * 0.2);
         ctx.shadowBlur = 0;
         ctx.stroke();
 
-        // Складки на каждом сегменте отдельно, чтобы подчеркнуть деление руки.
+        // Короткие поперечные складки повторяют изгиб рукава.
         for (var k = 1; k <= 2; k++) {
             var t = k / 3;
             var u = 1 - t;
@@ -1463,10 +1466,10 @@ function drawSaitamaArm(f, hx, hy, hSize) {
             var foldX = -vy / tangentLength;
             var foldY = vx / tangentLength;
             ctx.beginPath();
-            ctx.moveTo(px - foldX * width * 0.27, py - foldY * width * 0.27);
-            ctx.lineTo(px + foldX * width * 0.27, py + foldY * width * 0.27);
-            ctx.strokeStyle = "rgba(112, 23, 19, 0.42)";
-            ctx.lineWidth = 1.3;
+            ctx.moveTo(px - foldX * width * 0.25, py - foldY * width * 0.25);
+            ctx.lineTo(px + foldX * width * 0.25, py + foldY * width * 0.25);
+            ctx.strokeStyle = "rgba(153, 94, 0, 0.42)";
+            ctx.lineWidth = 1.4;
             ctx.stroke();
         }
     }
@@ -1476,69 +1479,202 @@ function drawSaitamaArm(f, hx, hy, hSize) {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // Сначала верхняя часть, затем предплечье.
-    drawRubberSegment(
-        { x: startX, y: startY },
-        { x: elbowX, y: elbowY },
-        upperC1, upperC2, upperWidth, 2
+    // Округлая плечевая часть костюма закрывает место крепления руки к сердечку.
+    var shoulderR = baseWidth * 0.78;
+    var shoulderGrad = ctx.createRadialGradient(
+        start.x - shoulderR * 0.28, start.y - shoulderR * 0.36, 1,
+        start.x, start.y, shoulderR * 1.35
     );
-    drawRubberSegment(
-        { x: elbowX, y: elbowY },
-        { x: endX, y: endY },
-        lowerC1, lowerC2, lowerWidth, 1.5
-    );
-
-    // Отдельный локтевой узел визуально разделяет две части и соединяет их.
-    var jointRadius = Math.max(5, baseWidth * 0.43);
-    var jointGradient = ctx.createRadialGradient(
-        elbowX - jointRadius * 0.3, elbowY - jointRadius * 0.35, 1,
-        elbowX, elbowY, jointRadius * 1.25
-    );
-    jointGradient.addColorStop(0, "#ffb078");
-    jointGradient.addColorStop(0.55, "#ef513a");
-    jointGradient.addColorStop(1, "#a91b1b");
+    shoulderGrad.addColorStop(0, "#fff8bf");
+    shoulderGrad.addColorStop(0.48, "#ffdc43");
+    shoulderGrad.addColorStop(1, "#d98a00");
     ctx.beginPath();
-    ctx.arc(elbowX, elbowY, jointRadius, 0, Math.PI * 2);
-    ctx.fillStyle = jointGradient;
-    ctx.strokeStyle = "#701713";
-    ctx.lineWidth = 2.5;
-    ctx.shadowColor = "#e52c20";
-    ctx.shadowBlur = 9;
+    ctx.ellipse(start.x, start.y, shoulderR * 0.95, shoulderR * 0.82, Math.atan2(dy, dx), 0, Math.PI * 2);
+    ctx.fillStyle = shoulderGrad;
+    ctx.strokeStyle = "#815000";
+    ctx.lineWidth = 2;
+    ctx.shadowColor = "#e7a900";
+    ctx.shadowBlur = 7;
     ctx.fill();
     ctx.stroke();
 
-    // Тонкая поперечная складка делает локоть заметным, но не превращает его в шарнир робота.
-    var seamAngle = Math.atan2(dy, dx) + Math.PI / 2;
+    // Плечо и предплечье остаются двумя отдельными, подвижными частями.
+    drawSuitSegment(start, elbow, upperC1, upperC2, baseWidth * 1.02, 2.1);
+    drawSuitSegment(elbow, end, lowerC1, lowerC2, baseWidth * 0.9, 1.7);
+
+    // Локоть соединяет сегменты, но не выглядит отдельным круглым шарниром.
+    var jointR = baseWidth * 0.42;
+    var jointGrad = ctx.createRadialGradient(
+        elbow.x - jointR * 0.3, elbow.y - jointR * 0.35, 1,
+        elbow.x, elbow.y, jointR * 1.25
+    );
+    jointGrad.addColorStop(0, "#fff3a0");
+    jointGrad.addColorStop(0.55, "#ffcf2d");
+    jointGrad.addColorStop(1, "#bd7800");
     ctx.beginPath();
-    ctx.moveTo(
-        elbowX + Math.cos(seamAngle) * jointRadius * 0.62,
-        elbowY + Math.sin(seamAngle) * jointRadius * 0.62
-    );
-    ctx.lineTo(
-        elbowX - Math.cos(seamAngle) * jointRadius * 0.62,
-        elbowY - Math.sin(seamAngle) * jointRadius * 0.62
-    );
-    ctx.strokeStyle = "rgba(112, 23, 19, 0.58)";
-    ctx.lineWidth = 1.4;
-    ctx.shadowBlur = 0;
+    ctx.ellipse(elbow.x, elbow.y, jointR * 0.9, jointR * 0.72, Math.atan2(dy, dx), 0, Math.PI * 2);
+    ctx.fillStyle = jointGrad;
+    ctx.strokeStyle = "#815000";
+    ctx.lineWidth = 1.7;
+    ctx.fill();
+    ctx.stroke();
+
+    // Жёлтая манжета переходит в красную перчатку.
+    ctx.beginPath();
+    ctx.moveTo(end.x - nx * baseWidth * 0.58, end.y - ny * baseWidth * 0.58);
+    ctx.lineTo(end.x + nx * baseWidth * 0.58, end.y + ny * baseWidth * 0.58);
+    ctx.strokeStyle = "#b97800";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(end.x - nx * baseWidth * 0.42, end.y - ny * baseWidth * 0.42);
+    ctx.lineTo(end.x + nx * baseWidth * 0.42, end.y + ny * baseWidth * 0.42);
+    ctx.strokeStyle = "rgba(255, 245, 180, 0.95)";
+    ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.restore();
 }
-
 function drawFist(f) {
     if (!ctx) return;
     var alpha = f.life > 10 ? 1 : f.life / 10;
-    ctx.save(); ctx.globalAlpha = alpha;
-    if (f.owner === "Сайтама") { var gradFire = ctx.createLinearGradient(f.x, f.y, f.x, f.y + 100); gradFire.addColorStop(0, "rgba(255,100,0,0.8)"); gradFire.addColorStop(0.5, "rgba(255,200,0,0.4)"); gradFire.addColorStop(1, "rgba(255,0,0,0)"); ctx.fillStyle = gradFire; ctx.beginPath(); ctx.moveTo(f.x - f.size/2, f.y); ctx.lineTo(f.x, f.y + 120); ctx.lineTo(f.x + f.size/2, f.y); ctx.closePath(); ctx.fill(); }
-    ctx.translate(f.x, f.y); var s = f.size;
-    ctx.shadowColor = f.owner === "Гарп" ? "#4444ff" : "#ff0000"; ctx.shadowBlur = f.owner === "Гарп" ? 40 : 50;
-    if (f.owner === "Гарп") { for (var i = 0; i < 15; i++) { ctx.fillStyle = "rgba(255, 255, 255, " + (Math.random() * 0.8) + ")"; ctx.beginPath(); ctx.arc((Math.random() - 0.5) * s * 2, (Math.random() - 0.5) * s * 2.4, 1 + Math.random() * 2, 0, Math.PI * 2); ctx.fill(); } ctx.fillStyle = "#1111aa"; ctx.fillRect(-s, -s * 1.2, s * 2, s * 2.4); ctx.fillStyle = "#3333ff"; ctx.fillRect(-s * 0.6, -s * 1.2, s * 0.3, s * 2.4); ctx.fillRect(s * 0.3, -s * 1.2, s * 0.3, s * 2.4); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 4; }
-    else { ctx.fillStyle = "#cc0000"; ctx.fillRect(-s, -s * 1.2, s * 2, s * 2.4); ctx.fillStyle = "#ff3333"; ctx.fillRect(-s * 0.7, -s * 1.2, s * 0.4, s * 2.4); ctx.fillRect(s * 0.3, -s * 1.2, s * 0.4, s * 2.4); ctx.fillStyle = "#880000"; ctx.fillRect(-s, s * 0.8, s * 2, s * 0.4); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 4; }
-    ctx.shadowBlur = 0; ctx.strokeRect(-s, -s * 1.2, s * 2, s * 2.4);
-    ctx.fillStyle = "#ffffff"; ctx.font = "bold " + (s * 0.5) + "px monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.shadowColor = "#000"; ctx.shadowBlur = 6; ctx.fillText(f.owner === "Гарп" ? "ГАЛАКТИКА" : "УДАР", 0, 0); ctx.restore();
-}
+    ctx.save();
+    ctx.globalAlpha = alpha;
 
+    if (f.owner === "Сайтама") {
+        // Красная перчатка Сайтамы: сжатые костяшки, большой палец и манжета.
+        var s = f.size;
+        ctx.translate(f.x, f.y);
+        ctx.shadowColor = "#ffb52e";
+        ctx.shadowBlur = 16;
+
+        // Манжета соединяется с жёлтым рукавом.
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.22, s * 0.2);
+        ctx.quadraticCurveTo(-s * 0.25, s * 0.48, 0, s * 0.48);
+        ctx.quadraticCurveTo(s * 0.25, s * 0.48, s * 0.22, s * 0.2);
+        ctx.lineTo(s * 0.18, s * 0.08);
+        ctx.lineTo(-s * 0.18, s * 0.08);
+        ctx.closePath();
+        var cuffGrad = ctx.createLinearGradient(-s * 0.2, 0, s * 0.2, 0);
+        cuffGrad.addColorStop(0, "#e49a00");
+        cuffGrad.addColorStop(0.45, "#ffe46a");
+        cuffGrad.addColorStop(1, "#c77b00");
+        ctx.fillStyle = cuffGrad;
+        ctx.strokeStyle = "#805000";
+        ctx.lineWidth = 2;
+        ctx.fill();
+        ctx.stroke();
+
+        // Силуэт сжатого кулака, направленного вперёд и вверх.
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.3, s * 0.2);
+        ctx.quadraticCurveTo(-s * 0.43, s * 0.05, -s * 0.38, -s * 0.2);
+        ctx.lineTo(-s * 0.33, -s * 0.48);
+        ctx.quadraticCurveTo(-s * 0.31, -s * 0.62, -s * 0.17, -s * 0.57);
+        ctx.quadraticCurveTo(-s * 0.06, -s * 0.7, s * 0.02, -s * 0.57);
+        ctx.quadraticCurveTo(s * 0.13, -s * 0.69, s * 0.23, -s * 0.54);
+        ctx.quadraticCurveTo(s * 0.37, -s * 0.58, s * 0.38, -s * 0.39);
+        ctx.lineTo(s * 0.36, -s * 0.05);
+        ctx.quadraticCurveTo(s * 0.34, s * 0.13, s * 0.22, s * 0.23);
+        ctx.quadraticCurveTo(0, s * 0.32, -s * 0.3, s * 0.2);
+        ctx.closePath();
+
+        var gloveGrad = ctx.createLinearGradient(-s * 0.3, -s * 0.55, s * 0.28, s * 0.2);
+        gloveGrad.addColorStop(0, "#ff7770");
+        gloveGrad.addColorStop(0.3, "#e9433b");
+        gloveGrad.addColorStop(0.75, "#c51f20");
+        gloveGrad.addColorStop(1, "#781015");
+        ctx.fillStyle = gloveGrad;
+        ctx.strokeStyle = "#681014";
+        ctx.lineWidth = 3;
+        ctx.shadowColor = "#e52b24";
+        ctx.shadowBlur = 10;
+        ctx.fill();
+        ctx.stroke();
+
+        // Костяшки и складки перчатки подчёркивают сжатый кулак.
+        ctx.shadowBlur = 0;
+        ctx.lineCap = "round";
+        for (var knuckle = 0; knuckle < 3; knuckle++) {
+            var kx = -s * 0.2 + knuckle * s * 0.18;
+            var ky = -s * (0.46 + (knuckle === 1 ? 0.035 : 0));
+            ctx.beginPath();
+            ctx.arc(kx, ky, s * 0.075, Math.PI, Math.PI * 2);
+            ctx.strokeStyle = "rgba(255, 190, 170, 0.82)";
+            ctx.lineWidth = Math.max(1.6, s * 0.035);
+            ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.moveTo(s * 0.13, -s * 0.1);
+        ctx.quadraticCurveTo(s * 0.31, -s * 0.04, s * 0.24, s * 0.12);
+        ctx.strokeStyle = "rgba(255, 150, 135, 0.8)";
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.28, s * 0.06);
+        ctx.quadraticCurveTo(-s * 0.08, s * 0.17, s * 0.1, s * 0.15);
+        ctx.strokeStyle = "rgba(90, 8, 15, 0.45)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+        return;
+    }
+
+    if (f.owner === "Сайтама") {
+        var gradFire = ctx.createLinearGradient(f.x, f.y, f.x, f.y + 100);
+        gradFire.addColorStop(0, "rgba(255,100,0,0.8)");
+        gradFire.addColorStop(0.5, "rgba(255,200,0,0.4)");
+        gradFire.addColorStop(1, "rgba(255,0,0,0)");
+        ctx.fillStyle = gradFire;
+        ctx.beginPath();
+        ctx.moveTo(f.x - f.size/2, f.y);
+        ctx.lineTo(f.x, f.y + 120);
+        ctx.lineTo(f.x + f.size/2, f.y);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    ctx.translate(f.x, f.y);
+    var s = f.size;
+    ctx.shadowColor = f.owner === "Гарп" ? "#4444ff" : "#ff0000";
+    ctx.shadowBlur = f.owner === "Гарп" ? 40 : 50;
+    if (f.owner === "Гарп") {
+        for (var i = 0; i < 15; i++) {
+            ctx.fillStyle = "rgba(255, 255, 255, " + (Math.random() * 0.8) + ")";
+            ctx.beginPath();
+            ctx.arc((Math.random() - 0.5) * s * 2, (Math.random() - 0.5) * s * 2.4, 1 + Math.random() * 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = "#1111aa";
+        ctx.fillRect(-s, -s * 1.2, s * 2, s * 2.4);
+        ctx.fillStyle = "#3333ff";
+        ctx.fillRect(-s * 0.6, -s * 1.2, s * 0.3, s * 2.4);
+        ctx.fillRect(s * 0.3, -s * 1.2, s * 0.3, s * 2.4);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 4;
+    } else {
+        ctx.fillStyle = "#cc0000";
+        ctx.fillRect(-s, -s * 1.2, s * 2, s * 2.4);
+        ctx.fillStyle = "#ff3333";
+        ctx.fillRect(-s * 0.7, -s * 1.2, s * 0.4, s * 2.4);
+        ctx.fillRect(s * 0.3, -s * 1.2, s * 0.4, s * 2.4);
+        ctx.fillStyle = "#880000";
+        ctx.fillRect(-s, s * 0.8, s * 2, s * 0.4);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 4;
+    }
+    ctx.shadowBlur = 0;
+    ctx.strokeRect(-s, -s * 1.2, s * 2, s * 2.4);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold " + (s * 0.5) + "px monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "#000";
+    ctx.shadowBlur = 6;
+    ctx.fillText(f.owner === "Гарп" ? "ГАЛАКТИКА" : "УДАР", 0, 0);
+    ctx.restore();
+}
 function drawCircleMarker(x, y, color, alpha, radius) {
     if (radius === undefined) radius = 25;
     if (!ctx) return;
@@ -1667,7 +1803,7 @@ const superAbilities = {
         var ctxB = getBossContext();
         if (!ctxB) return;
         var willOneshot = Math.random() < 0.01;
-        _superState.fists.push({ x: ctxB.getHeartX(), y: ctxB.getHeartY() - 30, vx: 0, vy: -3.5 / 1.5, size: 70, life: 150, color: "#ff2222", willOneshot: willOneshot, oneshotChecked: false, pathWidth: 120, owner: "Сайтама", armPhase: Math.random() * Math.PI * 2 });
+        _superState.fists.push({ x: ctxB.getHeartX(), y: ctxB.getHeartY() - 30, vx: 0, vy: -3.5 / 1.5, size: 70, life: 150, color: "#ff2222", willOneshot: willOneshot, oneshotChecked: false, pathWidth: 120, owner: "Сайтама", age: 0, armPhase: Math.random() * Math.PI * 2 });
         _superState.screenShakeAmount = 25;
         _superState.screenFlashWhite = 3;
         addShockwaveRing(ctxB.getHeartX(), ctxB.getHeartY(), "#ff0000", 350, 0.6);
@@ -6513,8 +6649,9 @@ function updateSuperLogic(dt) {
         var f = _superState.fists[i];
         f.x += f.vx;
         f.y += f.vy;
+        f.age = (Number(f.age) || 0) + 1;
         f.life--;
-        if (f.life % 3 === 0 && f.life > 0) ctxB.getParticles().push({ x: f.x + (Math.random() - 0.5) * f.size, y: f.y + (Math.random() - 0.5) * f.size, vx: 0, vy: 0, life: 15, maxLife: 15, color: "#ff4444", size: 5 + Math.random() * 5 });
+        if (f.life % 3 === 0 && f.life > 0) ctxB.getParticles().push({ x: f.x + (Math.random() - 0.5) * f.size, y: f.y + (Math.random() - 0.5) * f.size, vx: 0, vy: 0, life: 15, maxLife: 15, color: "#ffdc45", size: 5 + Math.random() * 5 });
         var pathWidth = f.pathWidth || 120;
         var atk5 = ctxB.getAttacks();
         for (var j = atk5.length - 1; j >= 0; j--) {
