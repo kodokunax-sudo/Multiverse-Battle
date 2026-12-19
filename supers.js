@@ -1539,7 +1539,75 @@ function drawFist(f) {
     ctx.save(); ctx.globalAlpha = alpha;
     if (f.owner === "Сайтама") { var gradFire = ctx.createLinearGradient(f.x, f.y, f.x, f.y + 100); gradFire.addColorStop(0, "rgba(255,100,0,0.8)"); gradFire.addColorStop(0.5, "rgba(255,200,0,0.4)"); gradFire.addColorStop(1, "rgba(255,0,0,0)"); ctx.fillStyle = gradFire; ctx.beginPath(); ctx.moveTo(f.x - f.size/2, f.y); ctx.lineTo(f.x, f.y + 120); ctx.lineTo(f.x + f.size/2, f.y); ctx.closePath(); ctx.fill(); }
     ctx.translate(f.x, f.y); var s = f.size;
-    if (f.owner === "Сайтама") ctx.scale(1.3, 1.3);
+    if (f.owner === "Сайтама") {
+        ctx.scale(1.3, 1.3);
+
+        // Масштабная золотая аура вокруг летящего кулака.
+        var punchAge = Math.max(0, Number(f.age) || 0);
+        var glowRadius = s * 2.85;
+        var glow = ctx.createRadialGradient(0, -s * 0.18, s * 0.12, 0, -s * 0.18, glowRadius);
+        glow.addColorStop(0, "rgba(255,255,225,0.82)");
+        glow.addColorStop(0.18, "rgba(255,230,110,0.48)");
+        glow.addColorStop(0.48, "rgba(255,160,20,0.22)");
+        glow.addColorStop(1, "rgba(255,95,0,0)");
+        ctx.save();
+        ctx.globalAlpha *= 0.86;
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, -s * 0.18, glowRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Два пульсирующих кольца давления, расходящихся от кулака.
+        var ringPhase = (punchAge % 20) / 20;
+        for (var ring = 0; ring < 2; ring++) {
+            var phase = (ringPhase + ring * 0.5) % 1;
+            var radius = s * (1.05 + phase * 2.05);
+            ctx.beginPath();
+            ctx.ellipse(0, -s * 0.12, radius * 0.9, radius * 1.18, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = ring === 0
+                ? "rgba(255,248,190," + ((1 - phase) * 0.9) + ")"
+                : "rgba(255,135,20," + ((1 - phase) * 0.72) + ")";
+            ctx.lineWidth = Math.max(2, s * (0.075 - phase * 0.035));
+            ctx.shadowColor = "#ffd23f";
+            ctx.shadowBlur = 18 * (1 - phase);
+            ctx.stroke();
+        }
+
+        // Длинные расходящиеся шлейфы позади удара.
+        ctx.lineCap = "round";
+        for (var ray = 0; ray < 9; ray++) {
+            var spread = (ray - 4) / 4;
+            var rayStartX = spread * s * 0.78;
+            var rayStartY = s * (0.35 + Math.abs(spread) * 0.12);
+            var rayEndX = spread * s * (1.25 + (ray % 3) * 0.16);
+            var rayEndY = s * (1.65 + (ray % 4) * 0.31);
+            ctx.beginPath();
+            ctx.moveTo(rayStartX, rayStartY);
+            ctx.quadraticCurveTo(rayStartX * 1.2, rayStartY + s * 0.48, rayEndX, rayEndY);
+            ctx.strokeStyle = ray % 3 === 0 ? "rgba(255,255,220,0.9)" :
+                (ray % 2 ? "rgba(255,205,55,0.82)" : "rgba(255,105,20,0.75)");
+            ctx.lineWidth = ray % 3 === 0 ? 4.5 : 2.5;
+            ctx.shadowColor = "#ffb52e";
+            ctx.shadowBlur = 13;
+            ctx.stroke();
+        }
+
+        // Короткие боковые всплески энергии вокруг перчатки.
+        for (var spark = 0; spark < 6; spark++) {
+            var angle = (spark / 6) * Math.PI * 2 + punchAge * 0.055;
+            var inner = s * 0.62;
+            var outer = s * (1.0 + (spark % 2) * 0.28);
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(angle) * inner, -s * 0.2 + Math.sin(angle) * inner);
+            ctx.lineTo(Math.cos(angle) * outer, -s * 0.2 + Math.sin(angle) * outer);
+            ctx.strokeStyle = spark % 2 ? "rgba(255,255,220,0.95)" : "rgba(255,176,35,0.9)";
+            ctx.lineWidth = 3;
+            ctx.shadowColor = "#fff0a0";
+            ctx.shadowBlur = 12;
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
     ctx.shadowColor = f.owner === "Гарп" ? "#4444ff" : "#ff0000"; ctx.shadowBlur = f.owner === "Гарп" ? 40 : 50;
     if (f.owner === "Гарп") { for (var i = 0; i < 15; i++) { ctx.fillStyle = "rgba(255, 255, 255, " + (Math.random() * 0.8) + ")"; ctx.beginPath(); ctx.arc((Math.random() - 0.5) * s * 2, (Math.random() - 0.5) * s * 2.4, 1 + Math.random() * 2, 0, Math.PI * 2); ctx.fill(); } ctx.fillStyle = "#1111aa"; ctx.fillRect(-s, -s * 1.2, s * 2, s * 2.4); ctx.fillStyle = "#3333ff"; ctx.fillRect(-s * 0.6, -s * 1.2, s * 0.3, s * 2.4); ctx.fillRect(s * 0.3, -s * 1.2, s * 0.3, s * 2.4); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 4; }
     else { ctx.fillStyle = "#cc0000"; ctx.fillRect(-s, -s * 1.2, s * 2, s * 2.4); ctx.fillStyle = "#ff3333"; ctx.fillRect(-s * 0.7, -s * 1.2, s * 0.4, s * 2.4); ctx.fillRect(s * 0.3, -s * 1.2, s * 0.4, s * 2.4); ctx.fillStyle = "#880000"; ctx.fillRect(-s, s * 0.8, s * 2, s * 0.4); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 4; }
