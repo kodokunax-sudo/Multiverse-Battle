@@ -1544,6 +1544,25 @@ function drawFist(f) {
         // Красная перчатка Сайтамы: сжатые костяшки, большой палец и манжета.
         var s = f.size;
         ctx.translate(f.x, f.y);
+
+        // Воздушные полосы позади кулака подчёркивают настоящий выпад вперёд.
+        ctx.save();
+        ctx.globalAlpha *= 0.48;
+        ctx.lineCap = "round";
+        for (var streak = 0; streak < 4; streak++) {
+            var sx = (streak - 1.5) * s * 0.2;
+            var trailLen = s * (0.55 + (streak % 2) * 0.28);
+            ctx.beginPath();
+            ctx.moveTo(sx, s * 0.28);
+            ctx.quadraticCurveTo(sx * 1.12, s * 0.55 + trailLen * 0.35, sx * 0.72, s * 0.55 + trailLen);
+            ctx.strokeStyle = streak % 2 ? "#fff0a0" : "#ff9d22";
+            ctx.lineWidth = 2 + (streak % 2) * 1.4;
+            ctx.shadowColor = "#ffc52a";
+            ctx.shadowBlur = 8;
+            ctx.stroke();
+        }
+        ctx.restore();
+
         ctx.shadowColor = "#ffb52e";
         ctx.shadowBlur = 16;
 
