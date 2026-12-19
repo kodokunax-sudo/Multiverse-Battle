@@ -8,6 +8,8 @@
     var spawnClock = 0, powerupClock = 0, roofSpawnClock = 0, trackOffset = 0, distance = 0, coinCount = 0, score = 0;
     var trainRideLeft = 0, trainRideLane = 1, trainDropLeft = 0, trainRideTotal = 1.95;
     var trainRideTravel = 0, trainCarSpacing = 0.30, trainCarCount = 7;
+    var trainRideLanes = [{lane:1,offset:0}], trainRideVisualLeft = 0;
+    var trainTransferHopLeft = 0, trainTransferHopTotal = 0.28;
     var trainBoardingLeft = 0, trainBoardingDuration = 0.38, trainBoardingStartY = 422;
     var trainDropStartY = 422, trainDropTotal = 0.42;
     var trainRideObstacle = null;
@@ -127,6 +129,9 @@
         debris.length = 0;
         trainRideObstacle = null;
         trainRideTravel = 0;
+        trainRideLanes = [{lane:1,offset:0}];
+        trainRideVisualLeft = 0;
+        trainTransferHopLeft = 0;
         trainBoardingLeft = 0;
         trainBoardingStartY = 422;
         trainDropLeft = 0;
@@ -217,30 +222,30 @@
     }
     function onPointerCancel() { pointerStart = null; }
 
-    function leaveTrainRide(dropDuration) {
-        if (trainRideObstacle) {
-            trainRideObstacle.mounted = false;
-            trainRideObstacle.z = 1.14;
-            trainRideObstacle = null;
-        }
-        trainDropStartY = livingStonePlayer && isFinite(Number(livingStonePlayer.y))
-            ? Number(livingStonePlayer.y) : trainRiderY();
-        trainRideLeft = 0;
-        trainRideTravel = 0;
-        trainBoardingLeft = 0;
-        trainDropTotal = Math.max(0.18, Number(dropDuration) || 0.42);
-        trainDropLeft = trainDropTotal;
-        roofObstacles.length = 0;
-        roofSpawnClock = 0;
+    function leaveTrainRide(dropDuration){
+        if(trainRideObstacle){trainRideObstacle.mounted=false;trainRideObstacle.z=1.14;trainRideObstacle=null;}
+        trainDropStartY=livingStonePlayer&&isFinite(Number(livingStonePlayer.y))?Number(livingStonePlayer.y):trainRiderY();
+        trainRideLeft=0;trainBoardingLeft=0;
+        trainDropTotal=Math.max(.18,Number(dropDuration)||.42);
+        trainDropLeft=trainDropTotal;
+        trainRideVisualLeft=Math.max(trainRideVisualLeft,trainDropTotal);
+        trainTransferHopLeft=0;roofObstacles.length=0;roofSpawnClock=0;
     }
-    function moveLane(dir) {
-        var nextLane = clamp(lane + dir, 0, LANE_COUNT - 1);
-        if (nextLane === lane) return;
-        lane = nextLane;
-        // The three parallel trains form one roof route. Lane changes stay on the roofs.
-        if (trainRideLeft > 0 && typeof playArenaSound === "function") {
-            playArenaSound(230, "triangle", 0.045, 0.022);
+    function moveLane(dir){
+        var next=clamp(lane+dir,0,LANE_COUNT-1);if(next===lane)return;
+        if(trainRideLeft>0||trainBoardingLeft>0){
+            var adjacent=trainRideLanes.some(function(route){return route.lane===next;});
+            lane=next;
+            if(adjacent){
+                trainRideLane=next;trainTransferHopLeft=trainTransferHopTotal;
+                if(typeof playArenaSound==="function")playArenaSound(230,"triangle",.055,.026);
+            }else{
+                leaveTrainRide(.46);
+                if(typeof playArenaSound==="function")playArenaSound(180,"triangle",.08,.04);
+            }
+            return;
         }
+        lane=next;
     }
     function jump() {
         if (jetpackLeft > 0) return;
@@ -450,12 +455,22 @@
             trainRideLeft = Math.max(0, trainRideLeft - trainAdvance);
             if (trainRideLeft <= 0) leaveTrainRide(0.52);
         }
-        if (trainDropLeft > 0) trainDropLeft = Math.max(0, trainDropLeft - dt);
+        if(trainDropLeft>0){
+            trainDropLeft=Math.max(0,trainDropLeft-dt);
+            if(trainRideVisualLeft>0){
+                trainRideVisualLeft=Math.max(0,trainRideVisualLeft-dt);
+                trainRideTravel+=speed*1.18*dt*.32;
+                if(trainRideVisualLeft<=0){trainRideTravel=0;trainRideLanes=[{lane:trainRideLane,offset:0}];}
+            }
+        }
+        if(trainTransferHopLeft>0)trainTransferHopLeft=Math.max(0,trainTransferHopLeft-dt);
         laneVisual += (lane - laneVisual) * Math.min(1, dt * 13);
         if (jumpLeft > 0) jumpLeft = Math.max(0, jumpLeft - dt);
         if (slideLeft > 0) slideLeft = Math.max(0, slideLeft - dt);
         var jumpProgress = jumpLeft > 0 ? 1 - jumpLeft / Math.max(0.01, jumpTotal) : 1;
         var jumpHeight = jumpLeft > 0 ? Math.sin(jumpProgress * Math.PI) * jumpBaseHeight : 0;
+        var trainTransferHeight = trainTransferHopLeft > 0
+            ? Math.sin((1-trainTransferHopLeft/trainTransferHopTotal)*Math.PI)*24 : 0;
         jumpHeightCurrent = jumpHeight;
         slidePose += ((slideLeft > 0 ? 1 : 0) - slidePose) * Math.min(1, dt * 18);
         livingStonePlayer.x = laneX(laneVisual, 0.92);
@@ -466,7 +481,7 @@
         } else if (jetpackLeft > 0) {
             livingStonePlayer.y = 270 + Math.sin(elapsed * 0.009) * 12;
         } else if (trainRideLeft > 0) {
-            livingStonePlayer.y = trainRiderY() - jumpHeight;
+            livingStonePlayer.y = trainRiderY() - jumpHeight - trainTransferHeight;
         } else if (trainDropLeft > 0) {
             var dropProgress = 1 - trainDropLeft / Math.max(0.18, trainDropTotal);
             dropProgress = dropProgress * dropProgress * (3 - 2 * dropProgress);
@@ -503,11 +518,11 @@
             if (roofSpawnClock >= 0.86 && roofObstacles.length < 3) {
                 roofSpawnClock = 0;
                 var roofTypes = ["roofCrate", "roofBeam", "roofGap"];
-                var roofLane = Math.floor(Math.random() * LANE_COUNT);
+                var roofLane = trainRideLanes[Math.floor(Math.random() * trainRideLanes.length)].lane;
                 roofObstacles.push({ lane: roofLane, type: roofTypes[Math.floor(Math.random() * roofTypes.length)],
                     z: -0.04, resolved: false, spin: Math.random() * 6 });
                 if (Math.random() < 0.24) {
-                    roofObstacles.push({ lane: Math.floor(Math.random() * LANE_COUNT), type: "roofCoin", z: -0.32, resolved: false, spin: Math.random() * 6 });
+                    roofObstacles.push({ lane: trainRideLanes[Math.floor(Math.random() * trainRideLanes.length)].lane, type: "roofCoin", z: -0.32, resolved: false, spin: Math.random() * 6 });
                 }
             }
         } else if (trainRideLeft <= 0) {
@@ -534,8 +549,11 @@
                         trainBoardingStartY = livingStonePlayer.y;
                         trainBoardingLeft = trainBoardingDuration;
                         trainRideTravel = 0;
+                        trainRideVisualLeft = 0;
                         trainRideLeft = trainRideTotal;
                         trainRideLane = ob.lane;
+                        var adjacentTrainLane = ob.lane === 0 ? 1 : (ob.lane === 2 ? 1 : (Math.random() < 0.5 ? 0 : 2));
+                        trainRideLanes = [{lane:ob.lane,offset:0},{lane:adjacentTrainLane,offset:-0.12}];
                         lane = ob.lane; laneVisual = ob.lane;
                         jumpLeft = 0; jumpHeightCurrent = 0; jumpTotal = 0.78;
                         trainRideObstacle = ob;
@@ -748,120 +766,54 @@
         c.lineTo(x+radius,y+h);c.quadraticCurveTo(x,y+h,x,y+h-radius);
         c.lineTo(x,y+radius);c.quadraticCurveTo(x,y,x+radius,y);c.closePath();
     }
-    function drawTrainCar(c,x,y,s,kind,now,laneIndex) {
-        var w=38*s,h=76*s,isEngine=kind==="engine",isTail=kind==="tail";
-        var accent=laneIndex===0?"#e35e49":(laneIndex===2?"#e2b451":"#42a8b7");
+    function trainCarProjection(lane,z){
+        var d=clamp(Number(z)||0,0,1.08),sc=.18+d*1.36;
+        return {x:laneX(lane,d),top:trainRoofPlaneY(d),bottom:depthY(d)-2*sc,body:36*sc,roof:27*sc,scale:sc};
+    }
+    function trainPoly(c,p,fill,stroke,width){
+        c.beginPath();for(var i=0;i<p.length;i++){if(i===0)c.moveTo(p[i][0],p[i][1]);else c.lineTo(p[i][0],p[i][1]);}
+        c.closePath();if(fill){c.fillStyle=fill;c.fill();}if(stroke){c.strokeStyle=stroke;c.lineWidth=width||1;c.stroke();}
+    }
+    function drawTrainCarSegment(c,lane,z,kind){
+        var h=trainCarSpacing*.5,far=trainCarProjection(lane,z-h),near=trainCarProjection(lane,z+h);
+        var accent=lane===0?"#d66b50":(lane===2?"#d1a64d":"#459bab");
+        var sideA=c.createLinearGradient(far.x-far.body,far.top,near.x-near.body,near.bottom);
+        sideA.addColorStop(0,"#86979d");sideA.addColorStop(.55,"#536b75");sideA.addColorStop(1,"#243943");
+        var sideB=c.createLinearGradient(far.x+far.body,far.top,near.x+near.body,near.bottom);
+        sideB.addColorStop(0,"#657a83");sideB.addColorStop(.6,"#344b56");sideB.addColorStop(1,"#172832");
         c.save();
-
-        // Deep underframe and wheels make each carriage read as a separate vehicle.
-        c.fillStyle="rgba(2,7,12,.62)";
-        c.beginPath();c.ellipse(x,y-1*s,w*.92,7*s,0,0,Math.PI*2);c.fill();
-        c.fillStyle="#101922";c.strokeStyle="#61737c";c.lineWidth=1.1*s;
-        c.beginPath();c.moveTo(x-w*.78,y-h*.12);c.lineTo(x-w*.7,y-h*.27);
-        c.lineTo(x+w*.7,y-h*.27);c.lineTo(x+w*.78,y-h*.12);
-        c.closePath();c.fill();c.stroke();
-        for(var wheel=-1;wheel<=1;wheel+=2){
-            c.fillStyle="#080d12";c.strokeStyle="#8c9ca3";c.lineWidth=1*s;
-            c.beginPath();c.arc(x+wheel*w*.58,y-h*.10,5.2*s,0,Math.PI*2);c.fill();c.stroke();
-            c.fillStyle="#596a73";c.beginPath();c.arc(x+wheel*w*.58,y-h*.10,2*s,0,Math.PI*2);c.fill();
+        trainPoly(c,[[far.x-far.body,far.bottom],[near.x-near.body,near.bottom],[near.x-near.roof*.82,near.top+7*near.scale],[far.x-far.roof*.82,far.top+7*far.scale]],sideA,"#aab8bd",near.scale);
+        trainPoly(c,[[far.x+far.body,far.bottom],[near.x+near.body,near.bottom],[near.x+near.roof*.82,near.top+7*near.scale],[far.x+far.roof*.82,far.top+7*far.scale]],sideB,"#83979f",near.scale);
+        var roof=c.createLinearGradient(far.x,far.top,near.x,near.top);
+        roof.addColorStop(0,"#e0e8eb");roof.addColorStop(.45,"#a0b0b6");roof.addColorStop(1,"#536b75");
+        trainPoly(c,[[far.x-far.roof,far.top+5*far.scale],[near.x-near.roof,near.top+5*near.scale],[near.x,near.top-2*near.scale],[near.x+near.roof,near.top+5*near.scale],[far.x+far.roof,far.top+5*far.scale],[far.x,far.top-2*far.scale]],roof,"#eef3f4",near.scale);
+        c.strokeStyle="rgba(255,255,255,.55)";c.lineWidth=near.scale;c.beginPath();c.moveTo(far.x,far.top);c.lineTo(near.x,near.top);c.stroke();
+        c.strokeStyle=accent;c.lineWidth=3*near.scale;c.beginPath();
+        c.moveTo(far.x-far.body*.96,far.bottom-27*far.scale);c.lineTo(near.x-near.body*.96,near.bottom-27*near.scale);
+        c.moveTo(far.x+far.body*.96,far.bottom-27*far.scale);c.lineTo(near.x+near.body*.96,near.bottom-27*near.scale);c.stroke();
+        for(var w=0;w<3;w++){
+            var p=trainCarProjection(lane,z-h+trainCarSpacing*(.2+w*.28)),top=p.top+15*p.scale,bottom=p.bottom-24*p.scale;
+            trainPoly(c,[[p.x-p.body*.97,top],[p.x-p.body*.43,top+2*p.scale],[p.x-p.body*.43,bottom],[p.x-p.body*.97,bottom]],"#102b3a","#c3d0d5",.65*p.scale);
+            trainPoly(c,[[p.x+p.body*.43,top+2*p.scale],[p.x+p.body*.97,top],[p.x+p.body*.97,bottom],[p.x+p.body*.43,bottom]],"#102b3a","#9db0b8",.65*p.scale);
+            c.fillStyle="rgba(146,221,240,.55)";c.fillRect(p.x-p.body*.91,top+3*p.scale,p.body*.17,2*p.scale);c.fillRect(p.x+p.body*.74,top+3*p.scale,p.body*.17,2*p.scale);
         }
-
-        // Rounded metal body with a distinct lower skirt and bright belt line.
-        var body=c.createLinearGradient(x-w,y-h*.72,x+w,y);
-        body.addColorStop(0,"#aab8bf");body.addColorStop(.22,"#71858f");
-        body.addColorStop(.58,"#405865");body.addColorStop(1,"#1a2b36");
-        c.fillStyle=body;c.strokeStyle="#d6e0e4";c.lineWidth=1.55*s;
-        c.beginPath();
-        c.moveTo(x-w*.82,y-h*.12);
-        c.lineTo(x-w*.77,y-h*.78);
-        c.quadraticCurveTo(x-w*.73,y-h*.98,x-w*.49,y-h*1.005);
-        c.lineTo(x+w*.49,y-h*1.005);
-        c.quadraticCurveTo(x+w*.73,y-h*.98,x+w*.77,y-h*.78);
-        c.lineTo(x+w*.82,y-h*.12);
-        c.quadraticCurveTo(x,y+3*s,x-w*.82,y-h*.12);
-        c.closePath();c.fill();c.stroke();
-
-        // Convex roof cap, side gutters and repeated roof ribs.
-        var roof=c.createLinearGradient(x-w*.55,y-h*1.15,x+w*.55,y-h*.88);
-        roof.addColorStop(0,"#e8eef0");roof.addColorStop(.34,"#a9b9c0");
-        roof.addColorStop(.72,"#738992");roof.addColorStop(1,"#445b67");
-        c.fillStyle=roof;c.strokeStyle="#f1f5f6";c.lineWidth=1.25*s;
-        c.beginPath();
-        c.moveTo(x-w*.66,y-h*.91);
-        c.quadraticCurveTo(x-w*.64,y-h*1.14,x,y-h*1.155);
-        c.quadraticCurveTo(x+w*.64,y-h*1.14,x+w*.66,y-h*.91);
-        c.quadraticCurveTo(x,y-h*.86,x-w*.66,y-h*.91);
-        c.closePath();c.fill();c.stroke();
-        c.strokeStyle="rgba(255,255,255,.55)";c.lineWidth=1*s;
-        c.beginPath();c.moveTo(x-w*.53,y-h*.94);c.quadraticCurveTo(x-w*.48,y-h*1.105,x,y-h*1.12);
-        c.stroke();
-        c.beginPath();c.moveTo(x+w*.53,y-h*.94);c.quadraticCurveTo(x+w*.48,y-h*1.105,x,y-h*1.12);
-        c.stroke();
-        for(var rib=0;rib<3;rib++){
-            var ry=y-h*(.965+rib*.038);
-            c.strokeStyle="rgba(38,57,67,.48)";c.lineWidth=.85*s;
-            c.beginPath();c.moveTo(x-w*.47,ry);c.lineTo(x+w*.47,ry);c.stroke();
-        }
-
-        // Low roof equipment stays near the rear edge, leaving a clear running strip.
-        c.fillStyle="#526a75";c.strokeStyle="#c1cdd1";c.lineWidth=.8*s;
-        trainRoundRectPath(c,x-w*.18,y-h*1.075,w*.36,h*.075,2*s);c.fill();c.stroke();
-        c.fillStyle="#273e49";
-        for(var vent=0;vent<4;vent++)c.fillRect(x-w*.13+vent*w*.075,y-h*1.063,w*.035,h*.043);
-
-        // Windows, doors and the coloured line make the carriage face readable.
-        c.fillStyle="#142b39";c.strokeStyle="#c0d0d5";c.lineWidth=.85*s;
-        for(var win=0;win<3;win++){
-            var wx=x-w*.59+win*w*.39;
-            trainRoundRectPath(c,wx,y-h*.75,w*.29,h*.20,2*s);c.fill();c.stroke();
-            c.fillStyle="rgba(150,225,244,.58)";
-            c.fillRect(wx+1.5*s,y-h*.735,w*.25,h*.045);
-            c.fillStyle="#142b39";
-        }
-        c.fillStyle="#304956";c.strokeStyle="#aebfc6";c.lineWidth=.8*s;
-        trainRoundRectPath(c,x-w*.105,y-h*.51,w*.21,h*.34,1.5*s);c.fill();c.stroke();
-        c.fillStyle="rgba(150,225,244,.3)";c.fillRect(x-w*.075,y-h*.48,w*.15,h*.12);
-        c.fillStyle=accent;c.fillRect(x-w*.77,y-h*.285,w*1.54,h*.045);
-        c.fillStyle="rgba(255,255,255,.52)";c.fillRect(x-w*.74,y-h*.235,w*1.48,h*.012);
-
-        if(isEngine){
-            // Distinct driver's cab and bright front lamps.
-            c.fillStyle="#0a1c29";c.strokeStyle="#e0edf0";c.lineWidth=1.25*s;
-            c.beginPath();c.moveTo(x-w*.47,y-h*.79);c.lineTo(x-w*.34,y-h*.91);
-            c.quadraticCurveTo(x,y-h*.96,x+w*.34,y-h*.91);
-            c.lineTo(x+w*.47,y-h*.79);c.closePath();c.fill();c.stroke();
-            c.fillStyle="rgba(120,220,248,.7)";
-            c.beginPath();c.moveTo(x-w*.34,y-h*.805);c.lineTo(x-w*.25,y-h*.885);
-            c.quadraticCurveTo(x,y-h*.92,x+w*.25,y-h*.885);
-            c.lineTo(x+w*.34,y-h*.805);c.closePath();c.fill();
-            c.shadowColor="#ffe7a0";c.shadowBlur=reduced?0:8*s;c.fillStyle="#fff0b3";
-            for(var lamp=-1;lamp<=1;lamp+=2){
-                c.beginPath();c.arc(x+lamp*w*.53,y-h*.17,3.8*s,0,Math.PI*2);c.fill();
+        var hatch=trainCarProjection(lane,z),hw=7*hatch.scale;
+        trainPoly(c,[[hatch.x-hw,hatch.top+19*hatch.scale],[hatch.x-hw*.7,hatch.top+14*hatch.scale],[hatch.x+hw*.7,hatch.top+14*hatch.scale],[hatch.x+hw,hatch.top+19*hatch.scale]],"#405966","#d5e0e3",.6*hatch.scale);
+        var end=kind==="tail"?far:near;
+        if(kind==="engine"||kind==="tail"){
+            trainPoly(c,[[end.x-end.body*.92,end.bottom],[end.x+end.body*.92,end.bottom],[end.x+end.roof*.98,end.top+3*end.scale],[end.x-end.roof*.98,end.top+3*end.scale]],"#263e49","#d8e2e5",1.1*end.scale);
+            if(kind==="engine"){
+                trainPoly(c,[[end.x-end.roof*.62,end.top+10*end.scale],[end.x-end.roof*.42,end.top+4*end.scale],[end.x+end.roof*.42,end.top+4*end.scale],[end.x+end.roof*.62,end.top+10*end.scale],[end.x+end.roof*.53,end.top+29*end.scale],[end.x-end.roof*.53,end.top+29*end.scale]],"#103044","#c0d8df",end.scale);
+                c.fillStyle="#fff0ae";c.shadowColor="#ffe7a0";c.shadowBlur=reduced?0:8*end.scale;
+            }else{
+                trainPoly(c,[[end.x-end.roof*.5,end.top+13*end.scale],[end.x+end.roof*.5,end.top+13*end.scale],[end.x+end.body*.52,end.bottom-15*end.scale],[end.x-end.body*.52,end.bottom-15*end.scale]],"#172b36","#b7c8ce",end.scale);
+                c.fillStyle="#ff4c49";c.shadowColor="#ff3535";c.shadowBlur=reduced?0:9*end.scale;
             }
-        }else if(isTail){
-            // The final carriage has an unmistakable rear wall, door and red marker lights.
-            c.fillStyle="#172a35";c.strokeStyle="#e1e9eb";c.lineWidth=1.25*s;
-            trainRoundRectPath(c,x-w*.51,y-h*.80,w*1.02,h*.57,3*s);c.fill();c.stroke();
-            c.fillStyle="#263f4a";c.strokeStyle="#9fb4bc";c.lineWidth=.8*s;
-            trainRoundRectPath(c,x-w*.13,y-h*.72,w*.26,h*.39,1.5*s);c.fill();c.stroke();
-            c.fillStyle="#ff4e4b";c.shadowColor="#ff3434";c.shadowBlur=reduced?0:9*s;
-            c.beginPath();c.arc(x-w*.43,y-h*.19,4*s,0,Math.PI*2);c.fill();
-            c.beginPath();c.arc(x+w*.43,y-h*.19,4*s,0,Math.PI*2);c.fill();
-            c.shadowBlur=0;c.fillStyle="#f3d09b";
-            c.fillRect(x-w*.72,y-h*.075,w*1.44,2.4*s);
-            c.strokeStyle="#f4c27e";c.lineWidth=1*s;
-            c.beginPath();c.moveTo(x-w*.62,y-h*.31);c.lineTo(x-w*.36,y-h*.25);
-            c.moveTo(x+w*.62,y-h*.31);c.lineTo(x+w*.36,y-h*.25);c.stroke();
+            for(var lamp=-1;lamp<=1;lamp+=2){c.beginPath();c.arc(end.x+lamp*end.body*.66,end.bottom-12*end.scale,4*end.scale,0,Math.PI*2);c.fill();}
+            c.shadowBlur=0;
         }else{
-            c.fillStyle="rgba(18,39,51,.88)";
-            c.fillRect(x-w*.43,y-h*.79,w*.86,h*.27);
-            c.strokeStyle="rgba(207,224,230,.7)";c.lineWidth=.7*s;
-            c.strokeRect(x-w*.43,y-h*.79,w*.86,h*.27);
+            c.fillStyle="#101b22";c.fillRect(near.x-5*near.scale,near.bottom-2*near.scale,10*near.scale,3*near.scale);
         }
-
-        // Coupler and a thin carriage-end seam make the wagons visibly separate.
-        c.fillStyle="#111a20";c.fillRect(x-w*.12,y-h*.025,w*.24,4*s);
-        c.fillStyle="#a8b7bd";c.fillRect(x-w*.075,y-h*.015,w*.15,1.1*s);
         c.restore();
     }
     function drawTrainBoardingRamp(c,x,y,s) {
@@ -884,25 +836,28 @@
         }
         c.restore();
     }
-    function drawTrain(c,x,y,s,z,laneIndex) {
-        drawTrainCar(c,x,y,s,"engine",clock(),laneIndex);
+    function drawTrain(c,x,y,s,z,laneIndex){
+        var now=clock();
+        for(var car=trainCarCount-1;car>=0;car--){
+            var carZ=Number(z||0)-car*trainCarSpacing;
+            if(carZ+trainCarSpacing*.5<-.16||carZ-trainCarSpacing*.5>1.13)continue;
+            drawTrainCarSegment(c,laneIndex,carZ,car===0?"engine":(car===trainCarCount-1?"tail":"car"));
+        }
         if(Number(z)>.43&&Number(z)<.99)drawTrainBoardingRamp(c,x,y,s);
     }
-    function drawMountedTrainConsist(c,now) {
-        if(trainRideLeft<=0)return;
-        for(var car=trainCarCount-1;car>=0;car--){
-            var z=.93+trainRideTravel-car*trainCarSpacing;
-            if(z<-.16||z>1.13)continue;
-            var depth=clamp(z,0,1.08),scale=.18+depth*1.36;
-            var y=depthY(depth),kind=car===0?"engine":(car===trainCarCount-1?"tail":"car");
-            for(var laneId=0;laneId<3;laneId++){
-                var x=laneX(laneId,depth);
-                drawTrainCar(c,x,y,scale,kind,now,laneId);
+    function drawMountedTrainConsist(c,now){
+        if(trainRideLeft<=0&&trainRideVisualLeft<=0)return;
+        for(var r=0;r<trainRideLanes.length;r++){
+            var route=trainRideLanes[r];
+            for(var car=trainCarCount-1;car>=0;car--){
+                var z=.93+trainRideTravel+route.offset-car*trainCarSpacing;
+                if(z+trainCarSpacing*.5<-.16||z-trainCarSpacing*.5>1.13)continue;
+                drawTrainCarSegment(c,route.lane,z,car===0?"engine":(car===trainCarCount-1?"tail":"car"));
             }
         }
     }
 
-        function drawPrimeChaseRock(c,x,y,s) {
+    function drawPrimeChaseRock(c,x,y,s) {
         c.save();c.fillStyle="rgba(0,0,0,.42)";c.beginPath();c.ellipse(x,y-2*s,29*s,7*s,0,0,Math.PI*2);c.fill();
         var g=c.createLinearGradient(x-23*s,y-48*s,x+24*s,y+3*s);
         g.addColorStop(0,"#c0ab8e");g.addColorStop(.32,"#81745f");g.addColorStop(.72,"#4b4038");g.addColorStop(1,"#211d1b");
@@ -1272,7 +1227,7 @@
         }
         var sorted = obstacles.slice().sort(function (a, b) { return a.z - b.z; });
         for (var o = 0; o < sorted.length; o++) drawObstacle(c, sorted[o]);
-        if (trainRideLeft > 0) drawMountedTrainConsist(c, now);
+        if (trainRideLeft > 0 || trainRideVisualLeft > 0) drawMountedTrainConsist(c, now);
         for (var di = 0; di < debris.length; di++) drawDebris(c, debris[di]);
         for (var ci = 0; ci < coins.length; ci++) drawCoin(c, coins[ci]);
         for (var pui = 0; pui < powerups.length; pui++) drawPowerup(c, powerups[pui]);
