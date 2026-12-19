@@ -2531,6 +2531,139 @@ let hasFireArtifact = false, hasCompoundV = {}, skipUsed = false, dekusNerfWaves
 let challenges = [], lastChallengeReset = null;
 let comboCount = 0, lastClickTime = 0, comboMultiplier = 1;
 let musicEnabled = true;
+
+// Фоновая музыка останавливается при сворачивании страницы/переключении вкладки
+// и продолжается с той же позиции при возвращении. Звуковые эффекты не затрагиваются.
+(function installPageMusicLifecycle() {
+    if (typeof window === "undefined" || window.__mbPageMusicLifecycleInstalled) return;
+    var mediaProto = typeof HTMLMediaElement !== "undefined" ? HTMLMediaElement.prototype : null;
+    if (!mediaProto || typeof mediaProto.play !== "function" || typeof mediaProto.pause !== "function") return;
+
+    window.__mbPageMusicLifecycleInstalled = true;
+    window.__mbPageMusicSuspended = !!document.hidden;
+    var nativePlay = mediaProto.play;
+    var nativePause = mediaProto.pause;
+    var musicAudios = new Set();
+    var resumeAfterReturn = new Set();
+    var suspendingNow = false;
+
+    function isBackgroundMusic(audio) {
+        if (!audio) return false;
+        if (audio.__mbBackgroundMusic === true || audio.loop === true) return true;
+        var source = "";
+        try {
+            source = String(audio.getAttribute("src") || audio.src || audio.currentSrc || "");
+        } catch (e) {}
+        return /(^|\/)music\//i.test(source) || /%2fMusic%2f/i.test(source);
+    }
+
+    function registerMusic(audio) {
+        if (!isBackgroundMusic(audio)) return false;
+        musicAudios.add(audio);
+        return true;
+    }
+
+    function safelyPauseMusic(audio) {
+        try {
+            audio.__mbResumeAfterPageHidden = true;
+            resumeAfterReturn.add(audio);
+            nativePause.call(audio);
+        } catch (e) {}
+    }
+
+    function suspendMusic() {
+        if (window.__mbPageMusicSuspended) return;
+        window.__mbPageMusicSuspended = true;
+        suspendingNow = true;
+        musicAudios.forEach(function(audio) {
+            if (!audio) return;
+            if (!audio.paused && !audio.ended) safelyPauseMusic(audio);
+        });
+        suspendingNow = false;
+    }
+
+    function resumeMusic() {
+        if (document.hidden) return;
+        window.__mbPageMusicSuspended = false;
+        var pending = Array.from(resumeAfterReturn);
+        pending.forEach(function(audio) {
+            if (!audio) {
+                resumeAfterReturn.delete(audio);
+                return;
+            }
+            var source = "";
+            try { source = String(audio.getAttribute("src") || audio.src || audio.currentSrc || ""); } catch (e) {}
+            if (!source || audio.ended) {
+                audio.__mbResumeAfterPageHidden = false;
+                resumeAfterReturn.delete(audio);
+                musicAudios.delete(audio);
+                return;
+            }
+            if (!audio.paused) {
+                audio.__mbResumeAfterPageHidden = false;
+                resumeAfterReturn.delete(audio);
+                return;
+            }
+            try {
+                var request = nativePlay.call(audio);
+                if (request && typeof request.then === "function") {
+                    request.then(function() {
+                        audio.__mbResumeAfterPageHidden = false;
+                        resumeAfterReturn.delete(audio);
+                    }).catch(function() {
+                        // На некоторых мобильных браузерах возобновление разрешается
+                        // только после первого касания/нажатия пользователя.
+                        audio.__mbResumeAfterPageHidden = true;
+                    });
+                } else {
+                    audio.__mbResumeAfterPageHidden = false;
+                    resumeAfterReturn.delete(audio);
+                }
+            } catch (e) {
+                audio.__mbResumeAfterPageHidden = true;
+            }
+        });
+    }
+
+    mediaProto.play = function() {
+        if (registerMusic(this) && (document.hidden || window.__mbPageMusicSuspended)) {
+            this.__mbResumeAfterPageHidden = true;
+            resumeAfterReturn.add(this);
+            return Promise.resolve();
+        }
+        return nativePlay.apply(this, arguments);
+    };
+
+    mediaProto.pause = function() {
+        if (!suspendingNow && this.__mbResumeAfterPageHidden) {
+            this.__mbResumeAfterPageHidden = false;
+            resumeAfterReturn.delete(this);
+        }
+        return nativePause.apply(this, arguments);
+    };
+
+    window.MBRegisterBackgroundMusic = function(audio) {
+        if (!audio) return audio;
+        audio.__mbBackgroundMusic = true;
+        musicAudios.add(audio);
+        return audio;
+    };
+    window.MBResumeBackgroundMusic = resumeMusic;
+
+    document.addEventListener("visibilitychange", function() {
+        if (document.hidden) suspendMusic();
+        else resumeMusic();
+    });
+    window.addEventListener("pagehide", suspendMusic);
+    window.addEventListener("pageshow", function() {
+        if (!document.hidden) resumeMusic();
+    });
+
+    // Повторяем возобновление после реального ввода, если браузер заблокировал autoplay.
+    window.addEventListener("pointerdown", resumeMusic, true);
+    window.addEventListener("keydown", resumeMusic, true);
+    window.addEventListener("touchstart", resumeMusic, { capture: true, passive: true });
+})();
 let newcomerBonus = false, newcomerBonusEnd = 0, newcomerDamageBonusEnd = 0;
 let fireInterval = null;
 let totalClicks = 0, totalCardsObtained = 0, maxPoints = 100;
