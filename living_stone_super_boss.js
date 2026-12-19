@@ -3430,6 +3430,27 @@ n        }
         }
         for (var ai=ls2UniqueAttacks.length-1;ai>=0;ai--) {
             var a=ls2UniqueAttacks[ai];
+            var ls2UsoppProjectile = ["plate","greenStrike","boulder","boomerang","falling_star","homing","orb","rock","shell","blade","heavy","unstable"].indexOf(a.type) >= 0;
+            if (ls2UsoppProjectile && Number(a.delay || 0) <= 0 &&
+                typeof _superState !== "undefined" && _superState.usoppInvuln &&
+                typeof window.MBUsoppBounceAttack === "function") {
+                var usoppLs2Vx = Number(a.vx !== undefined ? a.vx : a.spd) || 0;
+                var usoppLs2Vy = Number(a.vy !== undefined ? a.vy : a.spdY) || 0;
+                var usoppLs2Speed = Math.hypot(usoppLs2Vx, usoppLs2Vy);
+                if (usoppLs2Speed > 0.01 && Number.isFinite(Number(a.x)) && Number.isFinite(Number(a.y))) {
+                    var usoppLs2NextX = Number(a.x) + usoppLs2Vx;
+                    var usoppLs2NextY = Number(a.y) + usoppLs2Vy;
+                    var usoppLs2PlayerRadius = 9;
+                    var usoppLs2AttackRadius = Math.max(3, Number(a.size) || Number(a.radius) || 8);
+                    var usoppLs2Reach = usoppLs2PlayerRadius + usoppLs2AttackRadius + usoppLs2Speed + 2;
+                    if (Math.hypot(usoppLs2NextX - p.x, usoppLs2NextY - p.y) <= usoppLs2Reach &&
+                        window.MBUsoppBounceAttack(a, usoppLs2NextX, usoppLs2NextY,
+                            p.x, p.y, usoppLs2PlayerRadius,
+                            usoppLs2AttackRadius + usoppLs2Speed)) {
+                        continue;
+                    }
+                }
+            }
             var ls2AuraProjectile = ["plate","greenStrike","boulder","boomerang","falling_star","homing","orb","rock","shell","blade","spike","heavy","unstable","ring"].indexOf(a.type) >= 0;
             if (ls2AuraProjectile && livingStoneInvulnTimer <= 0 &&
                 typeof window.MBImAuraTryDestroyAttack === "function" &&
