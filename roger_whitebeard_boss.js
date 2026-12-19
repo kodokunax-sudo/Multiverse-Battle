@@ -220,7 +220,7 @@
         ctx.translate(cx, cy);
         ctx.rotate(Number(rotation) || 0);
         ctx.shadowColor = flash ? "#ffffff" : glow;
-        ctx.shadowBlur = isRWBPotatoGraphics() ? (flash ? 2 : 0) : (flash ? 23 : (key === "oden" ? 7 : 11));
+        ctx.shadowBlur = flash ? 23 : (key === "oden" ? 7 : 11);
         ctx.drawImage(img, -w / 2, -h / 2, w, h);
         // Use the provided white hit sprite directly; tint the normal sprite only as fallback.
         if (flash && !usingDamageSprite) {
@@ -257,60 +257,8 @@
     // Use the same per-fight graphics choice as the other unique bosses.
     // Do not auto-select mobile mode based on touch input or viewport size.
     window.rwbGraphicsMode = "pc";
-    function isRWBPotatoGraphics() {
-        return window.__mbBossGraphicsModeForFight === "potato";
-    }
     function isRWBMobileGraphics() {
-        return isRWBPotatoGraphics() || !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
-    }
-
-    // Cache the static island artwork in potato mode instead of rebuilding its gradients each frame.
-    let rwbPotatoBackgroundCanvas = null;
-    function drawRWBPotatoBackground() {
-        if (!rwbPotatoBackgroundCanvas) {
-            try {
-                const surface = document.createElement("canvas");
-                surface.width = 400; surface.height = 500;
-                const b = surface.getContext("2d");
-                if (!b) return false;
-                const sky = b.createLinearGradient(0, 0, 0, 320);
-                sky.addColorStop(0, "#0d1b3d"); sky.addColorStop(0.3, "#2d2a5c");
-                sky.addColorStop(0.55, "#8b3a5c"); sky.addColorStop(0.75, "#e8794a");
-                sky.addColorStop(0.9, "#f5af19"); sky.addColorStop(1, "#ffd97a");
-                b.fillStyle = sky; b.fillRect(0, 0, 400, 320);
-                const sun = b.createRadialGradient(300, 290, 0, 300, 290, 50);
-                sun.addColorStop(0, "#ffffff"); sun.addColorStop(0.2, "#fff4c4");
-                sun.addColorStop(0.5, "rgba(245, 175, 25, 0.8)"); sun.addColorStop(1, "rgba(245, 175, 25, 0)");
-                b.fillStyle = sun; b.beginPath(); b.arc(300, 290, 50, 0, Math.PI * 2); b.fill();
-                b.fillStyle = "#fff8dc"; b.beginPath(); b.arc(300, 290, 18, 0, Math.PI * 2); b.fill();
-                const sea = b.createLinearGradient(0, 320, 0, 420);
-                sea.addColorStop(0, "#f5a623"); sea.addColorStop(0.3, "#3a6ea5");
-                sea.addColorStop(0.7, "#1e3a5f"); sea.addColorStop(1, "#0a1a2e");
-                b.fillStyle = sea; b.fillRect(0, 320, 400, 100);
-                b.save(); b.globalAlpha = 0.5;
-                const reflection = b.createRadialGradient(300, 330, 0, 300, 360, 60);
-                reflection.addColorStop(0, "rgba(255, 240, 200, 0.8)");
-                reflection.addColorStop(1, "rgba(255, 200, 100, 0)");
-                b.fillStyle = reflection; b.beginPath(); b.ellipse(300, 340, 40, 15, 0, 0, Math.PI * 2); b.fill();
-                b.restore();
-                const ground = b.createLinearGradient(0, 420, 0, 500);
-                ground.addColorStop(0, "#d4a574"); ground.addColorStop(0.5, "#a87a4a"); ground.addColorStop(1, "#5a3a20");
-                b.fillStyle = ground; b.fillRect(0, 420, 400, 80);
-                b.fillStyle = "#5a4530"; b.beginPath(); b.ellipse(150, 470, 15, 6, 0, 0, Math.PI * 2); b.fill();
-                b.fillStyle = "#4a3520"; b.beginPath(); b.ellipse(250, 485, 12, 5, 0, 0, Math.PI * 2); b.fill();
-                b.strokeStyle = "#3a5a2a"; b.lineWidth = 2;
-                for (let i = 0; i < 20; i++) {
-                    const gx = (i * 21) % 400, gy = 430 + (i * 7) % 40;
-                    b.beginPath(); b.moveTo(gx, gy); b.lineTo(gx - 3, gy - 8);
-                    b.moveTo(gx, gy); b.lineTo(gx + 2, gy - 10);
-                    b.moveTo(gx, gy); b.lineTo(gx + 5, gy - 6); b.stroke();
-                }
-                rwbPotatoBackgroundCanvas = surface;
-            } catch (e) { return false; }
-        }
-        if (!ctx || !rwbPotatoBackgroundCanvas) return false;
-        ctx.drawImage(rwbPotatoBackgroundCanvas, 0, 0);
-        return true;
+        return !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
     }
 
     let rwbTsunamiActive = false;
@@ -1245,14 +1193,14 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             return;
         }
         hideRWBGraphicsButton();
-        if (graphicsModeChoice !== "full" && graphicsModeChoice !== "light" && graphicsModeChoice !== "potato" &&
+        if (graphicsModeChoice !== "full" && graphicsModeChoice !== "light" &&
             typeof window.MBChooseBossGraphicsMode === "function") {
             window.MBChooseBossGraphicsMode("Роджер vs Белоус", function(mode) {
                 startRogerWhitebeardFight(mode);
             });
             return;
         }
-        if ((graphicsModeChoice === "full" || graphicsModeChoice === "light" || graphicsModeChoice === "potato") &&
+        if ((graphicsModeChoice === "full" || graphicsModeChoice === "light") &&
             typeof window.MBSetBossGraphicsModeForFight === "function") {
             window.MBSetBossGraphicsModeForFight(graphicsModeChoice);
         }
@@ -1415,10 +1363,6 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
 
     function drawIslandBackground() {
         if (!islandBg) initIslandBackground();
-        if (isRWBPotatoGraphics() && drawRWBPotatoBackground()) {
-            drawPalmTree(30, 420, 1.0); drawPalmTree(370, 420, 0.9);
-            return;
-        }
         // На телефоне фон остаётся полноценным, но без анимированных мелких деталей.
         let skyGrad = ctx.createLinearGradient(0, 0, 0, 320);
         skyGrad.addColorStop(0, "#0d1b3d"); skyGrad.addColorStop(0.3, "#2d2a5c");
@@ -3658,13 +3602,12 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             rwbShake = 0;
             if (typeof _superState !== "undefined") _superState.screenShakeAmount = 0;
         }
-        var potatoGraphics = isRWBPotatoGraphics();
         var reduceBossEffects = isRWBMobileGraphics();
         if (reduceBossEffects) {
             rwbShake = 0; rwbScreenFlash = 0;
             if (typeof _superState !== "undefined") { _superState.screenFlashWhite = 0; _superState.screenShakeAmount = 0; }
-            var particleCap = potatoGraphics ? 8 : 24;
-            var shockwaveCap = potatoGraphics ? 2 : 4;
+            var particleCap = 24;
+            var shockwaveCap = 4;
             if (rwbParticles.length > particleCap) rwbParticles.splice(0, rwbParticles.length - particleCap);
             if (rwbShockwaves.length > shockwaveCap) rwbShockwaves.splice(0, rwbShockwaves.length - shockwaveCap);
             if (rwbSpeedLines.length > 0) rwbSpeedLines.length = 0;
@@ -3701,7 +3644,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         }
 
         var rwbUiNow = typeof performance !== "undefined" ? performance.now() : Date.now();
-        if (!potatoGraphics || !rwbLastUiRefreshAt || rwbUiNow - rwbLastUiRefreshAt >= 120) {
+        if (!rwbLastUiRefreshAt || rwbUiNow - rwbLastUiRefreshAt >= 120) {
             rwbLastUiRefreshAt = rwbUiNow;
             if (typeof updateSuperButton === 'function') updateSuperButton();
             if (typeof updateRWBMainSuperButton === "function") updateRWBMainSuperButton();
@@ -3800,13 +3743,13 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
 
         // Ограничиваем только декоративные эффекты; реальные атаки и хитбоксы не трогаем.
         if (isRWBMobileGraphics()) {
-            var lateParticleCap = potatoGraphics ? 12 : 48;
+            var lateParticleCap = 48;
             if (rwbParticles.length > lateParticleCap) rwbParticles.splice(0, rwbParticles.length - lateParticleCap);
             rwbSpeedLines.length = 0;
             rwbHakiLightnings.length = 0;
             rwbWhiteCracks.length = 0;
             rwbPurpleCracks.length = 0;
-            var lateShockwaveCap = potatoGraphics ? 2 : 5;
+            var lateShockwaveCap = 5;
             if (rwbShockwaves.length > lateShockwaveCap) rwbShockwaves.splice(0, rwbShockwaves.length - lateShockwaveCap);
         }
         for (let i = rwbParticles.length - 1; i >= 0; i--) {
@@ -3879,7 +3822,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             if (!isFinite(wbSkillWaveY)) wbSkillWaveY = 540;
             var wbSkillWaveNow = performance.now();
             var wbSkillWavePulse = 0.82 + Math.sin(wbSkillWaveNow / 90) * 0.18;
-            var wbSkillWaveStep = potatoGraphics ? 20 : (reduceBossEffects ? 12 : 8);
+            var wbSkillWaveStep = reduceBossEffects ? 12 : 8;
             function wbSkillWaveLine(wx, offset) {
                 return wbSkillWaveY + Math.sin(wx / 28 + wbSkillWaveNow / 110) * 18 +
                     Math.sin(wx / 11 + wbSkillWaveNow / 70) * 5 + (offset || 0);
@@ -3920,7 +3863,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             }
             ctx.stroke();
 
-            if (!reduceBossEffects && !potatoGraphics) {
+            if (!reduceBossEffects) {
                 for (var wbFoam = 0; wbFoam < 16; wbFoam++) {
                     var wbFoamX = (wbFoam * 31 + wbSkillWaveNow * 0.12) % 440 - 20;
                     var wbFoamY = wbSkillWaveLine(wbFoamX, -8 - Math.sin(wbFoam * 1.7 + wbSkillWaveNow / 120) * 5);
@@ -4545,16 +4488,15 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
     function drawWhitebeardHakiAura(cx, cy, size) {
         var now = performance.now() / 1000;
         var pulse = 1 + Math.sin(now * 7) * 0.09;
-        var potatoGraphics = isRWBPotatoGraphics();
         ctx.save();
         ctx.globalAlpha = 0.66;
         for (var ring = 0; ring < 2; ring++) {
             ctx.save();
             ctx.translate(cx, cy);
             ctx.rotate(now * (ring ? -0.75 : 0.55));
-            ctx.strokeStyle = "#000000"; ctx.lineWidth = 7; ctx.shadowColor = "#000000"; ctx.shadowBlur = potatoGraphics ? 0 : 9;
+            ctx.strokeStyle = "#000000"; ctx.lineWidth = 7; ctx.shadowColor = "#000000"; ctx.shadowBlur = 9;
             ctx.beginPath(); ctx.ellipse(0, 0, size * (1.75 + ring * 0.2) * pulse, size * (1.3 + ring * 0.16) * pulse, 0, Math.PI * 0.12, Math.PI * 1.22); ctx.stroke();
-            ctx.strokeStyle = ring ? "#ffffff" : "#bfefff"; ctx.lineWidth = 2.2; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = potatoGraphics ? 0 : 12;
+            ctx.strokeStyle = ring ? "#ffffff" : "#bfefff"; ctx.lineWidth = 2.2; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 12;
             ctx.beginPath(); ctx.ellipse(0, 0, size * (1.75 + ring * 0.2) * pulse, size * (1.3 + ring * 0.16) * pulse, 0, Math.PI * 0.12, Math.PI * 1.22); ctx.stroke();
             ctx.restore();
         }
@@ -4568,7 +4510,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             var ym = (y1 + y2) / 2 + Math.cos(now * 8 + bolt) * size * 0.25;
             ctx.strokeStyle = "#000000"; ctx.lineWidth = 5; ctx.shadowBlur = 0;
             ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(xm, ym); ctx.lineTo(x2, y2); ctx.stroke();
-            ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.7; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = potatoGraphics ? 0 : 10;
+            ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.7; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 10;
             ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(xm, ym); ctx.lineTo(x2, y2); ctx.stroke();
         }
         ctx.restore();
@@ -6202,7 +6144,6 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         if (typeof window.MBDrawGurrenHeadDrill === "function") window.MBDrawGurrenHeadDrill(ctx, rwbPlayer.x, rwbPlayer.y, rwbPlayer.size / 12);
     }
     function drawAttack(a) {
-        const potatoGraphics = isRWBPotatoGraphics();
         if (a.type === "wb_combo_gate_warning") {
             ctx.save();
             var pulse = 0.38 + Math.sin(performance.now() / 65) * 0.22;
@@ -6225,7 +6166,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             ctx.save();
             let pulse = 0.36 + Math.sin(performance.now() / 75) * 0.14;
             ctx.globalAlpha = pulse; ctx.strokeStyle = a.color; ctx.fillStyle = a.color;
-            ctx.shadowColor = a.color; ctx.shadowBlur = potatoGraphics ? Math.max(0, Math.min(3, (16))) : (16); ctx.lineWidth = 3;
+            ctx.shadowColor = a.color; ctx.shadowBlur = 16; ctx.lineWidth = 3;
             if (a.attackKind === "normal" && a.attackId === 1) {
                 ctx.beginPath(); ctx.arc(a.originX, a.originY, 75 + Math.sin(performance.now() / 70) * 5, 0, Math.PI * 2); ctx.stroke();
             } else if (a.attackKind === "normal" && [2, 3, 7].includes(a.attackId)) {
@@ -6261,7 +6202,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             ctx.save();
             let pulse = 0.35 + Math.sin(performance.now() / 65) * 0.2;
             ctx.globalAlpha = pulse; ctx.strokeStyle = "#ffcc88"; ctx.fillStyle = "#ffcc88";
-            ctx.shadowColor = "#ffcc88"; ctx.shadowBlur = potatoGraphics ? Math.max(0, Math.min(3, (14))) : (14); ctx.lineWidth = 3;
+            ctx.shadowColor = "#ffcc88"; ctx.shadowBlur = 14; ctx.lineWidth = 3;
             ctx.setLineDash([7, 6]);
             ctx.beginPath(); ctx.moveTo(a.targetX, 10); ctx.lineTo(a.targetX, 470); ctx.stroke();
             ctx.setLineDash([]);
@@ -6364,14 +6305,14 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
 
         if (a.type === "wb_reflected_bullet") {
             ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(Math.atan2(a.vy, a.vx));
-            ctx.shadowColor = "#a66bff"; ctx.shadowBlur = potatoGraphics ? Math.max(0, Math.min(3, (12))) : (12); ctx.fillStyle = "#d8baff";
+            ctx.shadowColor = "#a66bff"; ctx.shadowBlur = 12; ctx.fillStyle = "#d8baff";
             ctx.beginPath(); ctx.ellipse(0, 0, a.size * 1.6, a.size * 0.65, 0, 0, Math.PI * 2); ctx.fill();
             ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore(); return;
         }
 
         if (a.type === "wb_center_wave") {
             ctx.save();
-            ctx.strokeStyle = "#9beaff"; ctx.shadowColor = "#9beaff"; ctx.shadowBlur = potatoGraphics ? Math.max(0, Math.min(3, (18))) : (18);
+            ctx.strokeStyle = "#9beaff"; ctx.shadowColor = "#9beaff"; ctx.shadowBlur = 18;
             if (a.state === "warning") {
                 let alpha = 0.35 + Math.sin(performance.now() / 90) * 0.2;
                 ctx.globalAlpha = alpha; ctx.lineWidth = 5;
@@ -6406,7 +6347,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                 ctx.strokeStyle = "#000000"; ctx.lineWidth = 4; ctx.strokeText("УДАР ФРУКТОМ!", a.targetX, a.targetY - 18);
                 ctx.fillText("УДАР ФРУКТОМ!", a.targetX, a.targetY - 18);
             } else {
-                ctx.shadowColor = "#ffffff"; ctx.shadowBlur = potatoGraphics ? Math.max(0, Math.min(3, (24))) : (24); ctx.strokeStyle = "#000000"; ctx.lineWidth = a.width + 22;
+                ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 24; ctx.strokeStyle = "#000000"; ctx.lineWidth = a.width + 22;
                 ctx.beginPath(); ctx.moveTo(a.originX, a.originY); ctx.lineTo(a.endX, a.endY); ctx.stroke();
                 ctx.strokeStyle = "#ffffff"; ctx.lineWidth = a.width + 12;
                 ctx.beginPath(); ctx.moveTo(a.originX, a.originY); ctx.lineTo(a.endX, a.endY); ctx.stroke();
@@ -6439,7 +6380,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                 ctx.setLineDash([]);
                 // Заряжающаяся энергия над Белоусом.
                 ctx.globalAlpha = 0.55 + chargePulse * 0.35;
-                ctx.strokeStyle = "#000000"; ctx.lineWidth = 8; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = potatoGraphics ? Math.max(0, Math.min(3, (22))) : (22);
+                ctx.strokeStyle = "#000000"; ctx.lineWidth = 8; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 22;
                 ctx.beginPath(); ctx.ellipse(a.originX, a.originY, 22 + chargePulse * 14, 20 + chargePulse * 10, now / 800, 0, Math.PI * 2); ctx.stroke();
                 ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3;
                 ctx.beginPath(); ctx.ellipse(a.originX, a.originY, 22 + chargePulse * 14, 20 + chargePulse * 10, -now / 600, 0, Math.PI * 2); ctx.stroke();
@@ -6457,7 +6398,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                 ctx.fillRect(0, a.y - band * 0.78, 400, band * 1.56);
                 // Широкий горизонтальный разрез: чёрный контур, белое хаки внутри.
                 ctx.globalAlpha = 0.92;
-                ctx.fillStyle = "#000000"; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = potatoGraphics ? Math.max(0, Math.min(3, (26))) : (26);
+                ctx.fillStyle = "#000000"; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 26;
                 ctx.fillRect(0, a.y - band * 0.48, 400, band * 0.96);
                 ctx.globalAlpha = 0.95; ctx.fillStyle = "#f8fdff";
                 ctx.fillRect(0, a.y - band * 0.23, 400, band * 0.46);
@@ -6469,7 +6410,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                     if (xx === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
                 }
                 ctx.strokeStyle = "#000000"; ctx.lineWidth = 18; ctx.stroke();
-                ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 7; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = potatoGraphics ? Math.max(0, Math.min(3, (22))) : (22); ctx.stroke();
+                ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 7; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 22; ctx.stroke();
                 ctx.strokeStyle = "#bcefff"; ctx.lineWidth = 2; ctx.stroke();
                 // Короткие чёрно-белые вспышки хаки на лезвии.
                 ctx.shadowBlur = 0;
@@ -6624,7 +6565,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
 
         if (a.type === "haki_wave") {
             ctx.save(); ctx.translate(a.x, a.y);
-            ctx.fillStyle = "#dff8ff"; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = potatoGraphics ? Math.max(0, Math.min(3, (16))) : (16);
+            ctx.fillStyle = "#dff8ff"; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 16;
             ctx.beginPath(); ctx.ellipse(0, 0, a.size * 1.3, a.size * 0.8, 0, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = "#ffffff"; ctx.shadowBlur = 0;
             ctx.beginPath(); ctx.ellipse(0, 0, a.size, a.size * 0.6, 0, 0, Math.PI * 2); ctx.fill();
@@ -6661,13 +6602,9 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             let r = s * (1 + noise);
             points.push({ x: Math.cos(ang) * r, y: Math.sin(ang) * r });
         }
-        if (isRWBPotatoGraphics()) {
-            ctx.fillStyle = "#8B7355";
-        } else {
-            let grad = ctx.createRadialGradient(-s * 0.3, -s * 0.3, s * 0.1, 0, 0, s * 1.2);
-            grad.addColorStop(0, "#a89070"); grad.addColorStop(0.6, "#8B7355"); grad.addColorStop(1, "#3a2818");
-            ctx.fillStyle = grad;
-        }
+        let grad = ctx.createRadialGradient(-s * 0.3, -s * 0.3, s * 0.1, 0, 0, s * 1.2);
+        grad.addColorStop(0, "#a89070"); grad.addColorStop(0.6, "#8B7355"); grad.addColorStop(1, "#3a2818");
+        ctx.fillStyle = grad;
         ctx.beginPath(); ctx.moveTo(points[0].x, points[0].y);
         for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
         ctx.closePath(); ctx.fill();
@@ -6696,13 +6633,9 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         ctx.save(); ctx.globalAlpha = 0.4; ctx.fillStyle = "#000000";
         ctx.beginPath(); ctx.ellipse(0, 480 - a.y, s * 0.9, 12, 0, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
-        if (isRWBPotatoGraphics()) {
-            ctx.fillStyle = "#8B7355";
-        } else {
-            let grad = ctx.createRadialGradient(-s * 0.3, -s * 0.3, s * 0.1, 0, 0, s * 1.3);
-            grad.addColorStop(0, "#b8a080"); grad.addColorStop(0.5, "#8B7355"); grad.addColorStop(1, "#2a1808");
-            ctx.fillStyle = grad;
-        }
+        let grad = ctx.createRadialGradient(-s * 0.3, -s * 0.3, s * 0.1, 0, 0, s * 1.3);
+        grad.addColorStop(0, "#b8a080"); grad.addColorStop(0.5, "#8B7355"); grad.addColorStop(1, "#2a1808");
+        ctx.fillStyle = grad;
         ctx.beginPath(); ctx.moveTo(points[0].x, points[0].y);
         for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
         ctx.closePath(); ctx.fill();
@@ -6733,8 +6666,8 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         ctx.save();
         let cy = a.y, w = a.currentWidth || a.width, h = a.currentHeight || a.height;
         let waveTime = a.waveTime, fromRight = a.fromRight;
-        const sampleSteps = isRWBPotatoGraphics() ? 10 : 20;
-        const detailLines = isRWBPotatoGraphics() ? 2 : 3;
+        const sampleSteps = 20;
+        const detailLines = 3;
         if (a.y > 0 && a.y < 500) {
             ctx.save();
             ctx.globalAlpha = 0.15 + Math.sin(performance.now() / 200) * 0.08;
