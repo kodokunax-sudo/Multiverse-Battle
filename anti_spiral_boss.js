@@ -1142,6 +1142,12 @@
     function asDrawMugannVoxelBlock(c, block, x, y, scale, alpha, reduceGraphics) {
         const w = block.size * scale;
         const h = block.size * .78 * scale;
+        if (asFramePotatoGraphics) {
+            c.save(); c.translate(x, y); c.rotate(block.rotation); c.globalAlpha = alpha;
+            c.fillStyle = block.bright ? "#76152b" : "#430b1a";
+            c.fillRect(-w * .65, -h * .5, w * 1.3, h);
+            c.restore(); return;
+        }
         c.save();
         c.translate(x, y);
         c.rotate(block.rotation);
@@ -1264,6 +1270,11 @@
     function asDrawMugannShardShape(c, shard, reduceGraphics) {
         const r = shard.size;
         const alpha = Math.min(1, Math.max(0, shard.life / 24));
+        if (asFramePotatoGraphics) {
+            c.save(); c.globalAlpha = alpha; c.fillStyle = shard.edgeColor || shard.fillColor || "#ffffff";
+            c.fillRect(shard.x - r * .55, shard.y - r * .55, r * 1.1, r * 1.1);
+            c.restore(); return;
+        }
         c.save();
         c.translate(shard.x, shard.y);
         c.rotate(shard.rotation);
@@ -1458,133 +1469,150 @@
             c.save();
             c.translate(mugann.x, mugann.y);
 
-            // Thin protective field around the hovering, faceless machine.
-            c.globalAlpha = .11 + Math.abs(Math.sin(asFrame*.08+mugann.phase))*.045;
-            c.strokeStyle = "#ff79a7";
-            c.lineWidth = 1.2;
-            c.beginPath(); c.ellipse(0, -3, 41, 52, 0, 0, Math.PI*2); c.stroke();
-
-            // Only the protective field is translucent. Restore full opacity for the Mugann itself.
-            c.globalAlpha = 1;
-            c.shadowBlur = 0;
-
-            // The unmistakable wide, flattened disc above the body.
-            c.save();
-            c.translate(0, -29);
-            c.shadowColor = "#ff5d91";
-            c.shadowBlur = reduceGraphics ? 2 : 12;
-            c.fillStyle = "#4a4b53";
-            c.strokeStyle = "#171820";
-            c.lineWidth = 2.6;
-            c.beginPath(); c.ellipse(0, 0, 37, 11.5, 0, 0, Math.PI*2); c.fill(); c.stroke();
-            c.strokeStyle = "#d9d9df";
-            c.lineWidth = 1.2;
-            c.beginPath(); c.ellipse(0, -1.1, 32, 7.8, 0, Math.PI, Math.PI*2); c.stroke();
-            c.strokeStyle = "#f14d80";
-            c.lineWidth = 2.1;
-            c.beginPath(); c.ellipse(0, 1, 36, 10.3, 0, .08, Math.PI-.08); c.stroke();
-            c.beginPath(); c.ellipse(0, 1, 36, 10.3, 0, Math.PI+.08, Math.PI*2-.08); c.stroke();
-            for (let panel = 0; panel < 12; panel++) {
-                const angle = panel * Math.PI*2/12 + mugann.phase*.08;
-                c.strokeStyle = panel%3===0 ? "#ff8fb0" : "#c94b70";
-                c.lineWidth = panel%3===0 ? 1.35 : .8;
+            if (asFramePotatoGraphics) {
+                c.fillStyle = "#4a4b53";
+                c.beginPath(); c.ellipse(0, -29, 37, 11.5, 0, 0, Math.PI * 2); c.fill();
+                c.fillStyle = "#873b4a";
                 c.beginPath();
-                c.moveTo(Math.cos(angle)*9, Math.sin(angle)*3.2);
-                c.lineTo(Math.cos(angle)*35, Math.sin(angle)*10.2);
+                c.moveTo(-10,-13); c.lineTo(0,-18); c.lineTo(10,-13);
+                c.lineTo(13,-2); c.lineTo(8,12); c.lineTo(0,18);
+                c.lineTo(-8,12); c.lineTo(-13,-2); c.closePath(); c.fill();
+                c.fillStyle = "#666873";
+                c.fillRect(-27, -7, 9, 19); c.fillRect(18, -7, 9, 19);
+                c.save(); c.rotate(mugann.angle);
+                c.fillStyle = "#34313a"; c.fillRect(7, -3, 16, 6);
+                c.fillStyle = mugann.flash > 0 ? "#ffffff" : "#ff7ca6";
+                c.fillRect(17, -2, 5, 4); c.restore();
+            } else {
+                // Thin protective field around the hovering, faceless machine.
+                c.globalAlpha = .11 + Math.abs(Math.sin(asFrame*.08+mugann.phase))*.045;
+                c.strokeStyle = "#ff79a7";
+                c.lineWidth = 1.2;
+                c.beginPath(); c.ellipse(0, -3, 41, 52, 0, 0, Math.PI*2); c.stroke();
+    
+                // Only the protective field is translucent. Restore full opacity for the Mugann itself.
+                c.globalAlpha = 1;
+                c.shadowBlur = 0;
+    
+                // The unmistakable wide, flattened disc above the body.
+                c.save();
+                c.translate(0, -29);
+                c.shadowColor = "#ff5d91";
+                c.shadowBlur = reduceGraphics ? 2 : 12;
+                c.fillStyle = "#4a4b53";
+                c.strokeStyle = "#171820";
+                c.lineWidth = 2.6;
+                c.beginPath(); c.ellipse(0, 0, 37, 11.5, 0, 0, Math.PI*2); c.fill(); c.stroke();
+                c.strokeStyle = "#d9d9df";
+                c.lineWidth = 1.2;
+                c.beginPath(); c.ellipse(0, -1.1, 32, 7.8, 0, Math.PI, Math.PI*2); c.stroke();
+                c.strokeStyle = "#f14d80";
+                c.lineWidth = 2.1;
+                c.beginPath(); c.ellipse(0, 1, 36, 10.3, 0, .08, Math.PI-.08); c.stroke();
+                c.beginPath(); c.ellipse(0, 1, 36, 10.3, 0, Math.PI+.08, Math.PI*2-.08); c.stroke();
+                for (let panel = 0; panel < 12; panel++) {
+                    const angle = panel * Math.PI*2/12 + mugann.phase*.08;
+                    c.strokeStyle = panel%3===0 ? "#ff8fb0" : "#c94b70";
+                    c.lineWidth = panel%3===0 ? 1.35 : .8;
+                    c.beginPath();
+                    c.moveTo(Math.cos(angle)*9, Math.sin(angle)*3.2);
+                    c.lineTo(Math.cos(angle)*35, Math.sin(angle)*10.2);
+                    c.stroke();
+                }
+                // The open-looking center of the saucer is dark and faceless.
+                c.fillStyle = "#20212a";
+                c.strokeStyle = "#f06a91";
+                c.lineWidth = 1.4;
+                c.beginPath(); c.ellipse(0, 0, 10.5, 4.1, 0, 0, Math.PI*2); c.fill(); c.stroke();
+                c.restore();
+    
+                // Neck and central faceless core.
+                c.fillStyle = "#5b303c";
+                c.strokeStyle = "#f083a1";
+                c.lineWidth = 1.35;
+                c.beginPath();
+                c.moveTo(-5,-21); c.lineTo(5,-21); c.lineTo(8,-11);
+                c.lineTo(4,-7); c.lineTo(-4,-7); c.lineTo(-8,-11);
+                c.closePath(); c.fill(); c.stroke();
+    
+                // Jagged side fins and narrow articulated arms.
+                c.fillStyle = "#666873";
+                c.strokeStyle = "#24232b";
+                c.lineWidth = 1.7;
+                c.beginPath();
+                c.moveTo(-7,-12); c.lineTo(-19,-18); c.lineTo(-29,-8);
+                c.lineTo(-22,1); c.lineTo(-31,12); c.lineTo(-21,17);
+                c.lineTo(-10,6); c.lineTo(-5,0); c.closePath(); c.fill(); c.stroke();
+                c.beginPath();
+                c.moveTo(7,-12); c.lineTo(19,-18); c.lineTo(29,-8);
+                c.lineTo(22,1); c.lineTo(31,12); c.lineTo(21,17);
+                c.lineTo(10,6); c.lineTo(5,0); c.closePath(); c.fill(); c.stroke();
+    
+                // Main armor: angular red-brown body with light metallic facets.
+                c.fillStyle = "#873b4a";
+                c.strokeStyle = "#211d27";
+                c.lineWidth = 2;
+                c.beginPath();
+                c.moveTo(-10,-13); c.lineTo(0,-18); c.lineTo(10,-13);
+                c.lineTo(13,-2); c.lineTo(8,12); c.lineTo(0,18);
+                c.lineTo(-8,12); c.lineTo(-13,-2); c.closePath(); c.fill(); c.stroke();
+                c.fillStyle = "#c5c6ce";
+                c.strokeStyle = "#f3dbe2";
+                c.lineWidth = 1;
+                c.beginPath(); c.moveTo(-8,-10); c.lineTo(-1,-14); c.lineTo(-2,1); c.lineTo(-11,5); c.closePath(); c.fill(); c.stroke();
+                c.beginPath(); c.moveTo(8,-10); c.lineTo(1,-14); c.lineTo(2,1); c.lineTo(11,5); c.closePath(); c.fill(); c.stroke();
+                c.fillStyle = "#3e3039";
+                c.beginPath(); c.moveTo(-6,7); c.lineTo(0,2); c.lineTo(6,7); c.lineTo(0,15); c.closePath(); c.fill();
+    
+                // Long, pointed lower limbs like the angular panels in the reference.
+                c.fillStyle = "#a74b5e";
+                c.strokeStyle = "#241f29";
+                c.lineWidth = 1.7;
+                c.beginPath();
+                c.moveTo(-7,8); c.lineTo(-14,17); c.lineTo(-16,31);
+                c.lineTo(-9,26); c.lineTo(-3,14); c.closePath(); c.fill(); c.stroke();
+                c.beginPath();
+                c.moveTo(7,8); c.lineTo(14,17); c.lineTo(16,31);
+                c.lineTo(9,26); c.lineTo(3,14); c.closePath(); c.fill(); c.stroke();
+                c.fillStyle = "#d6d6dc";
+                c.beginPath(); c.moveTo(-15,20); c.lineTo(-18,34); c.lineTo(-12,29); c.closePath(); c.fill(); c.stroke();
+                c.beginPath(); c.moveTo(15,20); c.lineTo(18,34); c.lineTo(12,29); c.closePath(); c.fill(); c.stroke();
+    
+                // Thin hot-pink energy seams make it recognizably Mugann, not a generic drone.
+                c.strokeStyle = "#ff6d9d";
+                c.shadowColor = "#ff4f8e";
+                c.shadowBlur = reduceGraphics ? 1 : 7;
+                c.lineWidth = 1.45;
+                c.beginPath();
+                c.moveTo(-8,-10); c.lineTo(-2,-3); c.lineTo(0,7); c.lineTo(7,12);
+                c.moveTo(8,-10); c.lineTo(2,-3); c.lineTo(0,7);
+                c.moveTo(-24,-8); c.lineTo(-17,-2); c.lineTo(-12,5);
+                c.moveTo(24,-8); c.lineTo(17,-2); c.lineTo(12,5);
                 c.stroke();
+    
+                // A small directional emitter tracks the player without rotating the whole disc.
+                c.save();
+                c.rotate(mugann.angle);
+                c.fillStyle = "#34313a";
+                c.strokeStyle = "#f7b0c5";
+                c.lineWidth = 1.2;
+                c.beginPath();
+                c.moveTo(3,-4); c.lineTo(18,-3); c.lineTo(23,0);
+                c.lineTo(18,3); c.lineTo(3,4); c.closePath(); c.fill(); c.stroke();
+                c.fillStyle = mugann.flash > 0 ? "#ffffff" : "#ff7ca6";
+                c.shadowColor = "#ff5b93";
+                c.shadowBlur = reduceGraphics ? 2 : 14;
+                c.beginPath(); c.arc(18,0,3.2,0,Math.PI*2); c.fill();
+                if (mugann.fireTimer < 17) {
+                    c.globalAlpha = .12 + .12 * Math.abs(Math.sin(asFrame * .35));
+                    c.strokeStyle = "#ffdce7";
+                    c.lineWidth = 1.1;
+                    c.setLineDash([4,5]);
+                    c.beginPath(); c.moveTo(24,0); c.lineTo(154,0); c.stroke(); c.setLineDash([]);
+                }
+                c.restore();
+    
             }
-            // The open-looking center of the saucer is dark and faceless.
-            c.fillStyle = "#20212a";
-            c.strokeStyle = "#f06a91";
-            c.lineWidth = 1.4;
-            c.beginPath(); c.ellipse(0, 0, 10.5, 4.1, 0, 0, Math.PI*2); c.fill(); c.stroke();
-            c.restore();
-
-            // Neck and central faceless core.
-            c.fillStyle = "#5b303c";
-            c.strokeStyle = "#f083a1";
-            c.lineWidth = 1.35;
-            c.beginPath();
-            c.moveTo(-5,-21); c.lineTo(5,-21); c.lineTo(8,-11);
-            c.lineTo(4,-7); c.lineTo(-4,-7); c.lineTo(-8,-11);
-            c.closePath(); c.fill(); c.stroke();
-
-            // Jagged side fins and narrow articulated arms.
-            c.fillStyle = "#666873";
-            c.strokeStyle = "#24232b";
-            c.lineWidth = 1.7;
-            c.beginPath();
-            c.moveTo(-7,-12); c.lineTo(-19,-18); c.lineTo(-29,-8);
-            c.lineTo(-22,1); c.lineTo(-31,12); c.lineTo(-21,17);
-            c.lineTo(-10,6); c.lineTo(-5,0); c.closePath(); c.fill(); c.stroke();
-            c.beginPath();
-            c.moveTo(7,-12); c.lineTo(19,-18); c.lineTo(29,-8);
-            c.lineTo(22,1); c.lineTo(31,12); c.lineTo(21,17);
-            c.lineTo(10,6); c.lineTo(5,0); c.closePath(); c.fill(); c.stroke();
-
-            // Main armor: angular red-brown body with light metallic facets.
-            c.fillStyle = "#873b4a";
-            c.strokeStyle = "#211d27";
-            c.lineWidth = 2;
-            c.beginPath();
-            c.moveTo(-10,-13); c.lineTo(0,-18); c.lineTo(10,-13);
-            c.lineTo(13,-2); c.lineTo(8,12); c.lineTo(0,18);
-            c.lineTo(-8,12); c.lineTo(-13,-2); c.closePath(); c.fill(); c.stroke();
-            c.fillStyle = "#c5c6ce";
-            c.strokeStyle = "#f3dbe2";
-            c.lineWidth = 1;
-            c.beginPath(); c.moveTo(-8,-10); c.lineTo(-1,-14); c.lineTo(-2,1); c.lineTo(-11,5); c.closePath(); c.fill(); c.stroke();
-            c.beginPath(); c.moveTo(8,-10); c.lineTo(1,-14); c.lineTo(2,1); c.lineTo(11,5); c.closePath(); c.fill(); c.stroke();
-            c.fillStyle = "#3e3039";
-            c.beginPath(); c.moveTo(-6,7); c.lineTo(0,2); c.lineTo(6,7); c.lineTo(0,15); c.closePath(); c.fill();
-
-            // Long, pointed lower limbs like the angular panels in the reference.
-            c.fillStyle = "#a74b5e";
-            c.strokeStyle = "#241f29";
-            c.lineWidth = 1.7;
-            c.beginPath();
-            c.moveTo(-7,8); c.lineTo(-14,17); c.lineTo(-16,31);
-            c.lineTo(-9,26); c.lineTo(-3,14); c.closePath(); c.fill(); c.stroke();
-            c.beginPath();
-            c.moveTo(7,8); c.lineTo(14,17); c.lineTo(16,31);
-            c.lineTo(9,26); c.lineTo(3,14); c.closePath(); c.fill(); c.stroke();
-            c.fillStyle = "#d6d6dc";
-            c.beginPath(); c.moveTo(-15,20); c.lineTo(-18,34); c.lineTo(-12,29); c.closePath(); c.fill(); c.stroke();
-            c.beginPath(); c.moveTo(15,20); c.lineTo(18,34); c.lineTo(12,29); c.closePath(); c.fill(); c.stroke();
-
-            // Thin hot-pink energy seams make it recognizably Mugann, not a generic drone.
-            c.strokeStyle = "#ff6d9d";
-            c.shadowColor = "#ff4f8e";
-            c.shadowBlur = reduceGraphics ? 1 : 7;
-            c.lineWidth = 1.45;
-            c.beginPath();
-            c.moveTo(-8,-10); c.lineTo(-2,-3); c.lineTo(0,7); c.lineTo(7,12);
-            c.moveTo(8,-10); c.lineTo(2,-3); c.lineTo(0,7);
-            c.moveTo(-24,-8); c.lineTo(-17,-2); c.lineTo(-12,5);
-            c.moveTo(24,-8); c.lineTo(17,-2); c.lineTo(12,5);
-            c.stroke();
-
-            // A small directional emitter tracks the player without rotating the whole disc.
-            c.save();
-            c.rotate(mugann.angle);
-            c.fillStyle = "#34313a";
-            c.strokeStyle = "#f7b0c5";
-            c.lineWidth = 1.2;
-            c.beginPath();
-            c.moveTo(3,-4); c.lineTo(18,-3); c.lineTo(23,0);
-            c.lineTo(18,3); c.lineTo(3,4); c.closePath(); c.fill(); c.stroke();
-            c.fillStyle = mugann.flash > 0 ? "#ffffff" : "#ff7ca6";
-            c.shadowColor = "#ff5b93";
-            c.shadowBlur = reduceGraphics ? 2 : 14;
-            c.beginPath(); c.arc(18,0,3.2,0,Math.PI*2); c.fill();
-            if (mugann.fireTimer < 17) {
-                c.globalAlpha = .12 + .12 * Math.abs(Math.sin(asFrame * .35));
-                c.strokeStyle = "#ffdce7";
-                c.lineWidth = 1.1;
-                c.setLineDash([4,5]);
-                c.beginPath(); c.moveTo(24,0); c.lineTo(154,0); c.stroke(); c.setLineDash([]);
-            }
-            c.restore();
             c.restore();
 
             // Mugann durability is intentionally hidden. Its destruction is a one-hit event.
@@ -1612,36 +1640,42 @@
                 asMugannBullets.splice(i,1);
                 continue;
             }
-            c.save();
-            c.lineCap = "round";
-            c.lineJoin = "round";
-            // A long, saturated outer streak stays visible even with reduced effects enabled.
-            for (let t = 1; t < bullet.trail.length; t++) {
-                const p0 = bullet.trail[t-1], p1 = bullet.trail[t], f = t / bullet.trail.length;
-                c.globalAlpha = .18 + f * .48;
-                c.strokeStyle = "#ff287b";
-                c.lineWidth = 2 + f * 5;
-                c.beginPath(); c.moveTo(p0.x,p0.y); c.lineTo(p1.x,p1.y); c.stroke();
-                if (!reduceGraphics) {
-                    c.globalAlpha = .22 + f * .55;
-                    c.strokeStyle = "#ffd1e1";
-                    c.lineWidth = .8 + f * 1.5;
+            if (asFramePotatoGraphics) {
+                c.fillStyle = "#ff287b";
+                c.beginPath(); c.arc(bullet.x, bullet.y, bullet.radius, 0, Math.PI * 2); c.fill();
+            } else {
+                c.save();
+                c.lineCap = "round";
+                c.lineJoin = "round";
+                // A long, saturated outer streak stays visible even with reduced effects enabled.
+                for (let t = 1; t < bullet.trail.length; t++) {
+                    const p0 = bullet.trail[t-1], p1 = bullet.trail[t], f = t / bullet.trail.length;
+                    c.globalAlpha = .18 + f * .48;
+                    c.strokeStyle = "#ff287b";
+                    c.lineWidth = 2 + f * 5;
                     c.beginPath(); c.moveTo(p0.x,p0.y); c.lineTo(p1.x,p1.y); c.stroke();
+                    if (!reduceGraphics) {
+                        c.globalAlpha = .22 + f * .55;
+                        c.strokeStyle = "#ffd1e1";
+                        c.lineWidth = .8 + f * 1.5;
+                        c.beginPath(); c.moveTo(p0.x,p0.y); c.lineTo(p1.x,p1.y); c.stroke();
+                    }
                 }
+                // Dark rim + bright core make the projectile readable over both the arena and effects.
+                c.globalAlpha = 1;
+                c.fillStyle = "#ff287b";
+                c.shadowColor = "#ff287b";
+                c.shadowBlur = reduceGraphics ? 4 : 20;
+                c.beginPath(); c.arc(bullet.x,bullet.y,bullet.radius+1.6,0,Math.PI*2); c.fill();
+                c.shadowBlur = 0;
+                c.lineWidth = 1.8;
+                c.strokeStyle = "#3b1027";
+                c.stroke();
+                c.fillStyle = "#ffffff";
+                c.beginPath(); c.arc(bullet.x-1.6,bullet.y-1.6,bullet.radius*.43,0,Math.PI*2); c.fill();
+                c.restore();
             }
-            // Dark rim + bright core make the projectile readable over both the arena and effects.
-            c.globalAlpha = 1;
-            c.fillStyle = "#ff287b";
-            c.shadowColor = "#ff287b";
-            c.shadowBlur = reduceGraphics ? 4 : 20;
-            c.beginPath(); c.arc(bullet.x,bullet.y,bullet.radius+1.6,0,Math.PI*2); c.fill();
-            c.shadowBlur = 0;
-            c.lineWidth = 1.8;
-            c.strokeStyle = "#3b1027";
-            c.stroke();
-            c.fillStyle = "#ffffff";
-            c.beginPath(); c.arc(bullet.x-1.6,bullet.y-1.6,bullet.radius*.43,0,Math.PI*2); c.fill();
-            c.restore();
+
             if (asPlayerTouchesCircle(bullet.x,bullet.y,bullet.radius,.72)) {
                 if (typeof window.MBUsoppBounceAttack === "function" &&
                     window.MBUsoppBounceAttack(bullet,bullet.x,bullet.y,asPlayer.x,asPlayer.y,
@@ -2929,6 +2963,8 @@
         asGraphicsChoicePending = false;
         asFrameReduceGraphics = false;
         asFramePotatoGraphics = false;
+        asPerfFrameCount = 0; asPerfFrameTotalMs = 0; asPerfFrameMaxMs = 0;
+        asPerfLastStats = { samples: 0, averageRenderMs: 0, maxRenderMs: 0, attacks: 0, turrets: 0, shards: 0 };
         if (typeof window.MBEndBossGraphicsModeForFight === "function") window.MBEndBossGraphicsModeForFight();
         asActive=false; asAimMode=false; asSlowUntilReal=0; asTimeScale=1; asPreviousTimeScale=1; asCloneMode=false;asClones=[];asCloneUntil=0;asCloneNextShuffleAt=0;asClonePhase="idle";asCloneStageUntil=0;asArenaLockUntil=0;asArenaWarpUntil=0; window.antiSpiralBossActive=false;
         if(asAnimFrame) cancelAnimationFrame(asAnimFrame);
@@ -3023,42 +3059,52 @@
             else shot.trail.length = 0;
             const drillTrailLimit = asFramePotatoGraphics ? 0 : (reduceGraphics ? 4 : 11);
             if (shot.trail.length > drillTrailLimit) shot.trail.shift();
-            // This after-image belongs to the player's drill, not the boss's projectiles.
-            c.save(); c.lineCap="round"; c.lineJoin="round";
-            for (let t=1;t<shot.trail.length;t++) {
-                const p0=shot.trail[t-1],p1=shot.trail[t],f=t/shot.trail.length;
-                c.globalAlpha=(.14+.62*f)*(.65+shot.charge*.45);
-                c.strokeStyle=t%3===0?"#d3a4ff":"#65f5ff";
-                c.shadowColor=c.strokeStyle;c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(7+shot.charge*17))):(7+shot.charge*17);
-                c.lineWidth=(1.2+shot.charge*4.8)*f;
-                c.beginPath();c.moveTo(p0.x,p0.y);c.lineTo(p1.x,p1.y);c.stroke();
-            }
-            c.restore();
-            c.save(); c.translate(shot.x,shot.y); c.rotate(Math.atan2(shot.vy,shot.vx) + Math.PI/2);
-            const pulse=1+Math.sin(shot.phase*1.5)*.1;
-            const radius=shot.radius*(.94+shot.charge*.18)*pulse;
-            c.globalAlpha=.32;c.fillStyle="#62edff";c.shadowColor="#5eeeff";c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(32))):(32);
-            c.beginPath();c.arc(0,0,radius*1.65,0,Math.PI*2);c.fill();
-            c.globalAlpha=1;c.shadowColor=shot.charge>.78?"#d19aff":"#55eaff";c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(26+shot.charge*30))):(26+shot.charge*30);
-            if (reduceGraphics) {
+            if (asFramePotatoGraphics) {
+                const potatoRadius = shot.radius * (.94 + shot.charge * .18);
+                c.save(); c.translate(shot.x, shot.y);
+                c.rotate(Math.atan2(shot.vy, shot.vx) + Math.PI / 2);
                 c.fillStyle = shot.charge > .78 ? "#a56bff" : "#30c5ff";
+                c.fillRect(-potatoRadius * .48, -potatoRadius * 1.35, potatoRadius * .96, potatoRadius * 2.7);
+                c.restore();
             } else {
-                const core=c.createLinearGradient(0,-radius*2.1,0,radius*1.1);
-                core.addColorStop(0,"#ffffff");core.addColorStop(.28,shot.charge>.78?"#f4eaff":"#c8fbff");
-                core.addColorStop(.62,"#57ecff");core.addColorStop(1,shot.charge>.78?"#a56bff":"#1687ff");
-                c.fillStyle=core;
+                // This after-image belongs to the player's drill, not the boss's projectiles.
+                c.save(); c.lineCap="round"; c.lineJoin="round";
+                for (let t=1;t<shot.trail.length;t++) {
+                    const p0=shot.trail[t-1],p1=shot.trail[t],f=t/shot.trail.length;
+                    c.globalAlpha=(.14+.62*f)*(.65+shot.charge*.45);
+                    c.strokeStyle=t%3===0?"#d3a4ff":"#65f5ff";
+                    c.shadowColor=c.strokeStyle;c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(7+shot.charge*17))):(7+shot.charge*17);
+                    c.lineWidth=(1.2+shot.charge*4.8)*f;
+                    c.beginPath();c.moveTo(p0.x,p0.y);c.lineTo(p1.x,p1.y);c.stroke();
+                }
+                c.restore();
+                c.save(); c.translate(shot.x,shot.y); c.rotate(Math.atan2(shot.vy,shot.vx) + Math.PI/2);
+                const pulse=1+Math.sin(shot.phase*1.5)*.1;
+                const radius=shot.radius*(.94+shot.charge*.18)*pulse;
+                c.globalAlpha=.32;c.fillStyle="#62edff";c.shadowColor="#5eeeff";c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(32))):(32);
+                c.beginPath();c.arc(0,0,radius*1.65,0,Math.PI*2);c.fill();
+                c.globalAlpha=1;c.shadowColor=shot.charge>.78?"#d19aff":"#55eaff";c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(26+shot.charge*30))):(26+shot.charge*30);
+                if (reduceGraphics) {
+                    c.fillStyle = shot.charge > .78 ? "#a56bff" : "#30c5ff";
+                } else {
+                    const core=c.createLinearGradient(0,-radius*2.1,0,radius*1.1);
+                    core.addColorStop(0,"#ffffff");core.addColorStop(.28,shot.charge>.78?"#f4eaff":"#c8fbff");
+                    core.addColorStop(.62,"#57ecff");core.addColorStop(1,shot.charge>.78?"#a56bff":"#1687ff");
+                    c.fillStyle=core;
+                }
+                c.beginPath();c.moveTo(0,-radius*2.05);c.lineTo(radius*.76,-radius*.16);
+                c.lineTo(radius*.48,radius*.75);c.lineTo(0,radius*1.12);
+                c.lineTo(-radius*.48,radius*.75);c.lineTo(-radius*.76,-radius*.16);c.closePath();c.fill();
+                c.strokeStyle="#ffffff";c.lineWidth=1.7;c.stroke();
+                c.strokeStyle=shot.charge>.78?"#e4baff":"#bdfcff";c.lineWidth=1.6;c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(18))):(18);
+                c.beginPath();c.ellipse(0,0,radius*1.28,radius*.43,shot.phase,0,Math.PI*2);c.stroke();
+                c.beginPath();c.ellipse(0,0,radius*.84,radius*.28,-shot.phase*1.35,0,Math.PI*2);c.stroke();
+                c.globalAlpha=.95;c.lineWidth=1.4;
+                c.beginPath();c.moveTo(-radius*1.28,0);c.lineTo(radius*1.28,0);
+                c.moveTo(0,-radius*1.4);c.lineTo(0,radius*1.4);c.stroke();
+                c.restore();
             }
-            c.beginPath();c.moveTo(0,-radius*2.05);c.lineTo(radius*.76,-radius*.16);
-            c.lineTo(radius*.48,radius*.75);c.lineTo(0,radius*1.12);
-            c.lineTo(-radius*.48,radius*.75);c.lineTo(-radius*.76,-radius*.16);c.closePath();c.fill();
-            c.strokeStyle="#ffffff";c.lineWidth=1.7;c.stroke();
-            c.strokeStyle=shot.charge>.78?"#e4baff":"#bdfcff";c.lineWidth=1.6;c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(18))):(18);
-            c.beginPath();c.ellipse(0,0,radius*1.28,radius*.43,shot.phase,0,Math.PI*2);c.stroke();
-            c.beginPath();c.ellipse(0,0,radius*.84,radius*.28,-shot.phase*1.35,0,Math.PI*2);c.stroke();
-            c.globalAlpha=.95;c.lineWidth=1.4;
-            c.beginPath();c.moveTo(-radius*1.28,0);c.lineTo(radius*1.28,0);
-            c.moveTo(0,-radius*1.4);c.lineTo(0,radius*1.4);c.stroke();
-            c.restore();
+
             if (asCloneMode) {
                 let hitClone = null;
                 for (let ci = 0; ci < asClones.length; ci++) {
@@ -3164,6 +3210,20 @@
     }
     let asFrameReduceGraphics = false;
     let asFramePotatoGraphics = false;
+    let asPerfFrameCount = 0;
+    let asPerfFrameTotalMs = 0;
+    let asPerfFrameMaxMs = 0;
+    let asPerfLastStats = { samples: 0, averageRenderMs: 0, maxRenderMs: 0, attacks: 0, turrets: 0, shards: 0 };
+    window.MBGetAntiSpiralPerfStats = function() {
+        return {
+            samples: asPerfLastStats.samples,
+            averageRenderMs: Number(asPerfLastStats.averageRenderMs.toFixed(2)),
+            maxRenderMs: Number(asPerfLastStats.maxRenderMs.toFixed(2)),
+            attacks: asPerfLastStats.attacks,
+            turrets: asPerfLastStats.turrets,
+            shards: asPerfLastStats.shards
+        };
+    };
     function asDrawChargeAura(c,now) {
         if(asChargeFrames<=0)return;
         const pct=Math.min(1,asChargeFrames/150);
@@ -4605,6 +4665,7 @@
     }
     function asRender(now) {
         if(!asActive) return;
+        const asPerfStartedAt = performance.now();
         // Full keeps the original visuals. Potato is enabled only after the opening
         // cinematic, so selecting it cannot alter the intro animation.
         const graphicsMode = window.__mbBossGraphicsModeForFight;
@@ -4670,21 +4731,21 @@
         }
         if (asState === "pocketTransition") {
             asDrawPocketTransition(c, now);
-            if (typeof window.MBDrawGoldExperience === "function") window.MBDrawGoldExperience(c);
+            if (!asFramePotatoGraphics && typeof window.MBDrawGoldExperience === "function") window.MBDrawGoldExperience(c);
             c.restore();
             asAnimFrame = requestAnimationFrame(asRender);
             return;
         }
         if(asState==="cinematic"){
             asRenderCinematic(c,now);
-            if (typeof window.MBDrawGoldExperience === "function") window.MBDrawGoldExperience(c);
+            if (!asFramePotatoGraphics && typeof window.MBDrawGoldExperience === "function") window.MBDrawGoldExperience(c);
             c.restore();
             asAnimFrame=requestAnimationFrame(asRender);
             return;
         }
         if (asState === "mini") {
             asDrawBrokenReality(c, now);
-            if (typeof window.MBDrawGoldExperience === "function") window.MBDrawGoldExperience(c);
+            if (!asFramePotatoGraphics && typeof window.MBDrawGoldExperience === "function") window.MBDrawGoldExperience(c);
             c.restore();
             asUpdateBrokenReality(now);
             asAnimFrame = requestAnimationFrame(asRender);
@@ -4727,7 +4788,7 @@
             asDrawSeals(c,now);
             asDrawBoss(c,now);
             asDrawMuganns(c,now);
-            asDrawReassemblyEffect(c,now);
+            if (!asFramePotatoGraphics) asDrawReassemblyEffect(c,now);
             // The pull is visual as well as physical.
             c.save();c.globalAlpha=.12+.05*Math.sin(now/180);c.strokeStyle="#50cfff";c.lineWidth=1;
             for(let i=0;i<5;i++){c.beginPath();c.arc(asBoss.x,asBoss.y,asBoss.size+18+i*19,0,Math.PI*2);c.stroke();}c.restore();
@@ -5315,19 +5376,27 @@
                         c.fillText(barrier?"БАРЬЕР — НЕ ПРИБЛИЖАЙСЯ":"!",vertical?lineCoord:(bounds.left+bounds.right)/2,vertical?lineStart+10:lineCoord-7);c.restore();
                     }else{
                         a.life-=asTimeScale;
-                        c.save();c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(barrier?34:20))):(barrier?34:20);c.lineCap="round";
-                        c.globalAlpha=barrier ? .3 : .27;c.lineWidth=beamWidth;c.beginPath();if(vertical){c.moveTo(lineCoord,lineStart);c.lineTo(lineCoord,lineEnd);}else{c.moveTo(lineStart,lineCoord);c.lineTo(lineEnd,lineCoord);}c.stroke();
-                        c.globalAlpha=.95;c.lineWidth=barrier?Math.max(8,beamWidth*.3):8;c.beginPath();if(vertical){c.moveTo(lineCoord,lineStart);c.lineTo(lineCoord,lineEnd);}else{c.moveTo(lineStart,lineCoord);c.lineTo(lineEnd,lineCoord);}c.stroke();
-                        c.globalAlpha=1;c.strokeStyle="#ffffff";c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(barrier?16:10))):(barrier?16:10);c.lineWidth=barrier?2.8:1.8;c.beginPath();if(vertical){c.moveTo(lineCoord,lineStart);c.lineTo(lineCoord,lineEnd);}else{c.moveTo(lineStart,lineCoord);c.lineTo(lineEnd,lineCoord);}c.stroke();
-                        // Traveling hot-spots race along each active laser for a more energetic look.
-                        c.strokeStyle="#ffffff";c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(24))):(24);c.lineWidth=barrier?5:3;
-                        for(let pulse=0;pulse<3;pulse++){
-                            const fraction=((asFrame*3.5+pulse*53)%100)/100;
-                            c.globalAlpha=.25+.6*Math.abs(Math.sin(asFrame*.17+pulse));
+                        c.save();
+                        if (asFramePotatoGraphics) {
+                            c.globalAlpha = .9; c.strokeStyle = a.color; c.lineWidth = barrier ? 6 : 3;
                             c.beginPath();
-                            if(vertical){const py=lineStart+(lineEnd-lineStart)*fraction;c.moveTo(lineCoord-12,py);c.lineTo(lineCoord+12,py);}
-                            else{const px=lineStart+(lineEnd-lineStart)*fraction;c.moveTo(px,lineCoord-12);c.lineTo(px,lineCoord+12);}
+                            if(vertical){c.moveTo(lineCoord,lineStart);c.lineTo(lineCoord,lineEnd);}
+                            else{c.moveTo(lineStart,lineCoord);c.lineTo(lineEnd,lineCoord);}
                             c.stroke();
+                        } else {
+                            c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(barrier?34:20))):(barrier?34:20);c.lineCap="round";
+                            c.globalAlpha=barrier ? .3 : .27;c.lineWidth=beamWidth;c.beginPath();if(vertical){c.moveTo(lineCoord,lineStart);c.lineTo(lineCoord,lineEnd);}else{c.moveTo(lineStart,lineCoord);c.lineTo(lineEnd,lineCoord);}c.stroke();
+                            c.globalAlpha=.95;c.lineWidth=barrier?Math.max(8,beamWidth*.3):8;c.beginPath();if(vertical){c.moveTo(lineCoord,lineStart);c.lineTo(lineCoord,lineEnd);}else{c.moveTo(lineStart,lineCoord);c.lineTo(lineEnd,lineCoord);}c.stroke();
+                            c.globalAlpha=1;c.strokeStyle="#ffffff";c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(barrier?16:10))):(barrier?16:10);c.lineWidth=barrier?2.8:1.8;c.beginPath();if(vertical){c.moveTo(lineCoord,lineStart);c.lineTo(lineCoord,lineEnd);}else{c.moveTo(lineStart,lineCoord);c.lineTo(lineEnd,lineCoord);}c.stroke();
+                            c.strokeStyle="#ffffff";c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(24))):(24);c.lineWidth=barrier?5:3;
+                            for(let pulse=0;pulse<3;pulse++){
+                                const fraction=((asFrame*3.5+pulse*53)%100)/100;
+                                c.globalAlpha=.25+.6*Math.abs(Math.sin(asFrame*.17+pulse));
+                                c.beginPath();
+                                if(vertical){const py=lineStart+(lineEnd-lineStart)*fraction;c.moveTo(lineCoord-12,py);c.lineTo(lineCoord+12,py);}
+                                else{const px=lineStart+(lineEnd-lineStart)*fraction;c.moveTo(px,lineCoord-12);c.lineTo(px,lineCoord+12);}
+                                c.stroke();
+                            }
                         }
                         c.restore();
                         const hit=vertical
@@ -5354,13 +5423,17 @@
                     asAttacks.splice(i,1);
                     continue;
                 }
-                c.save();c.globalAlpha=a.homing?.72:.48;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(a.homing?22:14))):(a.homing?22:14);c.lineWidth=a.homing?4:2.5;
-                c.beginPath();c.moveTo(a.x-a.vx*(a.homing?7:4),a.y-a.vy*(a.homing?7:4));c.lineTo(a.x+a.vx*1.5,a.y+a.vy*1.5);c.stroke();c.restore();
-                if(asFrame%3===0&&(a.homing||a.kind==="fall"||a.kind==="spiral")){
-                    if (!asFramePotatoGraphics) asParticles.push({x:a.x,y:a.y,vx:-a.vx*.18+(Math.random()-.5)*.7,vy:-a.vy*.18+(Math.random()-.5)*.7,life:12,maxLife:12,color:a.color,size:a.homing?2.8:1.8});
-                }
-                c.save();c.translate(a.x,a.y);c.rotate(a.phase);c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(a.homing?26:17))):(a.homing?26:17);c.fillStyle=a.color;
-                if(a.kind==="ground"){
+                if (asFramePotatoGraphics) {
+                    c.globalAlpha = .9; c.fillStyle = a.color;
+                    c.beginPath(); c.arc(a.x, a.y, Math.max(3, a.size * .72), 0, Math.PI * 2); c.fill();
+                } else {
+                    c.save();c.globalAlpha=a.homing?.72:.48;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(a.homing?22:14))):(a.homing?22:14);c.lineWidth=a.homing?4:2.5;
+                    c.beginPath();c.moveTo(a.x-a.vx*(a.homing?7:4),a.y-a.vy*(a.homing?7:4));c.lineTo(a.x+a.vx*1.5,a.y+a.vy*1.5);c.stroke();c.restore();
+                    if(asFrame%3===0&&(a.homing||a.kind==="fall"||a.kind==="spiral")){
+                        if (!asFramePotatoGraphics) asParticles.push({x:a.x,y:a.y,vx:-a.vx*.18+(Math.random()-.5)*.7,vy:-a.vy*.18+(Math.random()-.5)*.7,life:12,maxLife:12,color:a.color,size:a.homing?2.8:1.8});
+                    }
+                    c.save();c.translate(a.x,a.y);c.rotate(a.phase);c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(a.homing?26:17))):(a.homing?26:17);c.fillStyle=a.color;
+                    if(a.kind==="ground"){
                     c.globalAlpha=.88;c.fillRect(-a.size,-a.size*.42,a.size*2,a.size*.84);
                     c.strokeStyle="#e1fbff";c.lineWidth=1;c.strokeRect(-a.size,-a.size*.42,a.size*2,a.size*.84);
                     c.beginPath();c.moveTo(-a.size*.72,0);c.lineTo(a.size*.72,0);c.stroke();
@@ -5375,11 +5448,12 @@
                 }else{
                     c.beginPath();c.arc(0,0,a.size*(1+Math.sin(a.phase)*.08),0,Math.PI*2);c.fill();c.strokeStyle="#f1fdff";c.lineWidth=1;c.stroke();
                 }
-                if(a.kind==="orb"||a.homing){
-                    c.globalAlpha=.74;c.strokeStyle="#ffffff";c.lineWidth=1.1;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(18))):(18);
-                    c.beginPath();c.arc(0,0,a.size*1.42+Math.sin(a.phase*1.7)*1.4,a.phase*.7,a.phase*.7+Math.PI*1.55);c.stroke();
+                    if(a.kind==="orb"||a.homing){
+                        c.globalAlpha=.74;c.strokeStyle="#ffffff";c.lineWidth=1.1;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(18))):(18);
+                        c.beginPath();c.arc(0,0,a.size*1.42+Math.sin(a.phase*1.7)*1.4,a.phase*.7,a.phase*.7+Math.PI*1.55);c.stroke();
+                    }
+                    c.restore();
                 }
-                c.restore();
                 if(asPlayerTouchesCircle(a.x,a.y,a.size,.75)){
                     if(typeof window.MBUsoppBounceAttack==="function"&&
                         window.MBUsoppBounceAttack(a,a.x,a.y,asPlayer.x,asPlayer.y,
@@ -5413,7 +5487,9 @@
         }
         if(asState==="fight"){
             if(typeof tickSupers==="function") {try{tickSupers();}catch(e){}}
-            if(typeof renderSuperVisuals==="function") {try{c.save();renderSuperVisuals(c);c.restore();}catch(e){}}
+            if(!asFramePotatoGraphics && typeof renderSuperVisuals==="function") {
+                try{c.save();renderSuperVisuals(c);c.restore();}catch(e){}
+            }
             if(typeof window.drawJoystick==="function"){try{window.drawJoystick();}catch(e){}}
         }
         if (asAimMode) {
@@ -5539,7 +5615,7 @@
             if(near&&deliberate&&now>=asMiniCooldownUntil&&now>=asGravityTransitionUntil)asBossApproachFrames+=asTimeScale;else asBossApproachFrames=0;
             if(asBossApproachFrames>=8&&!asWinPending&&!asDefeatPending)asStartBrokenReality(now);
         }
-        if (typeof window.MBDrawGoldExperience === "function") window.MBDrawGoldExperience(c);
+        if (!asFramePotatoGraphics && typeof window.MBDrawGoldExperience === "function") window.MBDrawGoldExperience(c);
         if (typeof window.MBHitboxDebugIsEnabled === "function" && window.MBHitboxDebugIsEnabled() && asState === "fight") {
             var debugPlatforms = [];
             for (var debugIndex = 0; debugIndex < asPlatforms.length; debugIndex++) {
@@ -5557,6 +5633,23 @@
                 antiSpiralPlayerHitRadius: asPlayerHitRadius(),
                 antiSpiralFrame: asFrame
             });
+        }
+        if (asFramePotatoGraphics) {
+            const workMs = Math.max(0, performance.now() - asPerfStartedAt);
+            asPerfFrameCount++;
+            asPerfFrameTotalMs += workMs;
+            if (workMs > asPerfFrameMaxMs) asPerfFrameMaxMs = workMs;
+            if (asPerfFrameCount >= 60) {
+                asPerfLastStats = {
+                    samples: asPerfFrameCount,
+                    averageRenderMs: asPerfFrameTotalMs / asPerfFrameCount,
+                    maxRenderMs: asPerfFrameMaxMs,
+                    attacks: asAttacks.length,
+                    turrets: asMuganns.length,
+                    shards: asMugannShards.length
+                };
+                asPerfFrameCount = 0; asPerfFrameTotalMs = 0; asPerfFrameMaxMs = 0;
+            }
         }
         asAnimFrame=requestAnimationFrame(asRender);
     }
