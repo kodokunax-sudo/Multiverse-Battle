@@ -4731,21 +4731,21 @@
         }
         if (asState === "pocketTransition") {
             asDrawPocketTransition(c, now);
-            if (!asFramePotatoGraphics && typeof window.MBDrawGoldExperience === "function") window.MBDrawGoldExperience(c);
+            if (typeof window.MBDrawGoldExperience === "function") window.MBDrawGoldExperience(c);
             c.restore();
             asAnimFrame = requestAnimationFrame(asRender);
             return;
         }
         if(asState==="cinematic"){
             asRenderCinematic(c,now);
-            if (!asFramePotatoGraphics && typeof window.MBDrawGoldExperience === "function") window.MBDrawGoldExperience(c);
+            if (typeof window.MBDrawGoldExperience === "function") window.MBDrawGoldExperience(c);
             c.restore();
             asAnimFrame=requestAnimationFrame(asRender);
             return;
         }
         if (asState === "mini") {
             asDrawBrokenReality(c, now);
-            if (!asFramePotatoGraphics && typeof window.MBDrawGoldExperience === "function") window.MBDrawGoldExperience(c);
+            if (typeof window.MBDrawGoldExperience === "function") window.MBDrawGoldExperience(c);
             c.restore();
             asUpdateBrokenReality(now);
             asAnimFrame = requestAnimationFrame(asRender);
@@ -5487,7 +5487,7 @@
         }
         if(asState==="fight"){
             if(typeof tickSupers==="function") {try{tickSupers();}catch(e){}}
-            if(!asFramePotatoGraphics && typeof renderSuperVisuals==="function") {
+            if(typeof renderSuperVisuals==="function") {
                 try{c.save();renderSuperVisuals(c);c.restore();}catch(e){}
             }
             if(typeof window.drawJoystick==="function"){try{window.drawJoystick();}catch(e){}}
@@ -5615,7 +5615,7 @@
             if(near&&deliberate&&now>=asMiniCooldownUntil&&now>=asGravityTransitionUntil)asBossApproachFrames+=asTimeScale;else asBossApproachFrames=0;
             if(asBossApproachFrames>=8&&!asWinPending&&!asDefeatPending)asStartBrokenReality(now);
         }
-        if (!asFramePotatoGraphics && typeof window.MBDrawGoldExperience === "function") window.MBDrawGoldExperience(c);
+        if (typeof window.MBDrawGoldExperience === "function") window.MBDrawGoldExperience(c);
         if (typeof window.MBHitboxDebugIsEnabled === "function" && window.MBHitboxDebugIsEnabled() && asState === "fight") {
             var debugPlatforms = [];
             for (var debugIndex = 0; debugIndex < asPlatforms.length; debugIndex++) {
