@@ -5338,35 +5338,72 @@ window.drawMarkPixelHeart = function(targetCtx, size) {
     return true;
 };
 
-// Кэшированная анимированная модель главной карты «Антиспиральщик».
-var mbAntiSpiralMainHeartGif = null;
+// DOM-слой для главной карты «Антиспиральщик».
+// HTMLImageElement сохраняет штатное воспроизведение GIF, в отличие от копирования
+// анимированного GIF в canvas, где в некоторых браузерах остаётся только первый кадр.
+var mbAntiSpiralHeartOverlay = null;
+var mbAntiSpiralHeartOverlayToken = 0;
 function drawAntiSpiralMainHeartGif(targetCtx, size) {
-    if (!targetCtx || typeof Image === "undefined") return false;
+    if (!targetCtx || !targetCtx.canvas || typeof document === "undefined" ||
+        !document.body || typeof targetCtx.getTransform !== "function") return false;
     try {
-        if (!mbAntiSpiralMainHeartGif) {
-            mbAntiSpiralMainHeartGif = new Image();
-            mbAntiSpiralMainHeartGif.src = "Model/20261219_175325.gif";
-        }
-        var image = mbAntiSpiralMainHeartGif;
-        if (!image.complete || !image.naturalWidth || !image.naturalHeight) return false;
+        var canvas = targetCtx.canvas;
+        if (typeof canvas.getBoundingClientRect !== "function" || !canvas.width || !canvas.height) return false;
 
-        // Сохраняем пропорции GIF, вписывая модель в размер сердечка.
-        // GIF рисуется в пределах сердца; drawImage вызывается каждый кадр игрового цикла,
-        // поэтому браузер показывает текущий кадр анимации, а не растянутую статичную картинку.
-        var heartSize = Math.max(4, Number(size) || 11);
-        var maxSide = Math.max(10, heartSize * 2.0);
-        var fit = maxSide / Math.max(image.naturalWidth, image.naturalHeight);
-        var drawWidth = image.naturalWidth * fit;
-        var drawHeight = image.naturalHeight * fit;
-        targetCtx.save();
-        try {
-            targetCtx.shadowBlur = 0;
-            targetCtx.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
-        } finally {
-            targetCtx.restore();
+        if (!mbAntiSpiralHeartOverlay) {
+            var overlay = document.createElement("img");
+            overlay.src = "Model/20261219_175325.gif";
+            overlay.alt = "";
+            overlay.setAttribute("aria-hidden", "true");
+            overlay.draggable = false;
+            overlay.style.position = "fixed";
+            overlay.style.zIndex = "2147483000";
+            overlay.style.pointerEvents = "none";
+            overlay.style.transform = "translate(-50%, -50%)";
+            overlay.style.objectFit = "contain";
+            overlay.style.display = "none";
+            overlay.style.margin = "0";
+            overlay.style.padding = "0";
+            overlay.style.border = "0";
+            overlay.style.filter = "none";
+            overlay.style.boxShadow = "none";
+            document.body.appendChild(overlay);
+            mbAntiSpiralHeartOverlay = overlay;
         }
+
+        var image = mbAntiSpiralHeartOverlay;
+        if (!image.complete || !image.naturalWidth || !image.naturalHeight) {
+            image.style.display = "none";
+            return false;
+        }
+
+        var matrix = targetCtx.getTransform();
+        var rect = canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return false;
+
+        var heartSize = Math.max(4, Number(size) || 11);
+        var maxSide = heartSize * 2.0;
+        var canvasScaleX = rect.width / canvas.width;
+        var canvasScaleY = rect.height / canvas.height;
+        var transformScaleX = Math.hypot(matrix.a, matrix.b) || 1;
+        var transformScaleY = Math.hypot(matrix.c, matrix.d) || 1;
+
+        image.style.left = (rect.left + matrix.e * canvasScaleX) + "px";
+        image.style.top = (rect.top + matrix.f * canvasScaleY) + "px";
+        image.style.width = (maxSide * transformScaleX * canvasScaleX) + "px";
+        image.style.height = (maxSide * transformScaleY * canvasScaleY) + "px";
+        image.style.display = "block";
+
+        // Скрываем слой, если в следующем кадре игра уже не нарисовала сердце Антиспиральщика.
+        var token = ++mbAntiSpiralHeartOverlayToken;
+        window.requestAnimationFrame(function() {
+            if (token === mbAntiSpiralHeartOverlayToken && mbAntiSpiralHeartOverlay) {
+                mbAntiSpiralHeartOverlay.style.display = "none";
+            }
+        });
         return true;
     } catch (e) {
+        if (mbAntiSpiralHeartOverlay) mbAntiSpiralHeartOverlay.style.display = "none";
         return false;
     }
 }
