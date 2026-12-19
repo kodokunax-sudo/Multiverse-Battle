@@ -364,7 +364,7 @@
             asFlash=Math.max(asFlash,6);asFlashColor=color;
             asShake=Math.max(asShake,asPlayerScaleMode===2?10:5);
             asSound(asPlayerScaleMode===.5?560:asPlayerScaleMode===2?95:300,asPlayerScaleMode===2?"sawtooth":"triangle",.28,.11);
-            for(let i=0;i<26;i++){
+            for(let i=0;i<(asFramePotatoGraphics?0:26);i++){
                 const angle=Math.PI*2*i/26,speed=1.3+Math.random()*3.5;
                 if (!asFramePotatoGraphics) asParticles.push({x:asPlayer.x,y:asPlayer.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:16+Math.floor(Math.random()*10),maxLife:26,color:i%3===0?"#ffffff":color,size:1.6+Math.random()*3});
             }
@@ -870,7 +870,7 @@
         asText(asPlayer.x, asPlayer.y - 22, (label || "ГРАВИТАЦИОННЫЙ УДАР") + " -" + amount, "#70d9ff", 42);
         asSound(110, "sawtooth", 0.22, 0.09);
         // Contact hit: burst of luminous fragments and a pair of expanding rings.
-        for(let i=0;i<26;i++){
+        for(let i=0;i<(asFramePotatoGraphics?0:26);i++){
             const angle=Math.PI*2*i/26+(Math.random()-.5)*.18, speed=1.8+Math.random()*4.6;
             if (!asFramePotatoGraphics) asParticles.push({x:asPlayer.x,y:asPlayer.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:18+Math.floor(Math.random()*16),maxLife:34,color:i%3===0?"#ffffff":(i%2?"#69eaff":"#bd75ff"),size:1.8+Math.random()*3.5});
         }
@@ -931,7 +931,8 @@
                 if (asMugannExplosions[i] && asMugannExplosions[i].kind === "blast") activeBlasts++;
             }
         }
-        if (!reduceGraphics || activeBlasts < 12) {
+        const blastLimit = asFramePotatoGraphics ? 3 : 12;
+        if (!reduceGraphics || activeBlasts < blastLimit) {
             asMugannExplosions.push({
                 kind: "blast", x: x, y: y, scale: power,
                 rotation: Math.random() * Math.PI * 2,
@@ -2868,7 +2869,7 @@
         asWinPending=true; asState="victory"; asAttacks=[];
         asText(200,245,"НЕВОЗМОЖНО...","#ffffff",120);
         asFlash=28; asFlashColor="#ffffff"; asShake=22;
-        for(let i=0;i<70;i++){const a=Math.random()*Math.PI*2,s=1+Math.random()*7;if (!asFramePotatoGraphics) asParticles.push({x:asBoss.x,y:asBoss.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:45,maxLife:45,color:i%2?"#54d6ff":"#b45bff",size:2+Math.random()*5});}
+        for(let i=0;i<(asFramePotatoGraphics?0:70);i++){const a=Math.random()*Math.PI*2,s=1+Math.random()*7;if (!asFramePotatoGraphics) asParticles.push({x:asBoss.x,y:asBoss.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:45,maxLife:45,color:i%2?"#54d6ff":"#b45bff",size:2+Math.random()*5});}
         asSound(740,"sine",0.75,0.16);
         setTimeout(function(){
             asStop();
@@ -2925,6 +2926,8 @@
     function asStop() {
         if (typeof window.MBUniqueBossFightFinish === "function") window.MBUniqueBossFightFinish("anti_spiral", "abandoned");
         asGraphicsChoicePending = false;
+        asFrameReduceGraphics = false;
+        asFramePotatoGraphics = false;
         if (typeof window.MBEndBossGraphicsModeForFight === "function") window.MBEndBossGraphicsModeForFight();
         asActive=false; asAimMode=false; asSlowUntilReal=0; asTimeScale=1; asPreviousTimeScale=1; asCloneMode=false;asClones=[];asCloneUntil=0;asCloneNextShuffleAt=0;asClonePhase="idle";asCloneStageUntil=0;asArenaLockUntil=0;asArenaWarpUntil=0; window.antiSpiralBossActive=false;
         if(asAnimFrame) cancelAnimationFrame(asAnimFrame);
@@ -3765,6 +3768,12 @@
     function asDrawArenaAtmosphere(c, now, left, top, width, height) {
         c.save();
         c.beginPath();c.rect(left,top,width,height);c.clip();
+        if (asFramePotatoGraphics) {
+            c.fillStyle = "#050510";
+            c.fillRect(left, top, width, height);
+            c.restore();
+            return;
+        }
         const bg=c.createLinearGradient(left,top,left+width,top+height);
         bg.addColorStop(0,"#070719");bg.addColorStop(.5,"#0b0b29");bg.addColorStop(1,"#030712");
         c.fillStyle=bg;c.fillRect(left,top,width,height);
@@ -5122,7 +5131,7 @@
                         if(a.timer<=0){
                             a.burst=true;a.life=18;asShake=Math.max(asShake,5);
                             asSound(95,"sawtooth",.2,.07);
-                            for(let p=0;p<12;p++){const ang=p*Math.PI/6;if (!asFramePotatoGraphics) asParticles.push({x:a.x,y:a.y,vx:Math.cos(ang)*3.2,vy:Math.sin(ang)*3.2,life:20,maxLife:20,color:a.color,size:2+Math.random()*2});}
+                            for(let p=0;p<(asFramePotatoGraphics?0:12);p++){const ang=p*Math.PI/6;if (!asFramePotatoGraphics) asParticles.push({x:a.x,y:a.y,vx:Math.cos(ang)*3.2,vy:Math.sin(ang)*3.2,life:20,maxLife:20,color:a.color,size:2+Math.random()*2});}
                         }
                     }
                     if(a.burst){
@@ -5165,7 +5174,7 @@
                             c.fillText("ДО ВКЛЮЧЕНИЯ: "+Math.max(1,Math.ceil(a.warning/60))+"...",200,warningBounds.top+39);c.restore();
                             if(a.warning<=0){
                                 asShake=Math.max(asShake,13);asFlash=Math.max(asFlash,9);asFlashColor=a.color;asSound(55,"sawtooth",.48,.16);
-                                for(let q=0;q<34;q++){const ang=Math.PI*2*q/34,sp=1.5+Math.random()*5;if (!asFramePotatoGraphics) asParticles.push({x:a.x,y:a.y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:28+Math.floor(Math.random()*22),maxLife:50,color:q%3===0?"#ffffff":a.color,size:2+Math.random()*3});}
+                                for(let q=0;q<(asFramePotatoGraphics?0:34);q++){const ang=Math.PI*2*q/34,sp=1.5+Math.random()*5;if (!asFramePotatoGraphics) asParticles.push({x:a.x,y:a.y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:28+Math.floor(Math.random()*22),maxLife:50,color:q%3===0?"#ffffff":a.color,size:2+Math.random()*3});}
                                 if(typeof window.antiSpiralAddShockwave==="function")window.antiSpiralAddShockwave(a.x,a.y,a.color,4,30,3);
                             }
                             continue;
@@ -5270,7 +5279,7 @@
                         c.globalAlpha=.9;c.strokeStyle="#ffffff";c.lineWidth=1.4;
                         c.beginPath();c.moveTo(bounds.left,zoneTop+2);c.lineTo(bounds.right,zoneTop+2);c.moveTo(bounds.left,zoneTop+height-2);c.lineTo(bounds.right,zoneTop+height-2);c.stroke();
                         if(asFrame%4===0){
-                            for(let p=0;p<5;p++){
+                            for(let p=0;p<(asFramePotatoGraphics?0:5);p++){
                                 const x=bounds.left+Math.random()*(bounds.right-bounds.left);
                                 if (!asFramePotatoGraphics) asParticles.push({x:x,y:zoneTop+(p%2?height:0),vx:(Math.random()-.5)*2.2,vy:(Math.random()-.5)*2.2,life:10,maxLife:10,color:p%2?"#ffffff":a.color,size:1.5+Math.random()*2.5});
                             }
@@ -5758,7 +5767,7 @@
     window.antiSpiralAddShake = function(v){asShake=Math.max(asShake||0,Number(v)||0);};
     window.antiSpiralAddFlash = function(v,color){asFlash=Math.max(asFlash||0,Number(v)||0);if(color)asFlashColor=color;};
     window.antiSpiralAddShockwave = function(x,y,color,speed,life,width){
-        for(let i=0;i<16;i++){const a=i*Math.PI/8;if (!asFramePotatoGraphics) asParticles.push({x:x,y:y,vx:Math.cos(a)*(speed||3),vy:Math.sin(a)*(speed||3),life:life||24,maxLife:life||24,color:color||"#55cfff",size:Math.max(1,width||2)});}
+        for(let i=0;i<(asFramePotatoGraphics?0:16);i++){const a=i*Math.PI/8;if (!asFramePotatoGraphics) asParticles.push({x:x,y:y,vx:Math.cos(a)*(speed||3),vy:Math.sin(a)*(speed||3),life:life||24,maxLife:life||24,color:color||"#55cfff",size:Math.max(1,width||2)});}
     };
     window.damageAntiSpiralBoss = asBossHit;
     window.MBAntiSpiralClearBossAttacks = function() {
