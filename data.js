@@ -1921,7 +1921,7 @@ const customCardTemplates = {
             name: "Бог Усопп", universe: "One Piece", damage: 250, hp: 400, speed: 2.5, sellPrice: 2000, minRebirth: 3, 
             ability: { type: "resurrect", chance: 0.05, desc: "5% воскрес" }, 
             desc: "Великий воин морей. 5% шанс воскреснуть при смерти.",
-            superAbility: { name: "SUPER: ЛОЖЬ СТАНОВИТСЯ ПРАВДОЙ", desc: "Полная неуязвимость на 3 секунды, но потом 2 секунды оглушения. А вы ему верите?", passive: false },
+            superAbility: { name: "SUPER: ЛОЖЬ СТАНОВИТСЯ ПРАВДОЙ", desc: "Полная неуязвимость на 6 секунд, но потом 2 секунды оглушения. А вы ему верите?", passive: false },
             masteryTitle: "Официальный свидетель своих подвигов", masteryTitleId: "mastery_character_f4b6b32b", masteryTitleIcon: "✦"
         },
         { 
