@@ -968,7 +968,12 @@ function updateWaystarSpaceInvaders() {
         var dioCtxBullets=(typeof getBossContext==="function")?getBossContext():null;
         if(waystarInvulnTimer<=0&&typeof window.dioAttackTouchesStand==="function"&&dioCtxBullets&&window.dioAttackTouchesStand(dioCtxBullets,{type:"shotgun_bullet",x:b.x,y:b.y,size:b.size||8,damage:15})){if(window.MBOnlineWaystar&&window.MBOnlineWaystar.active)window.MBOnlineWaystar.onHazardConsumed(b);applyWaystarHit((typeof window.MBIsGoldExperienceNpcActive==="function"&&window.MBIsGoldExperienceNpcActive()&&typeof window.scaleStandBlockedDamage==="function")?window.scaleStandBlockedDamage(15):6,"удар по стенду. Джорно получает 50% урона",b);waystarEnemyBullets.splice(i,1);continue;}
         var playerHitRadius = typeof window.MBGurrenGetHitboxRadius === "function" ? window.MBGurrenGetHitboxRadius(8) : 8;
-        if (waystarInvulnTimer <= 0 && (typeof window.MBGurrenHitboxTouchesCircle==="function" ? window.MBGurrenHitboxTouchesCircle(waystarPlayer.x,waystarPlayer.y,b.x,b.y,Math.max(2,Number(b.size)||4),16) : Math.abs(b.x-waystarPlayer.x)<Math.max(14,playerHitRadius)&&Math.abs(b.y-waystarPlayer.y)<Math.max(16,playerHitRadius))) { if(window.MBOnlineWaystar&&window.MBOnlineWaystar.active)window.MBOnlineWaystar.onHazardConsumed(b); applyWaystarHit(15, "ОСКОЛОК!", b); waystarEnemyBullets.splice(i, 1); }
+        var usoppBulletTouches = typeof window.MBGurrenHitboxTouchesCircle==="function"
+            ? window.MBGurrenHitboxTouchesCircle(waystarPlayer.x,waystarPlayer.y,b.x,b.y,Math.max(2,Number(b.size)||4),16)
+            : Math.abs(b.x-waystarPlayer.x)<Math.max(14,playerHitRadius)&&Math.abs(b.y-waystarPlayer.y)<Math.max(16,playerHitRadius);
+        if (usoppBulletTouches && typeof window.MBUsoppBounceAttack==="function" &&
+            window.MBUsoppBounceAttack(b,b.x,b.y,waystarPlayer.x,waystarPlayer.y,playerHitRadius,Math.max(2,Number(b.size)||4))) continue;
+        if (waystarInvulnTimer <= 0 && usoppBulletTouches) { if(window.MBOnlineWaystar&&window.MBOnlineWaystar.active)window.MBOnlineWaystar.onHazardConsumed(b); applyWaystarHit(15, "ОСКОЛОК!", b); waystarEnemyBullets.splice(i, 1); }
     }
     }
     for (var i = 0; i < waystarPieces.length; i++) if (waystarPieces[i].alive) waystarPieces[i].pulse += 0.15;
@@ -1291,7 +1296,12 @@ function updateWaystarAttacks() {
                 waystarAttacks.splice(i,1);
                 continue;
             }
-            if (waystarInvulnTimer <= 0 && (typeof window.MBGurrenHitboxTouchesCircle==="function" ? window.MBGurrenHitboxTouchesCircle(waystarPlayer.x,waystarPlayer.y,a.x,a.y,a.size,8) : Math.hypot(waystarPlayer.x-a.x,waystarPlayer.y-a.y)<a.size+8)) { var msg = a.type === "meteor" ? "МЕТЕОР!" : (a.type === "spiral" ? "ВИХРЬ!" : (a.type === "shotgun_bullet" ? "ДРОБЬ!" : "ЗВЕЗДА!")); if(window.MBOnlineWaystar&&window.MBOnlineWaystar.active)window.MBOnlineWaystar.onHazardConsumed(a); applyWaystarHit(a.damage, msg, a); waystarAttacks.splice(i, 1); }
+            var waystarAttackTouchesPlayer = typeof window.MBGurrenHitboxTouchesCircle==="function"
+                ? window.MBGurrenHitboxTouchesCircle(waystarPlayer.x,waystarPlayer.y,a.x,a.y,a.size,8)
+                : Math.hypot(waystarPlayer.x-a.x,waystarPlayer.y-a.y)<a.size+8;
+            if (waystarAttackTouchesPlayer && typeof window.MBUsoppBounceAttack==="function" &&
+                window.MBUsoppBounceAttack(a,a.x,a.y,waystarPlayer.x,waystarPlayer.y,8,Math.max(3,Number(a.size)||8))) continue;
+            if (waystarInvulnTimer <= 0 && waystarAttackTouchesPlayer) { var msg = a.type === "meteor" ? "МЕТЕОР!" : (a.type === "spiral" ? "ВИХРЬ!" : (a.type === "shotgun_bullet" ? "ДРОБЬ!" : "ЗВЕЗДА!")); if(window.MBOnlineWaystar&&window.MBOnlineWaystar.active)window.MBOnlineWaystar.onHazardConsumed(a); applyWaystarHit(a.damage, msg, a); waystarAttacks.splice(i, 1); }
         }
         else if (a.type === "laser") {
             if (a.state === "warning") { a.warningTimer--; a.chargeParticles++; if (a.chargeParticles % 5 === 0) { spawnWaystarParticles(a.x + (Math.random() - 0.5) * a.width, 490 - Math.random() * 40, 1, "#ff3333", 3); } if (a.warningTimer <= 0) { a.state = "active"; a.activeTimer = a.maxActive; addWaystarFlash(a.x, 250, 100); addWaystarShockwave(a.x, 250, "#ff3333", 120, 18, 4); wsPlaySound(150, 'sawtooth', 0.7, 0.35); waystarShake = 15; waystarScreenFlash = 8; waystarScreenFlashColor = "#ff3333"; for (var l = 0; l < 3; l++) addWaystarLightning(a.x, 0, a.x + (Math.random() - 0.5) * 30, 500, "#ffffff", 0.8, 1.5); } }
@@ -1863,7 +1873,12 @@ function renderWaystarSimpleCoopFrame() {
             attack.life = (Number(attack.life) || 1) - 1;
             var ax = attack.x - waystarPlayer.x;
             var ay = attack.y - waystarPlayer.y;
-            if (waystarInvulnTimer <= 0 && (typeof window.MBGurrenHitboxTouchesCircle==="function" ? window.MBGurrenHitboxTouchesCircle(waystarPlayer.x,waystarPlayer.y,attack.x,attack.y,14+Math.max(2,Number(attack.size)||5),0) : Math.hypot(ax,ay)<14+Math.max(2,Number(attack.size)||5))) {
+            var waystarBossAttackTouchesPlayer = typeof window.MBGurrenHitboxTouchesCircle==="function"
+                ? window.MBGurrenHitboxTouchesCircle(waystarPlayer.x,waystarPlayer.y,attack.x,attack.y,14+Math.max(2,Number(attack.size)||5),0)
+                : Math.hypot(ax,ay)<14+Math.max(2,Number(attack.size)||5);
+            if (waystarBossAttackTouchesPlayer && typeof window.MBUsoppBounceAttack==="function" &&
+                window.MBUsoppBounceAttack(attack,attack.x,attack.y,waystarPlayer.x,waystarPlayer.y,14,Math.max(2,Number(attack.size)||5))) continue;
+            if (waystarInvulnTimer <= 0 && waystarBossAttackTouchesPlayer) {
                 if (typeof api.onHazardConsumed === 'function') api.onHazardConsumed(attack);
                 applyWaystarHit(Math.max(1, Math.floor(Number(attack.damage) || 9)), "УДАР БОССА", attack);
                 waystarAttacks.splice(j, 1);
