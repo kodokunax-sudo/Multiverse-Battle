@@ -6,7 +6,8 @@
     var lane = 1, laneVisual = 1, jumpLeft = 0, slideLeft = 0;
     var obstacles = [], coins = [], particles = [], powerups = [], roofObstacles = [], debris = [];
     var spawnClock = 0, powerupClock = 0, roofSpawnClock = 0, trackOffset = 0, distance = 0, coinCount = 0, score = 0;
-    var trainRideLeft = 0, trainRideLane = 1, trainDropLeft = 0, trainRideTotal = 4.6;
+    var trainRideLeft = 0, trainRideLane = 1, trainDropLeft = 0, trainRideTotal = 2.58;
+    var trainRideTravel = 0, trainCarSpacing = 0.30, trainCarCount = 9;
     var trainBoardingLeft = 0, trainBoardingDuration = 0.38, trainBoardingStartY = 422;
     var trainDropStartY = 422, trainDropTotal = 0.42;
     var trainRideObstacle = null;
@@ -106,15 +107,16 @@
     function depthY(depth) {
         return 190 + Math.pow(clamp(depth, 0, 1.08), 1.68) * 260;
     }
+    function trainRoofPlaneY(z) {
+        var depth = clamp(Number(z) || 0, 0, 1.08);
+        var trainScale = 0.18 + depth * 1.36;
+        return depthY(depth) - 76 * trainScale;
+    }
     function trainRiderY() {
-        var z = 0.93, trainScale = 0.18 + z * 1.36;
-        return depthY(z) - 76 * trainScale - 17;
+        return trainRoofPlaneY(0.93) - 17;
     }
     function trainRoofObstacleY(z) {
-        var lineZ = 0.93, trainScale = 0.18 + lineZ * 1.36;
-        var roofY = depthY(lineZ) - 76 * trainScale;
-        var progress = clamp((Number(z) + 0.04) / (lineZ + 0.04), 0, 1.25);
-        return roofY - 48 + progress * 48;
+        return trainRoofPlaneY(z);
     }
     function resetArrays() {
         obstacles.length = 0;
@@ -124,6 +126,7 @@
         roofObstacles.length = 0;
         debris.length = 0;
         trainRideObstacle = null;
+        trainRideTravel = 0;
         trainBoardingLeft = 0;
         trainBoardingStartY = 422;
         trainDropLeft = 0;
@@ -223,6 +226,7 @@
         trainDropStartY = livingStonePlayer && isFinite(Number(livingStonePlayer.y))
             ? Number(livingStonePlayer.y) : trainRiderY();
         trainRideLeft = 0;
+        trainRideTravel = 0;
         trainBoardingLeft = 0;
         trainDropTotal = Math.max(0.18, Number(dropDuration) || 0.42);
         trainDropLeft = trainDropTotal;
@@ -294,19 +298,24 @@
         });
     }
     function spawnPattern() {
-        var firstLane = Math.floor(Math.random() * 3);
+        var spawnLanes = [0, 1, 2].filter(function (v) {
+            return !(trainRideLeft > 0 && v === trainRideLane);
+        });
+        if (!spawnLanes.length) return;
+        var firstLane = spawnLanes[Math.floor(Math.random() * spawnLanes.length)];
         var types = ["train", "barrier", "beam", "crate", "gap"];
         var pick = types[Math.floor(Math.random() * types.length)];
         addObstacle(firstLane, pick, 0);
 
         // Multi-lane patterns leave at least one readable escape route.
-        if (Math.random() < 0.38) {
-            var secondLane = (firstLane + 1 + Math.floor(Math.random() * 2)) % 3;
+        if (Math.random() < 0.38 && spawnLanes.length > 1) {
+            var otherSpawnLanes = spawnLanes.filter(function (v) { return v !== firstLane; });
+            var secondLane = otherSpawnLanes[Math.floor(Math.random() * otherSpawnLanes.length)];
             var secondTypes = ["train", "crate", "barrier", "beam"];
             addObstacle(secondLane, secondTypes[Math.floor(Math.random() * secondTypes.length)], 0.045);
         }
         // Coins form straight lines and gentle lane-changing arcs.
-        var openLanes = [0, 1, 2].filter(function (v) {
+        var openLanes = spawnLanes.filter(function (v) {
             return !obstacles.some(function (o) { return o.z < 0.12 && o.lane === v; });
         });
         if (openLanes.length && Math.random() < 0.9) {
@@ -431,11 +440,15 @@
         if (jetpackLeft > 0) jetpackLeft = Math.max(0, jetpackLeft - dt);
         if (hoverboardLeft > 0) hoverboardLeft = Math.max(0, hoverboardLeft - dt);
         if (boardGuardLeft > 0) boardGuardLeft = Math.max(0, boardGuardLeft - dt);
-        if (trainRideLeft > 0) {
-            trainRideLeft = Math.max(0, trainRideLeft - dt);
-            if (trainRideLeft <= 0) leaveTrainRide(0.48);
+        if (trainBoardingLeft > 0) {
+            trainBoardingLeft = Math.max(0, trainBoardingLeft - dt);
+        } else if (trainRideLeft > 0) {
+            // Train length is measured in track-depth units; the tail passes the player naturally.
+            var trainAdvance = speed * 1.18 * dt;
+            trainRideTravel += trainAdvance;
+            trainRideLeft = Math.max(0, trainRideLeft - trainAdvance);
+            if (trainRideLeft <= 0) leaveTrainRide(0.52);
         }
-        if (trainBoardingLeft > 0) trainBoardingLeft = Math.max(0, trainBoardingLeft - dt);
         if (trainDropLeft > 0) trainDropLeft = Math.max(0, trainDropLeft - dt);
         laneVisual += (lane - laneVisual) * Math.min(1, dt * 13);
         if (jumpLeft > 0) jumpLeft = Math.max(0, jumpLeft - dt);
@@ -518,7 +531,8 @@
                     if (canBoardTrain) {
                         trainBoardingStartY = livingStonePlayer.y;
                         trainBoardingLeft = trainBoardingDuration;
-                        trainRideLeft = trainRideTotal + trainBoardingDuration;
+                        trainRideTravel = 0;
+                        trainRideLeft = trainRideTotal;
                         trainRideLane = ob.lane;
                         lane = ob.lane; laneVisual = ob.lane;
                         jumpLeft = 0; jumpHeightCurrent = 0; jumpTotal = 0.78;
@@ -722,32 +736,67 @@
         c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("✦", 0, 0.5);
         c.restore();
     }
-    function drawTrain(c, x, y, s) {
-        var w = 37 * s, h = 76 * s;
-        c.save();
-        c.shadowColor = "#0a1118"; c.shadowBlur = reduced ? 0 : 12 * s;
-        polygon(c, [[x - w * .78, y - h * .82], [x - w * .62, y - h],
-            [x + w * .62, y - h], [x + w * .78, y - h * .82],
-            [x + w, y], [x - w, y]], "#394957", "#bdcbd2", 2 * s);
-        polygon(c, [[x - w * .62, y - h], [x - w * .35, y - h * 1.12],
-            [x + w * .35, y - h * 1.12], [x + w * .62, y - h]],
-            "#8294a0", "#e3edf1", 1.5 * s);
-        c.fillStyle = "#172734";
-        c.fillRect(x - w * .78, y - h * .72, w * 1.56, h * .34);
-        for (var i = 0; i < 3; i++) {
-            c.fillStyle = "#bfe8f2";
-            c.fillRect(x - w * .59 + i * w * .45, y - h * .68, w * .29, h * .19);
-            c.fillStyle = "rgba(8,22,34,.55)";
-            c.fillRect(x - w * .56 + i * w * .45, y - h * .65, w * .23, h * .13);
+    function drawTrainCar(c,x,y,s,kind,now) {
+        var w=37*s,h=76*s,isEngine=kind==="engine",isTail=kind==="tail";
+        c.save();c.shadowColor="#050b12";c.shadowBlur=reduced?0:10*s;
+        c.fillStyle="#101b24";c.beginPath();c.moveTo(x-w*.86,y-h*.22);c.lineTo(x+w*.86,y-h*.22);
+        c.lineTo(x+w,y-2*s);c.lineTo(x-w,y-2*s);c.closePath();c.fill();
+        for(var wheel=-1;wheel<=1;wheel+=2){
+            c.fillStyle="#080e14";c.strokeStyle="#9eacb4";c.lineWidth=1.1*s;c.beginPath();
+            c.arc(x+wheel*w*.58,y-2*s,5*s,0,Math.PI*2);c.fill();c.stroke();
+            c.fillStyle="#61727d";c.beginPath();c.arc(x+wheel*w*.58,y-2*s,2*s,0,Math.PI*2);c.fill();
         }
-        c.fillStyle = "#ffcf76"; c.shadowColor = "#ffcf76"; c.shadowBlur = reduced ? 0 : 9 * s;
-        c.beginPath(); c.arc(x - w * .48, y - h * .12, 4 * s, 0, Math.PI * 2); c.fill();
-        c.beginPath(); c.arc(x + w * .48, y - h * .12, 4 * s, 0, Math.PI * 2); c.fill();
-        c.shadowBlur = 0;
-        c.fillStyle = "#111b22"; c.fillRect(x - w, y - 3 * s, w * 2, 6 * s);
-        c.strokeStyle = "rgba(231,244,250,.65)"; c.lineWidth = 1.2 * s;
-        c.beginPath(); c.moveTo(x - w * .8, y - h * .05); c.lineTo(x + w * .8, y - h * .05); c.stroke();
-        c.restore();
+        var body=c.createLinearGradient(x-w,y-h*.7,x+w,y);
+        body.addColorStop(0,"#8c9da7");body.addColorStop(.24,"#526875");body.addColorStop(.58,"#263d4d");body.addColorStop(1,"#101d29");
+        c.fillStyle=body;c.strokeStyle="#d0dce1";c.lineWidth=1.8*s;c.beginPath();
+        c.moveTo(x-w*.78,y-h*.82);c.lineTo(x-w*.62,y-h);c.lineTo(x+w*.62,y-h);
+        c.lineTo(x+w*.78,y-h*.82);c.lineTo(x+w,y-2*s);c.lineTo(x-w,y-2*s);c.closePath();c.fill();c.stroke();
+        var roof=c.createLinearGradient(x,y-h*1.13,x,y-h*.92);
+        roof.addColorStop(0,"#e0e9ed");roof.addColorStop(.42,"#81949d");roof.addColorStop(1,"#3d515d");
+        polygon(c,[[x-w*.62,y-h],[x-w*.42,y-h*1.13],[x+w*.42,y-h*1.13],[x+w*.62,y-h]],roof,"#edf5f7",1.3*s);
+        polygon(c,[[x-w*.36,y-h*.99],[x-w*.29,y-h*1.09],[x+w*.29,y-h*1.09],[x+w*.36,y-h*.99]],"#304853","#aebdc3",.8*s);
+        c.strokeStyle="rgba(237,246,249,.72)";c.lineWidth=1.5*s;
+        c.beginPath();c.moveTo(x-w*.52,y-h*.98);c.lineTo(x-w*.39,y-h*1.10);c.stroke();
+        c.beginPath();c.moveTo(x+w*.52,y-h*.98);c.lineTo(x+w*.39,y-h*1.10);c.stroke();
+        c.fillStyle="#142a39";c.strokeStyle="#9db4bf";c.lineWidth=.9*s;
+        for(var win=0;win<3;win++){
+            var wx=x-w*.56+win*w*.39;c.fillRect(wx,y-h*.72,w*.25,h*.22);c.strokeRect(wx,y-h*.72,w*.25,h*.22);
+            c.fillStyle="rgba(145,224,246,.55)";c.fillRect(wx+1*s,y-h*.70,w*.21,h*.055);c.fillStyle="#142a39";
+        }
+        c.strokeStyle="rgba(220,237,243,.58)";c.lineWidth=.9*s;
+        c.beginPath();c.moveTo(x-w*.75,y-h*.35);c.lineTo(x+w*.75,y-h*.35);c.stroke();
+        c.fillStyle="#344d5c";c.fillRect(x-w*.12,y-h*.48,w*.24,h*.40);c.strokeStyle="#b7c8ce";c.strokeRect(x-w*.12,y-h*.48,w*.24,h*.40);
+        if(isEngine){
+            c.fillStyle="#0b1c2a";c.strokeStyle="#c5e1e9";c.lineWidth=1.5*s;c.beginPath();
+            c.moveTo(x-w*.46,y-h*.78);c.lineTo(x-w*.32,y-h*.92);c.lineTo(x+w*.32,y-h*.92);c.lineTo(x+w*.46,y-h*.78);c.closePath();c.fill();c.stroke();
+            c.fillStyle="rgba(135,226,255,.62)";c.beginPath();c.moveTo(x-w*.34,y-h*.80);c.lineTo(x-w*.25,y-h*.88);
+            c.lineTo(x+w*.25,y-h*.88);c.lineTo(x+w*.34,y-h*.80);c.closePath();c.fill();
+            c.shadowColor="#ffe39a";c.shadowBlur=reduced?0:10*s;c.fillStyle="#fff0b0";
+            c.beginPath();c.arc(x-w*.48,y-h*.10,3.6*s,0,Math.PI*2);c.fill();c.beginPath();c.arc(x+w*.48,y-h*.10,3.6*s,0,Math.PI*2);c.fill();
+        }else if(isTail){
+            c.fillStyle="#2a1718";c.strokeStyle="#b9c9cf";c.lineWidth=1.3*s;c.fillRect(x-w*.49,y-h*.82,w*.98,h*.39);c.strokeRect(x-w*.49,y-h*.82,w*.98,h*.39);
+            c.shadowColor="#ff3434";c.shadowBlur=reduced?0:10*s;c.fillStyle="#ff4242";
+            c.beginPath();c.arc(x-w*.36,y-h*.12,3.7*s,0,Math.PI*2);c.fill();c.beginPath();c.arc(x+w*.36,y-h*.12,3.7*s,0,Math.PI*2);c.fill();
+            c.shadowBlur=0;c.strokeStyle="#f2bc78";c.lineWidth=1.2*s;c.beginPath();c.moveTo(x-w*.76,y-h*.06);c.lineTo(x+w*.76,y-h*.06);c.stroke();
+        }else{
+            c.fillStyle="#152a36";c.strokeStyle="#b9c9cf";c.lineWidth=1*s;c.fillRect(x-w*.43,y-h*.78,w*.86,h*.30);c.strokeRect(x-w*.43,y-h*.78,w*.86,h*.30);
+            c.fillStyle="rgba(151,221,238,.5)";for(var sideWin=0;sideWin<3;sideWin++)c.fillRect(x-w*.34+sideWin*w*.24,y-h*.73,w*.14,h*.12);
+        }
+        c.fillStyle="#d6b77d";c.fillRect(x-w*.12,y-h*.025,w*.24,2.5*s);c.restore();
+    }
+    function drawTrain(c,x,y,s) {
+        drawTrainCar(c,x,y,s,"engine",clock());
+    }
+    function drawMountedTrainConsist(c,now) {
+        if(trainRideLeft<=0)return;
+        for(var car=trainCarCount-1;car>=0;car--){
+            var z=.93+trainRideTravel-car*trainCarSpacing;
+            if(z<-.16||z>1.13)continue;
+            var depth=clamp(z,0,1.08),scale=.18+depth*1.36;
+            var x=laneX(trainRideLane,depth),y=depthY(depth);
+            var kind=car===0?"engine":(car===trainCarCount-1?"tail":"car");
+            drawTrainCar(c,x,y,scale,kind,now);
+        }
     }
 
     function drawPrimeChaseRock(c,x,y,s) {
@@ -810,6 +859,8 @@
 
     function drawObstacle(c, ob) {
         if (ob.smashed) return;
+        if (ob.mounted && trainRideLeft > 0) return;
+        if (trainRideLeft > 0 && !ob.mounted && ob.lane === trainRideLane) return;
         var z = clamp(ob.z, 0, 1.05), x = laneX(ob.lane, z), y = depthY(z);
         var s = 0.18 + z * 1.36;
         c.save();
@@ -993,9 +1044,9 @@
     }
     function drawRoofObstacle(c, item, now) {
         var z = clamp(item.z, 0, 1.05);
-        var x = laneX(trainRideLane, 0.93);
+        var x = laneX(trainRideLane, z);
         var y = trainRoofObstacleY(z);
-        var scale = 0.35 + z * 1.05;
+        var scale = 0.18 + z * 1.36;
         c.save();
         if (item.type === "roofBeam" && superMode) {
             c.fillStyle="#30251f";c.strokeStyle="#edbb82";c.lineWidth=1.8*scale;c.beginPath();
@@ -1119,6 +1170,7 @@
         }
         var sorted = obstacles.slice().sort(function (a, b) { return a.z - b.z; });
         for (var o = 0; o < sorted.length; o++) drawObstacle(c, sorted[o]);
+        if (trainRideLeft > 0) drawMountedTrainConsist(c, now);
         for (var di = 0; di < debris.length; di++) drawDebris(c, debris[di]);
         for (var ci = 0; ci < coins.length; ci++) drawCoin(c, coins[ci]);
         for (var pui = 0; pui < powerups.length; pui++) drawPowerup(c, powerups[pui]);
@@ -1324,7 +1376,7 @@
         active = false;
         introFinished = false;
         trainRideLeft = 0; trainRideObstacle = null; trainDropLeft = 0;
-        trainBoardingLeft = 0; trainDropStartY = 422; trainBoardingStartY = 422; magnetLeft = 0; superJumpLeft = 0; jetpackLeft = 0;
+        trainRideTravel = 0; trainBoardingLeft = 0; trainDropStartY = 422; trainBoardingStartY = 422; magnetLeft = 0; superJumpLeft = 0; jetpackLeft = 0;
         hoverboardCharges = 0; hoverboardLeft = 0; boardGuardLeft = 0; slidePose = 0; jumpHeightCurrent = 0; hitGraceLeft = 0; carImpactFlash = 0;
         carDiveLeft = 0; carDiveCooldown = 0; carDiveOffset = 0;
         unbindControls();
@@ -1401,7 +1453,7 @@
         lane = 1; laneVisual = 1; jumpLeft = 0; slideLeft = 0; slidePose = 0;
         spawnClock = 0; powerupClock = 0; roofSpawnClock = 0; trackOffset = 0; distance = 0; coinCount = 0; score = 0; combo = 0; lastHud = -1;
         trainRideLeft = 0; trainRideLane = 1; trainRideObstacle = null; trainDropLeft = 0;
-        trainBoardingLeft = 0; trainBoardingStartY = 422; trainDropStartY = 422; trainDropTotal = 0.42;
+        trainRideTravel = 0; trainBoardingLeft = 0; trainBoardingStartY = 422; trainDropStartY = 422; trainDropTotal = 0.42;
         jumpTotal = 0.78; jumpBaseHeight = 78; jumpHeightCurrent = 0;
         magnetLeft = 0; superJumpLeft = 0; jetpackLeft = 0; hoverboardCharges = 0; hoverboardLeft = 0; boardGuardLeft = 0;
         hitGraceLeft = 0; carImpactFlash = 0; carDiveLeft = 0; carDiveCooldown = 0; carDiveOffset = 0;
