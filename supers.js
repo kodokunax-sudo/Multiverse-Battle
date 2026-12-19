@@ -1536,149 +1536,17 @@ function drawSaitamaArm(f, hx, hy, hSize) {
 function drawFist(f) {
     if (!ctx) return;
     var alpha = f.life > 10 ? 1 : f.life / 10;
-    ctx.save();
-    ctx.globalAlpha = alpha;
-
-    if (f.owner === "Сайтама") {
-        // Красная перчатка Сайтамы: сжатые костяшки, большой палец и манжета.
-        var s = f.size;
-        ctx.translate(f.x, f.y);
-
-        // Воздушные полосы позади кулака подчёркивают настоящий выпад вперёд.
-        ctx.save();
-        ctx.globalAlpha *= 0.48;
-        ctx.lineCap = "round";
-        for (var streak = 0; streak < 4; streak++) {
-            var sx = (streak - 1.5) * s * 0.2;
-            var trailLen = s * (0.55 + (streak % 2) * 0.28);
-            ctx.beginPath();
-            ctx.moveTo(sx, s * 0.28);
-            ctx.quadraticCurveTo(sx * 1.12, s * 0.55 + trailLen * 0.35, sx * 0.72, s * 0.55 + trailLen);
-            ctx.strokeStyle = streak % 2 ? "#fff0a0" : "#ff9d22";
-            ctx.lineWidth = 2 + (streak % 2) * 1.4;
-            ctx.shadowColor = "#ffc52a";
-            ctx.shadowBlur = 8;
-            ctx.stroke();
-        }
-        ctx.restore();
-
-        ctx.shadowColor = "#ffb52e";
-        ctx.shadowBlur = 16;
-
-        // Манжета соединяется с жёлтым рукавом.
-        ctx.beginPath();
-        ctx.moveTo(-s * 0.22, s * 0.2);
-        ctx.quadraticCurveTo(-s * 0.25, s * 0.48, 0, s * 0.48);
-        ctx.quadraticCurveTo(s * 0.25, s * 0.48, s * 0.22, s * 0.2);
-        ctx.lineTo(s * 0.18, s * 0.08);
-        ctx.lineTo(-s * 0.18, s * 0.08);
-        ctx.closePath();
-        var cuffGrad = ctx.createLinearGradient(-s * 0.2, 0, s * 0.2, 0);
-        cuffGrad.addColorStop(0, "#e49a00");
-        cuffGrad.addColorStop(0.45, "#ffe46a");
-        cuffGrad.addColorStop(1, "#c77b00");
-        ctx.fillStyle = cuffGrad;
-        ctx.strokeStyle = "#805000";
-        ctx.lineWidth = 2;
-        ctx.fill();
-        ctx.stroke();
-
-        // Силуэт сжатого кулака, направленного вперёд и вверх.
-        ctx.beginPath();
-        ctx.moveTo(-s * 0.3, s * 0.2);
-        ctx.quadraticCurveTo(-s * 0.43, s * 0.05, -s * 0.38, -s * 0.2);
-        ctx.lineTo(-s * 0.33, -s * 0.48);
-        ctx.quadraticCurveTo(-s * 0.31, -s * 0.62, -s * 0.17, -s * 0.57);
-        ctx.quadraticCurveTo(-s * 0.06, -s * 0.7, s * 0.02, -s * 0.57);
-        ctx.quadraticCurveTo(s * 0.13, -s * 0.69, s * 0.23, -s * 0.54);
-        ctx.quadraticCurveTo(s * 0.37, -s * 0.58, s * 0.38, -s * 0.39);
-        ctx.lineTo(s * 0.36, -s * 0.05);
-        ctx.quadraticCurveTo(s * 0.34, s * 0.13, s * 0.22, s * 0.23);
-        ctx.quadraticCurveTo(0, s * 0.32, -s * 0.3, s * 0.2);
-        ctx.closePath();
-
-        var gloveGrad = ctx.createLinearGradient(-s * 0.3, -s * 0.55, s * 0.28, s * 0.2);
-        gloveGrad.addColorStop(0, "#ff7770");
-        gloveGrad.addColorStop(0.3, "#e9433b");
-        gloveGrad.addColorStop(0.75, "#c51f20");
-        gloveGrad.addColorStop(1, "#781015");
-        ctx.fillStyle = gloveGrad;
-        ctx.strokeStyle = "#681014";
-        ctx.lineWidth = 3;
-        ctx.shadowColor = "#e52b24";
-        ctx.shadowBlur = 10;
-        ctx.fill();
-        ctx.stroke();
-
-        // Костяшки и складки перчатки подчёркивают сжатый кулак.
-        ctx.shadowBlur = 0;
-        ctx.lineCap = "round";
-        for (var knuckle = 0; knuckle < 3; knuckle++) {
-            var kx = -s * 0.2 + knuckle * s * 0.18;
-            var ky = -s * (0.46 + (knuckle === 1 ? 0.035 : 0));
-            ctx.beginPath();
-            ctx.arc(kx, ky, s * 0.075, Math.PI, Math.PI * 2);
-            ctx.strokeStyle = "rgba(255, 190, 170, 0.82)";
-            ctx.lineWidth = Math.max(1.6, s * 0.035);
-            ctx.stroke();
-        }
-        ctx.beginPath();
-        ctx.moveTo(s * 0.13, -s * 0.1);
-        ctx.quadraticCurveTo(s * 0.31, -s * 0.04, s * 0.24, s * 0.12);
-        ctx.strokeStyle = "rgba(255, 150, 135, 0.8)";
-        ctx.lineWidth = 2.2;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(-s * 0.28, s * 0.06);
-        ctx.quadraticCurveTo(-s * 0.08, s * 0.17, s * 0.1, s * 0.15);
-        ctx.strokeStyle = "rgba(90, 8, 15, 0.45)";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.restore();
-        return;
-    }
-
-    ctx.translate(f.x, f.y);
-    var s = f.size;
-    ctx.shadowColor = f.owner === "Гарп" ? "#4444ff" : "#ff0000";
-    ctx.shadowBlur = f.owner === "Гарп" ? 40 : 50;
-    if (f.owner === "Гарп") {
-        for (var i = 0; i < 15; i++) {
-            ctx.fillStyle = "rgba(255, 255, 255, " + (Math.random() * 0.8) + ")";
-            ctx.beginPath();
-            ctx.arc((Math.random() - 0.5) * s * 2, (Math.random() - 0.5) * s * 2.4, 1 + Math.random() * 2, 0, Math.PI * 2);
-            ctx.fill();
-        }
-        ctx.fillStyle = "#1111aa";
-        ctx.fillRect(-s, -s * 1.2, s * 2, s * 2.4);
-        ctx.fillStyle = "#3333ff";
-        ctx.fillRect(-s * 0.6, -s * 1.2, s * 0.3, s * 2.4);
-        ctx.fillRect(s * 0.3, -s * 1.2, s * 0.3, s * 2.4);
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 4;
-    } else {
-        ctx.fillStyle = "#cc0000";
-        ctx.fillRect(-s, -s * 1.2, s * 2, s * 2.4);
-        ctx.fillStyle = "#ff3333";
-        ctx.fillRect(-s * 0.7, -s * 1.2, s * 0.4, s * 2.4);
-        ctx.fillRect(s * 0.3, -s * 1.2, s * 0.4, s * 2.4);
-        ctx.fillStyle = "#880000";
-        ctx.fillRect(-s, s * 0.8, s * 2, s * 0.4);
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 4;
-    }
-    ctx.shadowBlur = 0;
-    ctx.strokeRect(-s, -s * 1.2, s * 2, s * 2.4);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold " + (s * 0.5) + "px monospace";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.shadowColor = "#000";
-    ctx.shadowBlur = 6;
-    ctx.fillText(f.owner === "Гарп" ? "ГАЛАКТИКА" : "УДАР", 0, 0);
-    ctx.restore();
+    ctx.save(); ctx.globalAlpha = alpha;
+    if (f.owner === "Сайтама") { var gradFire = ctx.createLinearGradient(f.x, f.y, f.x, f.y + 100); gradFire.addColorStop(0, "rgba(255,100,0,0.8)"); gradFire.addColorStop(0.5, "rgba(255,200,0,0.4)"); gradFire.addColorStop(1, "rgba(255,0,0,0)"); ctx.fillStyle = gradFire; ctx.beginPath(); ctx.moveTo(f.x - f.size/2, f.y); ctx.lineTo(f.x, f.y + 120); ctx.lineTo(f.x + f.size/2, f.y); ctx.closePath(); ctx.fill(); }
+    ctx.translate(f.x, f.y); var s = f.size;
+    ctx.shadowColor = f.owner === "Гарп" ? "#4444ff" : "#ff0000"; ctx.shadowBlur = f.owner === "Гарп" ? 40 : 50;
+    if (f.owner === "Гарп") { for (var i = 0; i < 15; i++) { ctx.fillStyle = "rgba(255, 255, 255, " + (Math.random() * 0.8) + ")"; ctx.beginPath(); ctx.arc((Math.random() - 0.5) * s * 2, (Math.random() - 0.5) * s * 2.4, 1 + Math.random() * 2, 0, Math.PI * 2); ctx.fill(); } ctx.fillStyle = "#1111aa"; ctx.fillRect(-s, -s * 1.2, s * 2, s * 2.4); ctx.fillStyle = "#3333ff"; ctx.fillRect(-s * 0.6, -s * 1.2, s * 0.3, s * 2.4); ctx.fillRect(s * 0.3, -s * 1.2, s * 0.3, s * 2.4); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 4; }
+    else { ctx.fillStyle = "#cc0000"; ctx.fillRect(-s, -s * 1.2, s * 2, s * 2.4); ctx.fillStyle = "#ff3333"; ctx.fillRect(-s * 0.7, -s * 1.2, s * 0.4, s * 2.4); ctx.fillRect(s * 0.3, -s * 1.2, s * 0.4, s * 2.4); ctx.fillStyle = "#880000"; ctx.fillRect(-s, s * 0.8, s * 2, s * 0.4); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 4; }
+    ctx.shadowBlur = 0; ctx.strokeRect(-s, -s * 1.2, s * 2, s * 2.4);
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold " + (s * 0.5) + "px monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.shadowColor = "#000"; ctx.shadowBlur = 6; ctx.fillText(f.owner === "Гарп" ? "ГАЛАКТИКА" : "УДАР", 0, 0); ctx.restore();
 }
+
 function drawCircleMarker(x, y, color, alpha, radius) {
     if (radius === undefined) radius = 25;
     if (!ctx) return;
