@@ -5853,6 +5853,52 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
 }
 window.drawSecretHeartTexture = drawSecretHeartTexture;
 
+function mbUsoppTickReflectedProjectiles(ctxB) {
+    if (!ctxB || typeof _superState === "undefined" || !_superState.usoppInvuln ||
+        typeof window.MBUsoppBounceAttack !== "function") return;
+    var px = Number(ctxB.getHeartX()), py = Number(ctxB.getHeartY());
+    if (!Number.isFinite(px) || !Number.isFinite(py)) return;
+    var playerRadius = 8;
+    try {
+        playerRadius = Math.max(4, Number(ctxB.getHeartHitbox()) || 8);
+        if (typeof window.MBGurrenGetHitboxRadius === "function") {
+            playerRadius = Math.max(playerRadius, Number(window.MBGurrenGetHitboxRadius(0)) || 0);
+        }
+    } catch (e) {}
+    var lists = [];
+    try { if (ctxB.getAttacks) lists.push(ctxB.getAttacks()); } catch (e) {}
+    try { if (ctxB.getBlasters) lists.push(ctxB.getBlasters()); } catch (e) {}
+    try { if (ctxB.getShockwaves) lists.push(ctxB.getShockwaves()); } catch (e) {}
+    var seen = new Set();
+    for (var li = 0; li < lists.length; li++) {
+        var list = lists[li];
+        if (!Array.isArray(list)) continue;
+        for (var i = 0; i < list.length; i++) {
+            var a = list[i];
+            if (!a || typeof a !== "object" || seen.has(a)) continue;
+            seen.add(a);
+            var type = String(a.type || a.kind || "").toLowerCase();
+            if (/warning|telegraph|laser|beam|wall|barrier|shockwave|ring|zone|bomb|explosion/.test(type)) continue;
+            var hasMotion = ("vx" in a) || ("vy" in a) || ("spd" in a) || ("spdY" in a) ||
+                ("speed" in a && "angle" in a);
+            if (!hasMotion) continue;
+            var ax = Number(a.x), ay = Number(a.y);
+            if (!Number.isFinite(ax) || !Number.isFinite(ay)) continue;
+            var offsetX = 0, offsetY = 0;
+            if (type === "square" || type === "danger" || type === "rect" || type === "rectangle") {
+                var aw = Math.max(1, Number(a.width) || Number(a.size) || 16);
+                var ah = Math.max(1, Number(a.height) || Number(a.size) || aw);
+                offsetX = aw / 2; offsetY = ah / 2;
+            }
+            var cx = ax + offsetX, cy = ay + offsetY;
+            var radius = Math.max(2, Number(a.radius) || Number(a.size) / 2 ||
+                Number(a.width) / 2 || 5);
+            if (Math.hypot(cx - px, cy - py) > playerRadius + radius + 3) continue;
+            window.MBUsoppBounceAttack(a, cx, cy, px, py, playerRadius, radius, offsetX, offsetY);
+        }
+    }
+}
+
 function tickSupers() {
     var ctxB = getBossContext();
     if (!ctxB) {
@@ -5863,6 +5909,8 @@ function tickSupers() {
     if (typeof window.MBKarsAdaptationTick === "function") {
         try { window.MBKarsAdaptationTick(ctxB); } catch (e) {}
     }
+    // Усопп отталкивает движущиеся снаряды до выполнения проверок столкновений.
+    try { mbUsoppTickReflectedProjectiles(ctxB); } catch (e) {}
     if (!ctx) return;
 
     var now = performance.now();
