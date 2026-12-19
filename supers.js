@@ -5342,7 +5342,8 @@ window.drawMarkPixelHeart = function(targetCtx, size) {
 // HTMLImageElement сохраняет штатное воспроизведение GIF, в отличие от копирования
 // анимированного GIF в canvas, где в некоторых браузерах остаётся только первый кадр.
 var mbAntiSpiralHeartOverlay = null;
-var mbAntiSpiralHeartOverlayToken = 0;
+var mbAntiSpiralHeartOverlayLastSeenAt = 0;
+var mbAntiSpiralHeartOverlayHideTimer = null;
 function drawAntiSpiralMainHeartGif(targetCtx, size) {
     if (!targetCtx || !targetCtx.canvas || typeof document === "undefined" ||
         !document.body || typeof targetCtx.getTransform !== "function") return false;
@@ -5394,13 +5395,23 @@ function drawAntiSpiralMainHeartGif(targetCtx, size) {
         image.style.height = (maxSide * transformScaleY * canvasScaleY) + "px";
         image.style.display = "block";
 
-        // Скрываем слой, если в следующем кадре игра уже не нарисовала сердце Антиспиральщика.
-        var token = ++mbAntiSpiralHeartOverlayToken;
-        window.requestAnimationFrame(function() {
-            if (token === mbAntiSpiralHeartOverlayToken && mbAntiSpiralHeartOverlay) {
-                mbAntiSpiralHeartOverlay.style.display = "none";
-            }
-        });
+        // Не переключаем display:none на каждом кадре: это может сбрасывать GIF на первый кадр.
+        mbAntiSpiralHeartOverlayLastSeenAt = Date.now();
+        if (mbAntiSpiralHeartOverlayHideTimer === null) {
+            var hideWhenHeartStops = function() {
+                if (!mbAntiSpiralHeartOverlay) {
+                    mbAntiSpiralHeartOverlayHideTimer = null;
+                    return;
+                }
+                if (Date.now() - mbAntiSpiralHeartOverlayLastSeenAt >= 140) {
+                    mbAntiSpiralHeartOverlay.style.display = "none";
+                    mbAntiSpiralHeartOverlayHideTimer = null;
+                    return;
+                }
+                mbAntiSpiralHeartOverlayHideTimer = window.setTimeout(hideWhenHeartStops, 100);
+            };
+            mbAntiSpiralHeartOverlayHideTimer = window.setTimeout(hideWhenHeartStops, 140);
+        }
         return true;
     } catch (e) {
         if (mbAntiSpiralHeartOverlay) mbAntiSpiralHeartOverlay.style.display = "none";
