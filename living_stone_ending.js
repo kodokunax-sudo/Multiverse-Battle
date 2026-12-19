@@ -114,11 +114,17 @@
         var trainScale = 0.18 + depth * 1.36;
         return depthY(depth) - 76 * trainScale;
     }
-    function trainRiderY() {
-        return trainRoofPlaneY(0.93) - 17;
+    function trainRouteOffset(laneIndex) {
+        for(var routeIndex=0;routeIndex<trainRideLanes.length;routeIndex++){
+            if(trainRideLanes[routeIndex].lane===laneIndex) return Number(trainRideLanes[routeIndex].offset)||0;
+        }
+        return 0;
     }
-    function trainRoofObstacleY(z) {
-        return trainRoofPlaneY(z);
+    function trainRiderY() {
+        return trainRoofPlaneY(0.93+trainRouteOffset(trainRideLane))-17;
+    }
+    function trainRoofObstacleY(z,laneIndex) {
+        return trainRoofPlaneY(clamp(Number(z)+trainRouteOffset(laneIndex),0,1.08));
     }
     function resetArrays() {
         obstacles.length = 0;
@@ -1101,9 +1107,10 @@
     }
     function drawRoofObstacle(c, item, now) {
         var z = clamp(item.z, 0, 1.05);
-        var x = laneX(item.lane, z);
-        var y = trainRoofObstacleY(z);
-        var scale = 0.18 + z * 1.36;
+        var routeZ = clamp(z + trainRouteOffset(item.lane),0,1.08);
+        var x = laneX(item.lane, routeZ);
+        var y = trainRoofObstacleY(z,item.lane);
+        var scale = 0.18 + routeZ * 1.36;
         c.save();
         if (item.type === "roofBeam" && superMode) {
             c.fillStyle="#30251f";c.strokeStyle="#edbb82";c.lineWidth=1.8*scale;c.beginPath();
