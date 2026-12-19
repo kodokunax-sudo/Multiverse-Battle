@@ -2022,8 +2022,8 @@
             asPatternSpawned = true;
             const playerPlatform = asPlayer.platformIndex;
             const safeIndex = playerPlatform !== null && playerPlatform >= 0 && asPlatformIsVisible(playerPlatform, now) ? playerPlatform : 0;
-            asAttacks.push({ kind: "bigbang", phase: "charge", timer: 94, life: 0, color: "#d5a0ff", damage: 40 + asPhase * 5, safePlatformIndex: safeIndex, hit: false });
-            asText(200, 105, "СЖАТИЕ ДВУХ ГАЛАКТИК!", "#f0caff", 76);
+            asAttacks.push({ kind: "bigbang", phase: "charge", timer: 168, life: 0, color: "#d5a0ff", damage: 40 + asPhase * 5, safePlatformIndex: safeIndex, hit: false, mergePulse: 0 });
+            asText(200, 105, "ДВЕ ВСЕЛЕННЫЕ — ОДИН ВЫСТРЕЛ!", "#f0caff", 96);
             asSound(68, "sawtooth", .65, .13);
             asShake = Math.max(asShake, 7);
         }
@@ -3547,6 +3547,105 @@
         }
         c.restore();
     }
+    function asDrawUniverseSphere(c, x, y, radius, now, universe, opacity) {
+        const reduce = !!asFrameReduceGraphics;
+        const alpha = opacity === undefined ? 1 : opacity;
+        const warm = universe === 0;
+        const deep = warm ? "#32102f" : "#101c55";
+        const mid = warm ? "#a52c55" : "#126b9c";
+        const bright = warm ? "#ff9c62" : "#62eaff";
+        const star = warm ? "#ffe5ad" : "#e4d7ff";
+        const rotation = now * (warm ? .00072 : -.00061) + (warm ? .35 : 1.9);
+
+        c.save();
+        c.translate(x, y);
+        c.globalAlpha = alpha;
+        c.globalCompositeOperation = "lighter";
+        const aura = c.createRadialGradient(0, 0, radius * .18, 0, 0, radius * 1.95);
+        aura.addColorStop(0, warm ? "rgba(255,111,91,.36)" : "rgba(75,220,255,.38)");
+        aura.addColorStop(.48, warm ? "rgba(198,53,112,.18)" : "rgba(67,91,255,.2)");
+        aura.addColorStop(1, "rgba(0,0,0,0)");
+        c.fillStyle = aura;
+        c.fillRect(-radius * 2, -radius * 2, radius * 4, radius * 4);
+        c.globalCompositeOperation = "source-over";
+
+        c.save();
+        c.beginPath();
+        c.arc(0, 0, radius, 0, Math.PI * 2);
+        c.clip();
+        const globe = c.createRadialGradient(-radius * .34, -radius * .38, radius * .05, 0, 0, radius * 1.22);
+        globe.addColorStop(0, warm ? "#ffd7a0" : "#c4fbff");
+        globe.addColorStop(.17, bright);
+        globe.addColorStop(.55, mid);
+        globe.addColorStop(1, deep);
+        c.fillStyle = globe;
+        c.fillRect(-radius, -radius, radius * 2, radius * 2);
+
+        c.globalAlpha = alpha * .38;
+        c.fillStyle = warm ? "#ffcb7a" : "#7c9cff";
+        for (let cloud = 0; cloud < 4; cloud++) {
+            const angle = rotation * .65 + cloud * Math.PI * .5;
+            const px = Math.cos(angle) * radius * .43;
+            const py = Math.sin(angle) * radius * .3;
+            c.beginPath();
+            c.ellipse(px, py, radius * (.26 + (cloud % 2) * .08), radius * .09, angle, 0, Math.PI * 2);
+            c.fill();
+        }
+
+        const starCount = reduce ? 13 : 26;
+        c.fillStyle = star;
+        for (let n = 0; n < starCount; n++) {
+            const angle = n * 2.399963 + universe * 1.17;
+            const distance = Math.sqrt((n + .5) / starCount) * radius * .88;
+            const px = Math.cos(angle + rotation * .12) * distance;
+            const py = Math.sin(angle + rotation * .12) * distance;
+            const size = n % 6 === 0 ? 1.7 : .85;
+            c.globalAlpha = alpha * (.45 + (n % 4) * .12);
+            c.fillRect(px, py, size, size);
+        }
+
+        c.globalAlpha = alpha * .86;
+        c.lineCap = "round";
+        c.lineJoin = "round";
+        const arms = reduce ? 2 : 3;
+        const steps = reduce ? 28 : 52;
+        for (let arm = 0; arm < arms; arm++) {
+            c.beginPath();
+            for (let step = 0; step <= steps; step++) {
+                const p = step / steps;
+                const angle = rotation + arm * (Math.PI * 2 / arms) + p * Math.PI * 3.8;
+                const distance = radius * (.08 + p * .82);
+                const px = Math.cos(angle) * distance;
+                const py = Math.sin(angle) * distance * .7;
+                if (step === 0) c.moveTo(px, py);
+                else c.lineTo(px, py);
+            }
+            c.strokeStyle = arm % 2 === 0 ? star : bright;
+            c.lineWidth = arm === 0 ? 1.55 : 1;
+            c.stroke();
+        }
+        c.globalAlpha = alpha * .9;
+        const core = c.createRadialGradient(-radius * .12, -radius * .16, 1, 0, 0, radius * .4);
+        core.addColorStop(0, "#ffffff");
+        core.addColorStop(.26, star);
+        core.addColorStop(1, warm ? "rgba(255,140,90,0)" : "rgba(90,220,255,0)");
+        c.fillStyle = core;
+        c.beginPath();
+        c.arc(-radius * .12, -radius * .16, radius * .4, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+
+        c.globalAlpha = alpha * .82;
+        c.strokeStyle = star;
+        c.shadowColor = bright;
+        c.shadowBlur = reduce ? 0 : 9;
+        c.lineWidth = 1.25;
+        c.beginPath();
+        c.ellipse(0, 0, radius * 1.24, radius * .38, rotation * .22, .08, Math.PI * 1.92);
+        c.stroke();
+        c.restore();
+    }
+
     function asDrawRedHeart(c,x,y,now,shot) {
         c.save();c.translate(x,y);c.shadowColor="#ff233f";
         c.shadowBlur = asFrameReduceGraphics ? 3 : (shot ? 22 : 13);
@@ -4760,29 +4859,91 @@
                     };
                     if(a.phase==="charge"){
                         a.timer-=asTimeScale;
-                        const t=Math.max(0,1-a.timer/94);
+                        const t=Math.max(0,Math.min(1,1-a.timer/168));
+                        const gatherRaw=Math.max(0,Math.min(1,(t-.16)/.78));
+                        const gather=gatherRaw*gatherRaw*(3-2*gatherRaw);
+                        const edgeRoom=Math.max(42,Math.min(148,Math.min(cx-bounds.left,bounds.right-cx)+28));
+                        const separation=edgeRoom*(1-gather*.91);
+                        const leftX=cx-separation;
+                        const rightX=cx+separation;
+                        const leftY=cy-43+Math.sin(asFrame*.065)*9;
+                        const rightY=cy-43+Math.sin(asFrame*.065+Math.PI)*9;
+                        const sphereRadius=(31+Math.sin(asFrame*.075)*3)*(1-gather*.1);
                         c.save();
-                        // Две галактики сжимаются в ядро; эффекты остаются на boss-арене, не наносят урон.
-                        for(let g=0;g<2;g++){
-                            const gx=cx+(g===0?-1:1)*(84-t*62);
-                            const gy=cy+Math.sin(asFrame*.11+g)*7;
-                            c.save();c.translate(gx,gy);c.rotate((g===0?-1:1)*asFrame*.055);
-                            c.globalAlpha=.7;c.strokeStyle=g===0?"#d8ccff":"#b9f7ff";c.lineWidth=1.8;
-                            for(let ring=0;ring<3;ring++){c.globalAlpha=.25+ring*.13;c.beginPath();c.ellipse(0,0,13+ring*4,5+ring*2,.35*ring,0,Math.PI*1.8);c.stroke();}
-                            c.restore();
+                        c.globalCompositeOperation="lighter";
+
+                        // Two visibly different universes approach from opposite sides of the arena.
+                        asDrawUniverseSphere(c,leftX,leftY,sphereRadius,now,0,1-gather*.12);
+                        asDrawUniverseSphere(c,rightX,rightY,sphereRadius,now,1,1-gather*.12);
+
+                        // Their separate streams bend inward and braid into one central point.
+                        for(let sideIndex=0;sideIndex<2;sideIndex++){
+                            const side=sideIndex===0?-1:1;
+                            const sx=sideIndex===0?leftX:rightX;
+                            const sy=sideIndex===0?leftY:rightY;
+                            const streamColor=sideIndex===0?"#ff9b72":"#77eaff";
+                            for(let strand=0;strand<3;strand++){
+                                const offset=(strand-1)*9;
+                                c.globalAlpha=.3+gather*.42;
+                                c.strokeStyle=streamColor;
+                                c.lineWidth=strand===1?2.5:1.2;
+                                c.beginPath();
+                                c.moveTo(sx,sy+offset);
+                                c.bezierCurveTo(
+                                    cx+side*separation*.62,cy-66+offset+Math.sin(asFrame*.07+strand)*10,
+                                    cx+side*separation*.2,cy+35+offset,
+                                    cx+side*(4+strand*1.5),cy
+                                );
+                                c.stroke();
+                            }
                         }
-                        c.globalAlpha=.88;
-                        const orbR=7+t*21;
-                        const orb=c.createRadialGradient(cx,cy,1,cx,cy,orbR*1.6);
-                        orb.addColorStop(0,"#ffffff");orb.addColorStop(.25,"#f7eaff");orb.addColorStop(.7,"#a64cff");orb.addColorStop(1,"rgba(80,35,180,0)");
-                        c.fillStyle=orb;c.beginPath();c.arc(cx,cy,orbR*1.6,0,Math.PI*2);c.fill();
-                        c.strokeStyle="#ffffff";c.lineWidth=1.4;c.beginPath();c.arc(cx,cy,orbR,0,Math.PI*2);c.stroke();
+
+                        // The merged core becomes a tiny white singularity surrounded by both colors.
+                        const coreRadius=6+t*7+gather*17;
+                        const halo=c.createRadialGradient(cx,cy,1,cx,cy,coreRadius*2.25);
+                        halo.addColorStop(0,"#ffffff");
+                        halo.addColorStop(.18,"#fff4d8");
+                        halo.addColorStop(.42,"#d4a0ff");
+                        halo.addColorStop(.68,"rgba(63,216,255,.62)");
+                        halo.addColorStop(1,"rgba(57,42,170,0)");
+                        c.globalAlpha=.72+gather*.28;
+                        c.fillStyle=halo;
+                        c.beginPath();c.arc(cx,cy,coreRadius*2.25,0,Math.PI*2);c.fill();
+
+                        c.save();
+                        c.translate(cx,cy);
+                        c.rotate(asFrame*.08);
+                        c.strokeStyle="#fff6e8";c.lineWidth=1.5;c.globalAlpha=.8;
+                        for(let ring=0;ring<4;ring++){
+                            c.beginPath();
+                            c.ellipse(0,0,coreRadius*(1.15+ring*.38),coreRadius*(.28+ring*.1),ring*.34,0,Math.PI*1.88);
+                            c.stroke();
+                        }
+                        c.restore();
+
+                        // A final convergence pulse marks the instant the two universes become one.
+                        if(gather>.84){
+                            const pulse=(gather-.84)/.16;
+                            c.globalAlpha=.18+pulse*.45;
+                            c.strokeStyle="#ffffff";c.lineWidth=1.5+pulse*2;
+                            c.beginPath();c.arc(cx,cy,coreRadius*(1.8+pulse*1.8),0,Math.PI*2);c.stroke();
+                            for(let ray=0;ray<12;ray++){
+                                const angle=ray*Math.PI/6+asFrame*.025;
+                                const length=coreRadius*(1.7+pulse*2.2);
+                                c.globalAlpha=.15+pulse*.34;
+                                c.beginPath();
+                                c.moveTo(cx+Math.cos(angle)*coreRadius*.75,cy+Math.sin(angle)*coreRadius*.75);
+                                c.lineTo(cx+Math.cos(angle)*length,cy+Math.sin(angle)*length);
+                                c.stroke();
+                            }
+                        }
                         c.restore();
                         if(a.timer<=0){
                             a.phase="aim";a.timer=42;a.angle=Math.atan2(asPlayer.y-cy,asPlayer.x-cx);a.locked=false;
-                            asText(200,110,"INFINITY BIG BANG STORM — ЛАЗЕР СЛЕДИТ ЗА ТОБОЙ!","#a7f7ff",88);
-                            asFlash=Math.max(asFlash,4);asFlashColor="#b27cff";
-                            asSound(130,"sawtooth",.42,.12);
+                            asText(200,110,"ДВЕ ВСЕЛЕННЫЕ СЛИТЫ — INFINITY BIG BANG STORM!","#a7f7ff",104);
+                            asFlash=Math.max(asFlash,6);asFlashColor="#d8c6ff";
+                            asShake=Math.max(asShake,12);
+                            asSound(130,"sawtooth",.52,.14);
                         }
                     }else if(a.phase==="aim"){
                         a.timer-=asTimeScale;
@@ -4829,6 +4990,25 @@
                         c.beginPath();c.moveTo(line.x1,line.y1);c.lineTo(line.x2,line.y2);c.stroke();
                         c.globalAlpha=1;c.strokeStyle="#ffffff";c.lineWidth=2;
                         c.beginPath();c.moveTo(line.x1,line.y1);c.lineTo(line.x2,line.y2);c.stroke();
+
+                        // Two colored universe-streams remain braided inside the final shot.
+                        const dx=line.x2-line.x1,dy=line.y2-line.y1;
+                        const length=Math.max(1,Math.hypot(dx,dy));
+                        const nx=-dy/length,ny=dx/length;
+                        for(let stream=0;stream<2;stream++){
+                            c.globalAlpha=.82;
+                            c.strokeStyle=stream===0?"#ffb17e":"#74eaff";
+                            c.lineWidth=2.4;
+                            c.beginPath();
+                            for(let step=0;step<=44;step++){
+                                const p=step/44;
+                                const wave=Math.sin(p* Math.PI*13-asFrame*.24+stream*Math.PI)*Math.sin(p*Math.PI)*13;
+                                const px=line.x1+dx*p+nx*wave;
+                                const py=line.y1+dy*p+ny*wave;
+                                if(step===0)c.moveTo(px,py);else c.lineTo(px,py);
+                            }
+                            c.stroke();
+                        }
                         c.restore();
 
                         // Урон только при фактическом пересечении широкой линии. Никакого урона по всей арене.
