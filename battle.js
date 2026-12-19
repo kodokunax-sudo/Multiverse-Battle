@@ -3853,6 +3853,29 @@ function renderArena() {
             }
             if(a.dioAggroNoPlayer){hit=false;dioStandHit=false;}
             if(dioStandHit)hit=true;
+            if (hit && !attackTimeStopped && typeof _superState !== "undefined" &&
+                _superState.usoppInvuln && typeof window.MBUsoppBounceAttack === "function" &&
+                a.type !== "healCircle" && !a.heal) {
+                var usoppOffsetX = 0, usoppOffsetY = 0, usoppAttackRadius = 8;
+                if (a.type === "circle" || a.type === "rainbow") {
+                    usoppAttackRadius = Math.max(2, Number(a.radius) || 10);
+                } else if (a.type === "sword") {
+                    usoppAttackRadius = Math.max(Number(a.size) || 12, Number(a.width) || 8) / 2;
+                } else {
+                    var usoppSize = Math.max(4, Number(a.size) || 20);
+                    usoppOffsetX = usoppSize / 2;
+                    usoppOffsetY = usoppSize / 2;
+                    usoppAttackRadius = usoppSize * 0.7072;
+                }
+                var usoppAttackX = Number(a.x) + usoppOffsetX;
+                var usoppAttackY = Number(a.y) + usoppOffsetY;
+                if (window.MBUsoppBounceAttack(a, usoppAttackX, usoppAttackY, heart.x,
+                    arenaGetPlayerCollisionY(), arenaGetPlayerCollisionRadius(),
+                    usoppAttackRadius, usoppOffsetX, usoppOffsetY)) {
+                    sfxBounce();
+                    continue;
+                }
+            }
             if (hit && invulnTimer <= 0 && !attackTimeStopped) {
                 if (a.type === "healCircle") { var healAmount = Math.floor(arenaMaxHP * (a.healPercent || 0.10)); arenaHP = Math.min(arenaMaxHP, arenaHP + healAmount); arenaKarma = Math.max(0, arenaKarma - Math.floor(arenaMaxHP * 0.05)); sfxArenaHeal(); spawnFloatingText(heart.x, heart.y - 20, "+" + healAmount, "#44ff44"); document.getElementById("arenaHP").innerText = Math.ceil(arenaHP); attacks.splice(i, 1); continue; }
                 var bhd = a.damage || arenaBaseDmg || 5;
