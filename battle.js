@@ -3935,7 +3935,9 @@ function renderArena() {
                 var dioStandHere = (typeof window.getDioStandPosition === "function") ? window.getDioStandPosition(dioCtxForStand) : null;
                 if (dioStandHere && typeof window.drawDioStandVisual === "function") window.drawDioStandVisual(ctx, dioStandHere.x - heart.x, dioStandHere.y - (heart.y - 2), Math.max(8, heart.size * 0.72));
             }
-        } else if (arenaCurrentWave === 1500) {
+        } else if (arenaCurrentWave === 1500 &&
+            getSecretHeartMainCardName() !== "Антиспиральщик" &&
+            getSecretHeartMainCardName() !== "Анти-спираль") {
             var antiSpiralHeartGrad = ctx.createLinearGradient(-8, -10, 8, 8);
             antiSpiralHeartGrad.addColorStop(0, "#b9f3ff");
             antiSpiralHeartGrad.addColorStop(0.45, "#20b8ff");
