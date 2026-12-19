@@ -1371,6 +1371,94 @@ function drawLightningBolt(x1, y1, x2, y2, color, alpha, width, innerColor) {
     ctx.restore();
 }
 
+function drawSaitamaArm(f, hx, hy, hSize) {
+    if (!ctx || !f || f.owner !== "Сайтама") return;
+
+    // Рука тянется от верхней кромки сердца к нижней части летящего кулака.
+    var startX = hx;
+    var startY = hy - Math.max(4, (Number(hSize) || 14) * 0.62);
+    var endX = f.x;
+    var endY = f.y + f.size * 0.52;
+    var dx = endX - startX;
+    var dy = endY - startY;
+    var length = Math.sqrt(dx * dx + dy * dy) || 1;
+    var nx = -dy / length;
+    var ny = dx / length;
+    var phase = performance.now() / 125 + (f.armPhase || 0);
+    var wave = Math.sin(phase) * Math.min(11, 2 + length * 0.016);
+    var secondaryWave = Math.sin(phase * 0.68 + 1.2) * Math.min(4, length * 0.008);
+
+    var c1x = startX + dx * 0.32 + nx * (wave + secondaryWave);
+    var c1y = startY + dy * 0.32 + ny * (wave + secondaryWave);
+    var c2x = startX + dx * 0.72 - nx * (wave * 0.82 - secondaryWave);
+    var c2y = startY + dy * 0.72 - ny * (wave * 0.82 - secondaryWave);
+    var baseWidth = Math.max(9, Math.min(17, (Number(hSize) || 14) * 0.92));
+    var armWidth = baseWidth * (1 - Math.min(0.16, length / 3000));
+    var alpha = f.life > 10 ? 1 : Math.max(0, f.life / 10);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    // Тёмный контур отделяет резиновую руку от эффектов арены.
+    ctx.beginPath();
+    ctx.moveTo(startX, startY);
+    ctx.bezierCurveTo(c1x, c1y, c2x, c2y, endX, endY);
+    ctx.strokeStyle = "#701713";
+    ctx.lineWidth = armWidth + 5;
+    ctx.shadowColor = "#e52c20";
+    ctx.shadowBlur = 13;
+    ctx.stroke();
+
+    var armGradient = ctx.createLinearGradient(startX, startY, endX, endY);
+    armGradient.addColorStop(0, "#ff9a55");
+    armGradient.addColorStop(0.48, "#ee4936");
+    armGradient.addColorStop(1, "#bd171b");
+    ctx.beginPath();
+    ctx.moveTo(startX, startY);
+    ctx.bezierCurveTo(c1x, c1y, c2x, c2y, endX, endY);
+    ctx.strokeStyle = armGradient;
+    ctx.lineWidth = armWidth;
+    ctx.shadowBlur = 4;
+    ctx.stroke();
+
+    // Узкая светлая полоса создаёт блеск натянутой поверхности.
+    ctx.beginPath();
+    ctx.moveTo(startX + nx * 2, startY + ny * 2);
+    ctx.bezierCurveTo(
+        c1x + nx * 2, c1y + ny * 2,
+        c2x + nx * 2, c2y + ny * 2,
+        endX + nx * 2, endY + ny * 2
+    );
+    ctx.strokeStyle = "rgba(255, 218, 180, 0.72)";
+    ctx.lineWidth = Math.max(1.5, armWidth * 0.19);
+    ctx.shadowBlur = 0;
+    ctx.stroke();
+
+    // Несколько поперечных складок подчёркивают растяжение руки.
+    if (length > 45) {
+        for (var k = 0; k < 3; k++) {
+            var t = 0.28 + k * 0.2;
+            var u = 1 - t;
+            var px = u*u*u*startX + 3*u*u*t*c1x + 3*u*t*t*c2x + t*t*t*endX;
+            var py = u*u*u*startY + 3*u*u*t*c1y + 3*u*t*t*c2y + t*t*t*endY;
+            var tx = 3*u*u*(c1x-startX) + 6*u*t*(c2x-c1x) + 3*t*t*(endX-c2x);
+            var ty = 3*u*u*(c1y-startY) + 6*u*t*(c2y-c1y) + 3*t*t*(endY-c2y);
+            var tangentLength = Math.sqrt(tx*tx + ty*ty) || 1;
+            var foldX = -ty / tangentLength;
+            var foldY = tx / tangentLength;
+            ctx.beginPath();
+            ctx.moveTo(px - foldX * armWidth * 0.3, py - foldY * armWidth * 0.3);
+            ctx.lineTo(px + foldX * armWidth * 0.3, py + foldY * armWidth * 0.3);
+            ctx.strokeStyle = "rgba(112, 23, 19, 0.42)";
+            ctx.lineWidth = 1.3;
+            ctx.stroke();
+        }
+    }
+    ctx.restore();
+}
+
 function drawFist(f) {
     if (!ctx) return;
     var alpha = f.life > 10 ? 1 : f.life / 10;
@@ -1513,7 +1601,7 @@ const superAbilities = {
         var ctxB = getBossContext();
         if (!ctxB) return;
         var willOneshot = Math.random() < 0.01;
-        _superState.fists.push({ x: ctxB.getHeartX(), y: ctxB.getHeartY() - 30, vx: 0, vy: -3.5, size: 70, life: 100, color: "#ff2222", willOneshot: willOneshot, oneshotChecked: false, pathWidth: 120, owner: "Сайтама" });
+        _superState.fists.push({ x: ctxB.getHeartX(), y: ctxB.getHeartY() - 30, vx: 0, vy: -3.5 / 1.5, size: 70, life: 150, color: "#ff2222", willOneshot: willOneshot, oneshotChecked: false, pathWidth: 120, owner: "Сайтама", armPhase: Math.random() * Math.PI * 2 });
         _superState.screenShakeAmount = 25;
         _superState.screenFlashWhite = 3;
         addShockwaveRing(ctxB.getHeartX(), ctxB.getHeartY(), "#ff0000", 350, 0.6);
@@ -7689,7 +7777,7 @@ function renderSuperVisuals(renderContext) {
     }
     if (_superState.fists && _superState.fists.length > 0) {
         for (var f of _superState.fists) {
-            if (f.life > 0) drawFist(f);
+            if (f.life > 0) { drawSaitamaArm(f, hx, hy, hSize); drawFist(f); }
         }
     }
     if (_superState.garouMarker && _superState.garouMarker.alpha > 0) drawCircleMarker(_superState.garouMarker.x, _superState.garouMarker.y, "#ff8800", _superState.garouMarker.alpha, 30);
