@@ -7,6 +7,8 @@
     var obstacles = [], coins = [], particles = [], powerups = [], roofObstacles = [], debris = [];
     var spawnClock = 0, powerupClock = 0, roofSpawnClock = 0, trackOffset = 0, distance = 0, coinCount = 0, score = 0;
     var trainRideLeft = 0, trainRideLane = 1, trainDropLeft = 0, trainRideTotal = 4.6;
+    var trainBoardingLeft = 0, trainBoardingDuration = 0.38, trainBoardingStartY = 422;
+    var trainDropStartY = 422, trainDropTotal = 0.42;
     var trainRideObstacle = null;
     var jumpTotal = 0.78, jumpBaseHeight = 78, jumpHeightCurrent = 0, slideTotal = 0.72, slidePose = 0;
     var magnetLeft = 0, superJumpLeft = 0, jetpackLeft = 0, hoverboardCharges = 0, hoverboardLeft = 0, boardGuardLeft = 0;
@@ -104,6 +106,16 @@
     function depthY(depth) {
         return 190 + Math.pow(clamp(depth, 0, 1.08), 1.68) * 260;
     }
+    function trainRiderY() {
+        var z = 0.93, trainScale = 0.18 + z * 1.36;
+        return depthY(z) - 76 * trainScale - 17;
+    }
+    function trainRoofObstacleY(z) {
+        var lineZ = 0.93, trainScale = 0.18 + lineZ * 1.36;
+        var roofY = depthY(lineZ) - 76 * trainScale;
+        var progress = clamp((Number(z) + 0.04) / (lineZ + 0.04), 0, 1.25);
+        return roofY - 48 + progress * 48;
+    }
     function resetArrays() {
         obstacles.length = 0;
         coins.length = 0;
@@ -112,6 +124,11 @@
         roofObstacles.length = 0;
         debris.length = 0;
         trainRideObstacle = null;
+        trainBoardingLeft = 0;
+        trainBoardingStartY = 422;
+        trainDropLeft = 0;
+        trainDropStartY = 422;
+        trainDropTotal = 0.42;
         roofSpawnClock = 0;
     }
 
@@ -203,8 +220,12 @@
             trainRideObstacle.z = 1.14;
             trainRideObstacle = null;
         }
+        trainDropStartY = livingStonePlayer && isFinite(Number(livingStonePlayer.y))
+            ? Number(livingStonePlayer.y) : trainRiderY();
         trainRideLeft = 0;
-        trainDropLeft = dropDuration || 0.42;
+        trainBoardingLeft = 0;
+        trainDropTotal = Math.max(0.18, Number(dropDuration) || 0.42);
+        trainDropLeft = trainDropTotal;
         roofObstacles.length = 0;
         roofSpawnClock = 0;
     }
@@ -412,8 +433,9 @@
         if (boardGuardLeft > 0) boardGuardLeft = Math.max(0, boardGuardLeft - dt);
         if (trainRideLeft > 0) {
             trainRideLeft = Math.max(0, trainRideLeft - dt);
-            if (trainRideLeft <= 0) leaveTrainRide(0.42);
+            if (trainRideLeft <= 0) leaveTrainRide(0.48);
         }
+        if (trainBoardingLeft > 0) trainBoardingLeft = Math.max(0, trainBoardingLeft - dt);
         if (trainDropLeft > 0) trainDropLeft = Math.max(0, trainDropLeft - dt);
         laneVisual += (lane - laneVisual) * Math.min(1, dt * 13);
         if (jumpLeft > 0) jumpLeft = Math.max(0, jumpLeft - dt);
@@ -423,15 +445,20 @@
         jumpHeightCurrent = jumpHeight;
         slidePose += ((slideLeft > 0 ? 1 : 0) - slidePose) * Math.min(1, dt * 18);
         livingStonePlayer.x = laneX(laneVisual, 0.92);
-        if (starAid && introFinished && trainRideLeft <= 0 && jetpackLeft <= 0) {
-            livingStonePlayer.y = 422 - jumpHeight + carDiveOffset - Math.abs(Math.sin(elapsed * 0.023)) * 1.2;
+        if (trainBoardingLeft > 0) {
+            var boardProgress = 1 - trainBoardingLeft / trainBoardingDuration;
+            boardProgress = boardProgress * boardProgress * (3 - 2 * boardProgress);
+            livingStonePlayer.y = trainBoardingStartY + (trainRiderY() - trainBoardingStartY) * boardProgress;
         } else if (jetpackLeft > 0) {
             livingStonePlayer.y = 270 + Math.sin(elapsed * 0.009) * 12;
         } else if (trainRideLeft > 0) {
-            livingStonePlayer.y = 350 - jumpHeight;
+            livingStonePlayer.y = trainRiderY() - jumpHeight;
         } else if (trainDropLeft > 0) {
-            var dropProgress = 1 - trainDropLeft / 0.42;
-            livingStonePlayer.y = 350 + dropProgress * 72 - jumpHeight;
+            var dropProgress = 1 - trainDropLeft / Math.max(0.18, trainDropTotal);
+            dropProgress = dropProgress * dropProgress * (3 - 2 * dropProgress);
+            livingStonePlayer.y = trainDropStartY + (422 - trainDropStartY) * dropProgress - jumpHeight;
+        } else if (starAid && introFinished) {
+            livingStonePlayer.y = 422 - jumpHeight + carDiveOffset - Math.abs(Math.sin(elapsed * 0.023)) * 1.2;
         } else {
             var slideOffset = slideLeft > 0 ? 15 : 0;
             livingStonePlayer.y = 422 - jumpHeight + slideOffset - Math.abs(Math.sin(elapsed * 0.023)) * 2.2;
@@ -456,8 +483,8 @@
             powerupClock = 0;
         }
 
-        // Catching a train at the top of a jump lets the player ride its roof.
-        if (trainRideLeft > 0) {
+        // Start roof traffic only after the character has actually landed on the train.
+        if (trainRideLeft > 0 && trainBoardingLeft <= 0) {
             roofSpawnClock += dt;
             if (roofSpawnClock >= 0.86 && roofObstacles.length < 3) {
                 roofSpawnClock = 0;
@@ -468,7 +495,7 @@
                     roofObstacles.push({ lane: trainRideLane, type: "roofCoin", z: -0.32, resolved: false, spin: Math.random() * 6 });
                 }
             }
-        } else {
+        } else if (trainRideLeft <= 0) {
             roofSpawnClock = 0;
         }
 
@@ -476,52 +503,63 @@
         for (var i = obstacles.length - 1; i >= 0; i--) {
             var ob = obstacles[i];
             if (ob.mounted) {
-                // Keep the exact train that was jumped onto under the player. Do not spawn a second roof model.
                 ob.z = hitLineZ;
                 continue;
             }
             var previousZ = ob.z;
             ob.z += speed * dt;
             var crossedPlayerLine = previousZ < hitLineZ && ob.z >= hitLineZ;
-            if (!ob.resolved && crossedPlayerLine) {
+            var trainBoardWindow = ob.type === "train" && ob.z >= hitLineZ - 0.15 && ob.z <= hitLineZ + 0.035;
+            if (!ob.resolved && (crossedPlayerLine || trainBoardWindow)) {
                 var sameLane = Math.abs(laneVisual - ob.lane) < 0.42;
-                if (sameLane && jetpackLeft <= 0 && trainRideLeft <= 0) {
-                    var cleared = false;
-                    if (starAid && introFinished && ob.type === "beam") {
-                        // The transformed Waystar car smashes every low overhead beam in its lane.
-                        ob.smashed = true;
-                        spawnBeamDebris(ob);
-                        carImpactFlash = 14;
-                        score += 260 + (carDiveLeft > 0 ? 180 : 0); combo++;
-                        if (typeof spawnLivingStoneParticles === "function")
-                            spawnLivingStoneParticles(laneX(ob.lane, 0.93), depthY(0.93) - 30, 22, "#9deaff", 5);
-                        if (typeof playArenaSound === "function") playArenaSound(220, "square", 0.11, 0.055);
-                        cleared = true;
-                    } else if (ob.type === "train") {
-                        if (jumpHeight >= 34) {
-                            trainRideLeft = trainRideTotal;
-                            trainRideLane = ob.lane;
-                            lane = ob.lane; laneVisual = ob.lane;
-                            jumpLeft = 0; jumpHeightCurrent = 0; jumpTotal = 0.78;
-                            trainRideObstacle = ob;
-                            ob.mounted = true;
-                            ob.z = hitLineZ;
-                            score += 800; combo++;
-                            message("НА КРЫШУ ПОЕЗДА! +800", "#ffe7a1");
-                            if (typeof playArenaSound === "function") playArenaSound(720, "triangle", 0.18, 0.07);
-                            cleared = true;
+                if (ob.type === "train") {
+                    var canBoardTrain = sameLane && jetpackLeft <= 0 && trainRideLeft <= 0 &&
+                        trainBoardWindow && jumpHeight >= 28;
+                    if (canBoardTrain) {
+                        trainBoardingStartY = livingStonePlayer.y;
+                        trainBoardingLeft = trainBoardingDuration;
+                        trainRideLeft = trainRideTotal + trainBoardingDuration;
+                        trainRideLane = ob.lane;
+                        lane = ob.lane; laneVisual = ob.lane;
+                        jumpLeft = 0; jumpHeightCurrent = 0; jumpTotal = 0.78;
+                        trainRideObstacle = ob;
+                        ob.mounted = true;
+                        ob.resolved = true;
+                        ob.z = hitLineZ;
+                        score += 800; combo++;
+                        message("ЗАПРЫГИВАЙ НА КРЫШУ! +800", "#ffe7a1");
+                        if (typeof playArenaSound === "function") playArenaSound(720, "triangle", 0.18, 0.07);
+                    } else if (crossedPlayerLine) {
+                        if (sameLane && jetpackLeft <= 0 && trainRideLeft <= 0) {
+                            ob.hit = true;
+                            damageRunner(laneX(ob.lane, 0.96), 416);
                         }
-                    } else if (ob.type === "barrier" || ob.type === "gap" || ob.type === "crate") {
-                        cleared = jumpHeight >= 34;
-                    } else if (ob.type === "beam") {
-                        cleared = slidePose >= 0.52;
+                        ob.resolved = true;
                     }
-                    if (!cleared) {
-                        ob.hit = true;
-                        damageRunner(laneX(ob.lane, 0.96), 416);
+                } else if (crossedPlayerLine) {
+                    if (sameLane && jetpackLeft <= 0 && trainRideLeft <= 0) {
+                        var cleared = false;
+                        if (starAid && introFinished && ob.type === "beam") {
+                            ob.smashed = true;
+                            spawnBeamDebris(ob);
+                            carImpactFlash = 14;
+                            score += 260 + (carDiveLeft > 0 ? 180 : 0); combo++;
+                            if (typeof spawnLivingStoneParticles === "function")
+                                spawnLivingStoneParticles(laneX(ob.lane, 0.93), depthY(0.93) - 30, 22, "#9deaff", 5);
+                            if (typeof playArenaSound === "function") playArenaSound(220, "square", 0.11, 0.055);
+                            cleared = true;
+                        } else if (ob.type === "barrier" || ob.type === "gap" || ob.type === "crate") {
+                            cleared = jumpHeight >= 34;
+                        } else if (ob.type === "beam") {
+                            cleared = slidePose >= 0.52;
+                        }
+                        if (!cleared) {
+                            ob.hit = true;
+                            damageRunner(laneX(ob.lane, 0.96), 416);
+                        }
                     }
+                    ob.resolved = true;
                 }
-                ob.resolved = true;
             }
             if (!ob.mounted && ob.z > 1.13) obstacles.splice(i, 1);
         }
@@ -531,12 +569,14 @@
             var roofPreviousZ = roof.z;
             roof.z += speed * 1.18 * dt;
             var roofCrossedPlayerLine = roofPreviousZ < hitLineZ && roof.z >= hitLineZ;
-            if (!roof.resolved && roofCrossedPlayerLine && trainRideLeft > 0) {
+            if (!roof.resolved && roofCrossedPlayerLine && trainRideLeft > 0 && trainBoardingLeft <= 0) {
                 if (roof.type === "roofCoin") {
                     coinCount++; score += 100; combo++;
                 } else {
                     var roofCleared = jetpackLeft > 0 ||
-                        (roof.type === "roofBeam" ? slidePose >= 0.52 : jumpHeight >= 32);
+                        (roof.type === "roofBeam"
+                            ? (starAid ? carDiveLeft > 0 : slidePose >= 0.52)
+                            : jumpHeight >= 32);
                     if (!roofCleared) {
                         damageRunner(laneX(trainRideLane, 0.96), livingStonePlayer.y);
                         roof.hit = true;
@@ -724,7 +764,16 @@
         c.beginPath();c.moveTo(x+12*s,y-34*s);c.lineTo(x+6*s,y-26*s);c.lineTo(x+13*s,y-19*s);c.stroke();c.shadowBlur=0;c.restore();
     }
     function drawPrimeChaseObstacle(c,ob,x,y,s) {
-        if(ob.type==="train"){drawTrain(c,x,y,s);return;}
+        if(ob.type==="train"){
+            drawTrain(c,x,y,s);
+            if(ob.z>.48&&ob.z<.91){
+                c.save();c.fillStyle="rgba(8,12,18,.84)";c.strokeStyle="#ffe2a4";c.lineWidth=1.2*s;
+                c.fillRect(x-42*s,y-84*s,84*s,15*s);c.strokeRect(x-42*s,y-84*s,84*s,15*s);
+                c.fillStyle="#fff0cb";c.font="900 "+Math.max(7,9*s)+"px Arial";c.textAlign="center";c.textBaseline="middle";
+                c.fillText("↑ НА КРЫШУ",x,y-76*s);c.restore();
+            }
+            return;
+        }
         if(ob.type==="gap"){
             c.save();c.shadowColor="#ff5c35";c.shadowBlur=reduced?0:12*s;c.fillStyle="#08090e";c.strokeStyle="#e98754";c.lineWidth=2*s;
             c.beginPath();c.ellipse(x,y-3*s,31*s,11*s,0,0,Math.PI*2);c.fill();c.stroke();
@@ -944,8 +993,8 @@
     }
     function drawRoofObstacle(c, item, now) {
         var z = clamp(item.z, 0, 1.05);
-        var x = laneX(trainRideLane, 0.55 + z * 0.37);
-        var y = 316 + z * 95;
+        var x = laneX(trainRideLane, 0.93);
+        var y = trainRoofObstacleY(z);
         var scale = 0.35 + z * 1.05;
         c.save();
         if (item.type === "roofBeam" && superMode) {
@@ -1274,7 +1323,8 @@
         if (!active) return;
         active = false;
         introFinished = false;
-        trainRideLeft = 0; trainRideObstacle = null; trainDropLeft = 0; magnetLeft = 0; superJumpLeft = 0; jetpackLeft = 0;
+        trainRideLeft = 0; trainRideObstacle = null; trainDropLeft = 0;
+        trainBoardingLeft = 0; trainDropStartY = 422; trainBoardingStartY = 422; magnetLeft = 0; superJumpLeft = 0; jetpackLeft = 0;
         hoverboardCharges = 0; hoverboardLeft = 0; boardGuardLeft = 0; slidePose = 0; jumpHeightCurrent = 0; hitGraceLeft = 0; carImpactFlash = 0;
         carDiveLeft = 0; carDiveCooldown = 0; carDiveOffset = 0;
         unbindControls();
@@ -1350,7 +1400,9 @@
         startedAt = clock(); lastAt = startedAt; elapsed = 0;
         lane = 1; laneVisual = 1; jumpLeft = 0; slideLeft = 0; slidePose = 0;
         spawnClock = 0; powerupClock = 0; roofSpawnClock = 0; trackOffset = 0; distance = 0; coinCount = 0; score = 0; combo = 0; lastHud = -1;
-        trainRideLeft = 0; trainRideLane = 1; trainRideObstacle = null; trainDropLeft = 0; jumpTotal = 0.78; jumpBaseHeight = 78; jumpHeightCurrent = 0;
+        trainRideLeft = 0; trainRideLane = 1; trainRideObstacle = null; trainDropLeft = 0;
+        trainBoardingLeft = 0; trainBoardingStartY = 422; trainDropStartY = 422; trainDropTotal = 0.42;
+        jumpTotal = 0.78; jumpBaseHeight = 78; jumpHeightCurrent = 0;
         magnetLeft = 0; superJumpLeft = 0; jetpackLeft = 0; hoverboardCharges = 0; hoverboardLeft = 0; boardGuardLeft = 0;
         hitGraceLeft = 0; carImpactFlash = 0; carDiveLeft = 0; carDiveCooldown = 0; carDiveOffset = 0;
         starGuard = starAid; nextGuard = 7000; nextStrike = 4400;
