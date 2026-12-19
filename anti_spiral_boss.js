@@ -10,9 +10,9 @@
     let asGraphicsChoicePending = false;
     let asState = "idle";
     let asAnimFrame = null;
-    // The phone-light profile uses the browser's real RAF, avoiding multiple full
-    // canvas renders during FPS-FIX catch-up. Simulation time is accumulated below.
-    let asUsesDirectMobileRAF = false;
+    // Full PC and phone-light profiles use native RAF, avoiding repeated full-canvas
+    // renders during FPS-FIX catch-up. Simulation time is accumulated below.
+    let asUsesDirectRAF = false;
     let asDirectNativeLastTimestamp = null;
     let asDirectNativeAccumulator = 0;
     let asMusic = null;
@@ -370,9 +370,9 @@
             asFlash=Math.max(asFlash,6);asFlashColor=color;
             asShake=Math.max(asShake,asPlayerScaleMode===2?10:5);
             asSound(asPlayerScaleMode===.5?560:asPlayerScaleMode===2?95:300,asPlayerScaleMode===2?"sawtooth":"triangle",.28,.11);
-            for(let i=0;i<(asFramePotatoGraphics?0:26);i++){
+            for(let i=0;i<26;i++){
                 const angle=Math.PI*2*i/26,speed=1.3+Math.random()*3.5;
-                if (!asFramePotatoGraphics) asParticles.push({x:asPlayer.x,y:asPlayer.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:16+Math.floor(Math.random()*10),maxLife:26,color:i%3===0?"#ffffff":color,size:1.6+Math.random()*3});
+                if (true) asParticles.push({x:asPlayer.x,y:asPlayer.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:16+Math.floor(Math.random()*10),maxLife:26,color:i%3===0?"#ffffff":color,size:1.6+Math.random()*3});
             }
         }
     }
@@ -665,7 +665,7 @@
         for (let i = 0; i < 18; i++) {
             const angle = Math.PI * 2 * i / 18;
             const speed = 1.4 + Math.random() * 3.2;
-            if (!asFramePotatoGraphics) asParticles.push({
+            if (true) asParticles.push({
                 x: asBoss.x, y: asBoss.y + 28,
                 vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
                 life: 15 + Math.floor(Math.random() * 8), maxLife: 23,
@@ -714,7 +714,7 @@
             for (let burst = 0; burst < 42; burst++) {
                 const angle = Math.PI * 2 * burst / 42;
                 const speed = 2 + Math.random() * 5;
-                if (!asFramePotatoGraphics) asParticles.push({
+                if (true) asParticles.push({
                     x:asBoss.x, y:asBoss.y + 25,
                     vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed,
                     life:24+Math.floor(Math.random()*12), maxLife:36,
@@ -818,7 +818,7 @@
         for (let i = 0; i < 8; i++) {
             const a = Math.random() * Math.PI * 2;
             const sp = 1 + Math.random() * 4;
-            if (!asFramePotatoGraphics) asParticles.push({x:asBoss.x,y:asBoss.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:22,maxLife:22,color:gateReached?"#ff456b":"#50d6ff",size:2+Math.random()*3});
+            if (true) asParticles.push({x:asBoss.x,y:asBoss.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:22,maxLife:22,color:gateReached?"#ff456b":"#50d6ff",size:2+Math.random()*3});
         }
         if (!gateReached) asSound(440 + Math.random()*180, "triangle", 0.08, 0.035);
         if (asBossHp <= 0 && asPhase >= 4 && asPocketDimensionClears >= 3) asWin();
@@ -880,9 +880,9 @@
         asText(asPlayer.x, asPlayer.y - 22, (label || "ГРАВИТАЦИОННЫЙ УДАР") + " -" + amount, "#70d9ff", 42);
         asSound(110, "sawtooth", 0.22, 0.09);
         // Contact hit: burst of luminous fragments and a pair of expanding rings.
-        for(let i=0;i<(asFramePotatoGraphics?0:26);i++){
+        for(let i=0;i<26;i++){
             const angle=Math.PI*2*i/26+(Math.random()-.5)*.18, speed=1.8+Math.random()*4.6;
-            if (!asFramePotatoGraphics) asParticles.push({x:asPlayer.x,y:asPlayer.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:18+Math.floor(Math.random()*16),maxLife:34,color:i%3===0?"#ffffff":(i%2?"#69eaff":"#bd75ff"),size:1.8+Math.random()*3.5});
+            if (true) asParticles.push({x:asPlayer.x,y:asPlayer.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:18+Math.floor(Math.random()*16),maxLife:34,color:i%3===0?"#ffffff":(i%2?"#69eaff":"#bd75ff"),size:1.8+Math.random()*3.5});
         }
         if(typeof window.antiSpiralAddShockwave==="function"){
             window.antiSpiralAddShockwave(asPlayer.x,asPlayer.y,"#64dbff",2,22,2);
@@ -941,7 +941,7 @@
                 if (asMugannExplosions[i] && asMugannExplosions[i].kind === "blast") activeBlasts++;
             }
         }
-        const blastLimit = asFramePotatoGraphics ? 3 : 12;
+        const blastLimit = 12;
         if (!reduceGraphics || activeBlasts < blastLimit) {
             asMugannExplosions.push({
                 kind: "blast", x: x, y: y, scale: power,
@@ -959,7 +959,7 @@
         for (let i = 0; i < sparks; i++) {
             const angle = Math.PI * 2 * i / Math.max(1, sparks) + (Math.random() - .5) * .24;
             const speed = (2.1 + Math.random() * 4.6) * power;
-            if (!asFramePotatoGraphics) asParticles.push({
+            if (true) asParticles.push({
                 x: x, y: y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
                 life: 14 + Math.floor(Math.random() * 13), maxLife: 27,
                 color: palette[i % palette.length], size: 1.8 + Math.random() * 3.2 * power
@@ -1028,7 +1028,7 @@
         for (let p = 0; p < 7; p++) {
             const angle = Math.atan2(ny, nx) + Math.PI + (Math.random() - .5) * 1.15;
             const speed = 1 + Math.random() * 2.4;
-            if (!asFramePotatoGraphics) asParticles.push({
+            if (true) asParticles.push({
                 x: bullet.x, y: bullet.y,
                 vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
                 life: 9 + Math.floor(Math.random() * 6), maxLife: 15,
@@ -1078,7 +1078,7 @@
             for (let p = 0; p < 12; p++) {
                 const angle = Math.atan2(ny, nx) + Math.PI + (Math.random() - .5) * 1.3;
                 const speed = 1.2 + Math.random() * 3;
-                if (!asFramePotatoGraphics) asParticles.push({
+                if (true) asParticles.push({
                     x: shard.x, y: shard.y,
                     vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
                     life: 10 + Math.floor(Math.random() * 7), maxLife: 17,
@@ -1152,12 +1152,7 @@
     function asDrawMugannVoxelBlock(c, block, x, y, scale, alpha, reduceGraphics) {
         const w = block.size * scale;
         const h = block.size * .78 * scale;
-        if (asFramePotatoGraphics) {
-            c.save(); c.translate(x, y); c.rotate(block.rotation); c.globalAlpha = alpha;
-            c.fillStyle = block.bright ? "#76152b" : "#430b1a";
-            c.fillRect(-w * .65, -h * .5, w * 1.3, h);
-            c.restore(); return;
-        }
+        
         c.save();
         c.translate(x, y);
         c.rotate(block.rotation);
@@ -1280,11 +1275,7 @@
     function asDrawMugannShardShape(c, shard, reduceGraphics) {
         const r = shard.size;
         const alpha = Math.min(1, Math.max(0, shard.life / 24));
-        if (asFramePotatoGraphics) {
-            c.save(); c.globalAlpha = alpha; c.fillStyle = shard.edgeColor || shard.fillColor || "#ffffff";
-            c.fillRect(shard.x - r * .55, shard.y - r * .55, r * 1.1, r * 1.1);
-            c.restore(); return;
-        }
+        
         c.save();
         c.translate(shard.x, shard.y);
         c.rotate(shard.rotation);
@@ -1405,7 +1396,7 @@
             const angle=Math.PI*2*i/34;
             const speed=1.1+Math.random()*3.8;
             const colors=["#ffffff","#ff6bd2","#67eaff","#e6ff71","#a4ff6a"];
-            if (!asFramePotatoGraphics) asParticles.push({
+            if (true) asParticles.push({
                 x:originX,y:originY,
                 vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
                 life:18+Math.floor(Math.random()*15),maxLife:33,
@@ -1479,21 +1470,7 @@
             c.save();
             c.translate(mugann.x, mugann.y);
 
-            if (asFramePotatoGraphics) {
-                c.fillStyle = "#4a4b53";
-                c.beginPath(); c.ellipse(0, -29, 37, 11.5, 0, 0, Math.PI * 2); c.fill();
-                c.fillStyle = "#873b4a";
-                c.beginPath();
-                c.moveTo(-10,-13); c.lineTo(0,-18); c.lineTo(10,-13);
-                c.lineTo(13,-2); c.lineTo(8,12); c.lineTo(0,18);
-                c.lineTo(-8,12); c.lineTo(-13,-2); c.closePath(); c.fill();
-                c.fillStyle = "#666873";
-                c.fillRect(-27, -7, 9, 19); c.fillRect(18, -7, 9, 19);
-                c.save(); c.rotate(mugann.angle);
-                c.fillStyle = "#34313a"; c.fillRect(7, -3, 16, 6);
-                c.fillStyle = mugann.flash > 0 ? "#ffffff" : "#ff7ca6";
-                c.fillRect(17, -2, 5, 4); c.restore();
-            } else {
+            
                 // Thin protective field around the hovering, faceless machine.
                 c.globalAlpha = .11 + Math.abs(Math.sin(asFrame*.08+mugann.phase))*.045;
                 c.strokeStyle = "#ff79a7";
@@ -1622,7 +1599,7 @@
                 }
                 c.restore();
     
-            }
+            
             c.restore();
 
             // Mugann durability is intentionally hidden. Its destruction is a one-hit event.
@@ -1632,9 +1609,8 @@
         for (let i = asMugannBullets.length - 1; i >= 0; i--) {
             const bullet = asMugannBullets[i];
             const previousX = bullet.x, previousY = bullet.y;
-            if (asFramePotatoGraphics) bullet.trail.length = 0;
-            else bullet.trail.push({x:bullet.x,y:bullet.y});
-            const trailLimit = asFramePotatoGraphics ? 0 : (reduceGraphics ? 4 : 9);
+            bullet.trail.push({x:bullet.x,y:bullet.y});
+            const trailLimit = reduceGraphics ? 4 : 9;
             if (bullet.trail.length > trailLimit) bullet.trail.shift();
             const nextX = bullet.x + bullet.vx * asTimeScale;
             const nextY = bullet.y + bullet.vy * asTimeScale;
@@ -1646,14 +1622,11 @@
             bullet.life -= asTimeScale;
             if (asPlayer.invuln <= 0 && typeof window.MBImAuraTryDestroyAttack === "function" &&
                 window.MBImAuraTryDestroyAttack(bullet, bullet.x, bullet.y, asPlayer.x, asPlayer.y)) {
-                if (!asFramePotatoGraphics) asParticles.push({x:bullet.x,y:bullet.y,vx:0,vy:0,life:16,maxLife:16,color:"#c77dff",size:5});
+                if (true) asParticles.push({x:bullet.x,y:bullet.y,vx:0,vy:0,life:16,maxLife:16,color:"#c77dff",size:5});
                 asMugannBullets.splice(i,1);
                 continue;
             }
-            if (asFramePotatoGraphics) {
-                c.fillStyle = "#ff287b";
-                c.beginPath(); c.arc(bullet.x, bullet.y, bullet.radius, 0, Math.PI * 2); c.fill();
-            } else {
+            
                 c.save();
                 c.lineCap = "round";
                 c.lineJoin = "round";
@@ -1684,7 +1657,7 @@
                 c.fillStyle = "#ffffff";
                 c.beginPath(); c.arc(bullet.x-1.6,bullet.y-1.6,bullet.radius*.43,0,Math.PI*2); c.fill();
                 c.restore();
-            }
+            
 
             if (asPlayerTouchesCircle(bullet.x,bullet.y,bullet.radius,.72)) {
                 if (typeof window.MBUsoppBounceAttack === "function" &&
@@ -1713,7 +1686,7 @@
             shard.life -= asTimeScale;
             if (asPlayer.invuln <= 0 && typeof window.MBImAuraTryDestroyAttack === "function" &&
                 window.MBImAuraTryDestroyAttack(shard, shard.x, shard.y, asPlayer.x, asPlayer.y)) {
-                if (!asFramePotatoGraphics) asParticles.push({x:shard.x,y:shard.y,vx:0,vy:0,life:16,maxLife:16,color:"#c77dff",size:5});
+                if (true) asParticles.push({x:shard.x,y:shard.y,vx:0,vy:0,life:16,maxLife:16,color:"#c77dff",size:5});
                 asMugannShards.splice(i,1);
                 continue;
             }
@@ -2914,7 +2887,7 @@
         asWinPending=true; asState="victory"; asAttacks=[];
         asText(200,245,"НЕВОЗМОЖНО...","#ffffff",120);
         asFlash=28; asFlashColor="#ffffff"; asShake=22;
-        for(let i=0;i<(asFramePotatoGraphics?0:70);i++){const a=Math.random()*Math.PI*2,s=1+Math.random()*7;if (!asFramePotatoGraphics) asParticles.push({x:asBoss.x,y:asBoss.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:45,maxLife:45,color:i%2?"#54d6ff":"#b45bff",size:2+Math.random()*5});}
+        for(let i=0;i<70;i++){const a=Math.random()*Math.PI*2,s=1+Math.random()*7;if (true) asParticles.push({x:asBoss.x,y:asBoss.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:45,maxLife:45,color:i%2?"#54d6ff":"#b45bff",size:2+Math.random()*5});}
         asSound(740,"sine",0.75,0.16);
         setTimeout(function(){
             asStop();
@@ -2972,14 +2945,14 @@
         if (typeof window.MBUniqueBossFightFinish === "function") window.MBUniqueBossFightFinish("anti_spiral", "abandoned");
         asGraphicsChoicePending = false;
         asFrameReduceGraphics = false;
-        asFramePotatoGraphics = false;
+        asFrameFullGraphics = false;
         asPerfFrameCount = 0; asPerfFrameTotalMs = 0; asPerfFrameMaxMs = 0;
         asPerfLastStats = { samples: 0, averageRenderMs: 0, maxRenderMs: 0, attacks: 0, turrets: 0, shards: 0 };
         if (typeof window.MBEndBossGraphicsModeForFight === "function") window.MBEndBossGraphicsModeForFight();
         asActive=false; asAimMode=false; asSlowUntilReal=0; asTimeScale=1; asPreviousTimeScale=1; asCloneMode=false;asClones=[];asCloneUntil=0;asCloneNextShuffleAt=0;asClonePhase="idle";asCloneStageUntil=0;asArenaLockUntil=0;asArenaWarpUntil=0; window.antiSpiralBossActive=false;
         if(asAnimFrame) asCancelRenderFrame(asAnimFrame);
         asAnimFrame=null;
-        asUsesDirectMobileRAF=false;asDirectNativeLastTimestamp=null;asDirectNativeAccumulator=0;
+        asUsesDirectRAF=false;asDirectNativeLastTimestamp=null;asDirectNativeAccumulator=0;
         asUnbind(); stopASMusic();
         asCharging=false; asChargeFrames=0; asLastDamageAt=0; asNextShotAt=0; asPointerChargeMode=false; asDrillShots=[];asMuganns=[];asMugannBullets=[];asMugannShards=[];asMugannExplosions=[];
         if(asControls && asControls.row && asControls.row.parentNode) asControls.row.parentNode.removeChild(asControls.row);
@@ -3002,7 +2975,7 @@
         for (let q = 0; q < amount; q++) {
             const angle = Math.PI * 2 * q / amount + Math.random() * .16;
             const speed = 1.5 + Math.random() * (2.5 + power * 4);
-            if (!asFramePotatoGraphics) asParticles.push({
+            if (true) asParticles.push({
                 x:x, y:y, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed,
                 life:16 + Math.random()*10, maxLife:26,
                 color:q%3===0?"#ffffff":(q%2?color:"#bca0ff"),
@@ -3029,7 +3002,7 @@
         asShake = Math.max(asShake, 3 + power * 5);
         for (let p = 0; p < 7; p++) {
             const ang = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 3;
-            if (!asFramePotatoGraphics) asParticles.push({
+            if (true) asParticles.push({
                 x: seal.x, y: seal.y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
                 life: 20, maxLife: 20, color: "#c681ff", size: 2 + Math.random() * 2
             });
@@ -3067,18 +3040,11 @@
             shot.x += shot.vx / speed * step; shot.y += shot.vy / speed * step;
             shot.travelled = (shot.travelled || 0) + step; shot.life-=asTimeScale; shot.phase += .28*asTimeScale;
             shot.trail = shot.trail || [];
-            if (!asFramePotatoGraphics) shot.trail.push({x:shot.x,y:shot.y});
+            if (true) shot.trail.push({x:shot.x,y:shot.y});
             else shot.trail.length = 0;
-            const drillTrailLimit = asFramePotatoGraphics ? 0 : (reduceGraphics ? 4 : 11);
+            const drillTrailLimit = reduceGraphics ? 4 : 11;
             if (shot.trail.length > drillTrailLimit) shot.trail.shift();
-            if (asFramePotatoGraphics) {
-                const potatoRadius = shot.radius * (.94 + shot.charge * .18);
-                c.save(); c.translate(shot.x, shot.y);
-                c.rotate(Math.atan2(shot.vy, shot.vx) + Math.PI / 2);
-                c.fillStyle = shot.charge > .78 ? "#a56bff" : "#30c5ff";
-                c.fillRect(-potatoRadius * .48, -potatoRadius * 1.35, potatoRadius * .96, potatoRadius * 2.7);
-                c.restore();
-            } else {
+            
                 // This after-image belongs to the player's drill, not the boss's projectiles.
                 c.save(); c.lineCap="round"; c.lineJoin="round";
                 for (let t=1;t<shot.trail.length;t++) {
@@ -3115,7 +3081,7 @@
                 c.beginPath();c.moveTo(-radius*1.28,0);c.lineTo(radius*1.28,0);
                 c.moveTo(0,-radius*1.4);c.lineTo(0,radius*1.4);c.stroke();
                 c.restore();
-            }
+            
 
             if (asCloneMode) {
                 let hitClone = null;
@@ -3140,7 +3106,7 @@
                         asText(200, 132, "ВСЕ ФАЛЬШИВКИ РАССЫПАЛИСЬ!", "#8ff8ff", 76);
                         for (let q = 0; q < 28; q++) {
                             const ang = Math.PI * 2 * q / 28, speed = 1.5 + Math.random() * 4;
-                            if (!asFramePotatoGraphics) asParticles.push({x:shot.x,y:shot.y,vx:Math.cos(ang)*speed,vy:Math.sin(ang)*speed,life:24,maxLife:24,color:q%2?"#6deaff":"#bd82ff",size:2+Math.random()*3});
+                            if (true) asParticles.push({x:shot.x,y:shot.y,vx:Math.cos(ang)*speed,vy:Math.sin(ang)*speed,life:24,maxLife:24,color:q%2?"#6deaff":"#bd82ff",size:2+Math.random()*3});
                         }
                         asSound(780, "triangle", .4, .13);
                     } else {
@@ -3148,7 +3114,7 @@
                         asText(hitClone.x, hitClone.y + 48, "ФАЛЬШИВКА!", "#c4a5ff", 48);
                         for (let q = 0; q < 12; q++) {
                             const ang = Math.PI * 2 * q / 12, speed = 1 + Math.random() * 3;
-                            if (!asFramePotatoGraphics) asParticles.push({x:hitClone.x,y:hitClone.y,vx:Math.cos(ang)*speed,vy:Math.sin(ang)*speed,life:18,maxLife:18,color:"#9e73ff",size:2+Math.random()*2});
+                            if (true) asParticles.push({x:hitClone.x,y:hitClone.y,vx:Math.cos(ang)*speed,vy:Math.sin(ang)*speed,life:18,maxLife:18,color:"#9e73ff",size:2+Math.random()*2});
                         }
                         const remainingClones = asClones.filter(function(clone) { return clone.alive; });
                         if (remainingClones.length === 1 && remainingClones[0].isOriginal) {
@@ -3221,7 +3187,7 @@
         }
     }
     let asFrameReduceGraphics = false;
-    let asFramePotatoGraphics = false;
+    let asFrameFullGraphics = false;
     let asPerfFrameCount = 0;
     let asPerfFrameTotalMs = 0;
     let asPerfFrameMaxMs = 0;
@@ -3652,7 +3618,7 @@
         c.translate(x, y);
         c.globalAlpha = alpha;
         if (reduce) {
-            // Flat, readable planets for phone/Potato profiles: no shader gradients or cloud texture.
+            // Flat, readable planets for phone-light profile: no shader gradients or cloud texture.
             c.fillStyle = deep;
             c.beginPath(); c.arc(0, 0, radius, 0, Math.PI * 2); c.fill();
             c.save();
@@ -3838,33 +3804,61 @@
             "@media(max-width:360px){#arenaOverlay.anti-spiral-arena #arenaBossName{font-size:18px!important}}";
         document.head.appendChild(style);
     }
+    let asArenaAtmosphereCacheCanvas = null;
+    let asArenaAtmosphereCacheWidth = 0;
+    let asArenaAtmosphereCacheHeight = 0;
+    function asGetArenaAtmosphereCache(width,height) {
+        // Quantize cache dimensions so fractional arena easing does not rebuild it every frame.
+        const w=Math.max(1,Math.round(width/4)*4),h=Math.max(1,Math.round(height/4)*4);
+        if(asArenaAtmosphereCacheCanvas&&w===asArenaAtmosphereCacheWidth&&h===asArenaAtmosphereCacheHeight)return asArenaAtmosphereCacheCanvas;
+        try {
+            const surface=document.createElement("canvas");surface.width=w;surface.height=h;
+            const b=surface.getContext("2d");if(!b)return null;
+            const bg=b.createLinearGradient(0,0,w,h);
+            bg.addColorStop(0,"#070719");bg.addColorStop(.5,"#0b0b29");bg.addColorStop(1,"#030712");
+            b.fillStyle=bg;b.fillRect(0,0,w,h);
+            const nebula=b.createRadialGradient(w*.64,h*.42,2,w*.64,h*.42,w*.72);
+            nebula.addColorStop(0,"rgba(130,63,204,.28)");nebula.addColorStop(.48,"rgba(48,91,189,.14)");nebula.addColorStop(1,"rgba(0,0,0,0)");
+            b.fillStyle=nebula;b.fillRect(0,0,w,h);
+            const cyan=b.createRadialGradient(w*.24,h*.8,1,w*.24,h*.8,w*.6);
+            cyan.addColorStop(0,"rgba(0,193,235,.17)");cyan.addColorStop(1,"rgba(0,0,0,0)");
+            b.fillStyle=cyan;b.fillRect(0,0,w,h);
+            b.strokeStyle="rgba(91,196,255,.075)";b.lineWidth=1;
+            for(let x=22;x<w;x+=44){b.beginPath();b.moveTo(x,0);b.lineTo(x,h);b.stroke();}
+            for(let y=24;y<h;y+=44){b.beginPath();b.moveTo(0,y);b.lineTo(w,y);b.stroke();}
+            asArenaAtmosphereCacheCanvas=surface;asArenaAtmosphereCacheWidth=w;asArenaAtmosphereCacheHeight=h;
+            return surface;
+        } catch(e) { return null; }
+    }
     function asDrawArenaAtmosphere(c, now, left, top, width, height) {
         c.save();
         c.beginPath();c.rect(left,top,width,height);c.clip();
-        if (asFramePotatoGraphics) {
-            c.fillStyle = "#050510";
-            c.fillRect(left, top, width, height);
-            c.restore();
-            return;
+        
+        const cachedBase = asFrameFullGraphics ? asGetArenaAtmosphereCache(width,height) : null;
+        if (cachedBase) {
+            c.drawImage(cachedBase,left,top,width,height);
+        } else {
+            const bg=c.createLinearGradient(left,top,left+width,top+height);
+            bg.addColorStop(0,"#070719");bg.addColorStop(.5,"#0b0b29");bg.addColorStop(1,"#030712");
+            c.fillStyle=bg;c.fillRect(left,top,width,height);
+            const nebula=c.createRadialGradient(left+width*.64,top+height*.42,2,left+width*.64,top+height*.42,width*.72);
+            nebula.addColorStop(0,"rgba(130,63,204,.28)");nebula.addColorStop(.48,"rgba(48,91,189,.14)");nebula.addColorStop(1,"rgba(0,0,0,0)");
+            c.fillStyle=nebula;c.fillRect(left,top,width,height);
+            const cyan=c.createRadialGradient(left+width*.24,top+height*.8,1,left+width*.24,top+height*.8,width*.6);
+            cyan.addColorStop(0,"rgba(0,193,235,.17)");cyan.addColorStop(1,"rgba(0,0,0,0)");
+            c.fillStyle=cyan;c.fillRect(left,top,width,height);
         }
-        const bg=c.createLinearGradient(left,top,left+width,top+height);
-        bg.addColorStop(0,"#070719");bg.addColorStop(.5,"#0b0b29");bg.addColorStop(1,"#030712");
-        c.fillStyle=bg;c.fillRect(left,top,width,height);
-        const nebula=c.createRadialGradient(left+width*.64,top+height*.42,2,left+width*.64,top+height*.42,width*.72);
-        nebula.addColorStop(0,"rgba(130,63,204,.28)");nebula.addColorStop(.48,"rgba(48,91,189,.14)");nebula.addColorStop(1,"rgba(0,0,0,0)");
-        c.fillStyle=nebula;c.fillRect(left,top,width,height);
-        const cyan=c.createRadialGradient(left+width*.24,top+height*.8,1,left+width*.24,top+height*.8,width*.6);
-        cyan.addColorStop(0,"rgba(0,193,235,.17)");cyan.addColorStop(1,"rgba(0,0,0,0)");
-        c.fillStyle=cyan;c.fillRect(left,top,width,height);
         c.save();c.translate(200,top+height*.47);c.rotate(now*.0001);
         for(let i=0;i<6;i++){
             c.beginPath();c.ellipse(0,0,width*(.12+i*.075),height*(.035+i*.022),i*.19,0,Math.PI*1.72);
             c.strokeStyle="rgba(163,121,255,"+(.06+i*.014)+")";c.lineWidth=1;c.stroke();
         }
         c.restore();
-        c.strokeStyle="rgba(91,196,255,.075)";c.lineWidth=1;
-        for(let x=left+22;x<left+width;x+=44){c.beginPath();c.moveTo(x,top);c.lineTo(x,top+height);c.stroke();}
-        for(let y=top+24;y<top+height;y+=44){c.beginPath();c.moveTo(left,y);c.lineTo(left+width,y);c.stroke();}
+        if (!cachedBase) {
+            c.strokeStyle="rgba(91,196,255,.075)";c.lineWidth=1;
+            for(let x=left+22;x<left+width;x+=44){c.beginPath();c.moveTo(x,top);c.lineTo(x,top+height);c.stroke();}
+            for(let y=top+24;y<top+height;y+=44){c.beginPath();c.moveTo(left,y);c.lineTo(left+width,y);c.stroke();}
+        }
         for(let i=0;i<58;i++){
             const x=left+((i*73+Math.sin(now*.001+i)*13)%(Math.max(1,width-2)));
             const y=top+((i*127+now*(.008+(i%4)*.003))%(Math.max(1,height-2)));
@@ -4253,7 +4247,7 @@
             for (let i = 0; i < 42; i++) {
                 const a = Math.random() * Math.PI * 2;
                 const sp = 2 + Math.random() * 5;
-                if (!asFramePotatoGraphics) asParticles.push({
+                if (true) asParticles.push({
                     x: asBoss.x, y: asBoss.y + 40,
                     vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
                     life: 38, maxLife: 38,
@@ -4281,7 +4275,7 @@
         asMiniCollected++;
         for (let p = 0; p < 12; p++) {
             const a = p * Math.PI / 6;
-            if (!asFramePotatoGraphics) asParticles.push({
+            if (true) asParticles.push({
                 x: spiral.x, y: spiral.y,
                 vx: Math.cos(a) * (1.5 + Math.random() * 2.3),
                 vy: Math.sin(a) * (1.5 + Math.random() * 2.3),
@@ -4308,7 +4302,7 @@
             for (let p = 0; p < 30; p++) {
                 const angle = Math.PI * 2 * p / 30;
                 const speed = 1.2 + Math.random() * 3.2;
-                if (!asFramePotatoGraphics) asParticles.push({
+                if (true) asParticles.push({
                     x: asMiniSealX, y: asMiniSealY,
                     vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
                     life: 22 + Math.floor(Math.random() * 12), maxLife: 34,
@@ -4360,7 +4354,7 @@
                     asSound(105,"sawtooth",.24,.1);
                     for(let p=0;p<20;p++){
                         const angle=Math.PI*2*p/20,speed=1.4+Math.random()*3.5;
-                        if (!asFramePotatoGraphics) asParticles.push({x:asPlayer.x,y:asPlayer.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:16,maxLife:16,color:p%3===0?"#ffffff":"#ff609b",size:1.8+Math.random()*3});
+                        if (true) asParticles.push({x:asPlayer.x,y:asPlayer.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:16,maxLife:16,color:p%3===0?"#ffffff":"#ff609b",size:1.8+Math.random()*3});
                     }
                     if(asMiniLaserHits>=3){
                         asFinishBrokenReality(false,now,true);
@@ -4676,13 +4670,13 @@
         c.restore();
     }
     function asRequestRenderFrame() {
-        if (asUsesDirectMobileRAF && typeof window.MBRequestAnimationFrameDirect === "function") {
+        if (asUsesDirectRAF && typeof window.MBRequestAnimationFrameDirect === "function") {
             return window.MBRequestAnimationFrameDirect(asRender);
         }
         return requestAnimationFrame(asRender);
     }
     function asCancelRenderFrame(frameId) {
-        if (asUsesDirectMobileRAF && typeof window.MBCancelAnimationFrameDirect === "function") {
+        if (asUsesDirectRAF && typeof window.MBCancelAnimationFrameDirect === "function") {
             window.MBCancelAnimationFrameDirect(frameId);
         } else {
             cancelAnimationFrame(frameId);
@@ -4693,7 +4687,7 @@
         if(!asActive) return;
         const rafNow = Number(now) || performance.now();
         let asDirectFrameElapsed = 0;
-        if (asUsesDirectMobileRAF) {
+        if (asUsesDirectRAF) {
             // Run no more than one visible render per browser frame. At 90/120 Hz,
             // accumulate refresh intervals until one 60 Hz game step is due.
             // At 30/20 FPS, consume the elapsed interval in one scaled simulation step.
@@ -4716,16 +4710,14 @@
             }
         }
         const asPerfStartedAt = performance.now();
-        // Full keeps the original visuals. Potato is enabled only after the opening
+        // Full graphics retain the original visuals throughout the encounter.
         // cinematic, so selecting it cannot alter the intro animation.
         const graphicsMode = window.__mbBossGraphicsModeForFight;
         const fullGraphicsForFight = graphicsMode === "full";
-        const potatoGraphicsForFight = graphicsMode === "potato" && asState !== "cinematic";
-        const reduceBossEffects = !fullGraphicsForFight && (potatoGraphicsForFight ||
-            !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects()));
+        const reduceBossEffects = !fullGraphicsForFight &&
+            !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
         asFrameReduceGraphics = reduceBossEffects;
-        asFramePotatoGraphics = potatoGraphicsForFight;
-        if (asFramePotatoGraphics && asParticles.length) asParticles.length = 0;
+        asFrameFullGraphics = fullGraphicsForFight;
         const mediumGraphics = !!(window.MBIsMediumGraphics && window.MBIsMediumGraphics());
         if (reduceBossEffects) {
             // Light mode keeps camera shake and all character models. Remove screen flashes
@@ -4739,17 +4731,17 @@
         if (!asClockReady || asLastRafTimestamp === null) {
             asClockReady = true; asGameClock = rafNow; asLastRafTimestamp = rafNow;
         }
-        const elapsed = asUsesDirectMobileRAF ? asDirectFrameElapsed : Math.max(0, rafNow - asLastRafTimestamp);
+        const elapsed = asUsesDirectRAF ? asDirectFrameElapsed : Math.max(0, rafNow - asLastRafTimestamp);
         asLastRafTimestamp = rafNow;
         const pucciWorldScale = window.MBPucciIsMadeInHeavenActive && window.MBPucciIsMadeInHeavenActive()
             ? window.MBPucciGetWorldTimeMultiplier() : 1;
         const asWorldSlowActive = rafNow < asSlowUntilReal;
         var takabaWorldStopped = typeof _superState !== "undefined" && _superState.takabaTimeStop === true;
         const asWorldTimeScale = takabaWorldStopped ? 0 : (asWorldSlowActive ? .5 : 1) * pucciWorldScale;
-        const asMobileFrameStep = asUsesDirectMobileRAF
+        const asDirectFrameStep = asUsesDirectRAF
             ? Math.max(.25, Math.min(3, elapsed / (1000 / 60)))
             : 1;
-        asTimeScale = asWorldTimeScale * asMobileFrameStep;
+        asTimeScale = asWorldTimeScale * asDirectFrameStep;
         if (asAimMode && !asWorldSlowActive) {
             asAimMode = false;
             asUpdateControls();
@@ -4844,7 +4836,7 @@
             asDrawSeals(c,now);
             asDrawBoss(c,now);
             asDrawMuganns(c,now);
-            if (!asFramePotatoGraphics) asDrawReassemblyEffect(c,now);
+            if (true) asDrawReassemblyEffect(c,now);
             // The pull is visual as well as physical.
             c.save();c.globalAlpha=.12+.05*Math.sin(now/180);c.strokeStyle="#50cfff";c.lineWidth=1;
             for(let i=0;i<5;i++){c.beginPath();c.arc(asBoss.x,asBoss.y,asBoss.size+18+i*19,0,Math.PI*2);c.stroke();}c.restore();
@@ -4963,7 +4955,7 @@
                             asFlash=Math.max(asFlash,13);asFlashColor="#53eaff";asShake=Math.max(asShake,12);
                             for(let q=0;q<30;q++){
                                 const ang=Math.PI*2*q/30,sp=1.5+Math.random()*4;
-                                if (!asFramePotatoGraphics) asParticles.push({x:safe.x,y:safe.y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:30,maxLife:30,color:q%2?"#64edff":"#c17aff",size:2+Math.random()*3});
+                                if (true) asParticles.push({x:safe.x,y:safe.y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:30,maxLife:30,color:q%2?"#64edff":"#c17aff",size:2+Math.random()*3});
                             }
                             asSound(760,"triangle",.48,.14);
                             asAttacks.splice(i,1);
@@ -5015,7 +5007,7 @@
                             const sx=sideIndex===0?leftX:rightX;
                             const sy=sideIndex===0?leftY:rightY;
                             const streamColor=sideIndex===0?"#ff9b72":"#77eaff";
-                            const streamStrandCount = asFramePotatoGraphics ? 1 : 3;
+                            const streamStrandCount = 3;
                             for(let strand=0;strand<streamStrandCount;strand++){
                                 const offset=(strand-1)*9;
                                 c.globalAlpha=.3+gather*.42;
@@ -5056,7 +5048,7 @@
                         c.translate(cx,cy);
                         c.rotate(asFrame*.08);
                         c.strokeStyle="#fff6e8";c.lineWidth=1.5;c.globalAlpha=.8;
-                        const convergenceRingCount = asFramePotatoGraphics ? 1 : 4;
+                        const convergenceRingCount = 4;
                         for(let ring=0;ring<convergenceRingCount;ring++){
                             c.beginPath();
                             c.ellipse(0,0,coreRadius*(1.15+ring*.38),coreRadius*(.28+ring*.1),ring*.34,0,Math.PI*1.88);
@@ -5070,7 +5062,7 @@
                             c.globalAlpha=.18+pulse*.45;
                             c.strokeStyle="#ffffff";c.lineWidth=1.5+pulse*2;
                             c.beginPath();c.arc(cx,cy,coreRadius*(1.8+pulse*1.8),0,Math.PI*2);c.stroke();
-                            const convergenceRayCount = asFramePotatoGraphics ? 4 : 12;
+                            const convergenceRayCount = 12;
                             for(let ray=0;ray<convergenceRayCount;ray++){
                                 const angle=ray*Math.PI/6+asFrame*.025;
                                 const length=coreRadius*(1.7+pulse*2.2);
@@ -5252,7 +5244,7 @@
                         if(a.timer<=0){
                             a.burst=true;a.life=18;asShake=Math.max(asShake,5);
                             asSound(95,"sawtooth",.2,.07);
-                            for(let p=0;p<(asFramePotatoGraphics?0:12);p++){const ang=p*Math.PI/6;if (!asFramePotatoGraphics) asParticles.push({x:a.x,y:a.y,vx:Math.cos(ang)*3.2,vy:Math.sin(ang)*3.2,life:20,maxLife:20,color:a.color,size:2+Math.random()*2});}
+                            for(let p=0;p<12;p++){const ang=p*Math.PI/6;if (true) asParticles.push({x:a.x,y:a.y,vx:Math.cos(ang)*3.2,vy:Math.sin(ang)*3.2,life:20,maxLife:20,color:a.color,size:2+Math.random()*2});}
                         }
                     }
                     if(a.burst){
@@ -5274,7 +5266,7 @@
                             c.save();c.translate(a.x,a.y);
                             c.globalAlpha=.5+Math.abs(Math.sin(asFrame*.24))*.42;
                             c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(24))):(24);c.lineWidth=2.2;
-                            const chargedWellRingCount = asFramePotatoGraphics ? 1 : 4;
+                            const chargedWellRingCount = 4;
                             for(let ring=0;ring<chargedWellRingCount;ring++){
                                 const radius=(a.radius*.48+ring*13+charge*17)*pulse;
                                 c.beginPath();c.ellipse(0,0,radius,radius*.56,asFrame*.025*(ring%2?1:-1),0,Math.PI*2);c.stroke();
@@ -5296,7 +5288,7 @@
                             c.fillText("ДО ВКЛЮЧЕНИЯ: "+Math.max(1,Math.ceil(a.warning/60))+"...",200,warningBounds.top+39);c.restore();
                             if(a.warning<=0){
                                 asShake=Math.max(asShake,13);asFlash=Math.max(asFlash,9);asFlashColor=a.color;asSound(55,"sawtooth",.48,.16);
-                                for(let q=0;q<(asFramePotatoGraphics?0:34);q++){const ang=Math.PI*2*q/34,sp=1.5+Math.random()*5;if (!asFramePotatoGraphics) asParticles.push({x:a.x,y:a.y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:28+Math.floor(Math.random()*22),maxLife:50,color:q%3===0?"#ffffff":a.color,size:2+Math.random()*3});}
+                                for(let q=0;q<34;q++){const ang=Math.PI*2*q/34,sp=1.5+Math.random()*5;if (true) asParticles.push({x:a.x,y:a.y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:28+Math.floor(Math.random()*22),maxLife:50,color:q%3===0?"#ffffff":a.color,size:2+Math.random()*3});}
                                 if(typeof window.antiSpiralAddShockwave==="function")window.antiSpiralAddShockwave(a.x,a.y,a.color,4,30,3);
                             }
                             continue;
@@ -5321,7 +5313,7 @@
                             c.fillStyle=glow;c.beginPath();c.arc(0,0,a.radius*1.4,0,Math.PI*2);c.fill();
                         }
                         c.strokeStyle=a.color;c.lineWidth=1.5;
-                        const singularityRingCount = reduceBossEffects ? (asFramePotatoGraphics ? 1 : 2) : 7;
+                        const singularityRingCount = reduceBossEffects ? (2) : 7;
                         for(let ring=0;ring<singularityRingCount;ring++){c.globalAlpha=.24+ring*.075;c.lineWidth=ring<2?2.4:1.3;c.beginPath();c.ellipse(0,0,a.radius*pulse+ring*10,a.radius*.38+ring*5,asFrame*.012*(ring%2?1:-1),0,Math.PI*2);c.stroke();}
                         c.globalAlpha=.95;c.strokeStyle="#e9e1ff";c.lineWidth=2.4;c.beginPath();c.arc(0,0,12+Math.sin(asFrame*.2)*4,0,Math.PI*2);c.stroke();
                         c.fillStyle="#000000";c.beginPath();c.arc(0,0,a.radius*.38,0,Math.PI*2);c.fill();
@@ -5368,7 +5360,7 @@
                             for(let spark=0;spark<28;spark++){
                                 const x=bounds.left+(bounds.right-bounds.left)*spark/27;
                                 [startTop,startTop+height].forEach(function(y,edge){
-                                    if (!asFramePotatoGraphics) asParticles.push({x:x,y:y,vx:(Math.random()-.5)*2.8,vy:(edge===0?-1:1)*(1+Math.random()*3),life:15,maxLife:15,color:spark%3===0?"#ffffff":a.color,size:1.5+Math.random()*3});
+                                    if (true) asParticles.push({x:x,y:y,vx:(Math.random()-.5)*2.8,vy:(edge===0?-1:1)*(1+Math.random()*3),life:15,maxLife:15,color:spark%3===0?"#ffffff":a.color,size:1.5+Math.random()*3});
                                 });
                             }
                         }
@@ -5391,7 +5383,7 @@
                         c.globalAlpha=.48;c.fillStyle=a.color;c.fillRect(bounds.left,zoneTop+height*.12,bounds.right-bounds.left,height*.76);
                         // Multiple moving filaments make it read as an enormous energized wall, not a thin line.
                         c.globalAlpha=.8;c.lineWidth=2;c.strokeStyle="#ffffff";c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(18))):(18);
-                        const wallStripeCount = reduceBossEffects ? (asFramePotatoGraphics ? 0 : 2) : 7;
+                        const wallStripeCount = reduceBossEffects ? (2) : 7;
                         for(let stripe=0;stripe<wallStripeCount;stripe++){
                             const sy=zoneTop+((asFrame*4+stripe*29)%(Math.max(1,height)));
                             c.globalAlpha=.3+(stripe%3)*.18;c.beginPath();c.moveTo(bounds.left,sy);c.lineTo(bounds.right,sy+Math.sin(asFrame*.12+stripe)*2);c.stroke();
@@ -5401,9 +5393,9 @@
                         c.globalAlpha=.9;c.strokeStyle="#ffffff";c.lineWidth=1.4;
                         c.beginPath();c.moveTo(bounds.left,zoneTop+2);c.lineTo(bounds.right,zoneTop+2);c.moveTo(bounds.left,zoneTop+height-2);c.lineTo(bounds.right,zoneTop+height-2);c.stroke();
                         if(asFrame%4===0){
-                            for(let p=0;p<(asFramePotatoGraphics?0:5);p++){
+                            for(let p=0;p<5;p++){
                                 const x=bounds.left+Math.random()*(bounds.right-bounds.left);
-                                if (!asFramePotatoGraphics) asParticles.push({x:x,y:zoneTop+(p%2?height:0),vx:(Math.random()-.5)*2.2,vy:(Math.random()-.5)*2.2,life:10,maxLife:10,color:p%2?"#ffffff":a.color,size:1.5+Math.random()*2.5});
+                                if (true) asParticles.push({x:x,y:zoneTop+(p%2?height:0),vx:(Math.random()-.5)*2.2,vy:(Math.random()-.5)*2.2,life:10,maxLife:10,color:p%2?"#ffffff":a.color,size:1.5+Math.random()*2.5});
                             }
                         }
                         c.restore();
@@ -5433,13 +5425,7 @@
                     }else{
                         a.life-=asTimeScale;
                         c.save();
-                        if (asFramePotatoGraphics) {
-                            c.globalAlpha = .9; c.strokeStyle = a.color; c.lineWidth = barrier ? 6 : 3;
-                            c.beginPath();
-                            if(vertical){c.moveTo(lineCoord,lineStart);c.lineTo(lineCoord,lineEnd);}
-                            else{c.moveTo(lineStart,lineCoord);c.lineTo(lineEnd,lineCoord);}
-                            c.stroke();
-                        } else {
+                        
                             c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(barrier?34:20))):(barrier?34:20);c.lineCap="round";
                             c.globalAlpha=barrier ? .3 : .27;c.lineWidth=beamWidth;c.beginPath();if(vertical){c.moveTo(lineCoord,lineStart);c.lineTo(lineCoord,lineEnd);}else{c.moveTo(lineStart,lineCoord);c.lineTo(lineEnd,lineCoord);}c.stroke();
                             c.globalAlpha=.95;c.lineWidth=barrier?Math.max(8,beamWidth*.3):8;c.beginPath();if(vertical){c.moveTo(lineCoord,lineStart);c.lineTo(lineCoord,lineEnd);}else{c.moveTo(lineStart,lineCoord);c.lineTo(lineEnd,lineCoord);}c.stroke();
@@ -5453,7 +5439,7 @@
                                 else{const px=lineStart+(lineEnd-lineStart)*fraction;c.moveTo(px,lineCoord-12);c.lineTo(px,lineCoord+12);}
                                 c.stroke();
                             }
-                        }
+                        
                         c.restore();
                         const hit=vertical
                             ?asPlayerTouchesRect(lineCoord-beamWidth/2,lineStart,beamWidth,lineEnd-lineStart)
@@ -5475,18 +5461,15 @@
                 a.x+=a.vx*asTimeScale;a.y+=a.vy*asTimeScale;a.life-=asTimeScale;a.phase+=.1*asTimeScale;
                 if (asPlayer.invuln <= 0 && typeof window.MBImAuraTryDestroyAttack === "function" &&
                     window.MBImAuraTryDestroyAttack(a, a.x, a.y, asPlayer.x, asPlayer.y)) {
-                    if (!asFramePotatoGraphics) asParticles.push({x:a.x,y:a.y,vx:0,vy:0,life:16,maxLife:16,color:"#c77dff",size:5});
+                    if (true) asParticles.push({x:a.x,y:a.y,vx:0,vy:0,life:16,maxLife:16,color:"#c77dff",size:5});
                     asAttacks.splice(i,1);
                     continue;
                 }
-                if (asFramePotatoGraphics) {
-                    c.globalAlpha = .9; c.fillStyle = a.color;
-                    c.beginPath(); c.arc(a.x, a.y, Math.max(3, a.size * .72), 0, Math.PI * 2); c.fill();
-                } else {
+                
                     c.save();c.globalAlpha=a.homing?.72:.48;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(a.homing?22:14))):(a.homing?22:14);c.lineWidth=a.homing?4:2.5;
                     c.beginPath();c.moveTo(a.x-a.vx*(a.homing?7:4),a.y-a.vy*(a.homing?7:4));c.lineTo(a.x+a.vx*1.5,a.y+a.vy*1.5);c.stroke();c.restore();
                     if(asFrame%3===0&&(a.homing||a.kind==="fall"||a.kind==="spiral")){
-                        if (!asFramePotatoGraphics) asParticles.push({x:a.x,y:a.y,vx:-a.vx*.18+(Math.random()-.5)*.7,vy:-a.vy*.18+(Math.random()-.5)*.7,life:12,maxLife:12,color:a.color,size:a.homing?2.8:1.8});
+                        if (true) asParticles.push({x:a.x,y:a.y,vx:-a.vx*.18+(Math.random()-.5)*.7,vy:-a.vy*.18+(Math.random()-.5)*.7,life:12,maxLife:12,color:a.color,size:a.homing?2.8:1.8});
                     }
                     c.save();c.translate(a.x,a.y);c.rotate(a.phase);c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(a.homing?26:17))):(a.homing?26:17);c.fillStyle=a.color;
                     if(a.kind==="ground"){
@@ -5509,7 +5492,7 @@
                         c.beginPath();c.arc(0,0,a.size*1.42+Math.sin(a.phase*1.7)*1.4,a.phase*.7,a.phase*.7+Math.PI*1.55);c.stroke();
                     }
                     c.restore();
-                }
+                
                 if(asPlayerTouchesCircle(a.x,a.y,a.size,.75)){
                     if(typeof window.MBUsoppBounceAttack==="function"&&
                         window.MBUsoppBounceAttack(a,a.x,a.y,asPlayer.x,asPlayer.y,
@@ -5690,7 +5673,7 @@
                 antiSpiralFrame: asFrame
             });
         }
-        if (asFramePotatoGraphics) {
+        {
             const workMs = Math.max(0, performance.now() - asPerfStartedAt);
             asPerfFrameCount++;
             asPerfFrameTotalMs += workMs;
@@ -5713,7 +5696,7 @@
         if(asActive) return;
         if(Number(typeof wave!=="undefined"?wave:0)!==1500) return;
         if(typeof currentEnemy==="undefined"||!currentEnemy||currentEnemy.hp<=0) return;
-        if (graphicsModeChoice !== "full" && graphicsModeChoice !== "light" && graphicsModeChoice !== "potato" &&
+        if (graphicsModeChoice !== "full" && graphicsModeChoice !== "light" &&
             typeof window.MBChooseBossGraphicsMode === "function") {
             if (asGraphicsChoicePending) return;
             asGraphicsChoicePending = true;
@@ -5724,16 +5707,16 @@
             return;
         }
         asGraphicsChoicePending = false;
-        if ((graphicsModeChoice === "full" || graphicsModeChoice === "light" || graphicsModeChoice === "potato") &&
+        if ((graphicsModeChoice === "full" || graphicsModeChoice === "light") &&
             typeof window.MBSetBossGraphicsModeForFight === "function") {
             window.MBSetBossGraphicsModeForFight(graphicsModeChoice);
         }
-        // Only the explicit phone-light profile bypasses FPS-FIX catch-up rendering.
-        // Potato and full graphics keep their existing scheduler and draw paths.
-        asUsesDirectMobileRAF = graphicsModeChoice === "light" &&
+        // Both supported profiles bypass FPS-FIX catch-up rendering. Full PC keeps
+        // every visual effect and uses the cached static-background layer.
+        asUsesDirectRAF = (graphicsModeChoice === "full" || graphicsModeChoice === "light") &&
             typeof window.MBRequestAnimationFrameDirect === "function" &&
             typeof window.MBCancelAnimationFrameDirect === "function";
-        asDirectNativeLastTimestamp = asUsesDirectMobileRAF ? performance.now() : null;
+        asDirectNativeLastTimestamp = asUsesDirectRAF ? performance.now() : null;
         asDirectNativeAccumulator = 0;
         asGameClock = performance.now();
         asLastRafTimestamp = asGameClock;
@@ -5781,7 +5764,7 @@
         const timer=document.getElementById("arenaTimer");if(timer)timer.innerText="∞";
         if(!asBind()){
             asActive=false;window.antiSpiralBossActive=false;stopASMusic();
-            asUsesDirectMobileRAF=false;asDirectNativeLastTimestamp=null;asDirectNativeAccumulator=0;
+            asUsesDirectRAF=false;asDirectNativeLastTimestamp=null;asDirectNativeAccumulator=0;
             return;
         }
         asAnimFrame=asRequestRenderFrame();
@@ -5932,7 +5915,7 @@
     window.antiSpiralAddShake = function(v){asShake=Math.max(asShake||0,Number(v)||0);};
     window.antiSpiralAddFlash = function(v,color){asFlash=Math.max(asFlash||0,Number(v)||0);if(color)asFlashColor=color;};
     window.antiSpiralAddShockwave = function(x,y,color,speed,life,width){
-        for(let i=0;i<(asFramePotatoGraphics?0:16);i++){const a=i*Math.PI/8;if (!asFramePotatoGraphics) asParticles.push({x:x,y:y,vx:Math.cos(a)*(speed||3),vy:Math.sin(a)*(speed||3),life:life||24,maxLife:life||24,color:color||"#55cfff",size:Math.max(1,width||2)});}
+        for(let i=0;i<16;i++){const a=i*Math.PI/8;if (true) asParticles.push({x:x,y:y,vx:Math.cos(a)*(speed||3),vy:Math.sin(a)*(speed||3),life:life||24,maxLife:life||24,color:color||"#55cfff",size:Math.max(1,width||2)});}
     };
     window.damageAntiSpiralBoss = asBossHit;
     window.MBAntiSpiralClearBossAttacks = function() {
