@@ -187,7 +187,7 @@
         var counted = attack && attack._mbAntispiralAvoidZonesCounted;
         return !!(counted && typeof counted === "object" && counted[zoneId]);
     }
-    function awardAvoidancePoint(attack, zoneId) {
+    function awardAvoidancePoint(attack, zoneId, amount) {
         if (avoidCounter >= AVOID_COUNTER_MAX || wasCountedInAvoidanceZone(attack, zoneId)) return false;
         if (attack) {
             try {
@@ -198,7 +198,8 @@
                 attack._mbAntispiralAvoidZonesCounted[zoneId] = true;
             } catch (e) {}
         }
-        avoidCounter = Math.min(AVOID_COUNTER_MAX, avoidCounter + 1);
+        var points = Math.max(1, Math.floor(Number(amount) || 1));
+        avoidCounter = Math.min(AVOID_COUNTER_MAX, avoidCounter + points);
         updateAvoidanceHud();
         return true;
     }
@@ -234,13 +235,16 @@
             if (avoidContextType !== null) resetAvoidanceCounter();
             avoidContextType = ctx.type;
         }
-        if (avoidCounter >= AVOID_COUNTER_MAX ||
-            (typeof _superState !== "undefined" && _superState.antispiralActive)) {
+        if (avoidCounter >= AVOID_COUNTER_MAX) {
             avoidStates.clear();
             updateAvoidanceHud();
             return;
         }
 
+        // Во время «Сжатия пространства» каждая новая атака, входящая
+        // в любую из зон, сразу приносит двойное количество очков.
+        var compressionActive = typeof _superState !== "undefined" && !!_superState.antispiralActive;
+        var pointsPerCompressionEntry = compressionActive ? 2 : 1;
         var zones = getAvoidanceZones(ctx);
         if (!zones.length) return;
         var activeZoneIds = new Set(zones.map(function(zone) { return zone.id; }));
@@ -265,7 +269,13 @@
                 if (!state) {
                     state = { zones: {}, lastSeen: t, hit: false };
                     for (var zi = 0; zi < zones.length; zi++) {
-                        state.zones[zones[zi].id] = makeAvoidanceZoneState(p, zones[zi]);
+                        var initialZoneState = makeAvoidanceZoneState(p, zones[zi]);
+                        state.zones[zones[zi].id] = initialZoneState;
+                        // Снаряд мог впервые появиться уже внутри зоны во время
+                        // Сжатия. Считаем это попаданием в зону и начисляем ×2.
+                        if (compressionActive && initialZoneState.inside) {
+                            awardAvoidancePoint(a, zones[zi].id, 2);
+                        }
                     }
                     avoidStates.set(a, state);
                     continue;
@@ -300,12 +310,17 @@
                         if (inside) {
                             zoneState.entered = true;
                             zoneState.inside = true;
+                            if (compressionActive) {
+                                awardAvoidancePoint(a, zone.id, pointsPerCompressionEntry);
+                            }
                         } else {
-                            awardAvoidancePoint(a, zone.id);
+                            awardAvoidancePoint(a, zone.id, pointsPerCompressionEntry);
                             continue;
                         }
                     } else if (zoneState.entered && zoneState.inside && !inside) {
-                        awardAvoidancePoint(a, zone.id);
+                        // Если атака вошла до активации Сжатия, обычное очко
+                        // остаётся за её завершённый безопасный проход.
+                        awardAvoidancePoint(a, zone.id, 1);
                         continue;
                     } else if (zoneState.entered && inside) {
                         zoneState.inside = true;
