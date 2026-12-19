@@ -5419,6 +5419,36 @@ function drawAntiSpiralMainHeartGif(targetCtx, size) {
     }
 }
 
+// Кэш двух состояний сердца Такабы. Изображения рисуются в canvas без дополнительных эффектов.
+var mbTakabaHeartNormalImage = null;
+var mbTakabaHeartDamagedImage = null;
+function drawTakabaHeartImage(targetCtx, size, damaged) {
+    if (!targetCtx || typeof Image === "undefined") return false;
+    try {
+        var image = damaged ? mbTakabaHeartDamagedImage : mbTakabaHeartNormalImage;
+        if (!image) {
+            image = new Image();
+            image.src = damaged
+                ? "Model/Без названия14_20261219182807.png"
+                : "Model/Без названия14_20261219182414.png";
+            if (damaged) mbTakabaHeartDamagedImage = image;
+            else mbTakabaHeartNormalImage = image;
+        }
+        if (!image.complete || !image.naturalWidth || !image.naturalHeight) return false;
+        var imageSide = Math.max(9, Math.max(4, Number(size) || 11) * 2.35);
+        targetCtx.save();
+        try {
+            targetCtx.shadowBlur = 0;
+            targetCtx.drawImage(image, -imageSide / 2, -imageSide / 2, imageSide, imageSide);
+        } finally {
+            targetCtx.restore();
+        }
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
 function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
     if (!targetCtx) return false;
     // Подменяем любой общий рендер обычного сердца на модель Лаганна во второй форме.
@@ -5482,17 +5512,19 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
     ctx0.shadowBlur = 0;
 
     if (n === "Такаба") {
-        /* Красные края + жёлто-синее тело. */
-        fillHeart(ctx0, s, "#f5d928", "#e53935", 2.2, "#ff3333");
-        ctx0.save();
-        ctx0.beginPath(); heartPath(ctx0, s); ctx0.clip();
-        ctx0.fillStyle = "#287bd6"; ctx0.fillRect(-s * 1.5, -s * 1.5, s * 0.95, s * 3);
-        ctx0.restore();
-        ctx0.strokeStyle = "#e53935"; ctx0.lineWidth = Math.max(1.8, s * 0.18); heartPath(ctx0, s); ctx0.stroke();
-        dot(ctx0, -s * 0.22, -s * 0.15, s * 0.11, "#ffffff");
-        dot(ctx0, s * 0.22, -s * 0.15, s * 0.11, "#ffffff");
-        ctx0.strokeStyle = "#e53935"; ctx0.lineWidth = 1.2;
-        ctx0.beginPath(); ctx0.arc(0, s * 0.02, s * 0.24, 0, Math.PI); ctx0.stroke();
+        if (!drawTakabaHeartImage(ctx0, s, !!(options && options.damaged))) {
+            /* Векторный вариант остаётся только на время загрузки PNG. */
+            fillHeart(ctx0, s, "#f5d928", "#e53935", 2.2, "#ff3333");
+            ctx0.save();
+            ctx0.beginPath(); heartPath(ctx0, s); ctx0.clip();
+            ctx0.fillStyle = "#287bd6"; ctx0.fillRect(-s * 1.5, -s * 1.5, s * 0.95, s * 3);
+            ctx0.restore();
+            ctx0.strokeStyle = "#e53935"; ctx0.lineWidth = Math.max(1.8, s * 0.18); heartPath(ctx0, s); ctx0.stroke();
+            dot(ctx0, -s * 0.22, -s * 0.15, s * 0.11, "#ffffff");
+            dot(ctx0, s * 0.22, -s * 0.15, s * 0.11, "#ffffff");
+            ctx0.strokeStyle = "#e53935"; ctx0.lineWidth = 1.2;
+            ctx0.beginPath(); ctx0.arc(0, s * 0.02, s * 0.24, 0, Math.PI); ctx0.stroke();
+        }
     } else if (n === "Луффи: Ника, Бог Солнца") {
         /* Ника: белый костюм + соломенная шляпа сверху. */
         fillHeart(ctx0, s, "#fffdf2", "#f0f0e0", 1.8, "#ffffff");
