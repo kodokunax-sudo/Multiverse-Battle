@@ -709,11 +709,66 @@
         c.beginPath(); c.moveTo(x - w * .8, y - h * .05); c.lineTo(x + w * .8, y - h * .05); c.stroke();
         c.restore();
     }
+
+    function drawPrimeChaseRock(c,x,y,s) {
+        c.save();c.fillStyle="rgba(0,0,0,.42)";c.beginPath();c.ellipse(x,y-2*s,29*s,7*s,0,0,Math.PI*2);c.fill();
+        var g=c.createLinearGradient(x-23*s,y-48*s,x+24*s,y+3*s);
+        g.addColorStop(0,"#c0ab8e");g.addColorStop(.32,"#81745f");g.addColorStop(.72,"#4b4038");g.addColorStop(1,"#211d1b");
+        c.fillStyle=g;c.strokeStyle="#201a17";c.lineWidth=1.7*s;c.beginPath();
+        c.moveTo(x-25*s,y-8*s);c.lineTo(x-22*s,y-34*s);c.lineTo(x-7*s,y-46*s);c.lineTo(x+8*s,y-42*s);
+        c.lineTo(x+26*s,y-26*s);c.lineTo(x+23*s,y-5*s);c.lineTo(x+8*s,y+1*s);c.lineTo(x-17*s,y+1*s);c.closePath();c.fill();c.stroke();
+        c.fillStyle="rgba(224,205,174,.34)";c.beginPath();c.moveTo(x-22*s,y-34*s);c.lineTo(x-7*s,y-46*s);
+        c.lineTo(x+8*s,y-42*s);c.lineTo(x+2*s,y-25*s);c.lineTo(x-16*s,y-20*s);c.closePath();c.fill();
+        c.strokeStyle="rgba(255,105,47,.9)";c.lineWidth=1.25*s;c.shadowColor="#ff5527";c.shadowBlur=reduced?0:5*s;
+        c.beginPath();c.moveTo(x-10*s,y-34*s);c.lineTo(x-4*s,y-25*s);c.lineTo(x-12*s,y-16*s);c.lineTo(x-4*s,y-7*s);c.stroke();
+        c.beginPath();c.moveTo(x+12*s,y-34*s);c.lineTo(x+6*s,y-26*s);c.lineTo(x+13*s,y-19*s);c.stroke();c.shadowBlur=0;c.restore();
+    }
+    function drawPrimeChaseObstacle(c,ob,x,y,s) {
+        if(ob.type==="train"){drawTrain(c,x,y,s);return;}
+        if(ob.type==="gap"){
+            c.save();c.shadowColor="#ff5c35";c.shadowBlur=reduced?0:12*s;c.fillStyle="#08090e";c.strokeStyle="#e98754";c.lineWidth=2*s;
+            c.beginPath();c.ellipse(x,y-3*s,31*s,11*s,0,0,Math.PI*2);c.fill();c.stroke();
+            c.strokeStyle="rgba(255,187,115,.78)";c.lineWidth=1.2*s;c.beginPath();c.ellipse(x,y-3*s,21*s,6*s,-.08,0,Math.PI*2);c.stroke();
+            c.strokeStyle="rgba(255,92,42,.72)";c.lineWidth=1.1*s;
+            for(var f=0;f<5;f++){var a=f*Math.PI*2/5;c.beginPath();c.moveTo(x+Math.cos(a)*25*s,y-3*s+Math.sin(a)*8*s);c.lineTo(x+Math.cos(a)*39*s,y-3*s+Math.sin(a)*13*s);c.stroke();}
+            c.restore();return;
+        }
+        if(ob.type==="barrier"){
+            c.save();c.fillStyle="rgba(0,0,0,.35)";c.beginPath();c.ellipse(x,y-s,31*s,6*s,0,0,Math.PI*2);c.fill();
+            c.fillStyle="#342a25";c.strokeStyle="#171311";c.lineWidth=2*s;c.beginPath();
+            c.moveTo(x-27*s,y-18*s);c.lineTo(x-22*s,y-30*s);c.lineTo(x+22*s,y-30*s);c.lineTo(x+27*s,y-18*s);
+            c.lineTo(x+24*s,y-2*s);c.lineTo(x-24*s,y-2*s);c.closePath();c.fill();c.stroke();
+            var m=c.createLinearGradient(x,y-31*s,x,y-3*s);m.addColorStop(0,"#d1a16c");m.addColorStop(.4,"#9d6342");m.addColorStop(1,"#513126");
+            c.fillStyle=m;c.strokeStyle="#e2bb8b";c.lineWidth=1.1*s;c.beginPath();c.moveTo(x-23*s,y-26*s);
+            c.lineTo(x+23*s,y-26*s);c.lineTo(x+21*s,y-8*s);c.lineTo(x-21*s,y-8*s);c.closePath();c.fill();c.stroke();
+            c.save();c.beginPath();c.rect(x-20*s,y-24*s,40*s,13*s);c.clip();c.fillStyle="rgba(255,222,158,.9)";
+            for(var st=-2;st<4;st++){c.save();c.translate(x+st*15*s,y-24*s);c.rotate(.68);c.fillRect(-3*s,0,5*s,24*s);c.restore();}
+            c.restore();c.fillStyle="#281b17";c.fillRect(x-18*s,y-5*s,36*s,4*s);c.restore();return;
+        }
+        if(ob.type==="beam"){
+            c.save();c.shadowColor="#100d0b";c.shadowBlur=reduced?0:8*s;c.fillStyle="#3c3028";c.strokeStyle="#1d1714";c.lineWidth=1.8*s;
+            c.fillRect(x-29*s,y-60*s,7*s,59*s);c.strokeRect(x-29*s,y-60*s,7*s,59*s);
+            c.fillRect(x+22*s,y-60*s,7*s,59*s);c.strokeRect(x+22*s,y-60*s,7*s,59*s);
+            c.fillStyle="#9e6845";c.strokeStyle="#edbb82";c.lineWidth=1.6*s;c.beginPath();
+            c.moveTo(x-36*s,y-63*s);c.lineTo(x-31*s,y-74*s);c.lineTo(x+31*s,y-74*s);c.lineTo(x+36*s,y-63*s);
+            c.lineTo(x+31*s,y-55*s);c.lineTo(x-31*s,y-55*s);c.closePath();c.fill();c.stroke();
+            c.save();c.beginPath();c.rect(x-31*s,y-70*s,62*s,12*s);c.clip();c.fillStyle="#f1ca83";
+            for(var w=-3;w<6;w++){c.save();c.translate(x+w*18*s,y-72*s);c.rotate(.75);c.fillRect(-3*s,0,7*s,18*s);c.restore();}
+            c.restore();c.fillStyle="#fff0d4";c.font="900 "+Math.max(6,9*s)+"px Arial";c.textAlign="center";c.fillText("ПРИГНИСЬ",x,y-80*s);c.restore();return;
+        }
+        drawPrimeChaseRock(c,x,y,s);
+    }
+
     function drawObstacle(c, ob) {
         if (ob.smashed) return;
         var z = clamp(ob.z, 0, 1.05), x = laneX(ob.lane, z), y = depthY(z);
         var s = 0.18 + z * 1.36;
         c.save();
+        if (superMode) {
+            drawPrimeChaseObstacle(c,ob,x,y,s);
+            c.restore();
+            return;
+        }
         if (ob.type === "train") {
             drawTrain(c, x, y, s);
         } else if (ob.type === "barrier") {
@@ -893,7 +948,14 @@
         var y = 316 + z * 95;
         var scale = 0.35 + z * 1.05;
         c.save();
-        if (item.type === "roofBeam") {
+        if (item.type === "roofBeam" && superMode) {
+            c.fillStyle="#30251f";c.strokeStyle="#edbb82";c.lineWidth=1.8*scale;c.beginPath();
+            c.moveTo(x-36*scale,y-22*scale);c.lineTo(x-31*scale,y-32*scale);c.lineTo(x+31*scale,y-32*scale);
+            c.lineTo(x+36*scale,y-22*scale);c.lineTo(x+31*scale,y-13*scale);c.lineTo(x-31*scale,y-13*scale);c.closePath();c.fill();c.stroke();
+            c.save();c.beginPath();c.rect(x-29*scale,y-29*scale,58*scale,13*scale);c.clip();c.fillStyle="#f4ce91";
+            for(var rb=-3;rb<5;rb++){c.save();c.translate(x+rb*17*scale,y-30*scale);c.rotate(.72);c.fillRect(-2*scale,0,5*scale,18*scale);c.restore();}
+            c.restore();c.fillStyle="#fff0c4";c.font="900 "+Math.max(6,9*scale)+"px Arial";c.textAlign="center";c.fillText("ПРИГНИСЬ",x,y-36*scale);
+        } else if (item.type === "roofBeam") {
             c.fillStyle = "#a34f42"; c.strokeStyle = "#ffd0a0"; c.lineWidth = 2;
             c.fillRect(x - 34 * scale, y - 25 * scale, 68 * scale, 9 * scale);
             c.strokeRect(x - 34 * scale, y - 25 * scale, 68 * scale, 9 * scale);
