@@ -683,7 +683,7 @@ n        }
             c.scale(gurrenScale, gurrenScale);
         }
         var markCardName = typeof window.getSecretHeartMainCardName === "function" ? window.getSecretHeartMainCardName() : "";
-        if (markCardName === "Император Марк" && typeof window.drawSecretHeartTexture === "function" &&
+        if ((markCardName === "Император Марк" || markCardName === "Антиспиральщик" || markCardName === "Анти-спираль") && typeof window.drawSecretHeartTexture === "function" &&
             window.drawSecretHeartTexture(c, 0, 0, 13, markCardName, {rotation:0})) {
             if (typeof window.MBDrawGurrenHeadDrill === "function") window.MBDrawGurrenHeadDrill(c, 0, 0, 1);
             c.restore();
