@@ -3494,6 +3494,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         var avoidanceHpBefore = Math.max(0, Number(rwbPlayer.hp) || 0);
         rwbPlayer.hp = Math.max(0, avoidanceHpBefore - Math.max(0, Number(dmg) || 0));
         var takabaRwbHpLost = Math.max(0, avoidanceHpBefore - Math.max(0, Number(rwbPlayer.hp) || 0));
+        if (takabaRwbHpLost > 0) rwbPlayer.heartDamageFlashUntil = Date.now() + 420;
         if (takabaRwbHpLost > 0 && typeof window.onTakabaDamageTaken === "function") {
             try { window.onTakabaDamageTaken(takabaRwbHpLost); } catch(e) {}
         }
@@ -6158,7 +6159,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             var gurrenScale = typeof window.MBGurrenGetTransformScale === "function" ? window.MBGurrenGetTransformScale() : 1.5;
             if (window.MBDrawGurrenForm1Model(ctx,rwbPlayer.x,rwbPlayer.y,rwbPlayer.size,gurrenScale,0)) return;
         }
-        if (!drawSecretHeartTexture(ctx, rwbPlayer.x, rwbPlayer.y, rwbPlayer.size, (typeof getSecretHeartMainCardName === "function" ? getSecretHeartMainCardName() : ""), {rotation:0})) {
+        if (!drawSecretHeartTexture(ctx, rwbPlayer.x, rwbPlayer.y, rwbPlayer.size, (typeof getSecretHeartMainCardName === "function" ? getSecretHeartMainCardName() : ""), {rotation:0, damaged:Date.now() < Number(rwbPlayer.heartDamageFlashUntil || 0)})) {
             drawHeartShape(rwbPlayer.x, rwbPlayer.y, rwbPlayer.size, color, color);
         }
         if (typeof window.MBDrawGurrenHeadDrill === "function") window.MBDrawGurrenHeadDrill(ctx, rwbPlayer.x, rwbPlayer.y, rwbPlayer.size / 12);
