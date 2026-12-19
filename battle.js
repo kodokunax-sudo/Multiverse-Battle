@@ -1019,7 +1019,7 @@ function startArena(bossWave) {
     updateTakabaConfidenceDisplay();
 
     arenaClickTargets = []; arenaClicksHit = 0; arenaPhase = "dodge"; attacks = []; arenaBlasters = []; arenaParticles = []; floatingTexts = []; arenaTrail = []; arenaShockwaves = []; wallGapIndicator = null;
-    arenaShake = 0; arenaHitFlash = 0; invulnTimer = 0; arenaComboText = ""; arenaComboTimer = 0; heart.x = 200; heart.y = 400; heart.vx = 0; heart.vy = 0; heartRotation = 0; heartWasMoving = false; heartStandingTime = 0;
+    arenaShake = 0; arenaHitFlash = 0; invulnTimer = 0; arenaComboText = ""; arenaComboTimer = 0; heart.x = 200; heart.y = 400; heart.vx = 0; heart.vy = 0; heartRotation = 0; heartFacingRight = false; heartWasMoving = false; heartStandingTime = 0;
     if (!bossTestMode && bossIdentityWave === 1500) heart.y = antiSpiralFloorY();
 
     var earlyArenaStrength = (!trainingMode && !bossTestMode && typeof window.MBGetWaveEnemyStrengthMultiplier === "function")
