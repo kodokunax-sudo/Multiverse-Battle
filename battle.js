@@ -4013,7 +4013,8 @@ function renderArena() {
             }
         } else if (arenaCurrentWave === 1500 &&
             getSecretHeartMainCardName() !== "Антиспиральщик" &&
-            getSecretHeartMainCardName() !== "Анти-спираль") {
+            getSecretHeartMainCardName() !== "Анти-спираль" &&
+            getSecretHeartMainCardName() !== "Такаба") {
             var antiSpiralHeartGrad = ctx.createLinearGradient(-8, -10, 8, 8);
             antiSpiralHeartGrad.addColorStop(0, "#b9f3ff");
             antiSpiralHeartGrad.addColorStop(0.45, "#20b8ff");
