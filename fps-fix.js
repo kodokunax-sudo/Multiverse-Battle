@@ -167,6 +167,17 @@
         }
     };
 
+    // ========== DIRECT RAF ДЛЯ ТЯЖЁЛЫХ МОБИЛЬНЫХ БОЁВ ==========
+    // This bypasses the fixed-step catch-up queue only for callers that opt in.
+    // Ordinary game loops continue using the wrapped requestAnimationFrame below.
+    window.MBRequestAnimationFrameDirect = function(callback) {
+        if (typeof callback !== "function") return -1;
+        return originalRAF(callback);
+    };
+    window.MBCancelAnimationFrameDirect = function(id) {
+        if (id !== null && id !== undefined) originalCAF(id);
+    };
+
     // ========== ЭКСПОРТ ДЛЯ ОТЛАДКИ ==========
     window.getFPSStats = function() {
         return {
