@@ -382,13 +382,33 @@
         var pulse = 1 + Math.sin(time * 0.0025) * 0.055;
         c.translate(x, y);
         c.scale(pulse, pulse);
-        c.globalAlpha = .9;
-        c.shadowColor = "#79dfff";
-        c.shadowBlur = 34;
-        drawStar(c, 0, 0, size * 1.2, time * .00012, "#8bdfff", 28);
-        c.shadowColor = "#ffdf85";
-        c.shadowBlur = 22;
-        drawStar(c, 0, 0, size * .82, -time * .00016, "#ffe4a0", 18);
+        var usedGameModel = false;
+        if (typeof window.MBDrawWaystarCompanion === "function" &&
+            typeof ctx !== "undefined" && ctx) {
+            var oldCtx = ctx;
+            var oldBossLock = window.MBGurrenGetBossLockPosition;
+            try {
+                ctx = c;
+                if (typeof oldBossLock === "function") window.MBGurrenGetBossLockPosition = null;
+                // Экспортированный renderer рисует ту же золотую Звезду, что и в бою.
+                window.MBDrawWaystarCompanion(0, 0, Math.min(26, size * .72));
+                usedGameModel = true;
+            } catch (e) {
+                usedGameModel = false;
+            } finally {
+                ctx = oldCtx;
+                if (typeof oldBossLock === "function") window.MBGurrenGetBossLockPosition = oldBossLock;
+            }
+        }
+        if (!usedGameModel) {
+            c.globalAlpha = .9;
+            c.shadowColor = "#79dfff";
+            c.shadowBlur = 34;
+            drawStar(c, 0, 0, size * 1.2, time * .00012, "#8bdfff", 28);
+            c.shadowColor = "#ffdf85";
+            c.shadowBlur = 22;
+            drawStar(c, 0, 0, size * .82, -time * .00016, "#ffe4a0", 18);
+        }
         c.restore();
     }
 
@@ -930,7 +950,7 @@
             c.moveTo(sx - 85, sy - 135);
             c.lineTo(sx, sy);
             c.stroke();
-            drawStar(c, sx, sy, 48, time * .0003, "#fff0bb", 45);
+            drawStarFigure(c, sx, sy, 34, time);
             c.restore();
         }
 
