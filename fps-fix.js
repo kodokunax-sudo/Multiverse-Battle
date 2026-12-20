@@ -32,6 +32,9 @@
     var isRunning = false;      // Запущен ли главный луп
     var lastTime = performance.now();
     var accumulator = 0;
+    // True only for the final fixed simulation step processed in the current browser frame.
+    // Render-heavy loops may use this to simulate every 60 Hz step but draw once per display frame.
+    var isLastFixedStep = true;
     var hiddenTimer = null;
 
     function scheduleMainLoop() {
@@ -80,6 +83,8 @@
         var framesProcessed = 0;
 
         while (accumulator >= FRAME_TIME && framesProcessed < MAX_FRAMES_PER_LOOP) {
+            var stepsDueThisDisplayFrame = Math.max(1, Math.floor((accumulator + 0.0001) / FRAME_TIME));
+            isLastFixedStep = framesProcessed >= stepsDueThisDisplayFrame - 1;
             // Копируем callback'и и очищаем хранилище
             // (чтобы callback'и могли зарегать новый RAF)
             var callbacks = [];
@@ -176,6 +181,11 @@
     };
     window.MBCancelAnimationFrameDirect = function(id) {
         if (id !== null && id !== undefined) originalCAF(id);
+    };
+
+    // Read by opt-in loops that need every fixed simulation step but only one paint per browser frame.
+    window.MBIsLastFixedStep = function() {
+        return isLastFixedStep;
     };
 
     // ========== ЭКСПОРТ ДЛЯ ОТЛАДКИ ==========
