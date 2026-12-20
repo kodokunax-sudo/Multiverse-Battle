@@ -260,6 +260,29 @@
         panel = document.createElement("section");
         panel.id = "mbAutoClickerPanel";
         panel.setAttribute("aria-label", "Настройки авто-кликера");
+        if (!document.getElementById("mbAutoClickerCompactStyle")) {
+            var compactStyle = document.createElement("style");
+            compactStyle.id = "mbAutoClickerCompactStyle";
+            compactStyle.textContent = [
+                "@media (max-width:600px), (pointer:coarse) {",
+                "#mbAutoClickerPanel{width:min(268px,calc(100vw - 14px))!important;max-height:min(44dvh,320px)!important;max-height:min(44vh,320px)!important;padding:7px!important;right:max(7px,env(safe-area-inset-right))!important;bottom:max(58px,calc(env(safe-area-inset-bottom) + 54px))!important;border-radius:10px!important;}",
+                "#mbAutoClickerPanel>div:first-child{margin-bottom:4px!important;}",
+                "#mbAutoClickerPanel>div:first-child strong{font-size:12px!important;}",
+                "#mbAutoClickerPanel .mbac-help,#mbAutoClickerPanel .mbac-instructions,#mbAutoClickerPanel .mbac-footnote{display:none!important;}",
+                "#mbAutoClickerPanel #mbAutoClickerPresets{gap:4px!important;margin-bottom:5px!important;}",
+                "#mbAutoClickerPanel #mbAutoClickerPresets button{padding:5px 4px!important;font-size:10px!important;line-height:1.12!important;}",
+                "#mbAutoClickerPanel #mbAutoClickerPresets small{font-size:8px!important;margin-top:2px!important;}",
+                "#mbAutoClickerPanel #mbAutoClickerStatus{padding:5px 7px!important;margin-bottom:5px!important;font-size:10px!important;}",
+                "#mbAutoClickerPanel #mbAutoClickerPoints{padding:4px 6px!important;font-size:9px!important;}",
+                "#mbAutoClickerPanel #mbAutoClickerToggleMarkers{margin-top:4px!important;padding:5px!important;font-size:10px!important;}",
+                "#mbAutoClickerPanel #mbAutoClickerAddPoint{margin-top:5px!important;padding:6px!important;font-size:10px!important;}",
+                "#mbAutoClickerPanel>div:last-of-type{gap:5px!important;margin-top:6px!important;}",
+                "#mbAutoClickerPanel #mbAutoClickerStart,#mbAutoClickerPanel #mbAutoClickerStop{padding:6px!important;font-size:10px!important;}",
+                "#mbAutoClickerMarkers .mbac-point-marker{width:21px!important;height:21px!important;font-size:10px!important;border-width:1.5px!important;}",
+                "}"
+            ].join("");
+            document.head.appendChild(compactStyle);
+        }
         panel.style.cssText = [
             "position:fixed",
             "z-index:100110",
@@ -283,14 +306,14 @@
               '<strong style="font-size:15px;color:#9ceaff;">🖱️ АВТО-КЛИКЕР</strong>' +
               '<button type="button" id="mbAutoClickerClose" aria-label="Закрыть" style="border:0;background:#56384e;color:#fff;border-radius:8px;padding:5px 10px;font-size:17px;">×</button>' +
             '</div>' +
-            '<div style="font-size:11px;color:#bfc9dc;line-height:1.45;margin-bottom:7px;">Выбери шаблон или добавь точку. Настраивай точки прямо на экране.</div>' +
+            '<div class="mbac-help" style="font-size:11px;color:#bfc9dc;line-height:1.45;margin-bottom:7px;">Выбери шаблон или добавь точку. Настраивай точки прямо на экране.</div>' +
             '<div id="mbAutoClickerPresets" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:7px;">' +
               '<button type="button" id="mbAutoClickerPresetBase" style="padding:7px 4px;border:1px solid #65bfe7;border-radius:8px;background:linear-gradient(100deg,#164c70,#253c6b);color:#fff;text-align:left;font-weight:900;">🧱 База <small style="display:block;margin-top:3px;color:#d0e7f7;font-weight:500;">Удар 1 мс · отдых 1 мс</small></button>' +
               '<button type="button" id="mbAutoClickerPresetEconomy" style="padding:7px 4px;border:1px solid #63c99b;border-radius:8px;background:linear-gradient(100deg,#15513e,#244c54);color:#fff;text-align:left;font-weight:900;">🌿 Эконом отдыха <small style="display:block;margin-top:3px;color:#d0f1df;font-weight:500;">Удар 110 мс · отдых 0,7 сек</small></button>' +
               '<button type="button" id="mbAutoClickerPresetRich" style="padding:7px 4px;border:1px solid #d5b66d;border-radius:8px;background:linear-gradient(100deg,#69501b,#59402e);color:#fff;text-align:left;font-weight:900;">💎 Богатый кликер <small style="display:block;margin-top:3px;color:#f5e8c5;font-weight:500;">Только удар · 1 мс</small></button>' +
               '<button type="button" id="mbAutoClickerPresetBossFarm" style="padding:7px 5px;border:1px solid #f0c45b;border-radius:8px;background:linear-gradient(110deg,#5b4212,#53305f);color:#fff;text-align:left;font-weight:900;">👑 Босс-фармер <small style="display:block;margin-top:3px;color:#f8e9ba;font-weight:500;">1 000 000 ⭐ · удар и отдых 1 мс</small></button>' +
             '</div>' +
-            '<div style="font-size:11px;color:#bfc9dc;line-height:1.45;margin-bottom:9px;">Нажми на кружок — задать интервал. Зажми и потяни — переместить.</div>' +
+            '<div class="mbac-instructions" style="font-size:11px;color:#bfc9dc;line-height:1.45;margin-bottom:9px;">Нажми на кружок — задать интервал. Зажми и потяни — переместить.</div>' +
             '<div id="mbAutoClickerStatus" style="padding:7px 9px;border-radius:8px;background:rgba(255,255,255,.06);color:#cde7f5;margin-bottom:9px;">Остановлен</div>' +
             '<div id="mbAutoClickerPoints" style="padding:7px 8px;border:1px solid rgba(135,180,220,.2);border-radius:8px;background:rgba(255,255,255,.035);color:#b9c9dd;font-size:10px;line-height:1.4;text-align:center;">Кружки точек появятся на игровом поле.</div>' +
             '<button type="button" id="mbAutoClickerToggleMarkers" style="width:100%;margin-top:7px;padding:7px;border:1px solid rgba(139,221,255,.45);border-radius:8px;background:rgba(35,91,125,.3);color:#c9efff;font-weight:800;">🙈 Скрыть точки</button>' +
@@ -299,7 +322,7 @@
               '<button type="button" id="mbAutoClickerStart" class="btn btn-primary" style="padding:8px;">▶ Запустить</button>' +
               '<button type="button" id="mbAutoClickerStop" style="padding:8px;border:1px solid #e77b89;border-radius:9px;background:#612c3c;color:#fff;font-weight:900;">■ Остановить</button>' +
             '</div>' +
-            '<div style="font-size:10px;color:#8e9bb0;margin-top:8px;">Интервал: от 1 мс до 600 секунд. В браузере фактическая частота зависит от таймеров. Автозапуск после перезагрузки выключен.</div>';
+            '<div class="mbac-footnote" style="font-size:10px;color:#8e9bb0;margin-top:8px;">Интервал: от 1 мс до 600 секунд. В браузере фактическая частота зависит от таймеров. Автозапуск после перезагрузки выключен.</div>';
         document.body.appendChild(panel);
         panel.querySelector("#mbAutoClickerClose").addEventListener("click", closePanel);
         panel.querySelector("#mbAutoClickerAddPoint").addEventListener("click", addPoint);
@@ -510,7 +533,9 @@
         ensureMarkerLayer();
         markerLayer.textContent = "";
         var config = ensureConfig();
-        if (config.markersHidden || isBossFightActive() || (!panelOpen && !running)) {
+        // Points remain visible/editable on Battle > Fight even when the
+        // settings panel is closed and the clicker is stopped.
+        if (config.markersHidden || isBossFightActive() || !isBattleFightTabActive() || !config.points.length) {
             markerLayer.style.display = "none";
             return;
         }
@@ -528,6 +553,7 @@
             }
             var marker = document.createElement("div");
             marker.textContent = String(index + 1);
+            marker.className = "mbac-point-marker";
             marker.style.cssText = [
                 "position:absolute",
                 "left:" + markerX + "%",
