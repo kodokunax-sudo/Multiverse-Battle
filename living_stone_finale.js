@@ -1795,7 +1795,7 @@
         ctx.setTransform(1,0,0,1,0,0);
         ctx.fillStyle="#020305";ctx.fillRect(0,0,w,h);
         ctx.setTransform(scale,0,0,scale,ox,oy);
-        var elapsed=Math.max(0,now-(sceneStartedAt || startedAt));
+        var elapsed=Math.max(0,now-sceneStartedAt);
         var scene=current && current.scene ? current.scene : "arena";
         if(scene==="aftermath") drawAftermath(ctx,elapsed,now);
         else if(scene==="geometry") drawGeometry(ctx,elapsed,now);
