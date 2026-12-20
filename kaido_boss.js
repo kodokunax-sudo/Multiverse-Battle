@@ -168,15 +168,15 @@ function updateAttack(now,dt) {
   if(a.type==="vortexSlash") {
     var p=(now-a.start)/1000;a.angle=p*Math.PI*2*1.15;
     S.boss.x=a.cx+Math.cos(a.angle)*52;S.boss.y=a.cy+Math.sin(a.angle)*35;S.boss.angle+=dt*8;
-    if(Math.floor((now-a.start)/1000)>Math.floor((now-a.start-dt*1000)/1000)) {
+    if(now<a.end&&Math.floor((now-a.start)/1000)>Math.floor((now-a.start-dt*1000)/1000)) {
       for(var i=0;i<18;i++)addSlash(a.cx,a.cy,(i*20)*Math.PI/180,145,14,"slash");
       startSlashSound(now);
     }
-    if(hitCheck(S.boss.x,S.boss.y,44)){var dx=heart.x-S.boss.x,dy=heart.y-S.boss.y,len=Math.hypot(dx,dy)||1;heart.vx+=dx/len*2;heart.vy+=dy/len*2;}
+    if(hitCheck(S.boss.x,S.boss.y,S.dragon?88:44)){var dx=heart.x-S.boss.x,dy=heart.y-S.boss.y,len=Math.hypot(dx,dy)||1;heart.vx+=dx/len*2;heart.vy+=dy/len*2;}
     if(now>=a.end){S.boss.x=a.originX;S.boss.y=a.originY;S.attack=null;S.nextAttackAt=now+350;}
   } else if(a.type==="roar") {
     S.boss.shakeUntil=a.end;
-    if(now>=a.nextShot){for(var j=0;j<3;j++){var spread=(j-1)*.13;addSlash(S.boss.x,S.boss.y,Math.atan2(heart.y-S.boss.y,heart.x-S.boss.x)+spread,185,21,"roar");}a.nextShot+=1000;startSlashSound(now);}
+    if(now<a.end&&now>=a.nextShot){for(var j=0;j<3;j++){var spread=(j-1)*.13;addSlash(S.boss.x,S.boss.y,Math.atan2(heart.y-S.boss.y,heart.x-S.boss.x)+spread,185,21,"roar");}a.nextShot+=1000;startSlashSound(now);}
     if(now>=a.end){S.attack=null;S.nextAttackAt=now+300;}
   } else if(a.type==="breath") {
     if(now>=a.end){S.attack=null;S.nextAttackAt=now+400;}
@@ -202,7 +202,7 @@ function updateAttack(now,dt) {
   } else if(a.type==="grabDash") {
     var dx=heart.x-S.boss.x,dy=heart.y-S.boss.y,len=Math.hypot(dx,dy)||1;
     S.boss.x+=dx/len*dt*1000;S.boss.y+=dy/len*dt*1000;
-    if(Math.hypot(heart.x-S.boss.x,heart.y-S.boss.y)<44){
+    if(Math.hypot(heart.x-S.boss.x,heart.y-S.boss.y)<(S.dragon?88:44)){
       S.stunUntil=now+6000;S.biteAt=now;S.phase="bite";a.type="bite";a.end=now+1200;
       heart.x=S.boss.x;heart.y=S.boss.y;
     } else if(now>=a.end){S.attack=null;S.nextAttackAt=now+300;}
