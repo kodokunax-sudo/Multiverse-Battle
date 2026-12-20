@@ -31,25 +31,29 @@
         return !!s && ["dpad8", "dpad4", "arcade"].indexOf(s.mobileControlStyle || "dpad8") !== -1;
     }
     function normalizePosition(s) {
-        var size = clamp(s.joystickSize == null ? 100 : s.joystickSize, 60, 160);
+        var size = clamp(s.joystickSize == null ? 100 : s.joystickSize, 20, 160);
         var buttonMode = isButtonLayout(s);
-        var marginX = buttonMode ? 0 : (80 * size / 100 + 8) / 400 * 100;
-        var marginY = buttonMode ? 0 : (80 * size / 100 + 8) / 500 * 100;
+        var outside = !buttonMode && s.joystickOutsideBattleArea === true;
+        var marginX = buttonMode || outside ? 0 : (80 * size / 100 + 8) / 400 * 100;
+        var marginY = buttonMode || outside ? 0 : (80 * size / 100 + 8) / 500 * 100;
         var x = buttonMode ? clamp(s.mobileControlX == null ? 3 : s.mobileControlX, 0, 85) :
-            clamp(s.joystickPositionX == null ? 24 : s.joystickPositionX, marginX, 100 - marginX);
+            (outside ? clamp(s.joystickScreenPositionX == null ? 14 : s.joystickScreenPositionX, 0, 100) :
+                clamp(s.joystickPositionX == null ? 24 : s.joystickPositionX, marginX, 100 - marginX));
         var y = buttonMode ? clamp(s.mobileControlY == null ? 3 : s.mobileControlY, 0, 55) :
-            clamp(s.joystickPositionY == null ? 80 : s.joystickPositionY, marginY, 100 - marginY);
+            (outside ? clamp(s.joystickScreenPositionY == null ? 80 : s.joystickScreenPositionY, 0, 100) :
+                clamp(s.joystickPositionY == null ? 80 : s.joystickPositionY, marginY, 100 - marginY));
         if (buttonMode) { s.mobileControlX = x; s.mobileControlY = y; }
+        else if (outside) { s.joystickScreenPositionX = x; s.joystickScreenPositionY = y; }
         else { s.joystickPositionX = x; s.joystickPositionY = y; }
         s.joystickSize = size;
-        return { x: x, y: y, size: size, marginX: marginX, marginY: marginY, buttonMode: buttonMode };
+        return { x: x, y: y, size: size, marginX: marginX, marginY: marginY, buttonMode: buttonMode, outside: outside };
     }
     function currentLayout(s) {
         var normalized = normalizePosition(s);
         return {
             x: normalized.x, y: normalized.y, size: normalized.size,
             opacity: clamp(s.joystickOpacity == null ? 60 : s.joystickOpacity, 20, 100),
-            fixed: s.joystickFixedPosition !== false, style: s.mobileControlStyle || "dpad8"
+            fixed: s.joystickFixedPosition !== false, outside: normalized.outside, style: s.mobileControlStyle || "dpad8"
         };
     }
     function notify(message, color) {
@@ -88,11 +92,16 @@
             setNotice(noticeElement, "Раскладка " + (index + 1) + " ещё не сохранена", "#ffd18c");
             return false;
         }
-        s.joystickSize = clamp(preset.size, 60, 160);
+        s.joystickSize = clamp(preset.size, 20, 160);
         s.mobileControlStyle = preset.style || "analog";
+        s.joystickOutsideBattleArea = preset.outside === true;
         if (isButtonLayout(s)) {
             s.mobileControlX = Number(preset.x);
             s.mobileControlY = Number(preset.y);
+        } else if (s.joystickOutsideBattleArea) {
+            s.joystickScreenPositionX = Number(preset.x);
+            s.joystickScreenPositionY = Number(preset.y);
+            s.joystickFixedPosition = true;
         } else {
             s.joystickPositionX = Number(preset.x);
             s.joystickPositionY = Number(preset.y);
@@ -330,7 +339,7 @@
             '<div class="mbjt-head"><span>🕹️ ТРЕНИРОВКА УПРАВЛЕНИЯ</span><span style="color:#a9b7cf;font-size:9px;">БЕССМЕРТНЫЙ РЕЖИМ</span></div>' +
             '<div class="mbjt-help">Перетаскивай большой круг прямо на поле, чтобы переместить джойстик. Потяни за маленький уголок, чтобы изменить размер. В тестовом режиме можно двигаться, уклоняться и проверять способности.</div>' +
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><label for="mbjtSize">Размер джойстика</label><strong id="mbjtSizeLabel">100%</strong></div>' +
-            '<input id="mbjtSize" type="range" min="60" max="160" value="100">' +
+            '<input id="mbjtSize" type="range" min="20" max="160" value="100">' +
             '<div class="mbjt-row" id="mbjtPresets"></div>' +
             '<div style="margin-top:6px;color:#aebbd0;font-size:9px;" id="mbjtStatus">Перемести и сохрани подходящую раскладку.</div>' +
             '<div class="mbjt-row">' +
@@ -385,7 +394,7 @@
         sizeInput.value = String(settings().joystickSize || 100);
         sizeInput.addEventListener("input", function () {
             var s = settings();
-            s.joystickSize = clamp(sizeInput.value, 60, 160);
+            s.joystickSize = clamp(sizeInput.value, 20, 160);
             normalizePosition(s);
             panel.querySelector("#mbjtSizeLabel").textContent = Math.round(s.joystickSize) + "%";
             saveSettings();
@@ -394,8 +403,14 @@
 
         panel.querySelector("#mbjtSaveCurrent").addEventListener("click", function () {
             var s = settings();
-            s.joystickPositionX = session.readPosition().x;
-            s.joystickPositionY = session.readPosition().y;
+            var currentPosition = session.readPosition();
+            if (s.joystickOutsideBattleArea && !isButtonLayout(s)) {
+                s.joystickScreenPositionX = currentPosition.x;
+                s.joystickScreenPositionY = currentPosition.y;
+            } else {
+                s.joystickPositionX = currentPosition.x;
+                s.joystickPositionY = currentPosition.y;
+            }
             saveSettings();
             var index = Math.max(0, Math.min(2, Number(s.activeJoystickLayout) || 0));
             savePreset(index, panel.querySelector("#mbjtStatus"));
@@ -444,12 +459,18 @@
             event.preventDefault();
             var s = settings();
             if (drag.mode === "move") {
-                var rect = (isButtonLayout(s) && session.overlay ? session.overlay : session.canvas).getBoundingClientRect();
+                var outsideAnalog = !isButtonLayout(s) && s.joystickOutsideBattleArea === true;
+                var rect = outsideAnalog
+                    ? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight }
+                    : (isButtonLayout(s) && session.overlay ? session.overlay : session.canvas).getBoundingClientRect();
                 var x = ((event.clientX - rect.left) / Math.max(1, rect.width)) * 100;
                 var y = ((event.clientY - rect.top) / Math.max(1, rect.height)) * 100;
                 if (isButtonLayout(s)) {
                     s.mobileControlX = clamp(x, 0, 85);
                     s.mobileControlY = clamp(100 - y, 0, 55);
+                } else if (outsideAnalog) {
+                    s.joystickScreenPositionX = clamp(x, 0, 100);
+                    s.joystickScreenPositionY = clamp(y, 0, 100);
                 } else {
                     var marginX = (80 * (Number(s.joystickSize) || 100) / 100 + 8) / 400 * 100;
                     var marginY = (80 * (Number(s.joystickSize) || 100) / 100 + 8) / 500 * 100;
@@ -460,7 +481,7 @@
                 var scale = Math.min(session.canvas.getBoundingClientRect().width / 400,
                                      session.canvas.getBoundingClientRect().height / 500);
                 var change = ((event.clientX - drag.startX) + (event.clientY - drag.startY)) / 2;
-                s.joystickSize = clamp(drag.startLayout.size + change / Math.max(1, 80 * scale) * 100, 60, 160);
+                s.joystickSize = clamp(drag.startLayout.size + change / Math.max(1, 80 * scale) * 100, 20, 160);
                 var sizeInput = panel.querySelector("#mbjtSize");
                 if (sizeInput) sizeInput.value = String(s.joystickSize);
                 panel.querySelector("#mbjtSizeLabel").textContent = Math.round(s.joystickSize) + "%";
@@ -493,9 +514,13 @@
         var s = settings();
         var normalized = normalizePosition(s);
         var buttonMode = normalized.buttonMode;
-        var rect = (buttonMode && session.overlay ? session.overlay : session.canvas).getBoundingClientRect();
-        var scale = buttonMode ? normalized.size / 100 :
-            Math.min(rect.width / 400, rect.height / 500) * normalized.size / 100;
+        var outsideAnalog = !buttonMode && normalized.outside;
+        var arenaRect = session.canvas.getBoundingClientRect();
+        var rect = outsideAnalog
+            ? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight, width: window.innerWidth, height: window.innerHeight }
+            : (buttonMode && session.overlay ? session.overlay : session.canvas).getBoundingClientRect();
+        var arenaScale = Math.min(arenaRect.width / 400, arenaRect.height / 500);
+        var scale = buttonMode ? normalized.size / 100 : arenaScale * normalized.size / 100;
         session.preview.classList.toggle("mbjt-dpad", buttonMode);
         session.preview.classList.toggle("mbjt-analog", !buttonMode);
         session.preview.classList.toggle("mbjt-dpad4", buttonMode && s.mobileControlStyle === "dpad4");
@@ -504,8 +529,8 @@
         session.preview.style.top = (buttonMode
             ? rect.bottom - rect.height * normalized.y / 100 - (166 * scale)
             : rect.top + rect.height * normalized.y / 100) + "px";
-        session.preview.style.width = buttonMode ? "150px" : (160 * normalized.size / 100 * rect.width / 400) + "px";
-        session.preview.style.height = buttonMode ? "166px" : (160 * normalized.size / 100 * rect.height / 500) + "px";
+        session.preview.style.width = buttonMode ? "150px" : (160 * normalized.size / 100 * arenaRect.width / 400) + "px";
+        session.preview.style.height = buttonMode ? "166px" : (160 * normalized.size / 100 * arenaRect.height / 500) + "px";
         session.preview.style.transform = buttonMode ? "scale(" + scale + ")" : "translate(-50%,-50%)";
         session.preview.style.transformOrigin = "top left";
         session.preview.style.opacity = String(clamp(s.joystickOpacity || 60, 20, 100) / 100); 
