@@ -15,6 +15,7 @@
     var musicTargetVolume = 0.62, musicFadeStarted = 0;
     var oldOverflow = "", dpr = 1, viewW = 1000, viewH = 600;
     var lastNow = 0;
+    var aftermathModelCanvas = null, aftermathModelCtx = null, aftermathShardLayouts = null;
 
     function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
     function hasOwn(o, key) { return !!o && Object.prototype.hasOwnProperty.call(o, key); }
@@ -52,7 +53,7 @@
         queue = [];
 
         // Первая часть одинакова в обеих ветках концовки.
-        addCut("aftermath", 17.5);
+        addCut("aftermath", 25.5);
         addDialogue("Супер Живой Камень", "...\n\nХа.\n\nХА-ХА-ХА!");
         addDialogue("Супер Живой Камень", "Ты действительно это сделал.\n\nТы меня победил.");
         addDialogue("Супер Живой Камень", "Чёрт. А я ведь действительно хотел выиграть.");
@@ -867,7 +868,7 @@
         return "talk";
     }
 
-    function drawGameStone(c, x, y, scale, alpha, time, broken, eyeFade, stretchX, stretchY) {
+    function drawGameStone(c, x, y, scale, alpha, time, broken, eyeFade, stretchX, stretchY, expressionOverride) {
         c.save();
         c.translate(x, y);
         stretchX = Number.isFinite(Number(stretchX)) ? Number(stretchX) : 1;
@@ -886,7 +887,7 @@
         var rendered = false;
         if (typeof window.MBDrawLivingStoneSuperModel === "function") {
             try {
-                var expression = getPrimeDialogueExpression(time);
+                var expression = expressionOverride || getPrimeDialogueExpression(time);
                 rendered = window.MBDrawLivingStoneSuperModel(c, time, reduced, expression, broken) === true;
             } catch (e) {
                 rendered = false;
@@ -913,44 +914,297 @@
         c.restore();
     }
 
+    function ensureAftermathModelCanvas() {
+        if (aftermathModelCanvas && aftermathModelCtx) return true;
+        try {
+            aftermathModelCanvas = document.createElement("canvas");
+            aftermathModelCanvas.width = 400;
+            aftermathModelCanvas.height = 500;
+            aftermathModelCtx = aftermathModelCanvas.getContext("2d", { alpha: true });
+            return !!aftermathModelCtx;
+        } catch (e) {
+            aftermathModelCanvas = null;
+            aftermathModelCtx = null;
+            return false;
+        }
+    }
+
+    function getAftermathShardLayouts() {
+        if (aftermathShardLayouts) return aftermathShardLayouts;
+        var list = [];
+        var centerPoints = [];
+        for (var cp = 0; cp < 14; cp++) {
+            var ca = cp / 14 * Math.PI * 2;
+            var cr = 25 + Math.sin(cp * 2.17) * 2.1;
+            centerPoints.push([Math.cos(ca) * cr, Math.sin(ca) * cr]);
+        }
+        list.push({
+            points: centerPoints, cx: 0, cy: 0, index: 0, core: true,
+            delay: 4150, duration: 2250, landX: 522, landY: 444,
+            landingRotation: .24, rebuildDelay: .34, lift: 8
+        });
+
+        var count = 8;
+        var sector = Math.PI * 2 / count;
+        for (var i = 0; i < count; i++) {
+            var a0 = i * sector - .012;
+            var a1 = (i + 1) * sector + .012;
+            var points = [];
+            for (var outer = 0; outer <= 5; outer++) {
+                var ot = outer / 5;
+                var oa = a0 + (a1 - a0) * ot;
+                var orad = 84 + Math.sin(ot * Math.PI * 2 + i * 1.31) * 3.4 + (i % 3) * 1.2;
+                points.push([Math.cos(oa) * orad, Math.sin(oa) * orad]);
+            }
+            for (var inner = 5; inner >= 0; inner--) {
+                var it = inner / 5;
+                var ia = a0 + (a1 - a0) * it;
+                var irad = 25 + Math.sin(it * Math.PI * 2 + i * 1.77) * 1.8;
+                points.push([Math.cos(ia) * irad, Math.sin(ia) * irad]);
+            }
+            var sx = 0, sy = 0;
+            for (var v = 0; v < points.length; v++) { sx += points[v][0]; sy += points[v][1]; }
+            sx /= points.length; sy /= points.length;
+            var middle = (a0 + a1) * .5;
+            var dx = Math.cos(middle), dy = Math.sin(middle);
+            var landDistance = 70 + (i % 4) * 21;
+            list.push({
+                points: points, cx: sx, cy: sy, index: i + 1, core: false,
+                delay: 2700 + (i % 4) * 245 + (i % 2) * 90,
+                duration: 2450 + (i % 3) * 330,
+                landX: 500 + sx * 1.62 + dx * landDistance + ((i % 3) - 1) * 10,
+                landY: 420 + (i % 4) * 13,
+                landingRotation: (i % 2 ? 1 : -1) * (.36 + (i % 4) * .19),
+                rebuildDelay: i % 3 === 0 ? 0 : (i % 3 === 1 ? .11 : .22),
+                lift: 11 + (i % 4) * 7
+            });
+        }
+        aftermathShardLayouts = list;
+        return list;
+    }
+
+    function drawAftermathModelSnapshot(time, cracks, expression, eyeFade, reduced) {
+        if (!ensureAftermathModelCanvas()) return null;
+        var source = aftermathModelCtx;
+        source.setTransform(1, 0, 0, 1, 0, 0);
+        source.clearRect(0, 0, 400, 500);
+        var rendered = false;
+        try {
+            rendered = typeof window.MBDrawLivingStoneSuperModel === "function" &&
+                window.MBDrawLivingStoneSuperModel(source, time, reduced, expression, cracks) === true;
+        } catch (e) {
+            rendered = false;
+        }
+        if (!rendered) return null;
+        if (eyeFade > 0) {
+            source.save();
+            source.translate(200, 128);
+            drawGameStoneEyeFade(source, eyeFade);
+            source.restore();
+        }
+        return aftermathModelCanvas;
+    }
+
+    function drawAftermathShard(c, source, shard, x, y, rotation, alpha, edgeAlpha, scale) {
+        if (!source || alpha <= .001) return;
+        c.save();
+        c.translate(x, y);
+        c.rotate(rotation);
+        c.scale(scale, scale);
+        c.translate(-200 - shard.cx, -128 - shard.cy);
+        c.beginPath();
+        for (var i = 0; i < shard.points.length; i++) {
+            var px = 200 + shard.points[i][0], py = 128 + shard.points[i][1];
+            if (i === 0) c.moveTo(px, py);
+            else c.lineTo(px, py);
+        }
+        c.closePath();
+        c.clip();
+        c.globalAlpha *= alpha;
+        c.drawImage(source, 0, 0);
+        if (edgeAlpha > .002) {
+            c.globalAlpha = edgeAlpha;
+            c.strokeStyle = "rgba(255,218,160,.9)";
+            c.lineWidth = 1.25 / scale;
+            c.shadowColor = "#e9b86c";
+            c.shadowBlur = finaleFxReduced() ? 1 : 5;
+            c.stroke();
+        }
+        c.restore();
+    }
+
     function drawAftermath(c, elapsed, time) {
+        var reduced = finaleFxReduced();
+        var scale = 1.62;
+        var shards = getAftermathShardLayouts();
+        var seconds = Math.max(0, elapsed / 1000);
+        var hitPulse = Math.exp(-Math.pow((elapsed - 330) / 185, 2));
+        var cameraZoomIn = clamp(elapsed / 470, 0, 1);
+        cameraZoomIn = cameraZoomIn * cameraZoomIn * (3 - 2 * cameraZoomIn);
+        var cameraZoomOut = clamp((elapsed - 1050) / 1650, 0, 1);
+        cameraZoomOut = cameraZoomOut * cameraZoomOut * (3 - 2 * cameraZoomOut);
+        var zoom = 1 + .19 * cameraZoomIn * (1 - cameraZoomOut);
+        var rebuildProgress = clamp((elapsed - 14500) / 9000, 0, 1);
+        var rebuildEase = rebuildProgress < .5
+            ? 2 * rebuildProgress * rebuildProgress
+            : 1 - Math.pow(-2 * rebuildProgress + 2, 2) / 2;
+        var breakProgress = clamp((elapsed - 1750) / 7100, 0, 1);
+        var crackAmount = clamp(.025 + breakProgress * .975, 0, 1);
+        if (rebuildProgress > 0) crackAmount = 1 - rebuildEase * .73;
+        var eyeFade = clamp((elapsed - 4650) / 4100, 0, 1) * (1 - clamp(rebuildEase * 1.18, 0, 1));
+        var expression = elapsed < 930 ? "surprised" : "idle";
+        var snapshot = drawAftermathModelSnapshot(time, crackAmount, expression, eyeFade, reduced);
+
+        var landingShake = 0;
+        if (elapsed > 5000 && elapsed < 11000) {
+            for (var pulseIndex = 0; pulseIndex < shards.length; pulseIndex++) {
+                var landingAt = shards[pulseIndex].delay + shards[pulseIndex].duration;
+                var lp = Math.exp(-Math.pow((elapsed - landingAt) / 190, 2));
+                landingShake += lp * (reduced ? .55 : 1.9);
+            }
+        }
+        var shake = hitPulse * (reduced ? 3.8 : 8.5) + landingShake;
+        var zoomRecoil = hitPulse * 7;
+        c.save();
+        c.translate(500, 330);
+        c.scale(zoom, zoom);
+        c.translate(-500, -330);
+        c.translate(Math.sin(time * .061) * shake, Math.cos(time * .073) * shake * .58);
         drawArena(c, time);
-        var p=clamp(elapsed/17500,0,1),glow=clamp((p-.54)/.25,0,1);
-        var collapse=clamp((p-.12)/.42,0,1),rebuild=clamp((p-.68)/.31,0,1);
-        var impact=clamp((collapse-.08)/.42,0,1),shake=impact*(1-impact)*12;
-        c.save();c.translate(Math.sin(time*.041)*shake,Math.cos(time*.047)*shake*.58);
-        if(collapse<1){
-            var bodyScale=1.15*(1-collapse*.48),damage=clamp((p-.025)/.38,0,1);
-            var eyeDarkness=clamp((p-.08)/.52,0,1),idle=Math.sin(time*.0022)*(1-collapse)*3;
-            drawGameStone(c,500,330+idle,1.62*bodyScale,1-collapse*.58,time,damage,eyeDarkness);
+
+        // A single heavy impact, followed by a held beat of silence.
+        if (hitPulse > .012) {
+            c.save();
+            c.globalAlpha = hitPulse * .34;
+            c.strokeStyle = "#ffe4b2";
+            c.lineWidth = 3.2;
+            c.shadowColor = "#ffd08b";
+            c.shadowBlur = reduced ? 5 : 18;
+            c.beginPath();
+            c.ellipse(500, 330, 42 + (1 - hitPulse) * 125, 20 + (1 - hitPulse) * 62, -.08, 0, Math.PI * 2);
+            c.stroke();
+            c.restore();
+            if (!reduced) {
+                c.save();
+                c.globalAlpha = hitPulse * .12;
+                c.fillStyle = "#fff1d2";
+                c.beginPath();
+                c.arc(500, 330, 42 + (1 - hitPulse) * 24, 0, Math.PI * 2);
+                c.fill();
+                c.restore();
+            }
         }
-        drawRockPile(c,500,465,.9+collapse*.12,clamp(collapse+.12,0,1)*(1-rebuild*.85),time);
-        for(var i=0;i<20;i++){
-            var angle=i*2.399+time*.00016,drift=(1-collapse)*80+25;
-            var sx=500+Math.cos(angle)*drift,sy=315+Math.sin(angle)*drift*.74;
-            if(rebuild>0){sx=sx*(1-rebuild)+500*rebuild;sy=sy*(1-rebuild)+330*rebuild;}
-            c.save();c.globalAlpha=.25+.65*glow;c.fillStyle=i%3===0?"#f5d992":"#a8a39a";c.shadowColor="#f3ca79";c.shadowBlur=glow*13;
-            c.beginPath();c.arc(sx,sy,2+(i%4),0,Math.PI*2);c.fill();c.restore();
+
+        // Camera follows the recoil, then settles before the shell begins to split.
+        if (elapsed < 2650) {
+            if (snapshot) {
+                c.save();
+                c.translate(500 - zoomRecoil, 330 - hitPulse * 5);
+                c.scale(scale, scale);
+                c.translate(-200, -128);
+                c.drawImage(snapshot, 0, 0);
+                c.restore();
+            } else {
+                drawGameStone(c, 500 - zoomRecoil, 330 - hitPulse * 5, scale, 1, time, crackAmount, eyeFade, 1, 1, expression);
+            }
+        } else if (snapshot) {
+            for (var shardIndex = 0; shardIndex < shards.length; shardIndex++) {
+                var shard = shards[shardIndex];
+                var originX = 500 + shard.cx * scale;
+                var originY = 330 + shard.cy * scale;
+                var px, py, rotation, fallProgress = 0;
+
+                if (elapsed < 14500) {
+                    var flightTime = clamp((elapsed - shard.delay) / shard.duration, 0, 1);
+                    fallProgress = flightTime;
+                    var dx = shard.landX - originX;
+                    var dy = shard.landY - originY;
+                    px = originX + dx * flightTime * .24 + dx * .76 * flightTime * flightTime;
+                    py = originY - shard.lift * flightTime + (dy + shard.lift) * flightTime * flightTime;
+                    rotation = shard.landingRotation * flightTime +
+                        Math.sin(flightTime * Math.PI) * .1;
+                } else {
+                    var localRebuild = clamp((rebuildProgress - shard.rebuildDelay) / (1 - shard.rebuildDelay), 0, 1);
+                    var pieceEase = localRebuild < .5
+                        ? 2 * localRebuild * localRebuild
+                        : 1 - Math.pow(-2 * localRebuild + 2, 2) / 2;
+                    px = shard.landX + (originX - shard.landX) * pieceEase;
+                    py = shard.landY + (originY - shard.landY) * pieceEase -
+                        Math.sin(pieceEase * Math.PI) * 15;
+                    rotation = shard.landingRotation * (1 - pieceEase) +
+                        Math.sin(pieceEase * Math.PI) * .08;
+                }
+
+                var seamAlpha = clamp((elapsed - 2550) / 700, 0, 1) *
+                    (1 - clamp(rebuildEase * 1.35, 0, 1));
+                drawAftermathShard(c, snapshot, shard, px, py, rotation, 1, seamAlpha * (reduced ? .36 : .7), scale);
+            }
         }
-        for(var shard=0;shard<13;shard++){
-            var delay=1.8+(shard%5)*.19,flight=clamp((elapsed-delay*1000)/(2700+(shard%4)*180),0,1);
-            if(flight<=0||flight>=1)continue;
-            var a=shard*2.399,distance=25+flight*(75+(shard%4)*16);
-            var px=500+Math.cos(a)*distance,py=300+Math.sin(a)*distance*.66+flight*flight*66;
-            c.save();c.translate(px,py);c.rotate(time*(.001+shard*.00008)+shard);c.globalAlpha=(1-flight)*.86;
-            c.fillStyle=shard%3===0?"#b5aa92":"#706d66";c.strokeStyle="rgba(240,202,143,.35)";c.lineWidth=1;
-            c.beginPath();c.moveTo(-5,-4);c.lineTo(3,-7);c.lineTo(7,1);c.lineTo(1,6);c.lineTo(-6,3);c.closePath();c.fill();c.stroke();c.restore();
+
+        // The small original stone remains after the outer shell has fallen away.
+        var remnantIn = clamp((elapsed - 6800) / 1150, 0, 1);
+        var remnantOut = 1 - clamp((rebuildEase - .58) / .37, 0, 1);
+        var coreY = 438 - rebuildEase * 105;
+        if (remnantIn > 0 && remnantOut > 0 && elapsed >= 2650) {
+            c.save();
+            c.globalAlpha = remnantIn * remnantOut;
+            c.fillStyle = "rgba(239,185,104,.14)";
+            c.shadowColor = "#e9b65f";
+            c.shadowBlur = reduced ? 7 : 20;
+            c.beginPath();
+            c.ellipse(500, coreY + 9, 29 + Math.sin(time * .003) * 2, 8, 0, 0, Math.PI * 2);
+            c.fill();
+            c.restore();
+            drawOrdinaryPebble(c, 500, coreY, 19, .22 + Math.sin(time * .0035) * .035, time, remnantIn * remnantOut);
         }
-        for(var ring=0;ring<3;ring++){
-            var rp=(elapsed*.00017+ring*.34)%1;
-            c.save();c.globalAlpha=(1-rp)*.18*impact;c.strokeStyle=ring===0?"#f2d69a":"#9bc5d5";c.lineWidth=1.5+(1-rp);
-            c.beginPath();c.ellipse(500,350,45+rp*210,14+rp*58,0,0,Math.PI*2);c.stroke();c.restore();
+
+        // Fine dust reveals the impact zone without filling the screen with particles.
+        var dustCount = reduced ? 7 : 15;
+        if (elapsed > 4300 && elapsed < 19000) {
+            for (var dust = 0; dust < dustCount; dust++) {
+                var phase = (time * (.000045 + (dust % 4) * .000012) + dust * .113) % 1;
+                var dustX = 500 + Math.sin(dust * 2.17) * (40 + phase * 270);
+                var dustY = 454 - phase * (75 + (dust % 5) * 18);
+                c.save();
+                c.globalAlpha = (1 - phase) * .28 * (1 - rebuildEase * .6);
+                c.fillStyle = dust % 3 === 0 ? "#f0d7ac" : "#aaa59b";
+                c.beginPath();
+                c.arc(dustX, dustY, .8 + (dust % 3) * .55, 0, Math.PI * 2);
+                c.fill();
+                c.restore();
+            }
         }
-        if(glow>0){c.save();c.globalAlpha=glow*.48;c.fillStyle="#e8c77d";c.shadowColor="#e8c77d";c.shadowBlur=30;c.beginPath();c.arc(500,320,90+glow*60,0,Math.PI*2);c.fill();c.restore();}
-        if(rebuild>.72)drawGameStone(c,500,330,1.62,clamp((rebuild-.72)*3.5,0,1),time,clamp(1-rebuild,0,1),0);
-        if(p>.92){c.save();c.globalAlpha=clamp((p-.92)*12,0,1);c.fillStyle="#f6d79a";c.shadowColor="#f2c56f";c.shadowBlur=12;
-            c.beginPath();c.ellipse(479,304,4,2,-.1,0,Math.PI*2);c.fill();c.beginPath();c.ellipse(521,304,4,2,.1,0,Math.PI*2);c.fill();c.restore();}
-        c.restore();drawHeart(c,500,515,20,.84+Math.sin(time*.004)*.08);
+
+        // During reconstruction, the recovered fragments create one restrained energy halo.
+        if (rebuildProgress > .2) {
+            var assemblyPulse = Math.sin(rebuildProgress * Math.PI);
+            c.save();
+            c.globalAlpha = assemblyPulse * (reduced ? .12 : .2);
+            c.strokeStyle = "#f4d8a2";
+            c.lineWidth = 1.8;
+            c.shadowColor = "#e4bd7a";
+            c.shadowBlur = reduced ? 3 : 10;
+            c.beginPath();
+            c.ellipse(500, 345, 90 + rebuildProgress * 95, 27 + rebuildProgress * 28, 0, 0, Math.PI * 2);
+            c.stroke();
+            c.restore();
+        }
+
+        // The assembled model is already made of the same moving pieces; no ghost model is layered over rubble.
+        if (rebuildProgress > .96 && hitPulse < .01) {
+            c.save();
+            c.globalAlpha = clamp((rebuildProgress - .96) * 22, 0, .22);
+            c.strokeStyle = "#ffd995";
+            c.lineWidth = 1.4;
+            c.shadowColor = "#f1c77d";
+            c.shadowBlur = reduced ? 2 : 8;
+            c.beginPath();
+            c.ellipse(500, 345, 135, 82, 0, 0, Math.PI * 2);
+            c.stroke();
+            c.restore();
+        }
+        c.restore();
+        drawHeart(c, 500, 515, 20, .84 + Math.sin(time * .004) * .08);
     }
 
 
