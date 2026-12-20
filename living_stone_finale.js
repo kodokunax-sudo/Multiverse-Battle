@@ -79,6 +79,7 @@
             addDialogue("Супер Живой Камень", "Может, найду какую-нибудь реку.\n\nПолежу там немного.\n\nНа этот раз хотя бы почувствую, как течёт вода.");
             addDialogue("Супер Живой Камень", "Ты меня не убил.\n\nТы просто стал частью моей истории.");
             addCut("ending_alone", 7.2);
+            addCut("final_remnant", 3.4);
             queue.push({ kind: "title", duration: 9, scene: "title" });
         } else {
             addDialogue("Супер Живой Камень", "Знаешь, что меня больше всего раздражает?\n\nЯ ведь действительно старался тебя победить.\n\nЯ использовал свои приёмы. Менял тактику. Придумывал новые способы тебя остановить.\n\nИ всё равно проиграл.");
@@ -114,9 +115,11 @@
             addDialogue("Супер Живой Камень", "Кстати...\n\nЯ, наверное, найду себе какую-нибудь реку.\n\nДавненько не лежал на дне.", "star_arrival");
             addDialogue("Путеводная Звезда", "...Он действительно невыносим.", "star_arrival");
             addDialogue("Супер Живой Камень", "Я ВСЁ СЛЫШУ!", "star_arrival");
+            addCut("star_laugh", 1.5);
             addCut("ending_together", 5.4);
             addDialogue("Путеводная Звезда", "Пойдём. Кажется, мы заслужили отдых.", "portal");
             addCut("portal", 4.5);
+            addCut("final_remnant", 3.4);
             queue.push({ kind: "title", duration: 10, scene: "title" });
         }
     }
@@ -650,6 +653,43 @@
         drawHeart(c,500,515,18,.65);
     }
 
+    function drawStarLaugh(c, elapsed, time) {
+        drawArena(c,time);
+        var pulse=1+Math.sin(time*.008)*.11;
+        drawStarFigure(c,650,300,30*pulse,time);
+        for(var i=0;i<6;i++){
+            var a=i*Math.PI/3+time*.001;
+            c.fillStyle="rgba(178,226,255,.62)";
+            c.beginPath();c.arc(650+Math.cos(a)*58,300+Math.sin(a)*58,2.4,0,Math.PI*2);c.fill();
+        }
+    }
+
+    function drawFinalRemnant(c, elapsed, time) {
+        drawArena(c,time);
+        var p=clamp(elapsed/3.4,0,1);
+        c.save();
+        c.globalAlpha=clamp(1-p*.55,0,1);
+        c.fillStyle="#777267";
+        c.strokeStyle="rgba(207,195,166,.55)";
+        c.lineWidth=1.5;
+        c.beginPath();
+        c.moveTo(478,475);c.lineTo(486,463);c.lineTo(500,460);
+        c.lineTo(512,470);c.lineTo(508,481);c.lineTo(488,484);
+        c.closePath();c.fill();c.stroke();
+        var pulse=clamp(1-Math.abs(elapsed-1.6)/.7,0,1);
+        if(pulse>0){
+            c.globalAlpha=pulse*.8;
+            c.shadowColor="#f1cd7b";c.shadowBlur=22;
+            c.fillStyle="#f1cd7b";
+            c.beginPath();c.arc(499,472,3+pulse*3,0,Math.PI*2);c.fill();
+        }
+        c.restore();
+        if(p>.82){
+            c.fillStyle="rgba(0,0,0,"+clamp((p-.82)*5.5,0,1)+")";
+            c.fillRect(0,0,1000,600);
+        }
+    }
+
     function drawPortal(c, elapsed, time) {
         drawArena(c,time);
         var p=clamp(elapsed/4.5,0,1);
@@ -687,6 +727,8 @@
         else if(scene==="star_arrival") drawStarArrival(ctx,elapsed,now);
         else if(scene==="ending_together") drawEndingTogether(ctx,elapsed,now);
         else if(scene==="portal") drawPortal(ctx,elapsed,now);
+        else if(scene==="star_laugh") drawStarLaugh(ctx,elapsed,now);
+        else if(scene==="final_remnant") drawFinalRemnant(ctx,elapsed,now);
         else if(scene==="title") {
             drawSky(ctx,now,true);
             var g=ctx.createRadialGradient(500,300,5,500,300,300);
