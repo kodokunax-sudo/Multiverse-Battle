@@ -1231,7 +1231,7 @@
         var angle = Math.atan2(shard.cy, shard.cx);
         var gap = 2.5 + progress * 5.5;
         var px = x + shard.cx * scale + Math.cos(angle) * gap;
-        var py = y + shard.cy * scale + Math.sin(angle) * gap;
+        var py = y + shard.cy * scale + Math.sin(angle) * gap + progress * 4.5;
         drawAftermathShard(c, source, shard, px, py, bodyRotation || 0, alpha == null ? 1 : alpha,
             finaleFxReduced() ? .22 : .42, scale);
     }
@@ -1265,7 +1265,7 @@
         var preAngle = Math.atan2(shard.cy, shard.cx);
         var preGap = 2.5 + preProgress * 5.5;
         var initialX = originX + Math.cos(preAngle) * preGap;
-        var initialY = originY + Math.sin(preAngle) * preGap;
+        var initialY = originY + Math.sin(preAngle) * preGap + preProgress * 4.5;
         var age = Math.max(0, (elapsed - delay) / 1000);
         var gravity = shard.gravity;
         var vx = shard.vx;
@@ -1302,6 +1302,21 @@
         c.rotate(rotation);
         c.scale(scale, scale);
         if (shard.canvas) c.drawImage(shard.canvas, shard.drawOffsetX, shard.drawOffsetY);
+        else if (finalCollapseSnapshot) {
+            c.restore();
+            drawAftermathShard(c, finalCollapseSnapshot, shard, px, py, rotation, 1,
+                finaleFxReduced() ? .2 : .36, scale);
+            if (age > hitTime + .12) {
+                c.save();
+                c.globalAlpha = .12;
+                c.fillStyle = "#020308";
+                c.beginPath();
+                c.ellipse(px, floorY + 7, 7 + (shard.ring === 0 ? 8 : 13), 2.1, rotation * .12, 0, Math.PI * 2);
+                c.fill();
+                c.restore();
+            }
+            return;
+        }
         c.restore();
         if (age > hitTime + .12) {
             c.save();
