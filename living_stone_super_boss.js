@@ -983,6 +983,7 @@ n        }
     var ls2PlayerLane = 1, ls2PlayerLaneFrames = 0, ls2AttackRepeatCount = 0;
     var ls2BossWobble = 0;
     var ls2BossMovementAimX = 200;
+    var ls2BossPredictionCache = null;
     // Адаптивная память Прайма: краткосрочные привычки игрока, а не один снимок позиции.
     var ls2AdaptiveBrain = null;
     var ls2RecentAttackNames = [];
@@ -3122,7 +3123,8 @@ n        }
         if (!ls2BossDash && ls2BossStun<=0 && ls2DodgeCooldown<=0 &&
             (window.__mbLS2GreenPhase||"normal")==="normal") {
             var incomingThreat = ls2FindImminentBulletThreat(b);
-            if (incomingThreat) ls2StartEvasiveDodge(incomingThreat.bullet, false);
+            // The all-bullet scan above has already confirmed this threat.
+            if (incomingThreat) ls2StartEvasiveDodge(incomingThreat.bullet, false, true);
         }
         if (ls2BossDash) {
             var d=ls2BossDash; d.timer++;
@@ -3223,10 +3225,18 @@ n        }
         return true;
     };
 
-    function ls2GetActivePlayerBullets(extraBullet) {
-        var shots = typeof livingStoneBullets !== "undefined" && Array.isArray(livingStoneBullets)
-            ? livingStoneBullets.slice() : [];
-        if (extraBullet && shots.indexOf(extraBullet) < 0) shots.push(extraBullet);
+    function ls2GetActivePlayerBullets(extraBullet, onlyExtraBullet) {
+        var shots;
+        // A per-projectile collision check must inspect that projectile only.
+        // Passing it through the old helper accidentally copied the entire array,
+        // repeating a full all-bullet threat scan once for every active projectile.
+        if (onlyExtraBullet) {
+            shots = extraBullet ? [extraBullet] : [];
+        } else {
+            shots = typeof livingStoneBullets !== "undefined" && Array.isArray(livingStoneBullets)
+                ? livingStoneBullets.slice() : [];
+            if (extraBullet && shots.indexOf(extraBullet) < 0) shots.push(extraBullet);
+        }
         return shots.filter(function (shot) {
             return shot && typeof shot === "object" &&
                 Number.isFinite(Number(shot.x)) && Number.isFinite(Number(shot.y)) &&
@@ -3234,12 +3244,28 @@ n        }
         });
     }
 
-    function ls2PredictBossNaturalPosition(boss, hpRatio, frames) {
-        var x=Number(boss.x)||200, y=Number(boss.y)||110, vx=Number(boss.vx)||0;
+    // Build the boss forecast in one linear pass. The previous version restarted
+    // the simulation from frame zero for every future frame (990 movement steps
+    // for a 44-frame forecast). Cache it while the boss state stays unchanged.
+    function ls2BuildBossPredictionPath(boss, hpRatio, maxFrames) {
+        var startX=Number(boss.x)||200;
+        var startY=Number(boss.y)||110;
+        var startVx=Number(boss.vx)||0;
         var targetX=Number.isFinite(ls2BossMovementAimX)?ls2BossMovementAimX:200;
+        var frameKey=ls2UniqueFrame;
         var speedFactor=hpRatio<0.22?1.18:1.0;
-        for(var step=1;step<=frames;step++){
-            var frame=ls2UniqueFrame+step;
+        var cached=ls2BossPredictionCache;
+        if(cached && cached.frame===frameKey && cached.x===startX &&
+            cached.y===startY && cached.vx===startVx && cached.targetX===targetX &&
+            cached.hpRatio===hpRatio && cached.maxFrames===maxFrames) {
+            return cached.path;
+        }
+
+        var path=new Array(maxFrames+1);
+        var x=startX,y=startY,vx=startVx;
+        path[0]={x:x,y:y};
+        for(var step=1;step<=maxFrames;step++) {
+            var frame=frameKey+step;
             var desiredVx=ls2Clamp((targetX-x)*0.008,-1.05,1.05);
             vx+=(desiredVx-vx)*0.055;
             vx=ls2Clamp(vx,-1.05,1.05);
@@ -3247,29 +3273,33 @@ n        }
             if(x<55){x=55;vx=Math.abs(vx)*0.55;}
             if(x>345){x=345;vx=-Math.abs(vx)*0.55;}
             y=105+Math.sin(frame*0.025)*30+(hpRatio<0.22?Math.sin(frame*0.14)*6:0);
+            path[step]={x:x,y:y};
         }
-        return {x:x,y:y};
+        ls2BossPredictionCache={
+            frame:frameKey,x:startX,y:startY,vx:startVx,targetX:targetX,
+            hpRatio:hpRatio,maxFrames:maxFrames,path:path
+        };
+        return path;
     }
 
     function ls2FindImminentBulletThreat(boss, onlyBullet) {
         var hpRatio=typeof livingStoneBossHp==="number"&&typeof livingStoneBossMaxHp==="number"&&livingStoneBossMaxHp>0
             ?livingStoneBossHp/livingStoneBossMaxHp:1;
-        var shots=ls2GetActivePlayerBullets(onlyBullet);
+        var hasSpecificBullet=!!onlyBullet;
+        var shots=ls2GetActivePlayerBullets(onlyBullet,hasSpecificBullet);
         if(!shots.length)return null;
-        var bossPath=[];
-        for(var frame=0;frame<=44;frame++){
-            bossPath[frame]=frame===0?{x:Number(boss.x)||200,y:Number(boss.y)||110}:
-                ls2PredictBossNaturalPosition(boss,hpRatio,frame);
-        }
+        var bossPath=ls2BuildBossPredictionPath(boss,hpRatio,44);
         var best=null,bestScore=-Infinity;
         for(var i=0;i<shots.length;i++){
             var shot=shots[i],vx=Number(shot.vx)||0,vy=Number(shot.vy)||0;
+            var shotX=Number(shot.x),shotY=Number(shot.y);
             var radius=(Number(boss.size)||44)+(Number(shot.size)||4)+42+(shot.homing?18:0);
             var life=Number(shot.life);
             for(var t=0;t<=34;t++){
                 if(Number.isFinite(life)&&t>life)break;
                 var point=bossPath[t];
-                var distance=Math.hypot(Number(shot.x)+vx*t-point.x,Number(shot.y)+vy*t-point.y);
+                var dx=shotX+vx*t-point.x,dy=shotY+vy*t-point.y;
+                var distance=Math.hypot(dx,dy);
                 var clearance=radius-distance;
                 if(clearance>0){
                     var score=clearance+(34-t)*0.12;
@@ -3350,7 +3380,7 @@ n        }
         return best||{x:ls2Clamp(fromX+(fromX<200?90:-90),58,342),y:ls2Clamp(fromY-55,64,242)};
     }
 
-    function ls2StartEvasiveDodge(bullet,forced) {
+    function ls2StartEvasiveDodge(bullet,forced,threatAlreadyConfirmed) {
         if(!ls2Live()||ls2BossDash||ls2BossStun>0||(!forced&&ls2DodgeCooldown>0)||
             (window.__mbLS2GreenPhase||"normal")!=="normal")return false;
         // Специальные уклонения тоже тратят стамину: обойти можно только проверку угрозы/КД.
@@ -3361,7 +3391,7 @@ n        }
             }
             return false;
         }
-        if(!forced&&!ls2FindImminentBulletThreat(livingStoneBoss,bullet))return false;
+        if(!forced&&!threatAlreadyConfirmed&&!ls2FindImminentBulletThreat(livingStoneBoss,bullet))return false;
         var boss=livingStoneBoss,fromX=boss.x,fromY=boss.y,target=ls2ChooseDodgeTarget(bullet,boss);
         if(!target)return false;
         if(typeof window.MBWaystarOnDodgePrediction==="function"){
