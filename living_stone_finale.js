@@ -93,15 +93,22 @@
         // Теперь пробуждается именно первая форма: Живой Камень, а не Супер-форма.
         addCut("stone_awakening", 9);
         addDialogue("Супер Живой Камень", "И тогда произошло нечто совершенно необычное.\n\nОбычный камень обрёл сознание.", "stone_awakened");
-        addDialogue("Супер Живой Камень", "Так родился не Супер Живой Камень.\n\nТогда появился просто Живой Камень. Это была его первая осознанная форма.", "stone_awakened");
         addDialogue("Супер Живой Камень", "Впервые за 7,3 миллиарда лет существования он смог мыслить, говорить, чувствовать и осознавать самого себя.", "stone_awakened");
         addDialogue("Супер Живой Камень", "Сначала он учился понимать собственную энергию, менять форму и управлять силами, которые раньше были ему недоступны.", "stone_awakened");
-        addDialogue("Супер Живой Камень", "Но это было лишь начало. Живой Камень продолжал развиваться, а поглощённая энергия постепенно меняла саму его природу.", "stone_awakened");
+        addDialogue("Супер Живой Камень", "Поглощённая звёздная энергия продолжала менять его. Постепенно его возможности вышли далеко за пределы того, что когда-либо считалось возможным.", "stone_awakened");
 
-        addCut("geometry", 9.2);
-        addDialogue("Супер Живой Камень", "Со временем он научился менять собственную размерность, проходить между измерениями и существовать сразу во множестве реальностей.");
+        // Каждое измерение показывается отдельно, а смысл объясняет сам Камень.
+        // Сцена остаётся на выбранном этапе, пока игрок читает реплику.
+        addCut("geometry_1d", 1.7);
+        addDialogue("Супер Живой Камень", "Сначала он научился менять само число измерений. В одном измерении остаётся только длина. Любое тело превращается в линию.", "geometry_1d");
+        addCut("geometry_2d", 1.7);
+        addDialogue("Супер Живой Камень", "В двух измерениях есть длина и ширина. Тело существует на плоскости, но глубины у него ещё нет.", "geometry_2d");
+        addCut("geometry_3d", 1.7);
+        addDialogue("Супер Живой Камень", "В трёх измерениях появляется глубина. Тело получает объём и может существовать в привычном для нас пространстве.", "geometry_3d");
+        addCut("geometry_4d", 1.7);
+        addDialogue("Супер Живой Камень", "Но он вышел и за пределы трёх измерений. Дополнительное направление позволило ему воспринимать сразу несколько трёхмерных срезов одной реальности.", "geometry_4d");
+
         addDialogue("Супер Живой Камень", "Его тело стало абсолютно неуничтожимым. Он обрёл бессмертие, которое уже не зависело от законов какой-либо одной вселенной.");
-        addDialogue("Супер Живой Камень", "Так обычный Живой Камень стал Супер Живым Камнем.");
 
                 addCut("return", 2.4);
         addDialogue("Супер Живой Камень", "Но вместе с этим он обнаружил одну проблему.\n\nПрактически ничто больше не могло его удивить.");
@@ -1216,50 +1223,6 @@
 
 
 
-    function drawDimensionHeader(c, number, title, explanation, time, accent) {
-        c.save();
-        c.textAlign = "center";
-        c.globalAlpha = .94;
-        c.fillStyle = "rgba(5,9,22,.72)";
-        c.fillRect(245, 34, 510, 76);
-        c.strokeStyle = accent;
-        c.globalAlpha = .65;
-        c.lineWidth = 1.1;
-        c.strokeRect(245, 34, 510, 76);
-        c.globalAlpha = .96;
-        c.fillStyle = accent;
-        c.font = "900 23px Arial";
-        c.shadowColor = accent;
-        c.shadowBlur = 12;
-        c.fillText(number + "  /  " + title, 500, 65);
-        c.shadowBlur = 0;
-        c.fillStyle = "#e5edf7";
-        c.font = "14px Arial";
-        c.fillText(explanation, 500, 91);
-        c.restore();
-    }
-
-    function drawDimensionArrow(c, x1, y1, x2, y2, color, label) {
-        var angle = Math.atan2(y2 - y1, x2 - x1);
-        c.save();
-        c.strokeStyle = color;
-        c.fillStyle = color;
-        c.lineWidth = 2.2;
-        c.beginPath();
-        c.moveTo(x1, y1);
-        c.lineTo(x2, y2);
-        c.stroke();
-        c.beginPath();
-        c.moveTo(x2, y2);
-        c.lineTo(x2 - Math.cos(angle - .42) * 11, y2 - Math.sin(angle - .42) * 11);
-        c.lineTo(x2 - Math.cos(angle + .42) * 11, y2 - Math.sin(angle + .42) * 11);
-        c.closePath();
-        c.fill();
-        c.font = "bold 15px Arial";
-        c.fillText(label, x2 + 12, y2 - 8);
-        c.restore();
-    }
-
     function drawFlatStone2D(c, x, y, scale, alpha) {
         c.save();
         c.translate(x, y);
@@ -1358,16 +1321,15 @@
         c.restore();
     }
 
-    function drawGeometry(c, elapsed, time) {
+    function drawGeometry(c, elapsed, time, forcedStage) {
         drawArena(c, time);
-        var p = clamp(elapsed / 9200, 0, 1);
-        var stage = Math.min(3, Math.floor(p * 4));
-        var local = clamp(p * 4 - stage, 0, 1);
+        var stage = clamp(Math.floor(Number(forcedStage) || 0), 0, 3);
+        var local = clamp(elapsed / 1800, 0, 1);
         var smooth = local * local * (3 - 2 * local);
         var pulse = .5 + .5 * Math.sin(time * .0025);
 
         if (stage === 0) {
-            // 1D: only one coordinate survives. A body becomes a segment on one axis.
+            // Одно измерение: от тела остаётся только линия.
             var length = 94 + smooth * 116;
             var centerX = 500, lineY = 350;
             c.save();
@@ -1405,11 +1367,8 @@
                 c.lineTo(tx, lineY + 9);
                 c.stroke();
             }
-            drawDimensionArrow(c, 500 - length, 401, 500 + length + 28, 401, "#8fe6ff", "X");
-            drawDimensionHeader(c, "1D", "ОДНО ИЗМЕРЕНИЕ",
-                "Только длина. Нет ширины, высоты и объёма.", time, "#8fe6ff");
         } else if (stage === 1) {
-            // 2D: the being is a flat silhouette living on a plane, not a squashed 3D model.
+            // Два измерения: плоский силуэт существует только на поверхности.
             var planeAlpha = .25 + smooth * .45;
             c.save();
             c.translate(500, 350);
@@ -1435,12 +1394,8 @@
             }
             c.restore();
             drawFlatStone2D(c, 500, 312, 1.03 + smooth * .08, .96);
-            drawDimensionArrow(c, 500, 470, 735, 470, "#8fe6ff", "X");
-            drawDimensionArrow(c, 500, 470, 398, 365, "#d0a7ff", "Y");
-            drawDimensionHeader(c, "2D", "ДВА ИЗМЕРЕНИЯ",
-                "Плоскость: длина и ширина. Глубины ещё нет.", time, "#c7a6ff");
         } else if (stage === 2) {
-            // 3D: the familiar complete stone returns with a real volume cage and three axes.
+            // Три измерения: возвращается полноценное объёмное тело.
             c.save();
             c.translate(500, 333);
             c.rotate(time * .00012);
@@ -1455,13 +1410,8 @@
             c.stroke();
             c.restore();
             drawGameStone(c, 500, 337, 1.42, 1, time, .15, .02);
-            drawDimensionArrow(c, 500, 492, 700, 492, "#8fe6ff", "X");
-            drawDimensionArrow(c, 500, 492, 390, 385, "#d0a7ff", "Y");
-            drawDimensionArrow(c, 500, 492, 500, 342, "#ffcb83", "Z");
-            drawDimensionHeader(c, "3D", "ТРИ ИЗМЕРЕНИЯ",
-                "Полное тело: длина, ширина и высота. Есть объём.", time, "#ffcb83");
         } else {
-            // 4D: projected tesseract + simultaneous 3D cross-sections of one being.
+            // Четыре измерения: проекция гиперкуба и несколько срезов одной формы.
             drawTesseract(c, 500, 319, time, 126 + smooth * 20);
             c.save();
             c.globalAlpha = .2 + smooth * .08;
@@ -1479,12 +1429,9 @@
             c.stroke();
             c.setLineDash([]);
             c.restore();
-            drawDimensionArrow(c, 690, 445, 766, 382, "#ffd18e", "W");
-            drawDimensionHeader(c, "4D", "ЧЕТЫРЕ ИЗМЕРЕНИЯ",
-                "Дополнительная ось W: несколько 3D-срезов одного тела.", time, "#ffd18e");
         }
 
-        // Each stage leaves a faint coordinate trace behind, so the change reads as a process.
+        // Едва заметная линия удерживает композицию, не превращая сцену в инфографику.
         c.save();
         c.globalAlpha = .18 + pulse * .08;
         c.strokeStyle = stage === 3 ? "#e4c28d" : "#90cde8";
@@ -2639,19 +2586,7 @@
             c.strokeStyle="#f7e8c5";c.lineWidth=2;c.shadowColor="#c8c0ff";c.shadowBlur=16;
             c.beginPath();c.ellipse(cx,cy-4,148,190,0,0,Math.PI*2);c.stroke();c.restore();
         }
-        if(p>.38){
-            c.save();c.globalAlpha=clamp((p-.38)*1.8,0,1);c.textAlign="center";
-            c.fillStyle="#fff0d4";c.shadowColor="#c8c0ff";c.shadowBlur=18;
-            if(p<.72){
-                c.font="900 17px Arial";
-                c.fillText("ОН ВПЕРВЫЕ ОСОЗНАЛ СЕБЯ",500,68);
-            }else{
-                c.font="900 15px Arial";
-                c.fillText("ТАК РОДИЛСЯ НЕ СУПЕР ЖИВОЙ КАМЕНЬ",500,54);
-                c.fillText("А ПРОСТО ЖИВОЙ КАМЕНЬ",500,80);
-            }
-            c.restore();
-        }
+        // Сцену пробуждения рассказывает персонаж в диалоге, без надписей поверх кадра.
     }
 
 
@@ -3189,7 +3124,10 @@
             ctx.translate(Math.sin(now*.052)*awakenPulse*awakenShake,Math.cos(now*.061)*awakenPulse*awakenShake*.6);
         }
         if(scene==="aftermath") drawAftermath(ctx,elapsed,now);
-        else if(scene==="geometry") drawGeometry(ctx,elapsed,now);
+        else if(scene==="geometry_1d") drawGeometry(ctx,elapsed,now,0);
+        else if(scene==="geometry_2d") drawGeometry(ctx,elapsed,now,1);
+        else if(scene==="geometry_3d") drawGeometry(ctx,elapsed,now,2);
+        else if(scene==="geometry_4d") drawGeometry(ctx,elapsed,now,3);
         else if(scene==="memory_world") drawPlanetBirth(ctx,elapsed,now);
         else if(scene==="memory_river") drawRiver(ctx,now);
         else if(scene==="dwarf_planet_impact") drawDwarfPlanetImpact(ctx,elapsed,now);
