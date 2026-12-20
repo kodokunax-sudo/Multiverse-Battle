@@ -95,6 +95,11 @@
         #mobileBattleControls.mb-layout-dpad4 .mb-diagonal,
         #mobileBattleControls.mb-layout-arcade .mb-diagonal,
         #mobileBattleControls.mb-layout-arcade .mb-dpad-center { display: none !important; }
+        #mobileBattleControls.mb-layout-dpad4 [data-direction="up"] { grid-column: 2; grid-row: 1; }
+        #mobileBattleControls.mb-layout-dpad4 [data-direction="left"] { grid-column: 1; grid-row: 2; }
+        #mobileBattleControls.mb-layout-dpad4 .mb-dpad-center { grid-column: 2; grid-row: 2; }
+        #mobileBattleControls.mb-layout-dpad4 [data-direction="right"] { grid-column: 3; grid-row: 2; }
+        #mobileBattleControls.mb-layout-dpad4 [data-direction="down"] { grid-column: 2; grid-row: 3; }
         #mobileBattleControls.mb-layout-arcade { width: max-content; }
         #mobileBattleControls.mb-layout-arcade .mb-dpad-grid { display: flex; gap: 4px; }
         #mobileBattleControls.mb-layout-arcade .mb-direction { width: 44px; height: 44px; border-radius: 12px; }
