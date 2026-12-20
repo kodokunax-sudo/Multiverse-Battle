@@ -388,21 +388,19 @@
         c.translate(x, y);
         c.scale(pulse, pulse);
         var usedGameModel = false;
-        if (typeof window.MBDrawWaystarCompanion === "function" &&
-            typeof ctx !== "undefined" && ctx) {
-            var oldCtx = ctx;
-            var oldBossLock = window.MBGurrenGetBossLockPosition;
+        if (typeof window.MBDrawWaystarCompanion === "function") {
             try {
-                ctx = c;
+                // Передаём Canvas кат-сцены прямо в renderer Путеводной Звезды.
+                // Благодаря этому рисуется настоящая боевая модель, а не копия и не игровой фон.
+                var oldBossLock = window.MBGurrenGetBossLockPosition;
                 if (typeof oldBossLock === "function") window.MBGurrenGetBossLockPosition = null;
-                // Экспортированный renderer рисует ту же золотую Звезду, что и в бою.
-                window.MBDrawWaystarCompanion(0, 0, Math.min(26, size * .72));
-                usedGameModel = true;
-            } catch (e) {
-                usedGameModel = false;
-            } finally {
-                ctx = oldCtx;
+                usedGameModel = window.MBDrawWaystarCompanion(
+                    0, 0, Math.min(34, Math.max(10, size * .92)), c
+                ) === true;
                 if (typeof oldBossLock === "function") window.MBGurrenGetBossLockPosition = oldBossLock;
+            } catch (e) {
+                try { if (typeof oldBossLock === "function") window.MBGurrenGetBossLockPosition = oldBossLock; } catch (restoreError) {}
+                usedGameModel = false;
             }
         }
         if (!usedGameModel) {
