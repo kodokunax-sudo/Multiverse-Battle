@@ -1997,6 +1997,74 @@
         c.fillText("КАМЕНЬ ПРОХОДИТ ЧЕРЕЗ НЕВОЗМОЖНЫЕ ИЗМЕРЕНИЯ", 500, 68); c.restore();
     }
 
+    function drawStellarAbsorption(c, elapsed, time) {
+        var p=clamp(elapsed/10000,0,1),charge=clamp((p-.06)/.94,0,1);
+        var reduced=finaleFxReduced(),cx=500,cy=325,pulse=.5+.5*Math.sin(time*.0042+charge*4);
+        drawSky(c,time,true);
+        var radius=180+charge*175+pulse*18;
+        var aura=c.createRadialGradient(cx,cy,5,cx,cy,radius);
+        aura.addColorStop(0,"rgba(255,239,197,"+(.16+charge*.38)+")");
+        aura.addColorStop(.19,"rgba(194,177,255,"+(.14+charge*.22)+")");
+        aura.addColorStop(.48,"rgba(78,123,193,.13)");aura.addColorStop(1,"rgba(24,22,58,0)");
+        c.fillStyle=aura;c.fillRect(cx-radius-12,cy-radius-12,(radius+12)*2,(radius+12)*2);
+
+        // Множество источников энергии со всех сторон кадра.
+        for(var source=0;source<(reduced?10:22);source++){
+            var angle=source*(Math.PI*2/(reduced?10:22))+Math.sin(time*.00017+source)*.08;
+            var sx=cx+Math.cos(angle)*(420+(source%4)*18),sy=cy+Math.sin(angle)*(250+(source%3)*16);
+            var sourcePulse=.5+.5*Math.sin(time*.0017+source*1.8);
+            c.save();c.globalAlpha=.28+sourcePulse*.48;c.fillStyle=source%2?"#fff0c8":"#d7dcff";
+            c.shadowColor=c.fillStyle;c.shadowBlur=reduced?4:18;c.beginPath();c.arc(sx,sy,2+(source%4)*1.1,0,Math.PI*2);c.fill();c.restore();
+            var flow=(time*(.00016+(source%5)*.000025)+source*.117)%1;
+            var pull=clamp(flow*.62+charge*.48,0,1),bend=Math.sin(time*.0013+source*2)*42;
+            var bx=sx+(cx-sx)*pull,by=sy+(cy-sy)*pull,tangent=Math.sin(pull*Math.PI)*bend;
+            c.save();c.globalAlpha=(.16+.58*charge)*(1-pull*.22);
+            c.strokeStyle=source%2?"rgba(255,228,175,.86)":"rgba(172,185,255,.88)";
+            c.lineWidth=1.2+(source%4)*.55;c.shadowColor=c.strokeStyle;c.shadowBlur=reduced?3:16;
+            c.beginPath();c.moveTo(sx,sy);
+            c.bezierCurveTo((sx+cx)*.5+tangent,(sy+cy)*.5-tangent*.45,
+                cx+Math.cos(angle+1.4)*70,cy+Math.sin(angle+1.4)*42,bx,by);
+            c.stroke();c.fillStyle="#fff5da";c.beginPath();c.arc(bx,by,1.5+(source%3)*.65,0,Math.PI*2);c.fill();c.restore();
+        }
+
+        // Энергетические пояса вращаются в разных плоскостях.
+        for(var ring=0;ring<6;ring++){
+            var phase=(time*.00014+ring*.17)%1;
+            c.save();c.translate(cx,cy);c.rotate(time*(ring%2?.0002:-.00016)+ring*.47);
+            c.globalAlpha=(.1+charge*.29)*(1-phase*.28);
+            c.strokeStyle=ring%2?"#d2c5ff":"#fff0c4";c.lineWidth=ring%3===0?2.5:1.25;
+            c.shadowColor=c.strokeStyle;c.shadowBlur=reduced?2:14;
+            c.beginPath();c.ellipse(0,0,20+phase*(150+charge*125),12+phase*(88+charge*82),0,0,Math.PI*2);c.stroke();c.restore();
+        }
+        var core=clamp((charge-.08)/.92,0,1);
+        c.save();c.translate(cx,cy);c.rotate(Math.sin(time*.0017)*.1+charge*.8);
+        drawOrdinaryPebble(c,0,0,18+core*6,core,time,1);c.restore();
+
+        // Энергия буквально пробегает по поверхности.
+        for(var arc=0;arc<(reduced?5:12);arc++){
+            var a=arc*2.399+time*.0006,r=23+Math.sin(time*.002+arc)*6+core*24;
+            c.save();c.globalAlpha=core*(.24+.4*Math.sin(time*.003+arc));
+            c.strokeStyle=arc%2?"#fff0c7":"#c4c6ff";c.lineWidth=1.5;
+            c.shadowColor=c.strokeStyle;c.shadowBlur=reduced?2:11;
+            c.beginPath();c.arc(cx,cy,r,a,a+1.25);c.stroke();c.restore();
+        }
+        if(charge>.68){
+            var finalPulse=clamp((charge-.68)/.32,0,1)*(.35+.65*pulse);
+            for(var wave=0;wave<3;wave++){
+                var wp=clamp((charge-.68)*2.5-wave*.22,0,1);
+                if(wp<=0)continue;
+                c.save();c.globalAlpha=(1-wp)*finalPulse*.42;
+                c.strokeStyle=wave%2?"#fff1d2":"#c7c7ff";c.lineWidth=3-wp;
+                c.shadowColor=c.strokeStyle;c.shadowBlur=reduced?2:19;
+                c.beginPath();c.ellipse(cx,cy,25+wp*450,18+wp*285,wave*.2,0,Math.PI*2);c.stroke();c.restore();
+            }
+        }
+        c.save();c.globalAlpha=.84;c.textAlign="center";c.font="900 17px Arial";
+        c.fillStyle="#fff0d0";c.shadowColor="#c9bbff";c.shadowBlur=18;
+        c.fillText("КАМЕНЬ ВПИТЫВАЕТ ЭНЕРГИЮ ЗВЁЗДНЫХ МИРОВ",500,68);c.restore();
+    }
+
+
     function drawOriginalLivingStone(c, x, y, scale, alpha, time) {
         if (typeof window.MBDrawLivingStoneBaseModel !== "function") return false;
         c.save();
