@@ -587,65 +587,43 @@
         stretchX = Number.isFinite(Number(stretchX)) ? Number(stretchX) : 1;
         stretchY = Number.isFinite(Number(stretchY)) ? Number(stretchY) : 1;
         c.scale(scale * stretchX, scale * stretchY);
-        c.globalAlpha *= alpha == null ? 1 : alpha;
+        // Прайм рендерится в родной системе координат арены 400x500.
+        // Переносим её центр (200,128) в точку сцены и вызываем боевой renderer.
+        c.translate(-200, -128);
 
-        var canUseGameModel = typeof drawLivingStoneBoss === "function" &&
-            typeof livingStoneBoss !== "undefined" && typeof ctx !== "undefined" && !!ctx;
-        if (!canUseGameModel) {
-            drawStone(c, 0, 0, .52, 1, .2, false);
+        var reduced = false;
+        try {
+            reduced = !!(window.MBShouldReduceBossEffects &&
+                window.MBShouldReduceBossEffects());
+        } catch (e) {}
+
+        var rendered = false;
+        if (typeof window.MBDrawLivingStoneSuperModel === "function") {
+            try {
+                rendered = window.MBDrawLivingStoneSuperModel(c, time, reduced) === true;
+            } catch (e) {
+                rendered = false;
+            }
+        }
+
+        if (rendered) {
+            // Сколы и дополнительные разломы нанесены поверх настоящей модели Прайма.
+            if ((Number(broken) || 0) > 0) {
+                c.save();
+                c.translate(200, 128);
+                drawGameStoneDamage(c, time, broken, eyeFade);
+                c.restore();
+            }
             c.restore();
             return;
         }
 
-        var oldCtx = ctx;
-        var oldBoss = livingStoneBoss;
-        var oldState = livingStoneState;
-        var oldFlash = livingStoneBossFlash;
-        var oldFinalActive = finalSceneActive;
-        var oldFinalPhase = finalScenePhase;
-        var oldCracks = finalCracksLevel;
-        var oldFinalTimer = finalSceneTimer;
-        var oldLaugh = finalLaughOffset;
-        var oldShake = qteBossShake;
-        var oldDamage = qteBossDamageLevel;
-        var oldGreenPhase = window.__mbLS2GreenPhase;
-        var oldBossLock = window.MBGurrenGetBossLockPosition;
-        try {
-            ctx = c;
-            window.__mbLS2GreenPhase = "finale";
-            if (typeof oldBossLock === "function") window.MBGurrenGetBossLockPosition = null;
-            livingStoneBoss = {
-                x: 0, y: 0, size: 44, vx: 0,
-                rotation: Math.sin((Number(time) || 0) * .0002) * .012
-            };
-            livingStoneState = "phase2";
-            livingStoneBossFlash = 0;
-            finalSceneActive = false;
-            finalScenePhase = "idle";
-            finalCracksLevel = 0;
-            finalSceneTimer = 0;
-            finalLaughOffset = 0;
-            qteBossShake = 0;
-            qteBossDamageLevel = 0;
-            drawLivingStoneBoss();
-            drawGameStoneDamage(c, time, broken, eyeFade);
-        } catch (e) {
-            drawStone(c, 0, 0, .52, 1, .2, false);
-        } finally {
-            ctx = oldCtx;
-            livingStoneBoss = oldBoss;
-            livingStoneState = oldState;
-            livingStoneBossFlash = oldFlash;
-            finalSceneActive = oldFinalActive;
-            finalScenePhase = oldFinalPhase;
-            finalCracksLevel = oldCracks;
-            finalSceneTimer = oldFinalTimer;
-            finalLaughOffset = oldLaugh;
-            qteBossShake = oldShake;
-            qteBossDamageLevel = oldDamage;
-            window.__mbLS2GreenPhase = oldGreenPhase;
-            if (typeof oldBossLock === "function") window.MBGurrenGetBossLockPosition = oldBossLock;
-        }
+        // Резервный вариант нужен только при невозможности загрузить Super Boss renderer.
+        c.save();
+        c.translate(200, 128);
+        drawStone(c, 0, 0, .52, 1, .2, false);
+        drawGameStoneDamage(c, time, broken, eyeFade);
+        c.restore();
         c.restore();
     }
 
