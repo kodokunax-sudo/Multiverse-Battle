@@ -256,12 +256,14 @@ function render(now) {
   canvas=canvas||document.getElementById("arenaCanvas");if(!canvas)return;
   ctx=ctx||canvas.getContext("2d");if(!ctx)return;
   var dt=Math.min(.05,Math.max(.001,(now-S.last)/1000));S.last=now;
+  if(typeof tickSupers==="function")tickSupers();
+  if(typeof invulnTimer!=="undefined"&&invulnTimer>0)invulnTimer--;
   if(S.phase==="combat"||S.phase==="bite"||S.phase==="grabSpin"||S.phase==="grabBreath") {
     if(now>=S.stunUntil&&S.phase==="combat")moveHeart();
     if(now>=S.nextAttackAt&&S.phase==="combat")chooseAttack(now);
     updateAttack(now,dt);updateProjectiles(now,dt);
-    if(now<S.vortexSlowUntil)heartSpeed=S.baseHeartSpeed*.6;
-    else if(S.baseHeartSpeed)heartSpeed=S.baseHeartSpeed;
+    if(now<S.vortexSlowUntil){if(!S.vortexSpeedBase)S.vortexSpeedBase=heartSpeed;heartSpeed=S.vortexSpeedBase*.6;}
+    else if(S.vortexSpeedBase){heartSpeed=S.vortexSpeedBase;S.vortexSpeedBase=0;}
     if(S.phase==="combat"&&!S.attack&&now>=(S.boss.nextMoveCheck||0)){S.boss.nextMoveCheck=now+1000;if(Math.random()<.30){S.boss.moveTarget=clamp(65+Math.random()*270,65,335);S.boss.moveUntil=now+1100;}}
   }
   if(S.phase==="fakehp") {
@@ -273,7 +275,7 @@ function render(now) {
     S.phase="restoring";S.hp=0;S.restoreAt=now;
   } else if(S.phase==="restoring"&&now-S.restoreAt>=45) {
     S.hp=Math.min(S.maxHp,S.hp+10000);arenaBossMaxHP=S.hp;S.restoreAt=now;
-    if(S.hp>=S.maxHp){S.phase="fall";S.transitionAt=now+1800;S.crackAt=now;S.boss.y=20;}
+    if(S.hp>=S.maxHp){S.phase="fall";S.dialogue="";S.transitionAt=now+1800;S.crackAt=now;S.boss.y=20;}
   } else if(S.phase==="fall") {
     S.boss.y=Math.min(140,S.boss.y+dt*550);
     if(now>=S.transitionAt){S.phase="lastWords";say("Король зверей: Последние слова?",now);S.transitionAt=now+1000;}
@@ -298,6 +300,11 @@ function render(now) {
     if(S.crackAt&&now-S.crackAt<2000)image("crack",S.boss.x-28,S.boss.y+35,56,56,now-S.crackAt<1000?1:clamp(2-(now-S.crackAt)/1000,0,1));
   }
   drawAttackEffects(now);
+  if(typeof renderSuperVisuals==="function"){ctx.save();renderSuperVisuals(ctx);ctx.restore();}
+  if(typeof renderDioVisuals==="function"&&typeof _superState!=="undefined"&&(_superState.dioTimeStop>0||_superState.dioTeleportStop>0)){ctx.save();renderDioVisuals(typeof getBossContext==="function"?getBossContext():null);ctx.restore();}
+  if(typeof window.MBDrawKarsBuffHud==="function")window.MBDrawKarsBuffHud(ctx,115);
+  if(typeof updateTakabaConfidenceDisplay==="function")updateTakabaConfidenceDisplay();
+  if(typeof drawTakabaJoke==="function")drawTakabaJoke();
   if(S.phase!=="bite"&&S.phase!=="grabSpin"&&S.phase!=="grabBreath")drawPlayer();
   if(S.phraseUntil&&now<S.phraseUntil)text("Остерегайтесь зубов дракона",200,260,17,"#ffd36a");
   if(S.phase!=="fakehp"&&S.phase!=="kingLine"&&S.phase!=="reviveLine")drawBar();
