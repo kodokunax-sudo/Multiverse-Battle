@@ -180,13 +180,13 @@ function wsApplySuperDmgMult(baseDmg) {
     return Math.max(1, dmg);
 }
 
-function addWaystarShockwave(x, y, color, maxRadius, life, width) {
-    if (window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects()) return;
+function addWaystarShockwave(x, y, color, maxRadius, life, width, allowLight) {
+    if (!allowLight && window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects()) return;
     if (width === undefined) width = 4;
     waystarShockwaves.push({ x: x, y: y, radius: 10, maxRadius: maxRadius, life: life, maxLife: life, color: color, width: width });
 }
-function addWaystarLightning(x1, y1, x2, y2, color, alpha, width) {
-    if (window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects()) return;
+function addWaystarLightning(x1, y1, x2, y2, color, alpha, width, allowLight) {
+    if (!allowLight && window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects()) return;
     if (width === undefined) width = 2;
     var pts = [];
     var steps = 4 + Math.floor(Math.random() * 3);
@@ -195,16 +195,24 @@ function addWaystarLightning(x1, y1, x2, y2, color, alpha, width) {
 }
 function addWaystarSlash(x, y, angle, length, width) { if (window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects()) return; waystarSlashMarks.push({ x: x, y: y, angle: angle, length: length, width: width || 4, life: 20, maxLife: 20 }); }
 function addWaystarFlash(x, y, size) { if (window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects()) return; waystarFlashBursts.push({ x: x, y: y, size: size || 40, life: 15, maxLife: 15 }); }
-function spawnWaystarParticles(x, y, count, color, speed) {
+function spawnWaystarParticles(x, y, count, color, speed, allowLight) {
     var reduced = !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
     var medium = !!(window.MBIsMediumGraphics && window.MBIsMediumGraphics());
-    // Lightweight mode skips ambient single-particle allocations and shrinks large bursts.
-    var qualityScale = reduced ? 0.025 : (medium ? 0.68 : 1);
-    var maxParticles = reduced ? 12 : (medium ? 90 : 320);
+    // Ambient particles remain heavily reduced; solar detonations can request a small capped burst.
+    var qualityScale = reduced ? (allowLight ? 1 : 0.025) : (medium ? 0.68 : 1);
+    var maxParticles = reduced ? (allowLight ? 24 : 12) : (medium ? 90 : 320);
     count = Math.floor(count * qualityScale);
     if (count <= 0 || waystarParticles.length >= maxParticles) return;
     count = Math.min(count, maxParticles - waystarParticles.length);
-    for (var i = 0; i < count; i++) { var a = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random()); waystarParticles.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: reduced ? 10 : 20 + Math.random() * 15, maxLife: reduced ? 10 : 35, color: color, size: reduced ? 1 : 1.5 + Math.random() * 2.5 }); }
+    for (var i = 0; i < count; i++) {
+        var a = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random());
+        waystarParticles.push({
+            x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+            life: reduced ? (allowLight ? 14 : 10) : 20 + Math.random() * 15,
+            maxLife: reduced ? (allowLight ? 14 : 10) : 35,
+            color: color, size: reduced ? (allowLight ? 2 + Math.random() * 1.2 : 1) : 1.5 + Math.random() * 2.5
+        });
+    }
 }
 function updateWaystarMegaEffects() {
     for (var i = waystarShockwaves.length - 1; i >= 0; i--) { var sw = waystarShockwaves[i]; sw.radius += (sw.maxRadius - sw.radius) * 0.15; sw.life--; if (sw.life <= 0) waystarShockwaves.splice(i, 1); }
@@ -1346,15 +1354,21 @@ function updateWaystarAttacks() {
                 bomb.exploded = true; bomb.explosionTimer = 20;
                 var lightGraphics = !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
                 var phoneGraphics = !!(window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode());
-                if (!lightGraphics) {
-                    addWaystarShockwave(bomb.x, bomb.y, "#00aaff", bomb.radius * 1.8, 25, 6);
-                    addWaystarShockwave(bomb.x, bomb.y, "#ffffff", bomb.radius * 1.3, 18, 4);
-                    addWaystarFlash(bomb.x, bomb.y, bomb.radius * 1.5);
-                    // Keep the explosion readable on phones without producing 65 extra particles per bomb.
-                    spawnWaystarParticles(bomb.x, bomb.y, phoneGraphics ? 10 : 40, "#0088ff", 10);
-                    spawnWaystarParticles(bomb.x, bomb.y, phoneGraphics ? 7 : 25, "#ffffff", 7);
-                    var solarLightningCount = phoneGraphics ? 2 : 5;
-                    for (var lb = 0; lb < solarLightningCount; lb++) { var lang = Math.random() * Math.PI * 2; addWaystarLightning(bomb.x, bomb.y, bomb.x + Math.cos(lang) * (bomb.radius * 1.3), bomb.y + Math.sin(lang) * (bomb.radius * 1.3), Math.random() > 0.5 ? "#00aaff" : "#ffffff", 0.85, 2.5); }
+                addWaystarShockwave(bomb.x, bomb.y, "#00aaff", bomb.radius * 1.8, 25, 6, lightGraphics);
+                addWaystarShockwave(bomb.x, bomb.y, "#ffffff", bomb.radius * 1.3, 18, 4, lightGraphics);
+                if (!lightGraphics) addWaystarFlash(bomb.x, bomb.y, bomb.radius * 1.5);
+                // PCs keep the full burst; phones get a smaller but still visible particle spray.
+                spawnWaystarParticles(bomb.x, bomb.y, lightGraphics ? 10 : 40, "#0088ff", 10, lightGraphics);
+                spawnWaystarParticles(bomb.x, bomb.y, lightGraphics ? 7 : 25, "#ffffff", 7, lightGraphics);
+                var solarLightningCount = lightGraphics ? 2 : 5;
+                for (var lb = 0; lb < solarLightningCount; lb++) {
+                    var lang = Math.random() * Math.PI * 2;
+                    addWaystarLightning(
+                        bomb.x, bomb.y,
+                        bomb.x + Math.cos(lang) * (bomb.radius * 1.3),
+                        bomb.y + Math.sin(lang) * (bomb.radius * 1.3),
+                        Math.random() > 0.5 ? "#00aaff" : "#ffffff", 0.85, 2.5, lightGraphics
+                    );
                 }
                 wsPlaySound(60, 'sawtooth', 1.2, 0.5);
                 waystarShake = 30; waystarScreenFlash = 12; waystarScreenFlashColor = "#00aaff";
@@ -2549,24 +2563,6 @@ function drawWaystarBombs() {
         var b = waystarBombs[i]; ctx.save();
         if (!b.exploded) {
             var baseSize = b.small ? 25 : 45; var size = baseSize * (b.sunScale || 1.0); var sunColor = b.sunColor || "#ffdd00";
-            if (lightGraphics) {
-                // Flat telegraph: no radial gradients, bloom or animated spirals.
-                ctx.shadowBlur = 0;
-                ctx.fillStyle = sunColor;
-                ctx.beginPath(); ctx.arc(b.x, b.y, Math.max(4, size), 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = "#ffffff";
-                ctx.beginPath(); ctx.arc(b.x, b.y, Math.max(2, size * 0.28), 0, Math.PI * 2); ctx.fill();
-                ctx.strokeStyle = b.sunPhase === "blue" ? "#55bbff" : "#fff2a8";
-                ctx.lineWidth = 2;
-                ctx.beginPath(); ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2); ctx.stroke();
-                if (b.sunPhase === "flash") {
-                    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2;
-                    ctx.beginPath(); ctx.moveTo(b.x - size * 0.7, b.y); ctx.lineTo(b.x + size * 0.7, b.y);
-                    ctx.moveTo(b.x, b.y - size * 0.7); ctx.lineTo(b.x, b.y + size * 0.7); ctx.stroke();
-                }
-                ctx.restore();
-                continue;
-            }
             var sunSprite = getWaystarSolarSunSprite(b.sunPhase, sunColor);
             var sunSpriteScale = size / 40;
             var sunSpriteDrawSize = 320 * sunSpriteScale;
@@ -2583,7 +2579,7 @@ function drawWaystarBombs() {
             ctx.shadowBlur = 0;
             if (b.sunPhase === "big" || b.sunPhase === "shrink") {
                 ctx.strokeStyle = sunColor; ctx.lineWidth = 2;
-                var rayCount = b.sunPhase === "big" ? 6 : 4;
+                var rayCount = lightGraphics ? (b.sunPhase === "big" ? 5 : 3) : (b.sunPhase === "big" ? 6 : 4);
                 var rayNow = performance.now();
                 ctx.beginPath();
                 for (var r = 0; r < rayCount; r++) {
@@ -2599,10 +2595,12 @@ function drawWaystarBombs() {
                 ctx.strokeStyle = "#00aaff"; ctx.lineWidth = 2;
                 var spiralNow = performance.now();
                 ctx.beginPath();
-                for (var k = 0; k < 2; k++) {
-                    var offset = (k / 2) * Math.PI * 2 + spiralNow / 400;
-                    for (var step = 0; step <= 15; step++) {
-                        var t = step / 15;
+                var spiralRings = lightGraphics ? 1 : 2;
+                var spiralSteps = lightGraphics ? 10 : 15;
+                for (var k = 0; k < spiralRings; k++) {
+                    var offset = (k / spiralRings) * Math.PI * 2 + spiralNow / 400;
+                    for (var step = 0; step <= spiralSteps; step++) {
+                        var t = step / spiralSteps;
                         var spiralAng = offset + t * Math.PI * 4;
                         var spiralR = size * 0.8 * (1 - t * 0.5);
                         var sx = b.x + Math.cos(spiralAng) * spiralR;
@@ -2616,24 +2614,20 @@ function drawWaystarBombs() {
             ctx.restore();
         } else {
             var explProgress = 1 - b.explosionTimer / 20; var explAlpha = 1 - explProgress;
-            if (lightGraphics) {
-                // One outline and a small core replace several full-screen-costly bloom gradients.
-                var simpleRingR = Math.max(1, b.radius * explProgress * 1.25);
-                ctx.globalAlpha = Math.max(0.15, explAlpha);
-                ctx.strokeStyle = "#55bbff"; ctx.lineWidth = 3;
-                ctx.beginPath(); ctx.arc(b.x, b.y, simpleRingR, 0, Math.PI * 2); ctx.stroke();
-                ctx.globalAlpha = Math.max(0.1, explAlpha * 0.45);
-                ctx.fillStyle = "#aaddff";
-                ctx.beginPath(); ctx.arc(b.x, b.y, Math.max(1, simpleRingR * 0.28), 0, Math.PI * 2); ctx.fill();
-                ctx.restore();
-                continue;
-            }
             var ringR = Math.max(1, b.radius * explProgress * 1.3);
             var explosionSprite = getWaystarSolarExplosionSprite();
             if (explosionSprite) {
                 ctx.shadowBlur = 0; ctx.shadowColor = "transparent";
                 ctx.globalAlpha = explAlpha;
                 ctx.drawImage(explosionSprite, b.x - ringR, b.y - ringR, ringR * 2, ringR * 2);
+                if (lightGraphics) {
+                    ctx.globalAlpha = Math.max(0.12, explAlpha * 0.9);
+                    ctx.strokeStyle = "#7ddcff"; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(b.x, b.y, ringR * 1.12, 0, Math.PI * 2); ctx.stroke();
+                    ctx.globalAlpha = Math.max(0.08, explAlpha * 0.65);
+                    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.8;
+                    ctx.beginPath(); ctx.arc(b.x, b.y, ringR * 0.72, 0, Math.PI * 2); ctx.stroke();
+                }
             } else {
                 ctx.globalAlpha = explAlpha;
                 ctx.strokeStyle = "#55bbff"; ctx.lineWidth = 3;
