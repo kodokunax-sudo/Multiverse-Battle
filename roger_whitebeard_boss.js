@@ -220,7 +220,7 @@
         ctx.translate(cx, cy);
         ctx.rotate(Number(rotation) || 0);
         ctx.shadowColor = flash ? "#ffffff" : glow;
-        ctx.shadowBlur = flash ? 23 : (key === "oden" ? 7 : 11);
+        ctx.shadowBlur = rwbEffectBlur(flash ? 23 : (key === "oden" ? 7 : 11));
         ctx.drawImage(img, -w / 2, -h / 2, w, h);
         // Use the provided white hit sprite directly; tint the normal sprite only as fallback.
         if (flash && !usingDamageSprite) {
@@ -545,7 +545,7 @@
             var frame = 112 * scale;
             ctx.translate(x, y + Math.sin(portraitNow / 260) * 2.4);
             ctx.rotate(Math.sin(portraitNow / 780) * 0.018);
-            ctx.shadowColor = "#88ddff"; ctx.shadowBlur = 20;
+            ctx.shadowColor = "#88ddff"; ctx.shadowBlur = rwbEffectBlur(20);
             ctx.fillStyle = "#06080d"; ctx.strokeStyle = "#000000"; ctx.lineWidth = 8;
             ctx.beginPath();
             if (ctx.roundRect) ctx.roundRect(-frame / 2 - 5, -frame / 2 - 5, frame + 10, frame + 10, 14);
@@ -673,7 +673,7 @@
         ctx.save();
         let heartSize = size * 0.9;
         ctx.fillStyle = flash ? "#ffffff" : "#ff8800";
-        ctx.shadowColor = "#ff8800"; ctx.shadowBlur = flash ? 25 : 12;
+        ctx.shadowColor = "#ff8800"; ctx.shadowBlur = rwbEffectBlur(flash ? 25 : 12);
         ctx.beginPath();
         ctx.moveTo(0, heartSize * 0.7);
         ctx.bezierCurveTo(-heartSize * 1.4, -heartSize * 0.2, -heartSize * 0.7, -heartSize * 1.1, 0, -heartSize * 0.4);
@@ -723,7 +723,7 @@
         ctx.save();
         let heartSize = size * 1.0;
         ctx.fillStyle = flash ? "#ffffff" : "#dce8ed";
-        ctx.shadowColor = "#88ddff"; ctx.shadowBlur = flash ? 30 : 15;
+        ctx.shadowColor = "#88ddff"; ctx.shadowBlur = rwbEffectBlur(flash ? 30 : 15);
         ctx.beginPath();
         ctx.moveTo(0, heartSize * 0.7);
         ctx.bezierCurveTo(-heartSize * 1.4, -heartSize * 0.2, -heartSize * 0.7, -heartSize * 1.1, 0, -heartSize * 0.4);
@@ -1087,7 +1087,7 @@
             ctx.save();
             ctx.globalAlpha = alpha;
             ctx.strokeStyle = "#aa00ff"; ctx.lineWidth = crack.width;
-            ctx.shadowColor = "#cc44ff"; ctx.shadowBlur = 20;
+            ctx.shadowColor = "#cc44ff"; ctx.shadowBlur = rwbEffectBlur(20);
             ctx.beginPath(); ctx.moveTo(crack.x, crack.y);
             let cx = crack.x, cy = crack.y, ang = crack.angle;
             let segLen = crack.length / 5;
@@ -1097,7 +1097,7 @@
                 ctx.lineTo(cx, cy);
             }
             ctx.stroke();
-            ctx.strokeStyle = "#ffffff"; ctx.lineWidth = crack.width * 0.4; ctx.shadowBlur = 10; ctx.stroke();
+            ctx.strokeStyle = "#ffffff"; ctx.lineWidth = crack.width * 0.4; ctx.shadowBlur = rwbEffectBlur(10); ctx.stroke();
             ctx.restore();
         }
     }
@@ -3904,7 +3904,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             ctx.strokeStyle = "rgba(0,220,255," + wbSkillWavePulse + ")";
             ctx.lineWidth = reduceBossEffects ? 12 : 18;
             ctx.shadowColor = "#00ccff";
-            ctx.shadowBlur = reduceBossEffects ? 0 : 18;
+            ctx.shadowBlur = rwbEffectBlur(reduceBossEffects ? 0 : 18);
             ctx.beginPath();
             for (var wbwx2 = -40; wbwx2 <= 440; wbwx2 += wbSkillWaveStep) {
                 if (wbwx2 === -40) ctx.moveTo(wbwx2, wbSkillWaveLine(wbwx2, 0));
@@ -3912,7 +3912,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             }
             ctx.stroke();
 
-            ctx.shadowBlur = reduceBossEffects ? 0 : 8;
+            ctx.shadowBlur = rwbEffectBlur(reduceBossEffects ? 0 : 8);
             ctx.strokeStyle = "#ffffff";
             ctx.lineWidth = reduceBossEffects ? 3 : 5;
             ctx.beginPath();
@@ -4156,7 +4156,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
 
         if (isModerActive()) {
             ctx.save(); ctx.font = "bold 11px monospace"; ctx.textAlign = "left";
-            ctx.fillStyle = "#ffd700"; ctx.shadowColor = "#ffd700"; ctx.shadowBlur = 8;
+            ctx.fillStyle = "#ffd700"; ctx.shadowColor = "#ffd700"; ctx.shadowBlur = rwbEffectBlur(8);
             ctx.globalAlpha = 0.85; ctx.fillText("👑 МОДЕР", 8, 495); ctx.restore();
         }
         if (typeof window.drawJoystick === 'function') { try { window.drawJoystick(); } catch(e) {} }
@@ -4182,7 +4182,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             var line = RWB_ROGER_DIALOG[rwbDialogStage];
             if (line) {
                 ctx.font = "bold 16px Nunito, sans-serif"; ctx.textAlign = "center";
-                ctx.fillStyle = "#ff8800"; ctx.shadowColor = "#ff8800"; ctx.shadowBlur = 15;
+                ctx.fillStyle = "#ff8800"; ctx.shadowColor = "#ff8800"; ctx.shadowBlur = rwbEffectBlur(15);
                 ctx.fillText(line.speaker, 200, 230);
                 ctx.shadowBlur = 0; ctx.fillStyle = "#ffffff";
                 ctx.font = "italic bold 14px Nunito, sans-serif";
@@ -4199,7 +4199,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                 var line2 = rwbDialogQueue[0];
                 ctx.font = "bold 15px Nunito, sans-serif"; ctx.textAlign = "center";
                 ctx.fillStyle = line2.speaker.indexOf("БЕЛОУС") !== -1 ? "#88ddff" : "#ffd700";
-                ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 12;
+                ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = rwbEffectBlur(12);
                 ctx.fillText(line2.speaker, 200, 235);
                 ctx.shadowBlur = 0; ctx.fillStyle = "#ffffff";
                 ctx.font = "bold 13px Nunito, sans-serif";
@@ -4211,7 +4211,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                 }
             } else if (rwbWBPhase === "choice") {
                 ctx.font = "bold 15px Nunito, sans-serif"; ctx.textAlign = "center";
-                ctx.fillStyle = "#88ddff"; ctx.shadowColor = "#88ddff"; ctx.shadowBlur = 12;
+                ctx.fillStyle = "#88ddff"; ctx.shadowColor = "#88ddff"; ctx.shadowBlur = rwbEffectBlur(12);
                 ctx.fillText("ЧТО ОТВЕТИШЬ?", 200, 225); ctx.shadowBlur = 0;
                 var btnW = 360, btnX = 20, startY = 245, btnH = 55, gap = 10;
                 for (var i = 0; i < 3; i++) {
@@ -4233,7 +4233,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         } else if (rwbDialogType === "oden_offer") {
             ctx.save();
             ctx.translate(200, 118);
-            ctx.shadowColor = "#ffd94e"; ctx.shadowBlur = 20;
+            ctx.shadowColor = "#ffd94e"; ctx.shadowBlur = rwbEffectBlur(20);
             ctx.fillStyle = "#ffd94e"; ctx.strokeStyle = "#fff1a8"; ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.moveTo(0, 34);
@@ -4256,7 +4256,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             ctx.restore();
 
             ctx.font = "bold 18px Nunito, sans-serif"; ctx.textAlign = "center";
-            ctx.fillStyle = "#ffd94e"; ctx.shadowColor = "#ffd94e"; ctx.shadowBlur = 12;
+            ctx.fillStyle = "#ffd94e"; ctx.shadowColor = "#ffd94e"; ctx.shadowBlur = rwbEffectBlur(12);
             ctx.fillText("ОДЭН", 200, 190);
             ctx.shadowBlur = 0; ctx.fillStyle = "#ffffff";
             ctx.font = "bold 13px Nunito, sans-serif";
@@ -4276,7 +4276,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                 else ctx.rect(20, opt.y, 360, 54);
                 ctx.fill(); ctx.stroke();
                 ctx.font = "bold 13px Nunito, sans-serif"; ctx.textAlign = "center";
-                ctx.fillStyle = "#ffffff"; ctx.shadowColor = opt.stroke; ctx.shadowBlur = 7;
+                ctx.fillStyle = "#ffffff"; ctx.shadowColor = opt.stroke; ctx.shadowBlur = rwbEffectBlur(7);
                 ctx.fillText(opt.text, 200, opt.y + 32); ctx.shadowBlur = 0;
             }
             ctx.font = "11px monospace"; ctx.fillStyle = "#aaaaaa"; ctx.textAlign = "center";
@@ -4284,7 +4284,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         } else if (rwbDialogType === "oden_death") {
             ctx.save();
             ctx.translate(200, 117);
-            ctx.shadowColor = "#ff122b"; ctx.shadowBlur = 22;
+            ctx.shadowColor = "#ff122b"; ctx.shadowBlur = rwbEffectBlur(22);
             ctx.strokeStyle = "#070307"; ctx.lineWidth = 7; ctx.lineCap = "round";
             ctx.beginPath();
             ctx.moveTo(-45, -30); ctx.lineTo(45, 30);
@@ -4300,7 +4300,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             var deathLine = RWB_ODEN_DEATH_DIALOG[rwbDialogStage];
             if (deathLine) {
                 ctx.font = "bold 17px Nunito, sans-serif"; ctx.textAlign = "center";
-                ctx.fillStyle = "#ff3448"; ctx.shadowColor = "#ff1028"; ctx.shadowBlur = 13;
+                ctx.fillStyle = "#ff3448"; ctx.shadowColor = "#ff1028"; ctx.shadowBlur = rwbEffectBlur(13);
                 ctx.fillText(deathLine.speaker, 200, 215);
                 ctx.shadowBlur = 0; ctx.fillStyle = "#ffffff";
                 ctx.font = "bold 14px Nunito, sans-serif";
@@ -4554,9 +4554,9 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             ctx.save();
             ctx.translate(cx, cy);
             ctx.rotate(now * (ring ? -0.75 : 0.55));
-            ctx.strokeStyle = "#000000"; ctx.lineWidth = 7; ctx.shadowColor = "#000000"; ctx.shadowBlur = 9;
+            ctx.strokeStyle = "#000000"; ctx.lineWidth = 7; ctx.shadowColor = "#000000"; ctx.shadowBlur = rwbEffectBlur(9);
             ctx.beginPath(); ctx.ellipse(0, 0, size * (1.75 + ring * 0.2) * pulse, size * (1.3 + ring * 0.16) * pulse, 0, Math.PI * 0.12, Math.PI * 1.22); ctx.stroke();
-            ctx.strokeStyle = ring ? "#ffffff" : "#bfefff"; ctx.lineWidth = 2.2; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 12;
+            ctx.strokeStyle = ring ? "#ffffff" : "#bfefff"; ctx.lineWidth = 2.2; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = rwbEffectBlur(12);
             ctx.beginPath(); ctx.ellipse(0, 0, size * (1.75 + ring * 0.2) * pulse, size * (1.3 + ring * 0.16) * pulse, 0, Math.PI * 0.12, Math.PI * 1.22); ctx.stroke();
             ctx.restore();
         }
@@ -4570,7 +4570,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             var ym = (y1 + y2) / 2 + Math.cos(now * 8 + bolt) * size * 0.25;
             ctx.strokeStyle = "#000000"; ctx.lineWidth = 5; ctx.shadowBlur = 0;
             ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(xm, ym); ctx.lineTo(x2, y2); ctx.stroke();
-            ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.7; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 10;
+            ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.7; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = rwbEffectBlur(10);
             ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(xm, ym); ctx.lineTo(x2, y2); ctx.stroke();
         }
         ctx.restore();
@@ -5925,7 +5925,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             ctx.save();
             ctx.globalAlpha = 0.86; ctx.textAlign = "center";
             ctx.font = "bold 10px monospace"; ctx.fillStyle = "#c7a0ff";
-            ctx.shadowColor = "#a85cff"; ctx.shadowBlur = 10;
+            ctx.shadowColor = "#a85cff"; ctx.shadowBlur = rwbEffectBlur(10);
             ctx.fillText("ОДЭН ВЫБЫЛ", oden.x, oden.y - 21);
             ctx.restore();
             return;
@@ -5940,7 +5940,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             ctx.globalAlpha = oden.lastBreath ? Math.min(0.85, hakiPulse + 0.3) : hakiPulse;
             ctx.strokeStyle = oden.lastBreath ? "#f21c35" : "#241020";
             ctx.shadowColor = oden.lastBreath ? "#ff0c2a" : "#10030f";
-            ctx.shadowBlur = oden.lastBreath ? 18 : 10;
+            ctx.shadowBlur = rwbEffectBlur(oden.lastBreath ? 18 : 10);
             ctx.lineWidth = oden.lastBreath ? 3.2 : 2;
             ctx.beginPath();
             ctx.ellipse(cx, cy, size * (1.55 + Math.sin(oden.phase) * 0.08),
@@ -5963,7 +5963,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         if (oden.lastBreath) {
             ctx.save();
             ctx.textAlign = "center"; ctx.font = "bold 8px monospace";
-            ctx.fillStyle = "#ff263b"; ctx.shadowColor = "#ff001e"; ctx.shadowBlur = 10;
+            ctx.fillStyle = "#ff263b"; ctx.shadowColor = "#ff001e"; ctx.shadowBlur = rwbEffectBlur(10);
             ctx.fillText("ПОСЛЕДНИЙ ВЗДОХ", cx, cy - size - 23);
             ctx.restore();
         }
@@ -5973,21 +5973,21 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             ctx.globalAlpha = .35 + Math.abs(Math.sin(oden.phase * 1.8)) * .25;
             ctx.strokeStyle = healing ? "#83ffc0" : "#4bdfff";
             ctx.lineWidth = healing ? 2.4 : 2.8;
-            ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 20;
+            ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = rwbEffectBlur(20);
             ctx.beginPath(); ctx.ellipse(cx, cy, size * (1.9 + Math.sin(oden.phase) * .15),
                 size * (1.45 + Math.cos(oden.phase) * .12), oden.phase * .18, 0, Math.PI * 2); ctx.stroke();
             ctx.restore();
             ctx.save();
             ctx.font = "bold 8px monospace"; ctx.textAlign = "center";
             ctx.fillStyle = healing ? "#9affc8" : "#73efff";
-            ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 10;
+            ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = rwbEffectBlur(10);
             ctx.fillText(healing ? "ЛЕЧИТ ИГРОКА" : "ЛОМАЕТ БЛОКИ", cx, cy - size - 13);
             ctx.restore();
         }
         if (oden.stunTimer > 0) {
             ctx.save();
             ctx.fillStyle = "#d6bdff"; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5;
-            ctx.shadowColor = "#a86bff"; ctx.shadowBlur = 10;
+            ctx.shadowColor = "#a86bff"; ctx.shadowBlur = rwbEffectBlur(10);
             for (let star = 0; star < 3; star++) {
                 const sx = cx + Math.cos(oden.phase * 1.6 + star * Math.PI * 2 / 3) * 19;
                 const sy = cy - size - 9 + Math.sin(oden.phase * 1.6 + star * Math.PI * 2 / 3) * 4;
@@ -6021,7 +6021,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         ctx.save();
         ctx.translate(cx, cy);
         ctx.globalAlpha = 0.25;
-        ctx.strokeStyle = "#a65cff"; ctx.lineWidth = 1.3; ctx.shadowColor = "#9f55ff"; ctx.shadowBlur = 10;
+        ctx.strokeStyle = "#a65cff"; ctx.lineWidth = 1.3; ctx.shadowColor = "#9f55ff"; ctx.shadowBlur = rwbEffectBlur(10);
         ctx.beginPath(); ctx.ellipse(0, 0, size * 1.55, size * 1.05, oden.phase * 0.15, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
 
@@ -6030,7 +6030,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             ctx.globalAlpha = (oden.tsunamiEvading || oden.tsunamiPulled) ? 0.88 : Math.min(0.9, 0.35 + oden.dodgeFlashTimer * 0.035);
             ctx.strokeStyle = oden.tsunamiPulled ? "#ff9cda" : (oden.tsunamiEvading ? "#61f0ff" : "#d9b0ff");
             ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 2;
-            ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 12;
+            ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = rwbEffectBlur(12);
             ctx.setLineDash([4, 4]);
             ctx.beginPath(); ctx.moveTo(cx, cy);
             ctx.lineTo(oden.moveTargetX, oden.moveTargetY); ctx.stroke();
@@ -6051,7 +6051,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             ctx.save();
             ctx.translate(cx, cy);
             ctx.shadowColor = oden.hitFlash > 0 ? "#ffffff" : "#ffd44f";
-            ctx.shadowBlur = oden.hitFlash > 0 ? 24 : 13;
+            ctx.shadowBlur = rwbEffectBlur(oden.hitFlash > 0 ? 24 : 13);
             const heartGradient = ctx.createLinearGradient(0, -size * 1.1, 0, size * 0.85);
             heartGradient.addColorStop(0, oden.hitFlash > 0 ? "#ffffff" : (blueMode ? "#e9ffff" : "#fff6a0"));
             heartGradient.addColorStop(0.42, oden.hitFlash > 0 ? "#fff3c6" : (blueMode ? "#51dfff" : "#ffd52f"));
@@ -6099,7 +6099,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             ctx.rotate(angle);
             const lastBreathSword = !!oden.lastBreath && !blueMode;
             ctx.shadowColor = blueMode ? "#50eaff" : (lastBreathSword ? "#ff102b" : "#10040e");
-            ctx.shadowBlur = swordAttackActive ? (lastBreathSword ? 24 : 17) : 9;
+            ctx.shadowBlur = rwbEffectBlur(swordAttackActive ? (lastBreathSword ? 24 : 17) : 9);
             const blade = ctx.createLinearGradient(0, -3, 35, 3);
             blade.addColorStop(0, blueMode ? "#8ff6ff" : (lastBreathSword ? "#050505" : "#fff0a8"));
             blade.addColorStop(0.45, lastBreathSword ? "#d71932" : "#ffffff");
@@ -6137,7 +6137,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             ctx.save(); ctx.translate(slash.x, slash.y); ctx.rotate(slash.angle);
             ctx.globalAlpha = Math.min(1, slash.life / 16);
             ctx.shadowColor = blueSlash ? "#087cda" : (lastBreathSlash ? "#ff102b" : "#080309");
-            ctx.shadowBlur = lastBreathSlash ? 23 : 16;
+            ctx.shadowBlur = rwbEffectBlur(lastBreathSlash ? 23 : 16);
             ctx.strokeStyle = blueSlash ? "#087cda" : (lastBreathSlash ? "#030303" : "#21101f");
             ctx.lineWidth = 9; ctx.lineCap = "round";
             ctx.beginPath(); ctx.arc(0, 0, slash.size * 1.25, -0.78, 0.78); ctx.stroke();
@@ -6226,7 +6226,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             ctx.save();
             let pulse = 0.36 + Math.sin(performance.now() / 75) * 0.14;
             ctx.globalAlpha = pulse; ctx.strokeStyle = a.color; ctx.fillStyle = a.color;
-            ctx.shadowColor = a.color; ctx.shadowBlur = 16; ctx.lineWidth = 3;
+            ctx.shadowColor = a.color; ctx.shadowBlur = rwbEffectBlur(16); ctx.lineWidth = 3;
             if (a.attackKind === "normal" && a.attackId === 1) {
                 ctx.beginPath(); ctx.arc(a.originX, a.originY, 75 + Math.sin(performance.now() / 70) * 5, 0, Math.PI * 2); ctx.stroke();
             } else if (a.attackKind === "normal" && [2, 3, 7].includes(a.attackId)) {
@@ -6262,7 +6262,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             ctx.save();
             let pulse = 0.35 + Math.sin(performance.now() / 65) * 0.2;
             ctx.globalAlpha = pulse; ctx.strokeStyle = "#ffcc88"; ctx.fillStyle = "#ffcc88";
-            ctx.shadowColor = "#ffcc88"; ctx.shadowBlur = 14; ctx.lineWidth = 3;
+            ctx.shadowColor = "#ffcc88"; ctx.shadowBlur = rwbEffectBlur(14); ctx.lineWidth = 3;
             ctx.setLineDash([7, 6]);
             ctx.beginPath(); ctx.moveTo(a.targetX, 10); ctx.lineTo(a.targetX, 470); ctx.stroke();
             ctx.setLineDash([]);
@@ -6365,14 +6365,14 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
 
         if (a.type === "wb_reflected_bullet") {
             ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(Math.atan2(a.vy, a.vx));
-            ctx.shadowColor = "#a66bff"; ctx.shadowBlur = 12; ctx.fillStyle = "#d8baff";
+            ctx.shadowColor = "#a66bff"; ctx.shadowBlur = rwbEffectBlur(12); ctx.fillStyle = "#d8baff";
             ctx.beginPath(); ctx.ellipse(0, 0, a.size * 1.6, a.size * 0.65, 0, 0, Math.PI * 2); ctx.fill();
             ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore(); return;
         }
 
         if (a.type === "wb_center_wave") {
             ctx.save();
-            ctx.strokeStyle = "#9beaff"; ctx.shadowColor = "#9beaff"; ctx.shadowBlur = 18;
+            ctx.strokeStyle = "#9beaff"; ctx.shadowColor = "#9beaff"; ctx.shadowBlur = rwbEffectBlur(18);
             if (a.state === "warning") {
                 let alpha = 0.35 + Math.sin(performance.now() / 90) * 0.2;
                 ctx.globalAlpha = alpha; ctx.lineWidth = 5;
@@ -6407,7 +6407,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                 ctx.strokeStyle = "#000000"; ctx.lineWidth = 4; ctx.strokeText("УДАР ФРУКТОМ!", a.targetX, a.targetY - 18);
                 ctx.fillText("УДАР ФРУКТОМ!", a.targetX, a.targetY - 18);
             } else {
-                ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 24; ctx.strokeStyle = "#000000"; ctx.lineWidth = a.width + 22;
+                ctx.shadowColor = "#ffffff"; ctx.shadowBlur = rwbEffectBlur(24); ctx.strokeStyle = "#000000"; ctx.lineWidth = a.width + 22;
                 ctx.beginPath(); ctx.moveTo(a.originX, a.originY); ctx.lineTo(a.endX, a.endY); ctx.stroke();
                 ctx.strokeStyle = "#ffffff"; ctx.lineWidth = a.width + 12;
                 ctx.beginPath(); ctx.moveTo(a.originX, a.originY); ctx.lineTo(a.endX, a.endY); ctx.stroke();
@@ -6440,7 +6440,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                 ctx.setLineDash([]);
                 // Заряжающаяся энергия над Белоусом.
                 ctx.globalAlpha = 0.55 + chargePulse * 0.35;
-                ctx.strokeStyle = "#000000"; ctx.lineWidth = 8; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 22;
+                ctx.strokeStyle = "#000000"; ctx.lineWidth = 8; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = rwbEffectBlur(22);
                 ctx.beginPath(); ctx.ellipse(a.originX, a.originY, 22 + chargePulse * 14, 20 + chargePulse * 10, now / 800, 0, Math.PI * 2); ctx.stroke();
                 ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3;
                 ctx.beginPath(); ctx.ellipse(a.originX, a.originY, 22 + chargePulse * 14, 20 + chargePulse * 10, -now / 600, 0, Math.PI * 2); ctx.stroke();
@@ -6458,7 +6458,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                 ctx.fillRect(0, a.y - band * 0.78, 400, band * 1.56);
                 // Широкий горизонтальный разрез: чёрный контур, белое хаки внутри.
                 ctx.globalAlpha = 0.92;
-                ctx.fillStyle = "#000000"; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 26;
+                ctx.fillStyle = "#000000"; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = rwbEffectBlur(26);
                 ctx.fillRect(0, a.y - band * 0.48, 400, band * 0.96);
                 ctx.globalAlpha = 0.95; ctx.fillStyle = "#f8fdff";
                 ctx.fillRect(0, a.y - band * 0.23, 400, band * 0.46);
@@ -6470,7 +6470,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                     if (xx === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
                 }
                 ctx.strokeStyle = "#000000"; ctx.lineWidth = 18; ctx.stroke();
-                ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 7; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 22; ctx.stroke();
+                ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 7; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = rwbEffectBlur(22); ctx.stroke();
                 ctx.strokeStyle = "#bcefff"; ctx.lineWidth = 2; ctx.stroke();
                 // Короткие чёрно-белые вспышки хаки на лезвии.
                 ctx.shadowBlur = 0;
@@ -6625,7 +6625,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
 
         if (a.type === "haki_wave") {
             ctx.save(); ctx.translate(a.x, a.y);
-            ctx.fillStyle = "#dff8ff"; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 16;
+            ctx.fillStyle = "#dff8ff"; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = rwbEffectBlur(16);
             ctx.beginPath(); ctx.ellipse(0, 0, a.size * 1.3, a.size * 0.8, 0, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = "#ffffff"; ctx.shadowBlur = 0;
             ctx.beginPath(); ctx.ellipse(0, 0, a.size, a.size * 0.6, 0, 0, Math.PI * 2); ctx.fill();
