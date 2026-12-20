@@ -1,6 +1,6 @@
 {
-  "version": "84a4460fe6e304b7c63f79307a984124326b33d7",
-  "generatedAt": "2026-12-16T07:10:14.727531+00:00",
+  "version": "0e1583324e9396ea3ae236552280341850801af7",
+  "generatedAt": "2026-12-20T16:13:21.136838+00:00",
   "paths": [
     "meme_sound/fart-with-reverb.mp3",
     "meme_sound/huh-cat-meme.mp3",
@@ -10,6 +10,7 @@
     "meme_sound/notification_o14egLP.mp3",
     "meme_sound/perdezh_YQ5l54B.mp3",
     "meme_sound/wilhelmscream.mp3",
+    "music/2-14. Adaimura's Decorator.mp3",
     "music/[Official] Celeste Original Soundtrack - 02 - First Steps.mp3",
     "music/battle.mp3",
     "music/C418 Aria Math Minecraft Volume Beta.mp3",
@@ -48,6 +49,7 @@
     "meme_sound/notification_o14egLP.mp3": "185f33ece9cd71b7aac8b201ea18f610dc23b190",
     "meme_sound/perdezh_YQ5l54B.mp3": "d4e7ca924312bcbeb5cfaa6e7411007e58133fee",
     "meme_sound/wilhelmscream.mp3": "979e7010e1ab04b2c1f07bc6008fe98215502482",
+    "music/2-14. Adaimura's Decorator.mp3": "3cac7edba283beb4075feeaa9dcc746acaa34064",
     "music/[Official] Celeste Original Soundtrack - 02 - First Steps.mp3": "211d64c32dca112219e3811302ae2ac58c6f5531",
     "music/battle.mp3": "c39a75bded4dd54976527f9a8be0652c2dd02191",
     "music/C418 Aria Math Minecraft Volume Beta.mp3": "c82d7f4d540ee09d064495040a7b27b4195f0231",
