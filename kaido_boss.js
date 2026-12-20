@@ -180,7 +180,8 @@ function updateAttack(now,dt) {
     if(now>=a.end){S.attack=null;S.nextAttackAt=now+400;}
     var length=Math.max(70,500-S.boss.y-30);
     var beamX=a.targetX;
-    if(!a.hit&&Math.abs(heart.x-beamX)<22&&heart.y>S.boss.y&&heart.y<S.boss.y+length&&now<a.end){
+    var beamStartY=S.boss.y+30;var beamT=clamp((heart.y-beamStartY)/Math.max(1,length-30),0,1);var beamXAt=S.boss.x+(beamX-S.boss.x)*beamT;
+    if(!a.hit&&Math.abs(heart.x-beamXAt)<22&&heart.y>beamStartY&&heart.y<S.boss.y+length&&now<a.end){
       a.hit=true;damagePlayer(S.maxHp?arenaMaxHP*.15:15,false);S.stunUntil=now+1500;
       heart.x=beamX;heart.y=Math.min(480,S.boss.y+length-10);
     }
@@ -330,6 +331,8 @@ function click(ev) {
 function install() {
   loadMedia();
   originalRender=window.renderArena;originalWin=window.winArena;originalContext=window.getBossContext;
+  var oldRegen=window.tickWhitebeardRegen; if(oldRegen)window.tickWhitebeardRegen=function(){if(active()&&performance.now()<S.antiHealUntil)return;return oldRegen.apply(this,arguments);};
+  var oldArenaRegen=window.tickWhitebeardRegenArena; if(oldArenaRegen)window.tickWhitebeardRegenArena=function(){if(active()&&performance.now()<S.antiHealUntil)return;return oldArenaRegen.apply(this,arguments);};
   window.renderArena=function(){if(active()){render(performance.now());return;}if(originalRender)return originalRender();};
   window.winArena=function(){if(arenaActive&&arenaCurrentWave===750&&!(S&&S.active)){beginPhase2();return;}if(active()){finishBoss();return;}if(originalWin)return originalWin();};
   window.getBossContext=contextOverride;
