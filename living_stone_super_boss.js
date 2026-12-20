@@ -4810,6 +4810,44 @@ n        }
         return true;
     }
 
+    // Отдаём финальной кат-сцене тот же рендер Супер Живого Камня,
+    // который используется в настоящем бою. Локальное состояние боя не меняется.
+    window.MBDrawLivingStoneSuperModel = function (targetCtx, now, reduced) {
+        if (!targetCtx || typeof ls2DrawStoneMonster !== "function") return false;
+        var oldPhase = ls2Phase;
+        var oldPhaseTimer = ls2PhaseTimer;
+        var oldReduce = ls2ReduceEffects;
+        var oldStrikeFlash = ls2BossStrikeFlash;
+        var oldCtx = typeof ctx !== "undefined" ? ctx : null;
+        var oldLock = window.MBGurrenGetBossLockPosition;
+        var oldRunner = window.__mbLS2RunnerActive;
+        var oldGreenPhase = window.__mbLS2GreenPhase;
+        try {
+            if (typeof ctx !== "undefined") ctx = targetCtx;
+            if (typeof oldLock === "function") window.MBGurrenGetBossLockPosition = null;
+            window.__mbLS2RunnerActive = false;
+            window.__mbLS2GreenPhase = "normal";
+            ls2Phase = "normal";
+            ls2PhaseTimer = Math.max(0, Number(now) || 0) / 16.6667;
+            ls2ReduceEffects = reduced === true;
+            ls2BossStrikeFlash = 0;
+            ls2DrawStoneMonster(targetCtx, Number(now) || 0);
+            return true;
+        } catch (e) {
+            console.error("[LS FINALE] Не удалось отрисовать модель Прайма:", e);
+            return false;
+        } finally {
+            if (typeof ctx !== "undefined") ctx = oldCtx;
+            if (typeof oldLock === "function") window.MBGurrenGetBossLockPosition = oldLock;
+            window.__mbLS2RunnerActive = oldRunner;
+            window.__mbLS2GreenPhase = oldGreenPhase;
+            ls2Phase = oldPhase;
+            ls2PhaseTimer = oldPhaseTimer;
+            ls2ReduceEffects = oldReduce;
+            ls2BossStrikeFlash = oldStrikeFlash;
+        }
+    };
+
     window.startLivingStoneSuperFight=startLivingStoneSuperFight;
     window.stopLivingStoneSuperFight=function(){ls2Stop(!(window.__mbBossTestMode && window.__mbBossTestMode.kind==="unique" && Number(window.__mbBossTestMode.bossWave)===2000));};
     window.damageLivingStoneSuperBoss=ls2DamageBoss;
