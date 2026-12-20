@@ -1380,15 +1380,13 @@ function updateLivingStoneBullets() {
                 }
             } catch(e) {}
         }
-        // Moderator's fixed 5%-of-max-HP shot is a phase-one shortcut only.
-        // Prime's first phase runs in the native arena before the chase; after the chase,
-        // this bonus is disabled for the entire second phase, including green-heart rounds.
-        var moderatorPhaseOne = window.livingStoneSuperActive === true
-            ? window.__mbLS2AfterChase !== true &&
-              window.__mbLS2GreenPhase !== "chase" &&
+        // Moderator's fixed 5%-of-max-HP shot works in both combat phases.
+        // Keep it disabled only during the separate chase and escape sequences.
+        var moderatorBonusActive = window.livingStoneSuperActive === true
+            ? window.__mbLS2GreenPhase !== "chase" &&
               window.__mbLS2GreenPhase !== "escape"
             : livingStoneState === "phase1";
-        var moderatorBulletDamage = moderatorPhaseOne &&
+        var moderatorBulletDamage = moderatorBonusActive &&
             typeof window.MBGetModeratorBulletDamage === "function"
             ? window.MBGetModeratorBulletDamage(
                 window.livingStoneSuperActive && typeof window.getLivingStoneSuperBossMaxHp === "function"
