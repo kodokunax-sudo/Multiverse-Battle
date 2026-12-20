@@ -1,5 +1,5 @@
 // ============================================================
-// ПУТЕВОДНАЯ ЗВЕЗДА — БОСС 500 ВОЛНЫ v14.0
+// ПУТЕВОДНАЯ ЗВЕЗДА — БОСС 500 ВОЛНЫ v14.1
 // ★ НОВОЕ:
 //   + Экспорт window.getWaystarActive/getWaystarState (для joystick.js)
 //   + Атака "Змейка" заменена на "ОСЛЕПЛЕНИЕ" (1.5 сек темноты)
@@ -95,6 +95,13 @@ var waystarBombs = [];
 var waystarBombQueue = [];
 var waystarBombSpawnTimer = 0;
 var waystarDash = null;
+
+function waystarApplyDashDamageAbsorption(damage) {
+    var amount = Math.max(0, Number(damage) || 0);
+    if (!waystarDash || !(Number(waystarDash.progress) < Number(waystarDash.duration))) return amount;
+    return Math.max(0, Math.round(amount * 0.2));
+}
+window.MBWaystarApplyDashDamageAbsorption = waystarApplyDashDamageAbsorption;
 var waystarRewardGiven = false;
 var waystarPhase3Embers = [];
 var waystarPhase3Rings = [];
@@ -2088,6 +2095,8 @@ function waystarRenderLoop() {
                     else if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") testBossDamage=window.MBBossTestModifyOutgoingDamage(testBossDamage,1);
                     if (typeof window.MBKarsApplyDamageBonus === "function") testBossDamage = window.MBKarsApplyDamageBonus(testBossDamage);
                     if (typeof window.MBGurrenBoostOutgoingDamage === "function") testBossDamage = window.MBGurrenBoostOutgoingDamage(testBossDamage);
+                    // During the dash, Waystar absorbs 80% of incoming damage.
+                    testBossDamage = waystarApplyDashDamageAbsorption(testBossDamage);
                     var waystarPhase3HpBefore = Math.max(0, Number(waystarBossHp) || 0);
                     waystarBossHp = Math.max(0, waystarBossHp - Math.max(0, Number(testBossDamage) || 0));
                     var waystarPhase3Applied = Math.max(0, waystarPhase3HpBefore - Math.max(0, Number(waystarBossHp) || 0));
@@ -2606,7 +2615,7 @@ window.initWaystarSupers = initWaystarSupers;
 window.getLivingStoneActive = function() { return (typeof livingStoneActive !== 'undefined' ? livingStoneActive : false); };
 window.getLivingStoneState  = function() { return (typeof livingStoneState !== 'undefined' ? livingStoneState : "phase1"); };
 
-console.log("[WAYSTAR] v14.0 — ФИКС СУПЕРОВ + Белоус поглощение + экспорт для joystick.js");
+console.log("[WAYSTAR] v14.1 — 80% поглощение урона во время рывка + ФИКС СУПЕРОВ");
 
 } // ★ КОНЕЦ ЗАЩИТЫ ★
 
