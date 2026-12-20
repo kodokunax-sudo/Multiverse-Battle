@@ -258,11 +258,16 @@
     // Do not auto-select mobile mode based on touch input or viewport size.
     window.rwbGraphicsMode = "pc";
     let rwbMobileGraphicsCached = null;
+    let rwbSuppressShakeCached = false;
     function isRWBMobileGraphics() {
         if (rwbMobileGraphicsCached === null) {
             rwbMobileGraphicsCached = !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
         }
         return rwbMobileGraphicsCached;
+    }
+    // Only the explicit accessibility preference disables camera shake.
+    function isRWBShakeSuppressed() {
+        return rwbSuppressShakeCached;
     }
     // Canvas shadowBlur is particularly expensive on mobile GPUs/CPU-backed canvases.
     // Keep the same shapes, strokes and colors; only remove the soft blur layer.
@@ -1216,6 +1221,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         // Resolve this once after the selected per-fight profile has been applied.
         rwbMobileGraphicsCached = null;
         isRWBMobileGraphics();
+        rwbSuppressShakeCached = !!(window.MBShouldSuppressBossShake && window.MBShouldSuppressBossShake());
         console.log("[ROGER-WB] Старт боя v19.0!");
 
         window.rwbActive = true;
@@ -3612,6 +3618,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         if (typeof window.MBUniqueBossFightFinish === "function") window.MBUniqueBossFightFinish("roger_whitebeard", "abandoned");
         if (typeof window.MBEndBossGraphicsModeForFight === "function") window.MBEndBossGraphicsModeForFight();
         rwbMobileGraphicsCached = null;
+        rwbSuppressShakeCached = false;
         if (rwbWatchdog) { clearTimeout(rwbWatchdog); rwbWatchdog = null; }
         window.rwbActive = false; rwbDialogActive = false;
         rwbPlayerStunTimer = 0; wbFruitFlashTimer = 0;
@@ -3656,8 +3663,10 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         }
         var reduceBossEffects = isRWBMobileGraphics();
         if (reduceBossEffects) {
-            rwbShake = 0; rwbScreenFlash = 0;
-            if (typeof _superState !== "undefined") { _superState.screenFlashWhite = 0; _superState.screenShakeAmount = 0; }
+            if (isRWBShakeSuppressed()) rwbShake = 0;
+            if (typeof _superState !== "undefined" && isRWBShakeSuppressed()) {
+                _superState.screenShakeAmount = 0;
+            }
             var particleCap = 12;
             var shockwaveCap = 3;
             if (rwbParticles.length > particleCap) rwbParticles.splice(0, rwbParticles.length - particleCap);
@@ -3688,8 +3697,9 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             try { tickSupers(); } catch(e) { console.error("[ROGER-WB] tickSupers error:", e); }
         }
 
-        // В телефонном режиме не применяем дорогую тряску камеры.
-        if (isRWBMobileGraphics()) {
+        // Camera shake is a cheap canvas transform, so keep it in Light mode too.
+        // Only the explicit accessibility preference in Settings disables it.
+        if (isRWBShakeSuppressed()) {
             rwbShake = 0;
         } else if (typeof _superState !== 'undefined' && _superState.screenShakeAmount > 0) {
             rwbShake = Math.max(rwbShake, _superState.screenShakeAmount);
@@ -3837,12 +3847,12 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             ctx.restore();
 
             ctx.save();
-            if (!isRWBMobileGraphics() && rwbShake > 0.5) ctx.translate((Math.random() - 0.5) * rwbShake, (Math.random() - 0.5) * rwbShake);
+            if (!isRWBShakeSuppressed() && rwbShake > 0.5) ctx.translate((Math.random() - 0.5) * rwbShake, (Math.random() - 0.5) * rwbShake);
 
             drawIslandBackground();
 
-        if (!isRWBMobileGraphics() && rwbHakiAura > 0) { ctx.save(); ctx.globalAlpha = rwbHakiAura / 100; ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, 400, 500); ctx.restore(); }
-        if (!isRWBMobileGraphics() && rwbScreenFlash > 0) { ctx.globalAlpha = rwbScreenFlash / 30; ctx.fillStyle = rwbScreenFlashColor; ctx.fillRect(0, 0, 400, 500); ctx.globalAlpha = 1; }
+        if (rwbHakiAura > 0) { ctx.save(); ctx.globalAlpha = rwbHakiAura / 100; ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, 400, 500); ctx.restore(); }
+        if (rwbScreenFlash > 0) { ctx.globalAlpha = rwbScreenFlash / 30; ctx.fillStyle = rwbScreenFlashColor; ctx.fillRect(0, 0, 400, 500); ctx.globalAlpha = 1; }
 
         ctx.strokeStyle = "#ffd700"; ctx.lineWidth = 3; ctx.strokeRect(2, 2, 396, 496);
 
@@ -4142,7 +4152,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
 
         // После попадания фруктового удара экран остаётся пересвеченным 3 секунды,
         // но игрок не ослеплён полностью: слабые полосы дают эффект искажения.
-        if (!isRWBMobileGraphics() && wbFruitFlashTimer > 0) {
+        if (wbFruitFlashTimer > 0) {
             ctx.save();
             ctx.fillStyle = "rgba(255,255,255," + wbFruitFlashPower + ")";
             ctx.fillRect(0, 0, 400, 500);
