@@ -5849,6 +5849,31 @@ function drawGodUsoppHeartImage(targetCtx, size) {
     }
 }
 
+// Деку 100% использует отдельный PNG-спрайт сердца, как и Бог Усопп.
+var mbDeku100HeartImage = null;
+function drawDeku100HeartImage(targetCtx, size) {
+    if (!targetCtx || typeof Image === "undefined") return false;
+    try {
+        if (!mbDeku100HeartImage) {
+            mbDeku100HeartImage = new Image();
+            mbDeku100HeartImage.src = "Model/Без названия19_20261221002904.png";
+        }
+        var image = mbDeku100HeartImage;
+        if (!image.complete || !image.naturalWidth || !image.naturalHeight) return false;
+        var imageSide = Math.max(9, Math.max(4, Number(size) || 11) * 2.35);
+        targetCtx.save();
+        try {
+            targetCtx.shadowBlur = 0;
+            targetCtx.drawImage(image, -imageSide / 2, -imageSide / 2, imageSide, imageSide);
+        } finally {
+            targetCtx.restore();
+        }
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
 // Общая анимация движения для пользовательских PNG/GIF-моделей в разных аренах.
 // Каждая canvas-арена хранит собственную последнюю позицию игрока.
 var mbSecretHeartMotionByCanvas = typeof WeakMap !== "undefined" ? new WeakMap() : null;
@@ -6172,18 +6197,23 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
         if (typeof window.drawMarkPixelHeart === "function") window.drawMarkPixelHeart(ctx0, s);
         else fillHeart(ctx0, s, "#d92e42", "#671a2c", 1.8, "#ff4c4c");
     } else if (n === "Деку (100%)") {
-        /* Деку 100%: зелёное основное сердце + маленькое серое сердце
-           ПОВЕРХ него. Малое = 1/1.5 от основного. */
-        fillHeart(ctx0,s,"#29a84a","#63ff7b",1.8,"#28ff58");
-        ctx0.save();
-        ctx0.translate(0,-s*.03);
-        ctx0.globalAlpha=.82;
-        fillHeart(ctx0,s/1.5,"#858b91","#c8ccd0",1.1,"#777");
-        ctx0.restore();
-        ctx0.save(); ctx0.beginPath(); heartPath(ctx0,s); ctx0.clip();
-        ctx0.strokeStyle="#baffc4"; ctx0.lineWidth=Math.max(1,s*.09);
-        for(var dl=0;dl<7;dl++){var da=dl*.91+.2;ctx0.beginPath();ctx0.moveTo(Math.cos(da)*s*.05,Math.sin(da)*s*.05);ctx0.lineTo(Math.cos(da)*s*.9,Math.sin(da)*s*.9);ctx0.stroke();}
-        ctx0.restore();
+        // Изображение Деку повторяет походку Усоппа: отскок, наклон и
+        // разворот по последнему горизонтальному направлению движения.
+        withSpriteMotion(!!(options && options.facingRight), function () {
+            if (!drawDeku100HeartImage(ctx0, s)) {
+                // Старый вариант остаётся видимым, пока PNG загружается.
+                fillHeart(ctx0,s,"#29a84a","#63ff7b",1.8,"#28ff58");
+                ctx0.save();
+                ctx0.translate(0,-s*.03);
+                ctx0.globalAlpha=.82;
+                fillHeart(ctx0,s/1.5,"#858b91","#c8ccd0",1.1,"#777");
+                ctx0.restore();
+                ctx0.save(); ctx0.beginPath(); heartPath(ctx0,s); ctx0.clip();
+                ctx0.strokeStyle="#baffc4"; ctx0.lineWidth=Math.max(1,s*.09);
+                for(var dl=0;dl<7;dl++){var da=dl*.91+.2;ctx0.beginPath();ctx0.moveTo(Math.cos(da)*s*.05,Math.sin(da)*s*.05);ctx0.lineTo(Math.cos(da)*s*.9,Math.sin(da)*s*.9);ctx0.stroke();}
+                ctx0.restore();
+            }
+        });
         } else if (n === "Всемогущий (прайм)") {
         fillHeart(ctx0, s, "#2b58c9", "#ffd42a", 2, "#ffe45c");
         ctx0.save();ctx0.beginPath();heartPath(ctx0,s);ctx0.clip();
