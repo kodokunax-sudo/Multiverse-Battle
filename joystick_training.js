@@ -108,7 +108,9 @@
         }
         normalizePosition(s);
         s.joystickOpacity = clamp(preset.opacity, 20, 100);
-        s.joystickFixedPosition = preset.fixed !== false;
+        // A screen-positioned joystick must remain fixed; floating mode is
+        // only meaningful while the stick is anchored to the arena.
+        s.joystickFixedPosition = s.joystickOutsideBattleArea ? true : preset.fixed !== false;
         s.activeJoystickLayout = index;
         saveSettings();
         renderPresetSettings();
@@ -529,8 +531,9 @@
         session.preview.style.top = (buttonMode
             ? rect.bottom - rect.height * normalized.y / 100 - (166 * scale)
             : rect.top + rect.height * normalized.y / 100) + "px";
-        session.preview.style.width = buttonMode ? "150px" : (160 * normalized.size / 100 * arenaRect.width / 400) + "px";
-        session.preview.style.height = buttonMode ? "166px" : (160 * normalized.size / 100 * arenaRect.height / 500) + "px";
+        var analogDiameter = 160 * normalized.size / 100 * arenaScale;
+        session.preview.style.width = buttonMode ? "150px" : analogDiameter + "px";
+        session.preview.style.height = buttonMode ? "166px" : analogDiameter + "px";
         session.preview.style.transform = buttonMode ? "scale(" + scale + ")" : "translate(-50%,-50%)";
         session.preview.style.transformOrigin = "top left";
         session.preview.style.opacity = String(clamp(s.joystickOpacity || 60, 20, 100) / 100); 
