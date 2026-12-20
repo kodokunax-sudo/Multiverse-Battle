@@ -6197,23 +6197,24 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
         if (typeof window.drawMarkPixelHeart === "function") window.drawMarkPixelHeart(ctx0, s);
         else fillHeart(ctx0, s, "#d92e42", "#671a2c", 1.8, "#ff4c4c");
     } else if (n === "Деку (100%)") {
-        // Изображение Деку повторяет походку Усоппа: отскок, наклон и
-        // разворот по последнему горизонтальному направлению движения.
-        withSpriteMotion(!(options && options.facingRight), function () {
-            if (!drawDeku100HeartImage(ctx0, s)) {
-                // Старый вариант остаётся видимым, пока PNG загружается.
-                fillHeart(ctx0,s,"#29a84a","#63ff7b",1.8,"#28ff58");
-                ctx0.save();
-                ctx0.translate(0,-s*.03);
-                ctx0.globalAlpha=.82;
-                fillHeart(ctx0,s/1.5,"#858b91","#c8ccd0",1.1,"#777");
-                ctx0.restore();
-                ctx0.save(); ctx0.beginPath(); heartPath(ctx0,s); ctx0.clip();
-                ctx0.strokeStyle="#baffc4"; ctx0.lineWidth=Math.max(1,s*.09);
-                for(var dl=0;dl<7;dl++){var da=dl*.91+.2;ctx0.beginPath();ctx0.moveTo(Math.cos(da)*s*.05,Math.sin(da)*s*.05);ctx0.lineTo(Math.cos(da)*s*.9,Math.sin(da)*s*.9);ctx0.stroke();}
-                ctx0.restore();
-            }
-        });
+        // Без походки Усоппа: только разворот модели в противоположную
+        // сторону относительно горизонтального направления движения.
+        ctx0.save();
+        if (options && options.facingRight) ctx0.scale(-1, 1);
+        if (!drawDeku100HeartImage(ctx0, s)) {
+            // Старый вариант остаётся видимым, пока PNG загружается.
+            fillHeart(ctx0,s,"#29a84a","#63ff7b",1.8,"#28ff58");
+            ctx0.save();
+            ctx0.translate(0,-s*.03);
+            ctx0.globalAlpha=.82;
+            fillHeart(ctx0,s/1.5,"#858b91","#c8ccd0",1.1,"#777");
+            ctx0.restore();
+            ctx0.save(); ctx0.beginPath(); heartPath(ctx0,s); ctx0.clip();
+            ctx0.strokeStyle="#baffc4"; ctx0.lineWidth=Math.max(1,s*.09);
+            for(var dl=0;dl<7;dl++){var da=dl*.91+.2;ctx0.beginPath();ctx0.moveTo(Math.cos(da)*s*.05,Math.sin(da)*s*.05);ctx0.lineTo(Math.cos(da)*s*.9,Math.sin(da)*s*.9);ctx0.stroke();}
+            ctx0.restore();
+        }
+        ctx0.restore();
         } else if (n === "Всемогущий (прайм)") {
         fillHeart(ctx0, s, "#2b58c9", "#ffd42a", 2, "#ffe45c");
         ctx0.save();ctx0.beginPath();heartPath(ctx0,s);ctx0.clip();
