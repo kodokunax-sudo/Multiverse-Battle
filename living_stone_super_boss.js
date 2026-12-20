@@ -880,6 +880,7 @@ n        }
         ls2LastPlayerX = 200; ls2LastPlayerY = 400;
         ls2PlayerVx = 0; ls2PlayerVy = 0; ls2PlayerStillFrames = 0;
         ls2PlayerLane = 1; ls2PlayerLaneFrames = 0; ls2AttackRepeatCount = 0;
+        ls2ResetAdaptiveBrain();
         if (typeof livingStoneActive !== "undefined") livingStoneActive = true;
         if (typeof livingStoneState !== "undefined") livingStoneState = "phase2";
         if (typeof livingStoneBossMaxHp !== "undefined") livingStoneBossMaxHp = ls2BossMaxHp;
@@ -978,6 +979,67 @@ n        }
     var ls2PlayerVx = 0, ls2PlayerVy = 0, ls2PlayerStillFrames = 0;
     var ls2PlayerLane = 1, ls2PlayerLaneFrames = 0, ls2AttackRepeatCount = 0;
     var ls2BossWobble = 0;
+    // Адаптивная память Прайма: краткосрочные привычки игрока, а не один снимок позиции.
+    var ls2AdaptiveBrain = null;
+    var ls2RecentAttackNames = [];
+    var ls2AdaptiveCombo = null;
+    var ls2AdaptiveComboCooldown = 0;
+    function ls2ResetAdaptiveBrain() {
+        ls2AdaptiveBrain = {
+            left:0,right:0,up:0,down:0,
+            lanes:[0,0,0],edgeLeft:0,edgeRight:0,still:0,
+            reversals:0,lastMoveX:0,bulletPressure:0,speed:0
+        };
+        ls2RecentAttackNames = [];
+        ls2AdaptiveCombo = null;
+        ls2AdaptiveComboCooldown = 0;
+    }
+    function ls2ObserveAdaptivePlayer(player, dx, dy) {
+        if (!player) return;
+        if (!ls2AdaptiveBrain) ls2ResetAdaptiveBrain();
+        var brain=ls2AdaptiveBrain,fade=0.991;
+        brain.left*=fade; brain.right*=fade; brain.up*=fade; brain.down*=fade;
+        var moveX=Number(dx)||0,moveY=Number(dy)||0;
+        if(moveX < -0.55) brain.left=Math.min(4,brain.left+Math.min(0.12,(-moveX)*0.025));
+        if(moveX > 0.55) brain.right=Math.min(4,brain.right+Math.min(0.12,moveX*0.025));
+        if(moveY < -0.55) brain.up=Math.min(4,brain.up+Math.min(0.12,(-moveY)*0.025));
+        if(moveY > 0.55) brain.down=Math.min(4,brain.down+Math.min(0.12,moveY*0.025));
+        var lane=player.x<135?0:(player.x>265?2:1);
+        for(var li=0;li<3;li++) brain.lanes[li]*=0.994;
+        brain.lanes[lane]=Math.min(8,brain.lanes[lane]+0.035);
+        brain.edgeLeft=Math.max(0,Math.min(1,brain.edgeLeft*0.994+(player.x<96?0.014:0)));
+        brain.edgeRight=Math.max(0,Math.min(1,brain.edgeRight*0.994+(player.x>304?0.014:0)));
+        if(Math.abs(moveX)+Math.abs(moveY)<0.55) brain.still=Math.min(1,brain.still*0.992+0.018);
+        else brain.still*=0.986;
+        var moveSign=Math.abs(moveX)>0.8?(moveX<0?-1:1):0;
+        if(moveSign && brain.lastMoveX && moveSign!==brain.lastMoveX)
+            brain.reversals=Math.min(1,brain.reversals*0.985+0.075);
+        else brain.reversals*=0.994;
+        if(moveSign) brain.lastMoveX=moveSign;
+        brain.speed=brain.speed*0.86+Math.hypot(moveX,moveY)*0.14;
+        var activeShots=typeof livingStoneBullets!=="undefined"&&Array.isArray(livingStoneBullets)
+            ?livingStoneBullets.length:0;
+        brain.bulletPressure=brain.bulletPressure*0.94+Math.min(1,activeShots/5)*0.06;
+    }
+    function ls2GetAdaptiveRead() {
+        if(!ls2AdaptiveBrain) ls2ResetAdaptiveBrain();
+        var b=ls2AdaptiveBrain,xTotal=b.left+b.right,yTotal=b.up+b.down;
+        var laneTotal=b.lanes[0]+b.lanes[1]+b.lanes[2]+0.001;
+        var preferredLane=b.lanes[0]>b.lanes[1]?(b.lanes[0]>b.lanes[2]?0:2):(b.lanes[1]>b.lanes[2]?1:2);
+        return {
+            leftBias:xTotal>0.02?b.left/xTotal:0.5,
+            rightBias:xTotal>0.02?b.right/xTotal:0.5,
+            horizontal:xTotal/(xTotal+yTotal+0.01),
+            vertical:yTotal/(xTotal+yTotal+0.01),
+            edge:Math.max(b.edgeLeft,b.edgeRight),
+            edgeLeft:b.edgeLeft,edgeRight:b.edgeRight,
+            still:b.still,reversals:b.reversals,
+            laneCamping:Math.max(b.lanes[0],b.lanes[1],b.lanes[2])/laneTotal,
+            preferredLane:preferredLane,
+            bulletPressure:b.bulletPressure,
+            speed:b.speed
+        };
+    }
     // Разрушаемые каменные плиты Прайма. Обычный Живой Камень их не использует.
     var ls2StoneShield = null;
     var ls2StoneShieldCooldown = 360;
@@ -2548,6 +2610,8 @@ n        }
         ls2UniqueAttacks=[]; ls2UniqueCracks=[]; ls2UniqueDecoys=[]; ls2BossDash=null;
         ls2UniqueAttackTimer=190; ls2DodgeCooldown=120; ls2DodgeStreak=0;
         ls2PrimePhase2AttackSequenceIndex=0;
+        // Забег не должен портить модель привычек: Прайм заново изучает игрока во второй фазе.
+        ls2ResetAdaptiveBrain();
         // Phase one uses the reduced HP pool. After the chase, restore the
         // original phase-two reserve as its own full bar, so only phase one is nerfed.
         ls2BossMaxHp = Math.max(1, Number(ls2Phase2MaxHp) || Math.floor(ls2BossMaxHp * 0.24));
@@ -2646,9 +2710,17 @@ n        }
         if (!ls2Live()) return;
         var b = livingStoneBoss, p = livingStonePlayer;
         var px = p.x, py = p.y;
+        var read=ls2GetAdaptiveRead();
+        var aimFrames=ls2Clamp(4+read.speed*2.2+read.horizontal*3-read.reversals*3,3,14);
+        var predictedPlayerX=ls2Clamp(px+ls2PlayerVx*aimFrames,38,362);
+        var predictedPlayerY=ls2Clamp(py+ls2PlayerVy*aimFrames,255,460);
         if (name === ls2LastAttackName) ls2AttackRepeatCount++;
         else ls2AttackRepeatCount = 0;
         ls2LastAttackName = name;
+        if(name) {
+            ls2RecentAttackNames.push(name);
+            if(ls2RecentAttackNames.length>5) ls2RecentAttackNames.shift();
+        }
         if (name === "Бег по лезвию") {
             ls2BossDash = {type:"blade", step:0, timer:0, fromX:b.x, fromY:b.y,
                 targets:[{x:75,y:145},{x:328,y:185},{x:145,y:108}]};
@@ -2656,13 +2728,13 @@ n        }
         } else if (name === "Я уже знаю, куда ты побежишь") {
             var vx = ls2Clamp(ls2PlayerVx, -6, 6), vy = ls2Clamp(ls2PlayerVy, -6, 6);
             var playerSpeed = Math.sqrt(vx * vx + vy * vy);
-            var leadFrames = playerSpeed < 0.7 ? 3 : 8 + Math.min(5, playerSpeed);
+            var leadFrames = playerSpeed < 0.7 ? 3 : ls2Clamp(aimFrames + playerSpeed*0.35,4,14);
             var tx = ls2Clamp(px + vx * leadFrames, 38, 362), ty = ls2Clamp(py + vy * leadFrames, 255, 460);
             ls2UniqueAttacks.push({type:"predict",x:tx,y:ty,radius:27,timer:0,life:76,sourceDir:0,damage:15,active:false});
             ls2CombatText("Я УЖЕ ЗНАЮ, КУДА ТЫ ПОБЕЖИШЬ", "#ffbd78", 100);
         } else if (name === "Поймай меня, если сможешь") {
             ls2BossDash = {type:"chase",step:0,timer:0,fromX:b.x,fromY:b.y,
-                targets:[{x:px<200?350:50,y:110+Math.random()*100}],playerX:px,playerY:py};
+                targets:[{x:predictedPlayerX<200?350:50,y:110+Math.random()*100}],playerX:predictedPlayerX,playerY:predictedPlayerY};
             ls2UniqueAttacks.push({type:"boulder",x:b.x,y:b.y,vx:(px-b.x)/45,vy:(py-b.y)/45,
                 timer:0,delay:20,life:240,bounces:0,size:17,damage:14,sourceDir:2,trail:[]});
             ls2CombatText("ПОЙМАЙ МЕНЯ, ЕСЛИ СМОЖЕШЬ", "#ffc0a0", 100);
@@ -2697,7 +2769,7 @@ n        }
             ls2CombatText("НЕ ГОНЯЙСЯ ЗА МНОЙ!", "#ff9b78", 90);
         } else if (name === "КОЛЬЦА ЗАТМЕНИЯ") {
             // Два расширяющихся кольца расходятся от разных центров и перекрывают безопасные зоны.
-            var ringOffset = px < 200 ? -1 : 1;
+            var ringOffset = predictedPlayerX < 200 ? -1 : 1;
             livingStoneAttacks.push({
                 type:"ring",x:200-ringOffset*82,y:242,radius:12,maxRadius:310,
                 growth:2.65*lsSpeedMult,damage:13,thickness:15,color:"#b9d8e6",superStoneAttack:true
@@ -2709,7 +2781,7 @@ n        }
             ls2CombatText("КОЛЬЦА ЗАТМЕНИЯ", "#c5eaff", 82);
         } else if (name === "СМЕЩАЮЩИЙСЯ КАМНЕПАД") {
             // Две каменные стены проходят навстречу друг другу, а безопасный проход смещается.
-            var firstWallGap = ls2Clamp(py,92,408);
+            var firstWallGap = ls2Clamp(predictedPlayerY,92,408);
             for (var wallY=40; wallY<=460; wallY+=44) {
                 if (Math.abs(wallY-firstWallGap)<58) continue;
                 livingStoneAttacks.push({
@@ -2734,8 +2806,8 @@ n        }
             ls2CombatText("СМЕЩАЮЩИЙСЯ КАМНЕПАД", "#b8eaff", 82);
         } else if (name === "МЕТЕОРНЫЙ КРЕСТ") {
             // Шесть метеоров сходятся на точке, куда игрок движется, а не на его старой позиции.
-            var meteorTargetX=ls2Clamp(px+ls2PlayerVx*8,42,358);
-            var meteorTargetY=ls2Clamp(py+ls2PlayerVy*8,115,435);
+            var meteorTargetX=ls2Clamp(predictedPlayerX,42,358);
+            var meteorTargetY=ls2Clamp(predictedPlayerY,115,435);
             for (var comet=0;comet<6;comet++) {
                 var fromLeftComet=comet%2===0;
                 var cometX=fromLeftComet?-22-Math.floor(comet/2)*18:422+Math.floor(comet/2)*18;
@@ -2773,8 +2845,8 @@ n        }
             ls2CombatText("ТРЕЩИНЫ СДВИГАЮТСЯ!", "#ffd7a4", 82);
         } else if (name === "ОХОТНИКИ С КРАЁВ") {
             // Самонаводящиеся осколки появляются со всех четырёх сторон арены.
-            var hunterTargetX=ls2Clamp(px+ls2PlayerVx*7,40,360);
-            var hunterTargetY=ls2Clamp(py+ls2PlayerVy*7,100,440);
+            var hunterTargetX=ls2Clamp(predictedPlayerX,40,360);
+            var hunterTargetY=ls2Clamp(predictedPlayerY,100,440);
             var hunterStarts=[
                 {x:-18,y:hunterTargetY-52},{x:418,y:hunterTargetY+52},
                 {x:hunterTargetX-58,y:-24},{x:hunterTargetX+58,y:524},
@@ -2815,6 +2887,7 @@ n        }
         var campsOnEdge = p.x < 88 || p.x > 312;
         var staysStill = ls2PlayerStillFrames > 38;
         var campsInLane = ls2PlayerLaneFrames > 70;
+        var read=ls2GetAdaptiveRead();
         var choices = [
             { name: "Бег по лезвию", w: 0.72 + (staysStill ? 0.45 : 0) + (campsOnEdge ? 0.45 : 0) },
             { name: "Я уже знаю, куда ты побежишь", w: 0.88 + Math.min(1.2, speed * 0.38) + (movesSideways ? 0.35 : 0) },
@@ -2824,7 +2897,6 @@ n        }
             { name: "Гравитационный бумеранг", w: 0.86 + (speed < 0.8 ? 0.5 : 0) + (campsInLane ? 0.3 : 0) },
             { name: "Ты гонишься за мной", w: (hpRatio < 0.22 ? 2.15 : 0.52) + (speed > 2.4 ? 0.3 : 0) }
         ];
-        // После гарантированной первой демонстрации Прайм может повторять пять новых атак случайно.
         if (window.__mbLS2AfterChase === true &&
             ls2PrimePhase2AttackSequenceIndex >= ls2PrimePhase2AttackSchedule.length) {
             choices.push(
@@ -2835,21 +2907,93 @@ n        }
                 { name: "ОХОТНИКИ С КРАЁВ", w: 0.82 + (movesSideways ? 0.2 : 0) }
             );
         }
+        // Контрстратегии: босс не просто смотрит на координаты, а учитывает привычки за последние секунды.
+        function boost(name,value) {
+            for(var wi=0;wi<choices.length;wi++) if(choices[wi].name===name) choices[wi].w+=value;
+        }
+        if(read.still>0.28) {
+            boost("Я уже знаю, куда ты побежишь",1.25);
+            boost("СМЕЩАЮЩИЙСЯ КАМНЕПАД",0.72);
+            boost("ДВИЖУЩИЙСЯ РАЗЛОМ",0.55);
+        }
+        if(read.edge>0.28) {
+            boost("ОХОТНИКИ С КРАЁВ",1.35);
+            boost("МЕТЕОРНЫЙ КРЕСТ",0.7);
+            boost("ДВИЖУЩИЙСЯ РАЗЛОМ",0.55);
+            boost("Поймай меня, если сможешь",0.35);
+        }
+        if(read.horizontal>0.52) {
+            boost("Я уже знаю, куда ты побежишь",0.65);
+            boost("МЕТЕОРНЫЙ КРЕСТ",0.95);
+            boost("КОЛЬЦА ЗАТМЕНИЯ",0.42);
+        }
+        if(read.vertical>0.48) {
+            boost("Гравитационный бумеранг",0.82);
+            boost("ОХОТНИКИ С КРАЁВ",0.48);
+        }
+        if(read.reversals>0.2) {
+            boost("ОХОТНИКИ С КРАЁВ",0.85);
+            boost("КОЛЬЦА ЗАТМЕНИЯ",0.72);
+            boost("Я уже знаю, куда ты побежишь",0.35);
+        }
+        if(read.laneCamping>0.57) {
+            boost("ДВИЖУЩИЙСЯ РАЗЛОМ",0.78);
+            boost("СМЕЩАЮЩИЙСЯ КАМНЕПАД",0.72);
+        }
+        if(read.bulletPressure>0.22 || ls2BossHitCount>10) {
+            boost("Пустая оболочка",1.05);
+            boost("Рикошетное уклонение",1.2);
+        }
+        if(ls2DodgeStreak>=3) {
+            boost("Ты гонишься за мной",0.75);
+            boost("ОХОТНИКИ С КРАЁВ",0.55);
+        }
+        if(hpRatio<0.22) {
+            boost("Ты гонишься за мной",1.0);
+            boost("МЕТЕОРНЫЙ КРЕСТ",0.52);
+            boost("ОХОТНИКИ С КРАЁВ",0.62);
+        }
         choices.forEach(function (choice) {
-            if (choice.name === ls2LastAttackName) {
-                choice.w *= ls2AttackRepeatCount > 0 ? 0.07 : 0.16;
-            }
+            var recentIndex=ls2RecentAttackNames.lastIndexOf(choice.name);
+            if(recentIndex===ls2RecentAttackNames.length-1) choice.w*=0.055;
+            else if(recentIndex===ls2RecentAttackNames.length-2) choice.w*=0.28;
+            else if(recentIndex===ls2RecentAttackNames.length-3) choice.w*=0.58;
+            if(choice.name===ls2LastAttackName && ls2AttackRepeatCount>0)
+                choice.w*=0.5;
         });
         var total = 0;
-        choices.forEach(function (choice) { total += choice.w; });
+        choices.forEach(function (choice) { total += Math.max(0.01,choice.w); });
         var roll = Math.random() * total;
         for (var i = 0; i < choices.length; i++) {
-            roll -= choices[i].w;
+            roll -= Math.max(0.01,choices[i].w);
             if (roll <= 0) return choices[i].name;
         }
         return choices[choices.length - 1].name;
     }
 
+    function ls2QueueAdaptiveCombo(primary,hpRatio) {
+        if(window.__mbLS2AfterChase!==true ||
+            ls2PrimePhase2AttackSequenceIndex<ls2PrimePhase2AttackSchedule.length ||
+            ls2AdaptiveCombo || ls2AdaptiveComboCooldown>0) return;
+        var read=ls2GetAdaptiveRead(),follow="";
+        if(primary==="КОЛЬЦА ЗАТМЕНИЯ") follow="ОХОТНИКИ С КРАЁВ";
+        else if(primary==="СМЕЩАЮЩИЙСЯ КАМНЕПАД") follow="МЕТЕОРНЫЙ КРЕСТ";
+        else if(primary==="МЕТЕОРНЫЙ КРЕСТ") follow="ДВИЖУЩИЙСЯ РАЗЛОМ";
+        else if(primary==="ДВИЖУЩИЙСЯ РАЗЛОМ") follow="ОХОТНИКИ С КРАЁВ";
+        else if(primary==="ОХОТНИКИ С КРАЁВ") follow="КОЛЬЦА ЗАТМЕНИЯ";
+        else if(primary==="Я уже знаю, куда ты побежишь") follow="МЕТЕОРНЫЙ КРЕСТ";
+        else if(primary==="Поймай меня, если сможешь") follow="ДВИЖУЩИЙСЯ РАЗЛОМ";
+        else if(primary==="Гравитационный бумеранг") follow="СМЕЩАЮЩИЙСЯ КАМНЕПАД";
+        else if(primary==="Пустая оболочка") follow="ОХОТНИКИ С КРАЁВ";
+        else if(primary==="Рикошетное уклонение") follow="МЕТЕОРНЫЙ КРЕСТ";
+        if(read.edge>0.62 && primary!=="ОХОТНИКИ С КРАЁВ") follow="ОХОТНИКИ С КРАЁВ";
+        else if(read.still>0.72 && primary!=="ДВИЖУЩИЙСЯ РАЗЛОМ") follow="ДВИЖУЩИЙСЯ РАЗЛОМ";
+        else if(read.bulletPressure>0.58 && primary!=="Рикошетное уклонение") follow="Рикошетное уклонение";
+        if(!follow || follow===primary) return;
+        ls2AdaptiveCombo={attack:follow,timer:74+(hpRatio<0.22?10:0),source:primary};
+        ls2AdaptiveComboCooldown=245;
+        ls2CombatText("ПРАЙМ СТРОИТ КОМБИНАЦИЮ...", "#c8f2ff", 54);
+    }
     window.MBUpdateLivingStoneSuperBossMovement = function() {
         if (!ls2Live()) return false;
         var b = livingStoneBoss, p = livingStonePlayer;
@@ -2919,12 +3063,26 @@ n        }
         }
         var hpRatio = typeof livingStoneBossHp==="number" && typeof livingStoneBossMaxHp==="number" && livingStoneBossMaxHp>0
             ? livingStoneBossHp/livingStoneBossMaxHp : 1;
+        if(ls2AdaptiveComboCooldown>0) ls2AdaptiveComboCooldown--;
+        if(ls2AdaptiveCombo) {
+            ls2AdaptiveCombo.timer--;
+            if(ls2AdaptiveCombo.timer<=0) {
+                var followup=ls2AdaptiveCombo.attack;
+                ls2AdaptiveCombo=null;
+                ls2UniqueAttackTimer=Math.max(ls2UniqueAttackTimer,105);
+                ls2CombatText("КОМБИНАЦИЯ: "+followup, "#d9efff", 72);
+                ls2SpawnSpecial(followup);
+                return true;
+            }
+        }
         ls2UniqueAttackTimer--;
         if (ls2UniqueAttackTimer <= 0) {
             ls2UniqueAttackTimer = ls2ChaseTriggered
                 ? (hpRatio < 0.22 ? 105 + Math.floor(Math.random() * 30) : 185 + Math.floor(Math.random() * 66))
                 : (hpRatio < 0.22 ? 125 + Math.floor(Math.random() * 32) : 260 + Math.floor(Math.random() * 101));
-            ls2SpawnSpecial(ls2ChooseSmartAttack(hpRatio));
+            var plannedAttack=ls2ChooseSmartAttack(hpRatio);
+            ls2SpawnSpecial(plannedAttack);
+            ls2QueueAdaptiveCombo(plannedAttack,hpRatio);
         }
         if (ls2UniqueFrame % 12 < 6) b.vx += Math.sin(ls2UniqueFrame*.075)*.04;
         b.x += b.vx * (hpRatio<.22?2.0:1.35);
@@ -2993,6 +3151,10 @@ n        }
         var fromX=Number(boss.x)||200,fromY=Number(boss.y)||110,p=livingStonePlayer||{x:200,y:400};
         var hpRatio=typeof livingStoneBossHp==="number"&&typeof livingStoneBossMaxHp==="number"&&livingStoneBossMaxHp>0
             ?livingStoneBossHp/livingStoneBossMaxHp:1;
+        var read=ls2GetAdaptiveRead();
+        var playerLead=read.reversals>0.42?5:11;
+        var predictedPlayerX=ls2Clamp(p.x+ls2PlayerVx*playerLead,38,362);
+        var predictedPlayerY=ls2Clamp(p.y+ls2PlayerVy*playerLead,255,460);
         var shots=ls2GetActivePlayerBullets(bullet),candidates=[];
         function addCandidate(x,y){
             x=ls2Clamp(x,58,342);y=ls2Clamp(y,64,242);
@@ -3041,8 +3203,10 @@ n        }
             }
             var edgeRoom=Math.min(target.x-58,342-target.x)*0.16+Math.min(target.y-64,242-target.y)*0.11;
             var distanceFromPlayer=Math.hypot(target.x-p.x,target.y-p.y);
+            var distanceFromPredictedPlayer=Math.hypot(target.x-predictedPlayerX,target.y-predictedPlayerY);
             var score=(shots.length?minimumClearance:0)-dangerPenalty+edgeRoom*0.3+
-                Math.min(180,distanceFromPlayer)*0.12-travelDistance*0.075;
+                Math.min(180,distanceFromPlayer)*0.035+Math.min(210,distanceFromPredictedPlayer)*0.13-
+                travelDistance*0.075;
             if(score>bestScore){bestScore=score;best={x:target.x,y:target.y,score:score};}
         }
         return best||{x:ls2Clamp(fromX+(fromX<200?90:-90),58,342),y:ls2Clamp(fromY-55,64,242)};
@@ -3211,6 +3375,7 @@ n        }
             ls2PlayerStillFrames = 0; ls2PlayerLaneFrames = 0;
         }
         ls2LastPlayerX = p.x; ls2LastPlayerY = p.y;
+        if(phase==="normal") ls2ObserveAdaptivePlayer(p,frameDx,frameDy);
         if (phase==="chase") { ls2UniqueAttacks=[]; ls2UniqueCracks=[]; ls2UniqueDecoys=[]; ls2ShellBreak=null; return; }
         if (ls2ShellBreak) {
             ls2ShellBreak.timer--;
