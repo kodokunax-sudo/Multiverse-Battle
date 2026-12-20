@@ -340,6 +340,8 @@ function install() {
   window.winArena=function(){if(arenaActive&&arenaCurrentWave===750&&!(S&&S.active)){beginPhase2();return;}if(active()){finishBoss();return;}if(originalWin)return originalWin();};
   window.getBossContext=contextOverride;
   var oldStart=window.startArena;
+  var oldStop=window.stopArena;
+  if(oldStop)window.stopArena=function(){setSkillControlsLocked(false);S=null;return oldStop.apply(this,arguments);};
   var oldToggle=window.toggleSuper;
   if(oldToggle)window.toggleSuper=function(){if(arenaActive&&arenaCurrentWave===750&&!(S&&S.active))return;if(active()&&performance.now()<S.stunUntil)return;return oldToggle.apply(this,arguments);};
   if(oldStart)window.startArena=function(w){var r=oldStart.apply(this,arguments);if(Number(w)===750){S=null;setSkillControlsLocked(true);var n=document.getElementById("arenaBossName");if(n)n.innerText="МОЛОДОЙ КАЙДО · Избегайте зубов дракона";}return r;};
