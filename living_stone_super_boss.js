@@ -960,6 +960,7 @@ n        }
     var ls2GreenStrikeTimer = 25, ls2GreenStrikeIndex = 0, ls2GreenBlockStreak = 0;
     var ls2GreenWaveIndex = 0, ls2GreenCurrentPattern = 0, ls2GreenBurstCount = 0, ls2GreenBurstTimer = 0;
     var ls2GreenIntroPatternsBootstrapped = false;
+    var ls2GreenPatternHistory = [];
     var LS2_GREEN_ARENA = { x: 112, y: 325, w: 176, h: 145 };
     var ls2ChaseTriggered=false, ls2ChaseFrames=0, ls2ChaseDuration=840;
     var ls2ChaseLane=1, ls2ChaseObstacles=[], ls2ChaseSpawnTimer=28;
@@ -3348,7 +3349,8 @@ n        }
             targets:[{x:target.x,y:target.y}]};
         ls2DodgeStamina=Math.max(0,ls2DodgeStamina-LS2_DODGE_STAMINA_COST);
         ls2DodgeStaminaRegenDelay=75;
-        ls2DodgeCooldown=hpRatio<0.22?34:44;
+        var dodgeHpRatio=typeof livingStoneBossHp==="number"&&typeof livingStoneBossMaxHp==="number"&&livingStoneBossMaxHp>0?livingStoneBossHp/livingStoneBossMaxHp:1;
+        ls2DodgeCooldown=dodgeHpRatio<0.22?34:44;
         ls2DodgeStreak=Math.min(12,ls2DodgeStreak+1);
         if(!forced)ls2CombatText("УКЛОНЕНИЕ: РАСЧЁТ ТРАЕКТОРИЙ","#c4ad8e",30);
         return true;
