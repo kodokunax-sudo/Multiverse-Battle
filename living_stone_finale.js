@@ -1771,7 +1771,10 @@
         drawArena(c,time);
         var isDepartureCut = !!(current && current.kind==="cut");
         // На реплике портал уже открыт, но герои ещё не начали уходить.
-        var p = isDepartureCut ? clamp(elapsed/4500,0,1) : 0;
+        // Таймер самого ухода начинается с момента перехода от реплики к кат-сцене.
+        // Время, потраченное игроком на чтение диалога, не должно пропускать анимацию портала.
+        var departureElapsed = isDepartureCut ? Math.max(0, time - startedAt) : 0;
+        var p = isDepartureCut ? clamp(departureElapsed/4500,0,1) : 0;
         var open = isDepartureCut ? (.32 + .68*clamp(p/.42,0,1)) : 1;
         var r = 28 + open*152;
 
