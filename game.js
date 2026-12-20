@@ -106,6 +106,9 @@ let arenaSettings = {
     joystickOpacity: 60,
     joystickPositionX: 24,
     joystickPositionY: 80,
+    joystickOutsideBattleArea: false,
+    joystickScreenPositionX: 14,
+    joystickScreenPositionY: 80,
     joystickFixedPosition: true,
     joystickLayouts: [null, null, null],
     activeJoystickLayout: 0,
@@ -1326,7 +1329,11 @@ function loadArenaSettings() {
             arenaSettings.joystickOpacity = s.joystickOpacity ?? 60;
             arenaSettings.joystickPositionX = Math.max(8, Math.min(92, Number(s.joystickPositionX ?? 24)));
             arenaSettings.joystickPositionY = Math.max(8, Math.min(92, Number(s.joystickPositionY ?? 80)));
-            arenaSettings.joystickFixedPosition = s.joystickFixedPosition !== false;
+            arenaSettings.joystickOutsideBattleArea = s.joystickOutsideBattleArea === true;
+            arenaSettings.joystickScreenPositionX = Math.max(0, Math.min(100, Number(s.joystickScreenPositionX ?? 14)));
+            arenaSettings.joystickScreenPositionY = Math.max(0, Math.min(100, Number(s.joystickScreenPositionY ?? 80)));
+            arenaSettings.joystickSize = Math.max(20, Math.min(160, Number(arenaSettings.joystickSize) || 100));
+            arenaSettings.joystickFixedPosition = arenaSettings.joystickOutsideBattleArea || s.joystickFixedPosition !== false;
             arenaSettings.joystickLayouts = Array.isArray(s.joystickLayouts) ? s.joystickLayouts.slice(0, 3) : [null, null, null];
             while (arenaSettings.joystickLayouts.length < 3) arenaSettings.joystickLayouts.push(null);
             arenaSettings.activeJoystickLayout = Math.max(0, Math.min(2, Number(s.activeJoystickLayout) || 0));
@@ -1393,6 +1400,22 @@ function applyArenaSettings() {
     if (joystickBehaviorSelect) joystickBehaviorSelect.value = arenaSettings.joystickFixedPosition === false ? "floating" : "fixed";
     let joystickBehaviorRow = document.getElementById("joystickBehaviorRow");
     if (joystickBehaviorRow) joystickBehaviorRow.style.display = arenaSettings.mobileControlStyle === "analog" ? "flex" : "none";
+    let joystickOutsideRow = document.getElementById("joystickOutsideArenaRow");
+    if (joystickOutsideRow) joystickOutsideRow.style.display = arenaSettings.mobileControlStyle === "analog" ? "flex" : "none";
+    let joystickOutsideCheck = document.getElementById("joystickOutsideArenaCheckbox");
+    if (joystickOutsideCheck) joystickOutsideCheck.checked = !!arenaSettings.joystickOutsideBattleArea;
+    let joystickScreenXRow = document.getElementById("joystickScreenPositionXRow");
+    let joystickScreenYRow = document.getElementById("joystickScreenPositionYRow");
+    if (joystickScreenXRow) joystickScreenXRow.style.display = arenaSettings.mobileControlStyle === "analog" && arenaSettings.joystickOutsideBattleArea ? "flex" : "none";
+    if (joystickScreenYRow) joystickScreenYRow.style.display = arenaSettings.mobileControlStyle === "analog" && arenaSettings.joystickOutsideBattleArea ? "flex" : "none";
+    let joystickScreenXSlider = document.getElementById("joystickScreenPositionXSlider");
+    let joystickScreenXValue = document.getElementById("joystickScreenPositionXValue");
+    let joystickScreenYSlider = document.getElementById("joystickScreenPositionYSlider");
+    let joystickScreenYValue = document.getElementById("joystickScreenPositionYValue");
+    if (joystickScreenXSlider) joystickScreenXSlider.value = arenaSettings.joystickScreenPositionX;
+    if (joystickScreenXValue) joystickScreenXValue.innerText = Math.round(arenaSettings.joystickScreenPositionX) + "%";
+    if (joystickScreenYSlider) joystickScreenYSlider.value = arenaSettings.joystickScreenPositionY;
+    if (joystickScreenYValue) joystickScreenYValue.innerText = Math.round(arenaSettings.joystickScreenPositionY) + "%";
     let positionSelect = document.getElementById("mobileControlPositionSelect");
     if (positionSelect) positionSelect.value = arenaSettings.mobileControlPosition || "left";
     let reducedEffectsCheck = document.getElementById("reducedBossEffectsCheckbox");
@@ -1472,7 +1495,7 @@ function changeArenaControl(val) {
 }
 
 function changeJoystickSize(val) { 
-    arenaSettings.joystickSize = parseInt(val); 
+    arenaSettings.joystickSize = Math.max(20, Math.min(160, parseInt(val, 10) || 20)); 
     let el = document.getElementById("joystickSizeValue");
     if (el) el.innerText = val + "%";
     saveArenaSettings(); 
@@ -1482,6 +1505,7 @@ function changeJoystickSize(val) {
 
 function changeJoystickBehavior(val) {
     arenaSettings.joystickFixedPosition = val !== "floating";
+    if (!arenaSettings.joystickFixedPosition) arenaSettings.joystickOutsideBattleArea = false;
     saveArenaSettings();
     if (typeof window.refreshJoystickSettings === "function") window.refreshJoystickSettings();
     if (typeof showFloatingText === "function") {
@@ -1492,6 +1516,40 @@ function changeJoystickBehavior(val) {
             "#8deaff"
         );
     }
+    applyArenaSettings();
+    if (typeof window.refreshJoystickSettings === "function") window.refreshJoystickSettings();
+}
+
+function changeJoystickOutsideArea(checked) {
+    arenaSettings.joystickOutsideBattleArea = !!checked;
+    if (arenaSettings.joystickOutsideBattleArea) {
+        arenaSettings.joystickFixedPosition = true;
+        var behaviorSelect = document.getElementById("joystickBehaviorSelect");
+        if (behaviorSelect) behaviorSelect.value = "fixed";
+    }
+    saveArenaSettings();
+    applyArenaSettings();
+    if (typeof window.refreshJoystickSettings === "function") window.refreshJoystickSettings();
+    if (typeof showFloatingText === "function") {
+        showFloatingText(arenaSettings.joystickOutsideBattleArea
+            ? "🕹️ Джойстик размещается на всём экране"
+            : "🕹️ Джойстик ограничен ареной", "#8deaff");
+    }
+}
+
+function changeJoystickScreenPositionX(val) {
+    arenaSettings.joystickScreenPositionX = Math.max(0, Math.min(100, parseInt(val, 10) || 0));
+    var label = document.getElementById("joystickScreenPositionXValue");
+    if (label) label.innerText = arenaSettings.joystickScreenPositionX + "%";
+    saveArenaSettings();
+    if (typeof window.refreshJoystickSettings === "function") window.refreshJoystickSettings();
+}
+function changeJoystickScreenPositionY(val) {
+    arenaSettings.joystickScreenPositionY = Math.max(0, Math.min(100, parseInt(val, 10) || 0));
+    var label = document.getElementById("joystickScreenPositionYValue");
+    if (label) label.innerText = arenaSettings.joystickScreenPositionY + "%";
+    saveArenaSettings();
+    if (typeof window.refreshJoystickSettings === "function") window.refreshJoystickSettings();
 }
 
 function changeJoystickOpacity(val) { 
@@ -1562,6 +1620,9 @@ function resetArenaSettings() {
         joystickOpacity: 60,
         joystickPositionX: 24,
         joystickPositionY: 80,
+        joystickOutsideBattleArea: false,
+        joystickScreenPositionX: 14,
+        joystickScreenPositionY: 80,
         joystickFixedPosition: true,
         joystickLayouts: savedJoystickLayouts,
         activeJoystickLayout: 0,
