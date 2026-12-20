@@ -1982,6 +1982,27 @@
                             </select>
                         </div>
                     </div>
+                    <div class="shop-item" id="joystickOutsideArenaRow" style="display:none;">
+                        <div>
+                            <strong>🌐 Размещение за пределами арены</strong>
+                            <div style="font-size:11px;color:#aaa;margin-top:4px;">Позволяет поставить аналоговый джойстик в любой части экрана, за границами боевого поля.</div>
+                        </div>
+                        <div><input type="checkbox" id="joystickOutsideArenaCheckbox" onchange="changeJoystickOutsideArea(this.checked)"></div>
+                    </div>
+                    <div class="shop-item" id="joystickScreenPositionXRow" style="display:none;">
+                        <div><strong>↔️ Положение джойстика по экрану</strong></div>
+                        <div>
+                            <input type="range" id="joystickScreenPositionXSlider" min="0" max="100" value="14" style="width:120px;" oninput="changeJoystickScreenPositionX(this.value)">
+                            <span id="joystickScreenPositionXValue">14%</span>
+                        </div>
+                    </div>
+                    <div class="shop-item" id="joystickScreenPositionYRow" style="display:none;">
+                        <div><strong>↕️ Положение джойстика по экрану</strong></div>
+                        <div>
+                            <input type="range" id="joystickScreenPositionYSlider" min="0" max="100" value="80" style="width:120px;" oninput="changeJoystickScreenPositionY(this.value)">
+                            <span id="joystickScreenPositionYValue">80%</span>
+                        </div>
+                    </div>
                     <div class="shop-item">
                         <div><strong>↔️ Расположение кнопок</strong></div>
                         <div>
@@ -2008,7 +2029,7 @@
                     <div class="shop-item">
                         <div><strong>🕹️ Размер кнопок управления</strong></div>
                         <div>
-                            <input type="range" id="joystickSizeSlider" min="60" max="160" value="100" style="width:120px;" oninput="changeJoystickSize(this.value)"> 
+                            <input type="range" id="joystickSizeSlider" min="20" max="160" value="100" style="width:120px;" oninput="changeJoystickSize(this.value)"> 
                             <span id="joystickSizeValue">100%</span>
                         </div>
                     </div>
@@ -2478,7 +2499,7 @@
 <script src="daily.js?v=10" defer></script>
 <script src="pass.js?v=15" defer></script>
 <script src="dandy.js?v=9" defer></script>
-<script src="game.js?v=203" defer></script>
+<script src="game.js?v=204" defer></script>
 <script src="battle.js?v=91" defer></script>
 <script src="supers.js?v=166" defer></script>
 <script src="anti_spiral_void_skill.js?v=14" defer></script>
@@ -2508,15 +2529,15 @@
 <script src="visuals.js" defer></script>
 
 <!-- ★★★ ДЖОЙСТИК — САМЫМ ПОСЛЕДНИМ ★★★ -->
-<script src="joystick.js?v=10" defer></script>
-<script src="joystick_training.js?v=5" defer></script>
+<script src="joystick.js?v=11" defer></script>
+<script src="joystick_training.js?v=6" defer></script>
 
 
 <script src="supabase-config.js?v=1" defer></script>
 
 
 
-<script src="mobile-battle-controls.js?v=4" defer></script>
+<script src="mobile-battle-controls.js?v=5" defer></script>
 <script src="stand_users.js?v=10" defer></script>
 <script src="ger_training_client.js?v=14" defer></script>
 <script src="gold_experience.js?v=49" defer></script>
