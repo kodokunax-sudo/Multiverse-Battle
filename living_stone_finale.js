@@ -51,7 +51,7 @@
     function buildStory() {
         queue = [];
 
-        // Первая часть одинакова в обеих ветках: признание победы, история и философия Камня.
+        // Первая часть одинакова в обеих ветках концовки.
         addCut("aftermath", 17.5);
         addDialogue("Супер Живой Камень", "...\n\nХа.\n\nХА-ХА-ХА!");
         addDialogue("Супер Живой Камень", "Ты действительно это сделал.\n\nТы меня победил.");
@@ -59,28 +59,59 @@
 
         addCut("return", 1.8);
         addMusic();
-        addDialogue("Супер Живой Камень", "Я могу быть линией. Могу быть плоскостью. Могу существовать в трёх измерениях, четырёх, девяносто девяти...\n\nМогу находиться в каждой реальности одновременно.\n\nИ меня невозможно уничтожить.");
-        addCut("geometry", 4.5);
-        addDialogue("Супер Живой Камень", "Но я не хочу постоянно пользоваться всеми своими возможностями.\n\nЯ сам ограничиваю себя, чтобы по-настоящему переживать то, что со мной происходит.");
 
+        // Древний мир и 7,3 миллиарда лет до катастрофы.
         addCut("memory_world", 7.5);
-        addDialogue("Супер Живой Камень", "Когда-то я был самым обычным камнем.\n\nНикаких способностей. Никакого разума. Никакой великой судьбы.\n\nЯ лежал на дне реки.", "memory_river");
-        addDialogue("Супер Живой Камень", "Миллионы лет. Возможно, миллиарды.\n\nЯ видел, как рождалась жизнь. Как менялись целые виды. Как мир вокруг меня становился совершенно другим.\n\nИ мне было... ничего.", "memory_river");
+        addDialogue("Супер Живой Камень", "Задолго до большинства цивилизаций существовала одна планета.\n\nСначала её поверхность была покрыта раскалённой магмой. Потом планета постепенно остыла. Появились океаны, реки и материки.", "memory_world");
+        addDialogue("Супер Живой Камень", "На этой планете зарождалась жизнь. Возникали первые организмы, развивались целые виды, менялись климат и ландшафты.", "memory_world");
+        addDialogue("Супер Живой Камень", "А на дне одной из рек лежал обычный камень.\n\nУ него не было сознания. Он не мог думать, наблюдать или понимать происходящее. Он просто существовал.", "memory_river");
+        addDialogue("Супер Живой Камень", "Через него текла вода. Вокруг него появлялась и исчезала жизнь.\n\nТак прошло 7,3 миллиарда лет.", "memory_river");
+        addDialogue("Супер Живой Камень", "Он пережил бесчисленные изменения планеты. Его поверхность становилась всё прочнее, но он оставался всего лишь частью речного дна.", "memory_river");
 
-        // Здесь показана только обычная космическая Звезда. Путеводная Звезда
-        // не участвует во флешбэке и не связана с происхождением Камня.
-        addCut("star_impact", 7.4);
-        addDialogue("Супер Живой Камень", "А потом появилась одна обычная Звезда.\n\nОна уничтожила всё, что я когда-либо видел.\n\nЦелый мир исчез за считаные мгновения.\n\nНо один её фрагмент попал прямо в меня.\n\nИ именно тогда я впервые почувствовал... что существую.\n\nЯ получил жизнь благодаря гибели целой планеты.", "star_aftermath");
+        // Столкновение карликовой планеты было началом конца, но не единственной причиной.
+        addCut("dwarf_planet_impact", 6.8);
+        addDialogue("Супер Живой Камень", "Но однажды на планету обрушилась карликовая планета.\n\nОдного такого столкновения хватило бы, чтобы превратить привычный мир в катастрофу.", "dwarf_aftermath");
+        addDialogue("Супер Живой Камень", "Но столкновение было далеко не единственной причиной того, что произошло дальше.", "dwarf_aftermath");
+
+        // Разлом Рика разрушает пространство и окончательно уничтожает мир.
+        addCut("reality_rift", 8.5);
+        addDialogue("Супер Живой Камень", "Из-за разлома Рика на планете возникло пространственное разрушение.\n\nРеальность начала искажаться. Привычные законы пространства перестали работать.", "rift_aftermath");
+        addDialogue("Супер Живой Камень", "Мир оказался втянут в масштабные пространственные аномалии.\n\nНе осталось ни океанов, ни рек, ни существ, которые когда-то населяли эту планету.", "rift_aftermath");
+
+        // Камень остаётся обычным неодушевлённым объектом даже после гибели планеты.
+        addCut("rift_aftermath", 5.2);
+        addDialogue("Супер Живой Камень", "Но один объект пережил катастрофу.\n\nТот самый обычный камень.", "rift_aftermath");
+        addDialogue("Супер Живой Камень", "За 7,3 миллиарда лет он настолько окреп, что разлом, уничтоживший целую планету, не смог уничтожить его.\n\nОн прошёл сквозь пространственные искажения и измерения, хотя всё ещё не мог ни думать, ни чувствовать.", "rift_aftermath");
+
+        // Энергия накапливается во время путешествия, а не падает на планету отдельной Звездой.
+        addCut("stellar_absorption", 7.5);
+        addDialogue("Супер Живой Камень", "Во время этого путешествия он впитал невероятное количество звёздной энергии.\n\nНастолько огромное, что представить её настоящий масштаб практически невозможно.", "stellar_absorption");
+        addDialogue("Супер Живой Камень", "Он прошёл через события, которые невозможно описать обычными понятиями пространства и времени.", "stellar_absorption");
+
+        // Только теперь появляется сознание и начинается история Супер Живого Камня.
+        addCut("stone_awakening", 5.2);
+        addDialogue("Супер Живой Камень", "И тогда произошло нечто совершенно необычное.\n\nОбычный камень обрёл сознание.", "stone_awakened");
+        addDialogue("Супер Живой Камень", "Впервые за 7,3 миллиарда лет существования он смог мыслить, говорить, чувствовать и осознавать самого себя.", "stone_awakened");
+        addDialogue("Супер Живой Камень", "Он получил возможности, выходившие далеко за пределы привычной реальности.\n\nОн мог менять свою размерность, существовать в разных измерениях и присутствовать во множестве реальностей одновременно.", "stone_awakened");
+        addDialogue("Супер Живой Камень", "Он обрёл абсолютное бессмертие.\n\nЕго невозможно уничтожить. Никаким известным способом.", "stone_awakened");
+
         addCut("return", 2.4);
+        addDialogue("Супер Живой Камень", "Но вместе с этим он обнаружил одну проблему.\n\nПрактически ничто больше не могло его удивить.");
+        addDialogue("Супер Живой Камень", "Он мог получить всё, чего пожелает. Мог навсегда избавиться от неприятных чувств и оставить только счастье и удовольствие.");
+        addDialogue("Супер Живой Камень", "Но тогда он понял одну простую вещь.");
+        addDialogue("Супер Живой Камень", "Когда ты обладаешь чем-то всегда, оно постепенно теряет свою ценность.");
+        addDialogue("Супер Живой Камень", "Победа ничего не значит, если проигрыш невозможен.");
+        addDialogue("Супер Живой Камень", "Радость теряет свою уникальность, если ты никогда не грустишь.");
+        addDialogue("Супер Живой Камень", "Даже самые прекрасные мгновения становятся обыкновенными, если они никогда не заканчиваются.");
+        addDialogue("Супер Живой Камень", "Поэтому он решил ограничить самого себя.\n\nНе потому, что кто-то мог его победить. Не потому, что ему не хватало силы.\n\nА потому, что он хотел снова испытывать настоящие эмоции.");
+        addDialogue("Супер Живой Камень", "Он позволил себе злиться, ошибаться, проигрывать, удивляться и радоваться.");
+        addDialogue("Супер Живой Камень", "Я не хотел быть счастливым вечно.");
+        addDialogue("Супер Живой Камень", "Я хотел иметь возможность быть счастливым.");
 
-        addDialogue("Супер Живой Камень", "Я мог бы сделать себя счастливым навечно.");
-        addDialogue("Супер Живой Камень", "Мог бы навсегда убрать страх, злость, грусть и разочарование.");
-        addDialogue("Супер Живой Камень", "Но когда ты обладаешь чем-то всегда, оно перестаёт быть особенным.");
-        addDialogue("Супер Живой Камень", "Победа не имеет смысла, если проигрыш невозможен.");
-        addDialogue("Супер Живой Камень", "Радость теряет свою ценность, если ты никогда не грустишь.");
-        addDialogue("Супер Живой Камень", "Я не хочу быть счастливым вечно.");
-        addDialogue("Супер Живой Камень", "Я хочу иметь возможность быть счастливым.");
-        addDialogue("Супер Живой Камень", "Именно поэтому я ограничил свои возможности.\n\nЯ хочу испытывать настоящие эмоции, а не наблюдать за ними со стороны.");
+        addCut("geometry", 4.5);
+        addDialogue("Супер Живой Камень", "Так появился Супер Живой Камень.\n\nИ спустя бесчисленное количество времени я встретил тебя.");
+        addDialogue("Супер Живой Камень", "Существо, которое смогло победить меня в тех ограничениях, которые я сам для себя установил.");
+        addDialogue("Супер Живой Камень", "И впервые за очень долгое время я действительно разозлился.\n\nНе потому, что мне угрожала смерть.\n\nА потому, что я хотел победить.");
 
         // Камень признаёт настоящее поражение. Он не поддавался и не планировал проигрыш.
         addDialogue("Супер Живой Камень", "Я ведь действительно хотел тебя победить.");
@@ -130,6 +161,8 @@
             queue.push({ kind: "title", duration: 10, scene: "title" });
         }
     }
+
+
     function makeElement(tag, styles, parent) {
         var node = document.createElement(tag);
         if (styles) node.style.cssText = styles;
@@ -343,67 +376,6 @@
         c.restore();
     }
 
-    function drawOrdinaryStar(c, x, y, size, time, alpha) {
-        c.save();
-        c.translate(x, y);
-        c.globalAlpha *= alpha == null ? 1 : alpha;
-        var pulse = 1 + Math.sin(time * .004) * .045;
-        var radius = size * pulse;
-
-        var corona = c.createRadialGradient(0, 0, radius * .15, 0, 0, radius * 3.25);
-        corona.addColorStop(0, "rgba(255,244,190,.9)");
-        corona.addColorStop(.22, "rgba(255,187,86,.48)");
-        corona.addColorStop(.58, "rgba(255,106,52,.16)");
-        corona.addColorStop(1, "rgba(255,88,45,0)");
-        c.fillStyle = corona;
-        c.fillRect(-radius * 3.3, -radius * 3.3, radius * 6.6, radius * 6.6);
-
-        c.lineCap = "round";
-        for (var ray = 0; ray < 14; ray++) {
-            var a = ray * Math.PI * 2 / 14 + time * .00018;
-            var inner = radius * (1.05 + (ray % 3) * .08);
-            var outer = radius * (1.55 + (ray % 4) * .2) + Math.sin(time * .006 + ray) * 2;
-            c.globalAlpha *= .985;
-            c.strokeStyle = ray % 3 === 0 ? "rgba(255,241,185,.92)" : "rgba(255,151,72,.72)";
-            c.lineWidth = Math.max(1.2, radius * (ray % 3 === 0 ? .12 : .075));
-            c.shadowColor = "#ff9d50";
-            c.shadowBlur = radius * .55;
-            c.beginPath();
-            c.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
-            c.lineTo(Math.cos(a) * outer, Math.sin(a) * outer);
-            c.stroke();
-        }
-
-        c.globalAlpha = alpha == null ? 1 : alpha;
-        var body = c.createRadialGradient(-radius * .28, -radius * .34, radius * .05, 0, 0, radius);
-        body.addColorStop(0, "#fffce2");
-        body.addColorStop(.22, "#ffe9a6");
-        body.addColorStop(.52, "#ffb94e");
-        body.addColorStop(.82, "#f47736");
-        body.addColorStop(1, "#bd452e");
-        c.fillStyle = body;
-        c.shadowColor = "#ff9a45";
-        c.shadowBlur = radius * 1.05;
-        c.beginPath();
-        c.arc(0, 0, radius, 0, Math.PI * 2);
-        c.fill();
-
-        c.save();
-        c.beginPath();
-        c.arc(0, 0, radius * .96, 0, Math.PI * 2);
-        c.clip();
-        c.globalAlpha = (alpha == null ? 1 : alpha) * .32;
-        c.strokeStyle = "#fff0bc";
-        c.lineWidth = Math.max(1, radius * .12);
-        for (var arc = 0; arc < 4; arc++) {
-            c.beginPath();
-            c.ellipse(-radius * .12, arc * radius * .28 - radius * .4,
-                radius * (.62 + arc * .08), radius * .13, -.22, .1, Math.PI - .12);
-            c.stroke();
-        }
-        c.restore();
-        c.restore();
-    }
 
     function drawOrdinaryPebble(c, x, y, size, coreAmount, time, alpha) {
         coreAmount = clamp(Number(coreAmount) || 0, 0, 1);
@@ -1016,468 +988,359 @@
     }
 
 
-    function drawImpactFireAndCrust(c, impact, destruction, time) {
-        if (impact <= 0) return;
-        // Выброс раскалённой атмосферы: струи огня поднимаются от места удара.
-        for (var flame = 0; flame < 7; flame++) {
-            var fp = clamp(destruction * 1.55 - flame * .11, 0, 1);
-            if (fp <= 0) continue;
-            var baseX = 475 + (flame - 3) * 13;
-            var baseY = 166 + Math.abs(flame - 3) * 5;
-            var sway = Math.sin(time * .006 + flame * 1.7) * (5 + fp * 13);
-            var height = 28 + fp * (72 + (flame % 3) * 28);
-            c.save();
-            c.globalAlpha = (1 - fp * .45) * .78;
-            c.lineCap = "round";
-            c.strokeStyle = flame % 2 ? "rgba(255,172,87,.48)" : "rgba(255,224,153,.56)";
-            c.lineWidth = 3 + (flame % 3) * 1.4;
-            c.shadowColor = "#ff693c";
-            c.shadowBlur = 16;
-            c.beginPath();
-            c.moveTo(baseX, baseY);
-            c.bezierCurveTo(baseX - sway, baseY - height * .35,
-                baseX + sway * 1.8, baseY - height * .72,
-                baseX + sway, baseY - height);
-            c.stroke();
-            c.restore();
-        }
-
-        // Большие плиты коры отделяются от шара и летят по отдельным траекториям.
-        for (var slab = 0; slab < 13; slab++) {
-            var delay = .08 + (slab % 5) * .035;
-            var sp = clamp((destruction - delay) / (1 - delay), 0, 1);
-            if (sp <= 0) continue;
-            var angle = slab * 2.399 + .27;
-            var startX = 640 + Math.cos(angle) * 185;
-            var startY = 325 + Math.sin(angle) * 150;
-            var travel = 24 + sp * (92 + (slab % 4) * 34);
-            var sx = startX + Math.cos(angle) * travel;
-            var sy = startY + Math.sin(angle) * travel + sp * sp * (22 + (slab % 3) * 13);
-            var size = 8 + (slab % 4) * 3;
-            c.save();
-            c.translate(sx, sy);
-            c.rotate(angle + time * (.00045 + (slab % 3) * .00016));
-            c.globalAlpha = (1 - sp * .42) * .9;
-            c.fillStyle = slab % 3 === 0 ? "#a77b60" : (slab % 2 ? "#526d67" : "#877d6d");
-            c.strokeStyle = "rgba(255,183,112,.65)";
-            c.lineWidth = 1.4;
-            c.shadowColor = "#ff7a42";
-            c.shadowBlur = 8;
-            c.beginPath();
-            c.moveTo(-size, -size * .72);
-            c.lineTo(-size * .12, -size * 1.35);
-            c.lineTo(size * 1.18, -size * .48);
-            c.lineTo(size, size * .72);
-            c.lineTo(-size * .55, size);
-            c.closePath();
-            c.fill();
-            c.stroke();
-            c.restore();
-        }
-
-        // Метеоритные искры пронзают кадр, оставляя короткие светящиеся хвосты.
-        for (var ember = 0; ember < 18; ember++) {
-            var ep = (destruction * 1.2 + ember * .071 + (time * .00016 * (1 + ember % 4))) % 1;
-            var ea = ember * 2.399 + .8;
-            var er = 40 + ep * (260 + (ember % 4) * 44);
-            var ex = 475 + Math.cos(ea) * er;
-            var ey = 166 + Math.sin(ea) * er * .62 + ep * ep * 32;
-            var tailX = ex - Math.cos(ea) * (9 + ember % 5 * 3);
-            var tailY = ey - Math.sin(ea) * (7 + ember % 4 * 3);
-            c.save();
-            c.globalAlpha = (1 - ep * .65) * (.28 + impact * .5);
-            c.strokeStyle = ember % 3 === 0 ? "#fff0bc" : "#ff9b59";
-            c.lineWidth = 1 + (ember % 3) * .7;
-            c.shadowColor = "#ff7142";
-            c.shadowBlur = 11;
-            c.beginPath();
-            c.moveTo(tailX, tailY);
-            c.lineTo(ex, ey);
-            c.stroke();
-            c.restore();
-        }
-
-        // Пылающий обод атмосферы расширяется вокруг разрушающейся планеты.
-        var ringProgress = clamp(destruction * 1.48, 0, 1);
-        if (ringProgress > 0) {
-            c.save();
-            c.globalAlpha = (1 - ringProgress) * .5;
-            c.strokeStyle = "rgba(255,157,83,.92)";
-            c.lineWidth = 8 - ringProgress * 5;
-            c.shadowColor = "#ff633c";
-            c.shadowBlur = 26;
-            c.beginPath();
-            c.ellipse(640, 325, 235 + ringProgress * 160,
-                86 + ringProgress * 68, -.18, 0, Math.PI * 2);
-            c.stroke();
-            c.restore();
-        }
-
-        // В месте попадания остаётся раскалённая впадина с пульсирующим краем.
-        var craterPulse = .5 + .5 * Math.sin(time * .012);
+    function drawDwarfPlanetBody(c, x, y, radius, time, damage) {
+        damage=clamp(Number(damage)||0,0,1);
         c.save();
-        c.globalAlpha = impact * (.22 + destruction * .28);
-        c.fillStyle = "rgba(25,12,16,.68)";
-        c.beginPath();
-        c.ellipse(475, 166, 11 + destruction * 35, 7 + destruction * 23, -.28, 0, Math.PI * 2);
-        c.fill();
-        c.strokeStyle = "rgba(255,166,91,.88)";
-        c.lineWidth = 2 + craterPulse;
-        c.shadowColor = "#ff6238";
-        c.shadowBlur = 16;
-        c.beginPath();
-        c.ellipse(475, 166, 17 + destruction * 39 + craterPulse * 3,
-            11 + destruction * 25 + craterPulse * 2, -.28, 0, Math.PI * 2);
-        c.stroke();
+        c.translate(x,y);
+        var fill=c.createRadialGradient(-radius*.3,-radius*.38,radius*.06,0,0,radius);
+        fill.addColorStop(0,"#a69b8d");
+        fill.addColorStop(.28,"#726f6d");
+        fill.addColorStop(.68,"#454b51");
+        fill.addColorStop(1,"#171f2b");
+        c.fillStyle=fill;
+        c.strokeStyle="rgba(202,194,177,.55)";
+        c.lineWidth=Math.max(1.5,radius*.025);
+        c.shadowColor="#8c9dad";
+        c.shadowBlur=radius*.16;
+        c.beginPath();c.arc(0,0,radius,0,Math.PI*2);c.fill();c.stroke();
+        c.save();
+        c.beginPath();c.arc(0,0,radius*.985,0,Math.PI*2);c.clip();
+        c.shadowBlur=0;
+        for(var crater=0;crater<13;crater++){
+            var a=crater*2.399+Math.sin(crater*7.1)*.12;
+            var rr=radius*(.18+(crater%4)*.16);
+            var cx=Math.cos(a)*rr,cy=Math.sin(a)*rr;
+            var cr=radius*(.045+(crater%3)*.025);
+            c.fillStyle="rgba(13,20,28,"+(.18+(crater%4)*.035)+")";
+            c.beginPath();c.ellipse(cx,cy,cr*1.35,cr,.3*Math.sin(crater),0,Math.PI*2);c.fill();
+            c.strokeStyle="rgba(206,195,174,.22)";c.lineWidth=Math.max(1,radius*.009);
+            c.beginPath();c.ellipse(cx-cr*.12,cy-cr*.12,cr*1.1,cr*.82,.3*Math.sin(crater),Math.PI*1.05,Math.PI*1.95);c.stroke();
+        }
+        c.strokeStyle="rgba(196,177,154,.25)";
+        c.lineWidth=Math.max(1,radius*.014);
+        for(var ridge=0;ridge<5;ridge++){
+            var yy=-radius*.6+ridge*radius*.28+Math.sin(time*.0003+ridge)*radius*.025;
+            c.beginPath();c.moveTo(-radius,yy);c.quadraticCurveTo(-radius*.15,yy-radius*.12,radius,yy+radius*.05);c.stroke();
+        }
+        if(damage>0){
+            c.globalAlpha=damage;
+            c.strokeStyle="rgba(255,111,76,.9)";c.lineWidth=Math.max(1.5,radius*.018);
+            c.shadowColor="#ff684e";c.shadowBlur=radius*.08;
+            for(var crack=0;crack<7;crack++){
+                var ca=crack*2.399+.3,ex=Math.cos(ca)*radius*.88,ey=Math.sin(ca)*radius*.88;
+                c.beginPath();c.moveTo(Math.cos(ca)*radius*.12,Math.sin(ca)*radius*.12);
+                c.lineTo(Math.cos(ca+.13)*radius*.4,Math.sin(ca+.13)*radius*.4);
+                c.lineTo(ex,ey);c.stroke();
+            }
+        }
+        c.restore();
         c.restore();
     }
 
-    function drawAftermathFireRain(c, time) {
-        // Мир продолжает разрушаться: крупные осколки вращаются по разным орбитам.
-        for (var chunk = 0; chunk < 10; chunk++) {
-            var orbit = time * (.00009 + (chunk % 4) * .000035) + chunk * 2.399;
-            var radius = 145 + (chunk % 5) * 31 + Math.sin(time * .001 + chunk) * 13;
-            var x = 640 + Math.cos(orbit) * radius;
-            var y = 325 + Math.sin(orbit) * radius * .43;
-            var size = 7 + (chunk % 4) * 3;
-            c.save();
-            c.translate(x, y);
-            c.rotate(orbit * .7 + time * .0006);
-            c.fillStyle = chunk % 2 ? "#626d65" : "#927965";
-            c.strokeStyle = "rgba(255,173,104,.48)";
-            c.lineWidth = 1.3;
-            c.shadowColor = "#ff7548";
-            c.shadowBlur = 7;
-            c.beginPath();
-            c.moveTo(-size, -size * .5);
-            c.lineTo(-size * .2, -size * 1.1);
-            c.lineTo(size * 1.2, -size * .3);
-            c.lineTo(size * .55, size);
-            c.lineTo(-size * .7, size * .65);
-            c.closePath();
-            c.fill();
-            c.stroke();
-            c.restore();
-        }
-
-        // Отдельные горящие частицы пересекают поле зрения, словно дождь из обломков.
-        for (var rain = 0; rain < 16; rain++) {
-            var phase = (time * (.000055 + (rain % 5) * .000013) + rain * .137) % 1;
-            var x = (rain * 113 + phase * 1160) % 1120 - 60;
-            var y = -25 + phase * 680;
-            c.save();
-            c.globalAlpha = (1 - phase * .55) * (.3 + (rain % 3) * .12);
-            c.strokeStyle = rain % 3 === 0 ? "#ffe2a6" : "#ff8b55";
-            c.lineWidth = 1.2 + (rain % 3) * .55;
-            c.shadowColor = "#ff5e39";
-            c.shadowBlur = 10;
-            c.beginPath();
-            c.moveTo(x - 9, y - 15);
-            c.lineTo(x + 2, y + 3);
-            c.stroke();
-            c.restore();
-        }
-
-        // Тонкие разряды проходят сквозь пепельное облако.
-        for (var arc = 0; arc < 3; arc++) {
-            var ax = 480 + arc * 145 + Math.sin(time * .0015 + arc) * 28;
-            var ay = 110 + arc * 70;
-            var pulse = .5 + .5 * Math.sin(time * .004 + arc * 2);
-            c.save();
-            c.globalAlpha = .12 + pulse * .16;
-            c.strokeStyle = "#ffb17a";
-            c.lineWidth = 1.4;
-            c.shadowColor = "#ff784b";
-            c.shadowBlur = 9;
-            c.beginPath();
-            c.moveTo(ax, ay);
-            c.lineTo(ax + 11, ay + 15);
-            c.lineTo(ax - 4, ay + 28);
-            c.lineTo(ax + 15, ay + 43);
-            c.stroke();
-            c.restore();
-        }
-    }
-
-    function drawStarImpact(c, elapsed, time) {
-        var p = clamp(elapsed / 7400, 0, 1);
-        var flight = clamp(p / .52, 0, 1);
-        var ease = 1 - Math.pow(1 - flight, 3);
-        var impact = clamp((p - .48) / .075, 0, 1);
-        var destruction = clamp((p - .54) / .42, 0, 1);
-        var impactX = 475, impactY = 166;
-        var starX = 112 + 363 * ease;
-        var starY = -150 + 316 * ease;
-        var shake = impact * (1 - destruction * .35) * (8 + 5 * Math.sin(time * .055));
-
-        drawSky(c, time, false);
+    function drawDwarfPlanetImpact(c, elapsed, time) {
+        var p=clamp(elapsed/6800,0,1);
+        var approach=clamp(p/.58,0,1),ease=1-Math.pow(1-approach,3);
+        var impact=clamp((p-.49)/.1,0,1);
+        var damage=clamp((p-.51)/.46,0,1);
+        var shake=impact*(1-damage*.45)*(4+Math.sin(time*.05)*5);
+        drawSky(c,time,false);
         c.save();
-        c.translate(Math.sin(time * .047) * shake, Math.cos(time * .053) * shake * .58);
+        c.translate(Math.sin(time*.043)*shake,Math.cos(time*.047)*shake*.58);
 
-        // Планета постепенно теряет свет и покрывается разломами.
+        // Древняя планета ещё жива: океаны, материки и реки видны до удара.
         c.save();
-        c.globalAlpha = 1 - destruction * .63;
-        drawMemoryPlanet(c, 640, 325, 235, time, 1, Math.max(impact * .85, destruction));
+        c.globalAlpha=1;
+        drawMemoryPlanet(c,640,325,235,time,1,damage*.78);
         c.restore();
 
-        // Маленький обычный камень лежит прямо у русла древней реки.
-        // Фрагмент падающей Звезды направляется именно в него.
-        var originPebbleX = 552, originPebbleY = 280;
-        var fragmentProgress = clamp((p - .555) / .28, 0, 1);
-        drawOrdinaryPebble(c, originPebbleX, originPebbleY, 12.5,
-            clamp((fragmentProgress - .68) / .32, 0, 1), time, .98);
-
-        // До столкновения звезда видна издалека, затем резко ускоряется к поверхности.
-        if (flight < 1) {
-            var tailFade = 1 - clamp((p - .45) / .075, 0, 1);
+        var dwarfX=110+ease*368,dwarfY=-95+ease*280,dwarfR=43+ease*26;
+        if(approach<1){
             c.save();
-            c.globalAlpha = tailFade;
-            c.lineCap = "round";
-            c.strokeStyle = "rgba(255,221,157,.28)";
-            c.lineWidth = 28;
-            c.shadowColor = "#ffb75d";
-            c.shadowBlur = 35;
-            c.beginPath();
-            c.moveTo(starX - 185, starY - 235);
-            c.lineTo(starX, starY);
-            c.stroke();
-
-            for (var tail = 0; tail < 9; tail++) {
-                var tx = starX - tail * (13 + ease * 4);
-                var ty = starY - tail * (18 + ease * 5);
-                c.globalAlpha = tailFade * (1 - tail / 10) * .78;
-                c.fillStyle = tail % 3 === 0 ? "#fff6d8" : (tail % 2 ? "#ffc16b" : "#ff784f");
-                c.shadowColor = c.fillStyle;
-                c.shadowBlur = 18;
-                c.beginPath();
-                c.arc(tx, ty, 8 - tail * .55, 0, Math.PI * 2);
-                c.fill();
+            c.globalAlpha=1-clamp((p-.48)/.12,0,1);
+            c.strokeStyle="rgba(183,191,202,.3)";c.lineWidth=18;
+            c.shadowColor="#c4cbd2";c.shadowBlur=28;
+            c.beginPath();c.moveTo(dwarfX-185,dwarfY-130);c.lineTo(dwarfX,dwarfY);c.stroke();
+            for(var trail=0;trail<8;trail++){
+                var tx=dwarfX-trail*17,ty=dwarfY-trail*12;
+                c.globalAlpha=(1-trail/9)*.58;
+                c.fillStyle=trail%2?"#8e8881":"#d4c7b1";
+                c.beginPath();c.arc(tx,ty,5-trail*.35,0,Math.PI*2);c.fill();
             }
-            c.globalAlpha = tailFade;
-            drawOrdinaryStar(c, starX, starY, 15 + ease * 23, time, tailFade);
+            drawDwarfPlanetBody(c,dwarfX,dwarfY,dwarfR,time,impact*.35);
             c.restore();
         }
 
-        // Один раскалённый осколок отделяется от обычной Звезды и входит в камень.
-        if (fragmentProgress > 0 && fragmentProgress < 1) {
-            var fragmentEase = fragmentProgress * fragmentProgress * (3 - 2 * fragmentProgress);
-            var fragmentX = impactX + 8 + (originPebbleX - impactX - 8) * fragmentEase;
-            var fragmentY = impactY + 10 + (originPebbleY - impactY - 10) * fragmentEase;
-            c.save();
-            c.translate(fragmentX, fragmentY);
-            c.rotate(-.7 + fragmentProgress * 1.1);
-            c.globalAlpha = 1 - fragmentProgress * .18;
-            c.shadowColor = "#ffbf62";
-            c.shadowBlur = 18;
-            c.fillStyle = "#fff0ad";
-            c.beginPath();
-            c.moveTo(-3, 8);
-            c.lineTo(-1, -9);
-            c.lineTo(4, -2);
-            c.lineTo(3, 8);
-            c.closePath();
-            c.fill();
-            c.restore();
-        }
+        // Камень остаётся маленьким и обычным у реки. Само столкновение его не пробуждает.
+        drawOrdinaryPebble(c,552,280,12.5,0,time,.98);
 
-        // При ударе возникает ослепительное ядро, но вспышка короткая.
-        if (impact > 0) {
-            var blastRadius = 34 + destruction * 330;
+        if(impact>0){
+            var radius=42+damage*210;
             c.save();
-            c.globalAlpha = (1 - destruction * .38) * .82;
-            var blast = c.createRadialGradient(impactX, impactY, 2, impactX, impactY, blastRadius);
-            blast.addColorStop(0, "rgba(255,250,218,.98)");
-            blast.addColorStop(.12, "rgba(255,204,117,.88)");
-            blast.addColorStop(.38, "rgba(238,91,48,.46)");
-            blast.addColorStop(1, "rgba(210,53,38,0)");
-            c.fillStyle = blast;
-            c.fillRect(impactX - blastRadius, impactY - blastRadius, blastRadius * 2, blastRadius * 2);
+            c.globalAlpha=(1-damage*.55)*.76;
+            var flash=c.createRadialGradient(475,166,2,475,166,radius);
+            flash.addColorStop(0,"rgba(255,246,211,.96)");
+            flash.addColorStop(.22,"rgba(220,192,157,.72)");
+            flash.addColorStop(1,"rgba(120,119,124,0)");
+            c.fillStyle=flash;c.fillRect(475-radius,166-radius,radius*2,radius*2);
             c.restore();
 
-            // Несколько ударных волн проходят по поверхности и за пределы планеты.
-            for (var wave = 0; wave < 6; wave++) {
-                var wp = clamp(destruction * 1.35 - wave * .13, 0, 1);
-                if (wp <= 0) continue;
-                c.save();
-                c.globalAlpha = (1 - wp) * .72;
-                c.strokeStyle = wave % 2 ? "rgba(255,218,156,.78)" : "rgba(255,111,68,.86)";
-                c.lineWidth = 5 - wp * 3;
-                c.shadowColor = "#ff8b4e";
-                c.shadowBlur = 24 * (1 - wp);
-                c.beginPath();
-                c.ellipse(impactX, impactY, 18 + wp * (250 + wave * 28),
-                    12 + wp * (142 + wave * 15), -.27, 0, Math.PI * 2);
-                c.stroke();
-                c.restore();
+            for(var wave=0;wave<4;wave++){
+                var wp=clamp(damage*1.35-wave*.22,0,1);
+                if(wp<=0)continue;
+                c.save();c.globalAlpha=(1-wp)*.45;
+                c.strokeStyle=wave%2?"rgba(208,204,192,.7)":"rgba(255,178,132,.72)";
+                c.lineWidth=4-wp*2;
+                c.beginPath();c.ellipse(475,166,24+wp*(210+wave*24),15+wp*(140+wave*18),-.28,0,Math.PI*2);c.stroke();c.restore();
             }
-
-            // Сеть глубоких трещин расползается от точки попадания по всей планете.
-            var cracks = [
-                [[-165,-159],[-132,-137],[-140,-105],[-104,-80],[-96,-43],[-63,-17],[-45,20]],
-                [[-165,-159],[-196,-130],[-188,-96],[-222,-68],[-226,-29]],
-                [[-165,-159],[-129,-187],[-95,-192],[-73,-225]],
-                [[-165,-159],[-187,-183],[-214,-207],[-230,-239]],
-                [[-165,-159],[-159,-117],[-178,-91],[-164,-57],[-190,-28]],
-                [[-165,-159],[-110,-148],[-79,-125],[-39,-132],[2,-111]],
-                [[-165,-159],[-137,-111],[-109,-89],[-85,-53],[-46,-40]],
-                [[-165,-159],[-202,-151],[-232,-128],[-252,-98]],
-                [[-165,-159],[-151,-193],[-136,-218],[-119,-246]],
-                [[-165,-159],[-118,-171],[-87,-177],[-54,-202]]
-            ];
-            c.save();
-            c.globalAlpha = impact * (.55 + destruction * .45);
-            c.lineJoin = "round";
-            c.lineCap = "round";
-            c.strokeStyle = "rgba(30,10,12,.98)";
-            c.lineWidth = 8;
-            for (var crack = 0; crack < cracks.length; crack++) {
-                c.beginPath();
-                c.moveTo(640 + cracks[crack][0][0], 325 + cracks[crack][0][1]);
-                for (var part = 1; part < cracks[crack].length; part++) {
-                    c.lineTo(640 + cracks[crack][part][0], 325 + cracks[crack][part][1]);
-                }
-                c.stroke();
-            }
-            c.strokeStyle = "rgba(255,145,78,.82)";
-            c.lineWidth = 2.1;
-            c.shadowColor = "#ff693e";
-            c.shadowBlur = 12;
-            for (var hot = 0; hot < cracks.length; hot++) {
-                c.beginPath();
-                c.moveTo(640 + cracks[hot][0][0], 325 + cracks[hot][0][1]);
-                for (var hotPart = 1; hotPart < cracks[hot].length; hotPart++) {
-                    c.lineTo(640 + cracks[hot][hotPart][0], 325 + cracks[hot][hotPart][1]);
-                }
-                c.stroke();
-            }
-            c.restore();
-
-            // Целые фрагменты коры вырывает наружу, а мелкая пыль расходится кольцом.
-            for (var debris = 0; debris < 34; debris++) {
-                var delay = (debris % 7) * .045;
-                var dp = clamp((destruction - delay) / (1 - delay), 0, 1);
-                if (dp <= 0) continue;
-                var angle = debris * 2.399 + .4;
-                var distance = 28 + dp * (105 + (debris % 6) * 25);
-                var dx = 640 + Math.cos(angle) * distance;
-                var dy = 325 + Math.sin(angle) * distance * .72;
-                var size = 3 + (debris % 5) * 1.7;
-                c.save();
-                c.translate(dx, dy);
-                c.rotate(angle + time * (.00035 + (debris % 4) * .00012));
-                c.globalAlpha = (1 - dp * .62) * (.8 - (debris % 3) * .12);
-                c.fillStyle = debris % 4 === 0 ? "#e5aa73" : (debris % 2 ? "#667d71" : "#9c927d");
-                c.strokeStyle = "rgba(255,210,151,.55)";
-                c.lineWidth = 1.2;
-                c.beginPath();
-                c.moveTo(-size, -size * .55);
-                c.lineTo(size * .25, -size * 1.2);
-                c.lineTo(size * 1.25, -size * .2);
-                c.lineTo(size * .5, size);
-                c.lineTo(-size * .8, size * .5);
-                c.closePath();
-                c.fill();
-                c.stroke();
-                c.restore();
-            }
-
-            // Дополнительные слои: огонь в атмосфере, крупные плиты коры и метеоритный дождь.
-            drawImpactFireAndCrust(c, impact, destruction, time);
-
-            // Волна разрушения уходит за пределы кадра.
-            var worldWave = clamp(destruction * 1.6, 0, 1);
-            if (worldWave > 0) {
-                c.save();
-                c.globalAlpha = (1 - worldWave) * .48;
-                c.strokeStyle = "rgba(255,190,126,.86)";
-                c.lineWidth = 7 - worldWave * 4;
-                c.shadowColor = "#ff7547";
-                c.shadowBlur = 25;
-                c.beginPath();
-                c.arc(impactX, impactY, 35 + worldWave * 760, 0, Math.PI * 2);
-                c.stroke();
-                c.restore();
+            for(var debris=0;debris<26;debris++){
+                var dp=clamp(damage*1.45-(debris%6)*.12,0,1);
+                if(dp<=0)continue;
+                var a=debris*2.399,dist=38+dp*(75+(debris%5)*24);
+                var dx=475+Math.cos(a)*dist,dy=166+Math.sin(a)*dist*.72;
+                var sz=3+(debris%4)*1.8;
+                c.save();c.translate(dx,dy);c.rotate(a+time*.0005);c.globalAlpha=(1-dp*.5)*.8;
+                c.fillStyle=debris%2?"#686e72":"#aaa092";
+                c.beginPath();c.moveTo(-sz,-sz*.5);c.lineTo(sz*.6,-sz);c.lineTo(sz,sz*.5);c.lineTo(-sz*.4,sz);c.closePath();c.fill();c.restore();
             }
         }
-
-        // Короткое бело-золотое свечение в момент контакта.
-        var flash = clamp(1 - Math.abs(p - .525) * 24, 0, 1);
-        if (flash > 0) {
-            c.save();
-            c.globalAlpha = flash * .7;
-            c.fillStyle = "#fff0c8";
-            c.fillRect(0, 0, 1000, 600);
-            c.restore();
-        }
-
-        // Кинематографические подписи подчеркивают момент падения и его последствия.
-        var captionAlpha = p < .48 ? clamp(p * 4, 0, 1) : clamp((1 - p) * 4.5, 0, 1);
-        if (captionAlpha > 0) {
-            c.save();
-            c.globalAlpha = captionAlpha * .9;
-            c.textAlign = "center";
-            c.font = "900 19px Arial";
-            c.fillStyle = "#f3e7c9";
-            c.shadowColor = "#f2b66f";
-            c.shadowBlur = 16;
-            c.fillText(p < .48 ? "А ПОТОМ ПОЯВИЛАСЬ ЗВЕЗДА..." : "ОДИН УДАР. ЦЕЛЫЙ МИР.", 500, 70);
-            c.restore();
-        }
+        var captionAlpha=clamp(Math.min(p*4,(1-p)*4+0.15),0,1);
+        c.save();c.globalAlpha=captionAlpha*.88;c.textAlign="center";c.font="900 18px Arial";
+        c.fillStyle="#e8e4d9";c.shadowColor="#c6a98b";c.shadowBlur=14;
+        c.fillText(p<.49?"НА ПЛАНЕТУ ОБРУШИЛАСЬ КАРЛИКАЯ ПЛАНЕТА":"СТОЛКНОВЕНИЕ СТАЛО ЛИШЬ НАЧАЛОМ",500,68);c.restore();
         c.restore();
     }
 
-    function drawStarAftermath(c, elapsed, time) {
-        drawSky(c, time, true);
-        // От планеты осталась обожжённая, тусклая масса и пояс разлетающихся обломков.
+    function drawRealityRift(c, elapsed, time) {
+        var p=clamp(elapsed/8500,0,1);
+        var tear=clamp((p-.12)/.5,0,1);
+        var collapse=clamp((p-.32)/.62,0,1);
+        drawSky(c,time,true);
         c.save();
-        c.globalAlpha = .28;
-        drawMemoryPlanet(c, 640, 325, 235, time, .45, 1);
+        var distortion=1+tear*.055*Math.sin(time*.012);
+        c.translate(640,325);
+        c.scale(distortion,1/distortion);
+        c.translate(-640,-325);
+        c.globalAlpha=1-collapse*.8;
+        drawMemoryPlanet(c,640,325,235,time,1,Math.max(tear,collapse));
         c.restore();
 
-        var pulse = .5 + .5 * Math.sin(time * .0014);
-        var haze = c.createRadialGradient(475, 166, 12, 475, 166, 390);
-        haze.addColorStop(0, "rgba(255,151,82," + (.22 + pulse * .08) + ")");
-        haze.addColorStop(.35, "rgba(172,67,48,.12)");
-        haze.addColorStop(1, "rgba(20,15,22,0)");
-        c.fillStyle = haze;
-        c.fillRect(65, 0, 820, 600);
-
-        // После гибели планеты остался тот самый камень с фрагментом внутри.
-        // Тёплое ядро принадлежит обычной Звезде, а не Путеводной Звезде.
-        drawOrdinaryPebble(c, 552, 280, 17, 1, time, 1);
-
-        for (var i = 0; i < 42; i++) {
-            var orbit = time * (.000035 + (i % 5) * .000009) + i * 2.399;
-            var radiusX = 88 + (i % 7) * 29 + Math.sin(time * .0007 + i) * 7;
-            var radiusY = 48 + (i % 6) * 18;
-            var x = 640 + Math.cos(orbit) * radiusX;
-            var y = 325 + Math.sin(orbit) * radiusY;
-            var size = 1.5 + (i % 5) * 1.15;
-            c.save();
-            c.translate(x, y);
-            c.rotate(orbit + time * .0002);
-            c.globalAlpha = .35 + .35 * (.5 + .5 * Math.sin(time * .0018 + i));
-            c.fillStyle = i % 4 === 0 ? "#e7a36a" : (i % 2 ? "#667c78" : "#b29a7a");
-            c.beginPath();
-            c.moveTo(-size, -size * .5);
-            c.lineTo(size * .8, -size);
-            c.lineTo(size * 1.2, size * .45);
-            c.lineTo(-size * .4, size);
-            c.closePath();
-            c.fill();
-            c.restore();
-        }
-        drawAftermathFireRain(c, time);
+        // Пространственный разлом: не огонь и не обычный метеоритный удар,
+        // а глубокий разрез реальности, который растягивает само пространство.
+        var cx=492,cy=288;
         c.save();
-        c.globalAlpha = .22 + pulse * .12;
-        c.strokeStyle = "#ff9a61";
-        c.lineWidth = 2;
-        c.shadowColor = "#ff603d";
-        c.shadowBlur = 13;
+        c.globalAlpha=.35+tear*.55;
+        var voidGlow=c.createRadialGradient(cx,cy,4,cx,cy,250);
+        voidGlow.addColorStop(0,"rgba(7,4,22,.95)");
+        voidGlow.addColorStop(.28,"rgba(42,24,90,.5)");
+        voidGlow.addColorStop(.62,"rgba(55,112,166,.18)");
+        voidGlow.addColorStop(1,"rgba(15,9,38,0)");
+        c.fillStyle=voidGlow;c.fillRect(cx-260,cy-280,520,560);
+
+        c.fillStyle="rgba(2,2,12,.94)";
         c.beginPath();
-        c.ellipse(640, 325, 250 + pulse * 8, 92 + pulse * 5, -.18, 0, Math.PI * 2);
-        c.stroke();
+        c.moveTo(cx-10,cy-275);
+        c.lineTo(cx+26,cy-198);
+        c.lineTo(cx-18,cy-132);
+        c.lineTo(cx+12,cy-64);
+        c.lineTo(cx-28,cy+12);
+        c.lineTo(cx+20,cy+87);
+        c.lineTo(cx-8,cy+168);
+        c.lineTo(cx+19,cy+275);
+        c.lineTo(cx-28,cy+196);
+        c.lineTo(cx+2,cy+114);
+        c.lineTo(cx-37,cy+34);
+        c.lineTo(cx+3,cy-43);
+        c.lineTo(cx-31,cy-123);
+        c.lineTo(cx+9,cy-196);
+        c.closePath();c.fill();
+
+        c.lineJoin="round";c.lineCap="round";
+        for(var edge=0;edge<2;edge++){
+            c.strokeStyle=edge?"rgba(180,115,255,.82)":"rgba(111,213,255,.88)";
+            c.shadowColor=edge?"#a56aff":"#5fc9ff";c.shadowBlur=edge?24:18;
+            c.lineWidth=edge?3.5:2;
+            c.beginPath();
+            c.moveTo(cx+(edge?10:-10),cy-270);
+            for(var seg=0;seg<9;seg++){
+                var yy=cy-270+seg*67;
+                var xx=cx+Math.sin(time*.002+seg*1.7+edge)*24+(seg%2?edge*11:-edge*8);
+                c.lineTo(xx,yy);
+            }
+            c.stroke();
+        }
         c.restore();
+
+        // Сетка пространства изгибается к разлому.
+        c.save();
+        c.globalAlpha=.12+tear*.28;
+        c.strokeStyle="#8acfff";c.lineWidth=1;
+        for(var grid=0;grid<13;grid++){
+            var gy=55+grid*42;
+            c.beginPath();c.moveTo(20,gy);
+            c.bezierCurveTo(270,gy+tear*40,360,cy+(gy-cy)*.18,492,cy+(gy-cy)*.07);
+            c.bezierCurveTo(650,cy+(gy-cy)*.18,750,gy-tear*30,980,gy);
+            c.stroke();
+        }
+        for(var vertical=0;vertical<15;vertical++){
+            var vx=30+vertical*67;
+            c.beginPath();c.moveTo(vx,0);
+            c.bezierCurveTo(vx+tear*(492-vx)*.58,180,492+(vx-492)*.12,cy, vx,600);
+            c.stroke();
+        }
+        c.restore();
+
+        // Фрагменты суши и коры теряются в разломе.
+        for(var shard=0;shard<28;shard++){
+            var angle=shard*2.399+.24;
+            var startX=640+Math.cos(angle)*205,startY=325+Math.sin(angle)*160;
+            var pull=collapse*(95+(shard%6)*28);
+            var x=startX+(cx-startX)*pull*.008+Math.cos(angle)*pull;
+            var y=startY+(cy-startY)*pull*.008+Math.sin(angle)*pull;
+            var sz=3+(shard%5)*2;
+            c.save();c.translate(x,y);c.rotate(angle+time*.0005);
+            c.globalAlpha=(1-collapse*.48)*(.55+(shard%3)*.13);
+            c.fillStyle=shard%2?"#596c73":"#a08e7a";
+            c.beginPath();c.moveTo(-sz,-sz*.5);c.lineTo(sz*.7,-sz);c.lineTo(sz,sz*.55);c.lineTo(-sz*.3,sz);c.closePath();c.fill();c.restore();
+        }
+
+        // Единственный объект, который остаётся целым в эпицентре аномалии.
+        c.save();c.globalAlpha=1;drawOrdinaryPebble(c,552,280,12.5,0,time,1);c.restore();
+        c.save();c.globalAlpha=.8*tear;c.textAlign="center";c.font="900 18px Arial";
+        c.fillStyle="#d6c9ff";c.shadowColor="#8f78ff";c.shadowBlur=16;
+        c.fillText("РАЗЛОМ РИКА РАЗРУШАЕТ ПРОСТРАНСТВО",500,68);c.restore();
+    }
+
+    function drawRiftAftermath(c, elapsed, time) {
+        var p=clamp(elapsed/5200,0,1);
+        drawSky(c,time,true);
+        var pulse=.5+.5*Math.sin(time*.0018);
+        // Камень ещё неодушевлённый: он просто проходит сквозь чужие измерения.
+        for(var layer=0;layer<5;layer++){
+            c.save();
+            c.translate(500,300);
+            c.rotate(time*(layer%2?-.00013:.0001)+layer*.37);
+            c.globalAlpha=.12+(layer%3)*.035;
+            c.strokeStyle=layer%2?"#8a6dcb":"#6bb8d1";
+            c.lineWidth=1.5+(layer%2);
+            c.beginPath();c.ellipse(0,0,110+layer*52,54+layer*28,layer*.16,0,Math.PI*2);c.stroke();
+            c.restore();
+        }
+        for(var portal=0;portal<4;portal++){
+            var a=time*.00018+portal*Math.PI/2;
+            var px=500+Math.cos(a)*(210+portal*20);
+            var py=300+Math.sin(a)*(108+portal*14);
+            c.save();c.globalAlpha=.16+.08*pulse;c.strokeStyle=portal%2?"#9b82e8":"#76d4e5";
+            c.lineWidth=2;c.shadowColor=c.strokeStyle;c.shadowBlur=13;
+            c.beginPath();c.ellipse(px,py,35+portal*4,68+portal*6,a,0,Math.PI*2);c.stroke();c.restore();
+        }
+
+        var travel=p*p*(3-2*p);
+        var stoneX=180+travel*640,stoneY=340+Math.sin(time*.0015)*22-travel*34;
+        c.save();
+        c.globalAlpha=.25;
+        c.strokeStyle="rgba(141,198,219,.8)";c.lineWidth=2;
+        c.beginPath();c.moveTo(stoneX-160,stoneY+26);c.quadraticCurveTo(stoneX-55,stoneY-50,stoneX-18,stoneY-4);c.stroke();
+        c.restore();
+        for(var mote=0;mote<22;mote++){
+            var a=mote*2.399+time*.0007;
+            var radius=28+(mote%6)*15+Math.sin(time*.002+mote)*5;
+            c.save();c.globalAlpha=.2+(mote%4)*.08;c.fillStyle=mote%2?"#7ed6ed":"#a98bea";
+            c.beginPath();c.arc(stoneX+Math.cos(a)*radius,stoneY+Math.sin(a)*radius*.62,1.2+(mote%3)*.65,0,Math.PI*2);c.fill();c.restore();
+        }
+        drawOrdinaryPebble(c,stoneX,stoneY,15,0,time,1);
+        c.save();c.globalAlpha=.7;c.textAlign="center";c.font="900 17px Arial";
+        c.fillStyle="#c7d7e8";c.shadowColor="#7b9cc9";c.shadowBlur=12;
+        c.fillText("КАМЕНЬ ПРОХОДИТ ЧЕРЕЗ ИЗМЕРЕНИЯ",500,68);c.restore();
+    }
+
+    function drawStellarAbsorption(c, elapsed, time) {
+        var p=clamp(elapsed/7500,0,1);
+        drawSky(c,time,true);
+        var cx=500,cy=325;
+        var pulse=.5+.5*Math.sin(time*.004);
+        var aura=c.createRadialGradient(cx,cy,8,cx,cy,260);
+        aura.addColorStop(0,"rgba(255,228,168,"+(.28+p*.26)+")");
+        aura.addColorStop(.24,"rgba(143,149,220,"+(.16+p*.18)+")");
+        aura.addColorStop(1,"rgba(24,22,58,0)");
+        c.fillStyle=aura;c.fillRect(cx-270,cy-270,540,540);
+
+        // Многочисленные источники звёздной энергии в пространстве.
+        // Это не отдельная Звезда-персонаж и не Путеводная Звезда.
+        for(var source=0;source<9;source++){
+            var angle=source*2.399+time*.000035;
+            var sx=cx+Math.cos(angle)*430,sy=cy+Math.sin(angle)*245;
+            c.save();
+            c.globalAlpha=.38+.25*Math.sin(time*.002+source);
+            c.fillStyle="#fff0c8";c.shadowColor="#c5c8ff";c.shadowBlur=16;
+            c.beginPath();c.arc(sx,sy,2.2+(source%3),0,Math.PI*2);c.fill();
+            c.restore();
+
+            var stream=(time*.00042+source*.113)%1;
+            var travel=clamp(stream*.72+p*.45,0,1);
+            var bx=sx+(cx-sx)*travel,by=sy+(cy-sy)*travel;
+            c.save();c.globalAlpha=(.28+.5*p)*(1-travel*.28);
+            c.strokeStyle=source%2?"rgba(255,224,165,.72)":"rgba(161,187,255,.72)";
+            c.lineWidth=1.4+(source%3)*.45;c.shadowColor=c.strokeStyle;c.shadowBlur=12;
+            c.beginPath();c.moveTo(sx,sy);c.quadraticCurveTo((sx+cx)*.5+Math.sin(time*.001+source)*24,(sy+cy)*.5,bx,by);c.stroke();
+            c.fillStyle="#fff4d5";c.beginPath();c.arc(bx,by,1.7+(source%3)*.6,0,Math.PI*2);c.fill();c.restore();
+        }
+
+        var core=clamp((p-.12)/.88,0,1);
+        for(var ring=0;ring<4;ring++){
+            var rp=(time*.00024+ring*.24)%1;
+            c.save();c.globalAlpha=(1-rp)*(.1+core*.2);
+            c.strokeStyle=ring%2?"#d4ccff":"#ffe6b5";c.lineWidth=1.5+(1-rp);
+            c.beginPath();c.ellipse(cx,cy,28+rp*230,17+rp*145,ring*.31,0,Math.PI*2);c.stroke();c.restore();
+        }
+        drawOrdinaryPebble(c,cx,cy,18,core,time,1);
+        c.save();c.globalAlpha=.82;c.textAlign="center";c.font="900 17px Arial";
+        c.fillStyle="#f1e7cf";c.shadowColor="#c9bbff";c.shadowBlur=14;
+        c.fillText("КАМЕНЬ ВПИТЫВАЕТ ЗВЁЗДНУЮ ЭНЕРГИЮ",500,68);c.restore();
+    }
+
+    function drawStoneAwakening(c, elapsed, time) {
+        var p=clamp(elapsed/5200,0,1);
+        var awaken=clamp((p-.12)/.72,0,1);
+        var ease=awaken*awaken*(3-2*awaken);
+        drawSky(c,time,true);
+        var cx=500,cy=340;
+        var radiance=c.createRadialGradient(cx,cy,8,cx,cy,290);
+        radiance.addColorStop(0,"rgba(255,239,196,"+(.12+ease*.24)+")");
+        radiance.addColorStop(.35,"rgba(166,173,239,"+(.08+ease*.14)+")");
+        radiance.addColorStop(1,"rgba(10,12,35,0)");
+        c.fillStyle=radiance;c.fillRect(cx-300,cy-300,600,600);
+
+        for(var wave=0;wave<4;wave++){
+            var wp=(time*.00028+wave*.25)%1;
+            c.save();c.globalAlpha=(1-wp)*(.12+ease*.28);
+            c.strokeStyle=wave%2?"#c5c7ff":"#ffe9b8";c.lineWidth=2-wp*.8;
+            c.beginPath();c.ellipse(cx,cy,22+wp*245,14+wp*155,0,0,Math.PI*2);c.stroke();c.restore();
+        }
+
+        // Старый неодушевлённый камень постепенно становится оригинальной моделью Прайма.
+        var pebbleAlpha=1-ease;
+        if(pebbleAlpha>.02){
+            var pebbleScale=28*(1-ease*.12);
+            drawOrdinaryPebble(c,cx,cy+17,pebbleScale,1,time,pebbleAlpha);
+        }
+        if(ease>.015){
+            var scale=.22+ease*1.4;
+            drawGameStone(c,cx,cy-4,scale,ease,time,0,0,
+                1+.012*Math.sin(time*.003)*ease,1-.014*Math.sin(time*.003)*ease);
+        }
+        for(var spark=0;spark<26;spark++){
+            var a=spark*2.399+time*.0008;
+            var r=40+(spark%7)*19+(1-ease)*50;
+            var sx=cx+Math.cos(a)*r,sy=cy+Math.sin(a)*r*.62;
+            c.save();c.globalAlpha=.12+ease*.42;c.fillStyle=spark%2?"#f5e1b5":"#c7caff";
+            c.shadowColor=c.fillStyle;c.shadowBlur=8;
+            c.beginPath();c.arc(sx,sy,1.2+(spark%3)*.6,0,Math.PI*2);c.fill();c.restore();
+        }
+        if(p>.42){
+            c.save();c.globalAlpha=clamp((p-.42)*1.6,0,1);c.textAlign="center";c.font="900 17px Arial";
+            c.fillStyle="#f4e8cf";c.shadowColor="#c8c0ff";c.shadowBlur=14;
+            c.fillText("ВПЕРВЫЕ ЗА 7,3 МИЛЛИАРДА ЛЕТ...",500,68);c.restore();
+        }
     }
 
 
@@ -1552,17 +1415,8 @@
             c.stroke();
         }
 
-        c.save();
-        c.shadowColor = "rgba(0,0,0,.6)";
-        c.shadowBlur = 18;
-        c.fillStyle = "#706f63";
-        c.strokeStyle = "rgba(210,205,177,.55)";
-        c.lineWidth = 2;
-        c.beginPath();
-        c.moveTo(486, 535); c.lineTo(496, 514); c.lineTo(520, 508);
-        c.lineTo(540, 523); c.lineTo(536, 543); c.lineTo(506, 549);
-        c.closePath(); c.fill(); c.stroke();
-        c.restore();
+        // Невзрачный камень на речном дне: пока он не живой и не осознаёт себя.
+        drawOrdinaryPebble(c, 513, 529, 27, 0, time, 1);
         c.fillStyle = "rgba(211,238,218,.36)";
         c.beginPath(); c.ellipse(506, 520, 8, 3, -.35, 0, Math.PI * 2); c.fill();
     }
@@ -2011,8 +1865,13 @@
         else if(scene==="geometry") drawGeometry(ctx,elapsed,now);
         else if(scene==="memory_world") drawMemoryWorld(ctx,elapsed,now);
         else if(scene==="memory_river") drawRiver(ctx,now);
-        else if(scene==="star_impact") drawStarImpact(ctx,elapsed,now);
-        else if(scene==="star_aftermath") drawStarAftermath(ctx,elapsed,now);
+        else if(scene==="dwarf_planet_impact") drawDwarfPlanetImpact(ctx,elapsed,now);
+        else if(scene==="dwarf_aftermath") drawDwarfPlanetImpact(ctx,6800,now);
+        else if(scene==="reality_rift") drawRealityRift(ctx,elapsed,now);
+        else if(scene==="rift_aftermath") drawRiftAftermath(ctx,elapsed,now);
+        else if(scene==="stellar_absorption") drawStellarAbsorption(ctx,elapsed,now);
+        else if(scene==="stone_awakening") drawStoneAwakening(ctx,elapsed,now);
+        else if(scene==="stone_awakened") drawStoneAwakening(ctx,5200,now);
         else if(scene==="return") drawReturn(ctx,elapsed,now);
         else if(scene==="ending_alone") drawEndingAlone(ctx,elapsed,now);
         else if(scene==="star_arrival") drawStarArrival(ctx,elapsed,now);
