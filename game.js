@@ -1348,6 +1348,58 @@ function loadArenaSettings() {
 
 function saveArenaSettings() { localStorage.setItem("arenaSettings", JSON.stringify(arenaSettings)); }
 
+
+function refreshJoystickSettingsPreview() {
+    var preview = document.getElementById("joystickSelectedPreview");
+    if (!preview) return;
+    var title = document.getElementById("joystickSelectedPreviewTitle");
+    var note = document.getElementById("joystickSelectedPreviewNote");
+    var style = arenaSettings && ["dpad8", "dpad4", "arcade", "analog"].indexOf(arenaSettings.mobileControlStyle) !== -1
+        ? arenaSettings.mobileControlStyle : "dpad8";
+    var size = Math.max(20, Math.min(160, Number(arenaSettings && arenaSettings.joystickSize) || 100));
+    var opacity = Math.max(20, Math.min(100, Number(arenaSettings && arenaSettings.joystickOpacity) || 60));
+    var names = {
+        dpad8: "Кнопочный джойстик · 8 направлений",
+        dpad4: "Крест · 4 направления",
+        arcade: "Аркадные кнопки",
+        analog: "Аналоговый джойстик"
+    };
+    preview.className = "mbjsp-control mbjsp-" + style;
+    preview.style.transform = "scale(" + (size / 100) + ")";
+    preview.style.opacity = String(opacity / 100);
+    preview.setAttribute("data-control-style", style);
+    if (style === "analog") {
+        preview.innerHTML =
+            '<div class="mbjsp-analog-base">' +
+                '<span class="mbjsp-analog-arrow mbjsp-up">▲</span>' +
+                '<span class="mbjsp-analog-arrow mbjsp-down">▼</span>' +
+                '<span class="mbjsp-analog-arrow mbjsp-left">◀</span>' +
+                '<span class="mbjsp-analog-arrow mbjsp-right">▶</span>' +
+                '<div class="mbjsp-analog-knob"></div>' +
+            '</div>';
+    } else {
+        preview.innerHTML =
+            '<div class="mbjsp-label">УДЕРЖИВАЙ ДЛЯ ДВИЖЕНИЯ</div>' +
+            '<div class="mbjsp-grid">' +
+                '<span class="mbjsp-btn mbjsp-diagonal">↖</span><span class="mbjsp-btn" data-dir="up">▲</span><span class="mbjsp-btn mbjsp-diagonal">↗</span>' +
+                '<span class="mbjsp-btn" data-dir="left">◀</span><span class="mbjsp-center">✦</span><span class="mbjsp-btn" data-dir="right">▶</span>' +
+                '<span class="mbjsp-btn mbjsp-diagonal">↙</span><span class="mbjsp-btn" data-dir="down">▼</span><span class="mbjsp-btn mbjsp-diagonal">↘</span>' +
+            '</div>';
+    }
+    var stage = preview.parentElement;
+    if (stage) stage.style.height = Math.max(84, (style === "analog" ? 160 : 166) * size / 100 + 18) + "px";
+    if (title) title.textContent = "Предпросмотр: " + names[style];
+    if (note) {
+        if (style === "analog") {
+            var behavior = arenaSettings.joystickFixedPosition === false ? "Плавающий" : "Фиксированный";
+            note.textContent = behavior + (arenaSettings.joystickOutsideBattleArea ? " · размещение по всему экрану" : " · размещение в боевом поле");
+        } else {
+            note.textContent = "Показан выбранный вариант мобильного управления";
+        }
+    }
+}
+window.refreshJoystickSettingsPreview = refreshJoystickSettingsPreview;
+
 function applyArenaSettings() {
     if (typeof document !== "undefined" && document.body) {
         document.body.classList.toggle("phone-graphics", arenaSettings.graphics === "phone");
@@ -1427,6 +1479,7 @@ function applyArenaSettings() {
 
     if (typeof window.refreshJoystickSettings === 'function') window.refreshJoystickSettings();
     if (typeof window.refreshMobileBattleControlsSettings === 'function') window.refreshMobileBattleControlsSettings();
+    refreshJoystickSettingsPreview();
 }
 
 function changeGraphicsQuality(val) {
@@ -1505,6 +1558,7 @@ function changeJoystickSize(val) {
     saveArenaSettings(); 
     if (typeof window.refreshJoystickSettings === 'function') window.refreshJoystickSettings();
     if (typeof window.refreshMobileBattleControlsSettings === 'function') window.refreshMobileBattleControlsSettings();
+    refreshJoystickSettingsPreview();
 }
 
 function changeJoystickBehavior(val) {
@@ -1569,6 +1623,7 @@ function changeJoystickOpacity(val) {
     saveArenaSettings(); 
     if (typeof window.refreshJoystickSettings === 'function') window.refreshJoystickSettings();
     if (typeof window.refreshMobileBattleControlsSettings === 'function') window.refreshMobileBattleControlsSettings();
+    refreshJoystickSettingsPreview();
 }
 
 function changeMobileControlStyle(val) {
