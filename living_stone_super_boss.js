@@ -1278,12 +1278,23 @@ n        }
         return false;
     }
     function ls2HasWaystarAid() {
-        if (typeof window==="undefined") return false;
-        var savedValue = (typeof slotData!=="undefined" && slotData) ? slotData.waystarOwesDebt : false;
-        var legacyValue = (typeof slotData!=="undefined" && slotData) ? slotData.waystarDefeatedThisRun : false;
-        return window.waystarOwesDebt===true || savedValue===true || savedValue===1 || savedValue==="true" ||
-            window.waystarDefeatedThisRun===true || legacyValue===true || legacyValue===1 || legacyValue==="true";
+        if (typeof window === "undefined") return false;
+        var hasSlot = typeof slotData !== "undefined" && slotData;
+        var hasExplicitMercy = hasSlot &&
+            Object.prototype.hasOwnProperty.call(slotData, "waystarOwesDebt");
+        var savedValue = hasSlot ? slotData.waystarOwesDebt : false;
+        // The helper only joins the chase when the player spared her and the
+        // game recorded an unpaid debt. A generic victory flag is not enough.
+        if (hasExplicitMercy) {
+            return savedValue === true || savedValue === 1 || savedValue === "true";
+        }
+        if (window.waystarOwesDebt === true) return true;
+        // Legacy saves without an explicit decision are migrated by game.js.
+        var legacyValue = hasSlot ? slotData.waystarDefeatedThisRun : false;
+        return window.waystarDefeatedThisRun === true || legacyValue === true ||
+            legacyValue === 1 || legacyValue === "true";
     }
+
     function ls2RemoveBossMusicRetry() {
         if (!ls2BossMusicRetryBound) return;
         window.removeEventListener("pointerdown", ls2RetryBossMusic, true);
