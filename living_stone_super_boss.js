@@ -1481,6 +1481,40 @@ n        }
     function ls2BeginEscapeScene() {
         if (!ls2Live() || !ls2NativeMode || ls2EscapeTriggered || ls2ChaseTriggered) return;
         ls2EscapeTriggered = true;
+
+        // Moderators do not have to replay the long escape set-piece at 5% HP:
+        // skip the prison, dialogue, gravity puzzle, collapsing-dimension run and chase,
+        // but preserve the normal transition into Prime's full second-phase HP pool.
+        var moderatorSkip = false;
+        try {
+            moderatorSkip = typeof window.MBIsModeratorModeActive === "function" &&
+                window.MBIsModeratorModeActive() === true;
+        } catch (moderatorCheckError) {}
+        if (moderatorSkip) {
+            ls2ChaseTriggered = true;
+            ls2ChaseStarAid = ls2HasWaystarAid();
+            ls2StarAssistActive = ls2ChaseStarAid;
+            ls2EscapeFrame = 0;
+            ls2EscapeStage = "skipped";
+            window.__mbLS2EscapeStage = "skipped";
+            window.__mbLS2EscapeControls = false;
+            window.__mbLS2RunnerActive = false;
+            window.__mbLS2GreenPhase = "chase";
+            window.__mbLS2PhaseFrames = 0;
+            ls2RemovePuzzlePolarityButton();
+            if (typeof window.MBStopLivingStoneChase === "function") {
+                try { window.MBStopLivingStoneChase(); } catch (stopRunnerError) {}
+            }
+            if (typeof window.MBStopLivingStoneChaseMusic === "function") {
+                try { window.MBStopLivingStoneChaseMusic(); } catch (stopRunnerMusicError) {}
+            }
+            ls2EndChase();
+            if (typeof spawnLivingStoneText === "function") {
+                spawnLivingStoneText(200, 310, "МОДЕРАТОР ПРОПУСТИЛ ПОБЕГ И ПОГОНЮ", "#aeeaff", 105);
+            }
+            return;
+        }
+
         // The Prime's OST fades out over exactly ten seconds from the 5% HP escape animation.
         ls2BeginBossMusicFadeOut(10000);
         ls2EscapeFrame = 0;
