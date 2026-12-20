@@ -1353,8 +1353,12 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
     }
 
     let islandBg = null;
+    // Телефонный фон рисуется один раз и затем используется как готовая текстура.
+    // На ПК кэш не применяется: там облака, птицы и волны продолжают анимироваться.
+    let islandStaticBgCanvas = null;
 
     function initIslandBackground() {
+        islandStaticBgCanvas = null;
         islandBg = { clouds: [], birds: [], waveLines: [] };
         for (let i = 0; i < 6; i++) islandBg.clouds.push({ x: Math.random() * 400, y: 40 + Math.random() * 100, size: 30 + Math.random() * 40, speed: 0.08 + Math.random() * 0.15, alpha: 0.3 + Math.random() * 0.3 });
         for (let i = 0; i < 4; i++) islandBg.birds.push({ x: Math.random() * 400, y: 60 + Math.random() * 80, speed: 0.3 + Math.random() * 0.4, wingPhase: Math.random() * Math.PI * 2, size: 4 + Math.random() * 3 });
@@ -1363,6 +1367,23 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
 
     function drawIslandBackground() {
         if (!islandBg) initIslandBackground();
+
+        var mobileBackground = isRWBMobileGraphics();
+        var backgroundSourceCanvas = ctx && ctx.canvas;
+
+        // На телефоне выводим уже готовый фон одним drawImage вместо повторного
+        // создания градиентов, пальм, отражения и деталей земли каждый кадр.
+        if (mobileBackground && islandStaticBgCanvas &&
+            backgroundSourceCanvas &&
+            islandStaticBgCanvas.width === backgroundSourceCanvas.width &&
+            islandStaticBgCanvas.height === backgroundSourceCanvas.height) {
+            ctx.drawImage(islandStaticBgCanvas, 0, 0, 400, 500);
+            return;
+        }
+        if (mobileBackground && islandStaticBgCanvas) {
+            islandStaticBgCanvas = null;
+        }
+
         // На телефоне фон остаётся полноценным, но без анимированных мелких деталей.
         let skyGrad = ctx.createLinearGradient(0, 0, 0, 320);
         skyGrad.addColorStop(0, "#0d1b3d"); skyGrad.addColorStop(0.3, "#2d2a5c");
@@ -1438,6 +1459,25 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx - 3, gy - 8);
             ctx.moveTo(gx, gy); ctx.lineTo(gx + 2, gy - 10);
             ctx.moveTo(gx, gy); ctx.lineTo(gx + 5, gy - 6); ctx.stroke();
+        }
+
+        // Копируем только что нарисованный фон: в начале каждого кадра canvas
+        // очищается, поэтому здесь ещё нет босса, игрока или эффектов.
+        if (mobileBackground && backgroundSourceCanvas && !islandStaticBgCanvas &&
+            typeof document !== "undefined" && document.createElement) {
+            try {
+                var cachedBackground = document.createElement("canvas");
+                cachedBackground.width = backgroundSourceCanvas.width || 400;
+                cachedBackground.height = backgroundSourceCanvas.height || 500;
+                var cachedBackgroundCtx = cachedBackground.getContext("2d");
+                if (cachedBackgroundCtx) {
+                    cachedBackgroundCtx.drawImage(backgroundSourceCanvas, 0, 0);
+                    islandStaticBgCanvas = cachedBackground;
+                }
+            } catch (backgroundCacheError) {
+                islandStaticBgCanvas = null;
+                console.warn("[ROGER-WB] Не удалось закэшировать телефонный фон:", backgroundCacheError);
+            }
         }
     }
 
