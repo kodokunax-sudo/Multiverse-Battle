@@ -4496,7 +4496,6 @@ n        }
         if (typeof window.MBUniqueBossFightFinish === "function") window.MBUniqueBossFightFinish("living_stone_super", "win");
         if (typeof currentEnemy !== "undefined" && currentEnemy) currentEnemy.hp = 0;
         if (typeof defeatedBosses !== "undefined" && Array.isArray(defeatedBosses) && !defeatedBosses.includes(2000)) defeatedBosses.push(2000);
-        if (typeof saveAll === "function") saveAll();
 
         // Keep the unique-boss result as a win while the normal arena is cleaned up.
         window.__mbLS2FinalVictoryInProgress = typeof window.MBLivingStoneFinaleStart === "function";
@@ -4792,7 +4791,6 @@ n        }
             if (typeof defeatedBosses!=="undefined" && Array.isArray(defeatedBosses) &&
                 !defeatedBosses.includes(2000)) {
                 defeatedBosses.push(2000);
-                if (typeof saveAll==="function") saveAll();
             }
             window.__mbLS2FinalVictoryInProgress = typeof window.MBLivingStoneFinaleStart === "function";
             ls2Stop(false);
