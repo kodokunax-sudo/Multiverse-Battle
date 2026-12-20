@@ -88,7 +88,7 @@
             Math.max(1, Math.floor((accumulator + 0.0001) / FRAME_TIME))
         );
 
-        while (accumulator >= FRAME_TIME && framesProcessed < MAX_FRAMES_PER_LOOP) {
+        while (accumulator + 0.0001 >= FRAME_TIME && framesProcessed < MAX_FRAMES_PER_LOOP) {
             isLastFixedStep = framesProcessed >= totalStepsDueThisDisplayFrame - 1;
             // Копируем callback'и и очищаем хранилище
             // (чтобы callback'и могли зарегать новый RAF)
@@ -109,7 +109,7 @@
                 }
             }
 
-            accumulator -= FRAME_TIME;
+            accumulator = Math.max(0, accumulator - FRAME_TIME);
             framesProcessed++;
             stats.framesProcessed++;
         }
