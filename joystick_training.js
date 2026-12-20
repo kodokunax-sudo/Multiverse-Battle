@@ -17,6 +17,7 @@
     function saveSettings() {
         try { if (typeof saveArenaSettings === "function") saveArenaSettings(); } catch (e) {}
         try { if (typeof window.refreshJoystickSettings === "function") window.refreshJoystickSettings(); } catch (e) {}
+        try { if (typeof window.refreshJoystickSettingsPreview === "function") window.refreshJoystickSettingsPreview(); } catch (e) {}
     }
     function clamp(value, min, max) {
         var n = Number(value);
