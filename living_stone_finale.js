@@ -2197,9 +2197,17 @@
             c.beginPath();c.ellipse(cx,cy-4,148,190,0,0,Math.PI*2);c.stroke();c.restore();
         }
         if(p>.38){
-            c.save();c.globalAlpha=clamp((p-.38)*1.8,0,1);c.textAlign="center";c.font="900 17px Arial";
+            c.save();c.globalAlpha=clamp((p-.38)*1.8,0,1);c.textAlign="center";
             c.fillStyle="#fff0d4";c.shadowColor="#c8c0ff";c.shadowBlur=18;
-            c.fillText(p<.72?"ОН ВПЕРВЫЕ ОСОЗНАЛ СЕБЯ":"ТАК РОДИЛСЯ ЖИВОЙ КАМЕНЬ",500,68);c.restore();
+            if(p<.72){
+                c.font="900 17px Arial";
+                c.fillText("ОН ВПЕРВЫЕ ОСОЗНАЛ СЕБЯ",500,68);
+            }else{
+                c.font="900 15px Arial";
+                c.fillText("ТАК РОДИЛСЯ НЕ СУПЕР ЖИВОЙ КАМЕНЬ",500,54);
+                c.fillText("А ПРОСТО ЖИВОЙ КАМЕНЬ",500,80);
+            }
+            c.restore();
         }
     }
 
