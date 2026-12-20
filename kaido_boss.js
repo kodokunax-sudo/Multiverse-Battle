@@ -58,8 +58,10 @@ function stopOldArenaTimers() {
     try { if(window[k])clearTimeout(window[k]); } catch(e){}
   });
 }
+function setSkillControlsLocked(locked){["superBtn","superBtn2","superBtnDeactivate","whitebeardSkillBtn","antiSpiralVoidSkillBtn","gurrenToggleBtn","gurrenBackBtn","gurrenDrillBtn"].forEach(function(id){var el=document.getElementById(id);if(!el)return;el.style.opacity=locked?".35":"";el.style.pointerEvents=locked?"none":"";});}
 function beginPhase2() {
   if(S&&S.active)return;
+  setSkillControlsLocked(false);
   S=makeState(); S.active=true; S.phase="fakehp"; S.started=performance.now(); S.last=S.started;
   S.maxHp=Math.max(1000,Number(arenaBossOriginalMaxHP)||133035); S.hp=0; S.fakeHp=1; S.lastPlayerHitAt=S.started;
   S.boss.x=200; S.boss.y=115; S.boss.scale=1; S.boss.alpha=1;
@@ -165,12 +167,12 @@ function updateAttack(now,dt) {
   var a=S.attack;if(!a)return;
   if(a.type==="vortexSlash") {
     var p=(now-a.start)/1000;a.angle=p*Math.PI*2*1.15;
-    S.boss.x=a.cx+Math.cos(a.angle)*52;S.boss.y=a.cy+Math.sin(a.angle)*35;
+    S.boss.x=a.cx+Math.cos(a.angle)*52;S.boss.y=a.cy+Math.sin(a.angle)*35;S.boss.angle+=dt*8;
     if(Math.floor((now-a.start)/1000)>Math.floor((now-a.start-dt*1000)/1000)) {
       for(var i=0;i<18;i++)addSlash(a.cx,a.cy,(i*20)*Math.PI/180,145,14,"slash");
       startSlashSound(now);
     }
-    if(hitCheck(S.boss.x,S.boss.y,35)){var dx=heart.x-S.boss.x,dy=heart.y-S.boss.y,len=Math.hypot(dx,dy)||1;heart.vx+=dx/len*2;heart.vy+=dy/len*2;}
+    if(hitCheck(S.boss.x,S.boss.y,44)){var dx=heart.x-S.boss.x,dy=heart.y-S.boss.y,len=Math.hypot(dx,dy)||1;heart.vx+=dx/len*2;heart.vy+=dy/len*2;}
     if(now>=a.end){S.boss.x=a.originX;S.boss.y=a.originY;S.attack=null;S.nextAttackAt=now+350;}
   } else if(a.type==="roar") {
     S.boss.shakeUntil=a.end;
@@ -200,7 +202,7 @@ function updateAttack(now,dt) {
   } else if(a.type==="grabDash") {
     var dx=heart.x-S.boss.x,dy=heart.y-S.boss.y,len=Math.hypot(dx,dy)||1;
     S.boss.x+=dx/len*dt*1000;S.boss.y+=dy/len*dt*1000;
-    if(Math.hypot(heart.x-S.boss.x,heart.y-S.boss.y)<40){
+    if(Math.hypot(heart.x-S.boss.x,heart.y-S.boss.y)<44){
       S.stunUntil=now+6000;S.biteAt=now;S.phase="bite";a.type="bite";a.end=now+1200;
       heart.x=S.boss.x;heart.y=S.boss.y;
     } else if(now>=a.end){S.attack=null;S.nextAttackAt=now+300;}
@@ -265,11 +267,11 @@ function render(now) {
     updateAttack(now,dt);updateProjectiles(now,dt);
     if(now<S.vortexSlowUntil){if(!S.vortexSpeedBase)S.vortexSpeedBase=heartSpeed;heartSpeed=S.vortexSpeedBase*.6;}
     else if(S.vortexSpeedBase){heartSpeed=S.vortexSpeedBase;S.vortexSpeedBase=0;}
-    if(S.phase==="combat"&&!S.attack&&now>=(S.boss.nextMoveCheck||0)){S.boss.nextMoveCheck=now+1000;if(Math.random()<.30){S.boss.moveTarget=clamp(65+Math.random()*270,65,335);S.boss.moveUntil=now+1100;}}
+    if(S.phase==="combat"&&!S.attack&&now>=(S.boss.nextMoveCheck||0)){S.boss.nextMoveCheck=now+1000;if(Math.random()<.30){S.boss.moveTarget=clamp(90+Math.random()*220,90,310);S.boss.moveUntil=now+1100;}}
   }
   if(S.phase==="fakehp") {
     S.fakeHp=Math.max(0,S.fakeHp-dt*.9);
-    if(S.fakeHp<=0){S.phase="kingLine";say("Король зверей: кто тут расшумелся. Ты?!",now);S.transitionAt=now+1400;}
+    if(S.fakeHp<=0){arenaShake=12;if(typeof playArenaSound==="function")playArenaSound(58,"sawtooth",.22,.13);S.phase="kingLine";say("Король зверей: кто тут расшумелся. Ты?!",now);S.transitionAt=now+1400;}
   } else if(S.phase==="kingLine"&&now>=S.transitionAt) {
     S.phase="reviveLine";say("Хотел меня так легко убить?",now);S.transitionAt=now+900;
   } else if(S.phase==="reviveLine"&&now>=S.transitionAt) {
@@ -297,7 +299,8 @@ function render(now) {
     image("transform",S.boss.x-88,S.boss.y-88,176,176,1);
   } else {
     var bossKey=S.dragon?"dragon":"base",size=S.dragon?176:88;
-    image(bossKey,S.boss.x-size/2,S.boss.y-size/2,size,size,S.boss.alpha,S.boss.angle);
+    var drawBossX=S.boss.x+(now<(S.boss.shakeUntil||0)?(Math.random()-.5)*8:0);
+    image(bossKey,drawBossX-size/2,S.boss.y-size/2,size,size,S.boss.alpha,S.boss.angle);
     if(S.crackAt&&now-S.crackAt<2000)image("crack",S.boss.x-28,S.boss.y+35,56,56,now-S.crackAt<1000?1:clamp(2-(now-S.crackAt)/1000,0,1));
   }
   drawAttackEffects(now);
@@ -337,10 +340,12 @@ function install() {
   window.winArena=function(){if(arenaActive&&arenaCurrentWave===750&&!(S&&S.active)){beginPhase2();return;}if(active()){finishBoss();return;}if(originalWin)return originalWin();};
   window.getBossContext=contextOverride;
   var oldStart=window.startArena;
-  if(oldStart)window.startArena=function(w){var r=oldStart.apply(this,arguments);if(Number(w)===750){S=null;var n=document.getElementById("arenaBossName");if(n)n.innerText="МОЛОДОЙ КАЙДО · Избегайте зубов дракона";}return r;};
+  var oldToggle=window.toggleSuper;
+  if(oldToggle)window.toggleSuper=function(){if(arenaActive&&arenaCurrentWave===750&&!(S&&S.active))return;if(active()&&performance.now()<S.stunUntil)return;return oldToggle.apply(this,arguments);};
+  if(oldStart)window.startArena=function(w){var r=oldStart.apply(this,arguments);if(Number(w)===750){S=null;setSkillControlsLocked(true);var n=document.getElementById("arenaBossName");if(n)n.innerText="МОЛОДОЙ КАЙДО · Избегайте зубов дракона";}return r;};
   var c=document.getElementById("arenaCanvas");
   if(c){c.addEventListener("click",click);c.addEventListener("touchend",function(e){if(!active())return;if(S.phase==="fakehp"||S.phase==="kingLine"||S.phase==="reviveLine")click(e);},{passive:true});}
-  document.addEventListener("click",function(e){if(!active()||performance.now()>=S.stunUntil)return;var t=e.target&&e.target.closest?e.target.closest("[data-mb-skill-slot],.btn-super,#whitebeardSkillBtn,#antiSpiralVoidSkillBtn,#gurrenToggleBtn,#gurrenBackBtn,#gurrenDrillBtn"):null;if(t){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();}},true);
+  document.addEventListener("click",function(e){var t=e.target&&e.target.closest?e.target.closest("[data-mb-skill-slot],.btn-super,#whitebeardSkillBtn,#antiSpiralVoidSkillBtn,#gurrenToggleBtn,#gurrenBackBtn,#gurrenDrillBtn"):null;if(!t)return;var phase1=arenaActive&&arenaCurrentWave===750&&!(S&&S.active);var stunned=active()&&performance.now()<S.stunUntil;if(phase1||stunned){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();}},true);
   window.addEventListener("keydown",function(e){if(active()&&performance.now()<S.stunUntil){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();}},true);
   console.info("[KAIDO] Beta module loaded");
 }
