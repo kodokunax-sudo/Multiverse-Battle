@@ -60,7 +60,10 @@
         addCut("memory_world", 7.5);
         addDialogue("Супер Живой Камень", "Когда-то я был самым обычным камнем.\n\nНикаких способностей. Никакого разума. Никакой великой судьбы.\n\nЯ лежал на дне реки.", "memory_river");
         addDialogue("Супер Живой Камень", "Миллионы лет. Возможно, миллиарды.\n\nЯ видел, как рождалась жизнь. Как менялись целые виды. Как мир вокруг меня становился совершенно другим.\n\nИ мне было... ничего.", "memory_river");
-        addDialogue("Супер Живой Камень", "А потом появилась Звезда.\n\nОна уничтожила всё, что я когда-либо видел.\n\nИ одновременно подарила мне нечто, чего у меня никогда не было.\n\nЖизнь.", "star_impact");
+        // Падение Звезды проигрывается отдельной кинематографической сценой,
+        // поэтому игрок не может случайным нажатием оборвать момент столкновения.
+        addCut("star_impact", 7.4);
+        addDialogue("Супер Живой Камень", "А потом появилась Звезда.\n\nОна уничтожила всё, что я когда-либо видел.\n\nИ одновременно подарила мне нечто, чего у меня никогда не было.\n\nЖизнь.", "star_aftermath");
         addCut("return", 2.4);
 
         addDialogue("Супер Живой Камень", "Я мог бы сделать себя счастливым навечно.\n\nМог бы навсегда убрать страх. Злость. Грусть. Разочарование.\n\nМог бы каждую секунду испытывать только самые прекрасные чувства.\n\nНо подумай... что произошло бы тогда?");
@@ -915,32 +918,249 @@
         c.fillRect(0,0,500,390);
     }
 
-    function drawStarImpact(c,elapsed,time){
-        var p=clamp(elapsed/5.2,0,1),travel=clamp(p/.88,0,1),ease=travel*travel*(3-2*travel);
-        var impactX=475,impactY=166,sx=145+(impactX-145)*ease,sy=-65+(impactY+65)*ease,damage=clamp((p-.86)/.14,0,1);
-        drawSky(c,time,false);drawMemoryPlanet(c,640,325,235,time,1,damage);
-        if(p<.9){
-            c.save();c.globalAlpha=1-clamp((p-.84)/.06,0,1);c.strokeStyle="rgba(255,222,154,.32)";c.lineWidth=18;c.shadowColor="#f8ce74";c.shadowBlur=28;
-            c.beginPath();c.moveTo(sx-110,sy-170);c.lineTo(sx,sy);c.stroke();
-            for(var tail=1;tail<=5;tail++){c.globalAlpha=(1-tail/6)*.55;c.fillStyle=tail%2?"#fff0bd":"#ffb66c";c.shadowColor="#ffb66c";c.shadowBlur=16;
-                c.beginPath();c.arc(sx-tail*18,sy-tail*25,7-tail*.8,0,Math.PI*2);c.fill();}
-            c.globalAlpha=1-clamp((p-.84)/.06,0,1);drawStarFigure(c,sx,sy,34+Math.sin(time*.012)*2,time);c.restore();
-        }
-        if(damage>0){
-            for(var wave=0;wave<4;wave++){var wp=clamp((p-.86)*7.2-wave*.19,0,1);if(wp<=0)continue;
-                c.save();c.globalAlpha=(1-wp)*.76;c.strokeStyle=wave%2?"rgba(255,211,154,.65)":"rgba(255,132,81,.8)";
-                c.lineWidth=4-wp*2;c.shadowColor="#ff9c55";c.shadowBlur=25*(1-wp);c.beginPath();
-                c.ellipse(impactX,impactY,12+wp*(180+wave*30),7+wp*(92+wave*12),-.28,0,Math.PI*2);c.stroke();c.restore();}
-            c.save();c.globalAlpha=damage*.9;var blast=c.createRadialGradient(impactX,impactY,2,impactX,impactY,175);
-            blast.addColorStop(0,"rgba(255,239,197,.8)");blast.addColorStop(.25,"rgba(238,107,55,.3)");blast.addColorStop(1,"rgba(238,107,55,0)");
-            c.fillStyle=blast;c.fillRect(impactX-180,impactY-180,360,360);var ep=clamp((p-.88)*5.2,0,1);
-            for(var eject=0;eject<15;eject++){var ea=eject*2.399,ed=22+ep*(85+(eject%4)*22),ex=impactX+Math.cos(ea)*ed,ey=impactY+Math.sin(ea)*ed*.7+ep*ep*42;
-                c.globalAlpha=(1-ep)*.8;c.fillStyle=eject%2?"#ba9d83":"#d3b38b";c.beginPath();c.arc(ex,ey,2+eject%3,0,Math.PI*2);c.fill();}
+    function drawStarImpact(c, elapsed, time) {
+        var p = clamp(elapsed / 7.4, 0, 1);
+        var flight = clamp(p / .52, 0, 1);
+        var ease = 1 - Math.pow(1 - flight, 3);
+        var impact = clamp((p - .48) / .075, 0, 1);
+        var destruction = clamp((p - .54) / .42, 0, 1);
+        var impactX = 475, impactY = 166;
+        var starX = 112 + 363 * ease;
+        var starY = -150 + 316 * ease;
+        var shake = impact * (1 - destruction * .35) * (8 + 5 * Math.sin(time * .055));
+
+        drawSky(c, time, false);
+        c.save();
+        c.translate(Math.sin(time * .047) * shake, Math.cos(time * .053) * shake * .58);
+
+        // Планета постепенно теряет свет и покрывается разломами.
+        c.save();
+        c.globalAlpha = 1 - destruction * .63;
+        drawMemoryPlanet(c, 640, 325, 235, time, 1, Math.max(impact * .85, destruction));
+        c.restore();
+
+        // До столкновения звезда видна издалека, затем резко ускоряется к поверхности.
+        if (flight < 1) {
+            var tailFade = 1 - clamp((p - .45) / .075, 0, 1);
+            c.save();
+            c.globalAlpha = tailFade;
+            c.lineCap = "round";
+            c.strokeStyle = "rgba(255,221,157,.28)";
+            c.lineWidth = 28;
+            c.shadowColor = "#ffb75d";
+            c.shadowBlur = 35;
+            c.beginPath();
+            c.moveTo(starX - 185, starY - 235);
+            c.lineTo(starX, starY);
+            c.stroke();
+
+            for (var tail = 0; tail < 9; tail++) {
+                var tx = starX - tail * (13 + ease * 4);
+                var ty = starY - tail * (18 + ease * 5);
+                c.globalAlpha = tailFade * (1 - tail / 10) * .78;
+                c.fillStyle = tail % 3 === 0 ? "#fff6d8" : (tail % 2 ? "#ffc16b" : "#ff784f");
+                c.shadowColor = c.fillStyle;
+                c.shadowBlur = 18;
+                c.beginPath();
+                c.arc(tx, ty, 8 - tail * .55, 0, Math.PI * 2);
+                c.fill();
+            }
+            c.globalAlpha = tailFade;
+            drawStarFigure(c, starX, starY, 15 + ease * 23, time);
             c.restore();
         }
-        var flash=clamp(1-Math.abs(p-.91)*11,0,1);if(flash>0){c.fillStyle="rgba(255,237,189,"+(flash*.48)+")";c.fillRect(0,0,1000,600);}
+
+        // При ударе возникает ослепительное ядро, но вспышка короткая.
+        if (impact > 0) {
+            var blastRadius = 34 + destruction * 330;
+            c.save();
+            c.globalAlpha = (1 - destruction * .38) * .82;
+            var blast = c.createRadialGradient(impactX, impactY, 2, impactX, impactY, blastRadius);
+            blast.addColorStop(0, "rgba(255,250,218,.98)");
+            blast.addColorStop(.12, "rgba(255,204,117,.88)");
+            blast.addColorStop(.38, "rgba(238,91,48,.46)");
+            blast.addColorStop(1, "rgba(210,53,38,0)");
+            c.fillStyle = blast;
+            c.fillRect(impactX - blastRadius, impactY - blastRadius, blastRadius * 2, blastRadius * 2);
+            c.restore();
+
+            // Несколько ударных волн проходят по поверхности и за пределы планеты.
+            for (var wave = 0; wave < 6; wave++) {
+                var wp = clamp(destruction * 1.35 - wave * .13, 0, 1);
+                if (wp <= 0) continue;
+                c.save();
+                c.globalAlpha = (1 - wp) * .72;
+                c.strokeStyle = wave % 2 ? "rgba(255,218,156,.78)" : "rgba(255,111,68,.86)";
+                c.lineWidth = 5 - wp * 3;
+                c.shadowColor = "#ff8b4e";
+                c.shadowBlur = 24 * (1 - wp);
+                c.beginPath();
+                c.ellipse(impactX, impactY, 18 + wp * (250 + wave * 28),
+                    12 + wp * (142 + wave * 15), -.27, 0, Math.PI * 2);
+                c.stroke();
+                c.restore();
+            }
+
+            // Сеть глубоких трещин расползается от точки попадания по всей планете.
+            var cracks = [
+                [[-165,-159],[-132,-137],[-140,-105],[-104,-80],[-96,-43],[-63,-17],[-45,20]],
+                [[-165,-159],[-196,-130],[-188,-96],[-222,-68],[-226,-29]],
+                [[-165,-159],[-129,-187],[-95,-192],[-73,-225]],
+                [[-165,-159],[-187,-183],[-214,-207],[-230,-239]],
+                [[-165,-159],[-159,-117],[-178,-91],[-164,-57],[-190,-28]],
+                [[-165,-159],[-110,-148],[-79,-125],[-39,-132],[2,-111]],
+                [[-165,-159],[-137,-111],[-109,-89],[-85,-53],[-46,-40]],
+                [[-165,-159],[-202,-151],[-232,-128],[-252,-98]],
+                [[-165,-159],[-151,-193],[-136,-218],[-119,-246]],
+                [[-165,-159],[-118,-171],[-87,-177],[-54,-202]]
+            ];
+            c.save();
+            c.globalAlpha = impact * (.55 + destruction * .45);
+            c.lineJoin = "round";
+            c.lineCap = "round";
+            c.strokeStyle = "rgba(30,10,12,.98)";
+            c.lineWidth = 8;
+            for (var crack = 0; crack < cracks.length; crack++) {
+                c.beginPath();
+                c.moveTo(640 + cracks[crack][0][0], 325 + cracks[crack][0][1]);
+                for (var part = 1; part < cracks[crack].length; part++) {
+                    c.lineTo(640 + cracks[crack][part][0], 325 + cracks[crack][part][1]);
+                }
+                c.stroke();
+            }
+            c.strokeStyle = "rgba(255,145,78,.82)";
+            c.lineWidth = 2.1;
+            c.shadowColor = "#ff693e";
+            c.shadowBlur = 12;
+            for (var hot = 0; hot < cracks.length; hot++) {
+                c.beginPath();
+                c.moveTo(640 + cracks[hot][0][0], 325 + cracks[hot][0][1]);
+                for (var hotPart = 1; hotPart < cracks[hot].length; hotPart++) {
+                    c.lineTo(640 + cracks[hot][hotPart][0], 325 + cracks[hot][hotPart][1]);
+                }
+                c.stroke();
+            }
+            c.restore();
+
+            // Целые фрагменты коры вырывает наружу, а мелкая пыль расходится кольцом.
+            for (var debris = 0; debris < 34; debris++) {
+                var delay = (debris % 7) * .045;
+                var dp = clamp((destruction - delay) / (1 - delay), 0, 1);
+                if (dp <= 0) continue;
+                var angle = debris * 2.399 + .4;
+                var distance = 28 + dp * (105 + (debris % 6) * 25);
+                var dx = 640 + Math.cos(angle) * distance;
+                var dy = 325 + Math.sin(angle) * distance * .72;
+                var size = 3 + (debris % 5) * 1.7;
+                c.save();
+                c.translate(dx, dy);
+                c.rotate(angle + time * (.00035 + (debris % 4) * .00012));
+                c.globalAlpha = (1 - dp * .62) * (.8 - (debris % 3) * .12);
+                c.fillStyle = debris % 4 === 0 ? "#e5aa73" : (debris % 2 ? "#667d71" : "#9c927d");
+                c.strokeStyle = "rgba(255,210,151,.55)";
+                c.lineWidth = 1.2;
+                c.beginPath();
+                c.moveTo(-size, -size * .55);
+                c.lineTo(size * .25, -size * 1.2);
+                c.lineTo(size * 1.25, -size * .2);
+                c.lineTo(size * .5, size);
+                c.lineTo(-size * .8, size * .5);
+                c.closePath();
+                c.fill();
+                c.stroke();
+                c.restore();
+            }
+
+            // Волна разрушения уходит за пределы кадра.
+            var worldWave = clamp(destruction * 1.6, 0, 1);
+            if (worldWave > 0) {
+                c.save();
+                c.globalAlpha = (1 - worldWave) * .48;
+                c.strokeStyle = "rgba(255,190,126,.86)";
+                c.lineWidth = 7 - worldWave * 4;
+                c.shadowColor = "#ff7547";
+                c.shadowBlur = 25;
+                c.beginPath();
+                c.arc(impactX, impactY, 35 + worldWave * 760, 0, Math.PI * 2);
+                c.stroke();
+                c.restore();
+            }
+        }
+
+        // Короткое бело-золотое свечение в момент контакта.
+        var flash = clamp(1 - Math.abs(p - .525) * 24, 0, 1);
+        if (flash > 0) {
+            c.save();
+            c.globalAlpha = flash * .7;
+            c.fillStyle = "#fff0c8";
+            c.fillRect(0, 0, 1000, 600);
+            c.restore();
+        }
+
+        // Кинематографические подписи подчеркивают момент падения и его последствия.
+        var captionAlpha = p < .48 ? clamp(p * 4, 0, 1) : clamp((1 - p) * 4.5, 0, 1);
+        if (captionAlpha > 0) {
+            c.save();
+            c.globalAlpha = captionAlpha * .9;
+            c.textAlign = "center";
+            c.font = "900 19px Arial";
+            c.fillStyle = "#f3e7c9";
+            c.shadowColor = "#f2b66f";
+            c.shadowBlur = 16;
+            c.fillText(p < .48 ? "А ПОТОМ ПОЯВИЛАСЬ ЗВЕЗДА..." : "ОДИН УДАР. ЦЕЛЫЙ МИР.", 500, 70);
+            c.restore();
+        }
+        c.restore();
     }
 
+    function drawStarAftermath(c, elapsed, time) {
+        drawSky(c, time, true);
+        // От планеты осталась обожжённая, тусклая масса и пояс разлетающихся обломков.
+        c.save();
+        c.globalAlpha = .28;
+        drawMemoryPlanet(c, 640, 325, 235, time, .45, 1);
+        c.restore();
+
+        var pulse = .5 + .5 * Math.sin(time * .0014);
+        var haze = c.createRadialGradient(475, 166, 12, 475, 166, 390);
+        haze.addColorStop(0, "rgba(255,151,82," + (.22 + pulse * .08) + ")");
+        haze.addColorStop(.35, "rgba(172,67,48,.12)");
+        haze.addColorStop(1, "rgba(20,15,22,0)");
+        c.fillStyle = haze;
+        c.fillRect(65, 0, 820, 600);
+
+        for (var i = 0; i < 42; i++) {
+            var orbit = time * (.000035 + (i % 5) * .000009) + i * 2.399;
+            var radiusX = 88 + (i % 7) * 29 + Math.sin(time * .0007 + i) * 7;
+            var radiusY = 48 + (i % 6) * 18;
+            var x = 640 + Math.cos(orbit) * radiusX;
+            var y = 325 + Math.sin(orbit) * radiusY;
+            var size = 1.5 + (i % 5) * 1.15;
+            c.save();
+            c.translate(x, y);
+            c.rotate(orbit + time * .0002);
+            c.globalAlpha = .35 + .35 * (.5 + .5 * Math.sin(time * .0018 + i));
+            c.fillStyle = i % 4 === 0 ? "#e7a36a" : (i % 2 ? "#667c78" : "#b29a7a");
+            c.beginPath();
+            c.moveTo(-size, -size * .5);
+            c.lineTo(size * .8, -size);
+            c.lineTo(size * 1.2, size * .45);
+            c.lineTo(-size * .4, size);
+            c.closePath();
+            c.fill();
+            c.restore();
+        }
+        c.save();
+        c.globalAlpha = .22 + pulse * .12;
+        c.strokeStyle = "#ff9a61";
+        c.lineWidth = 2;
+        c.shadowColor = "#ff603d";
+        c.shadowBlur = 13;
+        c.beginPath();
+        c.ellipse(640, 325, 250 + pulse * 8, 92 + pulse * 5, -.18, 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+    }
 
 
     function drawRiver(c, time) {
@@ -1363,6 +1583,7 @@
         else if(scene==="memory_world") drawMemoryWorld(ctx,elapsed,now);
         else if(scene==="memory_river") drawRiver(ctx,now);
         else if(scene==="star_impact") drawStarImpact(ctx,elapsed,now);
+        else if(scene==="star_aftermath") drawStarAftermath(ctx,elapsed,now);
         else if(scene==="return") drawReturn(ctx,elapsed,now);
         else if(scene==="ending_alone") drawEndingAlone(ctx,elapsed,now);
         else if(scene==="star_arrival") drawStarArrival(ctx,elapsed,now);
