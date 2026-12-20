@@ -415,7 +415,7 @@
         // ============ TOUCHEND ============
         c.addEventListener("touchend", function(ev) {
             var j = window._joystick;
-            if (!j.enabled) return;
+            if (!j.enabled || j.outsideBattleArea) return;
 
             var stillHeld = false;
             for (var i = 0; i < ev.touches.length; i++) {
@@ -432,6 +432,7 @@
 
         c.addEventListener("touchcancel", function() {
             var j = window._joystick;
+            if (j.outsideBattleArea) return;
             j.active = false;
             j.touchId = null;
             j.targetVectorX = 0;
@@ -564,13 +565,12 @@
 
     function updateScreenJoystickGeometry() {
         var j = window._joystick;
-        var arenaCanvas = document.getElementById("arenaCanvas");
-        var rect = arenaCanvas && arenaCanvas.getBoundingClientRect ? arenaCanvas.getBoundingClientRect() : null;
-        var scale = rect && rect.width && rect.height ? Math.min(rect.width / 400, rect.height / 500) : 1;
-        scale = Math.max(0.35, Math.min(1.5, scale));
-        j.screenScale = scale;
-        j.maxRadius = Math.max(4, 80 * j.sizeMult * scale);
-        j.deadzone = Math.max(2, 8 * j.sizeMult * scale);
+        // The overlay is drawn in viewport CSS pixels, not arena-canvas units.
+        // Keeping the radius independent from arena dimensions prevents a
+        // different joystick size on tall/narrow phones.
+        j.screenScale = 1;
+        j.maxRadius = Math.max(4, 80 * j.sizeMult);
+        j.deadzone = Math.max(2, 8 * j.sizeMult);
         var width = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 1);
         var height = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 1);
         var marginX = Math.min(j.maxRadius + 4, width * 0.45);
@@ -648,8 +648,10 @@
 
     document.addEventListener("touchstart", function(event) {
         if (!event.changedTouches || !event.changedTouches.length) return;
-        var touch = event.changedTouches[0];
-        beginScreenJoystickInput(touch.clientX, touch.clientY, touch.identifier, event);
+        for (var i = 0; i < event.changedTouches.length; i++) {
+            var touch = event.changedTouches[i];
+            if (beginScreenJoystickInput(touch.clientX, touch.clientY, touch.identifier, event)) break;
+        }
     }, { capture: true, passive: false });
 
     document.addEventListener("touchmove", function(event) {
@@ -695,6 +697,12 @@
             endScreenJoystickInput(event);
         }
     }, true);
+    window.addEventListener("blur", function() {
+        if (window._joystick.screenTouchActive) endScreenJoystickInput();
+    });
+    document.addEventListener("visibilitychange", function() {
+        if (document.hidden && window._joystick.screenTouchActive) endScreenJoystickInput();
+    });
 
     // ============================================================
     // РИСУЕМ ДЖОЙСТИК
