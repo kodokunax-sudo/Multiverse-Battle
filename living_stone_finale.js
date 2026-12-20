@@ -1415,7 +1415,7 @@
             c.globalAlpha=(.16+tear*.28)*(1-phase*.3);
             c.strokeStyle=ring%2?"#b59aff":"#73ddf2";c.lineWidth=ring%3===0?2.5:1.25;
             c.shadowColor=c.strokeStyle;c.shadowBlur=reduced?2:14;
-            c.beginPath();c.ellipse(30+phase*voidRadius,16+phase*voidRadius*.55,0,0,Math.PI*1.78);c.stroke();
+            c.beginPath();c.ellipse(0,0,30+phase*voidRadius,16+phase*voidRadius*.55,0,0,Math.PI*1.78);c.stroke();
             c.restore();
         }
 
@@ -1497,7 +1497,7 @@
             c.save();c.translate(centerX,centerY);c.rotate(time*(layer%2?.00018:-.00014)+layer*.37);
             c.globalAlpha=.08+.21*depth;c.strokeStyle=layer%2?"#9b82ed":"#78d8e8";
             c.lineWidth=1.1+depth*1.8;c.shadowColor=c.strokeStyle;c.shadowBlur=reduced?2:12;
-            c.beginPath();c.ellipse(30+phase*510,22+phase*295,0,0,Math.PI*2);c.stroke();c.restore();
+            c.beginPath();c.ellipse(0,0,30+phase*510,22+phase*295,0,0,Math.PI*2);c.stroke();c.restore();
         }
         // Световые линии летят навстречу камере.
         for(var streak=0;streak<(reduced?24:60);streak++){
@@ -1579,7 +1579,7 @@
             c.globalAlpha=(.1+charge*.29)*(1-phase*.28);
             c.strokeStyle=ring%2?"#d2c5ff":"#fff0c4";c.lineWidth=ring%3===0?2.5:1.25;
             c.shadowColor=c.strokeStyle;c.shadowBlur=reduced?2:14;
-            c.beginPath();c.ellipse(20+phase*(150+charge*125),12+phase*(88+charge*82),0,0,Math.PI*2);c.stroke();c.restore();
+            c.beginPath();c.ellipse(0,0,20+phase*(150+charge*125),12+phase*(88+charge*82),0,0,Math.PI*2);c.stroke();c.restore();
         }
         var core=clamp((charge-.08)/.92,0,1);
         c.save();c.translate(cx,cy);c.rotate(Math.sin(time*.0017)*.1+charge*.8);
@@ -1691,7 +1691,7 @@
             c.globalAlpha=(.11+ease*.28+climax*.14)*(1-phase*.25);
             c.strokeStyle=ring%2?"#d0c4ff":"#fff0ca";c.lineWidth=ring%3===0?2.4:1.25;
             c.shadowColor=c.strokeStyle;c.shadowBlur=reduced?2:15;
-            c.beginPath();c.ellipse(radius,radius*.61,0,0,Math.PI*2);c.stroke();c.restore();
+            c.beginPath();c.ellipse(0,0,radius,radius*.61,0,0,Math.PI*2);c.stroke();c.restore();
         }
 
         // Пыль, искры и световые частицы поднимаются спиралью.
