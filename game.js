@@ -1330,6 +1330,10 @@ function loadArenaSettings() {
             arenaSettings.joystickPositionX = Math.max(8, Math.min(92, Number(s.joystickPositionX ?? 24)));
             arenaSettings.joystickPositionY = Math.max(8, Math.min(92, Number(s.joystickPositionY ?? 80)));
             arenaSettings.joystickOutsideBattleArea = s.joystickOutsideBattleArea === true;
+            if (arenaSettings.joystickOutsideBattleArea) {
+                arenaSettings.mobileControlStyle = "analog";
+                arenaSettings.joystickFixedPosition = true;
+            }
             arenaSettings.joystickScreenPositionX = Math.max(0, Math.min(100, Number(s.joystickScreenPositionX ?? 14)));
             arenaSettings.joystickScreenPositionY = Math.max(0, Math.min(100, Number(s.joystickScreenPositionY ?? 80)));
             arenaSettings.joystickSize = Math.max(20, Math.min(160, Number(arenaSettings.joystickSize) || 100));
@@ -1401,13 +1405,13 @@ function applyArenaSettings() {
     let joystickBehaviorRow = document.getElementById("joystickBehaviorRow");
     if (joystickBehaviorRow) joystickBehaviorRow.style.display = arenaSettings.mobileControlStyle === "analog" ? "flex" : "none";
     let joystickOutsideRow = document.getElementById("joystickOutsideArenaRow");
-    if (joystickOutsideRow) joystickOutsideRow.style.display = arenaSettings.mobileControlStyle === "analog" ? "flex" : "none";
+    if (joystickOutsideRow) joystickOutsideRow.style.display = "flex";
     let joystickOutsideCheck = document.getElementById("joystickOutsideArenaCheckbox");
     if (joystickOutsideCheck) joystickOutsideCheck.checked = !!arenaSettings.joystickOutsideBattleArea;
     let joystickScreenXRow = document.getElementById("joystickScreenPositionXRow");
     let joystickScreenYRow = document.getElementById("joystickScreenPositionYRow");
-    if (joystickScreenXRow) joystickScreenXRow.style.display = arenaSettings.mobileControlStyle === "analog" && arenaSettings.joystickOutsideBattleArea ? "flex" : "none";
-    if (joystickScreenYRow) joystickScreenYRow.style.display = arenaSettings.mobileControlStyle === "analog" && arenaSettings.joystickOutsideBattleArea ? "flex" : "none";
+    if (joystickScreenXRow) joystickScreenXRow.style.display = arenaSettings.joystickOutsideBattleArea ? "flex" : "none";
+    if (joystickScreenYRow) joystickScreenYRow.style.display = arenaSettings.joystickOutsideBattleArea ? "flex" : "none";
     let joystickScreenXSlider = document.getElementById("joystickScreenPositionXSlider");
     let joystickScreenXValue = document.getElementById("joystickScreenPositionXValue");
     let joystickScreenYSlider = document.getElementById("joystickScreenPositionYSlider");
@@ -1523,7 +1527,13 @@ function changeJoystickBehavior(val) {
 function changeJoystickOutsideArea(checked) {
     arenaSettings.joystickOutsideBattleArea = !!checked;
     if (arenaSettings.joystickOutsideBattleArea) {
+        // Вынесение за пределы арены доступно только аналоговому джойстику.
+        // Включаем этот режим автоматически, чтобы опция работала прямо из настроек.
+        arenaSettings.mobileControlStyle = "analog";
+        arenaSettings.arenaControl = "auto";
         arenaSettings.joystickFixedPosition = true;
+        var layoutSelect = document.getElementById("mobileControlStyleSelect");
+        if (layoutSelect) layoutSelect.value = "analog";
         var behaviorSelect = document.getElementById("joystickBehaviorSelect");
         if (behaviorSelect) behaviorSelect.value = "fixed";
     }
@@ -1563,6 +1573,7 @@ function changeJoystickOpacity(val) {
 
 function changeMobileControlStyle(val) {
     arenaSettings.mobileControlStyle = ['dpad8', 'dpad4', 'arcade', 'analog'].indexOf(val) !== -1 ? val : 'dpad8';
+    if (arenaSettings.mobileControlStyle !== "analog") arenaSettings.joystickOutsideBattleArea = false;
     // The mobile layout picker takes control of mobile input mode, avoiding overlapping controls.
     arenaSettings.arenaControl = 'auto';
     saveArenaSettings();
