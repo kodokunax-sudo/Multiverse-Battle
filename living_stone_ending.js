@@ -31,12 +31,23 @@
     function clock() { return typeof performance !== "undefined" ? performance.now() : Date.now(); }
     function debt() {
         try {
-            var savedValue = (typeof slotData !== "undefined" && slotData) ? slotData.waystarOwesDebt : false;
-            var legacyValue = (typeof slotData !== "undefined" && slotData) ? slotData.waystarDefeatedThisRun : false;
-            return window.waystarOwesDebt === true || savedValue === true || savedValue === 1 || savedValue === "true" ||
-                window.waystarDefeatedThisRun === true || legacyValue === true || legacyValue === 1 || legacyValue === "true";
+            var hasSlot = typeof slotData !== "undefined" && slotData;
+            var hasExplicitMercy = hasSlot &&
+                Object.prototype.hasOwnProperty.call(slotData, "waystarOwesDebt");
+            var savedValue = hasSlot ? slotData.waystarOwesDebt : false;
+            // Explicit false means she was killed. Do not let the generic
+            // encounter-completed marker turn that into a rescue.
+            if (hasExplicitMercy) {
+                return savedValue === true || savedValue === 1 || savedValue === "true";
+            }
+            if (window.waystarOwesDebt === true) return true;
+            // Compatibility for pre-mercy saves; game.js migrates these.
+            var legacyValue = hasSlot ? slotData.waystarDefeatedThisRun : false;
+            return window.waystarDefeatedThisRun === true ||
+                legacyValue === true || legacyValue === 1 || legacyValue === "true";
         } catch (e) { return false; }
     }
+
     function musicAllowed() {
         // The Waystar rescue theme is part of this story sequence. It plays even
         // when ordinary background music defaults to muted; the music toggle can still mute it.
