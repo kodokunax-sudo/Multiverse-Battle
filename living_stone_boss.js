@@ -4531,6 +4531,56 @@ function drawQTEOverlay() {
     }
 }
 
+// Экспорт первой формы Живого Камня для сюжетной кат-сцены.
+// Рендерит ту же модель, что используется у босса 200-й волны, фаза 1.
+window.MBDrawLivingStoneBaseModel = function (targetCtx, now, reduced) {
+    if (!targetCtx || typeof drawLivingStoneBoss !== "function") return false;
+    var oldCtx = ctx;
+    var oldBoss = livingStoneBoss;
+    var oldState = livingStoneState;
+    var oldBossFlash = livingStoneBossFlash;
+    var oldFinalActive = finalSceneActive;
+    var oldFinalPhase = finalScenePhase;
+    var oldFinalTimer = finalSceneTimer;
+    var oldCracks = finalCracksLevel;
+    var oldLaugh = finalLaughOffset;
+    var oldQteShake = qteBossShake;
+    var oldQteDamage = qteBossDamageLevel;
+    var oldLock = window.MBGurrenGetBossLockPosition;
+    try {
+        ctx = targetCtx;
+        if (typeof oldLock === "function") window.MBGurrenGetBossLockPosition = null;
+        livingStoneBoss = { x: 200, y: 128, size: 40, vx: 0, rotation: 0 };
+        livingStoneState = "phase1";
+        livingStoneBossFlash = 0;
+        finalSceneActive = false;
+        finalScenePhase = "idle";
+        finalSceneTimer = (Number(now) || 0) / 16;
+        finalCracksLevel = 0;
+        finalLaughOffset = 0;
+        qteBossShake = 0;
+        qteBossDamageLevel = 0;
+        drawLivingStoneBoss();
+        return true;
+    } catch (e) {
+        console.error("[LS FINALE] Не удалось отрисовать первую форму Живого Камня:", e);
+        return false;
+    } finally {
+        ctx = oldCtx;
+        livingStoneBoss = oldBoss;
+        livingStoneState = oldState;
+        livingStoneBossFlash = oldBossFlash;
+        finalSceneActive = oldFinalActive;
+        finalScenePhase = oldFinalPhase;
+        finalSceneTimer = oldFinalTimer;
+        finalCracksLevel = oldCracks;
+        finalLaughOffset = oldLaugh;
+        qteBossShake = oldQteShake;
+        qteBossDamageLevel = oldQteDamage;
+        if (typeof oldLock === "function") window.MBGurrenGetBossLockPosition = oldLock;
+    }
+};
+
 // ========== ЭКСПОРТ ==========
 window.startLivingStoneFight = startLivingStoneFight;
 window.stopLivingStoneFight = stopLivingStoneFight;
