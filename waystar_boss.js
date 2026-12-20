@@ -1995,7 +1995,7 @@ function waystarRenderLoop() {
         if (typeof _superState !== "undefined") _superState.screenFlashWhite = 0;
         if (waystarParticles.length > 24) waystarParticles.splice(0, waystarParticles.length - 24);
         if (waystarShockwaves.length > 4) waystarShockwaves.splice(0, waystarShockwaves.length - 4);
-        if (waystarLightningBolts.length > 0) waystarLightningBolts.length = 0;
+        if (waystarLightningBolts.length > 2) waystarLightningBolts.splice(0, waystarLightningBolts.length - 2);
         if (waystarSlashMarks.length > 0) waystarSlashMarks.length = 0;
         if (waystarFlashBursts.length > 0) waystarFlashBursts.length = 0;
         if (waystarNebulas.length > 8) waystarNebulas.splice(0, waystarNebulas.length - 8);
