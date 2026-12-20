@@ -46,89 +46,85 @@
     function buildStory() {
         queue = [];
 
-        // Первые 15–20 секунд одинаковы в обеих версиях концовки.
+        // Первая часть одинакова в обеих ветках: признание победы, история и философия Камня.
         addCut("aftermath", 17.5);
         addDialogue("Супер Живой Камень", "...\n\nХа.\n\nХА-ХА-ХА!");
         addDialogue("Супер Живой Камень", "Ты действительно это сделал.\n\nТы меня победил.");
         addDialogue("Супер Живой Камень", "Чёрт. А я ведь действительно хотел выиграть.");
-        addDialogue("Супер Живой Камень", "Знаешь... я давно не испытывал такого раздражения.\n\nМне нравится.");
 
         addCut("return", 1.8);
         addMusic();
-        addDialogue("Супер Живой Камень", "Наверное, ты всё ещё думаешь, что победил меня благодаря невероятной силе.\n\nНо нет. Ты победил меня потому, что я позволил себе проиграть.");
-        addCut("geometry", 4.5);
         addDialogue("Супер Живой Камень", "Я могу быть линией. Могу быть плоскостью. Могу существовать в трёх измерениях, четырёх, девяносто девяти...\n\nМогу находиться в каждой реальности одновременно.\n\nИ меня невозможно уничтожить.");
-        addDialogue("Супер Живой Камень", "Но я не хочу постоянно пользоваться всем этим.\n\nПотому что тогда мне было бы... нечего делать.");
+        addCut("geometry", 4.5);
+        addDialogue("Супер Живой Камень", "Но я не хочу постоянно пользоваться всеми своими возможностями.\n\nЯ сам ограничиваю себя, чтобы по-настоящему переживать то, что со мной происходит.");
 
         addCut("memory_world", 7.5);
         addDialogue("Супер Живой Камень", "Когда-то я был самым обычным камнем.\n\nНикаких способностей. Никакого разума. Никакой великой судьбы.\n\nЯ лежал на дне реки.", "memory_river");
         addDialogue("Супер Живой Камень", "Миллионы лет. Возможно, миллиарды.\n\nЯ видел, как рождалась жизнь. Как менялись целые виды. Как мир вокруг меня становился совершенно другим.\n\nИ мне было... ничего.", "memory_river");
-        // Падение Звезды проигрывается отдельной кинематографической сценой,
-        // поэтому игрок не может случайным нажатием оборвать момент столкновения.
+
+        // Здесь показана только обычная космическая Звезда. Путеводная Звезда
+        // не участвует во флешбэке и не связана с происхождением Камня.
         addCut("star_impact", 7.4);
-        addDialogue("Супер Живой Камень", "А потом появилась Звезда.\n\nОна уничтожила всё, что я когда-либо видел.\n\nИ одновременно подарила мне нечто, чего у меня никогда не было.\n\nЖизнь.", "star_aftermath");
+        addDialogue("Супер Живой Камень", "А потом появилась одна обычная Звезда.\n\nОна уничтожила всё, что я когда-либо видел.\n\nЦелый мир исчез за считаные мгновения.\n\nНо один её фрагмент попал прямо в меня.\n\nИ именно тогда я впервые почувствовал... что существую.\n\nЯ получил жизнь благодаря гибели целой планеты.", "star_aftermath");
         addCut("return", 2.4);
 
-        addDialogue("Супер Живой Камень", "Я мог бы сделать себя счастливым навечно.\n\nМог бы навсегда убрать страх. Злость. Грусть. Разочарование.\n\nМог бы каждую секунду испытывать только самые прекрасные чувства.\n\nНо подумай... что произошло бы тогда?");
-        addDialogue("Супер Живой Камень", "Когда ты обладаешь чем-то всегда, оно перестаёт быть особенным.\n\nПобеда не имеет смысла, если проигрыш невозможен.\n\nРадость теряет свою ценность, если ты никогда не грустишь.\n\nДаже самые прекрасные мгновения становятся обыкновенными, если они никогда не заканчиваются.");
-        addDialogue("Супер Живой Камень", "Я не хочу быть счастливым вечно.\n\nЯ хочу иметь возможность быть счастливым.");
-        addDialogue("Супер Живой Камень", "Именно поэтому я ограничил себя.\n\nИменно поэтому я позволил себе испытывать боль, злость, страх, поражение.\n\nЯ не хочу знать заранее, что произойдёт дальше.\n\nЯ хочу это узнать.");
+        addDialogue("Супер Живой Камень", "Я мог бы сделать себя счастливым навечно.");
+        addDialogue("Супер Живой Камень", "Мог бы навсегда убрать страх, злость, грусть и разочарование.");
+        addDialogue("Супер Живой Камень", "Но когда ты обладаешь чем-то всегда, оно перестаёт быть особенным.");
+        addDialogue("Супер Живой Камень", "Победа не имеет смысла, если проигрыш невозможен.");
+        addDialogue("Супер Живой Камень", "Радость теряет свою ценность, если ты никогда не грустишь.");
+        addDialogue("Супер Живой Камень", "Я не хочу быть счастливым вечно.");
+        addDialogue("Супер Живой Камень", "Я хочу иметь возможность быть счастливым.");
+        addDialogue("Супер Живой Камень", "Именно поэтому я ограничил свои возможности.\n\nЯ хочу испытывать настоящие эмоции, а не наблюдать за ними со стороны.");
 
-        // После общего рассказа судьба Звезды определяет только вторую половину сцены.
+        // Камень признаёт настоящее поражение. Он не поддавался и не планировал проигрыш.
+        addDialogue("Супер Живой Камень", "Я ведь действительно хотел тебя победить.");
+        addDialogue("Супер Живой Камень", "Я старался. Придумывал новые способы тебя остановить.");
+        addDialogue("Супер Живой Камень", "И всё равно проиграл.");
+        addDialogue("Супер Живой Камень", "Я мог бы изменить исход этой битвы. Но тогда зачем я вообще ограничивал себя?");
+        addDialogue("Супер Живой Камень", "Ты победил. И я не собираюсь отнимать у тебя эту победу.");
+
         if (!spared) {
-            addDialogue("Супер Живой Камень", "Знаешь, что меня больше всего раздражает?\n\nЯ ведь действительно старался тебя победить.\n\nЯ использовал свои приёмы. Менял тактику. Придумывал новые способы тебя остановить.\n\nИ всё равно проиграл.");
-            addDialogue("Супер Живой Камень", "Я мог бы просто изменить прошлое.\n\nМог бы сделать так, чтобы твой последний удар никогда не достиг меня.\n\nМог бы переписать саму эту битву.\n\nНо тогда я бы потерял единственное, ради чего вообще устроил это сражение.");
-            addDialogue("Супер Живой Камень", "Ты победил. И я признаю это.");
-            addDialogue("Супер Живой Камень", "Не думай, что теперь я стану другим.\n\nЯ всё ещё могу быть ужасно упрямым. Всё ещё могу злиться. И, скорее всего, однажды опять проиграю.\n\nНо теперь у меня есть ещё одно воспоминание.");
-            addDialogue("Супер Живой Камень", "Кстати... я ведь помню, как лежал на дне реки.\n\nКажется, я давно там не был.");
-            addDialogue("Супер Живой Камень", "Может, найду какую-нибудь реку.\n\nПолежу там немного.\n\nНа этот раз хотя бы почувствую, как течёт вода.");
-            addDialogue("Супер Живой Камень", "Ты меня не убил.\n\nТы просто стал частью моей истории.");
+            // Без помощи Путеводной Звезды в концовке присутствуют только игрок и Камень.
+            addDialogue("Супер Живой Камень", "Знаешь... я ведь давно не испытывал такого раздражения.");
+            addDialogue("Супер Живой Камень", "И мне это нравится.");
+            addDialogue("Супер Живой Камень", "У меня теперь есть ещё одно воспоминание.");
+            addDialogue("Супер Живой Камень", "Может, однажды я снова найду какую-нибудь реку.");
+            addDialogue("Супер Живой Камень", "Давненько не лежал на дне.");
+            addDialogue("Супер Живой Камень", "На этот раз хотя бы почувствую, как течёт вода.");
+            addDialogue("Супер Живой Камень", "Ты меня не убил.");
+            addDialogue("Супер Живой Камень", "Ты просто стал частью моей истории.");
             addCut("ending_alone", 7.2);
             addCut("final_remnant", 3.4);
             queue.push({ kind: "title", duration: 9, scene: "title" });
         } else {
-            addDialogue("Супер Живой Камень", "Знаешь, что меня больше всего раздражает?\n\nЯ ведь действительно старался тебя победить.\n\nЯ использовал свои приёмы. Менял тактику. Придумывал новые способы тебя остановить.\n\nИ всё равно проиграл.");
-            addDialogue("Супер Живой Камень", "Я мог бы просто изменить прошлое.\n\nМог бы сделать так, чтобы твой последний удар никогда не достиг меня.\n\nМог бы переписать саму эту битву.\n\nНо тогда я бы потерял единственное, ради чего вообще устроил это сражение.");
-            addDialogue("Супер Живой Камень", "Ты победил. И я признаю это.");
-
+            // Путеводная Звезда появляется только после признания поражения и
+            // только потому, что действительно помогала игроку во время погони.
             addCut("star_arrival", 3.6);
-            addDialogue("Путеводная Звезда", "Ну надо же.\n\nВы всё-таки закончили.", "star_arrival");
-            addDialogue("Супер Живой Камень", "О, а вот и ты.\n\nРешила проверить, не умер ли я?", "star_arrival");
-            addDialogue("Путеводная Звезда", "Я вообще-то знаю, что тебя невозможно убить.", "star_arrival");
-            addDialogue("Супер Живой Камень", "Тогда зачем спрашивать?", "star_arrival");
-            addDialogue("Путеводная Звезда", "Потому что ты иногда ведёшь себя так, будто тебя всё-таки можно.", "star_arrival");
-            addDialogue("Супер Живой Камень", "Ха. Справедливо.", "star_arrival");
-
-            addDialogue("Путеводная Звезда", "Я обещала вернуть долг.\n\nИ, кажется, сегодня действительно смогла помочь.", "star_arrival");
-            addDialogue("Супер Живой Камень", "Так это ты помогала ему во время нашей маленькой игры?", "star_arrival");
-            addDialogue("Путеводная Звезда", "Маленькой? Ты чуть не разрушил всё измерение.", "star_arrival");
-            addDialogue("Супер Живой Камень", "Ну, я увлёкся.", "star_arrival");
-            addDialogue("Путеводная Звезда", "И всё-таки проиграл.", "star_arrival");
-            addDialogue("Супер Живой Камень", "Да. Представляешь?\n\nИ знаешь, мне это даже понравилось.", "star_arrival");
+            addDialogue("Путеводная Звезда", "Ну надо же. Вы всё-таки закончили.", "star_arrival");
+            addDialogue("Супер Живой Камень", "О, а вот и ты.", "star_arrival");
+            addDialogue("Путеводная Звезда", "Я пришла вернуть долг. И, похоже, успела к самому концу.", "star_arrival");
+            addDialogue("Супер Живой Камень", "Так это ты помогала ему во время погони?", "star_arrival");
+            addDialogue("Путеводная Звезда", "Да. Я обещала помочь ему.", "star_arrival");
+            addDialogue("Супер Живой Камень", "Тогда всё честно. Это была его победа.", "star_arrival");
+            addDialogue("Путеводная Звезда", "И ты действительно признаёшь поражение?", "star_arrival");
+            addDialogue("Супер Живой Камень", "Конечно. Я проиграл. Разве это не прекрасно?", "star_arrival");
             addDialogue("Путеводная Звезда", "Ты странный.", "star_arrival");
-            addDialogue("Супер Живой Камень", "Ты не представляешь насколько.", "star_arrival");
-            addDialogue("Путеводная Звезда", "Что ж. Долг возвращён.\n\nА ты постарайся в следующий раз не превращать целую битву в катастрофу.", "star_arrival");
-            addDialogue("Супер Живой Камень", "Не обещаю.", "star_arrival");
+            addDialogue("Супер Живой Камень", "Ты даже не представляешь насколько.", "star_arrival");
 
-            addDialogue("Супер Живой Камень", "Знаешь, я ведь мог бы оставить вас здесь.\n\nМог бы продолжить эту битву ещё миллиард лет.\n\nНо думаю, на сегодня хватит.", "star_arrival");
-            addDialogue("Супер Живой Камень", "Ты возвращаешься с ним?", "star_arrival");
-            addDialogue("Путеводная Звезда", "Да. Я ещё не закончила свои дела.", "star_arrival");
-            addDialogue("Супер Живой Камень", "Тогда передай ему кое-что.\n\nЯ запомню тебя.\n\nНе как врага. Не как угрозу.\n\nА как того, кто заставил меня по-настоящему постараться.\n\nИ в следующий раз я попробую победить.", "star_arrival");
-            addDialogue("Путеводная Звезда", "Только не начинай опять с разрушения измерений.", "star_arrival");
-            addDialogue("Супер Живой Камень", "Ничего не обещаю!", "star_arrival");
+            addDialogue("Супер Живой Камень", "У меня теперь есть ещё одно воспоминание.", "star_arrival");
+            addDialogue("Супер Живой Камень", "Может, однажды я снова найду какую-нибудь реку.", "star_arrival");
+            addDialogue("Супер Живой Камень", "Давненько не лежал на дне.", "star_arrival");
+            addDialogue("Супер Живой Камень", "На этот раз хотя бы почувствую, как течёт вода.", "star_arrival");
+            addDialogue("Супер Живой Камень", "Ты меня не убил.", "star_arrival");
+            addDialogue("Супер Живой Камень", "Ты просто стал частью моей истории.", "star_arrival");
 
-            addDialogue("Супер Живой Камень", "Кстати...\n\nЯ, наверное, найду себе какую-нибудь реку.\n\nДавненько не лежал на дне.", "star_arrival");
-            addDialogue("Путеводная Звезда", "...Он действительно невыносим.", "star_arrival");
-            addDialogue("Супер Живой Камень", "Я ВСЁ СЛЫШУ!", "star_arrival");
-            addCut("star_laugh", 1.5);
-            addCut("ending_together", 5.4);
-            addDialogue("Путеводная Звезда", "Пойдём. Кажется, мы заслужили отдых.", "portal");
+            addDialogue("Путеводная Звезда", "Долг возвращён. Пойдём, кажется, мы заслужили отдых.", "portal");
             addCut("portal", 4.5);
             addCut("final_remnant", 3.4);
             queue.push({ kind: "title", duration: 10, scene: "title" });
         }
     }
-
     function makeElement(tag, styles, parent) {
         var node = document.createElement(tag);
         if (styles) node.style.cssText = styles;
@@ -339,6 +335,139 @@
         c.closePath();
         c.fillStyle = color;
         c.fill();
+        c.restore();
+    }
+
+    function drawOrdinaryStar(c, x, y, size, time, alpha) {
+        c.save();
+        c.translate(x, y);
+        c.globalAlpha *= alpha == null ? 1 : alpha;
+        var pulse = 1 + Math.sin(time * .004) * .045;
+        var radius = size * pulse;
+
+        var corona = c.createRadialGradient(0, 0, radius * .15, 0, 0, radius * 3.25);
+        corona.addColorStop(0, "rgba(255,244,190,.9)");
+        corona.addColorStop(.22, "rgba(255,187,86,.48)");
+        corona.addColorStop(.58, "rgba(255,106,52,.16)");
+        corona.addColorStop(1, "rgba(255,88,45,0)");
+        c.fillStyle = corona;
+        c.fillRect(-radius * 3.3, -radius * 3.3, radius * 6.6, radius * 6.6);
+
+        c.lineCap = "round";
+        for (var ray = 0; ray < 14; ray++) {
+            var a = ray * Math.PI * 2 / 14 + time * .00018;
+            var inner = radius * (1.05 + (ray % 3) * .08);
+            var outer = radius * (1.55 + (ray % 4) * .2) + Math.sin(time * .006 + ray) * 2;
+            c.globalAlpha *= .985;
+            c.strokeStyle = ray % 3 === 0 ? "rgba(255,241,185,.92)" : "rgba(255,151,72,.72)";
+            c.lineWidth = Math.max(1.2, radius * (ray % 3 === 0 ? .12 : .075));
+            c.shadowColor = "#ff9d50";
+            c.shadowBlur = radius * .55;
+            c.beginPath();
+            c.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
+            c.lineTo(Math.cos(a) * outer, Math.sin(a) * outer);
+            c.stroke();
+        }
+
+        c.globalAlpha = alpha == null ? 1 : alpha;
+        var body = c.createRadialGradient(-radius * .28, -radius * .34, radius * .05, 0, 0, radius);
+        body.addColorStop(0, "#fffce2");
+        body.addColorStop(.22, "#ffe9a6");
+        body.addColorStop(.52, "#ffb94e");
+        body.addColorStop(.82, "#f47736");
+        body.addColorStop(1, "#bd452e");
+        c.fillStyle = body;
+        c.shadowColor = "#ff9a45";
+        c.shadowBlur = radius * 1.05;
+        c.beginPath();
+        c.arc(0, 0, radius, 0, Math.PI * 2);
+        c.fill();
+
+        c.save();
+        c.beginPath();
+        c.arc(0, 0, radius * .96, 0, Math.PI * 2);
+        c.clip();
+        c.globalAlpha = (alpha == null ? 1 : alpha) * .32;
+        c.strokeStyle = "#fff0bc";
+        c.lineWidth = Math.max(1, radius * .12);
+        for (var arc = 0; arc < 4; arc++) {
+            c.beginPath();
+            c.ellipse(-radius * .12, arc * radius * .28 - radius * .4,
+                radius * (.62 + arc * .08), radius * .13, -.22, .1, Math.PI - .12);
+            c.stroke();
+        }
+        c.restore();
+        c.restore();
+    }
+
+    function drawOrdinaryPebble(c, x, y, size, coreAmount, time, alpha) {
+        coreAmount = clamp(Number(coreAmount) || 0, 0, 1);
+        c.save();
+        c.translate(x, y);
+        c.scale(size / 24, size / 24);
+        c.globalAlpha *= alpha == null ? 1 : alpha;
+
+        c.fillStyle = "rgba(0,0,0,.35)";
+        c.beginPath();
+        c.ellipse(0, 11, 22, 6, 0, 0, Math.PI * 2);
+        c.fill();
+
+        var stoneFill = c.createLinearGradient(-18, -15, 17, 15);
+        stoneFill.addColorStop(0, "#b2aa98");
+        stoneFill.addColorStop(.38, "#77766f");
+        stoneFill.addColorStop(1, "#343a3b");
+        c.fillStyle = stoneFill;
+        c.strokeStyle = "rgba(220,211,187,.7)";
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.moveTo(-20, 5);
+        c.lineTo(-16, -9);
+        c.lineTo(-5, -17);
+        c.lineTo(9, -15);
+        c.lineTo(20, -4);
+        c.lineTo(17, 10);
+        c.lineTo(4, 17);
+        c.lineTo(-12, 14);
+        c.closePath();
+        c.fill();
+        c.stroke();
+
+        c.fillStyle = "rgba(235,226,204,.18)";
+        c.beginPath();
+        c.moveTo(-14, -8);
+        c.lineTo(-5, -15);
+        c.lineTo(7, -13);
+        c.lineTo(1, -3);
+        c.lineTo(-10, 1);
+        c.closePath();
+        c.fill();
+
+        if (coreAmount > 0) {
+            var coreGlow = c.createRadialGradient(3, -1, 1, 3, -1, 16 * coreAmount);
+            coreGlow.addColorStop(0, "rgba(255,250,205," + (.98 * coreAmount) + ")");
+            coreGlow.addColorStop(.24, "rgba(255,190,84," + (.82 * coreAmount) + ")");
+            coreGlow.addColorStop(1, "rgba(255,105,42,0)");
+            c.fillStyle = coreGlow;
+            c.shadowColor = "#ffb34e";
+            c.shadowBlur = 17 * coreAmount;
+            c.beginPath();
+            c.arc(3, -1, 16 * coreAmount, 0, Math.PI * 2);
+            c.fill();
+
+            c.shadowBlur = 0;
+            c.strokeStyle = "rgba(255,193,96," + (.9 * coreAmount) + ")";
+            c.lineWidth = 1.7;
+            c.beginPath();
+            c.moveTo(-9, -6);
+            c.lineTo(-3, -1);
+            c.lineTo(3, -3);
+            c.lineTo(9, 3);
+            c.stroke();
+            c.fillStyle = "rgba(255,247,193," + coreAmount + ")";
+            c.beginPath();
+            c.arc(3, -1, 2.5 + Math.sin(time * .004) * .6, 0, Math.PI * 2);
+            c.fill();
+        }
         c.restore();
     }
 
@@ -1086,6 +1215,13 @@
         drawMemoryPlanet(c, 640, 325, 235, time, 1, Math.max(impact * .85, destruction));
         c.restore();
 
+        // Маленький обычный камень лежит прямо у русла древней реки.
+        // Фрагмент падающей Звезды направляется именно в него.
+        var originPebbleX = 552, originPebbleY = 280;
+        var fragmentProgress = clamp((p - .555) / .28, 0, 1);
+        drawOrdinaryPebble(c, originPebbleX, originPebbleY, 12.5,
+            clamp((fragmentProgress - .68) / .32, 0, 1), time, .98);
+
         // До столкновения звезда видна издалека, затем резко ускоряется к поверхности.
         if (flight < 1) {
             var tailFade = 1 - clamp((p - .45) / .075, 0, 1);
@@ -1113,7 +1249,29 @@
                 c.fill();
             }
             c.globalAlpha = tailFade;
-            drawStarFigure(c, starX, starY, 15 + ease * 23, time);
+            drawOrdinaryStar(c, starX, starY, 15 + ease * 23, time, tailFade);
+            c.restore();
+        }
+
+        // Один раскалённый осколок отделяется от обычной Звезды и входит в камень.
+        if (fragmentProgress > 0 && fragmentProgress < 1) {
+            var fragmentEase = fragmentProgress * fragmentProgress * (3 - 2 * fragmentProgress);
+            var fragmentX = impactX + 8 + (originPebbleX - impactX - 8) * fragmentEase;
+            var fragmentY = impactY + 10 + (originPebbleY - impactY - 10) * fragmentEase;
+            c.save();
+            c.translate(fragmentX, fragmentY);
+            c.rotate(-.7 + fragmentProgress * 1.1);
+            c.globalAlpha = 1 - fragmentProgress * .18;
+            c.shadowColor = "#ffbf62";
+            c.shadowBlur = 18;
+            c.fillStyle = "#fff0ad";
+            c.beginPath();
+            c.moveTo(-3, 8);
+            c.lineTo(-1, -9);
+            c.lineTo(4, -2);
+            c.lineTo(3, 8);
+            c.closePath();
+            c.fill();
             c.restore();
         }
 
@@ -1279,6 +1437,10 @@
         c.fillStyle = haze;
         c.fillRect(65, 0, 820, 600);
 
+        // После гибели планеты остался тот самый камень с фрагментом внутри.
+        // Тёплое ядро принадлежит обычной Звезде, а не Путеводной Звезде.
+        drawOrdinaryPebble(c, 552, 280, 17, 1, time, 1);
+
         for (var i = 0; i < 42; i++) {
             var orbit = time * (.000035 + (i % 5) * .000009) + i * 2.399;
             var radiusX = 88 + (i % 7) * 29 + Math.sin(time * .0007 + i) * 7;
@@ -1416,26 +1578,51 @@
     function drawEndingAlone(c, elapsed, time) {
         drawArena(c,time);
         var p=clamp(elapsed/7200,0,1);
-        var scale=1-p*.87;
-        var x=500+p*185, y=340-p*165;
-        drawGameStone(c,x,y,1.62*Math.max(.13,scale),1-p*.42,time,1-p,clamp(p*2.8,0,1));
-        if(p>.8){
-            c.save();c.globalAlpha=(p-.8)*4;
-            drawStar(c,x,y,5,0,"#e8c979",16);c.restore();
+        var morph=clamp(p/.46,0,1);
+        var bodyAlpha=1-morph;
+        if(bodyAlpha>.01){
+            drawGameStone(c,500+p*12,340-p*70,1.62*(1-morph*.82),bodyAlpha,time,1-morph,clamp(morph,0,1));
         }
-        for(var i=0;i<16;i++){
+
+        // Прайм плавно сжимается до обычного маленького камня, а не исчезает телепортацией.
+        var travel=clamp((p-.34)/.66,0,1);
+        var pebbleX=500+travel*530;
+        var pebbleY=340-travel*215+Math.sin(time*.004)*(1-travel)*4;
+        var pebbleAlpha=clamp((p-.34)/.18,0,1)*(1-clamp((travel-.76)/.24,0,1));
+        var pebbleSize=22*(1-travel*.84);
+        drawOrdinaryPebble(c,pebbleX,pebbleY,pebbleSize,.24,time,pebbleAlpha);
+
+        if(pebbleAlpha>.02){
+            c.save();
+            c.globalAlpha=pebbleAlpha*.36;
+            c.strokeStyle="rgba(238,204,143,.85)";
+            c.lineWidth=1.5;
+            c.beginPath();
+            c.moveTo(pebbleX-44*(1-travel*.35),pebbleY+17);
+            c.quadraticCurveTo(pebbleX-20,pebbleY+5,pebbleX-5,pebbleY);
+            c.stroke();
+            for(var ring=0;ring<2;ring++){
+                var rp=(travel+ring*.24)%1;
+                c.globalAlpha=pebbleAlpha*(1-rp)*.2;
+                c.beginPath();
+                c.ellipse(pebbleX,pebbleY,12+rp*34,7+rp*19,0,0,Math.PI*2);
+                c.stroke();
+            }
+            c.restore();
+        }
+        for(var i=0;i<12;i++){
             var a=i*2.399+time*.00012;
             var radius=30+p*90;
             c.fillStyle="rgba(211,192,145,"+(1-p)*.6+")";
-            c.beginPath();c.arc(x+Math.cos(a)*radius,y+Math.sin(a)*radius,2,0,Math.PI*2);c.fill();
+            c.beginPath();c.arc(500+Math.cos(a)*radius,340+Math.sin(a)*radius*.7,2,0,Math.PI*2);c.fill();
         }
         drawHeart(c,500,515,18,.65);
     }
-
     function drawStarArrival(c,elapsed,time){
         drawArena(c,time);
         var p=clamp(elapsed/3600,0,1),approach=p*p*(3-2*p);
-        var curve=Math.sin(p*Math.PI)*48,starX=112+approach*276,starY=206-curve+Math.sin(time*.0017)*6;
+        // Путеводная Звезда входит со стороны арены и останавливается рядом с сердцем игрока.
+        var curve=Math.sin(p*Math.PI)*22,starX=620+approach*42,starY=382+approach*92-curve+Math.sin(time*.0017)*4;
         var stoneReact=Math.sin(time*.0021)*2.5+approach*3;
         c.save();
         c.translate(500,342);
@@ -1482,7 +1669,7 @@
         var stoneX=492+Math.sin(p*Math.PI)*9;
         var stoneY=340+Math.sin(time*.003)*2.5;
         var starX=650+Math.sin(time*.0015)*5;
-        var starY=296+Math.sin(time*.0022)*4;
+        var starY=470+Math.sin(time*.0022)*4;
 
         // Это прощание, а не исчезновение: Камень остаётся на месте до начала ухода.
         c.save();
@@ -1513,7 +1700,7 @@
 
     function drawStarLaugh(c, elapsed, time) {
         drawArena(c,time);
-        var pulse=1+Math.sin(time*.008)*.12,centerX=650,centerY=300;
+        var pulse=1+Math.sin(time*.008)*.12,centerX=650,centerY=470;
         for(var ring=0;ring<3;ring++){
             var rp=(time*.00135+ring*.34)%1;
             c.save();c.globalAlpha=(1-rp)*.32;c.strokeStyle=ring===1?"#ffe5a7":"#9de4ff";
@@ -1539,32 +1726,47 @@
     }
 
     function drawFinalRemnant(c, elapsed, time) {
-        drawArena(c,time);
         var p=clamp(elapsed/3400,0,1);
-        c.save();
-        c.globalAlpha=clamp(1-p*.55,0,1);
-        c.translate(500,472);c.rotate(Math.sin(time*.0015)*.12);c.translate(-500,-472);
-        c.fillStyle="#777267";
-        c.strokeStyle="rgba(207,195,166,.55)";
-        c.lineWidth=1.5;
-        c.beginPath();
-        c.moveTo(478,475);c.lineTo(486,463);c.lineTo(500,460);
-        c.lineTo(512,470);c.lineTo(508,481);c.lineTo(488,484);
-        c.closePath();c.fill();c.stroke();
-        var pulse=clamp(1-Math.abs(elapsed-1.6)/.7,0,1);
-        if(pulse>0){
-            c.globalAlpha=pulse*.8;
-            c.shadowColor="#f1cd7b";c.shadowBlur=22;
-            c.fillStyle="#f1cd7b";
-            c.beginPath();c.arc(499,472,3+pulse*3,0,Math.PI*2);c.fill();
+        if(!spared){
+            // В одиночной концовке маленький камень продолжает путь через другие измерения.
+            drawSky(c,time,true);
+            var x=180+p*1080;
+            var y=500-p*430+Math.sin(time*.002)*5;
+            var alpha=1-clamp((p-.62)/.38,0,1);
+            drawOrdinaryPebble(c,x,y,18*(1-p*.82),.18,time,alpha);
+            c.save();
+            c.globalAlpha=alpha*.48;
+            c.strokeStyle="rgba(239,204,143,.78)";
+            c.lineWidth=1.4;
+            c.beginPath();c.moveTo(x-72*(1-p*.35),y+28);c.quadraticCurveTo(x-26,y+8,x-5,y);c.stroke();
+            for(var ring=0;ring<3;ring++){
+                var rp=(p+ring*.29)%1;
+                c.globalAlpha=alpha*(1-rp)*.24;
+                c.beginPath();c.ellipse(x,y,18+rp*68,10+rp*38,0,0,Math.PI*2);c.stroke();
+            }
+            c.restore();
+        }else{
+            // В ветке с помощью Звезды Камень уходит отдельно, оставляя короткий последний кадр.
+            drawArena(c,time);
+            var x2=850-p*560;
+            var y2=210+p*210;
+            var alpha2=1-p;
+            drawOrdinaryPebble(c,x2,y2,18*(1-p*.58),.16,time,alpha2);
+            c.save();
+            c.globalAlpha=alpha2*.28;
+            c.strokeStyle="rgba(229,198,142,.75)";
+            c.lineWidth=1.2;
+            c.beginPath();c.moveTo(x2+42,y2-15);c.lineTo(x2+8,y2);c.stroke();
+            c.restore();
         }
-        c.restore();
         if(p>.82){
-            c.fillStyle="rgba(0,0,0,"+clamp((p-.82)*5.5,0,1)+")";
+            c.save();
+            c.globalAlpha=clamp((p-.82)*5.5,0,1);
+            c.fillStyle="#000";
             c.fillRect(0,0,1000,600);
+            c.restore();
         }
     }
-
     function drawPortal(c, elapsed, time) {
         drawArena(c,time);
         var isDepartureCut = !!(current && current.kind==="cut");
@@ -1591,8 +1793,8 @@
 
         // Звезда и игрок плавно входят в портал с правой стороны.
         var travel = p*p*(3-2*p);
-        var starX = 510 + travel*140;
-        var starY = 298 - travel*8 + Math.sin(time*.006)*2;
+        var starX = 650 - travel*140;
+        var starY = 470 - travel*172 + Math.sin(time*.006)*2;
         var heartX = 555 + travel*95;
         var heartY = 498 - travel*194;
         if(p < .96){
