@@ -60,8 +60,7 @@
         addCut("memory_world", 7.5);
         addDialogue("Супер Живой Камень", "Когда-то я был самым обычным камнем.\n\nНикаких способностей. Никакого разума. Никакой великой судьбы.\n\nЯ лежал на дне реки.", "memory_river");
         addDialogue("Супер Живой Камень", "Миллионы лет. Возможно, миллиарды.\n\nЯ видел, как рождалась жизнь. Как менялись целые виды. Как мир вокруг меня становился совершенно другим.\n\nИ мне было... ничего.", "memory_river");
-        addCut("star_impact", 5.2);
-        addDialogue("Супер Живой Камень", "А потом появилась Звезда.\n\nОна уничтожила всё, что я когда-либо видел.\n\nИ одновременно подарила мне нечто, чего у меня никогда не было.\n\nЖизнь.", "memory_river");
+        addDialogue("Супер Живой Камень", "А потом появилась Звезда.\n\nОна уничтожила всё, что я когда-либо видел.\n\nИ одновременно подарила мне нечто, чего у меня никогда не было.\n\nЖизнь.", "star_impact");
         addCut("return", 2.4);
 
         addDialogue("Супер Живой Камень", "Я мог бы сделать себя счастливым навечно.\n\nМог бы навсегда убрать страх. Злость. Грусть. Разочарование.\n\nМог бы каждую секунду испытывать только самые прекрасные чувства.\n\nНо подумай... что произошло бы тогда?");
@@ -453,7 +452,17 @@
         var collapse = clamp((p - .12) / .42, 0, 1);
         var rebuild = clamp((p - .68) / .31, 0, 1);
         if (collapse < 1) {
-            drawStone(c, 500, 330, 1.15 * (1 - collapse * .48), 1 - collapse * .66, 0, false);
+            var bodyScale = 1.15 * (1 - collapse * .48);
+            drawStone(c, 500, 330, bodyScale, 1 - collapse * .66, 0, false);
+            var eyeDarkness = clamp(1 - p / .82, 0, 1);
+            if (eyeDarkness > 0) {
+                c.save();
+                c.globalAlpha = eyeDarkness;
+                c.fillStyle = "#292722";
+                c.beginPath(); c.ellipse(500 - 23 * bodyScale, 330 - 24 * bodyScale, 9 * bodyScale, 4 * bodyScale, -.1, 0, Math.PI * 2); c.fill();
+                c.beginPath(); c.ellipse(500 + 26 * bodyScale, 330 - 25 * bodyScale, 9 * bodyScale, 4 * bodyScale, .1, 0, Math.PI * 2); c.fill();
+                c.restore();
+            }
         }
         drawRockPile(c, 500, 465, .9 + collapse*.12, clamp(collapse + .12,0,1) * (1-rebuild*.85), time);
         for (var i = 0; i < 20; i++) {
@@ -496,7 +505,15 @@
     function drawGeometry(c, elapsed, time) {
         drawArena(c, time);
         var p = clamp(elapsed/4.5,0,1);
-        drawStone(c, 500, 342, .94, 1, .2, false);
+        var sx = 1, sy = 1;
+        if (p >= .22 && p < .42) sx = 1 - clamp((p - .22) / .20, 0, 1) * .985;
+        else if (p >= .42 && p < .66) { sx = .015 + clamp((p - .42) / .24, 0, 1) * .985; sy = 1 - clamp((p - .42) / .24, 0, 1) * .9; }
+        else if (p >= .66) sy = .1 + clamp((p - .66) / .28, 0, 1) * .9;
+        c.save();
+        c.translate(500, 342);
+        c.scale(sx, sy);
+        drawStone(c, 0, 0, .94, 1, .2, false);
+        c.restore();
         c.save();
         c.translate(500,310);
         c.strokeStyle = "rgba(180,204,221,"+(0.22+p*.35)+")";
