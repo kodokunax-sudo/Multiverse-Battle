@@ -257,8 +257,17 @@
     // Use the same per-fight graphics choice as the other unique bosses.
     // Do not auto-select mobile mode based on touch input or viewport size.
     window.rwbGraphicsMode = "pc";
+    let rwbMobileGraphicsCached = null;
     function isRWBMobileGraphics() {
-        return !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
+        if (rwbMobileGraphicsCached === null) {
+            rwbMobileGraphicsCached = !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
+        }
+        return rwbMobileGraphicsCached;
+    }
+    // Canvas shadowBlur is particularly expensive on mobile GPUs/CPU-backed canvases.
+    // Keep the same shapes, strokes and colors; only remove the soft blur layer.
+    function rwbEffectBlur(value) {
+        return isRWBMobileGraphics() ? 0 : value;
     }
 
     let rwbTsunamiActive = false;
@@ -1204,6 +1213,9 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             typeof window.MBSetBossGraphicsModeForFight === "function") {
             window.MBSetBossGraphicsModeForFight(graphicsModeChoice);
         }
+        // Resolve this once after the selected per-fight profile has been applied.
+        rwbMobileGraphicsCached = null;
+        isRWBMobileGraphics();
         console.log("[ROGER-WB] Старт боя v19.0!");
 
         window.rwbActive = true;
@@ -3599,6 +3611,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
     function stopRogerWhitebeardFight() {
         if (typeof window.MBUniqueBossFightFinish === "function") window.MBUniqueBossFightFinish("roger_whitebeard", "abandoned");
         if (typeof window.MBEndBossGraphicsModeForFight === "function") window.MBEndBossGraphicsModeForFight();
+        rwbMobileGraphicsCached = null;
         if (rwbWatchdog) { clearTimeout(rwbWatchdog); rwbWatchdog = null; }
         window.rwbActive = false; rwbDialogActive = false;
         rwbPlayerStunTimer = 0; wbFruitFlashTimer = 0;
@@ -3632,12 +3645,10 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
     // ============================================================
     function rwbRenderLoop() {
         if (!window.rwbActive || !ctx || !canvas) return;
-        // Clear the entire previous frame in screen coordinates before camera shake.
-        // Without this, the translated background leaves old pixels at the edges.
-        ctx.save();
-        if (typeof ctx.setTransform === "function") ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, canvas.width || 400, canvas.height || 500);
-        ctx.restore();
+        // FPS-FIX can run several 60 Hz simulation steps inside one slower device frame.
+        // Keep every simulation step, but paint only after the final catch-up step.
+        var rwbShouldRenderFrame = typeof window.MBIsLastFixedStep !== "function" ||
+            window.MBIsLastFixedStep();
         if (window.MBPucciIsMadeInHeavenEnding && window.MBPucciIsMadeInHeavenEnding()) {
             rwbShake = 0;
             if (typeof _superState !== "undefined") _superState.screenShakeAmount = 0;
@@ -3646,8 +3657,8 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         if (reduceBossEffects) {
             rwbShake = 0; rwbScreenFlash = 0;
             if (typeof _superState !== "undefined") { _superState.screenFlashWhite = 0; _superState.screenShakeAmount = 0; }
-            var particleCap = 24;
-            var shockwaveCap = 4;
+            var particleCap = 12;
+            var shockwaveCap = 3;
             if (rwbParticles.length > particleCap) rwbParticles.splice(0, rwbParticles.length - particleCap);
             if (rwbShockwaves.length > shockwaveCap) rwbShockwaves.splice(0, rwbShockwaves.length - shockwaveCap);
             if (rwbSpeedLines.length > 0) rwbSpeedLines.length = 0;
@@ -3783,13 +3794,13 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
 
         // Ограничиваем только декоративные эффекты; реальные атаки и хитбоксы не трогаем.
         if (isRWBMobileGraphics()) {
-            var lateParticleCap = 48;
+            var lateParticleCap = 24;
             if (rwbParticles.length > lateParticleCap) rwbParticles.splice(0, rwbParticles.length - lateParticleCap);
             rwbSpeedLines.length = 0;
             rwbHakiLightnings.length = 0;
             rwbWhiteCracks.length = 0;
             rwbPurpleCracks.length = 0;
-            var lateShockwaveCap = 5;
+            var lateShockwaveCap = 3;
             if (rwbShockwaves.length > lateShockwaveCap) rwbShockwaves.splice(0, rwbShockwaves.length - lateShockwaveCap);
         }
         for (let i = rwbParticles.length - 1; i >= 0; i--) {
@@ -3816,10 +3827,18 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         if (rwbShake > 0.1) rwbShake *= 0.88;
         if (rwbScreenFlash > 0) rwbScreenFlash--;
 
-        ctx.save();
-        if (!isRWBMobileGraphics() && rwbShake > 0.5) ctx.translate((Math.random() - 0.5) * rwbShake, (Math.random() - 0.5) * rwbShake);
+        if (rwbShouldRenderFrame) {
+            // Clear the previous frame in screen coordinates before camera shake.
+            // This happens once per browser frame, not once per fixed simulation step.
+            ctx.save();
+            if (typeof ctx.setTransform === "function") ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.clearRect(0, 0, canvas.width || 400, canvas.height || 500);
+            ctx.restore();
 
-        drawIslandBackground();
+            ctx.save();
+            if (!isRWBMobileGraphics() && rwbShake > 0.5) ctx.translate((Math.random() - 0.5) * rwbShake, (Math.random() - 0.5) * rwbShake);
+
+            drawIslandBackground();
 
         if (!isRWBMobileGraphics() && rwbHakiAura > 0) { ctx.save(); ctx.globalAlpha = rwbHakiAura / 100; ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, 400, 500); ctx.restore(); }
         if (!isRWBMobileGraphics() && rwbScreenFlash > 0) { ctx.globalAlpha = rwbScreenFlash / 30; ctx.fillStyle = rwbScreenFlashColor; ctx.fillRect(0, 0, 400, 500); ctx.globalAlpha = 1; }
@@ -3862,7 +3881,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             if (!isFinite(wbSkillWaveY)) wbSkillWaveY = 540;
             var wbSkillWaveNow = performance.now();
             var wbSkillWavePulse = 0.82 + Math.sin(wbSkillWaveNow / 90) * 0.18;
-            var wbSkillWaveStep = reduceBossEffects ? 12 : 8;
+            var wbSkillWaveStep = reduceBossEffects ? 20 : 8;
             function wbSkillWaveLine(wx, offset) {
                 return wbSkillWaveY + Math.sin(wx / 28 + wbSkillWaveNow / 110) * 18 +
                     Math.sin(wx / 11 + wbSkillWaveNow / 70) * 5 + (offset || 0);
@@ -4148,7 +4167,8 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                 rwbPlayerSize: rwbPlayer ? rwbPlayer.size : 12
             });
         }
-        ctx.restore();
+            ctx.restore();
+        }
         rwbAnimFrame = requestAnimationFrame(rwbRenderLoop);
     }
 
