@@ -1345,13 +1345,16 @@ function updateWaystarAttacks() {
             if (bomb.timer <= 0) {
                 bomb.exploded = true; bomb.explosionTimer = 20;
                 var lightGraphics = !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
+                var phoneGraphics = !!(window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode());
                 if (!lightGraphics) {
                     addWaystarShockwave(bomb.x, bomb.y, "#00aaff", bomb.radius * 1.8, 25, 6);
                     addWaystarShockwave(bomb.x, bomb.y, "#ffffff", bomb.radius * 1.3, 18, 4);
                     addWaystarFlash(bomb.x, bomb.y, bomb.radius * 1.5);
-                    spawnWaystarParticles(bomb.x, bomb.y, 40, "#0088ff", 10);
-                    spawnWaystarParticles(bomb.x, bomb.y, 25, "#ffffff", 7);
-                    for (var lb = 0; lb < 5; lb++) { var lang = Math.random() * Math.PI * 2; addWaystarLightning(bomb.x, bomb.y, bomb.x + Math.cos(lang) * (bomb.radius * 1.3), bomb.y + Math.sin(lang) * (bomb.radius * 1.3), Math.random() > 0.5 ? "#00aaff" : "#ffffff", 0.85, 2.5); }
+                    // Keep the explosion readable on phones without producing 65 extra particles per bomb.
+                    spawnWaystarParticles(bomb.x, bomb.y, phoneGraphics ? 10 : 40, "#0088ff", 10);
+                    spawnWaystarParticles(bomb.x, bomb.y, phoneGraphics ? 7 : 25, "#ffffff", 7);
+                    var solarLightningCount = phoneGraphics ? 2 : 5;
+                    for (var lb = 0; lb < solarLightningCount; lb++) { var lang = Math.random() * Math.PI * 2; addWaystarLightning(bomb.x, bomb.y, bomb.x + Math.cos(lang) * (bomb.radius * 1.3), bomb.y + Math.sin(lang) * (bomb.radius * 1.3), Math.random() > 0.5 ? "#00aaff" : "#ffffff", 0.85, 2.5); }
                 }
                 wsPlaySound(60, 'sawtooth', 1.2, 0.5);
                 waystarShake = 30; waystarScreenFlash = 12; waystarScreenFlashColor = "#00aaff";
@@ -2568,6 +2571,7 @@ function drawWaystarBombs() {
             var sunSpriteScale = size / 40;
             var sunSpriteDrawSize = 320 * sunSpriteScale;
             if (sunSprite) {
+                ctx.globalAlpha = 1; ctx.shadowBlur = 0; ctx.shadowColor = "transparent";
                 ctx.drawImage(sunSprite, b.x - sunSpriteDrawSize / 2, b.y - sunSpriteDrawSize / 2,
                     sunSpriteDrawSize, sunSpriteDrawSize);
             } else {
@@ -2627,6 +2631,7 @@ function drawWaystarBombs() {
             var ringR = Math.max(1, b.radius * explProgress * 1.3);
             var explosionSprite = getWaystarSolarExplosionSprite();
             if (explosionSprite) {
+                ctx.shadowBlur = 0; ctx.shadowColor = "transparent";
                 ctx.globalAlpha = explAlpha;
                 ctx.drawImage(explosionSprite, b.x - ringR, b.y - ringR, ringR * 2, ringR * 2);
             } else {
