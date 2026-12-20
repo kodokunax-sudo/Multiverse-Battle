@@ -148,7 +148,7 @@
         var position = settings.mobileControlPosition === 'right' ? 'right' : 'left';
         var x = Math.max(0, Math.min(85, Number(settings.mobileControlX != null ? settings.mobileControlX : (position === 'right' ? 62 : 3))));
         var y = Math.max(0, Math.min(55, Number(settings.mobileControlY != null ? settings.mobileControlY : 3)));
-        var size = Math.max(60, Math.min(160, Number(settings.joystickSize) || 100));
+        var size = Math.max(20, Math.min(160, Number(settings.joystickSize) || 100));
         var opacity = Math.max(20, Math.min(100, Number(settings.joystickOpacity) || 60));
         var mode = settings.arenaControl || 'auto';
         return { style: style, position: position, x: x, y: y, size: size, opacity: opacity, mode: mode };
