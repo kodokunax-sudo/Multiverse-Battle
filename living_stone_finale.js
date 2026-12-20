@@ -9,6 +9,7 @@
     var frameId = 0, currentIndex = -1, current = null, startedAt = 0;
     var queue = [], spared = false, finishCallback = null;
     var music = null, musicRetry = false, keyHandler = null;
+    var musicTargetVolume = 0.62, musicFadeStarted = 0;
     var oldOverflow = "", dpr = 1, viewW = 1000, viewH = 600;
     var lastNow = 0;
 
@@ -37,6 +38,7 @@
     function addCut(scene, duration) {
         queue.push({ kind: "cut", scene: scene, duration: duration });
     }
+    function addMusic() { queue.push({ kind: "music" }); }
 
     function buildStory() {
         queue = [];
@@ -48,8 +50,10 @@
         addDialogue("Супер Живой Камень", "Чёрт. А я ведь действительно хотел выиграть.");
         addDialogue("Супер Живой Камень", "Знаешь... я давно не испытывал такого раздражения.\n\nМне нравится.");
 
-        addCut("geometry", 4.5);
+        addCut("return", 1.8);
+        addMusic();
         addDialogue("Супер Живой Камень", "Наверное, ты всё ещё думаешь, что победил меня благодаря невероятной силе.\n\nНо нет. Ты победил меня потому, что я позволил себе проиграть.");
+        addCut("geometry", 4.5);
         addDialogue("Супер Живой Камень", "Я могу быть линией. Могу быть плоскостью. Могу существовать в трёх измерениях, четырёх, девяносто девяти...\n\nМогу находиться в каждой реальности одновременно.\n\nИ меня невозможно уничтожить.");
         addDialogue("Супер Живой Камень", "Но я не хочу постоянно пользоваться всем этим.\n\nПотому что тогда мне было бы... нечего делать.");
 
@@ -139,7 +143,9 @@
                     volume = clamp(Number(arenaSettings.musicVolume), 0, 1);
                 }
             } catch (e) {}
-            music.volume = volume;
+            musicTargetVolume = volume;
+            music.volume = 0;
+            musicFadeStarted = typeof performance !== "undefined" ? performance.now() : Date.now();
             if (typeof window.MBGetAudioPlaybackSource === "function") {
                 var source = window.MBGetAudioPlaybackSource("music/Fallen Down (Reprise).mp3");
                 if (source) music.src = source;
@@ -168,6 +174,12 @@
                 }).catch(function () {});
             }
         } catch (e) {}
+    }
+
+    function updateMusicFade(now) {
+        if (!music) return;
+        var progress = clamp((now - musicFadeStarted) / 4800, 0, 1);
+        try { music.volume = musicTargetVolume * progress; } catch (e) {}
     }
 
     function stopMusic() {
@@ -707,6 +719,10 @@
             titleNode.style.opacity="0";
             subtitleNode.style.opacity="0";
             extraNode.style.opacity="0";
+        } else if(current.kind==="music"){
+            startMusic();
+            setCurrent();
+            return;
         } else if(current.kind==="title"){
             panel.style.display="none";
             titleNode.textContent="И ЭТО ТОЖЕ ЖИЗНЬ";
@@ -766,6 +782,7 @@
                 setCurrent();
             }
         }
+        updateMusicFade(now);
         render(now);
         frameId=requestAnimationFrame(frame);
     }
@@ -785,7 +802,6 @@
         } catch(e) {}
         makeOverlay();
         buildStory();
-        startMusic();
         setCurrent();
         frameId=requestAnimationFrame(frame);
         return true;
