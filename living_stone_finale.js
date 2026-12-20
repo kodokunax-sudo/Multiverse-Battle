@@ -613,7 +613,7 @@
 
     function drawAftermath(c, elapsed, time) {
         drawArena(c, time);
-        var p=clamp(elapsed/17.5,0,1),glow=clamp((p-.54)/.25,0,1);
+        var p=clamp(elapsed/17500,0,1),glow=clamp((p-.54)/.25,0,1);
         var collapse=clamp((p-.12)/.42,0,1),rebuild=clamp((p-.68)/.31,0,1);
         var impact=clamp((collapse-.08)/.42,0,1),shake=impact*(1-impact)*12;
         c.save();c.translate(Math.sin(time*.041)*shake,Math.cos(time*.047)*shake*.58);
@@ -655,7 +655,7 @@
 
     function drawGeometry(c,elapsed,time){
         drawArena(c,time);
-        var p=clamp(elapsed/4.5,0,1),sx=1,sy=1;
+        var p=clamp(elapsed/4500,0,1),sx=1,sy=1;
         if(p>=.22&&p<.42)sx=1-clamp((p-.22)/.20,0,1)*.985;
         else if(p>=.42&&p<.66){sx=.015+clamp((p-.42)/.24,0,1)*.985;sy=1-clamp((p-.42)/.24,0,1)*.9;}
         else if(p>=.66)sy=.1+clamp((p-.66)/.28,0,1)*.9;
@@ -871,7 +871,7 @@
 
     function drawMemoryWorld(c, elapsed, time) {
         drawSky(c, time, false);
-        var p = clamp(elapsed / 7.5, 0, 1);
+        var p = clamp(elapsed / 7500, 0, 1);
         drawMemoryPlanet(c, 640, 325, 235, time, clamp((p - .12) / .48, 0, 1), 0);
         var sun = c.createRadialGradient(250,110,5,250,110,250);
         sun.addColorStop(0,"rgba(242,220,168,.14)");
@@ -1065,7 +1065,7 @@
     }
 
     function drawStarImpact(c, elapsed, time) {
-        var p = clamp(elapsed / 7.4, 0, 1);
+        var p = clamp(elapsed / 7400, 0, 1);
         var flight = clamp(p / .52, 0, 1);
         var ease = 1 - Math.pow(1 - flight, 3);
         var impact = clamp((p - .48) / .075, 0, 1);
@@ -1401,7 +1401,7 @@
 
     function drawReturn(c, elapsed, time) {
         drawArena(c,time);
-        var p=clamp(elapsed/2.4,0,1);
+        var p=clamp(elapsed/2400,0,1);
         drawGameStone(c,500,340,1.62,1,time,.65*(1-p),.22*(1-p));
         c.save();
         c.globalAlpha=p*.25;
@@ -1414,7 +1414,7 @@
 
     function drawEndingAlone(c, elapsed, time) {
         drawArena(c,time);
-        var p=clamp(elapsed/7.2,0,1);
+        var p=clamp(elapsed/7200,0,1);
         var scale=1-p*.87;
         var x=500+p*185, y=340-p*165;
         drawGameStone(c,x,y,1.62*Math.max(.13,scale),1-p*.42,time,1-p,clamp(p*2.8,0,1));
@@ -1433,7 +1433,7 @@
 
     function drawStarArrival(c,elapsed,time){
         drawArena(c,time);
-        var p=clamp(elapsed/3.6,0,1),approach=p*p*(3-2*p);
+        var p=clamp(elapsed/3600,0,1),approach=p*p*(3-2*p);
         var curve=Math.sin(p*Math.PI)*48,starX=112+approach*276,starY=206-curve+Math.sin(time*.0017)*6;
         var stoneReact=Math.sin(time*.0021)*2.5+approach*3;
         c.save();
@@ -1477,7 +1477,7 @@
 
     function drawEndingTogether(c, elapsed, time) {
         drawArena(c,time);
-        var p=clamp(elapsed/5.4,0,1);
+        var p=clamp(elapsed/5400,0,1);
         var stoneX=492+Math.sin(p*Math.PI)*9;
         var stoneY=340+Math.sin(time*.003)*2.5;
         var starX=650+Math.sin(time*.0015)*5;
@@ -1539,7 +1539,7 @@
 
     function drawFinalRemnant(c, elapsed, time) {
         drawArena(c,time);
-        var p=clamp(elapsed/3.4,0,1);
+        var p=clamp(elapsed/3400,0,1);
         c.save();
         c.globalAlpha=clamp(1-p*.55,0,1);
         c.translate(500,472);c.rotate(Math.sin(time*.0015)*.12);c.translate(-500,-472);
@@ -1568,7 +1568,7 @@
         drawArena(c,time);
         var isDepartureCut = !!(current && current.kind==="cut");
         // На реплике портал уже открыт, но герои ещё не начали уходить.
-        var p = isDepartureCut ? clamp(elapsed/4.5,0,1) : 0;
+        var p = isDepartureCut ? clamp(elapsed/4500,0,1) : 0;
         var open = isDepartureCut ? (.32 + .68*clamp(p/.42,0,1)) : 1;
         var r = 28 + open*152;
 
