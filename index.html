@@ -1970,6 +1970,38 @@
                             </select>
                         </div>
                     </div>
+                    <style id="mbJoystickSettingsPreviewStyle">
+                        #mbJoystickSettingsPreview{display:block;margin:8px 0 12px;padding:10px 12px;border:1px solid rgba(130,205,255,.28);border-radius:12px;background:linear-gradient(145deg,rgba(15,24,43,.92),rgba(12,15,29,.94));}
+                        #joystickSelectedPreviewTitle{font-size:12px;font-weight:900;color:#d9f2ff;text-align:center;}
+                        #joystickSelectedPreviewNote{font-size:10px;color:#9db1ca;text-align:center;margin-top:4px;}
+                        #mbJoystickSettingsPreview .mbjsp-stage{display:flex;align-items:center;justify-content:center;overflow:visible;min-height:84px;margin:4px 0;}
+                        #joystickSelectedPreview{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;transform-origin:center center;flex:none;}
+                        #joystickSelectedPreview .mbjsp-label{font:900 9px Arial,sans-serif;color:rgba(255,255,255,.76);padding:0 0 4px 3px;white-space:nowrap;text-shadow:0 1px 4px #000;}
+                        #joystickSelectedPreview .mbjsp-grid{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px);gap:3px;}
+                        #joystickSelectedPreview .mbjsp-btn{width:46px;height:46px;box-sizing:border-box;border:1px solid rgba(213,202,255,.8);border-radius:13px;color:#fff;background:linear-gradient(145deg,rgba(72,61,112,.94),rgba(28,25,49,.95));box-shadow:0 3px 7px rgba(0,0,0,.5),inset 0 1px rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font:900 23px Arial,sans-serif;}
+                        #joystickSelectedPreview .mbjsp-diagonal{font-size:19px;color:#e4ddff;}
+                        #joystickSelectedPreview .mbjsp-center{width:46px;height:46px;box-sizing:border-box;border:1px solid rgba(255,255,255,.12);border-radius:13px;color:rgba(255,255,255,.35);background:rgba(8,8,18,.45);display:flex;align-items:center;justify-content:center;font-size:15px;}
+                        #joystickSelectedPreview.mbjsp-dpad4 .mbjsp-diagonal{visibility:hidden;}
+                        #joystickSelectedPreview.mbjsp-arcade .mbjsp-grid{display:flex;gap:4px;}
+                        #joystickSelectedPreview.mbjsp-arcade .mbjsp-btn{width:44px;height:44px;border-radius:12px;}
+                        #joystickSelectedPreview.mbjsp-arcade .mbjsp-diagonal,#joystickSelectedPreview.mbjsp-arcade .mbjsp-center{display:none;}
+                        #joystickSelectedPreview.mbjsp-arcade [data-dir="left"]{order:1;}
+                        #joystickSelectedPreview.mbjsp-arcade [data-dir="down"]{order:2;}
+                        #joystickSelectedPreview.mbjsp-arcade [data-dir="up"]{order:3;}
+                        #joystickSelectedPreview.mbjsp-arcade [data-dir="right"]{order:4;}
+                        #joystickSelectedPreview .mbjsp-analog-base{position:relative;width:160px;height:160px;border:3px solid rgba(255,255,255,.85);border-radius:50%;background:radial-gradient(circle,rgba(35,55,80,.24),rgba(20,25,48,.78));box-shadow:0 0 0 2px rgba(80,205,255,.28),0 0 18px rgba(64,192,255,.3);}
+                        #joystickSelectedPreview .mbjsp-analog-knob{position:absolute;left:50%;top:50%;width:38%;height:38%;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;background:radial-gradient(circle at 30% 25%,#ffffcc,#ffdd44 35%,#ffaa00 70%,#cc6600);box-shadow:0 0 14px #ffae23;}
+                        #joystickSelectedPreview .mbjsp-analog-arrow{position:absolute;color:rgba(255,255,255,.62);font:900 17px Arial,sans-serif;text-shadow:0 1px 3px #000;}
+                        #joystickSelectedPreview .mbjsp-up{top:7px;left:50%;transform:translateX(-50%);}
+                        #joystickSelectedPreview .mbjsp-down{bottom:7px;left:50%;transform:translateX(-50%);}
+                        #joystickSelectedPreview .mbjsp-left{left:7px;top:50%;transform:translateY(-50%);}
+                        #joystickSelectedPreview .mbjsp-right{right:7px;top:50%;transform:translateY(-50%);}
+                    </style>
+                    <div id="mbJoystickSettingsPreview">
+                        <div id="joystickSelectedPreviewTitle">Предпросмотр выбранного управления</div>
+                        <div class="mbjsp-stage"><div id="joystickSelectedPreview" aria-label="Предпросмотр выбранного джойстика"></div></div>
+                        <div id="joystickSelectedPreviewNote"></div>
+                    </div>
                     <div class="shop-item" id="joystickBehaviorRow" style="display:none;">
                         <div>
                             <strong>🕹️ Тип аналогового джойстика</strong>
@@ -2499,7 +2531,7 @@
 <script src="daily.js?v=10" defer></script>
 <script src="pass.js?v=15" defer></script>
 <script src="dandy.js?v=9" defer></script>
-<script src="game.js?v=205" defer></script>
+<script src="game.js?v=206" defer></script>
 <script src="battle.js?v=91" defer></script>
 <script src="supers.js?v=166" defer></script>
 <script src="anti_spiral_void_skill.js?v=14" defer></script>
@@ -2529,8 +2561,8 @@
 <script src="visuals.js" defer></script>
 
 <!-- ★★★ ДЖОЙСТИК — САМЫМ ПОСЛЕДНИМ ★★★ -->
-<script src="joystick.js?v=12" defer></script>
-<script src="joystick_training.js?v=7" defer></script>
+<script src="joystick.js?v=13" defer></script>
+<script src="joystick_training.js?v=8" defer></script>
 
 
 <script src="supabase-config.js?v=1" defer></script>
