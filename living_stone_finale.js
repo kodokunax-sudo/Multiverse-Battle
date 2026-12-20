@@ -540,9 +540,9 @@
             c.shadowColor = "#79dfff";
             c.shadowBlur = 34;
             drawStar(c, 0, 0, size * 1.2, time * .00012, "#8bdfff", 28);
-            c.shadowColor = "#ffdf85";
+            c.shadowColor = "#b8c9ff";
             c.shadowBlur = 22;
-            drawStar(c, 0, 0, size * .82, -time * .00016, "#ffe4a0", 18);
+            drawStar(c, 0, 0, size * .82, -time * .00016, "#c8d5ff", 18);
         }
         c.restore();
     }
@@ -1639,7 +1639,7 @@
         c.fillStyle=starGlow;c.fillRect(starX-195,starY-195,390,390);
 
         for(var trail=0;trail<9;trail++){
-            c.save();c.globalAlpha=(1-trail/9)*.42;c.fillStyle=trail%2?"#8bdfff":"#ffe6a3";
+            c.save();c.globalAlpha=(1-trail/9)*.42;c.fillStyle=trail%2?"#8bdfff":"#cbbfff";
             c.shadowColor=c.fillStyle;c.shadowBlur=14;
             c.beginPath();c.arc(starX-trail*12,starY+trail*6,4.5-trail*.34,0,Math.PI*2);c.fill();c.restore();
         }
@@ -1648,13 +1648,13 @@
         // Два тонких кольца вращаются вокруг Звезды в разных направлениях.
         for(var orbit=0;orbit<2;orbit++){
             c.save();c.translate(starX,starY);c.rotate(time*(orbit?-.0008:.00055));
-            c.globalAlpha=.23+approach*.16;c.strokeStyle=orbit?"#ffe6a3":"#8bdfff";
+            c.globalAlpha=.23+approach*.16;c.strokeStyle=orbit?"#cbbfff":"#8bdfff";
             c.lineWidth=orbit?1:1.8;c.beginPath();
             c.ellipse(0,0,55+orbit*13,24+orbit*8,0,0,Math.PI*2);c.stroke();c.restore();
         }
         for(var spark=0;spark<8;spark++){
             var a=time*.0012+spark*Math.PI/4,rad=42+Math.sin(time*.003+spark)*8;
-            c.globalAlpha=.4;c.fillStyle=spark%2?"#c7efff":"#ffe4a0";
+            c.globalAlpha=.4;c.fillStyle=spark%2?"#c7efff":"#c7caff";
             c.beginPath();c.arc(starX+Math.cos(a)*rad,starY+Math.sin(a)*rad*.58,1.8+(spark%3)*.5,0,Math.PI*2);c.fill();
         }
         c.globalAlpha=1;
@@ -1691,7 +1691,7 @@
 
         for(var spark=0;spark<12;spark++){
             var a=time*.0008+spark*2.399,dist=34+((time*.028+spark*19)%72);
-            c.globalAlpha=.28;c.fillStyle=spark%2?"#9de2ff":"#ffe3a2";
+            c.globalAlpha=.28;c.fillStyle=spark%2?"#9de2ff":"#c8c9ff";
             c.beginPath();c.arc(570+Math.cos(a)*dist,310+Math.sin(a)*dist*.7,1.5+(spark%3)*.55,0,Math.PI*2);c.fill();
         }
         c.globalAlpha=1;
@@ -1703,7 +1703,7 @@
         var pulse=1+Math.sin(time*.008)*.12,centerX=650,centerY=470;
         for(var ring=0;ring<3;ring++){
             var rp=(time*.00135+ring*.34)%1;
-            c.save();c.globalAlpha=(1-rp)*.32;c.strokeStyle=ring===1?"#ffe5a7":"#9de4ff";
+            c.save();c.globalAlpha=(1-rp)*.32;c.strokeStyle=ring===1?"#c9c1ff":"#9de4ff";
             c.lineWidth=2-rp*.7;c.shadowColor="#8bdfff";c.shadowBlur=9;
             c.beginPath();c.ellipse(centerX,centerY,34+rp*130,20+rp*76,0,0,Math.PI*2);c.stroke();c.restore();
         }
@@ -1711,7 +1711,7 @@
         for(var i=0;i<10;i++){
             var a=i*Math.PI/5+time*.0014,rad=54+Math.sin(time*.004+i)*8;
             c.save();c.globalAlpha=.38+.25*Math.sin(time*.005+i);
-            c.fillStyle=i%2?"#b5eaff":"#ffe4a0";c.shadowColor=c.fillStyle;c.shadowBlur=10;
+            c.fillStyle=i%2?"#b5eaff":"#c9c5ff";c.shadowColor=c.fillStyle;c.shadowBlur=10;
             c.beginPath();c.arc(centerX+Math.cos(a)*rad,centerY+Math.sin(a)*rad*.62,2.1+(i%3)*.45,0,Math.PI*2);c.fill();c.restore();
         }
         // Короткие световые штрихи подчёркивают смех, не превращая кадр во вспышку.
@@ -1785,7 +1785,7 @@
         c.strokeStyle="rgba(105,203,255,.82)";c.lineWidth=5;
         c.shadowColor="#70d8ff";c.shadowBlur=24;
         c.beginPath();c.ellipse(0,0,r*.58,r,0,0,Math.PI*2);c.stroke();
-        c.strokeStyle="rgba(255,222,156,.78)";c.lineWidth=2;
+        c.strokeStyle="rgba(190,190,255,.78)";c.lineWidth=2;
         c.beginPath();c.ellipse(0,0,r*.43,r*.84,0,0,Math.PI*2);c.stroke();
         c.strokeStyle="rgba(196,235,255,.45)";c.lineWidth=1.4;
         for(var rune=0;rune<12;rune++){
@@ -1846,7 +1846,7 @@
             var pa=portalSpark*Math.PI/9+time*.0014;
             var pr=34+open*112+Math.sin(time*.003+portalSpark)*7;
             c.save();c.globalAlpha=.22+.2*(.5+.5*Math.sin(time*.004+portalSpark));
-            c.fillStyle=portalSpark%2?"#a4e7ff":"#f8dfad";
+            c.fillStyle=portalSpark%2?"#a4e7ff":"#c8caff";
             c.shadowColor=c.fillStyle;c.shadowBlur=8;
             c.beginPath();c.arc(650+Math.cos(pa)*pr*.58,300+Math.sin(pa)*pr,1.8+(portalSpark%3)*.45,0,Math.PI*2);c.fill();
             c.restore();
