@@ -81,10 +81,15 @@
 
         // ★ Обрабатываем фиксированные кадры
         var framesProcessed = 0;
+        // Freeze the count for this browser frame. accumulator is reduced after each step,
+        // so recalculating the total inside the loop would mark an early step as final.
+        var totalStepsDueThisDisplayFrame = Math.min(
+            MAX_FRAMES_PER_LOOP,
+            Math.max(1, Math.floor((accumulator + 0.0001) / FRAME_TIME))
+        );
 
         while (accumulator >= FRAME_TIME && framesProcessed < MAX_FRAMES_PER_LOOP) {
-            var stepsDueThisDisplayFrame = Math.max(1, Math.floor((accumulator + 0.0001) / FRAME_TIME));
-            isLastFixedStep = framesProcessed >= stepsDueThisDisplayFrame - 1;
+            isLastFixedStep = framesProcessed >= totalStepsDueThisDisplayFrame - 1;
             // Копируем callback'и и очищаем хранилище
             // (чтобы callback'и могли зарегать новый RAF)
             var callbacks = [];
