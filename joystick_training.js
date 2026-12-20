@@ -480,8 +480,9 @@
                     s.joystickPositionY = clamp(y, marginY, 100 - marginY);
                 }
             } else {
-                var scale = Math.min(session.canvas.getBoundingClientRect().width / 400,
-                                     session.canvas.getBoundingClientRect().height / 500);
+                var outsideAnalog = !isButtonLayout(s) && s.joystickOutsideBattleArea === true;
+                var canvasRect = session.canvas.getBoundingClientRect();
+                var scale = outsideAnalog ? 1 : Math.min(canvasRect.width / 400, canvasRect.height / 500);
                 var change = ((event.clientX - drag.startX) + (event.clientY - drag.startY)) / 2;
                 s.joystickSize = clamp(drag.startLayout.size + change / Math.max(1, 80 * scale) * 100, 20, 160);
                 var sizeInput = panel.querySelector("#mbjtSize");
@@ -522,16 +523,25 @@
             ? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight, width: window.innerWidth, height: window.innerHeight }
             : (buttonMode && session.overlay ? session.overlay : session.canvas).getBoundingClientRect();
         var arenaScale = Math.min(arenaRect.width / 400, arenaRect.height / 500);
-        var scale = buttonMode ? normalized.size / 100 : arenaScale * normalized.size / 100;
+        var scale = buttonMode || outsideAnalog ? normalized.size / 100 : arenaScale * normalized.size / 100;
         session.preview.classList.toggle("mbjt-dpad", buttonMode);
         session.preview.classList.toggle("mbjt-analog", !buttonMode);
         session.preview.classList.toggle("mbjt-dpad4", buttonMode && s.mobileControlStyle === "dpad4");
         session.preview.classList.toggle("mbjt-arcade", buttonMode && s.mobileControlStyle === "arcade");
-        session.preview.style.left = (rect.left + rect.width * normalized.x / 100) + "px";
-        session.preview.style.top = (buttonMode
+        var previewX = rect.left + rect.width * normalized.x / 100;
+        var previewY = buttonMode
             ? rect.bottom - rect.height * normalized.y / 100 - (166 * scale)
-            : rect.top + rect.height * normalized.y / 100) + "px";
-        var analogDiameter = 160 * normalized.size / 100 * arenaScale;
+            : rect.top + rect.height * normalized.y / 100;
+        if (outsideAnalog) {
+            var viewportRadius = 80 * normalized.size / 100;
+            var marginX = Math.min(viewportRadius + 4, rect.width * 0.45);
+            var marginY = Math.min(viewportRadius + 4, rect.height * 0.45);
+            previewX = Math.max(marginX, Math.min(rect.width - marginX, previewX));
+            previewY = Math.max(marginY, Math.min(rect.height - marginY, previewY));
+        }
+        session.preview.style.left = previewX + "px";
+        session.preview.style.top = previewY + "px";
+        var analogDiameter = 160 * normalized.size / 100 * (outsideAnalog ? 1 : arenaScale);
         session.preview.style.width = buttonMode ? "150px" : analogDiameter + "px";
         session.preview.style.height = buttonMode ? "166px" : analogDiameter + "px";
         session.preview.style.transform = buttonMode ? "scale(" + scale + ")" : "translate(-50%,-50%)";
