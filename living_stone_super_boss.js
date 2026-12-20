@@ -689,7 +689,7 @@ n        }
             c.scale(gurrenScale, gurrenScale);
         }
         var markCardName = typeof window.getSecretHeartMainCardName === "function" ? window.getSecretHeartMainCardName() : "";
-        if ((markCardName === "Император Марк" || markCardName === "Антиспиральщик" || markCardName === "Анти-спираль" || markCardName === "Такаба" || markCardName === "Бог Усопп") && typeof window.drawSecretHeartTexture === "function" &&
+        if ((markCardName === "Император Марк" || markCardName === "Антиспиральщик" || markCardName === "Анти-спираль" || markCardName === "Такаба" || markCardName === "Бог Усопп" || markCardName === "Деку (100%)") && typeof window.drawSecretHeartTexture === "function" &&
             window.drawSecretHeartTexture(c, 0, 0, 13, markCardName, {rotation:0, damaged: ls2HitFlash > 0})) {
             if (typeof window.MBDrawGurrenHeadDrill === "function") window.MBDrawGurrenHeadDrill(c, 0, 0, 1);
             c.restore();
