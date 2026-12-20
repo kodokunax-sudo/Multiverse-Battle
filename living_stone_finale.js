@@ -1794,9 +1794,9 @@
         }
         c.restore();
 
-        // Звезда и игрок плавно входят в портал с правой стороны.
+        // Путеводная Звезда и игрок плавно входят в портал с правой стороны.
         var travel = p*p*(3-2*p);
-        var starX = 650 - travel*140;
+        var starX = 662 - travel*12;
         var starY = 470 - travel*172 + Math.sin(time*.006)*2;
         var heartX = 555 + travel*95;
         var heartY = 498 - travel*194;
@@ -1841,7 +1841,7 @@
             }
         }
 
-        // Световые потоки затягивают Звезду и сердце внутрь портала.
+        // Световые потоки затягивают Путеводную Звезду и сердце внутрь портала.
         for(var portalSpark=0;portalSpark<18;portalSpark++){
             var pa=portalSpark*Math.PI/9+time*.0014;
             var pr=34+open*112+Math.sin(time*.003+portalSpark)*7;
@@ -1851,7 +1851,7 @@
             c.beginPath();c.arc(650+Math.cos(pa)*pr*.58,300+Math.sin(pa)*pr,1.8+(portalSpark%3)*.45,0,Math.PI*2);c.fill();
             c.restore();
         }
-        // Кольцо портала слегка сжимается, когда Звезда и сердце проходят сквозь него.
+        // Кольцо портала слегка сжимается, когда Путеводная Звезда и сердце проходят сквозь него.
         if(p>.48){
             c.save();c.globalAlpha=(p-.48)*.35;c.strokeStyle="#d8f4ff";c.lineWidth=2;
             c.beginPath();c.ellipse(650,300,r*.48,r*.82,0,0,Math.PI*2);c.stroke();c.restore();
