@@ -6199,7 +6199,7 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
     } else if (n === "Деку (100%)") {
         // Изображение Деку повторяет походку Усоппа: отскок, наклон и
         // разворот по последнему горизонтальному направлению движения.
-        withSpriteMotion(!!(options && options.facingRight), function () {
+        withSpriteMotion(!(options && options.facingRight), function () {
             if (!drawDeku100HeartImage(ctx0, s)) {
                 // Старый вариант остаётся видимым, пока PNG загружается.
                 fillHeart(ctx0,s,"#29a84a","#63ff7b",1.8,"#28ff58");
