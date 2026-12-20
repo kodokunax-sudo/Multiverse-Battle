@@ -606,7 +606,7 @@ function createExplosion(x, y, damage) {
     livingStoneShake = Math.max(livingStoneShake, 10);
     var dxP = livingStonePlayer.x - x, dyP = livingStonePlayer.y - y;
     var distP = Math.sqrt(dxP * dxP + dyP * dyP);
-    var explosionAction = {type:"explosion",x:x,y:y,radius:40,damage:damage};
+    var explosionAction = {type:"explosion",x:x,y:y,radius:40,chainRadius:110,damage:damage};
     var explosionStandHit = false;
     if (livingStoneInvulnTimer <= 0 && typeof window.isStandUserStandActive === "function" &&
         window.isStandUserStandActive() && typeof window.dioAttackTouchesStand === "function") {
@@ -622,7 +622,7 @@ function createExplosion(x, y, damage) {
     } else if ((typeof window.MBGurrenHitboxTouchesCircle==="function" ? window.MBGurrenHitboxTouchesCircle(livingStonePlayer.x,livingStonePlayer.y,x,y,40,0) : distP<40+(typeof window.MBGurrenGetHitboxRadius==="function"?window.MBGurrenGetHitboxRadius(0):0)) && livingStoneInvulnTimer <= 0) {
         damageLivingStonePlayer(Math.floor(damage * 0.5), explosionAction);
     }
-    var chainRadius = 55;
+    var chainRadius = 110; // Цепная детонация достаёт вдвое дальше.
     for (var i = livingStoneAttacks.length - 1; i >= 0; i--) {
         var a = livingStoneAttacks[i];
         if (a.type === "falling_star") {
@@ -962,7 +962,8 @@ function livingStoneSpawnAttack() {
     }
 
     if (type === 9) {
-        var rainCount = isPhase2 ? (isPrimeAfterChase ? 9 : 20) : 14;
+        // Звёздный дождь стал реже вдвое: 14→7, 20→10, 9→5.
+        var rainCount = Math.ceil((isPhase2 ? (isPrimeAfterChase ? 9 : 20) : 14) * 0.5);
         for (var i = 0; i < rainCount; i++) {
             var rx = 20 + Math.random() * 360;
             var delay = i * Math.floor(80 / lsSpeedMult);
@@ -2457,7 +2458,11 @@ function checkLivingStoneCollisions() {
         } else if (a.type === "ring") {
             if (lsTouchesRing(a.x,a.y,a.radius,a.thickness)) hit = true;
         } else if (a.type === "spike" && a.warningTimer <= 0 && a.height > 10) {
-            if (lsTouchesRect(a.x-30,500-a.height,60,a.height)) hit = true;
+            if (a.wallSide === "left") {
+                if (lsTouchesRect(0,a.y-24,a.height,48)) hit = true;
+            } else if (a.wallSide === "right") {
+                if (lsTouchesRect(400-a.height,a.y-24,a.height,48)) hit = true;
+            } else if (lsTouchesRect(a.x-30,500-a.height,60,a.height)) hit = true;
         } else if (a.type === "laser") {
             if (lsTouchesRect(a.x-a.width/2,0,a.width,500)) hit = true;
         } else if (a.type === "gravity_well") {
@@ -3284,14 +3289,21 @@ function livingStoneRenderLoop() {
             ctx.stroke();
             ctx.restore();
         } else if (a.type === "spike") {
+            var isWallSpike = a.wallSide === "left" || a.wallSide === "right";
             if (a.warningTimer > 0) {
                 ctx.save();
                 ctx.globalAlpha = 0.3 + Math.abs(Math.sin(a.warningTimer * 0.3)) * 0.4;
                 ctx.fillStyle = "#ff4400";
-                ctx.fillRect(a.x - 30, 500 - 5, 60, 5);
                 ctx.strokeStyle = "#ffffff";
                 ctx.lineWidth = 1;
-                ctx.strokeRect(a.x - 30, 500 - 5, 60, 5);
+                if (isWallSpike) {
+                    var wallX = a.wallSide === "left" ? 0 : 395;
+                    ctx.fillRect(wallX, a.y - 24, 5, 48);
+                    ctx.strokeRect(wallX, a.y - 24, 5, 48);
+                } else {
+                    ctx.fillRect(a.x - 30, 500 - 5, 60, 5);
+                    ctx.strokeRect(a.x - 30, 500 - 5, 60, 5);
+                }
                 ctx.restore();
             } else if (a.height > 0) {
                 ctx.save();
@@ -3299,9 +3311,19 @@ function livingStoneRenderLoop() {
                 ctx.shadowColor = "#000000";
                 ctx.shadowBlur = 10;
                 ctx.beginPath();
-                ctx.moveTo(a.x - 30, 500);
-                ctx.lineTo(a.x, 500 - a.height);
-                ctx.lineTo(a.x + 30, 500);
+                if (a.wallSide === "left") {
+                    ctx.moveTo(0, a.y - 24);
+                    ctx.lineTo(a.height, a.y);
+                    ctx.lineTo(0, a.y + 24);
+                } else if (a.wallSide === "right") {
+                    ctx.moveTo(400, a.y - 24);
+                    ctx.lineTo(400 - a.height, a.y);
+                    ctx.lineTo(400, a.y + 24);
+                } else {
+                    ctx.moveTo(a.x - 30, 500);
+                    ctx.lineTo(a.x, 500 - a.height);
+                    ctx.lineTo(a.x + 30, 500);
+                }
                 ctx.closePath();
                 ctx.fill();
                 ctx.strokeStyle = "#8B7355";
