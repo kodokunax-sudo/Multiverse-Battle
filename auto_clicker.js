@@ -132,6 +132,7 @@
             owner.autoClicker = config;
         }
         config.unlocked = config.unlocked === true;
+        config.closed = config.closed === true;
         config.markersHidden = config.markersHidden === true;
         config.bossFarmUnlocked = config.bossFarmUnlocked === true;
         config.activePreset = typeof config.activePreset === "string" ? config.activePreset : "";
@@ -202,8 +203,14 @@
         }
         if (config.unlocked) {
             content.innerHTML =
-                '<div style="font-size:13px;color:#b9c9dd;line-height:1.5;margin-bottom:12px;">Авто-кликер открыт. Можно настроить до 4 точек касания и отдельный интервал для каждой.</div>' +
-                '<button type="button" class="btn btn-primary" style="width:100%;padding:11px;" onclick="window.MBAutoClickerOpen()">🖱️ Открыть авто-кликер</button>';
+                '<div style="font-size:13px;color:#b9c9dd;line-height:1.5;margin-bottom:10px;">' +
+                    (config.closed
+                        ? 'Авто-кликер полностью закрыт. Точки и настройки сохранены.'
+                        : 'Авто-кликер открыт. Можно настроить до 4 точек касания и отдельный интервал для каждой.') +
+                '</div>' +
+                '<button type="button" class="btn btn-primary" style="width:100%;padding:11px;margin-bottom:7px;" onclick="window.MBAutoClickerOpen()">🖱️ Открыть авто-кликер</button>' +
+                (config.closed ? '' :
+                    '<button type="button" style="width:100%;padding:9px;border:1px solid #d97888;border-radius:9px;background:#552b3b;color:#fff;font-weight:900;" onclick="window.MBAutoClickerCloseCompletely()">✕ Полностью закрыть авто-кликер</button>');
             return;
         }
         var canBuy = (typeof mode !== "undefined" && mode === "moder") ||
@@ -535,7 +542,7 @@
         var config = ensureConfig();
         // Points remain visible/editable on Battle > Fight even when the
         // settings panel is closed and the clicker is stopped.
-        if (config.markersHidden || isBossFightActive() || !isBattleFightTabActive() || !config.points.length) {
+        if (config.closed || config.markersHidden || isBossFightActive() || !isBattleFightTabActive() || !config.points.length) {
             markerLayer.style.display = "none";
             return;
         }
@@ -725,11 +732,35 @@
     }
 
     function openPanel() {
-        if (!ensureConfig().unlocked) return;
+        var config = ensureConfig();
+        if (!config.unlocked) return;
+        if (config.closed) {
+            config.closed = false;
+            saveConfig();
+        }
         ensurePanel();
         panelOpen = true;
         panel.style.display = isBossFightActive() ? "none" : "block";
         renderPanel();
+        renderShopCard();
+    }
+
+    function closeCompletely() {
+        var config = ensureConfig();
+        if (!config.unlocked) return;
+        // This is a reversible hide, not a refund or data reset.
+        // Stop all active timers and preserve purchased access and point setup.
+        config.closed = true;
+        saveConfig();
+        closePointSettings();
+        if (captureOverlay) cancelCapture();
+        stop();
+        panelOpen = false;
+        if (panel) panel.style.display = "none";
+        if (launcher) launcher.style.display = "none";
+        if (markerLayer) markerLayer.style.display = "none";
+        renderShopCard();
+        notify("Авто-кликер полностью закрыт. Покупка и настройки сохранены.", "#8dcae8");
     }
 
     function closePanel() {
@@ -1257,6 +1288,15 @@
         ensureLauncher();
         ensureMarkerLayer();
 
+        if (config.closed) {
+            if (running) stop();
+            panelOpen = false;
+            if (panel) panel.style.display = "none";
+            launcher.style.display = "none";
+            markerLayer.style.display = "none";
+            return;
+        }
+
         var bossFight = isBossFightActive();
         var fightTab = isBattleFightTabActive();
 
@@ -1280,6 +1320,7 @@
 
     window.MBAutoClickerPurchase = purchase;
     window.MBAutoClickerOpen = openPanel;
+    window.MBAutoClickerCloseCompletely = closeCompletely;
     window.MBAutoClickerRenderShop = renderShopCard;
     window.MBAutoClickerStop = stop;
 
