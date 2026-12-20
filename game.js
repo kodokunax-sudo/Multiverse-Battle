@@ -3119,11 +3119,23 @@ function _unlockGameAudio() {
     try {
         if (!window.__mbExclusiveBossMusicOwner &&
             typeof currentMusic !== 'undefined' && currentMusic &&
-            (typeof musicEnabled === 'undefined' || musicEnabled)) {
+            (typeof musicEnabled === 'undefined' || musicEnabled) &&
+            (currentMusic.paused || currentMusic.ended)) {
             var p = currentMusic.play();
-            if (p && p.catch) p.catch(function () {});
+            if (p && typeof p.then === "function") {
+                p.then(function() {
+                    window.__mbMusicNeedsUserGesture = false;
+                }).catch(function(error) {
+                    window.__mbMusicNeedsUserGesture = !!(error && error.name === "NotAllowedError");
+                    if (error && error.name !== "NotAllowedError" && error.name !== "AbortError") {
+                        console.warn("[MB MUSIC] Не удалось возобновить музыку:", error);
+                    }
+                });
+            }
         }
-    } catch(e) {}
+    } catch(e) {
+        console.warn("[MB MUSIC] Ошибка повторного запуска:", e);
+    }
     if (typeof window.MBRetryPendingChaseMusic === 'function') {
         try { window.MBRetryPendingChaseMusic(); } catch(e) {}
     }
@@ -3132,6 +3144,8 @@ window.MBUnlockGameAudio = _unlockGameAudio;
 window.addEventListener('pointerdown', _unlockGameAudio, true);
 window.addEventListener('keydown', _unlockGameAudio, true);
 window.addEventListener('touchstart', _unlockGameAudio, { capture: true, passive: true });
+// Резервный путь для браузеров/устройств, где pointerdown не приходит.
+window.addEventListener('click', _unlockGameAudio, true);
 function _playUISound(freq, type, dur, vol) {
     if (vol === undefined) vol = 0.1;
     var soundMaster = arenaSettings && Number.isFinite(Number(arenaSettings.soundVolume))
@@ -3272,6 +3286,21 @@ function playMenuPlaylistTrack() {
         currentMusic = audio;
         menuPlaylistPreviousPath = trackPath;
         window.__mbChaseMusicMuted = false;
+        // Если загрузка трека завершилась уже после жеста пользователя,
+        // повторяем play() на canplay, когда браузер разрешает запуск.
+        audio.addEventListener("canplay", function() {
+            if (!menuPlaylistActive || currentMusic !== audio ||
+                !window.__mbUserHasInteracted || !audio.paused) return;
+            try {
+                var retry = audio.play();
+                if (retry && typeof retry.catch === "function") {
+                    retry.then(function() { window.__mbMusicNeedsUserGesture = false; })
+                        .catch(function(error) {
+                            window.__mbMusicNeedsUserGesture = !!(error && error.name === "NotAllowedError");
+                        });
+                }
+            } catch (error) {}
+        }, { once: true });
         audio.addEventListener("ended", function() {
             if (!menuPlaylistActive || currentMusic !== audio) return;
             playMenuPlaylistTrack();
@@ -3286,12 +3315,18 @@ function playMenuPlaylistTrack() {
         try {
             var request = audio.play();
             if (request && typeof request.catch === "function") {
-                request.catch(function(error) {
+                request.then(function() {
+                    window.__mbMusicNeedsUserGesture = false;
+                }).catch(function(error) {
                     // pause() может отменить ещё не завершившийся play(). Это штатная
                     // гонка при переключении треков, а не ошибка самого аудиофайла.
                     if (!menuPlaylistActive || currentMusic !== audio) return;
-                    if (error && (error.name === "NotAllowedError" || error.name === "AbortError")) return;
-                    console.warn("[MB MUSIC] Ошибка воспроизведения:", trackPath, error);
+                    if (error && error.name === "AbortError") return;
+                    if (error && error.name === "NotAllowedError") {
+                        window.__mbMusicNeedsUserGesture = true;
+                        return;
+                    }
+                    console.error("[MB MUSIC] Не удалось воспроизвести трек:", trackPath, error);
                 });
             }
         } catch (error) {}
@@ -3306,6 +3341,7 @@ function initMusic() {
     if (!musicLoadedCallbackBound && typeof window.onMusicLoaded === "function") {
         musicLoadedCallbackBound = true;
         window.onMusicLoaded(function() {
+            window.__mbMusicLoaderReady = true;
             if (musicEnabled) startMainMusic();
         });
     }
@@ -3325,6 +3361,14 @@ function startMainMusic() {
     musicEnabled = true;
     window.__mbChaseMusicMuted = false;
     initMusic();
+    // Важно: не создавать первый Audio раньше, чем загрузчик установит
+    // Audio-патч и подготовит Blob URL из Cache API.
+    if (typeof window.onMusicLoaded === "function" && window.__musicLoaded !== true) {
+        window.__mbMusicStartPending = true;
+        return;
+    }
+    window.__mbMusicLoaderReady = true;
+    window.__mbMusicStartPending = false;
     if (menuPlaylistActive && currentMusic) {
         try {
             var resumed = currentMusic.play();
