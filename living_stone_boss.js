@@ -988,6 +988,33 @@ function livingStoneSpawnAttack() {
         if (typeof playArenaSound === 'function') playArenaSound(180, 'sine', 0.8, 0.15);
     }
     
+    // КАМЕННЫЕ ШИПЫ ИЗ ТЕЛА: снаряды вырываются из корпуса веером к игроку.
+    if (type === 19) {
+        var spikeCount = isPhase2 ? 5 : 3;
+        var aimAngle = Math.atan2(livingStonePlayer.y - livingStoneBoss.y,
+            livingStonePlayer.x - livingStoneBoss.x);
+        var spikeSpread = isPhase2 ? 0.66 : 0.48;
+        var spikeSpeed = (isPhase2 ? 4.0 : 3.35) * speedMult;
+        for (var bodySpike = 0; bodySpike < spikeCount; bodySpike++) {
+            var spreadT = bodySpike / Math.max(1, spikeCount - 1) - 0.5;
+            var spikeAngle = aimAngle + spreadT * spikeSpread;
+            var startX = livingStoneBoss.x + Math.cos(spikeAngle) * (livingStoneBoss.size * 0.72);
+            var startY = livingStoneBoss.y + Math.sin(spikeAngle) * (livingStoneBoss.size * 0.72);
+            livingStoneAttacks.push({
+                type: "stone_spike", x: startX, y: startY,
+                vx: Math.cos(spikeAngle) * spikeSpeed,
+                vy: Math.sin(spikeAngle) * spikeSpeed,
+                size: isPhase2 ? 13 : 11,
+                rotation: spikeAngle + Math.PI / 2,
+                damage: Math.floor((isPhase2 ? 9 : 7) * dmgMult),
+                delay: bodySpike * 4,
+                life: livingStoneProjectileLife(210),
+                color: bodySpike % 2 ? "#9a8064" : "#c0a27d"
+            });
+        }
+        if (typeof playArenaSound === "function") playArenaSound(115, "sawtooth", 0.16, 0.07);
+    }
+
     if (type === 10 && isPhase2) {
         for (var i = 0; i < 5; i++) {
             var x = 30 + i * 85 + Math.random() * 30;
@@ -2349,6 +2376,11 @@ function updateLivingStoneAttacks() {
         if (a.type === "rock") {
             a.x += a.vx; a.y += a.vy; a.rotation += a.rotSpeed;
             if (a.y > 520 || a.y < -150 || a.x < -100 || a.x > 500) livingStoneAttacks.splice(i, 1);
+        } else if (a.type === "stone_spike") {
+            if (a.delay > 0) a.delay--;
+            else { a.x += a.vx; a.y += a.vy; }
+            a.life--;
+            if (a.life <= 0 || a.x < -35 || a.x > 435 || a.y < -35 || a.y > 535) livingStoneAttacks.splice(i, 1);
         } else if (a.type === "ring") {
             a.radius += a.growth;
             if (a.radius > a.maxRadius) livingStoneAttacks.splice(i, 1);
@@ -2442,7 +2474,7 @@ function checkLivingStoneCollisions() {
     for (var i = 0; i < livingStoneAttacks.length; i++) {
         var a = livingStoneAttacks[i];
         if (a.type === "reflected") continue;
-        if ((a.type === "rock" || a.type === "homing" || a.type === "orb" ||
+        if ((a.type === "rock" || a.type === "stone_spike" || a.type === "homing" || a.type === "orb" ||
              a.type === "falling_star" || a.type === "gravity_stone") &&
             typeof window.MBImAuraTryDestroyAttack === "function" &&
             window.MBImAuraTryDestroyAttack(a, a.x, a.y, px, py)) {
@@ -2453,8 +2485,10 @@ function checkLivingStoneCollisions() {
         }
         var dioStandHit=!!(dioStoneStand&&typeof window.dioAttackTouchesStand==="function"&&window.dioAttackTouchesStand(dioStoneCtx,a));
         var hit = false;
-        if (a.type === "rock" || a.type === "homing" || a.type === "orb" || a.type === "falling_star") {
-            if (lsTouchesCircle(a.x,a.y,a.size)) hit = true;
+        if (a.type === "rock" || a.type === "stone_spike" || a.type === "homing" || a.type === "orb" || a.type === "falling_star") {
+            if (a.type !== "stone_spike" || (Number(a.delay) || 0) <= 0) {
+                if (lsTouchesCircle(a.x,a.y,a.size)) hit = true;
+            }
         } else if (a.type === "ring") {
             if (lsTouchesRing(a.x,a.y,a.radius,a.thickness)) hit = true;
         } else if (a.type === "spike" && a.warningTimer <= 0 && a.height > 10) {
@@ -2866,17 +2900,17 @@ function livingStoneRenderLoop() {
             livingStoneTypeTimer--;
             if (livingStoneTypeTimer <= 0) {
                 if (livingStoneState === "phase2") {
-                    var allowedP2 = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+                    var allowedP2 = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 19];
                     // Prime's five new post-chase patterns live in its own controller, not the regular boss pool.
                     if (primeAfterChase) allowedP2.push(13, 14, 15, 16, 17, 18);
                     livingStoneAttackType = allowedP2[Math.floor(Math.random() * allowedP2.length)];
                     livingStoneTypeTimer = Math.floor(((primeAfterChase ? 145 : 200) +
                         Math.random() * (primeAfterChase ? 115 : 200)) / lsSpeedMult);
                 } else {
-                    livingStoneAttackType = Math.floor(Math.random() * 10);
+                    livingStoneAttackType = Math.random() < 0.18 ? 19 : Math.floor(Math.random() * 10);
                     livingStoneTypeTimer = Math.floor((250 + Math.random() * 250) / lsSpeedMult);
                 }
-                var typeNames = ["КАМНЕПАД", "КОЛЬЦО", "ОБЛОМКИ", "ГОМИНГ", "ЛАЗЕР", "ВЕЕР", "ДОЖДЬ КАМНЕЙ", "СПИРАЛЬ", "ЧЁРНАЯ ДЫРА", "НЕБЕСНЫЙ ЛИВЕНЬ", "РАЗЛОМ", "СТЕНА", "МЕГА-ЛАЗЕР", "ПЕРЕКРЁСТНЫЙ РАЗЛОМ", "МЕТЕОРНЫЙ ДОЖДЬ", "РАЗЛОМНЫЕ ШИПЫ", "ДВА ОТКРЫТЫХ КОРИДОРА", "ДВОЙНОЙ ПРЕСС", "РАЗДРОБЛЕННАЯ ОХОТА"];
+                var typeNames = ["КАМНЕПАД", "КОЛЬЦО", "ОБЛОМКИ", "ГОМИНГ", "ЛАЗЕР", "ВЕЕР", "ДОЖДЬ КАМНЕЙ", "СПИРАЛЬ", "ЧЁРНАЯ ДЫРА", "НЕБЕСНЫЙ ЛИВЕНЬ", "РАЗЛОМ", "СТЕНА", "МЕГА-ЛАЗЕР", "ПЕРЕКРЁСТНЫЙ РАЗЛОМ", "МЕТЕОРНЫЙ ДОЖДЬ", "РАЗЛОМНЫЕ ШИПЫ", "ДВА ОТКРЫТЫХ КОРИДОРА", "ДВОЙНОЙ ПРЕСС", "РАЗДРОБЛЕННАЯ ОХОТА", "КАМЕННЫЕ ШИПЫ ИЗ ТЕЛА"];
                 spawnLivingStoneText(200, 60, typeNames[livingStoneAttackType], "#888888", 60);
             }
         }
@@ -3133,6 +3167,32 @@ function livingStoneRenderLoop() {
             ctx.fill();
             ctx.strokeStyle = "#5a4030";
             ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.restore();
+        } else if (a.type === "stone_spike") {
+            ctx.save();
+            ctx.translate(a.x, a.y);
+            ctx.rotate(a.rotation || 0);
+            ctx.globalAlpha = Number(a.delay) > 0 ? 0.55 : 1;
+            ctx.shadowColor = "#d1b28a";
+            ctx.shadowBlur = reduceBossEffects ? 4 : 12;
+            ctx.fillStyle = a.color || "#a88a68";
+            ctx.beginPath();
+            ctx.moveTo(0, -a.size * 1.55);
+            ctx.lineTo(a.size * 0.62, -a.size * 0.05);
+            ctx.lineTo(a.size * 0.38, a.size * 0.78);
+            ctx.lineTo(-a.size * 0.38, a.size * 0.78);
+            ctx.lineTo(-a.size * 0.62, -a.size * 0.05);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = "#5a4030";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.strokeStyle = "rgba(255,235,205,.8)";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(0, -a.size * 1.35);
+            ctx.lineTo(-a.size * 0.18, -a.size * 0.1);
             ctx.stroke();
             ctx.restore();
         } else if (a.type === "falling_star") {
