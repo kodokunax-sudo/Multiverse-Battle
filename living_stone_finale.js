@@ -16,6 +16,7 @@
     var oldOverflow = "", dpr = 1, viewW = 1000, viewH = 600;
     var lastNow = 0;
     var aftermathModelCanvas = null, aftermathModelCtx = null, aftermathShardLayouts = null;
+    var riftStarfieldCanvas = null, riftPlanetCanvas = null;
 
     function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
     function hasOwn(o, key) { return !!o && Object.prototype.hasOwnProperty.call(o, key); }
@@ -89,14 +90,20 @@
         addDialogue("Супер Живой Камень", "Во время этого путешествия он впитал невероятное количество звёздной энергии.\n\nНастолько огромное, что представить её настоящий масштаб практически невозможно.", "stellar_absorption");
         addDialogue("Супер Живой Камень", "Он прошёл через события, которые невозможно описать обычными понятиями пространства и времени.", "stellar_absorption");
 
-        // Только теперь появляется сознание и начинается история Супер Живого Камня.
+        // Теперь пробуждается именно первая форма: Живой Камень, а не Супер-форма.
         addCut("stone_awakening", 9);
         addDialogue("Супер Живой Камень", "И тогда произошло нечто совершенно необычное.\n\nОбычный камень обрёл сознание.", "stone_awakened");
+        addDialogue("Супер Живой Камень", "Так родился не Супер Живой Камень.\n\nТогда появился просто Живой Камень. Это была его первая осознанная форма.", "stone_awakened");
         addDialogue("Супер Живой Камень", "Впервые за 7,3 миллиарда лет существования он смог мыслить, говорить, чувствовать и осознавать самого себя.", "stone_awakened");
-        addDialogue("Супер Живой Камень", "Он получил возможности, выходившие далеко за пределы привычной реальности.\n\nОн мог менять свою размерность, существовать в разных измерениях и присутствовать во множестве реальностей одновременно.", "stone_awakened");
-        addDialogue("Супер Живой Камень", "Он обрёл абсолютное бессмертие.\n\nЕго невозможно уничтожить. Никаким известным способом.", "stone_awakened");
+        addDialogue("Супер Живой Камень", "Сначала он учился понимать собственную энергию, менять форму и управлять силами, которые раньше были ему недоступны.", "stone_awakened");
+        addDialogue("Супер Живой Камень", "Но это было лишь начало. Живой Камень продолжал развиваться, а поглощённая энергия постепенно меняла саму его природу.");
 
-        addCut("return", 2.4);
+        addCut("geometry", 4.5);
+        addDialogue("Супер Живой Камень", "Со временем он научился менять собственную размерность, проходить между измерениями и существовать сразу во множестве реальностей.");
+        addDialogue("Супер Живой Камень", "Его тело стало абсолютно неуничтожимым. Он обрёл бессмертие, которое уже не зависело от законов какой-либо одной вселенной.");
+        addDialogue("Супер Живой Камень", "Так обычный Живой Камень стал Супер Живым Камнем.");
+
+                addCut("return", 2.4);
         addDialogue("Супер Живой Камень", "Но вместе с этим он обнаружил одну проблему.\n\nПрактически ничто больше не могло его удивить.");
         addDialogue("Супер Живой Камень", "Он мог получить всё, чего пожелает. Мог навсегда избавиться от неприятных чувств и оставить только счастье и удовольствие.");
         addDialogue("Супер Живой Камень", "Но тогда он понял одну простую вещь.");
@@ -465,6 +472,7 @@
     }
 
     function drawFinaleCinematicFX(c,scene,elapsed,time) {
+        if(scene==="reality_rift"||scene==="rift_aftermath") return;
         var reduced=finaleFxReduced();
         var quality=reduced?.55:1;
         var count=function(n){return Math.max(1,Math.floor(n*quality));};
@@ -1624,245 +1632,371 @@
     }
 
 
-    function drawRealityRift(c, elapsed, time) {
-        var p=clamp(elapsed/12500,0,1);
-        var tear=clamp((p-.08)/.48,0,1),collapse=clamp((p-.25)/.7,0,1);
-        var reduced=finaleFxReduced(),cx=492,cy=288,pulse=.5+.5*Math.sin(time*.0048);
-        drawSky(c,time,true);
-        c.save();
-        var bend=tear*.075*Math.sin(time*.009);
-        c.translate(640,325);c.scale(1+bend,1-bend*.72);c.translate(-640,-325);
-        c.globalAlpha=1-collapse*.84;drawMemoryPlanet(c,640,325,235,time,1,Math.max(tear,collapse));
-        c.restore();
+    function appendRiftStar(c, x, y, outer, inner, points, rotation) {
+        var count = points || 4, rot = rotation || 0;
+        for (var i = 0; i < count * 2; i++) {
+            var a = rot - Math.PI / 2 + i * Math.PI / count;
+            var radius = i % 2 === 0 ? outer : inner;
+            var px = x + Math.cos(a) * radius, py = y + Math.sin(a) * radius;
+            if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+        }
+        c.closePath();
+    }
 
-        var voidRadius=75+tear*260;
-        var glow=c.createRadialGradient(cx,cy,3,cx,cy,voidRadius);
-        glow.addColorStop(0,"rgba(1,1,8,.99)");glow.addColorStop(.22,"rgba(8,5,25,.96)");
-        glow.addColorStop(.44,"rgba(59,33,115,.56)");glow.addColorStop(.7,"rgba(66,157,191,.2)");
-        glow.addColorStop(1,"rgba(15,9,38,0)");
-        c.fillStyle=glow;c.fillRect(cx-voidRadius,cy-voidRadius,voidRadius*2,voidRadius*2);
+    function traceRiftStar(c, x, y, outer, inner, points, rotation) {
+        c.beginPath();
+        appendRiftStar(c, x, y, outer, inner, points, rotation);
+    }
 
-        // Разрез реальности расширяется, его края вибрируют на разных частотах.
-        c.save();c.translate(cx,cy);c.rotate(Math.sin(time*.0008)*.04);c.scale(1+tear*.18,1+tear*.08);
-        c.fillStyle="rgba(1,1,10,.98)";c.beginPath();
-        c.moveTo(-12,-290);c.lineTo(27,-215);c.lineTo(-21,-145);c.lineTo(19,-77);
-        c.lineTo(-31,-8);c.lineTo(24,64);c.lineTo(-13,137);c.lineTo(22,290);
-        c.lineTo(-34,204);c.lineTo(4,128);c.lineTo(-39,46);c.lineTo(5,-30);
-        c.lineTo(-33,-108);c.lineTo(13,-186);c.closePath();c.fill();
-        for(var edge=0;edge<3;edge++){
-            c.strokeStyle=edge===0?"rgba(108,220,255,.98)":(edge===1?"rgba(177,117,255,.95)":"rgba(246,227,255,.64)");
-            c.shadowColor=edge===1?"#a56aff":"#68cfff";c.shadowBlur=reduced?3:(edge===2?10:25);
-            c.lineWidth=edge===0?2.5:(edge===1?4.5:1.2);
-            c.beginPath();c.moveTo((edge-1)*11,-285);
-            for(var seg=0;seg<13;seg++){
-                var yy=-285+seg*47,xx=Math.sin(time*.0026+seg*1.8+edge)*26+(seg%3-1)*13+(edge-1)*9;
-                c.lineTo(xx,yy);
+    function ensureRiftStarfield() {
+        if (riftStarfieldCanvas) return true;
+        try {
+            var image = document.createElement("canvas");
+            image.width = 1000; image.height = 600;
+            var g = image.getContext("2d");
+            if (!g) return false;
+            var bg = g.createLinearGradient(0, 0, 0, 600);
+            bg.addColorStop(0, "#02030d"); bg.addColorStop(.52, "#090d25"); bg.addColorStop(1, "#02040b");
+            g.fillStyle = bg; g.fillRect(0, 0, 1000, 600);
+
+            var nebulaA = g.createRadialGradient(220, 170, 5, 220, 170, 360);
+            nebulaA.addColorStop(0, "rgba(91,70,173,.34)");
+            nebulaA.addColorStop(.48, "rgba(36,75,142,.17)");
+            nebulaA.addColorStop(1, "rgba(0,0,0,0)");
+            g.fillStyle = nebulaA; g.fillRect(0, 0, 590, 530);
+            var nebulaB = g.createRadialGradient(770, 390, 8, 770, 390, 330);
+            nebulaB.addColorStop(0, "rgba(34,136,161,.2)");
+            nebulaB.addColorStop(.5, "rgba(85,55,143,.12)");
+            nebulaB.addColorStop(1, "rgba(0,0,0,0)");
+            g.fillStyle = nebulaB; g.fillRect(440, 80, 560, 520);
+
+            g.save();
+            g.globalAlpha = .14; g.lineWidth = 28; g.lineCap = "round";
+            g.strokeStyle = "#5265a7";
+            g.beginPath(); g.moveTo(-50, 390); g.bezierCurveTo(180, 190, 340, 540, 610, 285); g.stroke();
+            g.strokeStyle = "#387b93";
+            g.beginPath(); g.moveTo(420, -40); g.bezierCurveTo(550, 170, 800, 140, 1070, 40); g.stroke();
+            g.restore();
+
+            for (var i = 0; i < 104; i++) {
+                var x = (i * 197.37 + 31) % 1000;
+                var y = (i * 113.91 + 19) % 580;
+                var tier = i % 13 === 0 ? 3 : (i % 5 === 0 ? 2 : 1);
+                var radius = tier === 3 ? 3.8 : (tier === 2 ? 2.25 : .85 + (i % 3) * .22);
+                var color = i % 9 === 0 ? "#d9c9ff" : (i % 7 === 0 ? "#9deaff" : (i % 4 === 0 ? "#fff0d4" : "#cbd8ef"));
+                if (tier === 3) {
+                    var halo = g.createRadialGradient(x, y, .2, x, y, 15);
+                    halo.addColorStop(0, "rgba(205,224,255,.62)");
+                    halo.addColorStop(.3, "rgba(145,176,255,.18)");
+                    halo.addColorStop(1, "rgba(90,120,255,0)");
+                    g.fillStyle = halo; g.beginPath(); g.arc(x, y, 15, 0, Math.PI * 2); g.fill();
+                    g.globalAlpha = .95; g.fillStyle = color;
+                    traceRiftStar(g, x, y, radius, radius * .2, i % 2 ? 4 : 6, i * .31); g.fill();
+                    g.strokeStyle = "rgba(240,246,255,.78)"; g.lineWidth = .7;
+                    g.beginPath(); g.moveTo(x - radius * 2.1, y); g.lineTo(x + radius * 2.1, y);
+                    g.moveTo(x, y - radius * 2.1); g.lineTo(x, y + radius * 2.1); g.stroke();
+                } else if (tier === 2) {
+                    g.globalAlpha = .88; g.fillStyle = color;
+                    traceRiftStar(g, x, y, radius, radius * .25, 4, i * .47); g.fill();
+                } else {
+                    g.globalAlpha = .45 + (i % 4) * .1;
+                    g.fillStyle = color; g.beginPath(); g.arc(x, y, radius, 0, Math.PI * 2); g.fill();
+                }
             }
-            c.stroke();
+            g.globalAlpha = 1;
+            riftStarfieldCanvas = image;
+            return true;
+        } catch (e) {
+            riftStarfieldCanvas = null;
+            return false;
+        }
+    }
+
+    function ensureRiftPlanet() {
+        if (riftPlanetCanvas) return true;
+        try {
+            var image = document.createElement("canvas");
+            image.width = 470; image.height = 470;
+            var g = image.getContext("2d");
+            if (!g) return false;
+            g.translate(235, 235);
+            drawMemoryPlanet(g, 0, 0, 235, 0, 1, 0);
+            riftPlanetCanvas = image;
+            return true;
+        } catch (e) {
+            riftPlanetCanvas = null;
+            return false;
+        }
+    }
+
+    function drawRiftSpaceBackground(c, time) {
+        if (ensureRiftStarfield()) c.drawImage(riftStarfieldCanvas, 0, 0);
+        else {
+            var bg = c.createLinearGradient(0, 0, 0, 600);
+            bg.addColorStop(0, "#02030d"); bg.addColorStop(1, "#080d22");
+            c.fillStyle = bg; c.fillRect(0, 0, 1000, 600);
+        }
+        var flares = [
+            [118, 102, 4.2, "#c8ddff"], [292, 408, 3.1, "#b8a8ff"],
+            [421, 76, 2.5, "#a9efff"], [706, 126, 4.7, "#e4dcff"],
+            [885, 300, 3.5, "#9feaff"], [794, 512, 2.7, "#fff0d4"],
+            [170, 538, 2.3, "#a9d8ff"]
+        ];
+        for (var i = 0; i < flares.length; i++) {
+            var star = flares[i], pulse = .38 + .62 * (.5 + .5 * Math.sin(time * (.0011 + i * .00009) + i * 1.7));
+            c.save(); c.globalAlpha = pulse;
+            c.fillStyle = star[3]; c.strokeStyle = star[3]; c.lineWidth = .8;
+            traceRiftStar(c, star[0], star[1], star[2] * (1 + pulse * .16), star[2] * .18, i % 2 ? 4 : 6, time * .00003 + i);
+            c.fill();
+            c.beginPath(); c.moveTo(star[0] - star[2] * 2.4, star[1]); c.lineTo(star[0] + star[2] * 2.4, star[1]);
+            c.moveTo(star[0], star[1] - star[2] * 2.4); c.lineTo(star[0], star[1] + star[2] * 2.4); c.stroke();
+            c.restore();
+        }
+    }
+
+    function drawRealityRift(c, elapsed, time) {
+        var p = clamp(elapsed / 12500, 0, 1);
+        var tear = clamp((p - .08) / .48, 0, 1);
+        var collapse = clamp((p - .25) / .7, 0, 1);
+        var reduced = finaleFxReduced(), cx = 492, cy = 288;
+        drawRiftSpaceBackground(c, time);
+
+        if (ensureRiftPlanet()) {
+            var bend = Math.sin(time * .0008) * tear * .018;
+            c.save(); c.translate(640, 325); c.rotate(bend);
+            c.globalAlpha = 1 - collapse * .9;
+            c.drawImage(riftPlanetCanvas, -235, -235);
+            c.restore();
+        } else {
+            c.save(); c.globalAlpha = 1 - collapse * .9;
+            c.fillStyle = "#1b5368"; c.beginPath(); c.arc(640, 325, 235, 0, Math.PI * 2); c.fill(); c.restore();
+        }
+
+        // Wide lensing bands bend the starfield toward the tear.
+        c.save(); c.globalAlpha = .06 + tear * .2; c.strokeStyle = "#83c9e8"; c.lineWidth = 1.1;
+        c.beginPath();
+        for (var line = 0; line < 11; line++) {
+            var y = 28 + line * 54;
+            c.moveTo(0, y);
+            c.bezierCurveTo(260, y + tear * 44, 366, cy + (y - cy) * .1, cx, cy + (y - cy) * .025);
+            c.bezierCurveTo(640, cy + (y - cy) * .1, 770, y - tear * 42, 1000, y);
+        }
+        for (var vertical = 0; vertical < 11; vertical++) {
+            var x = 20 + vertical * 96;
+            c.moveTo(x, 0);
+            c.bezierCurveTo(x + (cx - x) * tear * .52, 180, cx + (x - cx) * .08, cy, x, 600);
+        }
+        c.stroke(); c.restore();
+
+        var aura = c.createRadialGradient(cx, cy, 8, cx, cy, 360);
+        aura.addColorStop(0, "rgba(3,2,14,.82)");
+        aura.addColorStop(.32, "rgba(25,10,57,.48)");
+        aura.addColorStop(.68, "rgba(50,130,176,.14)");
+        aura.addColorStop(1, "rgba(10,6,30,0)");
+        c.fillStyle = aura; c.fillRect(cx - 360, cy - 360, 720, 720);
+
+        c.save(); c.translate(cx, cy); c.rotate(Math.sin(time * .0008) * .035);
+        c.scale(1 + tear * .17, 1 + tear * .08);
+        var core = c.createLinearGradient(-55, 0, 55, 0);
+        core.addColorStop(0, "rgba(92,59,160,.12)");
+        core.addColorStop(.34, "rgba(4,3,14,.98)");
+        core.addColorStop(.67, "rgba(1,1,8,1)");
+        core.addColorStop(1, "rgba(76,51,145,.16)");
+        c.fillStyle = core; c.beginPath();
+        c.moveTo(-12, -300); c.lineTo(26, -218); c.lineTo(-22, -146); c.lineTo(18, -76);
+        c.lineTo(-30, -4); c.lineTo(24, 66); c.lineTo(-14, 142); c.lineTo(21, 300);
+        c.lineTo(-34, 207); c.lineTo(4, 130); c.lineTo(-39, 45); c.lineTo(5, -31);
+        c.lineTo(-33, -110); c.lineTo(13, -190); c.closePath(); c.fill();
+
+        c.lineJoin = "round"; c.lineCap = "round";
+        c.strokeStyle = "rgba(98,222,255,.95)"; c.lineWidth = 2.2;
+        c.shadowColor = "#62dfff"; c.shadowBlur = reduced ? 2 : 8;
+        c.beginPath(); c.moveTo(-15, -292);
+        for (var edge = 0; edge < 12; edge++) {
+            var yy = -292 + edge * 49;
+            var xx = Math.sin(time * .0017 + edge * 1.8) * 20 + (edge % 3 - 1) * 11;
+            c.lineTo(xx, yy);
+        }
+        c.stroke();
+        c.strokeStyle = "rgba(188,129,255,.92)"; c.lineWidth = 4;
+        c.shadowColor = "#aa78ff"; c.shadowBlur = reduced ? 2 : 11;
+        c.beginPath(); c.moveTo(12, -285);
+        for (var edge2 = 0; edge2 < 12; edge2++) {
+            var yy2 = -285 + edge2 * 48;
+            c.lineTo(Math.sin(time * .0015 + edge2 * 1.65 + 1) * 22 + (edge2 % 3 - 1) * 10, yy2);
+        }
+        c.stroke(); c.shadowBlur = 0; c.restore();
+
+        for (var ring = 0; ring < 5; ring++) {
+            var phase = (time * .00013 + ring * .205) % 1;
+            c.save(); c.translate(cx, cy);
+            c.rotate(time * (ring % 2 ? .00019 : -.00016) + ring * .61);
+            c.globalAlpha = (.12 + tear * .25) * (1 - phase * .24);
+            c.strokeStyle = ring % 2 ? "#b59aff" : "#73ddf2";
+            c.lineWidth = ring === 0 ? 2.1 : 1.15;
+            c.beginPath(); c.ellipse(0, 0, 32 + phase * (80 + tear * 170), 18 + phase * (50 + tear * 90), 0, 0, Math.PI * 1.82);
+            c.stroke(); c.restore();
+        }
+
+        c.save(); c.globalAlpha = tear * .58; c.lineCap = "round"; c.lineJoin = "round";
+        c.strokeStyle = "#9cecff"; c.lineWidth = 1.6; c.beginPath();
+        for (var bolt = 0; bolt < 8; bolt++) {
+            var angle = bolt * 2.399 + .17;
+            var length = 94 + tear * (100 + (bolt % 3) * 28);
+            var ex = cx + Math.cos(angle) * length, ey = cy + Math.sin(angle) * length * .72;
+            c.moveTo(cx + Math.cos(angle) * 10, cy + Math.sin(angle) * 8);
+            c.lineTo(cx + Math.cos(angle + .14) * 42, cy + Math.sin(angle + .14) * 34);
+            c.lineTo(cx + Math.cos(angle - .08) * length * .7, cy + Math.sin(angle - .08) * length * .53);
+            c.lineTo(ex, ey);
+        }
+        c.stroke(); c.strokeStyle = "#c39aff"; c.lineWidth = .85; c.globalAlpha *= .7; c.stroke(); c.restore();
+
+        // Planet fragments tumble inward in three batches rather than dozens of save/restore passes.
+        for (var group = 0; group < 3; group++) {
+            c.beginPath();
+            for (var shard = group; shard < 36; shard += 3) {
+                var angle2 = shard * 2.399 + .24;
+                var pull = clamp(collapse * 1.2 - (shard % 7) * .035, 0, 1);
+                var orbit = angle2 + time * .00015 * (shard % 2 ? 1 : -1);
+                var radius = 205 - pull * (65 + (shard % 5) * 17);
+                var sx = cx + Math.cos(orbit) * radius, sy = cy + Math.sin(orbit) * radius * .72;
+                var size = 2.8 + (shard % 5) * 1.65, rot = orbit + time * .00025;
+                var ca = Math.cos(rot), sa = Math.sin(rot);
+                var x1 = sx + (-size * ca + size * .5 * sa), y1 = sy + (-size * sa - size * .5 * ca);
+                var x2 = sx + (size * .55 * ca + size * 1.1 * sa), y2 = sy + (size * .55 * sa - size * 1.1 * ca);
+                var x3 = sx + (size * 1.15 * ca - size * .2 * sa), y3 = sy + (size * 1.15 * sa + size * .2 * ca);
+                var x4 = sx + (size * .25 * ca - size * sa), y4 = sy + (size * .25 * sa + size * ca);
+                var x5 = sx + (-size * .8 * ca - size * .45 * sa), y5 = sy + (-size * .8 * sa + size * .45 * ca);
+                c.moveTo(x1, y1); c.lineTo(x2, y2); c.lineTo(x3, y3); c.lineTo(x4, y4); c.lineTo(x5, y5); c.closePath();
+            }
+            c.fillStyle = group === 0 ? "#bd9b82" : (group === 1 ? "#637c89" : "#a8a18e");
+            c.globalAlpha = .42 + tear * .36; c.fill();
+            c.strokeStyle = "rgba(220,229,234,.3)"; c.lineWidth = .7; c.stroke();
+        }
+
+        c.save(); c.globalAlpha = tear * .48;
+        for (var dustGroup = 0; dustGroup < 2; dustGroup++) {
+            c.beginPath();
+            for (var mote = dustGroup; mote < 24; mote += 2) {
+                var ma = mote * 2.399 + time * .00029;
+                var mr = 62 + (mote % 8) * 30;
+                var pull2 = collapse * .42;
+                var mx = cx + Math.cos(ma + collapse * 1.4) * mr * (1 - pull2);
+                var my = cy + Math.sin(ma + collapse * 1.4) * mr * .68 * (1 - pull2);
+                c.moveTo(mx + 2.2, my); c.arc(mx, my, .8 + (mote % 3) * .35, 0, Math.PI * 2);
+            }
+            c.fillStyle = dustGroup ? "#b99bff" : "#8be8ff"; c.fill();
         }
         c.restore();
 
-        // Кольца разных измерений закручиваются внутрь.
-        for(var ring=0;ring<7;ring++){
-            var phase=(time*.00014+ring*.145)%1;
-            c.save();c.translate(cx,cy);c.rotate(time*(ring%2?.00024:-.00019)+ring*.61);
-            c.globalAlpha=(.16+tear*.28)*(1-phase*.3);
-            c.strokeStyle=ring%2?"#b59aff":"#73ddf2";c.lineWidth=ring%3===0?2.5:1.25;
-            c.shadowColor=c.strokeStyle;c.shadowBlur=reduced?2:14;
-            c.beginPath();c.ellipse(0,0,30+phase*voidRadius,16+phase*voidRadius*.55,0,0,Math.PI*1.78);c.stroke();
+        var darkness = clamp((collapse - .35) / .65, 0, 1);
+        if (darkness > 0) {
+            c.save(); c.globalAlpha = darkness * .29;
+            var vignette = c.createRadialGradient(cx, cy, 70, cx, cy, 590);
+            vignette.addColorStop(0, "rgba(0,0,0,0)"); vignette.addColorStop(1, "rgba(0,0,0,.95)");
+            c.fillStyle = vignette; c.fillRect(0, 0, 1000, 600); c.restore();
+        }
+        c.save(); c.globalAlpha = .76 * tear; c.textAlign = "center"; c.font = "900 18px Arial";
+        c.fillStyle = "#e0d6ff"; c.shadowColor = "#8f78ff"; c.shadowBlur = reduced ? 5 : 10;
+        c.fillText("РАЗЛОМ РИКА РАЗРУШАЕТ САМО ПРОСТРАНСТВО", 500, 68); c.restore();
+    }
+
+    function drawRiftAftermath(c, elapsed, time) {
+        var p = clamp(elapsed / 8500, 0, 1);
+        var travel = p * p * (3 - 2 * p);
+        var reduced = finaleFxReduced(), cx = 500, cy = 300;
+        drawRiftSpaceBackground(c, time);
+
+        var vanX = 510 - travel * 38, vanY = 292 + Math.sin(time * .0007) * 8;
+        var tunnelGlow = c.createRadialGradient(vanX, vanY, 8, vanX, vanY, 450);
+        tunnelGlow.addColorStop(0, "rgba(160,194,255,.23)");
+        tunnelGlow.addColorStop(.35, "rgba(107,107,196,.1)");
+        tunnelGlow.addColorStop(1, "rgba(0,0,0,0)");
+        c.fillStyle = tunnelGlow; c.fillRect(0, 0, 1000, 600);
+
+        for (var layer = 0; layer < 7; layer++) {
+            var phase = (time * .00013 + layer / 7) % 1;
+            var depth = 1 - phase;
+            c.save(); c.translate(vanX, vanY);
+            c.rotate(time * (layer % 2 ? .00012 : -.0001) + layer * .27);
+            c.globalAlpha = .09 + .2 * depth;
+            c.strokeStyle = layer % 2 ? "#aa96ff" : "#7bdff0";
+            c.lineWidth = 1 + depth * 1.5;
+            c.beginPath();
+            c.ellipse(0, 0, 22 + phase * 470, 15 + phase * 265, 0, 0, Math.PI * 2);
+            c.stroke(); c.restore();
+        }
+
+        for (var colorGroup = 0; colorGroup < 2; colorGroup++) {
+            c.beginPath();
+            for (var ray = colorGroup; ray < 30; ray += 2) {
+                var angle = ray * 2.399 + .13;
+                var phase2 = (time * (.00011 + (ray % 4) * .000018) + ray * .071) % 1;
+                var inner = 8 + phase2 * 410;
+                var outer = inner + (38 + (ray % 5) * 16) * (1 - phase2 * .18);
+                c.moveTo(vanX + Math.cos(angle) * inner, vanY + Math.sin(angle) * inner * .62);
+                c.lineTo(vanX + Math.cos(angle) * outer, vanY + Math.sin(angle) * outer * .62);
+            }
+            c.strokeStyle = colorGroup ? "rgba(181,156,255,.58)" : "rgba(123,226,240,.62)";
+            c.globalAlpha = .75; c.lineWidth = colorGroup ? 1.1 : 1.5; c.stroke();
+        }
+
+        for (var portal = 0; portal < 4; portal++) {
+            var orbit = time * .00012 + portal * Math.PI * .5;
+            var px = cx + Math.cos(orbit) * (205 + portal * 17);
+            var py = cy + Math.sin(orbit) * (116 + portal * 9);
+            var pulse = .5 + .5 * Math.sin(time * .0015 + portal * 1.8);
+            c.save(); c.translate(px, py); c.rotate(-orbit * .35);
+            c.globalAlpha = .16 + pulse * .12;
+            c.strokeStyle = portal % 2 ? "#bba5ff" : "#86e6f4"; c.lineWidth = 1.6;
+            c.beginPath(); c.ellipse(0, 0, 23 + pulse * 8, 48 + pulse * 12, 0, 0, Math.PI * 2); c.stroke();
+            c.beginPath(); c.ellipse(0, 0, 12 + pulse * 4, 30 + pulse * 6, 0, 0, Math.PI * 2); c.stroke();
             c.restore();
         }
 
-        // Геометрическая сетка мира складывается к сингулярности.
-        c.save();c.globalAlpha=.1+tear*.34;c.strokeStyle="#8acfff";c.lineWidth=1;
-        for(var grid=0;grid<17;grid++){
-            var gy=18+grid*36;
-            c.beginPath();c.moveTo(0,gy);
-            c.bezierCurveTo(240,gy+tear*65,355,cy+(gy-cy)*.14,cx,cy+(gy-cy)*.035);
-            c.bezierCurveTo(650,cy+(gy-cy)*.14,770,gy-tear*55,1000,gy);c.stroke();
+        var stoneX = 105 + travel * 790;
+        var stoneY = 340 + Math.sin(time * .0014) * 18 - travel * 44;
+        for (var echo = 2; echo >= 1; echo--) {
+            c.save(); c.globalAlpha = .07 + echo * .035;
+            c.translate(stoneX - echo * (14 + travel * 6), stoneY + echo * 4);
+            c.rotate(time * .0007 + echo * .16);
+            drawOrdinaryPebble(c, 0, 0, 15 + travel * 2, 0, time, 1);
+            c.restore();
         }
-        for(var vertical=0;vertical<19;vertical++){
-            var vx=vertical*56;
-            c.beginPath();c.moveTo(vx,0);
-            c.bezierCurveTo(vx+tear*(cx-vx)*.66,190,cx+(vx-cx)*.1,cy,vx,600);c.stroke();
-        }
-        c.restore();
+        c.save(); c.translate(stoneX, stoneY); c.rotate(time * .0011 + travel * 2.1);
+        c.scale(.82 + travel * .37, .82 + travel * .37);
+        drawOrdinaryPebble(c, 0, 0, 18, 0, time, 1); c.restore();
 
-        // Разветвлённые молнии режут поверхность планеты.
-        c.save();c.globalAlpha=tear*(.38+.25*pulse);c.lineCap="round";c.lineJoin="round";
-        for(var branch=0;branch<12;branch++){
-            var ba=branch*2.399+.17,length=90+tear*(105+(branch%4)*25);
-            var ex=cx+Math.cos(ba)*length,ey=cy+Math.sin(ba)*length*.72;
-            c.strokeStyle=branch%2?"rgba(174,123,255,.84)":"rgba(107,224,246,.86)";
-            c.lineWidth=branch%4===0?2.6:1.35;c.shadowColor=c.strokeStyle;c.shadowBlur=reduced?2:11;
-            c.beginPath();c.moveTo(cx+Math.cos(ba)*9,cy+Math.sin(ba)*8);
-            c.lineTo(cx+Math.cos(ba+.14)*42,cy+Math.sin(ba+.14)*34);
-            c.lineTo(cx+Math.cos(ba-.08)*length*.7,cy+Math.sin(ba-.08)*length*.53);
-            c.lineTo(ex,ey);c.stroke();
-        }
-        c.restore();
-
-        // Обломки планеты вращаются вокруг разлома и постепенно падают в него.
-        for(var shard=0;shard<(reduced?22:54);shard++){
-            var angle=shard*2.399+.24;
-            var phase2=clamp(collapse*1.35-(shard%7)*.035,0,1);
-            var orbit=angle+time*.00017*(shard%2?1:-1);
-            var radius=205-phase2*(65+(shard%6)*18);
-            var x=cx+Math.cos(orbit)*radius,y=cy+Math.sin(orbit)*radius*.72;
-            var size=3+(shard%6)*2.1;
-            c.save();c.translate(x,y);c.rotate(orbit+time*.0004);
-            c.globalAlpha=(.35+tear*.5)*(1-phase2*.2);
-            c.fillStyle=shard%3===0?"#bd9b82":(shard%2?"#637c89":"#a8a18e");
-            c.strokeStyle="rgba(220,229,234,.42)";c.lineWidth=.9;
-            c.beginPath();c.moveTo(-size,-size*.5);c.lineTo(size*.5,-size*1.2);
-            c.lineTo(size*1.2,size*.2);c.lineTo(size*.3,size);c.lineTo(-size*.8,size*.5);
-            c.closePath();c.fill();c.stroke();c.restore();
-        }
-        for(var mote=0;mote<(reduced?20:48);mote++){
-            var a=mote*2.399+time*.00035,radius2=70+(mote%8)*32;
-            var spiral=a+collapse*(1.6+(mote%3)*.3);
-            c.save();c.globalAlpha=tear*(.17+(mote%4)*.1);
-            c.fillStyle=mote%2?"#b99bff":"#8be8ff";c.shadowColor=c.fillStyle;c.shadowBlur=reduced?2:12;
-            c.beginPath();c.arc(cx+Math.cos(spiral)*radius2*(1-collapse*.46),
-                cy+Math.sin(spiral)*radius2*.68*(1-collapse*.46),1.3+(mote%3)*.8,0,Math.PI*2);
-            c.fill();c.restore();
-        }
-        drawOrdinaryPebble(c,552,280,12.5,0,time,1);
-        var darkness=clamp((collapse-.35)/.65,0,1);
-        if(darkness>0){
-            c.save();c.globalAlpha=darkness*.34;
-            var vignette=c.createRadialGradient(cx,cy,70,cx,cy,590);
-            vignette.addColorStop(0,"rgba(0,0,0,0)");vignette.addColorStop(1,"rgba(0,0,0,.95)");
-            c.fillStyle=vignette;c.fillRect(0,0,1000,600);c.restore();
-        }
-        c.save();c.globalAlpha=.76*tear;c.textAlign="center";c.font="900 18px Arial";
-        c.fillStyle="#e0d6ff";c.shadowColor="#8f78ff";c.shadowBlur=18;
-        c.fillText("РАЗЛОМ РИКА РАЗРУШАЕТ САМО ПРОСТРАНСТВО",500,68);c.restore();
-    }
-
-
-    function drawRiftAftermath(c, elapsed, time) {
-        var p=clamp(elapsed/8500,0,1),travel=p*p*(3-2*p);
-        var reduced=finaleFxReduced(),centerX=500,centerY=300;
-        drawSky(c,time,true);
-        // Тоннель измерений уходит в глубокую перспективу.
-        for(var layer=0;layer<(reduced?7:13);layer++){
-            var phase=(time*.00017+layer/(reduced?7:13))%1,depth=1-phase;
-            c.save();c.translate(centerX,centerY);c.rotate(time*(layer%2?.00018:-.00014)+layer*.37);
-            c.globalAlpha=.08+.21*depth;c.strokeStyle=layer%2?"#9b82ed":"#78d8e8";
-            c.lineWidth=1.1+depth*1.8;c.shadowColor=c.strokeStyle;c.shadowBlur=reduced?2:12;
-            c.beginPath();c.ellipse(0,0,30+phase*510,22+phase*295,0,0,Math.PI*2);c.stroke();c.restore();
-        }
-        // Световые линии летят навстречу камере.
-        for(var streak=0;streak<(reduced?24:60);streak++){
-            var phase2=(time*(.00013+(streak%5)*.000027)+(streak/(reduced?24:60))*1.73)%1;
-            var angle=streak*2.399,inner=12+phase2*550,outer=inner+(45+(streak%5)*23)*(1-phase2*.22);
-            c.save();c.globalAlpha=(.06+.24*(1-phase2))*(.5+.5*Math.sin(time*.002+streak));
-            c.strokeStyle=streak%2?"#b49dff":"#8ce9f2";c.lineWidth=streak%9===0?2.1:1;
-            c.beginPath();c.moveTo(centerX+Math.cos(angle)*inner,centerY+Math.sin(angle)*inner*.62);
-            c.lineTo(centerX+Math.cos(angle)*outer,centerY+Math.sin(angle)*outer*.62);
-            c.stroke();c.restore();
-        }
-        // Окна других реальностей открываются вокруг траектории и исчезают за камерой.
-        for(var portal=0;portal<5;portal++){
-            var orbit=time*.00015+portal*Math.PI*2/5;
-            var px=centerX+Math.cos(orbit)*(205+portal*20),py=centerY+Math.sin(orbit)*(115+portal*12);
-            var pulse=.5+.5*Math.sin(time*.0018+portal);
-            c.save();c.translate(px,py);c.rotate(-orbit*.42);c.globalAlpha=.13+pulse*.12;
-            c.strokeStyle=portal%2?"#b69aff":"#7ee0ed";c.lineWidth=2;
-            c.shadowColor=c.strokeStyle;c.shadowBlur=reduced?2:16;
-            c.beginPath();c.ellipse(0,0,28+pulse*12,56+pulse*18,0,0,Math.PI*2);c.stroke();c.restore();
-        }
-        var stoneX=105+travel*790,stoneY=340+Math.sin(time*.0016)*23-travel*44;
-        // Эхо силуэта подчёркивают пересечение нескольких измерений.
-        for(var echo=4;echo>=1;echo--){
-            c.save();c.globalAlpha=.045+echo*.018;c.translate(stoneX-echo*(17+travel*8),stoneY+echo*4);
-            c.rotate(time*.0012+echo*.16);drawOrdinaryPebble(c,0,0,15+travel*3,0,time,1);c.restore();
-        }
-        c.save();c.translate(stoneX,stoneY);c.rotate(time*.00135+travel*2.1);
-        c.scale(.78+travel*.42,.78+travel*.42);drawOrdinaryPebble(c,0,0,18,0,time,1);c.restore();
-        for(var particle=0;particle<(reduced?18:42);particle++){
-            var a=particle*2.399+time*.00065,radius=32+(particle%8)*18+Math.sin(time*.0017+particle)*8;
-            c.save();c.globalAlpha=.16+(particle%4)*.09;c.fillStyle=particle%2?"#a88bea":"#83dfed";
-            c.shadowColor=c.fillStyle;c.shadowBlur=reduced?2:8;
-            c.beginPath();c.arc(stoneX+Math.cos(a)*radius,stoneY+Math.sin(a)*radius*.63,1.2+(particle%3)*.7,0,Math.PI*2);
-            c.fill();c.restore();
-        }
-        finaleFxRing(c,stoneX,stoneY,78+Math.sin(time*.002)*7,44+Math.sin(time*.002)*4,time*.0008,
-            .24,"rgba(154,194,238,.64)",1.5,time);
-        c.save();c.globalAlpha=.78;c.textAlign="center";c.font="900 17px Arial";
-        c.fillStyle="#d8e5f0";c.shadowColor="#8299ed";c.shadowBlur=14;
-        c.fillText("КАМЕНЬ ПРОХОДИТ ЧЕРЕЗ НЕВОЗМОЖНЫЕ ИЗМЕРЕНИЯ",500,68);c.restore();
-    }
-
-
-    function drawStellarAbsorption(c, elapsed, time) {
-        var p=clamp(elapsed/10000,0,1),charge=clamp((p-.06)/.94,0,1);
-        var reduced=finaleFxReduced(),cx=500,cy=325,pulse=.5+.5*Math.sin(time*.0042+charge*4);
-        drawSky(c,time,true);
-        var radius=180+charge*175+pulse*18;
-        var aura=c.createRadialGradient(cx,cy,5,cx,cy,radius);
-        aura.addColorStop(0,"rgba(255,239,197,"+(.16+charge*.38)+")");
-        aura.addColorStop(.19,"rgba(194,177,255,"+(.14+charge*.22)+")");
-        aura.addColorStop(.48,"rgba(78,123,193,.13)");aura.addColorStop(1,"rgba(24,22,58,0)");
-        c.fillStyle=aura;c.fillRect(cx-radius-12,cy-radius-12,(radius+12)*2,(radius+12)*2);
-
-        // Множество источников энергии со всех сторон кадра.
-        for(var source=0;source<(reduced?10:22);source++){
-            var angle=source*(Math.PI*2/(reduced?10:22))+Math.sin(time*.00017+source)*.08;
-            var sx=cx+Math.cos(angle)*(420+(source%4)*18),sy=cy+Math.sin(angle)*(250+(source%3)*16);
-            var sourcePulse=.5+.5*Math.sin(time*.0017+source*1.8);
-            c.save();c.globalAlpha=.28+sourcePulse*.48;c.fillStyle=source%2?"#fff0c8":"#d7dcff";
-            c.shadowColor=c.fillStyle;c.shadowBlur=reduced?4:18;c.beginPath();c.arc(sx,sy,2+(source%4)*1.1,0,Math.PI*2);c.fill();c.restore();
-            var flow=(time*(.00016+(source%5)*.000025)+source*.117)%1;
-            var pull=clamp(flow*.62+charge*.48,0,1),bend=Math.sin(time*.0013+source*2)*42;
-            var bx=sx+(cx-sx)*pull,by=sy+(cy-sy)*pull,tangent=Math.sin(pull*Math.PI)*bend;
-            c.save();c.globalAlpha=(.16+.58*charge)*(1-pull*.22);
-            c.strokeStyle=source%2?"rgba(255,228,175,.86)":"rgba(172,185,255,.88)";
-            c.lineWidth=1.2+(source%4)*.55;c.shadowColor=c.strokeStyle;c.shadowBlur=reduced?3:16;
-            c.beginPath();c.moveTo(sx,sy);
-            c.bezierCurveTo((sx+cx)*.5+tangent,(sy+cy)*.5-tangent*.45,
-                cx+Math.cos(angle+1.4)*70,cy+Math.sin(angle+1.4)*42,bx,by);
-            c.stroke();c.fillStyle="#fff5da";c.beginPath();c.arc(bx,by,1.5+(source%3)*.65,0,Math.PI*2);c.fill();c.restore();
-        }
-
-        // Энергетические пояса вращаются в разных плоскостях.
-        for(var ring=0;ring<6;ring++){
-            var phase=(time*.00014+ring*.17)%1;
-            c.save();c.translate(cx,cy);c.rotate(time*(ring%2?.0002:-.00016)+ring*.47);
-            c.globalAlpha=(.1+charge*.29)*(1-phase*.28);
-            c.strokeStyle=ring%2?"#d2c5ff":"#fff0c4";c.lineWidth=ring%3===0?2.5:1.25;
-            c.shadowColor=c.strokeStyle;c.shadowBlur=reduced?2:14;
-            c.beginPath();c.ellipse(0,0,20+phase*(150+charge*125),12+phase*(88+charge*82),0,0,Math.PI*2);c.stroke();c.restore();
-        }
-        var core=clamp((charge-.08)/.92,0,1);
-        c.save();c.translate(cx,cy);c.rotate(Math.sin(time*.0017)*.1+charge*.8);
-        drawOrdinaryPebble(c,0,0,18+core*6,core,time,1);c.restore();
-
-        // Энергия буквально пробегает по поверхности.
-        for(var arc=0;arc<(reduced?5:12);arc++){
-            var a=arc*2.399+time*.0006,r=23+Math.sin(time*.002+arc)*6+core*24;
-            c.save();c.globalAlpha=core*(.24+.4*Math.sin(time*.003+arc));
-            c.strokeStyle=arc%2?"#fff0c7":"#c4c6ff";c.lineWidth=1.5;
-            c.shadowColor=c.strokeStyle;c.shadowBlur=reduced?2:11;
-            c.beginPath();c.arc(cx,cy,r,a,a+1.25);c.stroke();c.restore();
-        }
-        if(charge>.68){
-            var finalPulse=clamp((charge-.68)/.32,0,1)*(.35+.65*pulse);
-            for(var wave=0;wave<3;wave++){
-                var wp=clamp((charge-.68)*2.5-wave*.22,0,1);
-                if(wp<=0)continue;
-                c.save();c.globalAlpha=(1-wp)*finalPulse*.42;
-                c.strokeStyle=wave%2?"#fff1d2":"#c7c7ff";c.lineWidth=3-wp;
-                c.shadowColor=c.strokeStyle;c.shadowBlur=reduced?2:19;
-                c.beginPath();c.ellipse(cx,cy,25+wp*450,18+wp*285,wave*.2,0,Math.PI*2);c.stroke();c.restore();
+        for (var starGroup = 0; starGroup < 2; starGroup++) {
+            c.beginPath();
+            for (var starIndex = starGroup; starIndex < 22; starIndex += 2) {
+                var angle2 = starIndex * 2.399 + time * .00047;
+                var radius = 30 + (starIndex % 7) * 17 + Math.sin(time * .0012 + starIndex) * 6;
+                var sx = stoneX + Math.cos(angle2) * radius;
+                var sy = stoneY + Math.sin(angle2) * radius * .62;
+                var size = 1.3 + (starIndex % 4) * .65;
+                appendRiftStar(c, sx, sy, size, size * .22, starIndex % 3 === 0 ? 6 : 4, angle2);
             }
+            c.fillStyle = starGroup ? "#bba6ff" : "#9de9f7";
+            c.globalAlpha = .72; c.fill();
         }
-        c.save();c.globalAlpha=.84;c.textAlign="center";c.font="900 17px Arial";
-        c.fillStyle="#fff0d0";c.shadowColor="#c9bbff";c.shadowBlur=18;
-        c.fillText("КАМЕНЬ ВПИТЫВАЕТ ЭНЕРГИЮ ЗВЁЗДНЫХ МИРОВ",500,68);c.restore();
-    }
 
+        for (var streak = 0; streak < 12; streak++) {
+            var lane = (time * (.00018 + (streak % 3) * .00005) + streak * .137) % 1;
+            var sx2 = (streak * 89 + lane * 1150) % 1080 - 40;
+            var sy2 = 55 + (streak * 67) % 500;
+            var len = 10 + lane * 42;
+            c.globalAlpha = .1 + lane * .36;
+            c.strokeStyle = streak % 2 ? "#b9a2ff" : "#9eeaff";
+            c.lineWidth = streak % 4 === 0 ? 1.8 : .9;
+            c.beginPath(); c.moveTo(sx2 - len, sy2 - len * .24); c.lineTo(sx2, sy2); c.stroke();
+        }
+        c.globalAlpha = 1;
+
+        c.save(); c.globalAlpha = .84; c.textAlign = "center"; c.font = "900 17px Arial";
+        c.fillStyle = "#d8e5f0"; c.shadowColor = "#8299ed"; c.shadowBlur = reduced ? 5 : 9;
+        c.fillText("КАМЕНЬ ПРОХОДИТ ЧЕРЕЗ НЕВОЗМОЖНЫЕ ИЗМЕРЕНИЯ", 500, 68); c.restore();
+    }
 
     function drawStoneAwakening(c, elapsed, time) {
         var p=clamp(elapsed/9000,0,1),charge=clamp(p/.34,0,1);
@@ -1925,7 +2059,8 @@
             c.closePath();c.fill();c.stroke();c.restore();
         }
 
-        // Настоящая боевая модель Прайма проявляется из света и медленно поднимается.
+        // Сначала рождается именно первая форма Живого Камня с 200-й волны,
+        // а не модель Супер-формы из финального боя.
         if(ease>.01){
             var emerge=clamp(ease*1.12,0,1),rise=(1-emerge)*24;
             var bob=Math.sin(time*.0032)*2.2*emerge;
@@ -1933,8 +2068,9 @@
             var tilt=(1-emerge)*Math.sin(time*.005)*.1+sway;
             var scale=.18+emerge*1.43;
             c.save();c.translate(cx,cy-rise+bob);c.rotate(tilt);c.translate(-cx,-cy);
-            drawGameStone(c,cx,cy-4,scale,emerge,time,0,0,
-                1+.02*Math.sin(time*.004)*emerge,1-.024*Math.sin(time*.004)*emerge);c.restore();
+            var baseDrawn=drawOriginalLivingStone(c,cx,cy-4,scale,emerge,time);
+            if(!baseDrawn) drawOrdinaryPebble(c,cx,cy-4,28+emerge*10,.1,time,emerge);
+            c.restore();
         }
 
         // Энергетические кольца сначала стягиваются к телу, затем расходятся по экрану.
@@ -1979,7 +2115,7 @@
         if(p>.38){
             c.save();c.globalAlpha=clamp((p-.38)*1.8,0,1);c.textAlign="center";c.font="900 17px Arial";
             c.fillStyle="#fff0d4";c.shadowColor="#c8c0ff";c.shadowBlur=18;
-            c.fillText(p<.72?"ОН ВПЕРВЫЕ ОСОЗНАЛ СЕБЯ":"ТАК РОДИЛСЯ СУПЕР ЖИВОЙ КАМЕНЬ",500,68);c.restore();
+            c.fillText(p<.72?"ОН ВПЕРВЫЕ ОСОЗНАЛ СЕБЯ":"ТАК РОДИЛСЯ ЖИВОЙ КАМЕНЬ",500,68);c.restore();
         }
     }
 
