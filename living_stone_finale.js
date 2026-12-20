@@ -544,65 +544,25 @@
     }
 
     // Та же модель, что рисуется в бою, с детерминированными сколами для концовки.
-    function drawGameStoneDamage(c, time, amount, eyeFade) {
-        amount = clamp(Number(amount) || 0, 0, 1);
+    function drawGameStoneEyeFade(c, eyeFade) {
         eyeFade = clamp(Number(eyeFade) || 0, 0, 1);
-        if (amount <= 0) return;
+        if (eyeFade <= 0) return;
         c.save();
-        c.lineCap = "round";
-        c.lineJoin = "round";
-        var paths = [
-            [[-18,-37],[-8,-24],[-15,-12],[-3,-1],[-10,13],[-3,34]],
-            [[18,-35],[11,-23],[23,-12],[12,1],[19,15],[11,31]],
-            [[-3,-5],[6,5],[1,17],[9,25]],
-            [[-34,8],[-23,13],[-18,25],[-8,31]]
-        ];
-        c.globalAlpha *= amount;
-        c.shadowColor = "#ff5935";
-        c.shadowBlur = 9;
-        c.strokeStyle = "rgba(17,7,5,.96)";
-        c.lineWidth = 4.4;
-        for (var i = 0; i < paths.length; i++) {
-            c.beginPath();
-            c.moveTo(paths[i][0][0], paths[i][0][1]);
-            for (var j = 1; j < paths[i].length; j++) c.lineTo(paths[i][j][0], paths[i][j][1]);
-            c.stroke();
-        }
-        c.shadowBlur = 4;
-        c.strokeStyle = "rgba(255,102,57,.58)";
-        c.lineWidth = 1.15;
-        for (var k = 0; k < paths.length; k++) {
-            c.beginPath();
-            c.moveTo(paths[k][0][0], paths[k][0][1]);
-            for (var n = 1; n < paths[k].length; n++) c.lineTo(paths[k][n][0], paths[k][n][1]);
-            c.stroke();
-        }
-        c.shadowBlur = 0;
-        c.fillStyle = "#100b09";
-        c.strokeStyle = "rgba(219,105,66,.62)";
-        c.lineWidth = 1;
-        c.beginPath();
-        c.moveTo(27,-33); c.lineTo(42,-25); c.lineTo(38,-9);
-        c.lineTo(30,-13); c.lineTo(25,-23); c.closePath();
-        c.fill(); c.stroke();
-
-        if (eyeFade > 0) {
-            c.save();
-            c.globalAlpha *= eyeFade;
-            c.fillStyle = "#1b100d";
-            c.beginPath(); c.ellipse(-13.2,-6.6,6.1,5.4,-.08,0,Math.PI*2); c.fill();
-            c.beginPath(); c.ellipse(13.2,-6.6,6.1,5.4,.08,0,Math.PI*2); c.fill();
-            c.restore();
-            c.save();
-            c.globalAlpha *= (1-eyeFade) * .75;
-            c.fillStyle = "#ff7144";
-            c.shadowColor = "#ff3d27";
-            c.shadowBlur = 8;
-            c.beginPath(); c.arc(-13.2,-6.6,2.1,0,Math.PI*2); c.fill();
-            c.beginPath(); c.arc(13.2,-6.6,2.1,0,Math.PI*2); c.fill();
-            c.restore();
-        }
+        c.globalAlpha *= eyeFade;
+        c.fillStyle = "#1b100d";
+        c.beginPath(); c.ellipse(-13.2, -6.6, 6.1, 5.4, -.08, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.ellipse(13.2, -6.6, 6.1, 5.4, .08, 0, Math.PI * 2); c.fill();
         c.restore();
+    }
+
+    function getPrimeDialogueExpression(time) {
+        if (!current || current.kind !== "dialogue" || current.speaker !== "Супер Живой Камень") return "idle";
+        var line = current.text || "";
+        var laughing = line.indexOf("ХА-ХА") >= 0 || line.indexOf("Ха.") >= 0 ||
+            line.indexOf("Я ВСЁ СЛЫШУ") >= 0 || line.indexOf("мне это даже понравилось") >= 0 ||
+            line.indexOf("Ничего не обещаю") >= 0;
+        if (laughing) return "laugh";
+        return "talk";
     }
 
     function drawGameStone(c, x, y, scale, alpha, time, broken, eyeFade, stretchX, stretchY) {
@@ -624,18 +584,20 @@
         var rendered = false;
         if (typeof window.MBDrawLivingStoneSuperModel === "function") {
             try {
-                rendered = window.MBDrawLivingStoneSuperModel(c, time, reduced) === true;
+                var expression = getPrimeDialogueExpression(time);
+                rendered = window.MBDrawLivingStoneSuperModel(c, time, reduced, expression, broken) === true;
             } catch (e) {
                 rendered = false;
             }
         }
 
         if (rendered) {
-            // Сколы и дополнительные разломы нанесены поверх настоящей модели Прайма.
-            if ((Number(broken) || 0) > 0) {
+            // Трещины уже нарисованы внутри модели под глазами и ртом.
+            // Сверху остаётся только затемнение глаз в сценах, где Прайм теряет силы.
+            if ((Number(eyeFade) || 0) > 0) {
                 c.save();
                 c.translate(200, 128);
-                drawGameStoneDamage(c, time, broken, eyeFade);
+                drawGameStoneEyeFade(c, eyeFade);
                 c.restore();
             }
             c.restore();
@@ -1720,11 +1682,8 @@
     }
 
     function drawPrimeDialogue(c, time) {
-        var dialogue = current && current.text ? current.text : "";
-        var laughing = dialogue.indexOf("ХА-ХА") >= 0 || dialogue.indexOf("Ха.") >= 0 ||
-            dialogue.indexOf("Я ВСЁ СЛЫШУ") >= 0 || dialogue.indexOf("мне это даже понравилось") >= 0 ||
-            dialogue.indexOf("Ничего не обещаю") >= 0;
-        var laughPulse = laughing ? (.55 + .45 * Math.sin(time * .018)) : 0;
+        var expression = getPrimeDialogueExpression(time);
+        var laughPulse = expression === "laugh" ? (.55 + .45 * Math.sin(time * .018)) : 0;
         var breath = Math.sin(time * .00215);
         var bob = Math.sin(time * .0041) * 2.5 + laughPulse * Math.sin(time * .025) * 3.8;
         var sway = Math.sin(time * .00105) * 5 + laughPulse * Math.sin(time * .012) * 2;
