@@ -1997,6 +1997,23 @@
         c.fillText("КАМЕНЬ ПРОХОДИТ ЧЕРЕЗ НЕВОЗМОЖНЫЕ ИЗМЕРЕНИЯ", 500, 68); c.restore();
     }
 
+    function drawOriginalLivingStone(c, x, y, scale, alpha, time) {
+        if (typeof window.MBDrawLivingStoneBaseModel !== "function") return false;
+        c.save();
+        c.globalAlpha *= alpha == null ? 1 : alpha;
+        c.translate(x, y);
+        c.scale(scale, scale);
+        c.translate(-200, -128);
+        var rendered = false;
+        try {
+            rendered = window.MBDrawLivingStoneBaseModel(c, time, finaleFxReduced()) === true;
+        } catch (e) {
+            rendered = false;
+        }
+        c.restore();
+        return rendered;
+    }
+
     function drawStoneAwakening(c, elapsed, time) {
         var p=clamp(elapsed/9000,0,1),charge=clamp(p/.34,0,1);
         var crack=clamp((p-.16)/.23,0,1),reveal=clamp((p-.34)/.48,0,1);
