@@ -25,6 +25,8 @@
     var lastDesktopStatsSnapshotAt = 0;
     var lastDesktopStatsSnapshotKey = null;
     var pendingStatsSyncTimer = null;
+    var pendingStatsSyncContextKey = null;
+    var lastStatsContextKey = null;
     var activeAuthSlot = null;
     var activeAccountSessionId = null;
     var activeAccountAuthSessionId = null;
@@ -243,7 +245,9 @@
     }
 
     function readLocalGameStats() {
-        if (typeof currentSlot !== 'undefined' && Number(currentSlot) < 0) return null;
+        var liveSlot = typeof currentSlot !== 'undefined' ? Number(currentSlot) : -1;
+        if (!Number.isInteger(liveSlot) || liveSlot < 0 || liveSlot > 4) return null;
+        if (typeof mbLoadedSlotOwner !== 'undefined' && Number(mbLoadedSlotOwner) !== liveSlot) return null;
         try {
             var phoneGraphicsMode = typeof window.MBIsPhoneGraphicsMode === 'function' && window.MBIsPhoneGraphicsMode();
             if (!phoneGraphicsMode && typeof window.MBSyncMasteryTitleUnlocks === 'function') {
@@ -2158,72 +2162,152 @@
         }
     }
 
-    function syncGameStats() {
-        if (!db || !currentUser) return Promise.resolve();
+    function captureStatsSyncContext() {
+        if (!db || !currentUser || accountSessionBlocked ||
+            activeAccountSessionUserId !== currentUser.id ||
+            !activeAccountSessionId || !activeAccountAuthSessionId) return null;
+
+        var liveSlot = typeof currentSlot !== 'undefined' ? Number(currentSlot) : -1;
+        var slotIndex = getCurrentGameSlot();
+        if (!Number.isInteger(liveSlot) || liveSlot < 0 || liveSlot > 4 ||
+            !Number.isInteger(slotIndex) || liveSlot !== slotIndex ||
+            (typeof mbLoadedSlotOwner !== 'undefined' && Number(mbLoadedSlotOwner) !== liveSlot)) return null;
+
+        return {
+            client: db,
+            userId: currentUser.id,
+            slotIndex: liveSlot,
+            clientSessionId: activeAccountSessionId,
+            authSessionId: activeAccountAuthSessionId,
+            key: String(currentUser.id) + ':' + String(liveSlot) + ':' +
+                String(activeAccountSessionId) + ':' + String(activeAccountAuthSessionId)
+        };
+    }
+
+    function isStatsSyncContextCurrent(context) {
+        if (!context || db !== context.client || !currentUser ||
+            currentUser.id !== context.userId || accountSessionBlocked ||
+            activeAccountSessionUserId !== context.userId ||
+            activeAccountSessionId !== context.clientSessionId ||
+            activeAccountAuthSessionId !== context.authSessionId) return false;
+
+        var liveSlot = typeof currentSlot !== 'undefined' ? Number(currentSlot) : -1;
+        return liveSlot === context.slotIndex &&
+            getCurrentGameSlot() === context.slotIndex &&
+            (typeof mbLoadedSlotOwner === 'undefined' || Number(mbLoadedSlotOwner) === context.slotIndex);
+    }
+
+    function resetStatsSyncContext() {
+        if (pendingStatsSyncTimer !== null) {
+            window.clearTimeout(pendingStatsSyncTimer);
+            pendingStatsSyncTimer = null;
+        }
+        pendingStatsSyncContextKey = null;
+        lastStatsContextKey = null;
+        lastStatsFingerprint = '';
+        lastStatsSyncAt = 0;
+        lastPhoneStatsSnapshotAt = 0;
+        lastPhoneStatsSnapshotUserId = null;
+        lastDesktopStatsSnapshotAt = 0;
+        lastDesktopStatsSnapshotKey = null;
+    }
+
+    function scheduleStatsSync(context, waitMs) {
+        if (!isStatsSyncContextCurrent(context)) return;
+        if (pendingStatsSyncTimer !== null) {
+            if (pendingStatsSyncContextKey === context.key) return;
+            window.clearTimeout(pendingStatsSyncTimer);
+            pendingStatsSyncTimer = null;
+            pendingStatsSyncContextKey = null;
+        }
+        pendingStatsSyncContextKey = context.key;
+        pendingStatsSyncTimer = window.setTimeout(function () {
+            pendingStatsSyncTimer = null;
+            pendingStatsSyncContextKey = null;
+            if (isStatsSyncContextCurrent(context)) syncGameStats(context);
+        }, Math.max(0, Number(waitMs) || 0));
+    }
+
+    function syncGameStats(context) {
+        context = context || captureStatsSyncContext();
+        if (!context || !isStatsSyncContextCurrent(context)) return Promise.resolve();
+
+        if (lastStatsContextKey !== context.key) {
+            resetStatsSyncContext();
+            lastStatsContextKey = context.key;
+        }
+
         var phoneGraphicsMode = typeof window.MBIsPhoneGraphicsMode === 'function' && window.MBIsPhoneGraphicsMode();
         var now = Date.now();
         if (phoneGraphicsMode) {
-            if (lastPhoneStatsSnapshotUserId !== currentUser.id) {
-                lastPhoneStatsSnapshotUserId = currentUser.id;
+            if (lastPhoneStatsSnapshotUserId !== context.key) {
+                lastPhoneStatsSnapshotUserId = context.key;
                 lastPhoneStatsSnapshotAt = 0;
             }
-            if (now - lastPhoneStatsSnapshotAt < 15000) return Promise.resolve();
+            var phoneWaitMs = 15000 - (now - lastPhoneStatsSnapshotAt);
+            if (phoneWaitMs > 0) {
+                scheduleStatsSync(context, phoneWaitMs);
+                return Promise.resolve();
+            }
             lastPhoneStatsSnapshotAt = now;
         } else {
-            // saveAll() may call this every second while the player is clicking.
-            // Avoid rebuilding the full stats snapshot and walking the card collection
-            // on every call. Keep one trailing refresh so the newest values still sync.
-            var snapshotKey = String(currentUser.id) + ':' + String(getCurrentGameSlot());
-            if (lastDesktopStatsSnapshotKey !== snapshotKey) {
-                lastDesktopStatsSnapshotKey = snapshotKey;
+            // The delayed callback is bound to the exact account, auth lease and slot.
+            // It can never wake up and write a former slot's globals into another profile.
+            if (lastDesktopStatsSnapshotKey !== context.key) {
+                lastDesktopStatsSnapshotKey = context.key;
                 lastDesktopStatsSnapshotAt = 0;
             }
             var snapshotWaitMs = 15000 - (now - lastDesktopStatsSnapshotAt);
             if (snapshotWaitMs > 0) {
-                if (pendingStatsSyncTimer === null) {
-                    pendingStatsSyncTimer = window.setTimeout(function () {
-                        pendingStatsSyncTimer = null;
-                        syncGameStats();
-                    }, snapshotWaitMs);
-                }
+                scheduleStatsSync(context, snapshotWaitMs);
                 return Promise.resolve();
             }
             lastDesktopStatsSnapshotAt = now;
         }
+
         var stats = readLocalGameStats();
-        if (!stats) return Promise.resolve();
+        if (!stats || !isStatsSyncContextCurrent(context)) return Promise.resolve();
         updateProfileStatsPreview(stats);
+
         var fingerprint = JSON.stringify(stats);
         if (fingerprint === lastStatsFingerprint) return Promise.resolve();
+
         var waitMs = phoneGraphicsMode ? 0 : 15000 - (Date.now() - lastStatsSyncAt);
         if (waitMs > 0) {
-            if (pendingStatsSyncTimer === null) {
-                pendingStatsSyncTimer = window.setTimeout(function () {
-                    pendingStatsSyncTimer = null;
-                    syncGameStats();
-                }, waitMs);
-            }
+            scheduleStatsSync(context, waitMs);
             return Promise.resolve();
         }
+        if (!isStatsSyncContextCurrent(context)) return Promise.resolve();
+
         lastStatsSyncAt = Date.now();
         lastStatsFingerprint = fingerprint;
-        return db.from('profiles').update(stats).eq('id', currentUser.id).then(function (result) {
+        return context.client.from('profiles').update(stats).eq('id', context.userId).then(function (result) {
+            // Ignore late responses after the user, slot, client or lease changed.
+            if (!isStatsSyncContextCurrent(context) || lastStatsContextKey !== context.key) return;
             if (result.error) {
                 lastStatsFingerprint = '';
                 console.warn('[MB online] Не удалось обновить статистику профиля:', result.error.message);
             }
+        }).catch(function (error) {
+            if (lastStatsContextKey === context.key) lastStatsFingerprint = '';
+            console.warn('[MB online] Ошибка обновления статистики профиля:', error && error.message ? error.message : error);
         });
     }
 
     async function loadProfile() {
-        if (!db || !currentUser) return;
-        await syncGameStats();
-        var result = await db.from('profiles')
+        var context = captureStatsSyncContext();
+        if (!context) return;
+        await syncGameStats(context);
+        if (!isStatsSyncContextCurrent(context)) return;
+
+        var result = await context.client.from('profiles')
             .select('id, display_name, friend_code, avatar_name, description, active_title, achievement_title_unlocks, showcase_cards, current_rebirth_stats, lifetime_stats, rebirth_history, created_at, updated_at, total_wins, highest_wave, rebirth_count, cards_collected, bosses_defeated, total_clicks')
-            .eq('id', currentUser.id)
+            .eq('id', context.userId)
             .maybeSingle();
+        if (!isStatsSyncContextCurrent(context)) return;
         if (result.error) throw result.error;
         if (!result.data) throw new Error('profile_not_found');
+
         currentProfile = result.data;
         byId('clanProfileName').value = result.data.display_name || '';
         byId('clanProfileDescription').value = result.data.description || '';
@@ -2233,8 +2317,8 @@
         var mergedStats = Object.assign({}, result.data, readLocalGameStats() || {});
         ownStatsData = mergedStats;
         renderExpandedStats('own', ownStatsData, ownStatsMode);
-        loadGameActivityStats(currentUser.id, 'own', false);
-        loadUniqueBossFightStats(currentUser.id, 'own', false);
+        loadGameActivityStats(context.userId, 'own', false);
+        loadUniqueBossFightStats(context.userId, 'own', false);
         refreshPopulationStats(false);
         profileShowcaseSavedCards = Array.isArray(result.data.showcase_cards) ? result.data.showcase_cards.slice(0, 3) : [];
         profileShowcaseSelection = profileShowcaseSavedCards.map(function (card) { return card && card.uid !== undefined ? String(card.uid) : ''; }).filter(Boolean);
@@ -2242,7 +2326,7 @@
         renderTitlePicker(mergedStats, result.data.active_title || '');
         if (byId('clanProfileFriendCode')) byId('clanProfileFriendCode').textContent = result.data.friend_code ? 'MB-' + result.data.friend_code : '—';
         var signedInLabel = byId('clansSignedInAs');
-        if (signedInLabel) signedInLabel.textContent = (result.data.display_name || 'Игрок') + ' · ' + (currentUser.email || 'Аккаунт игрока');
+        if (signedInLabel) signedInLabel.textContent = (result.data.display_name || 'Игрок') + ' · ' + (currentUser && currentUser.id === context.userId ? currentUser.email || 'Аккаунт игрока' : 'Аккаунт игрока');
     }
 
     async function saveProfile(event) {
@@ -4025,13 +4109,30 @@
             return;
         }
         migrateLegacyAuthSession();
-        window.addEventListener('mb:slot-changing', function () {
+        window.addEventListener('mb:slot-changing', function (event) {
+            resetStatsSyncContext();
             var previousUserId = currentUser && currentUser.id;
             if (previousUserId) {
-                var finalSync = typeof window.mbFlushCloudSave === 'function' ? window.mbFlushCloudSave() : Promise.resolve(true);
-                Promise.resolve(finalSync).catch(function (error) {
-                    console.warn('[MB cloud] Sync before slot switch failed:', error && error.message ? error.message : error);
-                }).finally(function () { releaseActiveAccountSession(previousUserId); });
+                var deletedSlot = !!(event && event.detail && event.detail.deleted);
+                if (deletedSlot) {
+                    // The explicit delete operation has already removed this slot from cloud.
+                    releaseActiveAccountSession(previousUserId);
+                } else {
+                    var finalSnapshot = null;
+                    try {
+                        if (typeof window.MBBuildCloudExitSnapshot === 'function') {
+                            finalSnapshot = window.MBBuildCloudExitSnapshot();
+                        }
+                    } catch (snapshotError) {
+                        console.warn('[MB cloud] Could not prepare save before slot switch:', snapshotError && snapshotError.message ? snapshotError.message : snapshotError);
+                    }
+                    if (!finalSnapshot || !sendFinalCloudSaveAndRelease(finalSnapshot, previousUserId)) {
+                        // Do not race an async flush against the slot switch. Keep the old
+                        // server lease until it expires; the local slot save is already safe.
+                        stopActiveAccountSessionHeartbeat();
+                        console.warn('[MB cloud] Final sync was not handed off before slot switch; previous lease will expire naturally.');
+                    }
+                }
             }
             currentUser = null;
             currentClan = null;
