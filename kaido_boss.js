@@ -61,7 +61,7 @@ function stopOldArenaTimers() {
 function beginPhase2() {
   if(S&&S.active)return;
   S=makeState(); S.active=true; S.phase="fakehp"; S.started=performance.now(); S.last=S.started;
-  S.maxHp=Math.max(1000,Number(arenaBossOriginalMaxHP)||133035); S.hp=S.maxHp; S.fakeHp=1;
+  S.maxHp=Math.max(1000,Number(arenaBossOriginalMaxHP)||133035); S.hp=S.maxHp; S.fakeHp=1; S.lastPlayerHitAt=S.started;
   S.boss.x=200; S.boss.y=115; S.boss.scale=1; S.boss.alpha=1;
   stopOldArenaTimers();
   arenaPhase="dodge"; attacks=[]; arenaBlasters=[]; arenaClickTargets=[]; arenaParticles=[]; arenaShockwaves=[];
@@ -72,6 +72,7 @@ function beginPhase2() {
   console.info("[KAIDO] Фаза 2 началась");
 }
 function setPhaseHp(v) {
+  if(S.phase!=="combat")return;
   var old=S.hp, requested=Math.max(1,Number(v)||1);
   if(requested>=old)return;
   if(old<=1){S.hp=0;arenaBossMaxHP=0;finishBoss();return;}
@@ -136,7 +137,7 @@ function attackGrab(now) {
 function chooseAttack(now) {
   if(S.attack)return;
   var close=Math.hypot(heart.x-S.boss.x,heart.y-S.boss.y)<105;
-  var noDamage=now-S.lastDamageAt>10000;
+  var noDamage=now-(S.lastPlayerHitAt||S.started)>10000;
   if(S.attackCount===0){if(Math.random()<.5)attackVortexSlash(now);else attackRoar(now);S.attackCount++;return;}
   if(now>=(S.cooldowns.grab||0)&&Math.random()<(noDamage?.30:.10)){attackGrab(now);return;}
   var options=[];
@@ -152,7 +153,8 @@ function chooseAttack(now) {
 function damagePlayer(amount, antiHeal, ignoreStun) {
   if((!ignoreStun&&performance.now()<S.stunUntil)||invulnTimer>0)return;
   if(antiHeal)S.antiHealUntil=performance.now()+5000;
-  applyHit(Math.max(1,Math.floor(amount)),"АТАКА КАЙДО",false,false,null,"combat");
+  var hpBefore=arenaHP;applyHit(Math.max(1,Math.floor(amount)),"АТАКА КАЙДО",false,false,null,"combat");
+  if(arenaHP<hpBefore)S.lastPlayerHitAt=performance.now();
   updateHud();
 }
 function hitCheck(x,y,r) {
@@ -188,7 +190,7 @@ function updateAttack(now,dt) {
     else {
       var dx=heart.x-a.x,dy=heart.y-a.y,len=Math.hypot(dx,dy)||1;
       a.x+=dx/len*125*dt;a.y+=dy/len*125*dt;
-      S.attacks.forEach(function(q){if(q.kind==="slash"&&Math.hypot(q.x-a.x,q.y-a.y)<95){q.vx+=(a.x-q.x)*dt*1.2;q.vy+=(a.y-q.y)*dt*1.2;}});
+      S.attacks.forEach(function(q){if((q.kind==="slash"||q.kind==="roar")&&Math.hypot(q.x-a.x,q.y-a.y)<95){q.vx+=(a.x-q.x)*dt*1.2;q.vy+=(a.y-q.y)*dt*1.2;}});
       if(hitCheck(a.x,a.y,22)){if(!a.nextDamageAt||now>=a.nextDamageAt){damagePlayer(arenaMaxHP*.03,false);a.nextDamageAt=now+1000;}S.vortexSlowUntil=now+80;}
     }
     if(now>=a.end){S.attack=null;S.nextAttackAt=now+250;}
@@ -234,7 +236,7 @@ function drawBar() {
 function drawAttackEffects(now) {
   var a=S.attack;
   if(a&&a.type==="vortexSlash"||a&&a.type==="vortex"){
-    var vx=a.cx||a.x||200,vy=a.cy||a.y||210;
+    var vx=(a.launched&&a.type==="vortex")?a.x:(a.cx||a.x||200),vy=(a.launched&&a.type==="vortex")?a.y:(a.cy||a.y||210);
     image("vortex",vx-21,vy-21,42,42,1,0);
   }
   if(a&&a.type==="breath"||a&&a.type==="grabBreath"){
@@ -244,7 +246,7 @@ function drawAttackEffects(now) {
   }
   S.attacks.forEach(function(q){image("slash",q.x-q.size/2,q.y-q.size/2,q.size,q.size,1,Math.atan2(q.vy,q.vx));});
   if(a&&a.type==="grabWarning"){
-    ctx.save();ctx.strokeStyle="#ff1717";ctx.lineWidth=4;ctx.setLineDash([8,5]);ctx.beginPath();ctx.moveTo(S.boss.x,S.boss.y);ctx.lineTo(heart.x,heart.y);ctx.stroke();ctx.setLineDash([]);ctx.restore();
+    ctx.save();ctx.strokeStyle="#ff1717";ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(S.boss.x,S.boss.y);ctx.lineTo(heart.x,heart.y);ctx.stroke();ctx.restore();
     text("❗",S.boss.x,S.boss.y-55,32,"#ff2222");
   }
   if(a&&a.type==="bite")image("bite",S.boss.x-65,S.boss.y-55,130,110,1);
@@ -260,7 +262,7 @@ function render(now) {
     updateAttack(now,dt);updateProjectiles(now,dt);
     if(now<S.vortexSlowUntil)heartSpeed=S.baseHeartSpeed*.6;
     else if(S.baseHeartSpeed)heartSpeed=S.baseHeartSpeed;
-    if(S.phase==="combat"&&!S.attack&&now>(S.boss.moveUntil||0)&&Math.random()<.012){S.boss.moveTarget=clamp(65+Math.random()*270,65,335);S.boss.moveUntil=now+1100;}
+    if(S.phase==="combat"&&!S.attack&&now>=(S.boss.nextMoveCheck||0)){S.boss.nextMoveCheck=now+1000;if(Math.random()<.30){S.boss.moveTarget=clamp(65+Math.random()*270,65,335);S.boss.moveUntil=now+1100;}}
   }
   if(S.phase==="fakehp") {
     S.fakeHp=Math.max(0,S.fakeHp-dt*.9);
@@ -268,14 +270,17 @@ function render(now) {
   } else if(S.phase==="kingLine"&&now>=S.transitionAt) {
     S.phase="reviveLine";say("Хотел меня так легко убить?",now);S.transitionAt=now+900;
   } else if(S.phase==="reviveLine"&&now>=S.transitionAt) {
-    S.phase="fall";S.transitionAt=now+1800;S.boss.y=20;
+    S.phase="restoring";S.hp=0;S.restoreAt=now;
+  } else if(S.phase==="restoring"&&now-S.restoreAt>=45) {
+    S.hp=Math.min(S.maxHp,S.hp+10000);S.restoreAt=now;
+    if(S.hp>=S.maxHp){S.phase="fall";S.transitionAt=now+1800;S.crackAt=now;S.boss.y=20;}
   } else if(S.phase==="fall") {
     S.boss.y=Math.min(140,S.boss.y+dt*550);
     if(now>=S.transitionAt){S.phase="lastWords";say("Король зверей: Последние слова?",now);S.transitionAt=now+1000;}
   } else if(S.phase==="lastWords"&&now>=S.transitionAt) {
     S.phase="transform";S.transitionAt=now+1800;S.dragon=true;
   } else if(S.phase==="transform"&&now>=S.transitionAt) {
-    S.phase="combat";S.boss.scale=1.6;S.boss.x=200;S.boss.y=125;S.baseHeartSpeed=heartSpeed;S.nextAttackAt=now+900;
+    S.phase="combat";S.boss.scale=1.6;S.boss.x=Math.random()<.5?65:335;S.boss.y=125;S.baseHeartSpeed=heartSpeed;S.nextAttackAt=now+900;S.phraseUntil=now+1000;
   }
   if(S.boss.moveUntil&&now<S.boss.moveUntil&&S.phase==="combat"&&!S.attack){S.boss.x+=(S.boss.moveTarget-S.boss.x)*dt*2;}
   ctx.clearRect(0,0,400,500);ctx.fillStyle="#07090e";ctx.fillRect(0,0,400,500);
@@ -287,10 +292,11 @@ function render(now) {
   } else {
     var bossKey=S.dragon?"dragon":"base",size=S.dragon?130:88;
     image(bossKey,S.boss.x-size/2,S.boss.y-size/2,size,size,S.boss.alpha,S.boss.angle);
-    if(S.phase==="fall"||S.phase==="lastWords")image("crack",S.boss.x-55,S.boss.y+35,110,55,1);
+    if(S.crackAt&&now-S.crackAt<2000)image("crack",S.boss.x-55,S.boss.y+35,110,55,now-S.crackAt<1000?1:clamp(2-(now-S.crackAt)/1000,0,1));
   }
   drawAttackEffects(now);
   if(S.phase!=="bite"&&S.phase!=="grabSpin"&&S.phase!=="grabBreath")drawPlayer();
+  if(S.phraseUntil&&now<S.phraseUntil)text("Остерегайтесь зубов дракона",200,260,17,"#ffd36a");
   drawBar();
   if(S.dialogue&&now-S.dialogueAt<5000) {
     var shown=Math.min(S.dialogue.length,Math.floor((now-S.dialogueAt)/20));
