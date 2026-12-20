@@ -3287,9 +3287,11 @@ function playMenuPlaylistTrack() {
             var request = audio.play();
             if (request && typeof request.catch === "function") {
                 request.catch(function(error) {
-                    if (error && error.name !== "NotAllowedError") {
-                        console.warn("[MB MUSIC] Ошибка воспроизведения:", trackPath, error);
-                    }
+                    // pause() может отменить ещё не завершившийся play(). Это штатная
+                    // гонка при переключении треков, а не ошибка самого аудиофайла.
+                    if (!menuPlaylistActive || currentMusic !== audio) return;
+                    if (error && (error.name === "NotAllowedError" || error.name === "AbortError")) return;
+                    console.warn("[MB MUSIC] Ошибка воспроизведения:", trackPath, error);
                 });
             }
         } catch (error) {}
