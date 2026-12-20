@@ -1477,29 +1477,34 @@
 
     function drawEndingTogether(c, elapsed, time) {
         drawArena(c,time);
-        var p=clamp(elapsed/5.4,0,1),fade=1-p*.82;
-        var starX=655-p*65+Math.sin(time*.0014)*5,starY=300-p*28+Math.sin(time*.0022)*4;
+        var p=clamp(elapsed/5.4,0,1);
+        var stoneX=492+Math.sin(p*Math.PI)*9;
+        var stoneY=340+Math.sin(time*.003)*2.5;
+        var starX=650+Math.sin(time*.0015)*5;
+        var starY=296+Math.sin(time*.0022)*4;
+
+        // Это прощание, а не исчезновение: Камень остаётся на месте до начала ухода.
         c.save();
-        c.translate(500,340);c.rotate(Math.sin(time*.001)*.009);
-        c.translate(-500,-340);
-        drawGameStone(c,500+Math.sin(time*.0018)*3,340+Math.sin(time*.003)*2,
-            1.62*fade,1-p*.22,time,1-p*.7,.2);
+        c.translate(stoneX,stoneY);
+        c.rotate(.018+Math.sin(time*.0011)*.012);
+        c.translate(-stoneX,-stoneY);
+        drawGameStone(c,stoneX,stoneY,1.58,1,time,.35,.08);
         c.restore();
         drawStarFigure(c,starX,starY,30+Math.sin(time*.006)*2,time);
 
-        // Звезда и Камень соединяются общей орбитой перед уходом.
-        for(var orbit=0;orbit<3;orbit++){
-            var pulse=(time*.00024+orbit*.32)%1;
-            c.save();c.globalAlpha=(.16+fade*.22)*(1-p*.35);
-            c.strokeStyle=orbit===1?"rgba(255,224,164,.75)":"rgba(115,205,255,.72)";
-            c.lineWidth=orbit===0?2.8:1.2;
-            c.beginPath();c.ellipse(590,315,76+p*48+pulse*12,112+p*34+pulse*18,
-                time*.00015+orbit*.7,0,Math.PI*2);c.stroke();c.restore();
-        }
-        for(var spark=0;spark<15;spark++){
-            var a=time*.0008+spark*2.399,dist=35+((time*.035+spark*17)%125);
-            c.globalAlpha=.34*(1-p*.45);c.fillStyle=spark%2?"#9de2ff":"#ffe3a2";
-            c.beginPath();c.arc(590+Math.cos(a)*dist,315+Math.sin(a)*dist*.7,1.5+(spark%3)*.55,0,Math.PI*2);c.fill();
+        // Между ними остаётся мягкая связь из света.
+        c.save();
+        c.globalAlpha=.18+.08*Math.sin(time*.002);
+        c.strokeStyle="rgba(176,218,237,.74)";c.lineWidth=1.5;
+        c.setLineDash([6,10]);
+        c.beginPath();c.moveTo(stoneX+70,stoneY-8);c.quadraticCurveTo(575,250,starX-35,starY+2);c.stroke();
+        c.setLineDash([]);
+        c.restore();
+
+        for(var spark=0;spark<12;spark++){
+            var a=time*.0008+spark*2.399,dist=34+((time*.028+spark*19)%72);
+            c.globalAlpha=.28;c.fillStyle=spark%2?"#9de2ff":"#ffe3a2";
+            c.beginPath();c.arc(570+Math.cos(a)*dist,310+Math.sin(a)*dist*.7,1.5+(spark%3)*.55,0,Math.PI*2);c.fill();
         }
         c.globalAlpha=1;
         drawHeart(c,500,515,18*(1+Math.sin(time*.008)*.06),.65);
@@ -1561,8 +1566,13 @@
 
     function drawPortal(c, elapsed, time) {
         drawArena(c,time);
-        var p=clamp(elapsed/4.5,0,1);
-        var r=18+p*180;
+        var isDepartureCut = !!(current && current.kind==="cut");
+        // На реплике портал уже открыт, но герои ещё не начали уходить.
+        var p = isDepartureCut ? clamp(elapsed/4.5,0,1) : 0;
+        var open = isDepartureCut ? (.32 + .68*clamp(p/.42,0,1)) : 1;
+        var r = 28 + open*152;
+
+        // Портал рисуется позади персонажей.
         c.save();
         c.translate(650,300);
         c.rotate(time*.00016);
@@ -1572,13 +1582,74 @@
         c.strokeStyle="rgba(255,222,156,.78)";c.lineWidth=2;
         c.beginPath();c.ellipse(0,0,r*.43,r*.84,0,0,Math.PI*2);c.stroke();
         c.strokeStyle="rgba(196,235,255,.45)";c.lineWidth=1.4;
-        for(var rune=0;rune<12;rune++){var ra=rune*Math.PI/6+time*.0008,rx=Math.cos(ra)*r*.77,ry=Math.sin(ra)*r*.88;
-            c.beginPath();c.moveTo(rx-4,ry);c.lineTo(rx+4,ry);c.stroke();}
+        for(var rune=0;rune<12;rune++){
+            var ra=rune*Math.PI/6+time*.0008,rx=Math.cos(ra)*r*.77,ry=Math.sin(ra)*r*.88;
+            c.beginPath();c.moveTo(rx-4,ry);c.lineTo(rx+4,ry);c.stroke();
+        }
         c.restore();
-        drawStarFigure(c,500,300,22+Math.sin(time*.005)*1.5,time);
-        for(var portalSpark=0;portalSpark<10;portalSpark++){var pa=portalSpark*Math.PI*.2+time*.0014,pr=40+p*125+Math.sin(time*.003+portalSpark)*7;
-            c.globalAlpha=.42;c.fillStyle=portalSpark%2?"#a4e7ff":"#f8dfad";c.beginPath();c.arc(650+Math.cos(pa)*pr*.58,300+Math.sin(pa)*pr,2.2,0,Math.PI*2);c.fill();}
-        c.globalAlpha=1;drawHeart(c,555+p*90,500-p*140,17,1-p*.5);
+
+        // Звезда и игрок плавно входят в портал с правой стороны.
+        var travel = p*p*(3-2*p);
+        var starX = 510 + travel*140;
+        var starY = 298 - travel*8 + Math.sin(time*.006)*2;
+        var heartX = 555 + travel*95;
+        var heartY = 498 - travel*194;
+        if(p < .96){
+            drawStarFigure(c,starX,starY,22+Math.sin(time*.005)*1.5,time);
+            drawHeart(c,heartX,heartY,17*(1-travel*.28),1-travel*.78);
+        }
+
+        // А Камень уходит в противоположную сторону: он не телепортируется и не исчезает на месте.
+        var leave = travel;
+        var stoneX = 492 - leave*760;
+        var stoneY = 342 + leave*72 + Math.sin(time*.009)*3.2*(1-leave*.45);
+        var turn = clamp(p/.18,0,1);
+        var fade = clamp((p-.78)/.22,0,1);
+        var stoneAlpha = 1-fade;
+        var stoneScale = 1.55*(1-leave*.12);
+        if(stoneX > -170 && stoneAlpha > .01){
+            // Тень отделяется от тела по мере удаления от камеры.
+            c.save();
+            c.globalAlpha=stoneAlpha*(1-leave)*.36;
+            c.fillStyle="#05070c";
+            c.beginPath();c.ellipse(stoneX,474-leave*45,72*(1-leave*.35),13*(1-leave*.45),0,0,Math.PI*2);c.fill();
+            c.restore();
+
+            // Короткое покачивание и наклон создают ощущение тяжёлого шага/скольжения.
+            c.save();
+            c.translate(stoneX,stoneY);
+            c.rotate(.035 + turn*.09 + Math.sin(time*.012)*.018*(1-leave));
+            c.translate(-stoneX,-stoneY);
+            drawGameStone(c,stoneX,stoneY,stoneScale,stoneAlpha,time,.18*(1-leave),.08*(1-leave));
+            c.restore();
+
+            // Пыль и небольшие камешки остаются за ним, постепенно оседая.
+            for(var dust=0;dust<12;dust++){
+                var dp=(time*.00042+dust*.083)%1;
+                var dx=stoneX+35+dp*92;
+                var dy=stoneY+55+Math.sin(time*.006+dust)*8+dp*dp*30;
+                c.save();c.globalAlpha=(1-dp)*stoneAlpha*.4;
+                c.fillStyle=dust%3===0?"#e0bd88":"#888579";
+                c.beginPath();c.arc(dx,dy,1.5+(dust%3)*.7,0,Math.PI*2);c.fill();
+                c.restore();
+            }
+        }
+
+        // Световые потоки затягивают Звезду и сердце внутрь портала.
+        for(var portalSpark=0;portalSpark<18;portalSpark++){
+            var pa=portalSpark*Math.PI/9+time*.0014;
+            var pr=34+open*112+Math.sin(time*.003+portalSpark)*7;
+            c.save();c.globalAlpha=.22+.2*(.5+.5*Math.sin(time*.004+portalSpark));
+            c.fillStyle=portalSpark%2?"#a4e7ff":"#f8dfad";
+            c.shadowColor=c.fillStyle;c.shadowBlur=8;
+            c.beginPath();c.arc(650+Math.cos(pa)*pr*.58,300+Math.sin(pa)*pr,1.8+(portalSpark%3)*.45,0,Math.PI*2);c.fill();
+            c.restore();
+        }
+        // Кольцо портала слегка сжимается, когда Звезда и сердце проходят сквозь него.
+        if(p>.48){
+            c.save();c.globalAlpha=(p-.48)*.35;c.strokeStyle="#d8f4ff";c.lineWidth=2;
+            c.beginPath();c.ellipse(650,300,r*.48,r*.82,0,0,Math.PI*2);c.stroke();c.restore();
+        }
     }
 
 
