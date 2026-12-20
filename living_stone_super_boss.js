@@ -886,7 +886,8 @@ n        }
         if (typeof livingStoneState !== "undefined") livingStoneState = "phase2";
         if (typeof livingStoneBossMaxHp !== "undefined") livingStoneBossMaxHp = ls2BossMaxHp;
         if (typeof livingStoneBossHp !== "undefined") livingStoneBossHp = ls2BossHp;
-        if (typeof livingStoneBoss !== "undefined") livingStoneBoss = { x: 200, y: 112, size: 44, vx: 1.15, rotation: 0 };
+        if (typeof livingStoneBoss !== "undefined") livingStoneBoss = { x: 200, y: 112, size: 44, vx: 0, rotation: 0 };
+        ls2BossMovementAimX = 200;
         if (typeof livingStonePlayer !== "undefined") livingStonePlayer = { x: 200, y: 400 };
         if (typeof livingStonePlayerMaxHp !== "undefined") livingStonePlayerMaxHp = ls2PlayerMaxHp;
         if (typeof livingStonePlayerHp !== "undefined") livingStonePlayerHp = ls2PlayerHp;
@@ -981,6 +982,7 @@ n        }
     var ls2PlayerVx = 0, ls2PlayerVy = 0, ls2PlayerStillFrames = 0;
     var ls2PlayerLane = 1, ls2PlayerLaneFrames = 0, ls2AttackRepeatCount = 0;
     var ls2BossWobble = 0;
+    var ls2BossMovementAimX = 200;
     // Адаптивная память Прайма: краткосрочные привычки игрока, а не один снимок позиции.
     var ls2AdaptiveBrain = null;
     var ls2RecentAttackNames = [];
@@ -2696,6 +2698,7 @@ n        }
         ls2PrimePhase2AttackSequenceIndex=0;
         // Забег не должен портить модель привычек: Прайм заново изучает игрока во второй фазе.
         ls2ResetAdaptiveBrain();
+        ls2BossMovementAimX = typeof livingStoneBoss !== "undefined" ? (Number(livingStoneBoss.x) || 200) : 200;
         // Phase one uses the reduced HP pool. After the chase, restore the
         // original phase-two reserve as its own full bar, so only phase one is nerfed.
         ls2BossMaxHp = Math.max(1, Number(ls2Phase2MaxHp) || Math.floor(ls2BossMaxHp * 0.24));
@@ -2927,7 +2930,24 @@ n        }
                     });
                 }
             }
-            ls2CombatText("ТРЕЩИНЫ СДВИГАЮТСЯ!", "#ffd7a4", 82);
+            // Боковые шипы выходят из левой и правой стен. Между двумя рядами
+            // каждой стены остаётся читаемый коридор для уклонения.
+            var wallSpikeCenterY=ls2Clamp(predictedPlayerY,180,340);
+            var wallSpikeOffsets=[-58,58];
+            for(var wallIndex=0;wallIndex<2;wallIndex++){
+                var wallSide=wallIndex===0?"left":"right";
+                for(var wallRow=0;wallRow<wallSpikeOffsets.length;wallRow++){
+                    livingStoneAttacks.push({
+                        type:"spike",wallSide:wallSide,
+                        x:wallIndex===0?0:400,
+                        y:ls2Clamp(wallSpikeCenterY+wallSpikeOffsets[wallRow],105,430),
+                        height:0,maxHeight:76,
+                        warningTimer:Math.floor((28+wallRow*28+wallIndex*7)/Math.max(0.1,lsSpeedMult)),
+                        damage:12,color:wallRow===0?"#8b674c":"#aa7654",superStoneAttack:true
+                    });
+                }
+            }
+            ls2CombatText("РАЗЛОМ СНИЗУ И СТЕН!", "#ffd7a4", 82);
         } else if (name === "ОХОТНИКИ С КРАЁВ") {
             // Самонаводящиеся осколки появляются со всех четырёх сторон арены.
             var hunterTargetX=ls2Clamp(predictedPlayerX,40,360);
@@ -3188,14 +3208,17 @@ n        }
         }
         var movementRead=ls2GetAdaptiveRead();
         var movementTarget=ls2PredictAdaptiveTarget(9);
-        var linePressure=Math.min(1.2,movementRead.bulletPressure*1.6+movementRead.horizontal*0.22);
-        if(Math.abs(b.x-movementTarget.x)>12) b.vx+=(b.x<movementTarget.x?-1:1)*0.007*linePressure;
-        b.vx=ls2Clamp(b.vx,-2.45,2.45);
-        if (ls2UniqueFrame % 12 < 6) b.vx += Math.sin(ls2UniqueFrame*.075)*.04;
-        b.x += b.vx * (hpRatio<.22?2.0:1.35);
-        if (b.x < 55) { b.x=55; b.vx=Math.abs(b.vx); }
-        if (b.x > 345) { b.x=345; b.vx=-Math.abs(b.vx); }
-        b.y = 105 + Math.sin(ls2UniqueFrame*.025)*32 + (hpRatio<.22?Math.sin(ls2UniqueFrame*.14)*12:0);
+        // Позиция-цель сглаживается, поэтому смена направления игроком не дёргает босса мгновенно.
+        ls2BossMovementAimX += (movementTarget.x-ls2BossMovementAimX)*0.035;
+        var movementError=ls2BossMovementAimX-b.x;
+        var desiredVx=ls2Clamp(movementError*0.008,-1.05,1.05);
+        desiredVx*=0.82+Math.min(0.18,movementRead.bulletPressure*0.12+movementRead.horizontal*0.08);
+        b.vx += (desiredVx-b.vx)*0.055;
+        b.vx=ls2Clamp(b.vx,-1.05,1.05);
+        b.x += b.vx * (hpRatio<.22?1.18:1.0);
+        if (b.x < 55) { b.x=55; b.vx=Math.abs(b.vx)*0.55; }
+        if (b.x > 345) { b.x=345; b.vx=-Math.abs(b.vx)*0.55; }
+        b.y = 105 + Math.sin(ls2UniqueFrame*.025)*30 + (hpRatio<.22?Math.sin(ls2UniqueFrame*.14)*6:0);
         b.rotation += (hpRatio<.22?.035:.012);
         return true;
     };
@@ -3213,14 +3236,17 @@ n        }
 
     function ls2PredictBossNaturalPosition(boss, hpRatio, frames) {
         var x=Number(boss.x)||200, y=Number(boss.y)||110, vx=Number(boss.vx)||0;
-        var speedFactor=hpRatio<0.22?2.0:1.35;
+        var targetX=Number.isFinite(ls2BossMovementAimX)?ls2BossMovementAimX:200;
+        var speedFactor=hpRatio<0.22?1.18:1.0;
         for(var step=1;step<=frames;step++){
             var frame=ls2UniqueFrame+step;
-            if(frame%12<6)vx+=Math.sin(frame*0.075)*0.04;
+            var desiredVx=ls2Clamp((targetX-x)*0.008,-1.05,1.05);
+            vx+=(desiredVx-vx)*0.055;
+            vx=ls2Clamp(vx,-1.05,1.05);
             x+=vx*speedFactor;
-            if(x<55){x=55;vx=Math.abs(vx);}
-            if(x>345){x=345;vx=-Math.abs(vx);}
-            y=105+Math.sin(frame*0.025)*32+(hpRatio<0.22?Math.sin(frame*0.14)*12:0);
+            if(x<55){x=55;vx=Math.abs(vx)*0.55;}
+            if(x>345){x=345;vx=-Math.abs(vx)*0.55;}
+            y=105+Math.sin(frame*0.025)*30+(hpRatio<0.22?Math.sin(frame*0.14)*6:0);
         }
         return {x:x,y:y};
     }
@@ -3269,7 +3295,7 @@ n        }
             candidates.push({x:x,y:y});
         }
         for(var ring=0;ring<2;ring++){
-            var radius=ring===0?78:112;
+            var radius=ring===0?68:96;
             for(var dir=0;dir<16;dir++){
                 var angle=dir*Math.PI*2/16;
                 addCandidate(fromX+Math.cos(angle)*radius,fromY+Math.sin(angle)*radius);
@@ -3277,7 +3303,7 @@ n        }
         }
         for(var gx=62;gx<=338;gx+=46)for(var gy=72;gy<=234;gy+=27)addCandidate(gx,gy);
 
-        var dashDuration=42,forecastFrames=48,best=null,bestScore=-Infinity;
+        var dashDuration=56,forecastFrames=60,best=null,bestScore=-Infinity;
         for(var ci=0;ci<candidates.length;ci++){
             var target=candidates[ci],travelDistance=Math.hypot(target.x-fromX,target.y-fromY);
             if(travelDistance<26)continue;
@@ -3345,12 +3371,12 @@ n        }
             if(ls2UniqueDecoys[i].kind==="afterimage")ls2UniqueDecoys.splice(i,1);
         }
         ls2UniqueDecoys.push({x:fromX,y:fromY,timer:20,kind:"afterimage",hits:0,core:0,flash:0});
-        ls2BossDash={type:"evasive",step:0,timer:0,fromX:fromX,fromY:fromY,duration:42,
+        ls2BossDash={type:"evasive",step:0,timer:0,fromX:fromX,fromY:fromY,duration:56,
             targets:[{x:target.x,y:target.y}]};
         ls2DodgeStamina=Math.max(0,ls2DodgeStamina-LS2_DODGE_STAMINA_COST);
         ls2DodgeStaminaRegenDelay=75;
         var dodgeHpRatio=typeof livingStoneBossHp==="number"&&typeof livingStoneBossMaxHp==="number"&&livingStoneBossMaxHp>0?livingStoneBossHp/livingStoneBossMaxHp:1;
-        ls2DodgeCooldown=dodgeHpRatio<0.22?34:44;
+        ls2DodgeCooldown=dodgeHpRatio<0.22?70:84;
         ls2DodgeStreak=Math.min(12,ls2DodgeStreak+1);
         if(!forced)ls2CombatText("УКЛОНЕНИЕ: РАСЧЁТ ТРАЕКТОРИЙ","#c4ad8e",30);
         return true;
@@ -4373,7 +4399,17 @@ n        }
         if (!Number.isFinite(ay)) ay = py;
         var sourceX=ax, sourceY=ay, maxReach=36+(Number(a.size)||Number(a.radius)||0);
         if (a.type === "laser" || a.type === "laser_warning") { sourceY = py - 80; maxReach = 38; }
-        if (a.type === "spike") { sourceY = py + 40; sourceX = Number(a.x)||px; maxReach = 44; }
+        if (a.type === "spike") {
+            if (a.wallSide === "left" || a.wallSide === "right") {
+                sourceX = a.wallSide === "left" ? 0 : 400;
+                sourceY = Number(a.y)||py;
+                maxReach = 44;
+            } else {
+                sourceY = py + 40;
+                sourceX = Number(a.x)||px;
+                maxReach = 44;
+            }
+        }
         var dx=sourceX-px, dy=sourceY-py;
         var distance=Math.sqrt(dx*dx+dy*dy);
         if (a.type === "ring") {
@@ -4381,7 +4417,12 @@ n        }
         } else if (a.type === "laser" || a.type === "laser_warning") {
             if (Math.abs(px-ax) > (Number(a.width)||40)/2+18 || a.type !== "laser") return false;
         } else if (a.type === "spike") {
-            if (a.warningTimer > 0 || a.height < 5 || Math.abs(px-ax)>42 || py < 500-(Number(a.height)||0)-12) return false;
+            if (a.warningTimer > 0 || a.height < 5) return false;
+            if (a.wallSide === "left") {
+                if (px > (Number(a.height)||0)+12 || Math.abs(py-(Number(a.y)||py))>38) return false;
+            } else if (a.wallSide === "right") {
+                if (px < 400-(Number(a.height)||0)-12 || Math.abs(py-(Number(a.y)||py))>38) return false;
+            } else if (Math.abs(px-ax)>42 || py < 500-(Number(a.height)||0)-12) return false;
         } else {
             if (distance > maxReach) return false;
         }
