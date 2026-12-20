@@ -1313,7 +1313,9 @@
 
     function drawPrimeDialogue(c, time) {
         var dialogue = current && current.text ? current.text : "";
-        var laughing = /ХА-ХА|Ха\\.|Я ВСЁ СЛЫШУ|мне это даже понравилось|Ничего не обещаю/i.test(dialogue);
+        var laughing = dialogue.indexOf("ХА-ХА") >= 0 || dialogue.indexOf("Ха.") >= 0 ||
+            dialogue.indexOf("Я ВСЁ СЛЫШУ") >= 0 || dialogue.indexOf("мне это даже понравилось") >= 0 ||
+            dialogue.indexOf("Ничего не обещаю") >= 0;
         var laughPulse = laughing ? (.55 + .45 * Math.sin(time * .018)) : 0;
         var breath = Math.sin(time * .00215);
         var bob = Math.sin(time * .0041) * 2.5 + laughPulse * Math.sin(time * .025) * 3.8;
