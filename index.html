@@ -1982,22 +1982,22 @@
                             </select>
                         </div>
                     </div>
-                    <div class="shop-item" id="joystickOutsideArenaRow" style="display:none;">
+                    <div class="shop-item" id="joystickOutsideArenaRow" style="display:flex;">
                         <div>
-                            <strong>🌐 Размещение за пределами арены</strong>
-                            <div style="font-size:11px;color:#aaa;margin-top:4px;">Позволяет поставить аналоговый джойстик в любой части экрана, за границами боевого поля.</div>
+                            <strong>🌐 Перенести джойстик за пределы боевого поля</strong>
+                            <div style="font-size:11px;color:#aaa;margin-top:4px;">Включение автоматически выберет аналоговый джойстик и позволит расположить его в любой части экрана.</div>
                         </div>
-                        <div><input type="checkbox" id="joystickOutsideArenaCheckbox" onchange="changeJoystickOutsideArea(this.checked)"></div>
+                        <div><input type="checkbox" id="joystickOutsideArenaCheckbox" onchange="changeJoystickOutsideArea(this.checked)" aria-label="Разместить аналоговый джойстик за пределами боевого поля"></div>
                     </div>
                     <div class="shop-item" id="joystickScreenPositionXRow" style="display:none;">
-                        <div><strong>↔️ Положение джойстика по экрану</strong></div>
+                        <div><strong>↔️ Положение джойстика на экране по горизонтали</strong></div>
                         <div>
                             <input type="range" id="joystickScreenPositionXSlider" min="0" max="100" value="14" style="width:120px;" oninput="changeJoystickScreenPositionX(this.value)">
                             <span id="joystickScreenPositionXValue">14%</span>
                         </div>
                     </div>
                     <div class="shop-item" id="joystickScreenPositionYRow" style="display:none;">
-                        <div><strong>↕️ Положение джойстика по экрану</strong></div>
+                        <div><strong>↕️ Положение джойстика на экране по вертикали</strong></div>
                         <div>
                             <input type="range" id="joystickScreenPositionYSlider" min="0" max="100" value="80" style="width:120px;" oninput="changeJoystickScreenPositionY(this.value)">
                             <span id="joystickScreenPositionYValue">80%</span>
