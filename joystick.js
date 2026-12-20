@@ -143,6 +143,10 @@
         fixedPosition: true,
         positionX: 24,
         positionY: 80,
+        outsideBattleArea: false,
+        screenPositionX: 14,
+        screenPositionY: 80,
+        screenTouchActive: false,
         // Для плавности
         targetVectorX: 0,
         targetVectorY: 0,
@@ -175,15 +179,18 @@
             newEnabled = control === "joystick";
         }
 
-        var newSizeMult = (settings.joystickSize || 100) / 100;
+        var newSizeMult = Math.max(0.2, Math.min(1.6, Number(settings.joystickSize == null ? 100 : settings.joystickSize) / 100));
         var newMaxRadius = Math.round(80 * newSizeMult);
-        var newDeadzone = Math.round(8 * newSizeMult);
+        var newDeadzone = Math.max(2, Math.round(8 * newSizeMult));
         var newOpacity = (settings.joystickOpacity || 60) / 100;
-        var newFixedPosition = settings.joystickFixedPosition !== false;
+        var newOutsideBattleArea = settings.joystickOutsideBattleArea === true;
+        var newFixedPosition = newOutsideBattleArea || settings.joystickFixedPosition !== false;
         var minPositionX = (newMaxRadius + 8) / 400 * 100;
         var minPositionY = (newMaxRadius + 8) / 500 * 100;
         var newPositionX = Math.max(minPositionX, Math.min(100 - minPositionX, Number(settings.joystickPositionX ?? 24)));
         var newPositionY = Math.max(minPositionY, Math.min(100 - minPositionY, Number(settings.joystickPositionY ?? 80)));
+        var newScreenPositionX = Math.max(0, Math.min(100, Number(settings.joystickScreenPositionX == null ? 14 : settings.joystickScreenPositionX)));
+        var newScreenPositionY = Math.max(0, Math.min(100, Number(settings.joystickScreenPositionY == null ? 80 : settings.joystickScreenPositionY)));
 
         var j = window._joystick;
         j.enabled = newEnabled;
@@ -194,6 +201,10 @@
         j.fixedPosition = newFixedPosition;
         j.positionX = newPositionX;
         j.positionY = newPositionY;
+        j.outsideBattleArea = newOutsideBattleArea;
+        j.screenPositionX = newScreenPositionX;
+        j.screenPositionY = newScreenPositionY;
+        j.screenTouchActive = false;
 
         _lastSettings.enabled = newEnabled;
         _lastSettings.size = newMaxRadius;
@@ -491,25 +502,222 @@
     }
 
     // ============================================================
+    // ЭКРАННЫЙ СЛОЙ ДЛЯ РАЗМЕЩЕНИЯ ЗА ПРЕДЕЛАМИ АРЕНЫ
+    // ============================================================
+    var joystickScreenCanvas = null;
+    var joystickScreenContext = null;
+    var joystickScreenDpr = 1;
+
+    function ensureJoystickScreenCanvas() {
+        if (!joystickScreenCanvas) {
+            joystickScreenCanvas = document.createElement("canvas");
+            joystickScreenCanvas.id = "mbJoystickScreenCanvas";
+            joystickScreenCanvas.setAttribute("aria-hidden", "true");
+            joystickScreenCanvas.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;z-index:202;pointer-events:none;display:none;margin:0;padding:0;border:0;";
+            (document.body || document.documentElement).appendChild(joystickScreenCanvas);
+            joystickScreenContext = joystickScreenCanvas.getContext("2d");
+        }
+        var width = Math.max(1, Math.round(window.innerWidth || 1));
+        var height = Math.max(1, Math.round(window.innerHeight || 1));
+        var dpr = Math.max(1, Math.min(2, Number(window.devicePixelRatio) || 1));
+        if (joystickScreenCanvas.width !== Math.round(width * dpr) ||
+            joystickScreenCanvas.height !== Math.round(height * dpr) ||
+            joystickScreenDpr !== dpr) {
+            joystickScreenCanvas.width = Math.round(width * dpr);
+            joystickScreenCanvas.height = Math.round(height * dpr);
+            joystickScreenDpr = dpr;
+        }
+        if (joystickScreenContext) {
+            joystickScreenContext.setTransform(dpr, 0, 0, dpr, 0, 0);
+            joystickScreenContext.clearRect(0, 0, width, height);
+        }
+        return joystickScreenContext;
+    }
+
+    function hideJoystickScreenCanvas() {
+        if (!joystickScreenCanvas) return;
+        if (joystickScreenContext) {
+            try {
+                joystickScreenContext.setTransform(1, 0, 0, 1, 0, 0);
+                joystickScreenContext.clearRect(0, 0, joystickScreenCanvas.width, joystickScreenCanvas.height);
+            } catch (e) {}
+        }
+        joystickScreenCanvas.style.display = "none";
+    }
+
+    function updateScreenJoystickGeometry() {
+        var j = window._joystick;
+        var arenaCanvas = document.getElementById("arenaCanvas");
+        var rect = arenaCanvas && arenaCanvas.getBoundingClientRect ? arenaCanvas.getBoundingClientRect() : null;
+        var scale = rect && rect.width && rect.height ? Math.min(rect.width / 400, rect.height / 500) : 1;
+        scale = Math.max(0.35, Math.min(1.5, scale));
+        j.screenScale = scale;
+        j.maxRadius = Math.max(4, 80 * j.sizeMult * scale);
+        j.deadzone = Math.max(2, 8 * j.sizeMult * scale);
+        var width = Math.max(1, window.innerWidth || 1);
+        var height = Math.max(1, window.innerHeight || 1);
+        var marginX = Math.min(j.maxRadius + 4, width * 0.45);
+        var marginY = Math.min(j.maxRadius + 4, height * 0.45);
+        return {
+            x: Math.max(marginX, Math.min(width - marginX, width * j.screenPositionX / 100)),
+            y: Math.max(marginY, Math.min(height - marginY, height * j.screenPositionY / 100))
+        };
+    }
+
+    function updateScreenJoystickKnob(clientX, clientY) {
+        var j = window._joystick;
+        var dx = Number(clientX) - j.baseX;
+        var dy = Number(clientY) - j.baseY;
+        var dist = Math.hypot(dx, dy);
+        if (dist > j.maxRadius && dist > 0) {
+            dx = dx / dist * j.maxRadius;
+            dy = dy / dist * j.maxRadius;
+        }
+        j.knobX = j.baseX + dx;
+        j.knobY = j.baseY + dy;
+    }
+
+    function screenJoystickCanStart() {
+        var j = window._joystick;
+        if (!j.enabled || !j.outsideBattleArea || !j.fixedPosition || j.active ||
+            window.__mbJoystickTrainingEditing) return false;
+        var arena = getActiveArena();
+        if (!arena || !canControl(arena)) return false;
+        if (arena.type === "arena" && arena.phase === "attack") return false;
+        return true;
+    }
+
+    function beginScreenJoystickInput(clientX, clientY, touchId, event) {
+        if (!screenJoystickCanStart()) return false;
+        var j = window._joystick;
+        var center = updateScreenJoystickGeometry();
+        var hitRadius = Math.max(24, j.maxRadius * 1.75);
+        if (Math.hypot(Number(clientX) - center.x, Number(clientY) - center.y) > hitRadius) return false;
+        j.baseX = center.x;
+        j.baseY = center.y;
+        j.knobX = center.x;
+        j.knobY = center.y;
+        j.touchId = touchId;
+        j.screenTouchActive = true;
+        j.active = true;
+        j.targetVectorX = j.targetVectorY = 0;
+        j.currentVectorX = j.currentVectorY = 0;
+        j.vectorX = j.vectorY = 0;
+        if (event) {
+            if (event.cancelable) event.preventDefault();
+            if (typeof event.stopImmediatePropagation === "function") event.stopImmediatePropagation();
+            else event.stopPropagation();
+        }
+        if (typeof playArenaSound === "function") {
+            try { playArenaSound(500, "sine", 0.04, 0.03); } catch (e) {}
+        }
+        return true;
+    }
+
+    function endScreenJoystickInput(event) {
+        var j = window._joystick;
+        if (!j.screenTouchActive) return;
+        j.screenTouchActive = false;
+        j.active = false;
+        j.touchId = null;
+        j.targetVectorX = 0;
+        j.targetVectorY = 0;
+        if (event) {
+            if (event.cancelable) event.preventDefault();
+            if (typeof event.stopImmediatePropagation === "function") event.stopImmediatePropagation();
+            else event.stopPropagation();
+        }
+    }
+
+    document.addEventListener("touchstart", function(event) {
+        if (!event.changedTouches || !event.changedTouches.length) return;
+        var touch = event.changedTouches[0];
+        beginScreenJoystickInput(touch.clientX, touch.clientY, touch.identifier, event);
+    }, { capture: true, passive: false });
+
+    document.addEventListener("touchmove", function(event) {
+        var j = window._joystick;
+        if (!j.screenTouchActive || j.touchId == null || !event.touches) return;
+        for (var i = 0; i < event.touches.length; i++) {
+            var touch = event.touches[i];
+            if (touch.identifier !== j.touchId) continue;
+            updateScreenJoystickKnob(touch.clientX, touch.clientY);
+            if (event.cancelable) event.preventDefault();
+            if (typeof event.stopImmediatePropagation === "function") event.stopImmediatePropagation();
+            else event.stopPropagation();
+            return;
+        }
+    }, { capture: true, passive: false });
+
+    function finishScreenTouchIfReleased(event) {
+        var j = window._joystick;
+        if (!j.screenTouchActive || j.touchId == null || !event.changedTouches) return;
+        for (var i = 0; i < event.changedTouches.length; i++) {
+            if (event.changedTouches[i].identifier === j.touchId) {
+                endScreenJoystickInput(event);
+                return;
+            }
+        }
+    }
+    document.addEventListener("touchend", finishScreenTouchIfReleased, { capture: true, passive: false });
+    document.addEventListener("touchcancel", finishScreenTouchIfReleased, { capture: true, passive: false });
+
+    document.addEventListener("mousedown", function(event) {
+        if (event.button !== 0) return;
+        beginScreenJoystickInput(event.clientX, event.clientY, "screen-mouse", event);
+    }, true);
+    document.addEventListener("mousemove", function(event) {
+        var j = window._joystick;
+        if (!j.screenTouchActive || j.touchId !== "screen-mouse") return;
+        updateScreenJoystickKnob(event.clientX, event.clientY);
+        if (event.cancelable) event.preventDefault();
+        event.stopPropagation();
+    }, true);
+    document.addEventListener("mouseup", function(event) {
+        if (window._joystick.screenTouchActive && window._joystick.touchId === "screen-mouse") {
+            endScreenJoystickInput(event);
+        }
+    }, true);
+
+    // ============================================================
     // РИСУЕМ ДЖОЙСТИК
     // ============================================================
     function drawJoystick() {
         var j = window._joystick;
         // The on-screen D-pad replaces the joystick graphic while in use.
-        if (j.mobileDpadActive) return;
-        if (window.__mbJoystickTrainingEditing) return;
-        if (!j.enabled || (!j.active && !j.fixedPosition)) return;
-        if (j.fixedPosition) {
-            var activeCanvas = document.getElementById("arenaCanvas");
-            if (activeCanvas) {
-                j.baseX = activeCanvas.width * j.positionX / 100;
-                j.baseY = activeCanvas.height * j.positionY / 100;
-                if (!j.active) { j.knobX = j.baseX; j.knobY = j.baseY; j.vectorX = 0; j.vectorY = 0; }
-            }
+        if (j.mobileDpadActive || window.__mbJoystickTrainingEditing || !j.enabled || (!j.active && !j.fixedPosition)) {
+            hideJoystickScreenCanvas();
+            return;
         }
 
         var context = null;
-        try { if (typeof ctx !== 'undefined' && ctx) context = ctx; } catch(e) {}
+        if (j.outsideBattleArea) {
+            context = ensureJoystickScreenCanvas();
+            if (!context) return;
+            joystickScreenCanvas.style.display = "block";
+            var screenCenter = updateScreenJoystickGeometry();
+            if (j.fixedPosition) {
+                j.baseX = screenCenter.x;
+                j.baseY = screenCenter.y;
+                if (!j.active) {
+                    j.knobX = j.baseX;
+                    j.knobY = j.baseY;
+                    j.vectorX = 0;
+                    j.vectorY = 0;
+                }
+            }
+        } else {
+            hideJoystickScreenCanvas();
+            if (j.fixedPosition) {
+                var activeCanvas = document.getElementById("arenaCanvas");
+                if (activeCanvas) {
+                    j.baseX = activeCanvas.width * j.positionX / 100;
+                    j.baseY = activeCanvas.height * j.positionY / 100;
+                    if (!j.active) { j.knobX = j.baseX; j.knobY = j.baseY; j.vectorX = 0; j.vectorY = 0; }
+                }
+            }
+            try { if (typeof ctx !== 'undefined' && ctx) context = ctx; } catch(e) {}
+        }
         if (!context) return;
 
         context.save();
@@ -688,8 +896,16 @@
     // ============================================================
     var vectorInterval = setInterval(function() {
         var j = window._joystick;
-        if (!j.enabled && !j.mobileDpadActive) return;
+        if (!j.enabled && !j.mobileDpadActive) {
+            hideJoystickScreenCanvas();
+            return;
+        }
         updateVector();
+        if (j.outsideBattleArea) {
+            var activeArena = getActiveArena();
+            if (activeArena) drawJoystick();
+            else hideJoystickScreenCanvas();
+        }
     }, 16);
 
     // ============================================================
