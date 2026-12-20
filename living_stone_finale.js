@@ -639,12 +639,10 @@
             return;
         }
 
-        // Резервный вариант нужен только при невозможности загрузить Super Boss renderer.
-        c.save();
-        c.translate(200, 128);
-        drawStone(c, 0, 0, .52, 1, .2, false);
-        drawGameStoneDamage(c, time, broken, eyeFade);
-        c.restore();
+        // Не подменяем Прайма старой моделью обычного Живого Камня.
+        // При отсутствии боевого renderer оставляем кадр без неверного силуэта
+        // и пишем понятную ошибку в консоль.
+        try { console.error("[LS FINALE] Не загружен боевой renderer Супер Живого Камня."); } catch (e) {}
         c.restore();
     }
 
@@ -1182,7 +1180,14 @@
             }
         } else {
             drawArena(ctx,now);
-            drawStone(ctx,500,340,.95,1,.2,false);
+            // Обычные реплики тоже обязаны показывать боевую модель Прайма.
+            // Раньше здесь оставался старый drawStone(), из-за чего при каждой
+            // реплике без отдельной сцены модель визуально откатывалась назад.
+            // MBDrawLivingStoneSuperModel использует тот же renderer, что и бой:
+            // фазу 2, внешние шипы, красные трещины и анимированный рот.
+            var laughBob = Math.sin(now / 78) * 2.8;
+            var laughPulse = 1 + Math.sin(now / 92) * 0.012;
+            drawGameStone(ctx,500,342 + laughBob,1.62 * laughPulse,1,now,0,0);
             drawHeart(ctx,500,515,18,.7);
         }
         ctx.setTransform(1,0,0,1,0,0);
