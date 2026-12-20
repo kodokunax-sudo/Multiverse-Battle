@@ -2685,7 +2685,7 @@ n        }
         if (ls2ChaseGuardTimer>0) ls2ChaseGuardTimer-=step;
         if (ls2ChaseStarAid && ls2ChaseGuard<=0 && ls2ChaseGuardTimer<=0) {
             ls2ChaseGuard=1; ls2ChaseGuardTimer=240;
-            if (typeof spawnLivingStoneText==="function") spawnLivingStoneText(200,370,"ЗВЕЗДА СНОВА ПРИКРЫВАЕТ ТЕБЯ","#aeeaff",55);
+            if (typeof spawnLivingStoneText==="function") spawnLivingStoneText(200,370,"ПУТЕВОДНАЯ ЗВЕЗДА СНОВА ПРИКРЫВАЕТ ТЕБЯ","#aeeaff",55);
         } else if (ls2ChaseGuardTimer<=0) ls2ChaseGuardTimer=240;
         if (ls2ChaseSpawnTimer<=0) {
             ls2SpawnChaseObstacle(); ls2ChaseSpawnTimer=(ls2ChaseStarAid?58:49)+Math.random()*13;
@@ -2705,7 +2705,7 @@ n        }
                         if (ls2ChaseStarAid && ls2ChaseGuard>0) {
                             ls2ChaseGuard=0; ls2ChaseGuardTimer=240;
                             if (typeof spawnLivingStoneParticles==="function") spawnLivingStoneParticles(LS2_CHASE_LANES[o.lane],hitY,14,"#9deaff",4);
-                            if (typeof spawnLivingStoneText==="function") spawnLivingStoneText(200,365,"ЗВЕЗДА ОТРАЗИЛА УДАР! ЖИЗНИ СОХРАНЕНЫ","#aeeaff",65);
+                            if (typeof spawnLivingStoneText==="function") spawnLivingStoneText(200,365,"ПУТЕВОДНАЯ ЗВЕЗДА ОТРАЗИЛА УДАР! ЖИЗНИ СОХРАНЕНЫ","#aeeaff",65);
                         } else {
                             ls2ChaseLives=Math.max(0,ls2ChaseLives-1);
                             if (typeof spawnLivingStoneText==="function")
@@ -2761,9 +2761,9 @@ n        }
         if (ls2ChaseStarAid) {
             ls2StarAssistActive = false; ls2StarAssistCooldown=300; ls2StarAssistFlash=40;
             if (typeof spawnLivingStoneParticles==="function") spawnLivingStoneParticles(200,108,24,"#9deaff",5);
-            if (typeof spawnLivingStoneText==="function") spawnLivingStoneText(200,310,"ЗВЕЗДА: ТЕПЕРЬ ОН НЕ УЙДЁТ!","#aeeaff",110);
+            if (typeof spawnLivingStoneText==="function") spawnLivingStoneText(200,310,"ПУТЕВОДНАЯ ЗВЕЗДА: ТЕПЕРЬ ОН НЕ УЙДЁТ!","#aeeaff",110);
         } else if (typeof spawnLivingStoneText==="function") spawnLivingStoneText(200,310,"ТЫ ЗАГНАЛ МЕНЯ В УГОЛ!","#ff967d",100);
-        ls2CombatText(ls2ChaseStarAid?"ЗВЕЗДА РАСКОЛОЛА ЕГО БРОНЮ!":"ТЕПЕРЬ ТЕБЕ НЕ СБЕЖАТЬ!",ls2ChaseStarAid?"#aeeaff":"#ffb39d",100);
+        ls2CombatText(ls2ChaseStarAid?"ПУТЕВОДНАЯ ЗВЕЗДА РАСКОЛОЛА ЕГО БРОНЮ!":"ТЕПЕРЬ ТЕБЕ НЕ СБЕЖАТЬ!",ls2ChaseStarAid?"#aeeaff":"#ffb39d",100);
     }
     function ls2DoStarAssistStrike() {
         if (!ls2Active || !ls2NativeMode || !ls2StarAssistActive ||
@@ -2776,7 +2776,7 @@ n        }
         ls2BossStun=Math.max(ls2BossStun,55); ls2StarAssistFlash=36;
         if (typeof livingStoneBoss!=="undefined" && typeof spawnLivingStoneParticles==="function")
             spawnLivingStoneParticles(livingStoneBoss.x,livingStoneBoss.y,18,"#9deaff",4);
-        if (typeof spawnLivingStoneText==="function") spawnLivingStoneText(200,78,"ЗВЁЗДНЫЙ УДАР!","#aeeaff",48);
+        if (typeof spawnLivingStoneText==="function") spawnLivingStoneText(200,78,"УДАР ПУТЕВОДНОЙ ЗВЕЗДЫ!","#aeeaff",48);
         if (typeof playArenaSound==="function") playArenaSound(980,"sine",0.18,0.065);
     }
     function ls2RegisterGreenBlock(a) {
@@ -2796,7 +2796,7 @@ n        }
             ls2GreenBlockStreak = 0;
             ls2BossStun = Math.max(ls2BossStun, waystarConstellationReady ? 145 : 95);
             ls2OpenWindowPending = true;
-            ls2CombatText(waystarConstellationReady ? "СОЗВЕЗДИЕ ЗВЕЗДЫ! БЕЙ!" : "ЩИТ СЛОМАЛ ЕГО РИТМ! БЕЙ!",
+            ls2CombatText(waystarConstellationReady ? "СОЗВЕЗДИЕ ПУТЕВОДНОЙ ЗВЕЗДЫ! БЕЙ!" : "ЩИТ СЛОМАЛ ЕГО РИТМ! БЕЙ!",
                 waystarConstellationReady ? "#d8f5ff" : "#fff1ae", 90);
             if (waystarConstellationReady) {
                 var bonus = Math.min(Math.max(1, Math.floor(ls2BossMaxHp * 0.0025)), Math.max(0, ls2BossHp - 1));
@@ -3533,7 +3533,7 @@ n        }
             ls2DodgeCooldown = Math.max(ls2DodgeCooldown, 165);
             var routeBonus = Math.min(Math.max(1, Math.floor(ls2BossMaxHp * 0.006)), Math.max(0, ls2BossHp - 1));
             if (routeBonus > 0) ls2DamageBoss(routeBonus);
-            ls2CombatText("ЗВЁЗДНЫЙ МАРШРУТ! ЯДРО ОТКРЫТО!", "#d8f5ff", 78);
+            ls2CombatText("МАРШРУТ ПУТЕВОДНОЙ ЗВЕЗДЫ! ЯДРО ОТКРЫТО!", "#d8f5ff", 78);
             if (typeof spawnLivingStoneParticles === "function")
                 spawnLivingStoneParticles(livingStoneBoss.x, livingStoneBoss.y, 20, "#b8efff", 4);
         }
@@ -4076,7 +4076,7 @@ n        }
         ls2BossDash = null;
         if (typeof livingStoneBoss !== "undefined" && typeof spawnLivingStoneParticles === "function")
             spawnLivingStoneParticles(livingStoneBoss.x, livingStoneBoss.y, 14, "#efdfff", 4);
-        ls2CombatText("ЗВЕЗДА ОСЛЕПИЛА ЕГО!", "#f4eaff", 55);
+        ls2CombatText("ПУТЕВОДНАЯ ЗВЕЗДА ОСЛЕПИЛА ЕГО!", "#f4eaff", 55);
         return true;
     };
     window.MBUpdateLivingStoneSuperPhase = function() {
@@ -4366,11 +4366,11 @@ n        }
         if(ls2ChaseStarAid){ls2DrawChaseStar(c,lx,py+24-(1-starArrival)*128,26);ls2DrawChaseHeart(c,lx,py-9,.72);if(ls2ChaseGuard>0){c.strokeStyle="rgba(184,242,255,.75)";c.lineWidth=2;c.beginPath();c.arc(lx,py+20,39+Math.sin(now/80)*3,0,Math.PI*2);c.stroke();}}
         else ls2DrawChaseHeart(c,lx,py,1.05);
         c.fillStyle="rgba(0,0,0,.8)";c.fillRect(22,16,356,48);c.strokeStyle=ls2ChaseStarAid?"#96e1ff":"#ff9170";c.strokeRect(22,16,356,48);
-        c.fillStyle=ls2ChaseStarAid?"#c9f1ff":"#ffd1c3";c.font="900 14px Arial,sans-serif";c.textAlign="center";c.fillText(ls2ChaseStarAid?"ПОГОНЯ СО ЗВЕЗДОЙ":"ПОГОНЯ ЗА ЖИВЫМ КАМНЕМ",200,35);
+        c.fillStyle=ls2ChaseStarAid?"#c9f1ff":"#ffd1c3";c.font="900 14px Arial,sans-serif";c.textAlign="center";c.fillText(ls2ChaseStarAid?"ПОГОНЯ С ПУТЕВОДНОЙ ЗВЕЗДОЙ":"ПОГОНЯ ЗА ЖИВЫМ КАМНЕМ",200,35);
         c.fillStyle="#d8e0eb";c.font="bold 10px Arial,sans-serif";c.fillText("Дистанция: "+Math.floor(progress*100)+"%  ·  ЖИЗНИ: "+("♥".repeat(ls2ChaseLives))+("♡".repeat(3-ls2ChaseLives)),200,52);
         c.fillStyle="rgba(255,255,255,.16)";c.fillRect(35,72,330,4);c.fillStyle=ls2ChaseStarAid?"#9deaff":"#ff8c70";c.fillRect(35,72,330*progress,4);
         if(ls2ChaseFrames<260){c.save();c.fillStyle="rgba(4,10,18,.86)";c.fillRect(42,91,316,48);c.strokeStyle=ls2ChaseStarAid?"#9deaff":"#ee8056";c.lineWidth=1.5;c.strokeRect(42,91,316,48);c.fillStyle=ls2ChaseStarAid?"#c9f1ff":"#ffd1c3";c.font="bold 10px Arial,sans-serif";c.textAlign="center";c.fillText(ls2ChaseStarAid?"ПУТЕВОДНАЯ ЗВЕЗДА":"КАМЕНЬ УБЕГАЕТ!",200,105);c.fillStyle="#ffffff";c.font="bold 13px Arial,sans-serif";c.fillText(ls2ChaseStarAid?"Я ПРИШЛА ВЕРНУТЬ ДОЛГ!":"ТЕБЕ ПРИДЁТСЯ БЕЖАТЬ САМОМУ!",200,125);c.restore();}
-        if(ls2ChaseStarAid){c.fillStyle="#aeeaff";c.font="bold 10px Arial,sans-serif";c.fillText("ЗВЕЗДА ПОМОЖЕТ ВО ВТОРОЙ ФАЗЕ",200,447);}
+        if(ls2ChaseStarAid){c.fillStyle="#aeeaff";c.font="bold 10px Arial,sans-serif";c.fillText("ПУТЕВОДНАЯ ЗВЕЗДА ПОМОЖЕТ ВО ВТОРОЙ ФАЗЕ",200,447);}
         c.fillStyle="rgba(0,0,0,.82)";c.fillRect(12,462,376,28);c.fillStyle="#f3f6ff";c.font="bold 10px Arial,sans-serif";c.fillText("A/D ИЛИ ←/→: ПОЛОСА   ·   W/↑: ПРЫЖОК   ·   S/↓: ПРИГНУТЬСЯ",200,479);
         c.restore();
     };
@@ -4517,7 +4517,7 @@ n        }
         if (typeof livingStoneBullets !== "undefined") livingStoneBullets.length = 0;
         if (typeof livingStoneBoss !== "undefined" && typeof spawnLivingStoneParticles === "function")
             spawnLivingStoneParticles(livingStoneBoss.x, livingStoneBoss.y, 30, "#b8efff", 5);
-        ls2CombatText("СОЗВЕЗДИЕ ЗАФИКСИРОВАЛО КАМЕНЬ!", "#d8f5ff", 100);
+        ls2CombatText("СОЗВЕЗДИЕ ПУТЕВОДНОЙ ЗВЕЗДЫ ЗАФИКСИРОВАЛО КАМЕНЬ!", "#d8f5ff", 100);
         return true;
     };
 
