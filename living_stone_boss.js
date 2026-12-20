@@ -4546,10 +4546,14 @@ window.MBDrawLivingStoneBaseModel = function (targetCtx, now, reduced) {
     var oldLaugh = finalLaughOffset;
     var oldQteShake = qteBossShake;
     var oldQteDamage = qteBossDamageLevel;
+    var oldSuperActive = window.livingStoneSuperActive;
+    var oldGreenPhase = window.__mbLS2GreenPhase;
     var oldLock = window.MBGurrenGetBossLockPosition;
     try {
         ctx = targetCtx;
         if (typeof oldLock === "function") window.MBGurrenGetBossLockPosition = null;
+        window.livingStoneSuperActive = false;
+        window.__mbLS2GreenPhase = "normal";
         livingStoneBoss = { x: 200, y: 128, size: 40, vx: 0, rotation: 0 };
         livingStoneState = "phase1";
         livingStoneBossFlash = 0;
@@ -4577,6 +4581,8 @@ window.MBDrawLivingStoneBaseModel = function (targetCtx, now, reduced) {
         finalLaughOffset = oldLaugh;
         qteBossShake = oldQteShake;
         qteBossDamageLevel = oldQteDamage;
+        window.livingStoneSuperActive = oldSuperActive;
+        window.__mbLS2GreenPhase = oldGreenPhase;
         if (typeof oldLock === "function") window.MBGurrenGetBossLockPosition = oldLock;
     }
 };
