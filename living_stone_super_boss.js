@@ -3757,7 +3757,7 @@ n        }
                     }
                 }
             }
-            var ls2AuraProjectile = ["plate","greenStrike","boulder","boomerang","falling_star","homing","orb","rock","shell","blade","spike","heavy","unstable","ring"].indexOf(a.type) >= 0;
+            var ls2AuraProjectile = ["plate","greenStrike","boulder","boomerang","falling_star","homing","orb","rock","stone_spike","shell","blade","spike","heavy","unstable","ring"].indexOf(a.type) >= 0;
             if (ls2AuraProjectile && livingStoneInvulnTimer <= 0 &&
                 typeof window.MBImAuraTryDestroyAttack === "function" &&
                 window.MBImAuraTryDestroyAttack(a, a.x, a.y, p.x, p.y)) {
@@ -4412,7 +4412,9 @@ n        }
         }
         var dx=sourceX-px, dy=sourceY-py;
         var distance=Math.sqrt(dx*dx+dy*dy);
-        if (a.type === "ring") {
+        if (a.type === "stone_spike") {
+            if (Number(a.delay) > 0 || distance > maxReach) return false;
+        } else if (a.type === "ring") {
             if (Math.abs(distance-(Number(a.radius)||0)) > (Number(a.thickness)||18)/2+24) return false;
         } else if (a.type === "laser" || a.type === "laser_warning") {
             if (Math.abs(px-ax) > (Number(a.width)||40)/2+18 || a.type !== "laser") return false;
