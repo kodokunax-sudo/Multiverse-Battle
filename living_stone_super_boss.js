@@ -18,6 +18,7 @@
     var ls2ExitButton = null, ls2Pad = null, ls2PreviousArenaActive = false;
     var ls2KeyHandler = null, ls2PointerHandler = null, ls2ReduceEffects = false;
     var ls2BossMusic = null, ls2BossMusicRetryBound = false, ls2BossMusicFade = null;
+    var ls2BackstoryMusic = null, ls2BackstoryMusicFade = null, ls2BackstoryMusicRetryBound = false;
 
     var LS2_CENTER_X = 200, LS2_CENTER_Y = 366;
     var LS2_HEART_X = LS2_CENTER_X, LS2_HEART_Y = LS2_CENTER_Y;
@@ -1397,6 +1398,123 @@ n        }
         }
     }
 
+    function ls2RemoveBackstoryMusicRetry() {
+        if (!ls2BackstoryMusicRetryBound) return;
+        window.removeEventListener("pointerdown", ls2RetryBackstoryMusic, true);
+        window.removeEventListener("keydown", ls2RetryBackstoryMusic, true);
+        window.removeEventListener("touchstart", ls2RetryBackstoryMusic, true);
+        ls2BackstoryMusicRetryBound = false;
+    }
+    function ls2QueueBackstoryMusicRetry() {
+        if (ls2BackstoryMusicRetryBound || !ls2BackstoryMusic) return;
+        ls2BackstoryMusicRetryBound = true;
+        window.addEventListener("pointerdown", ls2RetryBackstoryMusic, true);
+        window.addEventListener("keydown", ls2RetryBackstoryMusic, true);
+        window.addEventListener("touchstart", ls2RetryBackstoryMusic, { capture: true, passive: true });
+    }
+    function ls2RetryBackstoryMusic() {
+        if (!ls2BackstoryMusic || window.__mbLS2BackstoryMusicActive !== true) {
+            ls2RemoveBackstoryMusicRetry();
+            return;
+        }
+        try {
+            var playPromise = ls2BackstoryMusic.play();
+            if (playPromise && typeof playPromise.then === "function") {
+                playPromise.then(ls2RemoveBackstoryMusicRetry).catch(function () {});
+            } else {
+                ls2RemoveBackstoryMusicRetry();
+            }
+        } catch (e) {}
+    }
+    function ls2StopBackstoryMusic() {
+        ls2BackstoryMusicFade = null;
+        ls2RemoveBackstoryMusicRetry();
+        if (ls2BackstoryMusic) {
+            try {
+                ls2BackstoryMusic.pause();
+                ls2BackstoryMusic.currentTime = 0;
+                ls2BackstoryMusic.removeAttribute("src");
+                ls2BackstoryMusic.load();
+            } catch (e) {}
+        }
+        ls2BackstoryMusic = null;
+        window.__mbLS2BackstoryMusicAudio = null;
+        window.__mbLS2BackstoryMusicActive = false;
+        if (window.__mbExclusiveBossMusicOwner === "living_stone_backstory") {
+            window.__mbExclusiveBossMusicOwner = null;
+        }
+    }
+    function ls2StartBackstoryMusic(durationMs) {
+        if (ls2BackstoryMusic) return;
+        if (typeof Audio === "undefined") return;
+        var trackPath = "music/2-14. Adaimura's Decorator.mp3";
+        var trackSource = trackPath;
+        try {
+            if (typeof window.MBGetAudioPlaybackSource === "function") {
+                trackSource = window.MBGetAudioPlaybackSource(trackPath) || trackPath;
+            }
+        } catch (e) { trackSource = trackPath; }
+        try {
+            var audio = new Audio(trackSource);
+            ls2BackstoryMusic = audio;
+            audio.preload = "auto";
+            audio.loop = true;
+            audio.playsInline = true;
+            audio.volume = 0;
+            var targetVolume = .72;
+            try {
+                if (typeof arenaSettings !== "undefined" && arenaSettings &&
+                    Number.isFinite(Number(arenaSettings.musicVolume))) {
+                    targetVolume = ls2Clamp(Number(arenaSettings.musicVolume), 0, 1);
+                }
+            } catch (e) {}
+            ls2BackstoryMusicFade = {
+                audio: audio,
+                startedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+                duration: Math.max(1000, Number(durationMs) || 10000),
+                targetVolume: targetVolume
+            };
+            window.__mbLS2BackstoryMusicAudio = audio;
+            window.__mbLS2BackstoryMusicActive = true;
+            window.__mbExclusiveBossMusicOwner = "living_stone_backstory";
+            var usingManifestSource = trackSource !== trackPath;
+            audio.onerror = function () {
+                if (audio !== ls2BackstoryMusic) return;
+                if (usingManifestSource) {
+                    usingManifestSource = false;
+                    try {
+                        audio.src = trackPath;
+                        audio.load();
+                        var fallbackPromise = audio.play();
+                        if (fallbackPromise && typeof fallbackPromise.catch === "function") {
+                            fallbackPromise.catch(ls2QueueBackstoryMusicRetry);
+                        }
+                    } catch (e) { ls2QueueBackstoryMusicRetry(); }
+                } else {
+                    console.warn("[LS2 MUSIC] Не удалось загрузить музыку предыстории:", trackPath);
+                }
+            };
+            var playPromise = audio.play();
+            if (playPromise && typeof playPromise.catch === "function") {
+                playPromise.catch(ls2QueueBackstoryMusicRetry);
+            }
+        } catch (e) {
+            ls2BackstoryMusic = null;
+            window.__mbLS2BackstoryMusicAudio = null;
+            window.__mbLS2BackstoryMusicActive = false;
+            console.warn("[LS2 MUSIC] Не удалось запустить музыку предыстории:", e);
+        }
+    }
+    function ls2UpdateBackstoryMusicFade() {
+        var fade = ls2BackstoryMusicFade;
+        if (!fade || !ls2BackstoryMusic || fade.audio !== ls2BackstoryMusic) return;
+        var now = typeof performance !== "undefined" ? performance.now() : Date.now();
+        var progress = ls2Clamp((now - fade.startedAt) / fade.duration, 0, 1);
+        var eased = progress * progress * (3 - 2 * progress);
+        try { ls2BackstoryMusic.volume = fade.targetVolume * eased; } catch (e) {}
+        if (progress >= 1) ls2BackstoryMusicFade = null;
+    }
+
     function ls2RemoveChaseMusicRetry() {
         if (!ls2ChaseMusicRetryBound) return;
         window.removeEventListener("pointerdown", ls2RetryChaseMusic, true);
@@ -1439,7 +1557,9 @@ n        }
         ls2ChaseMusic=null;
     }
     function ls2StartChaseMusic() {
-        // Prime's chase owns its own story track; it must replace the boss OST.
+        // The prehistory theme owns the soundtrack from the 5% escape through the finale.
+        if (window.__mbLS2BackstoryMusicActive === true && ls2BackstoryMusic) return;
+        // Prime's chase owns its own story track when no prehistory theme is active.
         if (ls2BossMusic || window.__mbExclusiveBossMusicOwner === "living_stone_super") return;
         ls2StopChaseMusic();
         if (typeof Audio==="undefined" || window.__mbChaseMusicMuted === true) return;
@@ -1531,8 +1651,10 @@ n        }
             return;
         }
 
-        // The Prime's OST fades out over exactly ten seconds from the 5% HP escape animation.
+        // Replace the battle OST with the origin-story theme as the Prime reaches 5% HP.
+        // Both tracks crossfade over the same ten-second window.
         ls2BeginBossMusicFadeOut(10000);
+        ls2StartBackstoryMusic(10000);
         ls2EscapeFrame = 0;
         ls2EscapeBurstDone = false;
         ls2EscapeShotFlash = 0;
@@ -2024,7 +2146,6 @@ n        }
     }
 
     function ls2UpdateEscapeScene(step) {
-        ls2UpdateBossMusicFade(step);
         ls2EscapeFrame += step;
         var f = ls2EscapeFrame;
         var boss = typeof livingStoneBoss !== "undefined" ? livingStoneBoss : null;
@@ -2647,7 +2768,8 @@ n        }
         // The 10-second cinematic fade may already have completed; stop any remaining tail
         // before switching to the Star or standard chase theme.
         ls2StopBossMusic();
-        window.__mbExclusiveBossMusicOwner = "living_stone_super_chase";
+        window.__mbExclusiveBossMusicOwner = window.__mbLS2BackstoryMusicActive === true
+            ? "living_stone_backstory" : "living_stone_super_chase";
         var sharedRunnerStarted = false;
         if (typeof window.MBStartLivingStoneChase === "function") {
             sharedRunnerStarted = window.MBStartLivingStoneChase({
@@ -4102,6 +4224,8 @@ n        }
         var last = Number(window.__mbLS2LastPhaseTime) || now;
         var frameStep = Math.max(0.2, Math.min(4, (now - last) / (1000 / 60)));
         window.__mbLS2LastPhaseTime = now;
+        ls2UpdateBossMusicFade(frameStep);
+        ls2UpdateBackstoryMusicFade();
         if (phase === "escape") {
             ls2UpdateEscapeScene(frameStep);
             frame = window.__mbLS2GreenPhase === "escape" ? ls2EscapeFrame : 0;
@@ -4552,6 +4676,7 @@ n        }
         ls2Stop(false);
         var continueVictory = function() {
             window.__mbLS2FinalVictoryInProgress = false;
+            ls2StopBackstoryMusic();
             if (typeof victory === "function") victory();
         };
         if (typeof window.MBLivingStoneFinaleStart === "function") {
@@ -4594,6 +4719,8 @@ n        }
 
     function ls2Stop(restoreMainScreen) {
         if (!ls2Active && !ls2ChoicePending) return;
+        var preserveBackstoryMusic = window.__mbLS2FinalVictoryInProgress === true;
+        if (!preserveBackstoryMusic) ls2StopBackstoryMusic();
         ls2StoneShield = null;
         ls2StoneShieldCooldown = 360;
         if (window.__mbLS2RunnerActive && typeof window.MBStopLivingStoneChase === "function") {
@@ -4898,6 +5025,7 @@ n        }
         }
     };
 
+    window.MBStopLivingStoneBackstoryMusic = ls2StopBackstoryMusic;
     window.startLivingStoneSuperFight=startLivingStoneSuperFight;
     window.stopLivingStoneSuperFight=function(){ls2Stop(!(window.__mbBossTestMode && window.__mbBossTestMode.kind==="unique" && Number(window.__mbBossTestMode.bossWave)===2000));};
     window.damageLivingStoneSuperBoss=ls2DamageBoss;
