@@ -340,6 +340,8 @@ function install() {
   if(oldStart)window.startArena=function(w){var r=oldStart.apply(this,arguments);if(Number(w)===750){S=null;var n=document.getElementById("arenaBossName");if(n)n.innerText="МОЛОДОЙ КАЙДО · Избегайте зубов дракона";}return r;};
   var c=document.getElementById("arenaCanvas");
   if(c){c.addEventListener("click",click);c.addEventListener("touchend",function(e){if(!active())return;if(S.phase==="fakehp"||S.phase==="kingLine"||S.phase==="reviveLine")click(e);},{passive:true});}
+  document.addEventListener("click",function(e){if(!active()||performance.now()>=S.stunUntil)return;var t=e.target&&e.target.closest?e.target.closest("[data-mb-skill-slot],.btn-super,#whitebeardSkillBtn,#antiSpiralVoidSkillBtn,#gurrenToggleBtn,#gurrenBackBtn,#gurrenDrillBtn"):null;if(t){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();}},true);
+  window.addEventListener("keydown",function(e){if(active()&&performance.now()<S.stunUntil){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();}},true);
   console.info("[KAIDO] Beta module loaded");
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",install);else install();
