@@ -2453,6 +2453,93 @@ function drawWaystarPhase1Attacks() {
     }
 }
 
+// Solar bomb glow and detonation are pre-rendered once per visual phase.
+// The moving sun is then a single drawImage instead of rebuilding radial gradients every frame.
+var waystarSolarSpriteCache = Object.create(null);
+
+function getWaystarSolarSunSprite(phase, sunColor) {
+    var key = "sun|" + phase + "|" + sunColor;
+    if (waystarSolarSpriteCache[key]) return waystarSolarSpriteCache[key];
+    if (typeof document === "undefined" || !document.createElement) return null;
+    try {
+        var surface = document.createElement("canvas");
+        surface.width = 320; surface.height = 320;
+        var paint = surface.getContext("2d");
+        if (!paint) return null;
+        var center = 160, coreSize = 40, auraSize = 140;
+        var aura = paint.createRadialGradient(center, center, 0, center, center, auraSize);
+        if (phase === "big") {
+            aura.addColorStop(0, "rgba(255,255,200,0.9)");
+            aura.addColorStop(0.3, "rgba(255,200,50,0.6)");
+            aura.addColorStop(0.6, "rgba(255,100,0,0.3)");
+        } else if (phase === "shrink") {
+            aura.addColorStop(0, "rgba(255,255,255,0.9)");
+            aura.addColorStop(0.3, "rgba(255,220,100,0.6)");
+            aura.addColorStop(0.6, "rgba(255,150,50,0.3)");
+        } else if (phase === "blue") {
+            aura.addColorStop(0, "rgba(200,240,255,0.9)");
+            aura.addColorStop(0.3, "rgba(50,150,255,0.6)");
+            aura.addColorStop(0.6, "rgba(0,80,200,0.3)");
+        } else {
+            aura.addColorStop(0, "rgba(255,255,255,1)");
+            aura.addColorStop(0.3, "rgba(200,240,255,0.8)");
+            aura.addColorStop(0.6, "rgba(0,150,255,0.5)");
+        }
+        aura.addColorStop(1, "transparent");
+        paint.fillStyle = aura;
+        paint.beginPath(); paint.arc(center, center, auraSize, 0, Math.PI * 2); paint.fill();
+
+        var core = paint.createRadialGradient(center, center, 0, center, center, coreSize);
+        core.addColorStop(0, "#ffffff");
+        core.addColorStop(0.4, sunColor);
+        core.addColorStop(0.85, sunColor);
+        core.addColorStop(1, "rgba(255,255,255,0.2)");
+        paint.fillStyle = core;
+        paint.shadowColor = sunColor;
+        paint.shadowBlur = phase === "flash" ? 30 : 18;
+        paint.beginPath(); paint.arc(center, center, coreSize, 0, Math.PI * 2); paint.fill();
+        waystarSolarSpriteCache[key] = surface;
+        return surface;
+    } catch (error) {
+        console.warn("[WAYSTAR] Не удалось создать кэш солнечного шара:", error);
+        return null;
+    }
+}
+
+function getWaystarSolarExplosionSprite() {
+    var key = "explosion";
+    if (waystarSolarSpriteCache[key]) return waystarSolarSpriteCache[key];
+    if (typeof document === "undefined" || !document.createElement) return null;
+    try {
+        var surface = document.createElement("canvas");
+        surface.width = 256; surface.height = 256;
+        var paint = surface.getContext("2d");
+        if (!paint) return null;
+        var center = 128, outerRadius = 128;
+        var ring = paint.createRadialGradient(center, center, 0, center, center, outerRadius);
+        ring.addColorStop(0, "rgba(255,255,255,0.9)");
+        ring.addColorStop(0.3, "rgba(100,200,255,0.7)");
+        ring.addColorStop(0.6, "rgba(0,100,255,0.4)");
+        ring.addColorStop(1, "transparent");
+        paint.fillStyle = ring;
+        paint.beginPath(); paint.arc(center, center, outerRadius, 0, Math.PI * 2); paint.fill();
+
+        var coreRadius = outerRadius * (0.5 / 1.3);
+        var core = paint.createRadialGradient(center, center, 0, center, center, coreRadius);
+        core.addColorStop(0, "#ffffff");
+        core.addColorStop(0.5, "#aaddff");
+        core.addColorStop(1, "transparent");
+        paint.globalAlpha = 0.9;
+        paint.fillStyle = core;
+        paint.beginPath(); paint.arc(center, center, coreRadius, 0, Math.PI * 2); paint.fill();
+        waystarSolarSpriteCache[key] = surface;
+        return surface;
+    } catch (error) {
+        console.warn("[WAYSTAR] Не удалось создать кэш солнечного взрыва:", error);
+        return null;
+    }
+}
+
 function drawWaystarBombs() {
     var lightGraphics = !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
     for (var i = 0; i < waystarBombs.length; i++) {
@@ -2477,19 +2564,50 @@ function drawWaystarBombs() {
                 ctx.restore();
                 continue;
             }
-            var auraSize = size * 3.5;
-            var auraGrad = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, auraSize);
-            if (b.sunPhase === "big") { auraGrad.addColorStop(0, "rgba(255, 255, 200, 0.9)"); auraGrad.addColorStop(0.3, "rgba(255, 200, 50, 0.6)"); auraGrad.addColorStop(0.6, "rgba(255, 100, 0, 0.3)"); auraGrad.addColorStop(1, "transparent"); }
-            else if (b.sunPhase === "shrink") { auraGrad.addColorStop(0, "rgba(255, 255, 255, 0.9)"); auraGrad.addColorStop(0.3, "rgba(255, 220, 100, 0.6)"); auraGrad.addColorStop(0.6, "rgba(255, 150, 50, 0.3)"); auraGrad.addColorStop(1, "transparent"); }
-            else if (b.sunPhase === "blue") { auraGrad.addColorStop(0, "rgba(200, 240, 255, 0.9)"); auraGrad.addColorStop(0.3, "rgba(50, 150, 255, 0.6)"); auraGrad.addColorStop(0.6, "rgba(0, 80, 200, 0.3)"); auraGrad.addColorStop(1, "transparent"); }
-            else { auraGrad.addColorStop(0, "rgba(255, 255, 255, 1)"); auraGrad.addColorStop(0.3, "rgba(200, 240, 255, 0.8)"); auraGrad.addColorStop(0.6, "rgba(0, 150, 255, 0.5)"); auraGrad.addColorStop(1, "transparent"); }
-            ctx.fillStyle = auraGrad; ctx.beginPath(); ctx.arc(b.x, b.y, auraSize, 0, Math.PI * 2); ctx.fill();
-            var coreGrad = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, size);
-            coreGrad.addColorStop(0, "#ffffff"); coreGrad.addColorStop(0.4, sunColor); coreGrad.addColorStop(0.85, sunColor); coreGrad.addColorStop(1, "rgba(255, 255, 255, 0.2)");
-            ctx.fillStyle = coreGrad; ctx.shadowColor = sunColor; ctx.shadowBlur = b.sunPhase === "flash" ? 30 : 18;
-            ctx.beginPath(); ctx.arc(b.x, b.y, size, 0, Math.PI * 2); ctx.fill();
-            if (b.sunPhase === "big" || b.sunPhase === "shrink") { ctx.strokeStyle = sunColor; ctx.lineWidth = 2; ctx.shadowBlur = 12; var rayCount = b.sunPhase === "big" ? 6 : 4; for (var r = 0; r < rayCount; r++) { var ang = (r / rayCount) * Math.PI * 2 + performance.now() / 700; var innerR = size * 1.1; var outerR = size * (1.25 + Math.sin(performance.now() / 150 + r) * 0.08); ctx.beginPath(); ctx.moveTo(b.x + Math.cos(ang) * innerR, b.y + Math.sin(ang) * innerR); ctx.lineTo(b.x + Math.cos(ang) * outerR, b.y + Math.sin(ang) * outerR); ctx.stroke(); } }
-            if (b.sunPhase === "blue") { ctx.strokeStyle = "#00aaff"; ctx.lineWidth = 2; ctx.shadowBlur = 15; for (var k = 0; k < 2; k++) { var offset = (k / 2) * Math.PI * 2 + performance.now() / 400; ctx.beginPath(); for (var step = 0; step <= 15; step++) { var t = step / 15; var spiralAng = offset + t * Math.PI * 4; var spiralR = size * 0.8 * (1 - t * 0.5); var sx = b.x + Math.cos(spiralAng) * spiralR; var sy = b.y + Math.sin(spiralAng) * spiralR; if (step === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy); } ctx.stroke(); } }
+            var sunSprite = getWaystarSolarSunSprite(b.sunPhase, sunColor);
+            var sunSpriteScale = size / 40;
+            var sunSpriteDrawSize = 320 * sunSpriteScale;
+            if (sunSprite) {
+                ctx.drawImage(sunSprite, b.x - sunSpriteDrawSize / 2, b.y - sunSpriteDrawSize / 2,
+                    sunSpriteDrawSize, sunSpriteDrawSize);
+            } else {
+                // Fallback for browsers that cannot create an offscreen canvas.
+                ctx.fillStyle = sunColor; ctx.beginPath(); ctx.arc(b.x, b.y, size, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(b.x, b.y, size * 0.28, 0, Math.PI * 2); ctx.fill();
+            }
+            // Keep the moving solar rays and blue spiral, but combine their paths into one stroke.
+            ctx.shadowBlur = 0;
+            if (b.sunPhase === "big" || b.sunPhase === "shrink") {
+                ctx.strokeStyle = sunColor; ctx.lineWidth = 2;
+                var rayCount = b.sunPhase === "big" ? 6 : 4;
+                var rayNow = performance.now();
+                ctx.beginPath();
+                for (var r = 0; r < rayCount; r++) {
+                    var ang = (r / rayCount) * Math.PI * 2 + rayNow / 700;
+                    var innerR = size * 1.1;
+                    var outerR = size * (1.25 + Math.sin(rayNow / 150 + r) * 0.08);
+                    ctx.moveTo(b.x + Math.cos(ang) * innerR, b.y + Math.sin(ang) * innerR);
+                    ctx.lineTo(b.x + Math.cos(ang) * outerR, b.y + Math.sin(ang) * outerR);
+                }
+                ctx.stroke();
+            }
+            if (b.sunPhase === "blue") {
+                ctx.strokeStyle = "#00aaff"; ctx.lineWidth = 2;
+                var spiralNow = performance.now();
+                ctx.beginPath();
+                for (var k = 0; k < 2; k++) {
+                    var offset = (k / 2) * Math.PI * 2 + spiralNow / 400;
+                    for (var step = 0; step <= 15; step++) {
+                        var t = step / 15;
+                        var spiralAng = offset + t * Math.PI * 4;
+                        var spiralR = size * 0.8 * (1 - t * 0.5);
+                        var sx = b.x + Math.cos(spiralAng) * spiralR;
+                        var sy = b.y + Math.sin(spiralAng) * spiralR;
+                        if (step === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+                    }
+                }
+                ctx.stroke();
+            }
             var warnPulse = Math.max(0, 0.25 + Math.sin(b.timer / 10) * 0.25); ctx.strokeStyle = b.sunPhase === "blue" ? "#00aaff" : "#ff3333"; ctx.lineWidth = 2; ctx.globalAlpha = warnPulse; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
             ctx.restore();
         } else {
@@ -2506,14 +2624,16 @@ function drawWaystarBombs() {
                 ctx.restore();
                 continue;
             }
-            ctx.globalAlpha = explAlpha; var ringR = b.radius * explProgress * 1.3;
-            var ringGrad = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, ringR);
-            ringGrad.addColorStop(0, "rgba(255, 255, 255, 0.9)"); ringGrad.addColorStop(0.3, "rgba(100, 200, 255, 0.7)"); ringGrad.addColorStop(0.6, "rgba(0, 100, 255, 0.4)"); ringGrad.addColorStop(1, "transparent");
-            ctx.fillStyle = ringGrad; ctx.beginPath(); ctx.arc(b.x, b.y, ringR, 0, Math.PI * 2); ctx.fill();
-            ctx.globalAlpha = explAlpha * 0.9; var coreR = b.radius * explProgress * 0.5;
-            var coreGrad2 = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, coreR);
-            coreGrad2.addColorStop(0, "#ffffff"); coreGrad2.addColorStop(0.5, "#aaddff"); coreGrad2.addColorStop(1, "transparent");
-            ctx.fillStyle = coreGrad2; ctx.beginPath(); ctx.arc(b.x, b.y, coreR, 0, Math.PI * 2); ctx.fill();
+            var ringR = Math.max(1, b.radius * explProgress * 1.3);
+            var explosionSprite = getWaystarSolarExplosionSprite();
+            if (explosionSprite) {
+                ctx.globalAlpha = explAlpha;
+                ctx.drawImage(explosionSprite, b.x - ringR, b.y - ringR, ringR * 2, ringR * 2);
+            } else {
+                ctx.globalAlpha = explAlpha;
+                ctx.strokeStyle = "#55bbff"; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(b.x, b.y, ringR, 0, Math.PI * 2); ctx.stroke();
+            }
             ctx.restore();
         }
     }
