@@ -61,7 +61,7 @@ function stopOldArenaTimers() {
 function beginPhase2() {
   if(S&&S.active)return;
   S=makeState(); S.active=true; S.phase="fakehp"; S.started=performance.now(); S.last=S.started;
-  S.maxHp=Math.max(1000,Number(arenaBossOriginalMaxHP)||133035); S.hp=S.maxHp; S.fakeHp=1; S.lastPlayerHitAt=S.started;
+  S.maxHp=Math.max(1000,Number(arenaBossOriginalMaxHP)||133035); S.hp=0; S.fakeHp=1; S.lastPlayerHitAt=S.started;
   S.boss.x=200; S.boss.y=115; S.boss.scale=1; S.boss.alpha=1;
   stopOldArenaTimers();
   arenaPhase="dodge"; attacks=[]; arenaBlasters=[]; arenaClickTargets=[]; arenaParticles=[]; arenaShockwaves=[];
@@ -272,7 +272,7 @@ function render(now) {
   } else if(S.phase==="reviveLine"&&now>=S.transitionAt) {
     S.phase="restoring";S.hp=0;S.restoreAt=now;
   } else if(S.phase==="restoring"&&now-S.restoreAt>=45) {
-    S.hp=Math.min(S.maxHp,S.hp+10000);S.restoreAt=now;
+    S.hp=Math.min(S.maxHp,S.hp+10000);arenaBossMaxHP=S.hp;S.restoreAt=now;
     if(S.hp>=S.maxHp){S.phase="fall";S.transitionAt=now+1800;S.crackAt=now;S.boss.y=20;}
   } else if(S.phase==="fall") {
     S.boss.y=Math.min(140,S.boss.y+dt*550);
@@ -280,7 +280,7 @@ function render(now) {
   } else if(S.phase==="lastWords"&&now>=S.transitionAt) {
     S.phase="transform";S.transitionAt=now+1800;S.dragon=true;
   } else if(S.phase==="transform"&&now>=S.transitionAt) {
-    S.phase="combat";S.boss.scale=1.6;S.boss.x=Math.random()<.5?65:335;S.boss.y=125;S.baseHeartSpeed=heartSpeed;S.nextAttackAt=now+900;S.phraseUntil=now+1000;
+    S.phase="combat";S.boss.scale=1.6;S.boss.x=Math.random()<.5?95:305;S.boss.y=125;S.baseHeartSpeed=heartSpeed;S.nextAttackAt=now+900;S.phraseUntil=now+1000;
   }
   if(S.boss.moveUntil&&now<S.boss.moveUntil&&S.phase==="combat"&&!S.attack){S.boss.x+=(S.boss.moveTarget-S.boss.x)*dt*2;}
   ctx.clearRect(0,0,400,500);ctx.fillStyle="#07090e";ctx.fillRect(0,0,400,500);
@@ -288,20 +288,24 @@ function render(now) {
   if(S.phase==="fakehp"||S.phase==="kingLine"||S.phase==="reviveLine") {
     ctx.fillStyle="#333";ctx.fillRect(40,40,320,12);ctx.fillStyle="#e33";ctx.fillRect(40,40,320*S.fakeHp,12);
   } else if(S.phase==="transform") {
-    image("transform",S.boss.x-90,S.boss.y-90,180,180,1);
+    var transformElapsed=1800-(S.transitionAt-now);
+    image("base",S.boss.x-44,S.boss.y-44,88,88,1-clamp(transformElapsed/500,0,1));
+    image("dragon",S.boss.x-88,S.boss.y-88,176,176,clamp((transformElapsed-1300)/500,0,1));
+    image("transform",S.boss.x-88,S.boss.y-88,176,176,1);
   } else {
-    var bossKey=S.dragon?"dragon":"base",size=S.dragon?130:88;
+    var bossKey=S.dragon?"dragon":"base",size=S.dragon?176:88;
     image(bossKey,S.boss.x-size/2,S.boss.y-size/2,size,size,S.boss.alpha,S.boss.angle);
-    if(S.crackAt&&now-S.crackAt<2000)image("crack",S.boss.x-55,S.boss.y+35,110,55,now-S.crackAt<1000?1:clamp(2-(now-S.crackAt)/1000,0,1));
+    if(S.crackAt&&now-S.crackAt<2000)image("crack",S.boss.x-28,S.boss.y+35,56,56,now-S.crackAt<1000?1:clamp(2-(now-S.crackAt)/1000,0,1));
   }
   drawAttackEffects(now);
   if(S.phase!=="bite"&&S.phase!=="grabSpin"&&S.phase!=="grabBreath")drawPlayer();
   if(S.phraseUntil&&now<S.phraseUntil)text("Остерегайтесь зубов дракона",200,260,17,"#ffd36a");
-  drawBar();
+  if(S.phase!=="fakehp"&&S.phase!=="kingLine"&&S.phase!=="reviveLine")drawBar();
   if(S.dialogue&&now-S.dialogueAt<5000) {
     var shown=Math.min(S.dialogue.length,Math.floor((now-S.dialogueAt)/20));
-    ctx.save();ctx.fillStyle="rgba(0,0,0,.82)";ctx.fillRect(20,440,360,42);ctx.strokeStyle="#d3a85d";ctx.strokeRect(20,440,360,42);
-    text(S.dialogue.slice(0,shown),200,466,13,"#fff");ctx.restore();
+    if(shown>S.dialogueIndex){S.dialogueIndex=shown;if(typeof playArenaSound==="function")playArenaSound(720,"square",0.025,0.008);}
+    ctx.save();ctx.fillStyle="rgba(0,0,0,.82)";ctx.fillRect(20,60,360,42);ctx.strokeStyle="#d3a85d";ctx.strokeRect(20,60,360,42);
+    text(S.dialogue.slice(0,shown),200,86,13,"#fff");ctx.restore();
   }
   if(now<S.antiHealUntil)text("АНТИХИЛ "+Math.ceil((S.antiHealUntil-now)/1000)+"с",200,420,12,"#ff7777");
   if(now<S.stunUntil)text("ОГЛУШЕНИЕ",200,400,12,"#ff7777");
