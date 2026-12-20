@@ -605,12 +605,13 @@ n        }
                 livingStoneBoss = { x: 200, y: stoneY, size: ls2Phase === "intro" ? 43 + approach * 2 : 45, vx: 0, rotation: Math.sin(now / 900) * 0.035 };
                 livingStoneState = "phase2"; livingStoneBossFlash = 0;
                 finalSceneActive = true;
-                var requestedExpression = ["idle", "talk", "laugh"].indexOf(finaleExpression) >= 0
+                var requestedExpression = ["idle", "talk", "laugh", "surprised"].indexOf(finaleExpression) >= 0
                     ? finaleExpression : "laugh";
                 finalScenePhase = requestedExpression;
                 var requestedCracks = Number(finaleCrackAmount);
-                finalCracksLevel = ls2ReduceEffects ? 0.3 :
-                    (isFinite(requestedCracks) ? Math.max(0.82, Math.min(0.95, 0.82 + Math.max(0, Math.min(1, requestedCracks)) * 0.13)) : 0.95);
+                finalCracksLevel = isFinite(requestedCracks)
+                    ? Math.max(0, Math.min(1, requestedCracks)) * 0.95
+                    : (ls2ReduceEffects ? 0.3 : 0.95);
                 finalSceneTimer = now / 16;
                 finalLaughOffset = requestedExpression === "laugh" ? Math.sin(now / 120) * 1.6 : 0;
                 qteBossShake = ls2Phase === "gravity" ? 4 : 0; qteBossDamageLevel = 0;
