@@ -22,11 +22,15 @@
     function wasWaystarSpared() {
         try {
             var data = typeof slotData !== "undefined" && slotData ? slotData : null;
-            if (data && hasOwn(data, "waystarOwesDebt")) {
-                var value = data.waystarOwesDebt;
-                return value === true || value === 1 || value === "true";
+            var hasExplicitMercy = data && hasOwn(data, "waystarOwesDebt");
+            var savedValue = data ? data.waystarOwesDebt : false;
+            // An explicit false is a kill decision and must override the generic
+            // "defeated this run" marker, which is true for both outcomes.
+            if (hasExplicitMercy) {
+                return savedValue === true || savedValue === 1 || savedValue === "true";
             }
             if (window.waystarOwesDebt === true) return true;
+            // Legacy saves are migrated by game.js when the explicit field is absent.
             var legacy = data ? data.waystarDefeatedThisRun : false;
             return window.waystarDefeatedThisRun === true ||
                 legacy === true || legacy === 1 || legacy === "true";
@@ -34,6 +38,7 @@
             return false;
         }
     }
+
 
     function addDialogue(speaker, text, scene) {
         queue.push({ kind: "dialogue", speaker: speaker, text: text, scene: scene || "arena" });
