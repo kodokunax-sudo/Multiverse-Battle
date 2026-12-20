@@ -98,7 +98,7 @@
         addDialogue("Супер Живой Камень", "Сначала он учился понимать собственную энергию, менять форму и управлять силами, которые раньше были ему недоступны.", "stone_awakened");
         addDialogue("Супер Живой Камень", "Но это было лишь начало. Живой Камень продолжал развиваться, а поглощённая энергия постепенно меняла саму его природу.", "stone_awakened");
 
-        addCut("geometry", 4.5);
+        addCut("geometry", 9.2);
         addDialogue("Супер Живой Камень", "Со временем он научился менять собственную размерность, проходить между измерениями и существовать сразу во множестве реальностей.");
         addDialogue("Супер Живой Камень", "Его тело стало абсолютно неуничтожимым. Он обрёл бессмертие, которое уже не зависело от законов какой-либо одной вселенной.");
         addDialogue("Супер Живой Камень", "Так обычный Живой Камень стал Супер Живым Камнем.");
@@ -1216,26 +1216,284 @@
 
 
 
-    function drawGeometry(c,elapsed,time){
-        drawArena(c,time);
-        var p=clamp(elapsed/4500,0,1),sx=1,sy=1;
-        if(p>=.22&&p<.42)sx=1-clamp((p-.22)/.20,0,1)*.985;
-        else if(p>=.42&&p<.66){sx=.015+clamp((p-.42)/.24,0,1)*.985;sy=1-clamp((p-.42)/.24,0,1)*.9;}
-        else if(p>=.66)sy=.1+clamp((p-.66)/.28,0,1)*.9;
-        c.save();c.translate(Math.sin(time*.006)*(1-p)*3,Math.cos(time*.005)*(1-p)*2);
-        drawGameStone(c,500,342,1.58,1,time,1,.08,sx,sy);c.restore();
-        c.save();c.translate(500,310);c.strokeStyle="rgba(180,204,221,"+(.22+p*.35)+")";c.lineWidth=2;
-        c.rotate(time*.00018);c.strokeRect(-155,-95,310,190);
-        c.rotate(-time*.00036);c.beginPath();c.ellipse(0,0,190,78,Math.PI/3,0,Math.PI*2);c.stroke();
-        c.rotate(time*.00025);c.beginPath();c.ellipse(0,0,110,175,-Math.PI/5,0,Math.PI*2);c.stroke();
-        for(var i=0;i<8;i++){var a=i*Math.PI/4+time*.0001,x=Math.cos(a)*220,y=Math.sin(a)*135;c.fillStyle="rgba(198,220,233,.5)";c.fillRect(x-2,y-2,4,4);}
-        for(var mote=0;mote<12;mote++){var orbit=time*.00055+mote*Math.PI/6,ox=Math.cos(orbit)*(150+(mote%3)*26),oy=Math.sin(orbit)*(54+(mote%3)*15);
-            c.globalAlpha=.3+.3*(.5+.5*Math.sin(time*.003+mote));c.fillStyle=mote%2?"#b8d7eb":"#f1d49a";c.shadowColor=c.fillStyle;c.shadowBlur=8;
-            c.beginPath();c.arc(ox,oy,1.8+(mote%3)*.65,0,Math.PI*2);c.fill();}
-        c.globalAlpha=1;c.shadowBlur=0;c.restore();
+    function drawDimensionHeader(c, number, title, explanation, time, accent) {
+        c.save();
+        c.textAlign = "center";
+        c.globalAlpha = .94;
+        c.fillStyle = "rgba(5,9,22,.72)";
+        c.fillRect(245, 34, 510, 76);
+        c.strokeStyle = accent;
+        c.globalAlpha = .65;
+        c.lineWidth = 1.1;
+        c.strokeRect(245, 34, 510, 76);
+        c.globalAlpha = .96;
+        c.fillStyle = accent;
+        c.font = "900 23px Arial";
+        c.shadowColor = accent;
+        c.shadowBlur = 12;
+        c.fillText(number + "  /  " + title, 500, 65);
+        c.shadowBlur = 0;
+        c.fillStyle = "#e5edf7";
+        c.font = "14px Arial";
+        c.fillText(explanation, 500, 91);
+        c.restore();
     }
 
+    function drawDimensionArrow(c, x1, y1, x2, y2, color, label) {
+        var angle = Math.atan2(y2 - y1, x2 - x1);
+        c.save();
+        c.strokeStyle = color;
+        c.fillStyle = color;
+        c.lineWidth = 2.2;
+        c.beginPath();
+        c.moveTo(x1, y1);
+        c.lineTo(x2, y2);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(x2, y2);
+        c.lineTo(x2 - Math.cos(angle - .42) * 11, y2 - Math.sin(angle - .42) * 11);
+        c.lineTo(x2 - Math.cos(angle + .42) * 11, y2 - Math.sin(angle + .42) * 11);
+        c.closePath();
+        c.fill();
+        c.font = "bold 15px Arial";
+        c.fillText(label, x2 + 12, y2 - 8);
+        c.restore();
+    }
 
+    function drawFlatStone2D(c, x, y, scale, alpha) {
+        c.save();
+        c.translate(x, y);
+        c.scale(scale, scale);
+        c.globalAlpha *= alpha;
+        // A genuine flat silhouette: no side wall, depth shading or volume cues.
+        c.fillStyle = "#80624b";
+        c.strokeStyle = "#d0ad82";
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(-2, -105);
+        c.lineTo(58, -88);
+        c.lineTo(91, -37);
+        c.lineTo(79, 45);
+        c.lineTo(34, 94);
+        c.lineTo(-42, 89);
+        c.lineTo(-92, 42);
+        c.lineTo(-84, -34);
+        c.lineTo(-48, -83);
+        c.closePath();
+        c.fill();
+        c.stroke();
+        c.fillStyle = "#ff3c2b";
+        c.beginPath();
+        c.arc(-31, -15, 9, 0, Math.PI * 2);
+        c.arc(31, -15, 9, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = "#170d0a";
+        c.beginPath();
+        c.arc(-31, -15, 3.2, 0, Math.PI * 2);
+        c.arc(31, -15, 3.2, 0, Math.PI * 2);
+        c.fill();
+        c.strokeStyle = "rgba(33,15,10,.88)";
+        c.lineWidth = 5;
+        c.beginPath();
+        c.moveTo(-26, 42);
+        c.lineTo(-4, 54);
+        c.lineTo(18, 38);
+        c.stroke();
+        c.restore();
+    }
+
+    function drawTesseract(c, cx, cy, time, scale) {
+        var vertices = [];
+        var angleA = time * .00042;
+        var angleB = time * .00029 + .7;
+        var angleC = time * .00021;
+        function rotatePair(a, b, angle) {
+            var ca = Math.cos(angle), sa = Math.sin(angle);
+            return [a * ca - b * sa, a * sa + b * ca];
+        }
+        for (var mask = 0; mask < 16; mask++) {
+            var x = mask & 1 ? 1 : -1;
+            var y = mask & 2 ? 1 : -1;
+            var z = mask & 4 ? 1 : -1;
+            var w = mask & 8 ? 1 : -1;
+            var pair = rotatePair(x, w, angleA);
+            x = pair[0]; w = pair[1];
+            pair = rotatePair(y, z, angleB);
+            y = pair[0]; z = pair[1];
+            pair = rotatePair(x, y, angleC);
+            x = pair[0]; y = pair[1];
+            // Perspective projection from four coordinates into the visible 2D screen.
+            var perspective = 3.35 / (3.55 - w * .42);
+            var px = (x * .79 + z * .2) * perspective;
+            var py = (y * .77 - z * .16) * perspective;
+            vertices.push([cx + px * scale, cy + py * scale * .78, w]);
+        }
+        c.save();
+        c.lineWidth = 1.45;
+        // 32 edges of a projected hypercube, separated into two depth layers.
+        for (var layer = 0; layer < 2; layer++) {
+            c.beginPath();
+            for (var i = 0; i < 16; i++) {
+                for (var bit = 0; bit < 4; bit++) {
+                    var j = i ^ (1 << bit);
+                    if (j <= i || ((vertices[i][2] > 0) ? 1 : 0) !== layer) continue;
+                    c.moveTo(vertices[i][0], vertices[i][1]);
+                    c.lineTo(vertices[j][0], vertices[j][1]);
+                }
+            }
+            c.strokeStyle = layer ? "rgba(255,215,145,.88)" : "rgba(119,211,255,.92)";
+            c.globalAlpha = layer ? .82 : .62;
+            c.shadowColor = layer ? "#ffd58f" : "#71d4ff";
+            c.shadowBlur = 8;
+            c.stroke();
+        }
+        c.shadowBlur = 0;
+        for (var v = 0; v < vertices.length; v++) {
+            c.globalAlpha = .72;
+            c.fillStyle = vertices[v][2] > 0 ? "#ffe0a6" : "#9deaff";
+            c.beginPath();
+            c.arc(vertices[v][0], vertices[v][1], 2.6, 0, Math.PI * 2);
+            c.fill();
+        }
+        c.restore();
+    }
+
+    function drawGeometry(c, elapsed, time) {
+        drawArena(c, time);
+        var p = clamp(elapsed / 9200, 0, 1);
+        var stage = Math.min(3, Math.floor(p * 4));
+        var local = clamp(p * 4 - stage, 0, 1);
+        var smooth = local * local * (3 - 2 * local);
+        var pulse = .5 + .5 * Math.sin(time * .0025);
+
+        if (stage === 0) {
+            // 1D: only one coordinate survives. A body becomes a segment on one axis.
+            var length = 94 + smooth * 116;
+            var centerX = 500, lineY = 350;
+            c.save();
+            c.globalAlpha = .18;
+            c.strokeStyle = "#8bcfff";
+            c.lineWidth = 1;
+            c.beginPath();
+            c.moveTo(170, lineY);
+            c.lineTo(830, lineY);
+            c.stroke();
+            c.restore();
+
+            c.save();
+            c.strokeStyle = "#8fe6ff";
+            c.lineWidth = 12;
+            c.lineCap = "round";
+            c.shadowColor = "#58cfff";
+            c.shadowBlur = 18;
+            c.beginPath();
+            c.moveTo(centerX - length, lineY);
+            c.lineTo(centerX + length, lineY);
+            c.stroke();
+            c.shadowBlur = 0;
+            c.fillStyle = "#fff2ce";
+            c.beginPath();
+            c.arc(centerX + Math.sin(time * .002) * length * .82, lineY, 8, 0, Math.PI * 2);
+            c.fill();
+            c.restore();
+            for (var tick = 0; tick < 13; tick++) {
+                var tx = 200 + tick * 50;
+                c.strokeStyle = "rgba(190,221,242,.5)";
+                c.lineWidth = 1;
+                c.beginPath();
+                c.moveTo(tx, lineY - 9);
+                c.lineTo(tx, lineY + 9);
+                c.stroke();
+            }
+            drawDimensionArrow(c, 500 - length, 401, 500 + length + 28, 401, "#8fe6ff", "X");
+            drawDimensionHeader(c, "1D", "ОДНО ИЗМЕРЕНИЕ",
+                "Только длина. Нет ширины, высоты и объёма.", time, "#8fe6ff");
+        } else if (stage === 1) {
+            // 2D: the being is a flat silhouette living on a plane, not a squashed 3D model.
+            var planeAlpha = .25 + smooth * .45;
+            c.save();
+            c.translate(500, 350);
+            c.globalAlpha = planeAlpha;
+            c.fillStyle = "rgba(73,139,177,.13)";
+            c.strokeStyle = "rgba(116,210,245,.74)";
+            c.lineWidth = 1.4;
+            c.beginPath();
+            c.moveTo(-260, 70);
+            c.lineTo(205, 70);
+            c.lineTo(260, -95);
+            c.lineTo(-205, -95);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            for (var row = 0; row < 7; row++) {
+                var yy = -75 + row * 23;
+                c.beginPath(); c.moveTo(-228 + row * 2.3, yy); c.lineTo(226 - row * 2.3, yy); c.stroke();
+            }
+            for (var column = 0; column < 13; column++) {
+                var xx = -220 + column * 36;
+                c.beginPath(); c.moveTo(xx, -91); c.lineTo(xx + 48, 67); c.stroke();
+            }
+            c.restore();
+            drawFlatStone2D(c, 500, 312, 1.03 + smooth * .08, .96);
+            drawDimensionArrow(c, 500, 470, 735, 470, "#8fe6ff", "X");
+            drawDimensionArrow(c, 500, 470, 398, 365, "#d0a7ff", "Y");
+            drawDimensionHeader(c, "2D", "ДВА ИЗМЕРЕНИЯ",
+                "Плоскость: длина и ширина. Глубины ещё нет.", time, "#c7a6ff");
+        } else if (stage === 2) {
+            // 3D: the familiar complete stone returns with a real volume cage and three axes.
+            c.save();
+            c.translate(500, 333);
+            c.rotate(time * .00012);
+            c.strokeStyle = "rgba(139,209,240,.48)";
+            c.lineWidth = 1.5;
+            c.beginPath();
+            c.moveTo(-154, -150); c.lineTo(115, -150); c.lineTo(155, -95); c.lineTo(-112, -95); c.closePath();
+            c.moveTo(-154, -150); c.lineTo(-154, 112); c.lineTo(115, 112); c.lineTo(115, -150);
+            c.moveTo(-112, -95); c.lineTo(-112, 165); c.lineTo(155, 165); c.lineTo(155, -95);
+            c.moveTo(-154, 112); c.lineTo(-112, 165);
+            c.moveTo(115, 112); c.lineTo(155, 165);
+            c.stroke();
+            c.restore();
+            drawGameStone(c, 500, 337, 1.42, 1, time, .15, .02);
+            drawDimensionArrow(c, 500, 492, 700, 492, "#8fe6ff", "X");
+            drawDimensionArrow(c, 500, 492, 390, 385, "#d0a7ff", "Y");
+            drawDimensionArrow(c, 500, 492, 500, 342, "#ffcb83", "Z");
+            drawDimensionHeader(c, "3D", "ТРИ ИЗМЕРЕНИЯ",
+                "Полное тело: длина, ширина и высота. Есть объём.", time, "#ffcb83");
+        } else {
+            // 4D: projected tesseract + simultaneous 3D cross-sections of one being.
+            drawTesseract(c, 500, 319, time, 126 + smooth * 20);
+            c.save();
+            c.globalAlpha = .2 + smooth * .08;
+            drawFlatStone2D(c, 337, 324, .53, .78);
+            drawFlatStone2D(c, 663, 324, .53, .78);
+            c.restore();
+            drawGameStone(c, 500, 337, 1.13, 1, time, .08, .01);
+            c.save();
+            c.strokeStyle = "rgba(255,218,156,.82)";
+            c.lineWidth = 1.8;
+            c.setLineDash([6, 6]);
+            c.beginPath();
+            c.moveTo(384, 325); c.lineTo(455, 325);
+            c.moveTo(545, 325); c.lineTo(616, 325);
+            c.stroke();
+            c.setLineDash([]);
+            c.restore();
+            drawDimensionArrow(c, 690, 445, 766, 382, "#ffd18e", "W");
+            drawDimensionHeader(c, "4D", "ЧЕТЫРЕ ИЗМЕРЕНИЯ",
+                "Дополнительная ось W: несколько 3D-срезов одного тела.", time, "#ffd18e");
+        }
+
+        // Each stage leaves a faint coordinate trace behind, so the change reads as a process.
+        c.save();
+        c.globalAlpha = .18 + pulse * .08;
+        c.strokeStyle = stage === 3 ? "#e4c28d" : "#90cde8";
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(90, 530); c.lineTo(910, 530);
+        c.stroke();
+        c.restore();
+    }
 
     function drawMemoryPlanet(c, x, y, radius, time, riverAmount, damage) {
         var scale = radius / 235;
@@ -1432,54 +1690,239 @@
         c.restore();
     }
 
-    function drawMemoryWorld(c, elapsed, time) {
-        var p=clamp(elapsed/9500,0,1);
-        drawSky(c,time,false);
-        var drift=Math.sin(time*.00016)*9;
-        var zoom=1+.025*Math.sin(p*Math.PI)+.012*p;
-        var cx=638+drift,cy=326+Math.cos(time*.00013)*4;
-        var sunX=230+Math.sin(time*.00008)*35;
-        var sun=c.createRadialGradient(sunX,115,3,sunX,115,340);
-        sun.addColorStop(0,"rgba(255,235,184,.25)");
-        sun.addColorStop(.24,"rgba(255,216,154,.10)");
-        sun.addColorStop(1,"rgba(255,216,154,0)");
-        c.fillStyle=sun;c.fillRect(0,0,620,520);
-        c.save();c.translate(500,300);c.rotate(Math.sin(p*Math.PI*2)*.012);
-        c.scale(zoom,zoom);c.translate(-500,-300);
-        drawMemoryPlanet(c,cx,cy,235,time,clamp((p-.08)/.42,0,1),0);
-        c.restore();
-        finaleFxRing(c,cx,cy,306,112,-.04+Math.sin(time*.0002)*.018,.26,
-            "rgba(172,223,236,.58)",1.4,time);
-        var moonA=time*.000085,moonX=cx+Math.cos(moonA)*306,moonY=cy+Math.sin(moonA)*112;
-        c.save();c.globalAlpha=.78;c.fillStyle="#a5b1b5";c.shadowColor="#bfe7ef";c.shadowBlur=12;
-        c.beginPath();c.arc(moonX,moonY,7,0,Math.PI*2);c.fill();c.restore();
-        for(var meteor=0;meteor<6;meteor++){
-            var mp=(time*(.000018+(meteor%3)*.000004)+meteor*.173)%1;
-            var mx=-20+mp*1080,my=62+meteor*83+Math.sin(time*.0004+meteor)*17;
-            c.save();c.globalAlpha=Math.sin(mp*Math.PI)*(.2+(meteor%3)*.08);
-            c.strokeStyle=meteor%2?"#dcecff":"#ffe9c4";c.lineWidth=meteor%3===0?2:1;
-            c.shadowColor=c.strokeStyle;c.shadowBlur=8;
-            c.beginPath();c.moveTo(mx-34,my-15);c.lineTo(mx,my);c.stroke();c.restore();
-        }
-        c.save();c.globalAlpha=.12+.05*Math.sin(time*.0008);
-        c.strokeStyle="#8ce2d2";c.lineWidth=7;c.shadowColor="#75d9dc";c.shadowBlur=18;
-        for(var aurora=0;aurora<4;aurora++){
-            var ay=118+aurora*24+Math.sin(time*.0007+aurora)*8;
-            c.beginPath();c.moveTo(500,ay);
-            c.bezierCurveTo(580,ay-30,690,ay+36,790,ay-8);
-            c.bezierCurveTo(860,ay-30,920,ay+14,980,ay-6);c.stroke();
-        }
-        c.restore();
-        for(var dust=0;dust<26;dust++){
-            var dp=(time*(.000025+(dust%5)*.000009)+dust*.071)%1;
-            var dx=(dust*137+dp*1040)%1040-20;
-            var dy=25+(dust*67)%540+Math.sin(time*.0008+dust)*13;
-            c.save();c.globalAlpha=(1-dp)*(.12+(dust%4)*.04);
-            c.fillStyle=dust%2?"#d9f0e9":"#f2dfbd";
-            c.beginPath();c.arc(dx,dy,1+(dust%3)*.65,0,Math.PI*2);c.fill();c.restore();
-        }
-    }
+    function drawPlanetBirth(c, elapsed, time) {
+        var p = clamp(elapsed / 9500, 0, 1);
+        var reduced = finaleFxReduced();
+        var cx = 638 + Math.sin(time * .00016) * 9;
+        var cy = 326 + Math.cos(time * .00013) * 4;
+        var radius = 142 + clamp(p / .2, 0, 1) * 93;
+        var crust = clamp((p - .16) / .42, 0, 1);
+        var cooling = clamp((p - .28) / .42, 0, 1);
+        var oceans = clamp((p - .52) / .27, 0, 1);
+        var mature = clamp((p - .72) / .28, 0, 1);
+        var matureEase = mature * mature * (3 - 2 * mature);
 
+        drawSky(c, time, false);
+        var sunX = 230 + Math.sin(time * .00008) * 35;
+        var sun = c.createRadialGradient(sunX, 115, 3, sunX, 115, 340);
+        sun.addColorStop(0, "rgba(255,235,184,.25)");
+        sun.addColorStop(.24, "rgba(255,216,154,.10)");
+        sun.addColorStop(1, "rgba(255,216,154,0)");
+        c.fillStyle = sun; c.fillRect(0, 0, 620, 520);
+
+        // A young planet forms through accretion before it settles into a sphere.
+        var gather = 1 - clamp(p / .22, 0, 1);
+        for (var rock = 0; rock < (reduced ? 7 : 11); rock++) {
+            var angle = rock * 2.399 + time * .000075 * (rock % 2 ? 1 : -1);
+            var orbit = radius + 65 + (rock % 4) * 42;
+            var pull = 1 - gather * .48;
+            var rx = cx + Math.cos(angle) * orbit * pull;
+            var ry = cy + Math.sin(angle) * orbit * .56 * pull;
+            var size = 3 + (rock % 4) * 2.2;
+            c.save();
+            c.translate(rx, ry);
+            c.rotate(angle + time * .0002);
+            c.globalAlpha = .75 * (1 - matureEase * .6);
+            c.fillStyle = rock % 2 ? "#99715b" : "#d08b52";
+            c.beginPath();
+            c.moveTo(-size, -size * .5); c.lineTo(size * .55, -size);
+            c.lineTo(size * 1.15, size * .2); c.lineTo(size * .1, size);
+            c.lineTo(-size * .8, size * .5); c.closePath();
+            c.fill();
+            c.restore();
+        }
+
+        c.save();
+        c.translate(cx, cy);
+        c.scale(radius / 235, radius / 235);
+        c.beginPath();
+        c.arc(0, 0, 235, 0, Math.PI * 2);
+        c.clip();
+
+        var molten = c.createRadialGradient(-74, -88, 8, 4, 12, 286);
+        molten.addColorStop(0, "#ffe18a");
+        molten.addColorStop(.18, "#f58a3d");
+        molten.addColorStop(.46, "#b84025");
+        molten.addColorStop(.76, "#57242a");
+        molten.addColorStop(1, "#171b2b");
+        c.fillStyle = molten;
+        c.fillRect(-240, -240, 480, 480);
+
+        // Broad rivers of lava make the first frame unmistakably incandescent.
+        c.save();
+        c.globalAlpha = 1 - cooling * .72;
+        c.lineCap = "round";
+        c.lineJoin = "round";
+        c.shadowColor = "#ff6d28";
+        c.shadowBlur = reduced ? 3 : 18;
+        var lavaPaths = [
+            [[-205,-105],[-148,-66],[-115,-12],[-64,8],[-34,74],[12,112]],
+            [[-82,-225],[-55,-166],[-4,-132],[24,-72],[78,-37],[112,22]],
+            [[176,-142],[132,-101],[143,-44],[93,9],[106,78],[64,154]],
+            [[-210,82],[-159,56],[-115,92],[-78,150],[-22,174]]
+        ];
+        for (var lava = 0; lava < lavaPaths.length; lava++) {
+            c.strokeStyle = lava % 2 ? "#ffb14f" : "#fff0a0";
+            c.lineWidth = lava % 2 ? 11 : 4.5;
+            c.beginPath();
+            for (var lp = 0; lp < lavaPaths[lava].length; lp++) {
+                var point = lavaPaths[lava][lp];
+                if (lp === 0) c.moveTo(point[0], point[1]);
+                else c.lineTo(point[0], point[1]);
+            }
+            c.stroke();
+        }
+        c.restore();
+
+        // The crust spreads as dark basalt plates while molten cracks remain visible between them.
+        if (crust > .01) {
+            c.save();
+            c.globalAlpha = crust * .96;
+            c.fillStyle = "#34343a";
+            var plates = [
+                [[-235,-80],[-185,-166],[-115,-147],[-104,-80],[-156,-25],[-226,-19]],
+                [[-88,-232],[-12,-222],[28,-164],[-20,-111],[-99,-135]],
+                [[62,-210],[168,-191],[219,-125],[167,-59],[92,-92],[42,-145]],
+                [[-224,48],[-145,10],[-82,75],[-97,160],[-178,194],[-237,134]],
+                [[-64,55],[14,20],[96,74],[81,165],[2,221],[-68,159]],
+                [[135,12],[218,-12],[240,72],[189,157],[109,115]]
+            ];
+            for (var plate = 0; plate < plates.length; plate++) {
+                var pts = plates[plate];
+                c.beginPath();
+                for (var pp = 0; pp < pts.length; pp++) {
+                    if (pp === 0) c.moveTo(pts[pp][0], pts[pp][1]);
+                    else c.lineTo(pts[pp][0], pts[pp][1]);
+                }
+                c.closePath();
+                c.fill();
+            }
+            c.restore();
+
+            c.save();
+            c.globalAlpha = crust * (1 - oceans * .72);
+            c.strokeStyle = "#ff8139";
+            c.lineWidth = 3.2;
+            c.shadowColor = "#ff5928";
+            c.shadowBlur = reduced ? 2 : 10;
+            c.beginPath();
+            c.moveTo(-179,-180); c.lineTo(-143,-112); c.lineTo(-164,-62); c.lineTo(-105,-4);
+            c.moveTo(-22,-225); c.lineTo(18,-163); c.lineTo(-8,-105); c.lineTo(41,-61);
+            c.moveTo(179,-166); c.lineTo(133,-111); c.lineTo(154,-55); c.lineTo(91,8);
+            c.moveTo(-205,110); c.lineTo(-144,71); c.lineTo(-89,113); c.lineTo(-52,188);
+            c.moveTo(68,62); c.lineTo(39,112); c.lineTo(71,165); c.lineTo(29,218);
+            c.stroke();
+            c.restore();
+        }
+
+        // Cooling vapor gathers into moving cloud banks.
+        if (cooling > .01) {
+            c.save();
+            c.globalAlpha = cooling * .34 * (1 - matureEase * .45);
+            c.strokeStyle = "rgba(229,234,225,.78)";
+            c.lineCap = "round";
+            for (var cloud = 0; cloud < 7; cloud++) {
+                var y = -158 + cloud * 49;
+                var drift = Math.sin(time * .00055 + cloud) * 12;
+                c.lineWidth = 7 + (cloud % 3) * 3;
+                c.beginPath();
+                c.moveTo(-242, y);
+                c.bezierCurveTo(-128 + drift, y - 28, 16, y + 22, 112, y - 4);
+                c.bezierCurveTo(173, y - 18, 208, y - 5, 245, y - 22);
+                c.stroke();
+            }
+            c.restore();
+        }
+
+        // Water collects in the cooled basins. It becomes a connected ocean only near the end.
+        if (oceans > .01) {
+            c.save();
+            c.globalAlpha = oceans * .9;
+            var water = c.createLinearGradient(-150, -80, 145, 130);
+            water.addColorStop(0, "#87d1d0");
+            water.addColorStop(.45, "#287d9e");
+            water.addColorStop(1, "#103c68");
+            c.fillStyle = water;
+            var basins = [
+                [[-196,-77],[-145,-110],[-86,-85],[-71,-31],[-118,4],[-175,-9]],
+                [[36,-142],[106,-153],[176,-101],[158,-35],[96,-19],[42,-65]],
+                [[-25,58],[38,23],[96,67],[86,128],[20,171],[-28,133]],
+                [[144,45],[214,16],[238,86],[194,140],[132,115]]
+            ];
+            for (var basin = 0; basin < basins.length; basin++) {
+                var shape = basins[basin];
+                c.beginPath();
+                for (var bp = 0; bp < shape.length; bp++) {
+                    if (bp === 0) c.moveTo(shape[bp][0], shape[bp][1]);
+                    else c.lineTo(shape[bp][0], shape[bp][1]);
+                }
+                c.closePath();
+                c.fill();
+            }
+            c.restore();
+        }
+
+        c.restore();
+
+        // The finished oceanic world fades in only after the molten and cooling stages.
+        if (matureEase > 0) {
+            c.save();
+            c.globalAlpha = matureEase;
+            drawMemoryPlanet(c, cx, cy, 235, time, clamp((p - .75) / .14, 0, 1), 0);
+            c.restore();
+        }
+
+        // An atmospheric halo changes from fiery orange to a cool blue rim.
+        c.save();
+        c.globalAlpha = .48;
+        c.strokeStyle = p < .55 ? "rgba(255,142,77,.55)" : "rgba(119,210,230,.48)";
+        c.lineWidth = 5;
+        c.shadowColor = c.strokeStyle;
+        c.shadowBlur = reduced ? 3 : 15;
+        c.beginPath();
+        c.arc(cx, cy, radius + 4, -.92, 1.92);
+        c.stroke();
+        c.restore();
+
+        // Steam and volcanic plumes rise above the young crust.
+        if (p > .22 && p < .78) {
+            var steamAlpha = clamp((p - .22) / .18, 0, 1) * (1 - clamp((p - .62) / .16, 0, 1));
+            for (var plume = 0; plume < 5; plume++) {
+                var phase = (time * .00016 + plume * .19) % 1;
+                var px = cx - 155 + plume * 74 + Math.sin(time * .0005 + plume) * 7;
+                var py = cy - 80 - phase * 135;
+                c.save();
+                c.globalAlpha = steamAlpha * (1 - phase) * .28;
+                c.fillStyle = "#d3d5d0";
+                c.beginPath();
+                c.ellipse(px, py, 13 + phase * 18, 8 + phase * 13, -.15, 0, Math.PI * 2);
+                c.fill();
+                c.restore();
+            }
+        }
+
+        // Accretion debris settles as the planet becomes stable.
+        c.save();
+        c.globalAlpha = .18 + gather * .52;
+        c.strokeStyle = p < .42 ? "#e7a36d" : "#d6e5e3";
+        c.lineWidth = 1.1;
+        for (var orbit = 0; orbit < 2; orbit++) {
+            c.beginPath();
+            c.ellipse(cx, cy, radius + 75 + orbit * 34, (radius + 75 + orbit * 34) * .38,
+                -.24 + time * .00003 * (orbit ? -1 : 1), 0, Math.PI * 2);
+            c.stroke();
+        }
+        c.restore();
+
+        // The sun remains a distant source of light, never a character falling onto the planet.
+        c.save();
+        c.globalAlpha = .22 + matureEase * .08;
+        c.fillStyle = "#ffe4b2";
+        c.beginPath();
+        c.arc(sunX, 115, 4.5, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+    }
 
     function drawDwarfPlanetBody(c, x, y, radius, time, damage) {
         damage=clamp(Number(damage)||0,0,1);
@@ -2747,7 +3190,7 @@
         }
         if(scene==="aftermath") drawAftermath(ctx,elapsed,now);
         else if(scene==="geometry") drawGeometry(ctx,elapsed,now);
-        else if(scene==="memory_world") drawMemoryWorld(ctx,elapsed,now);
+        else if(scene==="memory_world") drawPlanetBirth(ctx,elapsed,now);
         else if(scene==="memory_river") drawRiver(ctx,now);
         else if(scene==="dwarf_planet_impact") drawDwarfPlanetImpact(ctx,elapsed,now);
         else if(scene==="dwarf_aftermath") drawDwarfPlanetImpact(ctx,10500,now);
