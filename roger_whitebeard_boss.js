@@ -3647,7 +3647,8 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         if (!window.rwbActive || !ctx || !canvas) return;
         // FPS-FIX can run several 60 Hz simulation steps inside one slower device frame.
         // Keep every simulation step, but paint only after the final catch-up step.
-        var rwbShouldRenderFrame = typeof window.MBIsLastFixedStep !== "function" ||
+        var rwbShouldRenderFrame = !isRWBMobileGraphics() ||
+            typeof window.MBIsLastFixedStep !== "function" ||
             window.MBIsLastFixedStep();
         if (window.MBPucciIsMadeInHeavenEnding && window.MBPucciIsMadeInHeavenEnding()) {
             rwbShake = 0;
