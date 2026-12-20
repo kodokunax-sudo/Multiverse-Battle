@@ -193,6 +193,7 @@
         var newScreenPositionY = Math.max(0, Math.min(100, Number(settings.joystickScreenPositionY == null ? 80 : settings.joystickScreenPositionY)));
 
         var j = window._joystick;
+        var inputModeChanged = j.enabled !== newEnabled || j.outsideBattleArea !== newOutsideBattleArea;
         j.enabled = newEnabled;
         j.sizeMult = newSizeMult;
         j.maxRadius = newMaxRadius;
@@ -204,7 +205,16 @@
         j.outsideBattleArea = newOutsideBattleArea;
         j.screenPositionX = newScreenPositionX;
         j.screenPositionY = newScreenPositionY;
-        j.screenTouchActive = false;
+        // Do not cancel a live screen drag on every settings refresh. Only
+        // release it when the selected input mode actually changes.
+        if (inputModeChanged) {
+            j.screenTouchActive = false;
+            j.active = false;
+            j.touchId = null;
+            j.targetVectorX = j.targetVectorY = 0;
+            j.currentVectorX = j.currentVectorY = 0;
+            j.vectorX = j.vectorY = 0;
+        }
 
         _lastSettings.enabled = newEnabled;
         _lastSettings.size = newMaxRadius;
@@ -303,7 +313,7 @@
         // ============ TOUCHSTART — ПОЯВЛЕНИЕ ДЖОЙСТИКА ============
         c.addEventListener("touchstart", function(ev) {
             var j = window._joystick;
-            if (!j.enabled) return;
+            if (!j.enabled || j.outsideBattleArea) return;
 
             var arena = getActiveArena();
             if (!arena) return;
@@ -357,7 +367,7 @@
         // ============ TOUCHMOVE — движение пальца ============
         c.addEventListener("touchmove", function(ev) {
             var j = window._joystick;
-            if (!j.enabled || !j.active) return;
+            if (!j.enabled || j.outsideBattleArea || !j.active) return;
 
             var arena = getActiveArena();
             if (!canControl(arena)) return;
@@ -431,7 +441,7 @@
         // ============ MOUSE (для ПК/теста) ============
         c.addEventListener("mousedown", function(ev) {
             var j = window._joystick;
-            if (!j.enabled) return;
+            if (!j.enabled || j.outsideBattleArea) return;
 
             var arena = getActiveArena();
             if (!arena) return;
@@ -470,7 +480,7 @@
 
         window.addEventListener("mousemove", function(ev) {
             var j = window._joystick;
-            if (!j.enabled || !j.active || j.touchId !== "mouse") return;
+            if (!j.enabled || j.outsideBattleArea || !j.active || j.touchId !== "mouse") return;
             var arena = getActiveArena();
             if (!canControl(arena)) return;
 
@@ -513,13 +523,20 @@
             joystickScreenCanvas = document.createElement("canvas");
             joystickScreenCanvas.id = "mbJoystickScreenCanvas";
             joystickScreenCanvas.setAttribute("aria-hidden", "true");
-            joystickScreenCanvas.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;z-index:202;pointer-events:none;display:none;margin:0;padding:0;border:0;";
-            (document.body || document.documentElement).appendChild(joystickScreenCanvas);
+            joystickScreenCanvas.style.cssText = "position:fixed;left:0;top:0;right:auto;bottom:auto;inset:auto;box-sizing:content-box;z-index:202;pointer-events:none;display:none;margin:0;padding:0;border:0;transform:none;max-width:none;max-height:none;";
+            (document.documentElement || document.body).appendChild(joystickScreenCanvas);
             joystickScreenContext = joystickScreenCanvas.getContext("2d");
         }
-        var width = Math.max(1, Math.round(window.innerWidth || 1));
-        var height = Math.max(1, Math.round(window.innerHeight || 1));
+        // Use the same CSS-pixel viewport as Touch.clientX/clientY. 100vh can
+        // be taller than the visible viewport on mobile browsers, shifting
+        // the rendered stick while the input coordinates remain unchanged.
+        var width = Math.max(1, Math.round(window.innerWidth || document.documentElement.clientWidth || 1));
+        var height = Math.max(1, Math.round(window.innerHeight || document.documentElement.clientHeight || 1));
         var dpr = Math.max(1, Math.min(2, Number(window.devicePixelRatio) || 1));
+        joystickScreenCanvas.style.left = "0px";
+        joystickScreenCanvas.style.top = "0px";
+        joystickScreenCanvas.style.width = width + "px";
+        joystickScreenCanvas.style.height = height + "px";
         if (joystickScreenCanvas.width !== Math.round(width * dpr) ||
             joystickScreenCanvas.height !== Math.round(height * dpr) ||
             joystickScreenDpr !== dpr) {
@@ -554,8 +571,8 @@
         j.screenScale = scale;
         j.maxRadius = Math.max(4, 80 * j.sizeMult * scale);
         j.deadzone = Math.max(2, 8 * j.sizeMult * scale);
-        var width = Math.max(1, window.innerWidth || 1);
-        var height = Math.max(1, window.innerHeight || 1);
+        var width = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 1);
+        var height = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 1);
         var marginX = Math.min(j.maxRadius + 4, width * 0.45);
         var marginY = Math.min(j.maxRadius + 4, height * 0.45);
         return {
@@ -696,15 +713,13 @@
             if (!context) return;
             joystickScreenCanvas.style.display = "block";
             var screenCenter = updateScreenJoystickGeometry();
-            if (j.fixedPosition) {
+            if (j.fixedPosition && !j.active) {
                 j.baseX = screenCenter.x;
                 j.baseY = screenCenter.y;
-                if (!j.active) {
-                    j.knobX = j.baseX;
-                    j.knobY = j.baseY;
-                    j.vectorX = 0;
-                    j.vectorY = 0;
-                }
+                j.knobX = j.baseX;
+                j.knobY = j.baseY;
+                j.vectorX = 0;
+                j.vectorY = 0;
             }
         } else {
             hideJoystickScreenCanvas();
