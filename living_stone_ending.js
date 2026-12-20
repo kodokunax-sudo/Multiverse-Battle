@@ -363,7 +363,7 @@
             starFlash = 34;
             if (typeof spawnLivingStoneParticles === "function")
                 spawnLivingStoneParticles(livingStonePlayer.x, livingStonePlayer.y, 24, "#9deaff", 5);
-            message("ЗВЕЗДА ОТРАЗИЛА УДАР! ЖИЗНИ СОХРАНЕНЫ", "#aeeaff");
+            message("ПУТЕВОДНАЯ ЗВЕЗДА ОТРАЗИЛА УДАР! ЖИЗНИ СОХРАНЕНЫ", "#aeeaff");
             if (typeof playArenaSound === "function") playArenaSound(980, "sine", 0.18, 0.11);
             return;
         }
@@ -417,7 +417,7 @@
                 livingStoneBoss.x = 200;
                 livingStoneBoss.y = 108;
                 livingStoneBoss.vx = starAid ? -1.25 : 1.15;
-                message(starAid ? "ЗВЕЗДА: ДЕРЖИСЬ КРЕПЧЕ!" : "КАМЕНЬ: ПОКА-А-А!", starAid ? "#bcefff" : "#ff9a72");
+                message(starAid ? "ПУТЕВОДНАЯ ЗВЕЗДА: ДЕРЖИСЬ КРЕПЧЕ!" : "КАМЕНЬ: ПОКА-А-А!", starAid ? "#bcefff" : "#ff9a72");
             }
             return;
         }
@@ -441,7 +441,7 @@
         if (starAid && !starGuard && elapsed >= nextGuard) {
             starGuard = true;
             nextGuard = elapsed + 8000;
-            message("ЗВЕЗДА СНОВА ГОТОВА ТЕБЯ ЗАЩИТИТЬ", "#aeeaff");
+            message("ПУТЕВОДНАЯ ЗВЕЗДА СНОВА ГОТОВА ТЕБЯ ЗАЩИТИТЬ", "#aeeaff");
         }
         distance += speed * dt;
         score += speed * dt * 120;
@@ -1398,7 +1398,7 @@
         c.textAlign = "left"; c.textBaseline = "alphabetic"; c.font = "bold 11px monospace"; c.fillStyle = "#ffe7b0";
         c.fillText("✦ " + coinCount + "   SCORE " + Math.floor(score), 14, 27);
         c.textAlign = "right"; c.fillStyle = "#e5d8cc";
-        c.fillText(starAid ? "ЗВЕЗДА РЯДОМ" : "КАМЕНЬ ДОГОНЯЕТ", 386, 27);
+        c.fillText(starAid ? "ПУТЕВОДНАЯ ЗВЕЗДА РЯДОМ" : "КАМЕНЬ ДОГОНЯЕТ", 386, 27);
         var activeLabels = [];
         if (magnetLeft > 0) activeLabels.push("МАГНИТ " + Math.ceil(magnetLeft) + "с");
         if (superJumpLeft > 0) activeLabels.push("БОТИНКИ " + Math.ceil(superJumpLeft) + "с");
@@ -1555,10 +1555,10 @@
         }
         var name = document.getElementById("arenaBossName");
         if (name) name.textContent = superMode
-            ? (starAid ? "ПОГОНЯ • ПРАЙМ И ЗВЕЗДА" : "ПОГОНЯ • ЖИВОЙ КАМЕНЬ ПРАЙМ")
-            : (starAid ? "ПОГОНЯ • ЖИВОЙ КАМЕНЬ И ЗВЕЗДА" : "ПОГОНЯ • ЖИВОЙ КАМЕНЬ");
+            ? (starAid ? "ПОГОНЯ • ПРАЙМ И ПУТЕВОДНАЯ ЗВЕЗДА" : "ПОГОНЯ • ЖИВОЙ КАМЕНЬ ПРАЙМ")
+            : (starAid ? "ПОГОНЯ • ЖИВОЙ КАМЕНЬ И ПУТЕВОДНАЯ ЗВЕЗДА" : "ПОГОНЯ • ЖИВОЙ КАМЕНЬ");
         var timer = document.getElementById("arenaTimer");
-        if (timer) timer.textContent = starAid ? "ЗВЕЗДА В ПУТИ..." : "КАМЕНЬ УБЕГАЕТ...";
+        if (timer) timer.textContent = starAid ? "ПУТЕВОДНАЯ ЗВЕЗДА В ПУТИ..." : "КАМЕНЬ УБЕГАЕТ...";
         active = true;
         console.log("[LS CHASE] animated chase intro started; Waystar car:", starAid);
         return true;
