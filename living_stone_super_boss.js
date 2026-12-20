@@ -4497,8 +4497,22 @@ n        }
         if (typeof currentEnemy !== "undefined" && currentEnemy) currentEnemy.hp = 0;
         if (typeof defeatedBosses !== "undefined" && Array.isArray(defeatedBosses) && !defeatedBosses.includes(2000)) defeatedBosses.push(2000);
         if (typeof saveAll === "function") saveAll();
+
+        // Keep the unique-boss result as a win while the normal arena is cleaned up.
+        window.__mbLS2FinalVictoryInProgress = typeof window.MBLivingStoneFinaleStart === "function";
         ls2Stop(false);
-        if (typeof victory === "function") victory();
+        var continueVictory = function() {
+            window.__mbLS2FinalVictoryInProgress = false;
+            if (typeof victory === "function") victory();
+        };
+        if (typeof window.MBLivingStoneFinaleStart === "function") {
+            try {
+                if (window.MBLivingStoneFinaleStart({ onComplete: continueVictory }) === true) return;
+            } catch (finaleError) {
+                console.error("[LS FINALE] Не удалось запустить концовку:", finaleError);
+            }
+        }
+        continueVictory();
     };
     window.MBLivingStoneSuperNativeDefeat = function(forceDefeat) {
         if (!window.livingStoneSuperActive) return;
@@ -4557,7 +4571,9 @@ n        }
             try { window.MBStopWaystarCompanion(); } catch(e) {}
         }
         window.__mbLS2AfterChase = false;
-        if (typeof window.MBUniqueBossFightFinish === "function") window.MBUniqueBossFightFinish("living_stone_super", "abandoned");
+        if (typeof window.MBUniqueBossFightFinish === "function" && window.__mbLS2FinalVictoryInProgress !== true) {
+            window.MBUniqueBossFightFinish("living_stone_super", "abandoned");
+        }
         if (ls2NativeMode) {
             ls2NativeMode = false;
             ls2Active = false; ls2ChoicePending = false;
@@ -4772,14 +4788,26 @@ n        }
                 if(typeof window.MBBossTestFinish==="function")window.MBBossTestFinish("win",true);
                 return true;
             }
+            if (typeof currentEnemy!=="undefined" && currentEnemy) currentEnemy.hp=0;
             if (typeof defeatedBosses!=="undefined" && Array.isArray(defeatedBosses) &&
                 !defeatedBosses.includes(2000)) {
                 defeatedBosses.push(2000);
                 if (typeof saveAll==="function") saveAll();
             }
+            window.__mbLS2FinalVictoryInProgress = typeof window.MBLivingStoneFinaleStart === "function";
             ls2Stop(false);
-            if (typeof currentEnemy!=="undefined" && currentEnemy) currentEnemy.hp=0;
-            if (typeof victory==="function") victory();
+            var continueStandaloneVictory = function() {
+                window.__mbLS2FinalVictoryInProgress = false;
+                if (typeof victory==="function") victory();
+            };
+            if (typeof window.MBLivingStoneFinaleStart === "function") {
+                try {
+                    if (window.MBLivingStoneFinaleStart({ onComplete: continueStandaloneVictory }) === true) return true;
+                } catch (finaleError) {
+                    console.error("[LS FINALE] Не удалось запустить концовку:", finaleError);
+                }
+            }
+            continueStandaloneVictory();
         }
         return true;
     }
