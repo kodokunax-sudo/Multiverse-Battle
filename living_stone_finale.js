@@ -2263,15 +2263,6 @@
             var awakenShake=lowFx?.7:2.6;
             ctx.translate(Math.sin(now*.052)*awakenPulse*awakenShake,Math.cos(now*.061)*awakenPulse*awakenShake*.6);
         }
-        if(scene==="dwarf_planet_impact"){
-            var hitPulse=Math.exp(-Math.pow((clamp(elapsed/6800,0,1)-.535)/.105,2));
-            var shake=finaleFxReduced()?1.4:5.2;
-            ctx.translate(Math.sin(now*.061)*hitPulse*shake,Math.cos(now*.073)*hitPulse*shake*.62);
-        } else if(scene==="reality_rift"){
-            var tearPulse=clamp((elapsed/8500-.1)/.48,0,1);
-            var riftShake=finaleFxReduced()?1.1:3.1;
-            ctx.translate(Math.sin(now*.037)*tearPulse*riftShake,Math.cos(now*.043)*tearPulse*riftShake*.7);
-        }
         if(scene==="aftermath") drawAftermath(ctx,elapsed,now);
         else if(scene==="geometry") drawGeometry(ctx,elapsed,now);
         else if(scene==="memory_world") drawMemoryWorld(ctx,elapsed,now);
