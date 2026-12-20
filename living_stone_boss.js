@@ -4150,6 +4150,7 @@ function drawLivingStoneBoss() {
     ctx.shadowColor = eyeColor;
     ctx.shadowBlur = (isPhase2 || isFinal) ? 25 : 15;
     var eyeOX = size * 0.3, eyeOY = -size * 0.15, eyeS = size * 0.12;
+    if (isFinal && finalScenePhase === "surprised") eyeS *= 1.62;
     if (isQTEPunch && damage > 0.5) eyeS *= (1 - (damage - 0.5) * 0.5);
     ctx.beginPath();
     ctx.arc(-eyeOX, eyeOY, eyeS, 0, Math.PI * 2);
@@ -4173,8 +4174,9 @@ function drawLivingStoneBoss() {
         ctx.lineCap = "round";
         ctx.shadowColor = "#ff0000";
         ctx.shadowBlur = 18;
-        var bSq = 1 + (isQTEPunch ? damage * 0.3 : 0);
-        var bY = eyeOY - size * 0.4;
+        var surprised = isFinal && finalScenePhase === "surprised";
+        var bSq = surprised ? 0.78 : 1 + (isQTEPunch ? damage * 0.3 : 0);
+        var bY = eyeOY - size * (surprised ? 0.51 : 0.4);
         ctx.beginPath();
         ctx.moveTo(-size * 0.55 * bSq, bY - size * 0.08);
         ctx.lineTo(-size * 0.1 * bSq, bY + size * 0.12);
@@ -4200,6 +4202,16 @@ function drawLivingStoneBoss() {
             var tx = -laughW + (i + 0.5) * (laughW * 2 / 5);
             ctx.fillRect(tx - 2, size * 0.3 - laughH + 2, 4, 5);
         }
+    } else if (isFinal && finalScenePhase === "surprised") {
+        // Короткое немое "О" в момент последнего удара.
+        ctx.fillStyle = "#160706";
+        ctx.beginPath();
+        ctx.ellipse(0, size * 0.34, size * 0.145, size * 0.19, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,205,185,.72)";
+        ctx.beginPath();
+        ctx.ellipse(0, size * 0.34, size * 0.055, size * 0.075, 0, 0, Math.PI * 2);
+        ctx.fill();
     } else if (isFinal && finalScenePhase === "talk") {
         // Во время обычной речи рот открывается и закрывается по слогам.
         var talkPulse = Math.max(0, Math.sin(finalSceneTimer / 5.4));
