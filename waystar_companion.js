@@ -599,11 +599,15 @@
                     if(a.timer<=0){
                         a.exploded=true;a.explosionTimer=20;
                         if(Math.hypot(boss.x-a.x,boss.y-a.y)<a.radius+boss.size)hitBoss(a.damage,a.x,a.y,"#00aaff");
+                        var phoneGraphics=!!(window.MBIsPhoneGraphicsMode&&window.MBIsPhoneGraphicsMode());
                         addAllyShockwave(a.x,a.y,"#00aaff",a.radius*1.8,25,6);
                         addAllyShockwave(a.x,a.y,"#ffffff",a.radius*1.3,18,4);
                         addAllyFlash(a.x,a.y,a.radius*1.5);
-                        spawnAllyFxParticles(a.x,a.y,40,"#0088ff",10);spawnAllyFxParticles(a.x,a.y,25,"#ffffff",7);
-                        for(var lb=0;lb<5;lb++){var angle=Math.random()*Math.PI*2;addAllyLightning(a.x,a.y,a.x+Math.cos(angle)*a.radius*1.3,a.y+Math.sin(angle)*a.radius*1.3,Math.random()>.5?"#00aaff":"#ffffff",.85,2.5);}
+                        // Preserve the two-layer detonation while capping decorative phone particles.
+                        spawnAllyFxParticles(a.x,a.y,phoneGraphics?10:40,"#0088ff",10);
+                        spawnAllyFxParticles(a.x,a.y,phoneGraphics?7:25,"#ffffff",7);
+                        var solarLightningCount=phoneGraphics?2:5;
+                        for(var lb=0;lb<solarLightningCount;lb++){var angle=Math.random()*Math.PI*2;addAllyLightning(a.x,a.y,a.x+Math.cos(angle)*a.radius*1.3,a.y+Math.sin(angle)*a.radius*1.3,Math.random()>.5?"#00aaff":"#ffffff",.85,2.5);}
                     }
                 }else if(--a.explosionTimer<=0)allyAttacks.splice(i,1);
                 continue;
@@ -861,6 +865,7 @@ function getAllyWaystarSolarExplosionSprite() {
                         var sunSprite=getAllyWaystarSolarSunSprite(a.sunPhase,sunColor);
                         var sunSpriteScale=size/40,sunSpriteDrawSize=320*sunSpriteScale;
                         if(sunSprite){
+                            c.globalAlpha=1;c.shadowBlur=0;c.shadowColor="transparent";
                             c.drawImage(sunSprite,a.x-sunSpriteDrawSize/2,a.y-sunSpriteDrawSize/2,
                                 sunSpriteDrawSize,sunSpriteDrawSize);
                         }else{
@@ -911,6 +916,7 @@ function getAllyWaystarSolarExplosionSprite() {
                         var explosionSprite=getAllyWaystarSolarExplosionSprite();
                         c.globalAlpha=explosionAlpha;
                         if(explosionSprite){
+                            c.shadowBlur=0;c.shadowColor="transparent";
                             c.drawImage(explosionSprite,a.x-ringR,a.y-ringR,ringR*2,ringR*2);
                         }else{
                             c.strokeStyle="#55bbff";c.lineWidth=3;
