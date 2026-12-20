@@ -6726,8 +6726,9 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         ctx.save();
         let cy = a.y, w = a.currentWidth || a.width, h = a.currentHeight || a.height;
         let waveTime = a.waveTime, fromRight = a.fromRight;
-        const sampleSteps = 20;
-        const detailLines = 3;
+        const mobileWaveDetail = isRWBMobileGraphics();
+        const sampleSteps = mobileWaveDetail ? 10 : 20;
+        const detailLines = mobileWaveDetail ? 2 : 3;
         if (a.y > 0 && a.y < 500) {
             ctx.save();
             ctx.globalAlpha = 0.15 + Math.sin(performance.now() / 200) * 0.08;
@@ -6747,18 +6748,18 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             for (let i = sampleSteps; i >= 0; i--) { let t = i / sampleSteps; let x = a.x + t * w; let yBot = cy + h / 2 + Math.sin(t * Math.PI * 3 + waveTime * 2) * 10; ctx.lineTo(x, yBot); }
         } else {
             ctx.moveTo(0, cy - h / 2);
-            for (let i = 0; i <= 20; i++) { let t = i / 20; let x = t * w; let yTop = cy - h / 2 + Math.sin(t * Math.PI * 3 + waveTime * 2) * 10; ctx.lineTo(x, yTop); }
-            for (let i = 20; i >= 0; i--) { let t = i / 20; let x = t * w; let yBot = cy + h / 2 + Math.sin(t * Math.PI * 3 + waveTime * 2) * 10; ctx.lineTo(x, yBot); }
+            for (let i = 0; i <= sampleSteps; i++) { let t = i / sampleSteps; let x = t * w; let yTop = cy - h / 2 + Math.sin(t * Math.PI * 3 + waveTime * 2) * 10; ctx.lineTo(x, yTop); }
+            for (let i = sampleSteps; i >= 0; i--) { let t = i / sampleSteps; let x = t * w; let yBot = cy + h / 2 + Math.sin(t * Math.PI * 3 + waveTime * 2) * 10; ctx.lineTo(x, yBot); }
         }
         ctx.closePath(); ctx.fill();
         ctx.strokeStyle = "#001a33"; ctx.lineWidth = 3; ctx.stroke();
         ctx.fillStyle = "#ffffff";
-        for (let i = 0; i <= 20; i++) { let t = i / 20; let x = fromRight ? a.x + t * w : t * w; let yTop = cy - h / 2 + Math.sin(t * Math.PI * 3 + waveTime * 2) * 10; ctx.beginPath(); ctx.arc(x, yTop, 3, 0, Math.PI * 2); ctx.fill(); }
+        for (let i = 0; i <= sampleSteps; i++) { let t = i / sampleSteps; let x = fromRight ? a.x + t * w : t * w; let yTop = cy - h / 2 + Math.sin(t * Math.PI * 3 + waveTime * 2) * 10; ctx.beginPath(); ctx.arc(x, yTop, 3, 0, Math.PI * 2); ctx.fill(); }
         ctx.strokeStyle = "rgba(255, 255, 255, 0.5)"; ctx.lineWidth = 2;
         for (let li = 0; li < detailLines; li++) {
             let lineOffset = -h * 0.2 + li * h * 0.2;
             ctx.beginPath();
-            for (let i = 0; i <= 20; i++) { let t = i / 20; let x = fromRight ? a.x + t * w : t * w; let y = cy + lineOffset + Math.sin(t * Math.PI * 4 + waveTime * 2 + li) * 4; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+            for (let i = 0; i <= sampleSteps; i++) { let t = i / sampleSteps; let x = fromRight ? a.x + t * w : t * w; let y = cy + lineOffset + Math.sin(t * Math.PI * 4 + waveTime * 2 + li) * 4; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
             ctx.stroke();
         }
         ctx.restore();
