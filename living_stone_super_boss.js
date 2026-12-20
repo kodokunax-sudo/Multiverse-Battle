@@ -589,7 +589,7 @@ n        }
         c.fillStyle = "#fff"; for (var t=0;t<7;t++) c.fillRect(-21+t*7,10,4,8);
         c.restore();
     }
-    function ls2DrawStoneMonster(c, now, finaleExpression, finaleCrackAmount) {
+    function ls2DrawStoneMonster(c, now, finaleExpression, finaleCrackAmount, progressiveCracks) {
         var approach = ls2Phase === "intro" ? Math.min(1, ls2PhaseTimer / 108) : 1;
         var stoneY = 128;
         if (ls2Phase === "intro") stoneY = -34 + 162 * (approach * approach * (3 - 2 * approach));
@@ -609,9 +609,12 @@ n        }
                     ? finaleExpression : "laugh";
                 finalScenePhase = requestedExpression;
                 var requestedCracks = Number(finaleCrackAmount);
-                finalCracksLevel = isFinite(requestedCracks)
-                    ? Math.max(0, Math.min(1, requestedCracks)) * 0.95
-                    : (ls2ReduceEffects ? 0.3 : 0.95);
+                if (progressiveCracks === true && isFinite(requestedCracks)) {
+                    finalCracksLevel = Math.max(0, Math.min(1, requestedCracks)) * (ls2ReduceEffects ? 0.3 : 0.95);
+                } else {
+                    finalCracksLevel = ls2ReduceEffects ? 0.3 :
+                        (isFinite(requestedCracks) ? Math.max(0.82, Math.min(0.95, 0.82 + Math.max(0, Math.min(1, requestedCracks)) * 0.13)) : 0.95);
+                }
                 finalSceneTimer = now / 16;
                 finalLaughOffset = requestedExpression === "laugh" ? Math.sin(now / 120) * 1.6 : 0;
                 qteBossShake = ls2Phase === "gravity" ? 4 : 0; qteBossDamageLevel = 0;
@@ -4859,7 +4862,7 @@ n        }
 
     // Отдаём финальной кат-сцене тот же рендер Супер Живого Камня,
     // который используется в настоящем бою. Локальное состояние боя не меняется.
-    window.MBDrawLivingStoneSuperModel = function (targetCtx, now, reduced, expression, crackAmount) {
+    window.MBDrawLivingStoneSuperModel = function (targetCtx, now, reduced, expression, crackAmount, progressiveCracks) {
         if (!targetCtx || typeof ls2DrawStoneMonster !== "function") return false;
         var oldPhase = ls2Phase;
         var oldPhaseTimer = ls2PhaseTimer;
@@ -4878,7 +4881,7 @@ n        }
             ls2PhaseTimer = Math.max(0, Number(now) || 0) / 16.6667;
             ls2ReduceEffects = reduced === true;
             ls2BossStrikeFlash = 0;
-            ls2DrawStoneMonster(targetCtx, Number(now) || 0, expression || "idle", crackAmount);
+            ls2DrawStoneMonster(targetCtx, Number(now) || 0, expression || "idle", crackAmount, progressiveCracks === true);
             return true;
         } catch (e) {
             console.error("[LS FINALE] Не удалось отрисовать модель Прайма:", e);
