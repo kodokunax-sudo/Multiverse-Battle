@@ -2953,6 +2953,14 @@ function livingStoneRenderLoop() {
     if (livingStoneScreenFlash > 0) livingStoneScreenFlash--;
     if (qteCinematicShake > 0) qteCinematicShake *= 0.9;
     if (qtePunchImpact) { qtePunchImpact.life--; if (qtePunchImpact.life <= 0) qtePunchImpact = null; }
+
+    // FPS-FIX may run several fixed simulation steps before one browser paint.
+    // Keep every gameplay update above, but skip redundant paints for Prime phase two.
+    if (window.livingStoneSuperActive === true && window.__mbLS2AfterChase === true &&
+        typeof window.MBIsLastFixedStep === "function" && !window.MBIsLastFixedStep()) {
+        livingStoneAnimFrame = requestAnimationFrame(livingStoneRenderLoop);
+        return;
+    }
     
     var shakeTotal = livingStoneShake + qteCinematicShake;
     var sx = 0, sy = 0;
