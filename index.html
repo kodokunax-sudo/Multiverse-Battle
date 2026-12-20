@@ -1982,6 +1982,11 @@
                         #joystickSelectedPreview .mbjsp-diagonal{font-size:19px;color:#e4ddff;}
                         #joystickSelectedPreview .mbjsp-center{width:46px;height:46px;box-sizing:border-box;border:1px solid rgba(255,255,255,.12);border-radius:13px;color:rgba(255,255,255,.35);background:rgba(8,8,18,.45);display:flex;align-items:center;justify-content:center;font-size:15px;}
                         #joystickSelectedPreview.mbjsp-dpad4 .mbjsp-diagonal{visibility:hidden;}
+                        #joystickSelectedPreview.mbjsp-dpad4 [data-dir="up"]{grid-column:2;grid-row:1;}
+                        #joystickSelectedPreview.mbjsp-dpad4 [data-dir="left"]{grid-column:1;grid-row:2;}
+                        #joystickSelectedPreview.mbjsp-dpad4 .mbjsp-center{grid-column:2;grid-row:2;}
+                        #joystickSelectedPreview.mbjsp-dpad4 [data-dir="right"]{grid-column:3;grid-row:2;}
+                        #joystickSelectedPreview.mbjsp-dpad4 [data-dir="down"]{grid-column:2;grid-row:3;}
                         #joystickSelectedPreview.mbjsp-arcade .mbjsp-grid{display:flex;gap:4px;}
                         #joystickSelectedPreview.mbjsp-arcade .mbjsp-btn{width:44px;height:44px;border-radius:12px;}
                         #joystickSelectedPreview.mbjsp-arcade .mbjsp-diagonal,#joystickSelectedPreview.mbjsp-arcade .mbjsp-center{display:none;}
@@ -2569,7 +2574,7 @@
 
 
 
-<script src="mobile-battle-controls.js?v=5" defer></script>
+<script src="mobile-battle-controls.js?v=6" defer></script>
 <script src="stand_users.js?v=10" defer></script>
 <script src="ger_training_client.js?v=14" defer></script>
 <script src="gold_experience.js?v=49" defer></script>
