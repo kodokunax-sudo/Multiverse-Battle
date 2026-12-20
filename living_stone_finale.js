@@ -918,6 +918,190 @@
         c.fillRect(0,0,500,390);
     }
 
+
+    function drawImpactFireAndCrust(c, impact, destruction, time) {
+        if (impact <= 0) return;
+        // Выброс раскалённой атмосферы: струи огня поднимаются от места удара.
+        for (var flame = 0; flame < 7; flame++) {
+            var fp = clamp(destruction * 1.55 - flame * .11, 0, 1);
+            if (fp <= 0) continue;
+            var baseX = 475 + (flame - 3) * 13;
+            var baseY = 166 + Math.abs(flame - 3) * 5;
+            var sway = Math.sin(time * .006 + flame * 1.7) * (5 + fp * 13);
+            var height = 28 + fp * (72 + (flame % 3) * 28);
+            c.save();
+            c.globalAlpha = (1 - fp * .45) * .78;
+            c.lineCap = "round";
+            c.strokeStyle = flame % 2 ? "rgba(255,172,87,.48)" : "rgba(255,224,153,.56)";
+            c.lineWidth = 3 + (flame % 3) * 1.4;
+            c.shadowColor = "#ff693c";
+            c.shadowBlur = 16;
+            c.beginPath();
+            c.moveTo(baseX, baseY);
+            c.bezierCurveTo(baseX - sway, baseY - height * .35,
+                baseX + sway * 1.8, baseY - height * .72,
+                baseX + sway, baseY - height);
+            c.stroke();
+            c.restore();
+        }
+
+        // Большие плиты коры отделяются от шара и летят по отдельным траекториям.
+        for (var slab = 0; slab < 13; slab++) {
+            var delay = .08 + (slab % 5) * .035;
+            var sp = clamp((destruction - delay) / (1 - delay), 0, 1);
+            if (sp <= 0) continue;
+            var angle = slab * 2.399 + .27;
+            var startX = 640 + Math.cos(angle) * 185;
+            var startY = 325 + Math.sin(angle) * 150;
+            var travel = 24 + sp * (92 + (slab % 4) * 34);
+            var sx = startX + Math.cos(angle) * travel;
+            var sy = startY + Math.sin(angle) * travel + sp * sp * (22 + (slab % 3) * 13);
+            var size = 8 + (slab % 4) * 3;
+            c.save();
+            c.translate(sx, sy);
+            c.rotate(angle + time * (.00045 + (slab % 3) * .00016));
+            c.globalAlpha = (1 - sp * .42) * .9;
+            c.fillStyle = slab % 3 === 0 ? "#a77b60" : (slab % 2 ? "#526d67" : "#877d6d");
+            c.strokeStyle = "rgba(255,183,112,.65)";
+            c.lineWidth = 1.4;
+            c.shadowColor = "#ff7a42";
+            c.shadowBlur = 8;
+            c.beginPath();
+            c.moveTo(-size, -size * .72);
+            c.lineTo(-size * .12, -size * 1.35);
+            c.lineTo(size * 1.18, -size * .48);
+            c.lineTo(size, size * .72);
+            c.lineTo(-size * .55, size);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            c.restore();
+        }
+
+        // Метеоритные искры пронзают кадр, оставляя короткие светящиеся хвосты.
+        for (var ember = 0; ember < 18; ember++) {
+            var ep = (destruction * 1.2 + ember * .071 + (time * .00016 * (1 + ember % 4))) % 1;
+            var ea = ember * 2.399 + .8;
+            var er = 40 + ep * (260 + (ember % 4) * 44);
+            var ex = 475 + Math.cos(ea) * er;
+            var ey = 166 + Math.sin(ea) * er * .62 + ep * ep * 32;
+            var tailX = ex - Math.cos(ea) * (9 + ember % 5 * 3);
+            var tailY = ey - Math.sin(ea) * (7 + ember % 4 * 3);
+            c.save();
+            c.globalAlpha = (1 - ep * .65) * (.28 + impact * .5);
+            c.strokeStyle = ember % 3 === 0 ? "#fff0bc" : "#ff9b59";
+            c.lineWidth = 1 + (ember % 3) * .7;
+            c.shadowColor = "#ff7142";
+            c.shadowBlur = 11;
+            c.beginPath();
+            c.moveTo(tailX, tailY);
+            c.lineTo(ex, ey);
+            c.stroke();
+            c.restore();
+        }
+
+        // Пылающий обод атмосферы расширяется вокруг разрушающейся планеты.
+        var ringProgress = clamp(destruction * 1.48, 0, 1);
+        if (ringProgress > 0) {
+            c.save();
+            c.globalAlpha = (1 - ringProgress) * .5;
+            c.strokeStyle = "rgba(255,157,83,.92)";
+            c.lineWidth = 8 - ringProgress * 5;
+            c.shadowColor = "#ff633c";
+            c.shadowBlur = 26;
+            c.beginPath();
+            c.ellipse(640, 325, 235 + ringProgress * 160,
+                86 + ringProgress * 68, -.18, 0, Math.PI * 2);
+            c.stroke();
+            c.restore();
+        }
+
+        // В месте попадания остаётся раскалённая впадина с пульсирующим краем.
+        var craterPulse = .5 + .5 * Math.sin(time * .012);
+        c.save();
+        c.globalAlpha = impact * (.22 + destruction * .28);
+        c.fillStyle = "rgba(25,12,16,.68)";
+        c.beginPath();
+        c.ellipse(475, 166, 11 + destruction * 35, 7 + destruction * 23, -.28, 0, Math.PI * 2);
+        c.fill();
+        c.strokeStyle = "rgba(255,166,91,.88)";
+        c.lineWidth = 2 + craterPulse;
+        c.shadowColor = "#ff6238";
+        c.shadowBlur = 16;
+        c.beginPath();
+        c.ellipse(475, 166, 17 + destruction * 39 + craterPulse * 3,
+            11 + destruction * 25 + craterPulse * 2, -.28, 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+    }
+
+    function drawAftermathFireRain(c, time) {
+        // Мир продолжает разрушаться: крупные осколки вращаются по разным орбитам.
+        for (var chunk = 0; chunk < 10; chunk++) {
+            var orbit = time * (.00009 + (chunk % 4) * .000035) + chunk * 2.399;
+            var radius = 145 + (chunk % 5) * 31 + Math.sin(time * .001 + chunk) * 13;
+            var x = 640 + Math.cos(orbit) * radius;
+            var y = 325 + Math.sin(orbit) * radius * .43;
+            var size = 7 + (chunk % 4) * 3;
+            c.save();
+            c.translate(x, y);
+            c.rotate(orbit * .7 + time * .0006);
+            c.fillStyle = chunk % 2 ? "#626d65" : "#927965";
+            c.strokeStyle = "rgba(255,173,104,.48)";
+            c.lineWidth = 1.3;
+            c.shadowColor = "#ff7548";
+            c.shadowBlur = 7;
+            c.beginPath();
+            c.moveTo(-size, -size * .5);
+            c.lineTo(-size * .2, -size * 1.1);
+            c.lineTo(size * 1.2, -size * .3);
+            c.lineTo(size * .55, size);
+            c.lineTo(-size * .7, size * .65);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            c.restore();
+        }
+
+        // Отдельные горящие частицы пересекают поле зрения, словно дождь из обломков.
+        for (var rain = 0; rain < 16; rain++) {
+            var phase = (time * (.000055 + (rain % 5) * .000013) + rain * .137) % 1;
+            var x = (rain * 113 + phase * 1160) % 1120 - 60;
+            var y = -25 + phase * 680;
+            c.save();
+            c.globalAlpha = (1 - phase * .55) * (.3 + (rain % 3) * .12);
+            c.strokeStyle = rain % 3 === 0 ? "#ffe2a6" : "#ff8b55";
+            c.lineWidth = 1.2 + (rain % 3) * .55;
+            c.shadowColor = "#ff5e39";
+            c.shadowBlur = 10;
+            c.beginPath();
+            c.moveTo(x - 9, y - 15);
+            c.lineTo(x + 2, y + 3);
+            c.stroke();
+            c.restore();
+        }
+
+        // Тонкие разряды проходят сквозь пепельное облако.
+        for (var arc = 0; arc < 3; arc++) {
+            var ax = 480 + arc * 145 + Math.sin(time * .0015 + arc) * 28;
+            var ay = 110 + arc * 70;
+            var pulse = .5 + .5 * Math.sin(time * .004 + arc * 2);
+            c.save();
+            c.globalAlpha = .12 + pulse * .16;
+            c.strokeStyle = "#ffb17a";
+            c.lineWidth = 1.4;
+            c.shadowColor = "#ff784b";
+            c.shadowBlur = 9;
+            c.beginPath();
+            c.moveTo(ax, ay);
+            c.lineTo(ax + 11, ay + 15);
+            c.lineTo(ax - 4, ay + 28);
+            c.lineTo(ax + 15, ay + 43);
+            c.stroke();
+            c.restore();
+        }
+    }
+
     function drawStarImpact(c, elapsed, time) {
         var p = clamp(elapsed / 7.4, 0, 1);
         var flight = clamp(p / .52, 0, 1);
@@ -1071,6 +1255,9 @@
                 c.restore();
             }
 
+            // Дополнительные слои: огонь в атмосфере, крупные плиты коры и метеоритный дождь.
+            drawImpactFireAndCrust(c, impact, destruction, time);
+
             // Волна разрушения уходит за пределы кадра.
             var worldWave = clamp(destruction * 1.6, 0, 1);
             if (worldWave > 0) {
@@ -1150,6 +1337,7 @@
             c.fill();
             c.restore();
         }
+        drawAftermathFireRain(c, time);
         c.save();
         c.globalAlpha = .22 + pulse * .12;
         c.strokeStyle = "#ff9a61";
