@@ -1062,39 +1062,104 @@
     }
 
     function drawStarArrival(c,elapsed,time){
-        drawArena(c,time);drawGameStone(c,500,342+Math.sin(time*.0016)*2,1.58,1,time,.58,.12);
-        var p=clamp(elapsed/3.6,0,1),curve=Math.sin(p*Math.PI)*42,starX=120+p*250,starY=205-curve+Math.sin(time*.001)*5;
-        for(var trail=0;trail<7;trail++){c.save();c.globalAlpha=(1-trail/7)*.38;c.fillStyle=trail%2?"#8bdfff":"#ffe6a3";
-            c.shadowColor=c.fillStyle;c.shadowBlur=12;c.beginPath();c.arc(starX-trail*13,starY+trail*7,4-trail*.35,0,Math.PI*2);c.fill();c.restore();}
-        drawStarFigure(c,starX,starY,32+Math.sin(time*.004)*1.8,time);
-        c.save();c.globalAlpha=.25+.18*Math.sin(time*.003);c.strokeStyle="#8bdfff";c.lineWidth=1.6;
-        c.beginPath();c.ellipse(starX,starY,55,25,time*.0007,0,Math.PI*2);c.stroke();c.restore();drawHeart(c,500,515,18,.66);
+        drawArena(c,time);
+        var p=clamp(elapsed/3.6,0,1),approach=p*p*(3-2*p);
+        var curve=Math.sin(p*Math.PI)*48,starX=112+approach*276,starY=206-curve+Math.sin(time*.0017)*6;
+        var stoneReact=Math.sin(time*.0021)*2.5+approach*3;
+        c.save();
+        c.translate(500,342);
+        c.rotate(-.014*approach+Math.sin(time*.0013)*.008);
+        c.translate(-500,-342);
+        drawGameStone(c,500+stoneReact,342+Math.sin(time*.0016)*2,1.58,1,time,.58,.12,
+            1+.004*Math.sin(time*.002),1-.006*Math.sin(time*.002));
+        c.restore();
+
+        // Свет Звезды постепенно окрашивает Прайма и пространство вокруг них.
+        var starGlow=c.createRadialGradient(starX,starY,2,starX,starY,190);
+        starGlow.addColorStop(0,"rgba(125,215,255,.22)");
+        starGlow.addColorStop(1,"rgba(125,215,255,0)");
+        c.fillStyle=starGlow;c.fillRect(starX-195,starY-195,390,390);
+
+        for(var trail=0;trail<9;trail++){
+            c.save();c.globalAlpha=(1-trail/9)*.42;c.fillStyle=trail%2?"#8bdfff":"#ffe6a3";
+            c.shadowColor=c.fillStyle;c.shadowBlur=14;
+            c.beginPath();c.arc(starX-trail*12,starY+trail*6,4.5-trail*.34,0,Math.PI*2);c.fill();c.restore();
+        }
+        drawStarFigure(c,starX,starY,32+Math.sin(time*.004)*2.2,time);
+
+        // Два тонких кольца вращаются вокруг Звезды в разных направлениях.
+        for(var orbit=0;orbit<2;orbit++){
+            c.save();c.translate(starX,starY);c.rotate(time*(orbit?-.0008:.00055));
+            c.globalAlpha=.23+approach*.16;c.strokeStyle=orbit?"#ffe6a3":"#8bdfff";
+            c.lineWidth=orbit?1:1.8;c.beginPath();
+            c.ellipse(0,0,55+orbit*13,24+orbit*8,0,0,Math.PI*2);c.stroke();c.restore();
+        }
+        for(var spark=0;spark<8;spark++){
+            var a=time*.0012+spark*Math.PI/4,rad=42+Math.sin(time*.003+spark)*8;
+            c.globalAlpha=.4;c.fillStyle=spark%2?"#c7efff":"#ffe4a0";
+            c.beginPath();c.arc(starX+Math.cos(a)*rad,starY+Math.sin(a)*rad*.58,1.8+(spark%3)*.5,0,Math.PI*2);c.fill();
+        }
+        c.globalAlpha=1;
+        drawHeart(c,500,515,18*(1+Math.sin(time*.008)*.06),.66);
     }
 
 
 
     function drawEndingTogether(c, elapsed, time) {
         drawArena(c,time);
-        var p=clamp(elapsed/5.4,0,1);
-        drawGameStone(c,500,340,1.62*(1-p*.82),1-p*.22,time,1-p*.7,.2);
-        drawStarFigure(c,655,300,30,time);
+        var p=clamp(elapsed/5.4,0,1),fade=1-p*.82;
+        var starX=655-p*65+Math.sin(time*.0014)*5,starY=300-p*28+Math.sin(time*.0022)*4;
         c.save();
-        c.globalAlpha=p*.8;
-        c.strokeStyle="rgba(115,205,255,.7)";c.lineWidth=4;
-        c.beginPath();c.ellipse(660,310,70+p*75,105+p*90,time*.00012,0,Math.PI*2);c.stroke();
+        c.translate(500,340);c.rotate(Math.sin(time*.001)*.009);
+        c.translate(-500,-340);
+        drawGameStone(c,500+Math.sin(time*.0018)*3,340+Math.sin(time*.003)*2,
+            1.62*fade,1-p*.22,time,1-p*.7,.2);
         c.restore();
-        drawHeart(c,500,515,18,.65);
+        drawStarFigure(c,starX,starY,30+Math.sin(time*.006)*2,time);
+
+        // Звезда и Камень соединяются общей орбитой перед уходом.
+        for(var orbit=0;orbit<3;orbit++){
+            var pulse=(time*.00024+orbit*.32)%1;
+            c.save();c.globalAlpha=(.16+fade*.22)*(1-p*.35);
+            c.strokeStyle=orbit===1?"rgba(255,224,164,.75)":"rgba(115,205,255,.72)";
+            c.lineWidth=orbit===0?2.8:1.2;
+            c.beginPath();c.ellipse(590,315,76+p*48+pulse*12,112+p*34+pulse*18,
+                time*.00015+orbit*.7,0,Math.PI*2);c.stroke();c.restore();
+        }
+        for(var spark=0;spark<15;spark++){
+            var a=time*.0008+spark*2.399,dist=35+((time*.035+spark*17)%125);
+            c.globalAlpha=.34*(1-p*.45);c.fillStyle=spark%2?"#9de2ff":"#ffe3a2";
+            c.beginPath();c.arc(590+Math.cos(a)*dist,315+Math.sin(a)*dist*.7,1.5+(spark%3)*.55,0,Math.PI*2);c.fill();
+        }
+        c.globalAlpha=1;
+        drawHeart(c,500,515,18*(1+Math.sin(time*.008)*.06),.65);
     }
 
     function drawStarLaugh(c, elapsed, time) {
         drawArena(c,time);
-        var pulse=1+Math.sin(time*.008)*.11;
-        drawStarFigure(c,650,300,30*pulse,time);
-        for(var i=0;i<6;i++){
-            var a=i*Math.PI/3+time*.001;
-            c.fillStyle="rgba(178,226,255,.62)";
-            c.beginPath();c.arc(650+Math.cos(a)*58,300+Math.sin(a)*58,2.4,0,Math.PI*2);c.fill();
+        var pulse=1+Math.sin(time*.008)*.12,centerX=650,centerY=300;
+        for(var ring=0;ring<3;ring++){
+            var rp=(time*.00135+ring*.34)%1;
+            c.save();c.globalAlpha=(1-rp)*.32;c.strokeStyle=ring===1?"#ffe5a7":"#9de4ff";
+            c.lineWidth=2-rp*.7;c.shadowColor="#8bdfff";c.shadowBlur=9;
+            c.beginPath();c.ellipse(centerX,centerY,34+rp*130,20+rp*76,0,0,Math.PI*2);c.stroke();c.restore();
         }
+        drawStarFigure(c,centerX+Math.sin(time*.004)*3,centerY+Math.sin(time*.009)*5,30*pulse,time);
+        for(var i=0;i<10;i++){
+            var a=i*Math.PI/5+time*.0014,rad=54+Math.sin(time*.004+i)*8;
+            c.save();c.globalAlpha=.38+.25*Math.sin(time*.005+i);
+            c.fillStyle=i%2?"#b5eaff":"#ffe4a0";c.shadowColor=c.fillStyle;c.shadowBlur=10;
+            c.beginPath();c.arc(centerX+Math.cos(a)*rad,centerY+Math.sin(a)*rad*.62,2.1+(i%3)*.45,0,Math.PI*2);c.fill();c.restore();
+        }
+        // Короткие световые штрихи подчёркивают смех, не превращая кадр во вспышку.
+        for(var ray=0;ray<8;ray++){
+            var a=ray*Math.PI/4+time*.0005;
+            c.globalAlpha=.18+.12*(.5+.5*Math.sin(time*.012+ray));
+            c.strokeStyle="#d8f3ff";c.lineWidth=1.2;
+            c.beginPath();c.moveTo(centerX+Math.cos(a)*70,centerY+Math.sin(a)*40);
+            c.lineTo(centerX+Math.cos(a)*90,centerY+Math.sin(a)*54);c.stroke();
+        }
+        c.globalAlpha=1;
     }
 
     function drawFinalRemnant(c, elapsed, time) {
@@ -1146,6 +1211,141 @@
         c.globalAlpha=1;drawHeart(c,555+p*90,500-p*140,17,1-p*.5);
     }
 
+
+    // Усиленная анимация Прайма во время диалогов.
+    // Частицы и свечение рисуются отдельно от боевой модели, поэтому силуэт
+    // остаётся тем же самым, что и во второй фазе босса.
+    function drawPrimeDialogueAura(c, time, intensity, laughPulse) {
+        var reduced = false;
+        try {
+            reduced = !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
+        } catch (e) {}
+        var particleCount = reduced ? 8 : 15;
+
+        // Свет от трещин на земле и медленно вращающиеся энергетические орбиты.
+        c.save();
+        var floorPulse = .5 + .5 * Math.sin(time * .0028);
+        c.globalAlpha = .12 + floorPulse * .08;
+        c.fillStyle = "#d94e39";
+        c.shadowColor = "#ff593a";
+        c.shadowBlur = reduced ? 12 : 22;
+        c.beginPath();
+        c.ellipse(500, 493, 116 + floorPulse * 15, 17 + floorPulse * 3, 0, 0, Math.PI * 2);
+        c.fill();
+        c.shadowBlur = 0;
+
+        for (var ring = 0; ring < 3; ring++) {
+            var phase = (time * (.00012 + ring * .000035) + ring * .34) % 1;
+            c.save();
+            c.translate(500, 350 + ring * 3);
+            c.rotate(time * (.00016 * (ring % 2 ? -1 : 1)) + ring * .8);
+            c.globalAlpha = (.12 + intensity * .12) * (1 - phase);
+            c.strokeStyle = ring === 1 ? "rgba(255,111,75,.72)" : "rgba(210,179,128,.58)";
+            c.lineWidth = ring === 0 ? 1.8 : 1.1;
+            c.setLineDash(ring === 2 ? [7, 11] : [18, 12]);
+            c.beginPath();
+            c.ellipse(0, 0, 92 + phase * 120, 27 + phase * 34, 0, 0, Math.PI * 2);
+            c.stroke();
+            c.setLineDash([]);
+            c.restore();
+        }
+
+        // Небольшие обломки медленно вращаются вокруг Прайма.
+        for (var i = 0; i < particleCount; i++) {
+            var angle = time * (.00022 + (i % 4) * .000045) + i * 2.399;
+            var radius = 112 + (i % 4) * 22 + Math.sin(time * .0014 + i) * 7;
+            var px = 500 + Math.cos(angle) * radius;
+            var py = 337 + Math.sin(angle) * radius * .57;
+            var size = 2.4 + (i % 3) * 1.35;
+            c.save();
+            c.translate(px, py);
+            c.rotate(angle + time * .0005);
+            c.globalAlpha = .38 + .24 * (.5 + .5 * Math.sin(time * .003 + i));
+            c.fillStyle = i % 3 === 0 ? "#d96a4a" : (i % 2 ? "#8f8b80" : "#c2a77e");
+            c.strokeStyle = "rgba(255,190,128,.36)";
+            c.lineWidth = .8;
+            c.shadowColor = i % 3 === 0 ? "#ff633f" : "#d9bd88";
+            c.shadowBlur = reduced ? 3 : 7;
+            c.beginPath();
+            c.moveTo(-size, -size * .55);
+            c.lineTo(size * .65, -size);
+            c.lineTo(size, size * .35);
+            c.lineTo(-size * .25, size);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            c.restore();
+        }
+
+        // Искры идут вверх от корпуса, словно трещины продолжают отдавать энергию.
+        for (var mote = 0; mote < (reduced ? 7 : 12); mote++) {
+            var progress = (time * (.00016 + (mote % 3) * .000035) + mote * .091) % 1;
+            var mx = 418 + (mote * 37) % 164 + Math.sin(time * .001 + mote) * 9;
+            var my = 454 - progress * (105 + (mote % 4) * 15);
+            c.globalAlpha = (1 - progress) * (.2 + intensity * .22);
+            c.fillStyle = mote % 3 === 0 ? "#ffb36b" : "#e4c990";
+            c.shadowColor = c.fillStyle;
+            c.shadowBlur = reduced ? 4 : 9;
+            c.beginPath();
+            c.arc(mx, my, 1.2 + (mote % 3) * .6, 0, Math.PI * 2);
+            c.fill();
+        }
+        c.globalAlpha = 1;
+        c.restore();
+
+        // Смех даёт отдельные расходящиеся волны, но не закрывает лицо модели.
+        if (laughPulse > .08) {
+            for (var wave = 0; wave < 3; wave++) {
+                var wp = (time * .00165 + wave * .34) % 1;
+                c.save();
+                c.globalAlpha = (1 - wp) * laughPulse * .25;
+                c.strokeStyle = wave === 1 ? "#ffb06e" : "#f2d5a0";
+                c.lineWidth = 2 - wp * .8;
+                c.shadowColor = "#ff6848";
+                c.shadowBlur = reduced ? 4 : 10;
+                c.beginPath();
+                c.ellipse(500, 322, 58 + wp * 112, 23 + wp * 57, 0, 0, Math.PI * 2);
+                c.stroke();
+                c.restore();
+            }
+        }
+    }
+
+    function drawPrimeDialogue(c, time) {
+        var dialogue = current && current.text ? current.text : "";
+        var laughing = /ХА-ХА|Ха\\.|Я ВСЁ СЛЫШУ|мне это даже понравилось|Ничего не обещаю/i.test(dialogue);
+        var laughPulse = laughing ? (.55 + .45 * Math.sin(time * .018)) : 0;
+        var breath = Math.sin(time * .00215);
+        var bob = Math.sin(time * .0041) * 2.5 + laughPulse * Math.sin(time * .025) * 3.8;
+        var sway = Math.sin(time * .00105) * 5 + laughPulse * Math.sin(time * .012) * 2;
+        var tilt = Math.sin(time * .00125) * .012 + laughPulse * Math.sin(time * .024) * .022;
+        var pulseX = 1 + breath * .008 + laughPulse * .004;
+        var pulseY = 1 - breath * .011 + laughPulse * .007;
+
+        drawPrimeDialogueAura(c, time, .8, laughPulse);
+        c.save();
+        c.translate(500 + sway, 342 + bob);
+        c.rotate(tilt);
+        c.translate(-500 - sway, -342 - bob);
+        drawGameStone(c, 500 + sway, 342 + bob, 1.62, 1, time, 0, 0, pulseX, pulseY);
+        c.restore();
+
+        // Контурная подсветка шипов и красных разломов пульсирует в ритме энергии.
+        c.save();
+        c.globalAlpha = .08 + .055 * (.5 + .5 * Math.sin(time * .0034));
+        c.strokeStyle = "#ff7551";
+        c.lineWidth = 2;
+        c.shadowColor = "#f44c35";
+        c.shadowBlur = 15;
+        c.beginPath();
+        c.ellipse(500 + sway, 345 + bob, 137, 176, tilt, 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+
+        var heartPulse = 1 + Math.sin(time * .008) * .075;
+        drawHeart(c, 500, 515 + Math.sin(time * .004) * 1.5, 18 * heartPulse, .72);
+    }
+
     function render(now) {
         if(!ctx || !canvas) return;
         var w=canvas.width, h=canvas.height;
@@ -1173,22 +1373,31 @@
             var g=ctx.createRadialGradient(500,300,5,500,300,300);
             g.addColorStop(0,"rgba(185,147,83,.16)");g.addColorStop(1,"rgba(0,0,0,0)");
             ctx.fillStyle=g;ctx.fillRect(0,0,1000,600);
-            for(var i=0;i<9;i++){
-                var a=i*Math.PI*2/9+now*.00005;
-                ctx.fillStyle="rgba(220,199,155,.45)";
-                ctx.beginPath();ctx.arc(500+Math.cos(a)*190,310+Math.sin(a)*95,2,0,Math.PI*2);ctx.fill();
+            // Финальный знак медленно вращается и собирается из золотой пыли.
+            ctx.save();
+            ctx.translate(500,310);
+            ctx.rotate(now*.00008);
+            ctx.strokeStyle="rgba(224,201,155,.24)";ctx.lineWidth=1.3;
+            ctx.beginPath();ctx.ellipse(0,0,214,105,0,0,Math.PI*2);ctx.stroke();
+            ctx.rotate(-now*.00016);
+            ctx.strokeStyle="rgba(133,188,216,.2)";
+            ctx.beginPath();ctx.ellipse(0,0,155,72,Math.PI/3,0,Math.PI*2);ctx.stroke();
+            ctx.restore();
+            for(var i=0;i<18;i++){
+                var a=i*Math.PI*2/18+now*.00005;
+                var orbit=190+Math.sin(now*.0018+i)*8;
+                var alpha=.24+.27*(.5+.5*Math.sin(now*.002+i*1.7));
+                ctx.globalAlpha=alpha;
+                ctx.fillStyle=i%3===0?"#a9d8e9":"#e6ce9b";
+                ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=5;
+                ctx.beginPath();ctx.arc(500+Math.cos(a)*orbit,310+Math.sin(a)*95,1.5+(i%3)*.55,0,Math.PI*2);ctx.fill();
             }
+            ctx.globalAlpha=1;ctx.shadowBlur=0;
         } else {
             drawArena(ctx,now);
-            // Обычные реплики тоже обязаны показывать боевую модель Прайма.
-            // Раньше здесь оставался старый drawStone(), из-за чего при каждой
-            // реплике без отдельной сцены модель визуально откатывалась назад.
-            // MBDrawLivingStoneSuperModel использует тот же renderer, что и бой:
-            // фазу 2, внешние шипы, красные трещины и анимированный рот.
-            var laughBob = Math.sin(now / 78) * 2.8;
-            var laughPulse = 1 + Math.sin(now / 92) * 0.012;
-            drawGameStone(ctx,500,342 + laughBob,1.62 * laughPulse,1,now,0,0);
-            drawHeart(ctx,500,515,18,.7);
+            // Диалог использует боевую модель фазы 2 и отдельную анимацию дыхания,
+            // смеха, энергетических колец и обломков вокруг Прайма.
+            drawPrimeDialogue(ctx, now);
         }
         ctx.setTransform(1,0,0,1,0,0);
     }
