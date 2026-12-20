@@ -4104,8 +4104,9 @@ function drawLivingStoneBoss() {
         var crackCount = 8 + Math.floor(finalCracksLevel * 8);
         for (var i = 0; i < crackCount; i++) {
             var a1 = (i / crackCount) * Math.PI * 2 + 0.3;
-            var a2 = a1 + 0.8 + Math.random() * 0.4;
-            var a3 = a2 + 0.6;
+            // Фиксированная геометрия: трещины не перескакивают каждый кадр.
+            var a2 = a1 + 0.88 + ((i * 3) % 5) * 0.075;
+            var a3 = a2 + 0.62 + ((i * 7) % 4) * 0.055;
             ctx.beginPath();
             ctx.moveTo(Math.cos(a1) * size * 0.15, Math.sin(a1) * size * 0.15);
             var mx = Math.cos(a2) * size * 0.5, my = Math.sin(a2) * size * 0.5;
@@ -4115,7 +4116,8 @@ function drawLivingStoneBoss() {
             if (i % 2 === 0) {
                 ctx.beginPath();
                 ctx.moveTo(mx, my);
-                ctx.lineTo(mx + Math.cos(a2 + 1) * size * 0.2, my + Math.sin(a2 + 1) * size * 0.2);
+                var branchAngle = a2 + 0.92 + ((i * 5) % 6) * 0.11;
+                ctx.lineTo(mx + Math.cos(branchAngle) * size * 0.2, my + Math.sin(branchAngle) * size * 0.2);
                 ctx.stroke();
             }
         }
@@ -4186,6 +4188,7 @@ function drawLivingStoneBoss() {
     }
     
     if (isFinal && finalScenePhase === "laugh") {
+        // Широкий рот и зубы появляются только на репликах со смехом.
         ctx.fillStyle = "#1a0808";
         ctx.beginPath();
         var laughW = size * 0.6 * (1 + Math.abs(Math.sin(finalSceneTimer / 8)) * 0.15);
@@ -4197,6 +4200,29 @@ function drawLivingStoneBoss() {
             var tx = -laughW + (i + 0.5) * (laughW * 2 / 5);
             ctx.fillRect(tx - 2, size * 0.3 - laughH + 2, 4, 5);
         }
+    } else if (isFinal && finalScenePhase === "talk") {
+        // Во время обычной речи рот открывается и закрывается по слогам.
+        var talkPulse = Math.max(0, Math.sin(finalSceneTimer / 5.4));
+        var talkW = size * (0.19 + talkPulse * 0.045);
+        var talkH = size * (0.025 + talkPulse * 0.095);
+        ctx.fillStyle = "#1a0808";
+        ctx.beginPath();
+        ctx.ellipse(0, size * 0.3, talkW, talkH, 0, 0, Math.PI * 2);
+        ctx.fill();
+        if (talkPulse > 0.72) {
+            ctx.fillStyle = "rgba(255,235,219,.82)";
+            ctx.fillRect(-talkW * .48, size * .3 - talkH * .45, talkW * .96, Math.max(1.2, size * .035));
+        }
+    } else if (isFinal) {
+        // В паузах рот закрыт, вместо постоянно открытого овала остаётся тонкая линия.
+        ctx.strokeStyle = "#32170f";
+        ctx.lineWidth = Math.max(1.4, size * .035);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-size * .17, size * .3);
+        ctx.quadraticCurveTo(0, size * .34, size * .17, size * .3);
+        ctx.stroke();
+        ctx.lineCap = "butt";
     }
     
     ctx.restore();
