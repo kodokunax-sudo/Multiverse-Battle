@@ -53,7 +53,7 @@
         queue = [];
 
         // Первая часть одинакова в обеих ветках концовки.
-        addCut("aftermath", 25.5);
+        addCut("aftermath", 22);
         addDialogue("Супер Живой Камень", "...\n\nХа.\n\nХА-ХА-ХА!");
         addDialogue("Супер Живой Камень", "Ты действительно это сделал.\n\nТы меня победил.");
         addDialogue("Супер Живой Камень", "Чёрт. А я ведь действительно хотел выиграть.");
@@ -1044,7 +1044,7 @@
         var cameraZoomOut = clamp((elapsed - 1050) / 1650, 0, 1);
         cameraZoomOut = cameraZoomOut * cameraZoomOut * (3 - 2 * cameraZoomOut);
         var zoom = 1 + .19 * cameraZoomIn * (1 - cameraZoomOut);
-        var rebuildProgress = clamp((elapsed - 14500) / 9000, 0, 1);
+        var rebuildProgress = clamp((elapsed - 11500) / 8500, 0, 1);
         var rebuildEase = rebuildProgress < .5
             ? 2 * rebuildProgress * rebuildProgress
             : 1 - Math.pow(-2 * rebuildProgress + 2, 2) / 2;
@@ -1114,7 +1114,7 @@
                 var originY = 330 + shard.cy * scale;
                 var px, py, rotation, fallProgress = 0;
 
-                if (elapsed < 14500) {
+                if (elapsed < 11500) {
                     var flightTime = clamp((elapsed - shard.delay) / shard.duration, 0, 1);
                     fallProgress = flightTime;
                     var dx = shard.landX - originX;
