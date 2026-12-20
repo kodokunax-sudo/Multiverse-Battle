@@ -16,6 +16,9 @@
     var oldOverflow = "", dpr = 1, viewW = 1000, viewH = 600;
     var lastNow = 0;
     var aftermathModelCanvas = null, aftermathModelCtx = null, aftermathShardLayouts = null;
+    var aftermathBodyCanvas = null, aftermathBodyCtx = null, aftermathBodyDetachedKey = null;
+    var finalStoneShardLayouts = null, finalCollapseSnapshot = null;
+    var collapseStartedAt = 0, collapsePreProgress = 0;
     var riftStarfieldCanvas = null, riftPlanetCanvas = null;
 
     function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
@@ -135,21 +138,22 @@
         addDialogue("Супер Живой Камень", "Ты победил. И я не собираюсь отнимать у тебя эту победу.");
 
         if (!spared) {
-            // Без помощи Путеводной Звезды в концовке присутствуют только игрок и Камень.
+            // В этой ветке рядом остаются только игрок и Камень.
             addDialogue("Супер Живой Камень", "Знаешь... я ведь давно не испытывал такого раздражения.");
             addDialogue("Супер Живой Камень", "И мне это нравится.");
             addDialogue("Супер Живой Камень", "У меня теперь есть ещё одно воспоминание.");
             addDialogue("Супер Живой Камень", "Может, однажды я снова найду какую-нибудь реку.");
             addDialogue("Супер Живой Камень", "Давненько не лежал на дне.");
             addDialogue("Супер Живой Камень", "На этот раз хотя бы почувствую, как течёт вода.");
-            addDialogue("Супер Живой Камень", "Ты меня не убил.");
-            addDialogue("Супер Живой Камень", "Ты просто стал частью моей истории.");
-            addCut("ending_alone", 7.2);
-            addCut("final_remnant", 3.4);
-            queue.push({ kind: "title", duration: 9, scene: "title" });
+
+            addDialogue("Супер Живой Камень", "Забавно... Вот так всё и закончилось.", "final_collapse");
+            addDialogue("Супер Живой Камень", "Давно у меня не было настолько интересной битвы.", "final_collapse");
+            addDialogue("Супер Живой Камень", "Пожалуй, я получил даже больше, чем рассчитывал.", "final_collapse");
+            addDialogue("Супер Живой Камень", "Что ж... Спасибо за это.", "final_collapse");
+            addDialogue("Супер Живой Камень", "Может, ещё увидимся. А может, и нет. Кто знает?", "final_collapse");
+            addCut("final_collapse", 15.5);
         } else {
-            // Путеводная Звезда появляется только после признания поражения и
-            // только потому, что действительно помогала игроку во время погони.
+            // Звезда остаётся отдельным свидетелем этой ветки, но не влияет на Камень.
             addCut("star_arrival", 3.6);
             addDialogue("Путеводная Звезда", "Ну надо же. Вы всё-таки закончили.", "star_arrival");
             addDialogue("Супер Живой Камень", "О, а вот и ты.", "star_arrival");
@@ -162,17 +166,12 @@
             addDialogue("Путеводная Звезда", "Ты странный.", "star_arrival");
             addDialogue("Супер Живой Камень", "Ты даже не представляешь насколько.", "star_arrival");
 
-            addDialogue("Супер Живой Камень", "У меня теперь есть ещё одно воспоминание.", "star_arrival");
-            addDialogue("Супер Живой Камень", "Может, однажды я снова найду какую-нибудь реку.", "star_arrival");
-            addDialogue("Супер Живой Камень", "Давненько не лежал на дне.", "star_arrival");
-            addDialogue("Супер Живой Камень", "На этот раз хотя бы почувствую, как течёт вода.", "star_arrival");
-            addDialogue("Супер Живой Камень", "Ты меня не убил.", "star_arrival");
-            addDialogue("Супер Живой Камень", "Ты просто стал частью моей истории.", "star_arrival");
-
-            addDialogue("Путеводная Звезда", "Долг возвращён. Пойдём, кажется, мы заслужили отдых.", "star_arrival");
-            // Вместо ухода через портал герои остаются рядом и видят, как Камень распадается.
-            addCut("final_collapse", 9.5);
-            queue.push({ kind: "title", duration: 10, scene: "title" });
+            addDialogue("Супер Живой Камень", "Забавно... Вот так всё и закончилось.", "final_collapse");
+            addDialogue("Супер Живой Камень", "Давно у меня не было настолько интересной битвы.", "final_collapse");
+            addDialogue("Супер Живой Камень", "Пожалуй, я получил даже больше, чем рассчитывал.", "final_collapse");
+            addDialogue("Супер Живой Камень", "Что ж... Спасибо за это.", "final_collapse");
+            addDialogue("Супер Живой Камень", "Может, ещё увидимся. А может, и нет. Кто знает?", "final_collapse");
+            addCut("final_collapse", 15.5);
         }
     }
 
@@ -1047,6 +1046,274 @@
         c.restore();
     }
 
+    function ensureAftermathBodyCanvas() {
+        if (aftermathBodyCanvas && aftermathBodyCtx) return true;
+        try {
+            aftermathBodyCanvas = document.createElement("canvas");
+            aftermathBodyCanvas.width = 400;
+            aftermathBodyCanvas.height = 500;
+            aftermathBodyCtx = aftermathBodyCanvas.getContext("2d", { alpha: true });
+            return !!aftermathBodyCtx;
+        } catch (e) {
+            aftermathBodyCanvas = null;
+            aftermathBodyCtx = null;
+            return false;
+        }
+    }
+
+    function getFinalStoneShardLayouts() {
+        if (finalStoneShardLayouts) return finalStoneShardLayouts;
+        var seeds = [];
+        var rings = [
+            { count: 12, radius: 83, phase: -.13, spread: 5 },
+            { count: 8, radius: 53, phase: .19, spread: 5 },
+            { count: 4, radius: 25, phase: .43, spread: 3 }
+        ];
+        for (var ring = 0; ring < rings.length; ring++) {
+            var cfg = rings[ring];
+            for (var i = 0; i < cfg.count; i++) {
+                var a = cfg.phase + i * Math.PI * 2 / cfg.count;
+                var r = cfg.radius + Math.sin(i * 2.37 + ring * 1.9) * cfg.spread;
+                seeds.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, ring: ring });
+            }
+        }
+        seeds.push({ x: -3, y: 1, ring: 3 });
+
+        function clipByHalfPlane(poly, nx, ny, limit) {
+            var out = [];
+            if (!poly.length) return out;
+            for (var p = 0; p < poly.length; p++) {
+                var a = poly[p], b = poly[(p + 1) % poly.length];
+                var da = nx * a[0] + ny * a[1] - limit;
+                var db = nx * b[0] + ny * b[1] - limit;
+                var aInside = da <= 0.0001, bInside = db <= 0.0001;
+                if (aInside && bInside) {
+                    out.push([b[0], b[1]]);
+                } else if (aInside && !bInside) {
+                    var tOut = da / (da - db);
+                    out.push([a[0] + (b[0] - a[0]) * tOut, a[1] + (b[1] - a[1]) * tOut]);
+                } else if (!aInside && bInside) {
+                    var tIn = da / (da - db);
+                    out.push([a[0] + (b[0] - a[0]) * tIn, a[1] + (b[1] - a[1]) * tIn]);
+                    out.push([b[0], b[1]]);
+                }
+            }
+            return out;
+        }
+
+        var layouts = [];
+        for (var s = 0; s < seeds.length; s++) {
+            var seed = seeds[s];
+            var poly = [[-108,-118],[108,-118],[108,118],[-108,118]];
+            for (var other = 0; other < seeds.length && poly.length; other++) {
+                if (other === s) continue;
+                var competitor = seeds[other];
+                var nx = 2 * (competitor.x - seed.x);
+                var ny = 2 * (competitor.y - seed.y);
+                var limit = competitor.x * competitor.x + competitor.y * competitor.y -
+                    seed.x * seed.x - seed.y * seed.y;
+                poly = clipByHalfPlane(poly, nx, ny, limit);
+            }
+            if (poly.length < 3) continue;
+            var cx = 0, cy = 0;
+            for (var v = 0; v < poly.length; v++) { cx += poly[v][0]; cy += poly[v][1]; }
+            cx /= poly.length; cy /= poly.length;
+            layouts.push({
+                points: poly, cx: cx, cy: cy, index: s, ring: seed.ring,
+                radial: Math.sqrt(cx * cx + cy * cy),
+                delay: 1050 + (1 - clamp(Math.sqrt(cx * cx + cy * cy) / 118, 0, 1)) * 4300 + (s % 4) * 105,
+                vx: Math.cos(Math.atan2(cy, cx) + (s % 2 ? .18 : -.18)) * (20 + (s % 5) * 8) + (s % 2 ? 10 : -10),
+                vy: -66 - (s % 5) * 15,
+                gravity: 250 + (s % 4) * 12,
+                spin: (s % 2 ? 1 : -1) * (.46 + (s % 5) * .17),
+                floorY: 492 + (s % 4) * 5
+            });
+        }
+        finalStoneShardLayouts = layouts;
+        return layouts;
+    }
+
+    function getInitialFinalDetachedShards(shards) {
+        var selected = [];
+        var outer = shards.filter(function (shard) { return shard.ring === 0; });
+        outer.sort(function (a, b) { return b.radial - a.radial; });
+        for (var i = 0; i < Math.min(4, outer.length); i++) selected.push(outer[i].index);
+        return selected;
+    }
+
+    function isFinalShardDetached(index, detached) {
+        for (var i = 0; i < detached.length; i++) if (detached[i] === index) return true;
+        return false;
+    }
+
+    function buildFinalCollapsePieces(source, shards) {
+        if (!source) return false;
+        try {
+            for (var i = 0; i < shards.length; i++) {
+                var shard = shards[i];
+                var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+                for (var p = 0; p < shard.points.length; p++) {
+                    minX = Math.min(minX, shard.points[p][0]);
+                    maxX = Math.max(maxX, shard.points[p][0]);
+                    minY = Math.min(minY, shard.points[p][1]);
+                    maxY = Math.max(maxY, shard.points[p][1]);
+                }
+                var pad = 2;
+                var left = Math.floor(200 + minX - pad);
+                var top = Math.floor(128 + minY - pad);
+                var width = Math.max(2, Math.ceil(maxX - minX + pad * 2));
+                var height = Math.max(2, Math.ceil(maxY - minY + pad * 2));
+                var piece = document.createElement("canvas");
+                piece.width = width;
+                piece.height = height;
+                var pc = piece.getContext("2d", { alpha: true });
+                if (!pc) return false;
+                pc.save();
+                pc.beginPath();
+                for (var v = 0; v < shard.points.length; v++) {
+                    var px = 200 + shard.points[v][0] - left;
+                    var py = 128 + shard.points[v][1] - top;
+                    if (v === 0) pc.moveTo(px, py);
+                    else pc.lineTo(px, py);
+                }
+                pc.closePath();
+                pc.clip();
+                pc.drawImage(source, -left, -top);
+                pc.restore();
+                shard.canvas = piece;
+                shard.drawOffsetX = left - (200 + shard.cx);
+                shard.drawOffsetY = top - (128 + shard.cy);
+            }
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function drawFinalStoneBody(c, source, shards, detached, x, y, scale, rotation, alpha, forceRefresh) {
+        if (!source || !ensureAftermathBodyCanvas()) return false;
+        var key = detached.slice().sort(function (a, b) { return a - b; }).join(",");
+        if (forceRefresh || key !== aftermathBodyDetachedKey) {
+            var b = aftermathBodyCtx;
+            b.setTransform(1, 0, 0, 1, 0, 0);
+            b.globalAlpha = 1;
+            b.globalCompositeOperation = "source-over";
+            b.clearRect(0, 0, 400, 500);
+            b.drawImage(source, 0, 0);
+            b.globalCompositeOperation = "destination-out";
+            for (var i = 0; i < shards.length; i++) {
+                if (!isFinalShardDetached(shards[i].index, detached)) continue;
+                var points = shards[i].points;
+                b.beginPath();
+                for (var p = 0; p < points.length; p++) {
+                    var px = 200 + points[p][0], py = 128 + points[p][1];
+                    if (p === 0) b.moveTo(px, py);
+                    else b.lineTo(px, py);
+                }
+                b.closePath();
+                b.fill();
+            }
+            b.globalCompositeOperation = "source-over";
+            aftermathBodyDetachedKey = key;
+        }
+        c.save();
+        c.globalAlpha *= alpha == null ? 1 : alpha;
+        c.translate(x, y);
+        c.rotate(rotation || 0);
+        c.scale(scale, scale);
+        c.translate(-200, -128);
+        c.drawImage(aftermathBodyCanvas, 0, 0);
+        c.restore();
+        return true;
+    }
+
+    function drawPreDetachedFinalShard(c, source, shard, x, y, scale, progress, time, alpha, bodyRotation) {
+        var angle = Math.atan2(shard.cy, shard.cx);
+        var gap = 2.5 + progress * 5.5;
+        var px = x + shard.cx * scale + Math.cos(angle) * gap;
+        var py = y + shard.cy * scale + Math.sin(angle) * gap;
+        drawAftermathShard(c, source, shard, px, py, bodyRotation || 0, alpha == null ? 1 : alpha,
+            finaleFxReduced() ? .22 : .42, scale);
+    }
+
+    function drawUnstablePrime(c, x, y, scale, time, elapsed, expression, rotation) {
+        var reduced = finaleFxReduced();
+        var shards = getFinalStoneShardLayouts();
+        var initial = getInitialFinalDetachedShards(shards);
+        var progress = clamp((Number(elapsed) || 0) / 9000, 0, 1);
+        var cracks = .76 + progress * .18;
+        var snapshot = drawAftermathModelSnapshot(time, cracks, expression || "talk", .035 + progress * .045, reduced);
+        if (!snapshot) {
+            drawGameStone(c, x, y, scale, 1, time, cracks, .04, 1 + Math.sin(time * .014) * .004,
+                1 - Math.sin(time * .014) * .004, expression || "talk");
+            return;
+        }
+        if (!drawFinalStoneBody(c, snapshot, shards, initial, x, y, scale, rotation || 0, 1, true)) {
+            drawGameStone(c, x, y, scale, 1, time, cracks, .04, 1, 1, expression || "talk");
+            return;
+        }
+        for (var i = 0; i < shards.length; i++) {
+            if (isFinalShardDetached(shards[i].index, initial)) {
+                drawPreDetachedFinalShard(c, snapshot, shards[i], x, y, scale, progress, time, 1, rotation);
+            }
+        }
+    }
+
+    function drawFinalFragmentMotion(c, shard, x, y, scale, elapsed, delay, preProgress) {
+        var originX = x + shard.cx * scale;
+        var originY = y + shard.cy * scale;
+        var preAngle = Math.atan2(shard.cy, shard.cx);
+        var preGap = 2.5 + preProgress * 5.5;
+        var initialX = originX + Math.cos(preAngle) * preGap;
+        var initialY = originY + Math.sin(preAngle) * preGap;
+        var age = Math.max(0, (elapsed - delay) / 1000);
+        var gravity = shard.gravity;
+        var vx = shard.vx;
+        var vy = shard.vy;
+        var floorY = Math.max(shard.floorY, initialY + 5);
+        var hitTime = 0;
+        if (initialY < floorY) {
+            hitTime = (-vy + Math.sqrt(vy * vy + 2 * gravity * (floorY - initialY))) / gravity;
+        }
+        var px, py, rotation;
+        if (age <= hitTime) {
+            px = initialX + vx * age;
+            py = initialY + vy * age + .5 * gravity * age * age;
+            rotation = shard.spin * age;
+        } else {
+            var hitVy = vy + gravity * hitTime;
+            var bounceSpeed = Math.min(54, Math.max(15, hitVy * .16));
+            var afterHit = age - hitTime;
+            var bounceDuration = 2 * bounceSpeed / gravity;
+            var xAtHit = initialX + vx * hitTime;
+            if (afterHit < bounceDuration) {
+                py = floorY - bounceSpeed * afterHit + .5 * gravity * afterHit * afterHit;
+                px = xAtHit + vx * .28 * afterHit;
+            } else {
+                py = floorY;
+                var bounceTravel = vx * .28 * bounceDuration;
+                var rollTime = afterHit - bounceDuration;
+                px = xAtHit + bounceTravel + vx * .08 * Math.min(rollTime, 1.2);
+            }
+            rotation = shard.spin * (hitTime + Math.min(afterHit, 1.8) * .24);
+        }
+        c.save();
+        c.translate(px, py);
+        c.rotate(rotation);
+        c.scale(scale, scale);
+        if (shard.canvas) c.drawImage(shard.canvas, shard.drawOffsetX, shard.drawOffsetY);
+        c.restore();
+        if (age > hitTime + .12) {
+            c.save();
+            c.globalAlpha = .12;
+            c.fillStyle = "#020308";
+            c.beginPath();
+            c.ellipse(px, floorY + 7, 7 + (shard.ring === 0 ? 8 : 13), 2.1, rotation * .12, 0, Math.PI * 2);
+            c.fill();
+            c.restore();
+        }
+    }
+
     function drawAftermath(c, elapsed, time) {
         var reduced = finaleFxReduced();
         var scale = 1.62;
@@ -1065,7 +1332,7 @@
         var breakProgress = clamp((elapsed - 1750) / 7100, 0, 1);
         var crackAmount = clamp(.025 + breakProgress * .975, 0, 1);
         // После восстановления швы не исчезают: Камень собрался обратно, но держится из последних сил.
-        if (rebuildProgress > 0) crackAmount = 1 - rebuildEase * .35;
+        if (rebuildProgress > 0) crackAmount = 1 - rebuildEase * .22;
         var eyeFade = clamp((elapsed - 4650) / 4100, 0, 1) * (1 - clamp(rebuildEase * 1.18, 0, 1));
         var expression = elapsed < 930 ? "surprised" : "idle";
         var snapshot = drawAftermathModelSnapshot(time, crackAmount, expression, eyeFade, reduced);
@@ -2726,195 +2993,113 @@
         }
         drawHeart(c,500,515,18,.65);
     }
-    function drawStarArrival(c,elapsed,time){
-        drawArena(c,time);
-        var p=clamp(elapsed/3600,0,1),approach=p*p*(3-2*p);
-        // После восстановления трещины постепенно расползаются, а корпус всё заметнее теряет устойчивость.
-        var strain=clamp((elapsed-900)/19000,0,1);
-        var strainEase=strain*strain*(3-2*strain);
-        var curve=Math.sin(p*Math.PI)*22,starX=620+approach*42,starY=382+approach*92-curve+Math.sin(time*.0017)*4;
-        var tremor=Math.sin(time*.018)*strainEase*3.1;
-        var stoneReact=Math.sin(time*.0021)*2.5+approach*3+tremor;
-        c.save();
-        c.translate(500,342);
-        c.rotate(-.014*approach+Math.sin(time*.0013)*.008+Math.sin(time*.017)*strainEase*.018);
-        c.translate(-500,-342);
-        drawGameStone(c,500+stoneReact,342+Math.sin(time*.0016)*2+Math.sin(time*.021)*strainEase*2.1,
-            1.58,1,time,.66+strainEase*.28,.12+strainEase*.24,
-            1+.004*Math.sin(time*.002)-strainEase*.006,
-            1-.006*Math.sin(time*.002)+strainEase*.008);
-        c.restore();
+    function drawStarArrival(c, elapsed, time) {
+        drawArena(c, time);
+        var p = clamp(elapsed / 3600, 0, 1);
+        var approach = p * p * (3 - 2 * p);
+        var starX = 620 + approach * 42;
+        var starY = 382 + approach * 92 - Math.sin(p * Math.PI) * 22 + Math.sin(time * .0017) * 4;
+        var sway = Math.sin(time * .00105) * 4;
+        drawUnstablePrime(c, 500 + sway, 342 + Math.sin(time * .0016) * 1.5,
+            1.58, time, elapsed, "talk", Math.sin(time * .0013) * .008);
+        drawStarFigure(c, starX, starY, 32 + Math.sin(time * .004) * 2, time);
+        drawHeart(c, 500, 515, 18, .66);
+    }
 
-        // Свет Звезды постепенно окрашивает Прайма и пространство вокруг них.
-        var starGlow=c.createRadialGradient(starX,starY,2,starX,starY,190);
-        starGlow.addColorStop(0,"rgba(125,215,255,.22)");
-        starGlow.addColorStop(1,"rgba(125,215,255,0)");
-        c.fillStyle=starGlow;c.fillRect(starX-195,starY-195,390,390);
-
-        for(var trail=0;trail<9;trail++){
-            c.save();c.globalAlpha=(1-trail/9)*.42;c.fillStyle=trail%2?"#8bdfff":"#cbbfff";
-            c.shadowColor=c.fillStyle;c.shadowBlur=14;
-            c.beginPath();c.arc(starX-trail*12,starY+trail*6,4.5-trail*.34,0,Math.PI*2);c.fill();c.restore();
+    function drawFarewell(c, elapsed, time, includeStar) {
+        drawArena(c, time);
+        var sway = Math.sin(time * .00105) * 3.5;
+        var bob = Math.sin(time * .0041) * 1.8;
+        var tilt = Math.sin(time * .00125) * .009;
+        drawUnstablePrime(c, 500 + sway, 342 + bob, 1.58, time, elapsed, "talk", tilt);
+        if (includeStar) {
+            drawStarFigure(c, 690 + Math.sin(time * .0015) * 2, 468 + Math.sin(time * .0022) * 2,
+                30 + Math.sin(time * .004) * 1.3, time);
         }
-        drawStarFigure(c,starX,starY,32+Math.sin(time*.004)*2.2,time);
-
-        // Два тонких кольца вращаются вокруг Звезды в разных направлениях.
-        for(var orbit=0;orbit<2;orbit++){
-            c.save();c.translate(starX,starY);c.rotate(time*(orbit?-.0008:.00055));
-            c.globalAlpha=.23+approach*.16;c.strokeStyle=orbit?"#cbbfff":"#8bdfff";
-            c.lineWidth=orbit?1:1.8;c.beginPath();
-            c.ellipse(0,0,55+orbit*13,24+orbit*8,0,0,Math.PI*2);c.stroke();c.restore();
-        }
-        for(var spark=0;spark<8;spark++){
-            var a=time*.0012+spark*Math.PI/4,rad=42+Math.sin(time*.003+spark)*8;
-            c.globalAlpha=.4;c.fillStyle=spark%2?"#c7efff":"#c7caff";
-            c.beginPath();c.arc(starX+Math.cos(a)*rad,starY+Math.sin(a)*rad*.58,1.8+(spark%3)*.5,0,Math.PI*2);c.fill();
-        }
-        c.globalAlpha=1;
-        drawHeart(c,500,515,18*(1+Math.sin(time*.008)*.06),.66);
+        drawHeart(c, 500, 515, 18, .72);
     }
 
     function drawFinalCollapse(c, elapsed, time) {
-        var reduced=finaleFxReduced();
-        var shards=getAftermathShardLayouts();
-        var scale=1.62;
-        var seconds=Math.max(0,elapsed/1000);
-        var strain=clamp(seconds/2.5,0,1);
-        var breakProgress=clamp((elapsed-2250)/4450,0,1);
-        var bodyFade=1-clamp((elapsed-2750)/1750,0,1);
-        var shakePulse=Math.exp(-Math.pow((elapsed-3450)/480,2));
-        var tremble=strain*(reduced?1.2:3.8);
-        var bodyX=500+Math.sin(time*.023)*tremble;
-        var bodyY=342+Math.cos(time*.027)*tremble*.62;
-        var bodyTilt=Math.sin(time*.019)*strain*.025;
-        var snapshot=drawAftermathModelSnapshot(time,.78+breakProgress*.22,"surprised",
-            .12+breakProgress*.42,reduced);
+        var reduced = finaleFxReduced();
+        var shards = getFinalStoneShardLayouts();
+        var initial = getInitialFinalDetachedShards(shards);
+        var preProgress = collapsePreProgress;
+        var pause = clamp(elapsed / 1350, 0, 1);
+        var firstFallAt = 1350;
+        var cameraImpact = Math.exp(-Math.pow((elapsed - 4650) / 650, 2));
+        var shakeAmount = (reduced ? 1.1 : 2.8) * cameraImpact;
+        var bodySway = Math.sin(time * .00105) * 3.5 * (1 - pause);
+        var bodyBob = Math.sin(time * .0041) * 1.8 * (1 - pause);
+        var bodyTilt = Math.sin(time * .00125) * .009 * (1 - pause);
+        var cracks = .82 + clamp((elapsed - 900) / 7200, 0, 1) * .18;
+
+        if (!finalCollapseSnapshot) {
+            finalCollapseSnapshot = drawAftermathModelSnapshot(time, cracks, "idle", .08, reduced);
+            if (finalCollapseSnapshot) buildFinalCollapsePieces(finalCollapseSnapshot, shards);
+        }
+        var snapshot = finalCollapseSnapshot;
 
         c.save();
-        c.translate(Math.sin(time*.071)*shakePulse*(reduced?1.1:4.2),
-            Math.cos(time*.083)*shakePulse*(reduced?.65:2.5));
-        drawArena(c,time);
+        c.translate(Math.sin(time * .061) * shakeAmount, Math.cos(time * .073) * shakeAmount * .58);
+        drawArena(c, time);
 
-        // Сначала Камень ещё стоит, но его корпус дрожит и весь покрыт разломами.
-        if(bodyFade>.01){
-            if(snapshot){
-                c.save();
-                c.globalAlpha=bodyFade;
-                c.translate(bodyX,bodyY);
-                c.rotate(bodyTilt);
-                c.scale(scale,scale);
-                c.translate(-200,-128);
-                c.drawImage(snapshot,0,0);
-                c.restore();
-            }else{
-                drawGameStone(c,bodyX,bodyY,scale,bodyFade,time,.9,.3,1+Math.sin(time*.02)*.008,1-Math.sin(time*.02)*.008,"surprised");
-            }
+        var detached = initial.slice();
+        for (var i = 0; i < shards.length; i++) {
+            if (isFinalShardDetached(shards[i].index, initial)) continue;
+            if (elapsed >= shards[i].delay) detached.push(shards[i].index);
+        }
+        if (snapshot && detached.length < shards.length) {
+            drawFinalStoneBody(c, snapshot, shards, detached, 500 + bodySway, 342 + bodyBob,
+                1.58, bodyTilt, 1, false);
         }
 
-        // Разлом проходит через всё тело. Осколки сначала отрываются, затем падают и остаются на полу.
-        if(snapshot){
-            for(var i=0;i<shards.length;i++){
-                var shard=shards[i];
-                var startAt=2250+(shard.index%4)*125;
-                var duration=4550+(shard.index%3)*260;
-                var q=clamp((elapsed-startAt)/duration,0,1);
-                if(q<=0) continue;
-                var ease=q*q*(3-2*q);
-                var originX=500+shard.cx*scale;
-                var originY=342+shard.cy*scale;
-                var targetX=500+(shard.landX-500)*1.72;
-                var targetY=462+(shard.index%3)*10;
-                if(shard.core){targetX=525;targetY=478;}
-                var side=shard.landX<500?-1:1;
-                var lift=78+(shard.index%4)*18;
-                var px=originX+(targetX-originX)*ease+Math.sin(q*Math.PI)*side*15;
-                var py=originY-Math.sin(q*Math.PI)*lift+(targetY-originY)*ease;
-                var rotation=shard.landingRotation*ease+
-                    Math.sin(q*Math.PI)*.11;
-                var alpha=clamp((elapsed-startAt)/170,0,1);
-                if(q>.46){
-                    c.save();
-                    c.globalAlpha=(q-.46)*.26;
-                    c.fillStyle="#02040a";
-                    c.beginPath();
-                    c.ellipse(targetX,targetY+12,27+(shard.index%3)*8,6+(shard.index%2)*2,0,0,Math.PI*2);
-                    c.fill();
-                    c.restore();
+        if (snapshot) {
+            for (var shardIndex = 0; shardIndex < shards.length; shardIndex++) {
+                var shard = shards[shardIndex];
+                var isInitial = isFinalShardDetached(shard.index, initial);
+                var delay = isInitial ? firstFallAt : shard.delay;
+                if (isInitial && elapsed < firstFallAt) {
+                    drawPreDetachedFinalShard(c, snapshot, shard, 500 + bodySway,
+                        342 + bodyBob, 1.58, preProgress, time, 1, bodyTilt);
+                    continue;
                 }
-                drawAftermathShard(c,snapshot,shard,px,py,rotation,alpha,
-                    (reduced?.28:.58)*(1-q*.45),scale);
+                if (!isInitial && elapsed < delay) continue;
+                drawFinalFragmentMotion(c, shard, 500 + bodySway, 342 + bodyBob, 1.58,
+                    elapsed, delay, preProgress);
             }
+        } else if (elapsed < 1000) {
+            drawUnstablePrime(c, 500 + bodySway, 342 + bodyBob, 1.58, time, elapsed, "idle", bodyTilt);
         }
 
-        // Несколько мелких крошек осыпаются вслед за крупными частями.
-        var dustCount=reduced?9:18;
-        for(var dust=0;dust<dustCount;dust++){
-            var angle=dust*2.399+time*.00016;
-            var progress=clamp((elapsed-2550)/4300,0,1);
-            var radius=progress*(54+(dust%6)*29);
-            var dustAlpha=progress*(1-progress*.78)*(.26+(dust%3)*.1);
-            c.save();
-            c.globalAlpha=dustAlpha;
-            c.fillStyle=dust%2?"#d4c2a1":"#f2d6a5";
-            c.beginPath();
-            c.arc(500+Math.cos(angle)*radius,342+Math.sin(angle)*radius*.72+
-                progress*88,1+(dust%3)*.55,0,Math.PI*2);
-            c.fill();
-            c.restore();
-        }
-
-        // Игрок и Путеводная Звезда отшатываются. После этого они почти неподвижно смотрят на обломки.
-        var recoil=clamp((elapsed-3150)/1050,0,1);
-        var settle=clamp((elapsed-5700)/850,0,1);
-        var reactionJitter=(1-settle)*(reduced?1.1:3.4)*Math.sin(time*.027);
-        var heartX=500-recoil*145+reactionJitter;
-        var heartY=515+recoil*3+Math.cos(time*.031)*reactionJitter*.36;
+        var playerRecoil = clamp((elapsed - 2650) / 1050, 0, 1);
+        var playerSettle = clamp((elapsed - 5200) / 750, 0, 1);
+        var playerX = 500 - playerRecoil * 150;
+        var playerY = 515 + Math.sin(time * .027) * (1 - playerSettle) * (reduced ? .7 : 1.7);
         c.save();
-        c.translate(heartX,heartY);
-        c.rotate(-.18*recoil+Math.sin(time*.021)*.025*(1-settle));
-        c.translate(-heartX,-heartY);
-        drawHeart(c,heartX,heartY,19+Math.sin(time*.006)*(1-settle)*1.1,.9);
+        c.translate(playerX, playerY);
+        c.rotate(-.08 * playerRecoil * (1 - playerSettle));
+        drawHeart(c, 0, 0, 18 + Math.sin(time * .006) * (1 - playerSettle) * 1.1, .9);
         c.restore();
 
-        if(spared){
-            var starRecoil=clamp((elapsed-3150)/900,0,1);
-            var starSettle=clamp((elapsed-5750)/800,0,1);
-            var starJitter=(1-starSettle)*(reduced?1.2:3.6)*Math.sin(time*.025+1.4);
-            var starX=700+starRecoil*105+starJitter;
-            var starY=468-starRecoil*13+Math.cos(time*.029)*starJitter*.45;
+        if (spared) {
+            var starRecoil = clamp((elapsed - 2750) / 900, 0, 1);
+            var starSettle = clamp((elapsed - 5300) / 700, 0, 1);
+            var starX = 690 + starRecoil * 96;
+            var starY = 468 - starRecoil * 9 + Math.cos(time * .025) * (1 - starSettle) * (reduced ? .6 : 1.6);
             c.save();
-            c.translate(starX,starY);
-            c.rotate(.23*starRecoil+Math.sin(time*.018)*.035*(1-starSettle));
-            c.scale(1-.08*starRecoil,1-.08*starRecoil);
-            drawStarFigure(c,0,0,32+Math.sin(time*.004)*1.5,time);
+            c.translate(starX, starY);
+            c.rotate(.18 * starRecoil + Math.sin(time * .018) * .025 * (1 - starSettle));
+            c.scale(1 - .055 * starRecoil, 1 - .055 * starRecoil);
+            drawStarFigure(c, 0, 0, 30, time);
             c.restore();
-
-            // Короткие световые штрихи передают резкий испуг, без дополнительных надписей.
-            if(starRecoil>.35){
-                c.save();
-                c.globalAlpha=(1-starSettle)*.55;
-                c.strokeStyle="#c7edff";
-                c.lineWidth=2;
-                for(var mark=0;mark<3;mark++){
-                    var mx=starX-29+mark*8;
-                    c.beginPath();
-                    c.moveTo(mx,starY-39-mark*2);
-                    c.lineTo(mx+2,starY-49-mark*3);
-                    c.stroke();
-                }
-                c.restore();
-            }
         }
 
-        // Последний кадр не исчезает: на арене остаются только настоящие фрагменты Камня.
-        var stillness=clamp((elapsed-7050)/700,0,1);
-        if(stillness>0){
+        var fade = clamp((elapsed - 13200) / 2300, 0, 1);
+        if (fade > 0) {
             c.save();
-            c.globalAlpha=stillness*.16;
-            c.fillStyle="#e9c98d";
-            c.beginPath();
-            c.ellipse(500,494,210,12,0,0,Math.PI*2);
-            c.fill();
+            c.globalAlpha = fade;
+            c.fillStyle = "#000";
+            c.fillRect(0, 0, 1000, 600);
             c.restore();
         }
         c.restore();
@@ -3218,40 +3403,22 @@
     function drawPrimeDialogue(c, time) {
         var expression = getPrimeDialogueExpression(time);
         var laughPulse = expression === "laugh" ? (.55 + .45 * Math.sin(time * .018)) : 0;
-        var breath = Math.sin(time * .00215);
-        // После восстановления он уже не выглядит целым: корпус дрожит, трещины не затягиваются.
-        var bob = Math.sin(time * .0041) * 2.5 + Math.sin(time * .016) * 1.4 +
+        var bob = Math.sin(time * .0041) * 2.5 + Math.sin(time * .016) * 1.25 +
             laughPulse * Math.sin(time * .025) * 3.8;
-        var sway = Math.sin(time * .00105) * 5 + Math.sin(time * .014) * 2.2 +
+        var sway = Math.sin(time * .00105) * 5 + Math.sin(time * .014) * 2 +
             laughPulse * Math.sin(time * .012) * 2;
-        var tilt = Math.sin(time * .00125) * .012 + Math.sin(time * .013) * .012 +
+        var tilt = Math.sin(time * .00125) * .012 + Math.sin(time * .013) * .009 +
             laughPulse * Math.sin(time * .024) * .022;
-        var pulseX = 1 + breath * .008 + Math.sin(time * .021) * .004 + laughPulse * .004;
-        var pulseY = 1 - breath * .011 - Math.sin(time * .021) * .004 + laughPulse * .007;
-
-        drawPrimeDialogueAura(c, time, .48 + .035 * Math.sin(time * .014), laughPulse * .65);
+        drawPrimeDialogueAura(c, time, .45, laughPulse * .55);
         c.save();
         c.translate(500 + sway, 342 + bob);
         c.rotate(tilt);
         c.translate(-500 - sway, -342 - bob);
-        drawGameStone(c, 500 + sway, 342 + bob, 1.62, 1, time, .66, .12, pulseX, pulseY);
+        drawUnstablePrime(c, 500 + sway, 342 + bob, 1.62, time, 0, expression, tilt);
         c.restore();
-
-        // Контурная подсветка шипов и красных разломов пульсирует в ритме энергии.
-        c.save();
-        c.globalAlpha = .08 + .055 * (.5 + .5 * Math.sin(time * .0034));
-        c.strokeStyle = "#ff7551";
-        c.lineWidth = 2;
-        c.shadowColor = "#f44c35";
-        c.shadowBlur = 15;
-        c.beginPath();
-        c.ellipse(500 + sway, 345 + bob, 137, 176, tilt, 0, Math.PI * 2);
-        c.stroke();
-        c.restore();
-
-        var heartPulse = 1 + Math.sin(time * .008) * .075;
-        drawHeart(c, 500, 515 + Math.sin(time * .004) * 1.5, 18 * heartPulse, .72);
+        drawHeart(c, 500, 515 + Math.sin(time * .004) * 1.5, 18, .72);
     }
+
 
     function render(now) {
         if(!ctx || !canvas) return;
@@ -3296,7 +3463,10 @@
         else if(scene==="return") drawReturn(ctx,elapsed,now);
         else if(scene==="ending_alone") drawEndingAlone(ctx,elapsed,now);
         else if(scene==="star_arrival") drawStarArrival(ctx,elapsed,now);
-        else if(scene==="final_collapse") drawFinalCollapse(ctx,elapsed,now);
+        else if(scene==="final_collapse") {
+            if (current && current.kind === "cut") drawFinalCollapse(ctx, Math.max(0, now - collapseStartedAt), now);
+            else drawFarewell(ctx, elapsed, now, spared);
+        }
         else if(scene==="ending_together") drawEndingTogether(ctx,elapsed,now);
         else if(scene==="portal") drawPortal(ctx,elapsed,now);
         else if(scene==="star_laugh") drawStarLaugh(ctx,elapsed,now);
@@ -3346,6 +3516,12 @@
         if (nextScene !== currentScene) {
             currentScene = nextScene;
             sceneStartedAt = now;
+        }
+        if (current.kind === "cut" && current.scene === "final_collapse") {
+            collapsePreProgress = clamp((now - sceneStartedAt) / 9000, 0, 1);
+            collapseStartedAt = now;
+            finalCollapseSnapshot = null;
+            aftermathBodyDetachedKey = null;
         }
         if(current.kind==="dialogue"){
             panel.style.display="block";
@@ -3431,6 +3607,7 @@
         spared=typeof options.starSpared==="boolean"?options.starSpared:wasWaystarSpared();
         finishCallback=typeof options.onComplete==="function"?options.onComplete:null;
         currentIndex=-1;current=null;lastNow=0;sceneStartedAt=0;currentScene=null;
+        collapseStartedAt=0;collapsePreProgress=0;finalCollapseSnapshot=null;aftermathBodyDetachedKey=null;
         oldOverflow=document.body.style.overflow;
         document.body.style.overflow="hidden";
         try {
