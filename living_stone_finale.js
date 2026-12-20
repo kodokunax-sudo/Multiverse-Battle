@@ -991,7 +991,7 @@
         var rendered = false;
         try {
             rendered = typeof window.MBDrawLivingStoneSuperModel === "function" &&
-                window.MBDrawLivingStoneSuperModel(source, time, reduced, expression, cracks) === true;
+                window.MBDrawLivingStoneSuperModel(source, time, reduced, expression, cracks, true) === true;
         } catch (e) {
             rendered = false;
         }
