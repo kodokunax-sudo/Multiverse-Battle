@@ -2364,8 +2364,13 @@ window.MBDrawWaystarCompanion = function (x, y, size, targetContext) {
     var previousBoss = waystarBoss;
     var previousFlash = waystarBossFlash;
     var previousContext = typeof ctx !== "undefined" ? ctx : null;
+    var drawX = Number(x);
+    var drawY = Number(y);
+    // Ноль является корректной координатой: кат-сцена рисует модель относительно локального центра.
+    if (!Number.isFinite(drawX)) drawX = 200;
+    if (!Number.isFinite(drawY)) drawY = 400;
     waystarBoss = {
-        x: Number(x) || 200, y: Number(y) || 400,
+        x: drawX, y: drawY,
         size: Math.max(10, Math.min(34, Number(size) || 22)),
         vx: 0, rotation: 0, pulse: performance.now() / 320,
         time: performance.now() / 850, alpha: 1
