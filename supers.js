@@ -6200,7 +6200,7 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
         // Без походки Усоппа: только разворот модели в противоположную
         // сторону относительно горизонтального направления движения.
         ctx0.save();
-        if (options && options.facingRight) ctx0.scale(-1, 1);
+        if (!(options && options.facingRight)) ctx0.scale(-1, 1);
         if (!drawDeku100HeartImage(ctx0, s)) {
             // Старый вариант остаётся видимым, пока PNG загружается.
             fillHeart(ctx0,s,"#29a84a","#63ff7b",1.8,"#28ff58");
