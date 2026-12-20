@@ -184,6 +184,10 @@
     }
 
     function startMusic() {
+        if (window.__mbLS2BackstoryMusicActive === true && window.__mbLS2BackstoryMusicAudio) {
+            stopMusic();
+            return;
+        }
         stopMusic();
         if (typeof Audio === "undefined") return;
         try {
@@ -2352,32 +2356,54 @@
             g.beginPath(); g.moveTo(420, -40); g.bezierCurveTo(550, 170, 800, 140, 1070, 40); g.stroke();
             g.restore();
 
-            for (var i = 0; i < 104; i++) {
-                var x = (i * 197.37 + 31) % 1000;
-                var y = (i * 113.91 + 19) % 580;
-                var tier = i % 13 === 0 ? 3 : (i % 5 === 0 ? 2 : 1);
-                var radius = tier === 3 ? 3.8 : (tier === 2 ? 2.25 : .85 + (i % 3) * .22);
-                var color = i % 9 === 0 ? "#d9c9ff" : (i % 7 === 0 ? "#9deaff" : (i % 4 === 0 ? "#fff0d4" : "#cbd8ef"));
+            for (var i = 0; i < 132; i++) {
+                var rx = Math.sin((i + 1) * 127.1 + 19.7) * 43758.5453;
+                var ry = Math.sin((i + 1) * 269.5 + 81.3) * 24634.6345;
+                rx -= Math.floor(rx);
+                ry -= Math.floor(ry);
+                var x = 20 + rx * 960;
+                var y = 16 + ry * 558;
+                var sizeSeed = Math.sin((i + 3) * 73.17 + 5.2) * 19531.1357;
+                sizeSeed -= Math.floor(sizeSeed);
+                var tier = i % 12 === 0 ? 3 : (i % 4 === 0 ? 2 : 1);
+                var radius = tier === 3 ? 2.8 + sizeSeed * 1.35
+                    : (tier === 2 ? 1.75 + sizeSeed * .9 : .92 + sizeSeed * .42);
+                var color = i % 11 === 0 ? "#e4d8ff"
+                    : (i % 7 === 0 ? "#a5eaff" : (i % 5 === 0 ? "#fff0d4" : "#dce7f8"));
                 if (tier === 3) {
-                    var halo = g.createRadialGradient(x, y, .2, x, y, 15);
-                    halo.addColorStop(0, "rgba(205,224,255,.62)");
-                    halo.addColorStop(.3, "rgba(145,176,255,.18)");
+                    var halo = g.createRadialGradient(x, y, .2, x, y, 17 + radius * 2);
+                    halo.addColorStop(0, "rgba(224,235,255,.62)");
+                    halo.addColorStop(.24, "rgba(155,190,255,.2)");
                     halo.addColorStop(1, "rgba(90,120,255,0)");
-                    g.fillStyle = halo; g.beginPath(); g.arc(x, y, 15, 0, Math.PI * 2); g.fill();
-                    g.globalAlpha = .95; g.fillStyle = color;
-                    traceRiftStar(g, x, y, radius, radius * .2, i % 2 ? 4 : 6, i * .31); g.fill();
-                    g.strokeStyle = "rgba(240,246,255,.78)"; g.lineWidth = .7;
-                    g.beginPath(); g.moveTo(x - radius * 2.1, y); g.lineTo(x + radius * 2.1, y);
-                    g.moveTo(x, y - radius * 2.1); g.lineTo(x, y + radius * 2.1); g.stroke();
+                    g.fillStyle = halo;
+                    g.beginPath(); g.arc(x, y, 17 + radius * 2, 0, Math.PI * 2); g.fill();
+                    g.globalAlpha = .96; g.fillStyle = color;
+                    traceRiftStar(g, x, y, radius, radius * .44, 5, i * .618);
+                    g.fill();
+                    g.strokeStyle = "rgba(240,246,255,.72)";
+                    g.lineWidth = .65;
+                    g.beginPath();
+                    g.moveTo(x - radius * 2.15, y); g.lineTo(x + radius * 2.15, y);
+                    g.moveTo(x, y - radius * 2.15); g.lineTo(x, y + radius * 2.15);
+                    g.stroke();
+                    g.globalAlpha = 1;
                 } else if (tier === 2) {
-                    g.globalAlpha = .88; g.fillStyle = color;
-                    traceRiftStar(g, x, y, radius, radius * .25, 4, i * .47); g.fill();
+                    g.globalAlpha = .82 + sizeSeed * .14;
+                    g.fillStyle = color;
+                    traceRiftStar(g, x, y, radius, radius * .46, 5, i * .47);
+                    g.fill();
+                    g.globalAlpha = 1;
                 } else {
-                    g.globalAlpha = .45 + (i % 4) * .1;
-                    g.fillStyle = color; g.beginPath(); g.arc(x, y, radius, 0, Math.PI * 2); g.fill();
+                    g.globalAlpha = .52 + sizeSeed * .28;
+                    g.fillStyle = color;
+                    traceRiftStar(g, x, y, radius, radius * .48, 5, i * .73);
+                    g.fill();
+                    g.globalAlpha = 1;
                 }
             }
+
             g.globalAlpha = 1;
+            riftStarfieldCanvas = image;            g.globalAlpha = 1;
             riftStarfieldCanvas = image;
             return true;
         } catch (e) {
@@ -2418,12 +2444,18 @@
         ];
         for (var i = 0; i < flares.length; i++) {
             var star = flares[i], pulse = .38 + .62 * (.5 + .5 * Math.sin(time * (.0011 + i * .00009) + i * 1.7));
-            c.save(); c.globalAlpha = pulse;
+            c.save();
+            c.globalAlpha = pulse;
             c.fillStyle = star[3]; c.strokeStyle = star[3]; c.lineWidth = .8;
-            traceRiftStar(c, star[0], star[1], star[2] * (1 + pulse * .16), star[2] * .18, i % 2 ? 4 : 6, time * .00003 + i);
+            c.shadowColor = star[3]; c.shadowBlur = 4 + pulse * 5;
+            traceRiftStar(c, star[0], star[1], star[2] * (1 + pulse * .12), star[2] * .46, 5, time * .00003 + i * .17);
             c.fill();
-            c.beginPath(); c.moveTo(star[0] - star[2] * 2.4, star[1]); c.lineTo(star[0] + star[2] * 2.4, star[1]);
-            c.moveTo(star[0], star[1] - star[2] * 2.4); c.lineTo(star[0], star[1] + star[2] * 2.4); c.stroke();
+            c.shadowBlur = 0;
+            c.globalAlpha = pulse * .48;
+            c.beginPath();
+            c.moveTo(star[0] - star[2] * 2.2, star[1]); c.lineTo(star[0] + star[2] * 2.2, star[1]);
+            c.moveTo(star[0], star[1] - star[2] * 2.2); c.lineTo(star[0], star[1] + star[2] * 2.2);
+            c.stroke();
             c.restore();
         }
     }
@@ -3585,6 +3617,9 @@
         if(frameId) cancelAnimationFrame(frameId);
         frameId=0;
         stopMusic();
+        if (typeof window.MBStopLivingStoneBackstoryMusic === "function") {
+            try { window.MBStopLivingStoneBackstoryMusic(); } catch (e) {}
+        }
         if(keyHandler) window.removeEventListener("keydown",keyHandler,true);
         keyHandler=null;
         window.removeEventListener("resize",resize);
