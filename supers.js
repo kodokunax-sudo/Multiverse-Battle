@@ -5856,7 +5856,7 @@ function drawDeku100HeartImage(targetCtx, size) {
     try {
         if (!mbDeku100HeartImage) {
             mbDeku100HeartImage = new Image();
-            mbDeku100HeartImage.src = "Model/Без названия19_20261221002904.png";
+            mbDeku100HeartImage.src = "Model/Без названия19_20261221011537.png";
         }
         var image = mbDeku100HeartImage;
         if (!image.complete || !image.naturalWidth || !image.naturalHeight) return false;
