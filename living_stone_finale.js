@@ -7,6 +7,9 @@
     var panel = null, speakerNode = null, textNode = null, nextButton = null;
     var skipButton = null, titleNode = null, subtitleNode = null, extraNode = null;
     var frameId = 0, currentIndex = -1, current = null, startedAt = 0;
+    // Таймер реплики управляет автопереходами, а таймер сцены не сбрасывается
+    // при смене текста внутри одной и той же сцены.
+    var sceneStartedAt = 0, currentScene = null;
     var queue = [], spared = false, finishCallback = null;
     var music = null, musicRetry = false, keyHandler = null;
     var musicTargetVolume = 0.62, musicFadeStarted = 0;
@@ -1792,7 +1795,7 @@
         ctx.setTransform(1,0,0,1,0,0);
         ctx.fillStyle="#020305";ctx.fillRect(0,0,w,h);
         ctx.setTransform(scale,0,0,scale,ox,oy);
-        var elapsed=Math.max(0,now-startedAt);
+        var elapsed=Math.max(0,now-(sceneStartedAt || startedAt));
         var scene=current && current.scene ? current.scene : "arena";
         if(scene==="aftermath") drawAftermath(ctx,elapsed,now);
         else if(scene==="geometry") drawGeometry(ctx,elapsed,now);
@@ -1844,8 +1847,14 @@
     function setCurrent() {
         currentIndex++;
         current=queue[currentIndex] || null;
-        startedAt=typeof performance!=="undefined"?performance.now():Date.now();
+        var now = typeof performance!=="undefined" ? performance.now() : Date.now();
+        startedAt=now;
         if(!current){ complete(); return; }
+        var nextScene = current.scene || "arena";
+        if (nextScene !== currentScene) {
+            currentScene = nextScene;
+            sceneStartedAt = now;
+        }
         if(current.kind==="dialogue"){
             panel.style.display="block";
             speakerNode.textContent=current.speaker || "";
@@ -1929,7 +1938,7 @@
         active=true;
         spared=typeof options.starSpared==="boolean"?options.starSpared:wasWaystarSpared();
         finishCallback=typeof options.onComplete==="function"?options.onComplete:null;
-        currentIndex=-1;current=null;lastNow=0;
+        currentIndex=-1;current=null;lastNow=0;sceneStartedAt=0;currentScene=null;
         oldOverflow=document.body.style.overflow;
         document.body.style.overflow="hidden";
         try {
