@@ -855,6 +855,7 @@ function getAllyWaystarSolarExplosionSprite() {
                 }
                 c.restore();
             }else if(a.type==="solar_bomb"){
+                c.save();
                 if(!a.exploded){
                     var size=(a.small?25:45)*(a.sunScale||1),sunColor=a.sunColor||"#ffdd00";
                     if(light){
@@ -925,6 +926,7 @@ function getAllyWaystarSolarExplosionSprite() {
                     }
                     c.globalAlpha=1;
                 }
+                c.restore();
             }else if(a.type==="waystar_dash"){
                 // Original dash telegraph: six shrinking magenta echoes along the captured route.
                 for(var d=0;d<6;d++){
