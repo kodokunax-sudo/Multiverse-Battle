@@ -94,13 +94,15 @@
 
     // Local copy of the original Waystar screen effects, so they also render in the
     // Living Stone fight without starting a second Waystar boss instance.
-    function addAllyShockwave(x,y,color,maxRadius,life,width){
-        if(window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects())return;
+    function addAllyShockwave(x,y,color,maxRadius,life,width,allowLight){
+        if(!allowLight&&window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects())return;
+        if(allyEffects.shockwaves.length>=4)allyEffects.shockwaves.shift();
         allyEffects.shockwaves.push({x:x,y:y,radius:10,maxRadius:maxRadius,life:life,maxLife:life,color:color,width:width||4});
     }
-    function addAllyLightning(x1,y1,x2,y2,color,alpha,width){
-        if(window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects())return;
-        var pts=[],steps=4+Math.floor(Math.random()*3);
+    function addAllyLightning(x1,y1,x2,y2,color,alpha,width,allowLight){
+        if(!allowLight&&window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects())return;
+        if(allyEffects.lightning.length>=2)allyEffects.lightning.shift();
+        var pts=[],steps=allowLight?4:4+Math.floor(Math.random()*3);
         for(var i=1;i<steps;i++){var t=i/steps;pts.push({x:x1+(x2-x1)*t+(Math.random()-.5)*20,y:y1+(y2-y1)*t+(Math.random()-.5)*20});}
         allyEffects.lightning.push({x1:x1,y1:y1,x2:x2,y2:y2,pts:pts,color:color,alpha:alpha,life:12,maxLife:12,width:width||2});
     }
@@ -112,17 +114,17 @@
         if(window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects())return;
         allyEffects.flashes.push({x:x,y:y,size:size||40,life:15,maxLife:15});
     }
-    function spawnAllyFxParticles(x,y,count,color,speed){
+    function spawnAllyFxParticles(x,y,count,color,speed,allowLight){
         var reduced=!!(window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects());
         var medium=!!(window.MBIsMediumGraphics&&window.MBIsMediumGraphics());
-        var scale=reduced?.18:(medium?.68:1),cap=reduced?24:(medium?100:260);
+        var scale=reduced?(allowLight?1:.18):(medium?.68:1),cap=reduced?(allowLight?24:24):(medium?100:260);
         count=Math.floor(count*scale);
         count=Math.min(count,Math.max(0,cap-allyEffects.particles.length));
         for(var i=0;i<count;i++){
             var angle=Math.random()*Math.PI*2,sp=speed*(.3+Math.random());
             allyEffects.particles.push({x:x,y:y,vx:Math.cos(angle)*sp,vy:Math.sin(angle)*sp,
-                life:reduced?10:20+Math.random()*15,maxLife:reduced?10:35,
-                color:color,size:reduced?1:1.5+Math.random()*2.5});
+                life:reduced?(allowLight?14:10):20+Math.random()*15,maxLife:reduced?(allowLight?14:10):35,
+                color:color,size:reduced?(allowLight?2+Math.random()*1.2:1):1.5+Math.random()*2.5});
         }
     }
     function updateAllyEffects(){
@@ -600,14 +602,20 @@
                         a.exploded=true;a.explosionTimer=20;
                         if(Math.hypot(boss.x-a.x,boss.y-a.y)<a.radius+boss.size)hitBoss(a.damage,a.x,a.y,"#00aaff");
                         var phoneGraphics=!!(window.MBIsPhoneGraphicsMode&&window.MBIsPhoneGraphicsMode());
-                        addAllyShockwave(a.x,a.y,"#00aaff",a.radius*1.8,25,6);
-                        addAllyShockwave(a.x,a.y,"#ffffff",a.radius*1.3,18,4);
-                        addAllyFlash(a.x,a.y,a.radius*1.5);
-                        // Preserve the two-layer detonation while capping decorative phone particles.
-                        spawnAllyFxParticles(a.x,a.y,phoneGraphics?10:40,"#0088ff",10);
-                        spawnAllyFxParticles(a.x,a.y,phoneGraphics?7:25,"#ffffff",7);
-                        var solarLightningCount=phoneGraphics?2:5;
-                        for(var lb=0;lb<solarLightningCount;lb++){var angle=Math.random()*Math.PI*2;addAllyLightning(a.x,a.y,a.x+Math.cos(angle)*a.radius*1.3,a.y+Math.sin(angle)*a.radius*1.3,Math.random()>.5?"#00aaff":"#ffffff",.85,2.5);}
+                        var lightGraphics=!!(window.MBShouldReduceBossEffects&&window.MBShouldReduceBossEffects());
+                        addAllyShockwave(a.x,a.y,"#00aaff",a.radius*1.8,25,6,lightGraphics);
+                        addAllyShockwave(a.x,a.y,"#ffffff",a.radius*1.3,18,4,lightGraphics);
+                        if(!lightGraphics)addAllyFlash(a.x,a.y,a.radius*1.5);
+                        // Mobile receives a compact but clearly visible spray and two short arcs.
+                        spawnAllyFxParticles(a.x,a.y,lightGraphics?10:40,"#0088ff",10,lightGraphics);
+                        spawnAllyFxParticles(a.x,a.y,lightGraphics?7:25,"#ffffff",7,lightGraphics);
+                        var solarLightningCount=lightGraphics?2:5;
+                        for(var lb=0;lb<solarLightningCount;lb++){
+                            var angle=Math.random()*Math.PI*2;
+                            addAllyLightning(a.x,a.y,a.x+Math.cos(angle)*a.radius*1.3,
+                                a.y+Math.sin(angle)*a.radius*1.3,
+                                Math.random()>.5?"#00aaff":"#ffffff",.85,2.5,lightGraphics);
+                        }
                     }
                 }else if(--a.explosionTimer<=0)allyAttacks.splice(i,1);
                 continue;
@@ -858,45 +866,40 @@ function getAllyWaystarSolarExplosionSprite() {
                 c.save();
                 if(!a.exploded){
                     var size=(a.small?25:45)*(a.sunScale||1),sunColor=a.sunColor||"#ffdd00";
-                    if(light){
-                        c.shadowBlur=0;c.fillStyle=sunColor;c.beginPath();c.arc(a.x,a.y,Math.max(4,size),0,Math.PI*2);c.fill();
-                        c.fillStyle="#ffffff";c.beginPath();c.arc(a.x,a.y,Math.max(2,size*.28),0,Math.PI*2);c.fill();
-                        c.strokeStyle=a.sunPhase==="blue"?"#55bbff":"#fff2a8";c.lineWidth=2;c.beginPath();c.arc(a.x,a.y,a.radius,0,Math.PI*2);c.stroke();
+                    var sunSprite=getAllyWaystarSolarSunSprite(a.sunPhase,sunColor);
+                    var sunSpriteScale=size/40,sunSpriteDrawSize=320*sunSpriteScale;
+                    if(sunSprite){
+                        c.globalAlpha=1;c.shadowBlur=0;c.shadowColor="transparent";
+                        c.drawImage(sunSprite,a.x-sunSpriteDrawSize/2,a.y-sunSpriteDrawSize/2,
+                            sunSpriteDrawSize,sunSpriteDrawSize);
                     }else{
-                        var sunSprite=getAllyWaystarSolarSunSprite(a.sunPhase,sunColor);
-                        var sunSpriteScale=size/40,sunSpriteDrawSize=320*sunSpriteScale;
-                        if(sunSprite){
-                            c.globalAlpha=1;c.shadowBlur=0;c.shadowColor="transparent";
-                            c.drawImage(sunSprite,a.x-sunSpriteDrawSize/2,a.y-sunSpriteDrawSize/2,
-                                sunSpriteDrawSize,sunSpriteDrawSize);
-                        }else{
-                            c.fillStyle=sunColor;c.beginPath();c.arc(a.x,a.y,size,0,Math.PI*2);c.fill();
-                            c.fillStyle="#ffffff";c.beginPath();c.arc(a.x,a.y,size*.28,0,Math.PI*2);c.fill();
+                        c.fillStyle=sunColor;c.beginPath();c.arc(a.x,a.y,size,0,Math.PI*2);c.fill();
+                        c.fillStyle="#ffffff";c.beginPath();c.arc(a.x,a.y,size*.28,0,Math.PI*2);c.fill();
+                    }
+                    // Keep moving corona details on phones, but use fewer path segments.
+                    c.shadowBlur=0;
+                    if(a.sunPhase==="big"||a.sunPhase==="shrink"){
+                        var rayCount=light?(a.sunPhase==="big"?5:3):(a.sunPhase==="big"?6:4);
+                        c.strokeStyle=sunColor;c.lineWidth=2;c.beginPath();
+                        for(var ray=0;ray<rayCount;ray++){
+                            var ra=ray/rayCount*Math.PI*2+now/700,inner=size*1.1,outer=size*(1.25+Math.sin(now/150+ray)*.08);
+                            c.moveTo(a.x+Math.cos(ra)*inner,a.y+Math.sin(ra)*inner);
+                            c.lineTo(a.x+Math.cos(ra)*outer,a.y+Math.sin(ra)*outer);
                         }
-                        // Animated rays and spiral remain dynamic; their paths are batched into one stroke.
-                        c.shadowBlur=0;
-                        if(a.sunPhase==="big"||a.sunPhase==="shrink"){
-                            var rayCount=a.sunPhase==="big"?6:4;
-                            c.strokeStyle=sunColor;c.lineWidth=2;c.beginPath();
-                            for(var ray=0;ray<rayCount;ray++){
-                                var ra=ray/rayCount*Math.PI*2+now/700,inner=size*1.1,outer=size*(1.25+Math.sin(now/150+ray)*.08);
-                                c.moveTo(a.x+Math.cos(ra)*inner,a.y+Math.sin(ra)*inner);
-                                c.lineTo(a.x+Math.cos(ra)*outer,a.y+Math.sin(ra)*outer);
+                        c.stroke();
+                    }
+                    if(a.sunPhase==="blue"){
+                        var spiralRings=light?1:2,spiralSteps=light?10:15;
+                        c.strokeStyle="#00aaff";c.lineWidth=2;c.beginPath();
+                        for(var ring=0;ring<spiralRings;ring++){
+                            var offset=ring*Math.PI*2/spiralRings+now/400;
+                            for(var step=0;step<=spiralSteps;step++){
+                                var t=step/spiralSteps,ang=offset+t*Math.PI*4,rr=size*.8*(1-t*.5);
+                                var sx=a.x+Math.cos(ang)*rr,sy=a.y+Math.sin(ang)*rr;
+                                if(step===0)c.moveTo(sx,sy);else c.lineTo(sx,sy);
                             }
-                            c.stroke();
                         }
-                        if(a.sunPhase==="blue"){
-                            c.strokeStyle="#00aaff";c.lineWidth=2;c.beginPath();
-                            for(var ring=0;ring<2;ring++){
-                                var offset=ring*Math.PI+now/400;
-                                for(var step=0;step<=15;step++){
-                                    var t=step/15,ang=offset+t*Math.PI*4,rr=size*.8*(1-t*.5);
-                                    var sx=a.x+Math.cos(ang)*rr,sy=a.y+Math.sin(ang)*rr;
-                                    if(step===0)c.moveTo(sx,sy);else c.lineTo(sx,sy);
-                                }
-                            }
-                            c.stroke();
-                        }
+                        c.stroke();
                     }
                     var warnPulse=Math.max(0,.25+Math.sin(a.timer/10)*.25);
                     c.globalAlpha=warnPulse;c.strokeStyle=a.sunPhase==="blue"?"#00aaff":"#ff3333";
@@ -909,20 +912,23 @@ function getAllyWaystarSolarExplosionSprite() {
                     }
                 }else{
                     var explosionProgress=1-a.explosionTimer/20,explosionAlpha=1-explosionProgress;
-                    if(light){
-                        c.globalAlpha=Math.max(.15,explosionAlpha);c.strokeStyle="#55bbff";c.lineWidth=3;
-                        c.beginPath();c.arc(a.x,a.y,Math.max(1,a.radius*explosionProgress*1.25),0,Math.PI*2);c.stroke();
-                    }else{
-                        var ringR=Math.max(1,a.radius*explosionProgress*1.3);
-                        var explosionSprite=getAllyWaystarSolarExplosionSprite();
-                        c.globalAlpha=explosionAlpha;
-                        if(explosionSprite){
-                            c.shadowBlur=0;c.shadowColor="transparent";
-                            c.drawImage(explosionSprite,a.x-ringR,a.y-ringR,ringR*2,ringR*2);
-                        }else{
-                            c.strokeStyle="#55bbff";c.lineWidth=3;
-                            c.beginPath();c.arc(a.x,a.y,ringR,0,Math.PI*2);c.stroke();
+                    var ringR=Math.max(1,a.radius*explosionProgress*1.3);
+                    var explosionSprite=getAllyWaystarSolarExplosionSprite();
+                    c.globalAlpha=explosionAlpha;
+                    if(explosionSprite){
+                        c.shadowBlur=0;c.shadowColor="transparent";
+                        c.drawImage(explosionSprite,a.x-ringR,a.y-ringR,ringR*2,ringR*2);
+                        if(light){
+                            c.globalAlpha=Math.max(.12,explosionAlpha*.9);
+                            c.strokeStyle="#7ddcff";c.lineWidth=3;
+                            c.beginPath();c.arc(a.x,a.y,ringR*1.12,0,Math.PI*2);c.stroke();
+                            c.globalAlpha=Math.max(.08,explosionAlpha*.65);
+                            c.strokeStyle="#ffffff";c.lineWidth=1.8;
+                            c.beginPath();c.arc(a.x,a.y,ringR*.72,0,Math.PI*2);c.stroke();
                         }
+                    }else{
+                        c.strokeStyle="#55bbff";c.lineWidth=3;
+                        c.beginPath();c.arc(a.x,a.y,ringR,0,Math.PI*2);c.stroke();
                     }
                     c.globalAlpha=1;
                 }
