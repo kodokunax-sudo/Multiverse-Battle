@@ -74,6 +74,7 @@ function beginPhase2() {
 function setPhaseHp(v) {
   var old=S.hp, requested=Math.max(1,Number(v)||1);
   if(requested>=old)return;
+  if(old<=1){S.hp=0;arenaBossMaxHP=0;finishBoss();return;}
   var raw=old-requested;
   var allowed=Math.max(1,Math.floor(raw*.30));
   allowed=Math.min(allowed,Math.max(1,Math.floor((old-1)*.25)));
@@ -136,10 +137,8 @@ function chooseAttack(now) {
   if(S.attack)return;
   var close=Math.hypot(heart.x-S.boss.x,heart.y-S.boss.y)<105;
   var noDamage=now-S.lastDamageAt>10000;
-  if(now<(S.cooldowns.grab||0)||Math.random()>(noDamage?.30:.10)) {
-    if(now>=(S.cooldowns.vortexSlash||0)&&S.attackCount===0&&Math.random()<.5){attackVortexSlash(now);S.attackCount++;return;}
-    if(now>=(S.cooldowns.roar||0)&&S.attackCount===0){attackRoar(now);S.attackCount++;return;}
-  } else {attackGrab(now);return;}
+  if(S.attackCount===0){if(Math.random()<.5)attackVortexSlash(now);else attackRoar(now);S.attackCount++;return;}
+  if(now>=(S.cooldowns.grab||0)&&Math.random()<(noDamage?.30:.10)){attackGrab(now);return;}
   var options=[];
   if(now>=(S.cooldowns.vortexSlash||0))options.push({w:20,fn:attackVortexSlash});
   if(now>=(S.cooldowns.roar||0))options.push({w:35,fn:attackRoar});
@@ -150,8 +149,8 @@ function chooseAttack(now) {
   var total=options.reduce(function(a,b){return a+b.w;},0),roll=Math.random()*total;
   for(var i=0;i<options.length;i++){roll-=options[i].w;if(roll<=0){options[i].fn(now);if(options[i].fn===attackBreath)S.cooldowns.breath=now+7000;S.attackCount++;return;}}
 }
-function damagePlayer(amount, antiHeal) {
-  if(performance.now()<S.stunUntil||invulnTimer>0)return;
+function damagePlayer(amount, antiHeal, ignoreStun) {
+  if((!ignoreStun&&performance.now()<S.stunUntil)||invulnTimer>0)return;
   if(antiHeal)S.antiHealUntil=performance.now()+5000;
   applyHit(Math.max(1,Math.floor(amount)),"АТАКА КАЙДО",false,false,null,"combat");
   updateHud();
@@ -190,7 +189,7 @@ function updateAttack(now,dt) {
       var dx=heart.x-a.x,dy=heart.y-a.y,len=Math.hypot(dx,dy)||1;
       a.x+=dx/len*125*dt;a.y+=dy/len*125*dt;
       S.attacks.forEach(function(q){if(q.kind==="slash"&&Math.hypot(q.x-a.x,q.y-a.y)<95){q.vx+=(a.x-q.x)*dt*1.2;q.vy+=(a.y-q.y)*dt*1.2;}});
-      if(hitCheck(a.x,a.y,22)){heartSpeed*=.999;damagePlayer(arenaMaxHP*.03,false);S.vortexSlowUntil=now+200;}
+      if(hitCheck(a.x,a.y,22)){if(!a.nextDamageAt||now>=a.nextDamageAt){damagePlayer(arenaMaxHP*.03,false);a.nextDamageAt=now+1000;}S.vortexSlowUntil=now+80;}
     }
     if(now>=a.end){S.attack=null;S.nextAttackAt=now+250;}
   } else if(a.type==="grabWarning") {
@@ -209,7 +208,7 @@ function updateAttack(now,dt) {
     if(now>=a.end){S.phase="grabBreath";a.type="grabBreath";a.start=now;a.end=now+1000;play("boom",true);}
   } else if(a.type==="grabBreath") {
     if(now>=a.end){S.attack=null;S.phase="combat";S.nextAttackAt=now+300;}
-    if(!a.hit&&now<a.end&&heart.y>190){a.hit=true;damagePlayer(arenaMaxHP*.20,false);}
+    if(!a.hit&&now<a.end&&heart.y>190){a.hit=true;damagePlayer(arenaMaxHP*.20,false,true);}
   }
 }
 function updateProjectiles(now,dt) {
@@ -255,12 +254,13 @@ function render(now) {
   canvas=canvas||document.getElementById("arenaCanvas");if(!canvas)return;
   ctx=ctx||canvas.getContext("2d");if(!ctx)return;
   var dt=Math.min(.05,Math.max(.001,(now-S.last)/1000));S.last=now;
-  if(S.phase==="combat"||S.phase==="grabSpin"||S.phase==="grabBreath") {
+  if(S.phase==="combat"||S.phase==="bite"||S.phase==="grabSpin"||S.phase==="grabBreath") {
     if(now>=S.stunUntil&&S.phase==="combat")moveHeart();
     if(now>=S.nextAttackAt&&S.phase==="combat")chooseAttack(now);
     updateAttack(now,dt);updateProjectiles(now,dt);
     if(now<S.vortexSlowUntil)heartSpeed=S.baseHeartSpeed*.6;
     else if(S.baseHeartSpeed)heartSpeed=S.baseHeartSpeed;
+    if(S.phase==="combat"&&!S.attack&&now>(S.boss.moveUntil||0)&&Math.random()<.012){S.boss.moveTarget=clamp(65+Math.random()*270,65,335);S.boss.moveUntil=now+1100;}
   }
   if(S.phase==="fakehp") {
     S.fakeHp=Math.max(0,S.fakeHp-dt*.9);
