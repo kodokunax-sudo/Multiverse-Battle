@@ -3048,7 +3048,12 @@ function applyHit(dmg, textMsg, isTrueOneshot, ignoreInvulnerability, sourceActi
         if (typeof window.MBKarsProcessIncomingDamage === "function") dmg = window.MBKarsProcessIncomingDamage(dmg);
         if (sourceAction && typeof window.MBGoldExperienceRedirectDamage === "function") {
             var geRedirectedDamage = window.MBGoldExperienceRedirectDamage(dmg, typeof getBossContext === "function" ? getBossContext() : null, sourceAction);
-            if (geRedirectedDamage !== null) { dmg = geRedirectedDamage; textMsg = "удар по Gold Experience. Джорно получает 50% урона"; }
+            if (geRedirectedDamage !== null) {
+                dmg = geRedirectedDamage;
+                var geDamagePercent = typeof window.MBGoldExperienceGetRedirectedDamagePercent === "function"
+                    ? window.MBGoldExperienceGetRedirectedDamagePercent(typeof getBossContext === "function" ? getBossContext() : null) : 30;
+                textMsg = "удар по Gold Experience. Джорно получает " + geDamagePercent + "% урона";
+            }
         }
         if (window.__mbGERTrainingMode === true && window.__mbBossTestMode && window.__mbBossTestMode.invulnerable) {
             // Keep the hit/interception callbacks alive for GER training, but never consume Giorno HP.
