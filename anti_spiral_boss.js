@@ -3220,6 +3220,8 @@
         attacks: 0, turrets: 0, shards: 0
     };
     window.MBGetAntiSpiralPerfStats = function() {
+        const perfCanvas = typeof canvas !== "undefined" && canvas
+            ? canvas : document.getElementById("arenaCanvas");
         return {
             samples: asPerfLastStats.samples,
             averageRenderMs: Number(asPerfLastStats.averageRenderMs.toFixed(2)),
@@ -3235,8 +3237,8 @@
             attacks: asPerfLastStats.attacks,
             turrets: asPerfLastStats.turrets,
             shards: asPerfLastStats.shards,
-            canvasWidth: Number(asCanvas() && asCanvas().width) || 0,
-            canvasHeight: Number(asCanvas() && asCanvas().height) || 0,
+            canvasWidth: Number(perfCanvas && perfCanvas.width) || 0,
+            canvasHeight: Number(perfCanvas && perfCanvas.height) || 0,
             devicePixelRatio: Number(window.devicePixelRatio) || 1,
             phoneGraphics: !!(window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode()),
             graphicsQuality: window.MBGetGraphicsQuality ? window.MBGetGraphicsQuality() : "unknown",
@@ -3565,6 +3567,7 @@
             const decodedImage = result.image;
             const imageWidth = Number(decodedImage.displayWidth || decodedImage.width) || 0;
             const imageHeight = Number(decodedImage.displayHeight || decodedImage.height) || 0;
+            const decodedDurationUs = Number(decodedImage.duration) || 80000;
             asBossModelGifOriginalWidth = imageWidth;
             asBossModelGifOriginalHeight = imageHeight;
 
@@ -3598,8 +3601,7 @@
                 try { decodedImage.close(); } catch (e) {}
             }
 
-            const durationUs = Number(result.image.duration) || 80000;
-            const delayMs = Math.max(24, Math.min(1000, durationUs / 1000));
+            const delayMs = Math.max(24, Math.min(1000, decodedDurationUs / 1000));
             if (asBossModelGifTimer) clearTimeout(asBossModelGifTimer);
             const nextFrame = (frameIndex + 1) % asBossModelGifFrameCount;
             asBossModelGifTimer = setTimeout(function () {
@@ -3905,6 +3907,7 @@
             "background:#03040e!important;box-shadow:0 0 0 1px rgba(170,96,255,.42),0 0 24px rgba(57,197,255,.28),0 0 54px rgba(108,70,255,.14)}" +
             "@media(max-height:650px){#arenaOverlay.anti-spiral-arena{justify-content:flex-start;padding-top:6px}" +
             "#arenaOverlay.anti-spiral-arena #arenaCanvas{max-height:calc(100dvh - 190px)}}" +
+            "@media(max-width:600px){#arenaOverlay.anti-spiral-arena #arenaCanvas{box-shadow:0 0 0 1px rgba(170,96,255,.28),0 0 11px rgba(57,197,255,.16)!important}}" +
             "@media(max-width:360px){#arenaOverlay.anti-spiral-arena #arenaBossName{font-size:18px!important}}";
         document.head.appendChild(style);
     }
