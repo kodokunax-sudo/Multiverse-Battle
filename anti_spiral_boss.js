@@ -4858,9 +4858,10 @@
         const mediumGraphics = !!(window.MBIsMediumGraphics && window.MBIsMediumGraphics());
         const userReducedBossEffects = !fullGraphicsForFight &&
             !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
-        // Full graphics remain available on capable devices. On phones, however, an
-        // observed slow frame rate automatically activates compact decorative VFX.
-        const reduceBossEffects = userReducedBossEffects || asPhoneAdaptiveLowGraphics;
+        // Adaptive reductions apply only to the main fight. The pocket-dimension
+        // sequence keeps its own renderer and visual quality unchanged.
+        const reduceBossEffects = asState === "fight" &&
+            (userReducedBossEffects || asPhoneAdaptiveLowGraphics);
         asFrameReduceGraphics = reduceBossEffects;
         asFrameFullGraphics = fullGraphicsForFight;
         asFramePhoneGraphics = phoneGraphics;
