@@ -72,6 +72,7 @@
         try {
             inBattle = (
                 (typeof arenaActive !== 'undefined' && arenaActive) ||
+                (typeof window.MBKaidoIsActive === 'function' && window.MBKaidoIsActive()) ||
                 (typeof livingStoneActive !== 'undefined' && livingStoneActive) ||
                 (typeof waystarActive !== 'undefined' && waystarActive) ||
                 (window.rwbActive === true) ||
@@ -110,6 +111,7 @@
         try {
             inBattle = (
                 (typeof arenaActive !== 'undefined' && arenaActive) ||
+                (typeof window.MBKaidoIsActive === 'function' && window.MBKaidoIsActive()) ||
                 (typeof livingStoneActive !== 'undefined' && livingStoneActive) ||
                 (typeof waystarActive !== 'undefined' && waystarActive) ||
                 (window.rwbActive === true) ||
@@ -226,6 +228,9 @@
     // ============================================================
     function getActiveArena() {
         try {
+            if (typeof window.MBKaidoIsActive === 'function' && window.MBKaidoIsActive()) {
+                return { type: 'kaido', canvas: document.getElementById('arenaCanvas'), phase: window.MBKaidoGetState() };
+            }
             if (typeof window.getArenaActive === 'function' && window.getArenaActive() === true) {
                 return { type: 'arena', canvas: document.getElementById("arenaCanvas"), phase: (typeof window.getArenaPhase === 'function') ? window.getArenaPhase() : "dodge" };
             }
@@ -251,6 +256,7 @@
 
     function canControl(arena) {
         if (!arena) return false;
+        if (arena.type === 'kaido') return window.MBKaidoCanControl();
         if (arena.type === 'arena') return arena.phase === "dodge";
         if (arena.type === 'stone') return arena.phase === "phase1" || arena.phase === "phase2";
         if (arena.type === 'waystar') return arena.phase === "phase1" || arena.phase === "phase2" || arena.phase === "phase3";

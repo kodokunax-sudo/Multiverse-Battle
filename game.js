@@ -4927,6 +4927,7 @@ function handleClick() {
     initAudio(); 
     if (window.__mbBossTestMode && window.__mbBossTestMode.playerTeacherPhase === true) return;
     if (typeof window !== "undefined" && window.livingStoneSuperActive === true) return;
+    if (typeof window.MBKaidoIsActive === 'function' && window.MBKaidoIsActive()) return;
     if (typeof arenaActive !== 'undefined' && arenaActive) return; 
     if (typeof livingStoneActive !== 'undefined' && livingStoneActive) return;
     if (typeof waystarActive !== 'undefined' && waystarActive) return;

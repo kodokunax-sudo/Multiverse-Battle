@@ -305,6 +305,7 @@ window.MBPreserveGarouChargesForUniqueBossRetry = function(bossId) {
 // ============================================================
 function isUniqueBossActive() {
     try {
+        if (typeof window.MBKaidoIsActive === "function" && window.MBKaidoIsActive()) return "kaido";
         if (typeof window !== "undefined" && window.livingStoneSuperActive) return "stoneSuper";
         if (typeof waystarActive !== 'undefined' && waystarActive) return 'waystar';
         if (typeof livingStoneActive !== 'undefined' && livingStoneActive) return 'stone';
@@ -341,6 +342,7 @@ window.MBApplyBossDamage = function(ctx, amount, source) {
 
 function getBossContext() {
     var bossType = isUniqueBossActive();
+    if (bossType === "kaido") return window.MBKaidoGetContext();
 
     // ★ SUPER-ЖИВОЙ КАМЕНЬ: контекст должен работать и вне тестового режима ★
     if (bossType === "stoneSuper") {
@@ -947,6 +949,11 @@ function applyBossDamageToContext(ctxB, rawDamage, source) {
         if (arenaBossMaxHP <= 0 && typeof winArena === "function") winArena();
         return dealtArena;
     }
+    if (ctxB.type === "kaido") {
+        if (typeof window.MBKarsApplyDamageBonus === "function") damage = window.MBKarsApplyDamageBonus(damage);
+        damage = modifyTestDamage(damage);
+        return damage > 0 && typeof ctxB.damageBoss === "function" ? ctxB.damageBoss(damage) : 0;
+    }
     if (ctxB.type === "waystar") {
         if (typeof window.MBKarsApplyDamageBonus === "function") damage = window.MBKarsApplyDamageBonus(damage);
         damage = modifyTestDamage(damage);
@@ -1012,7 +1019,9 @@ window.MBApplyBossDamage = applyBossDamageToContext;
 
 function clearZenoBossAttacks(ctxB) {
     if (!ctxB) return;
-    if (ctxB.type === "waystar" && typeof window.MBWaystarClearBossAttacks === "function") {
+    if (ctxB.type === "kaido" && typeof window.MBKaidoClearAttacks === "function") {
+        window.MBKaidoClearAttacks();
+    } else if (ctxB.type === "waystar" && typeof window.MBWaystarClearBossAttacks === "function") {
         window.MBWaystarClearBossAttacks();
     } else if ((ctxB.type === "stone" || ctxB.type === "stoneSuper") &&
         typeof window.MBLivingStoneClearBossAttacks === "function") {
@@ -4768,8 +4777,8 @@ function toggleSuper() {
         return;
     }
     var bossType = isUniqueBossActive();
-    var isUnique = bossType !== null;
-    var isArena = (typeof arenaActive !== 'undefined' && arenaActive);
+    var isUnique = bossType !== null && bossType !== "kaido";
+    var isArena = bossType === "kaido" || (typeof arenaActive !== 'undefined' && arenaActive);
 
     if (!isUnique && !isArena) return;
     // В фазе атаки нельзя нажимать SUPER: игрок должен закончить серию кликов.
@@ -5003,8 +5012,8 @@ function updateSuperButton() {
     var forceWaystarNikaSuper = isWaystarNikaSuperForced();
     var mainCard = getSuperMainCardForCurrentFight();
     var bossType = isUniqueBossActive();
-    var isUnique = bossType !== null;
-    var isArena = (typeof arenaActive !== 'undefined' && arenaActive);
+    var isUnique = bossType !== null && bossType !== "kaido";
+    var isArena = bossType === "kaido" || (typeof arenaActive !== 'undefined' && arenaActive);
     var isBossTestUltimate = typeof window !== "undefined" && !!window.__mbBossTestMode &&
         window.__mbBossTestAbilityMode === "ultimate";
 
@@ -8349,7 +8358,7 @@ function renderSuperVisuals(renderContext) {
 setInterval(function() {
     try {
         var bossType = isUniqueBossActive();
-        if (bossType) {
+        if (bossType && bossType !== "kaido") {
             if (window._uniqueSuperBossId !== bossType) {
                 window._uniqueSuperBossId = bossType;
                 resetHeroCharges(bossType);

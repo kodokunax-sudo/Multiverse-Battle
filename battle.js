@@ -28,6 +28,7 @@ function mbGetPhysicalKey(ev) {
 window.MBGetPhysicalKey = mbGetPhysicalKey;
 
 let arenaActive = false;
+let arenaEncounterGeneration = 0;
 let arenaBoss = null;
 let arenaHP = 70;
 let arenaMaxHP = 70;
@@ -131,7 +132,7 @@ function mbHandleArenaKeyboard(ev, isDown) {
         keys.jump = isDown;
         handled = true;
     }
-    if (handled && arenaActive && ev.cancelable) ev.preventDefault();
+    if (handled && (arenaActive || (window.MBKaidoIsActive && window.MBKaidoIsActive())) && ev.cancelable) ev.preventDefault();
 }
 function mbClearArenaKeyboard() {
     Object.keys(keys).forEach(function (key) { keys[key] = false; });
@@ -915,6 +916,7 @@ function getMainCardSpeedForArena() {
 }
 
 function startArena(bossWave) {
+    arenaEncounterGeneration++;
     initArenaAudio();
     var joystickTrainingMode = isJoystickTrainingMode();
     var gerTrainingMode = typeof window !== "undefined" && window.__mbGERTrainingMode === true;
@@ -1210,7 +1212,8 @@ function startAttackPhase() {
     playArenaSound(200, 'square', 0.3, 0.08); setTimeout(function() { playArenaSound(300, 'square', 0.2, 0.06); }, 100);
     var usedPositions = [];
     for (var i = 0; i < arenaTotalTargets; i++) { var x, y, tooClose, attempts = 0; do { x = 40 + Math.random() * 320; y = 80 + Math.random() * 340; tooClose = false; for (var p of usedPositions) { if (Math.sqrt((x - p.x) * (x - p.x) + (y - p.y) * (y - p.y)) < 60) { tooClose = true; break; } } attempts++; } while (tooClose && attempts < 50); usedPositions.push({ x: x, y: y }); arenaClickTargets.push({ x: x, y: y, radius: 26, hit: false, pulse: Math.random() * Math.PI * 2 }); }
-    var attackTimer = setInterval(function() { if (typeof _superState !== 'undefined' && (_superState.dioTimeStop > 0 || _superState.dioTeleportStop > 0)) return; arenaAttackTimeLeft--; document.getElementById("arenaBossName").innerText = arenaBoss + " — ⚡ БЕЙ! (" + arenaAttackTimeLeft + "с)"; var timerEl = document.getElementById("arenaTimer"); if (timerEl) timerEl.innerText = arenaAttackTimeLeft + "с"; playArenaSound(1000, 'square', 0.05, 0.02); if (arenaAttackTimeLeft <= 0) { clearInterval(attackTimer); applyArenaDamage(); } }, 1000);
+    var attackGeneration = arenaEncounterGeneration;
+    var attackTimer = setInterval(function() { if (!arenaActive || arenaPhase !== "attack" || arenaEncounterGeneration !== attackGeneration) { clearInterval(attackTimer); return; } if (typeof _superState !== 'undefined' && (_superState.dioTimeStop > 0 || _superState.dioTeleportStop > 0)) return; arenaAttackTimeLeft--; document.getElementById("arenaBossName").innerText = arenaBoss + " — ⚡ БЕЙ! (" + arenaAttackTimeLeft + "с)"; var timerEl = document.getElementById("arenaTimer"); if (timerEl) timerEl.innerText = arenaAttackTimeLeft + "с"; playArenaSound(1000, 'square', 0.05, 0.02); if (arenaAttackTimeLeft <= 0) { clearInterval(attackTimer); applyArenaDamage(); } }, 1000);
 }
 
 function applyArenaDamage() {
@@ -1268,7 +1271,8 @@ function applyArenaDamage() {
         }
         if (!isJoystickTrainingMode()) arenaBossMaxHP -= finalDmg;
         arenaShake = 20; screenFlash = 10; screenFlashColor = "#ffdd00"; arenaShockwaves.push({ x: 200, y: 250, r: 15, v: 14, life: 22, maxLife: 22, color: "rgba(255,255,255,0.9)" }); for (var j = 0; j < 30; j++) { var angle = Math.random() * Math.PI * 2; arenaParticles.push({ x: 200, y: 250, vx: Math.cos(angle) * 10, vy: Math.sin(angle) * 10, life: 35, maxLife: 35, color: "#ffdd00", size: 2 + Math.random() * 5 }); } }
-    setTimeout(function() { if (arenaBossMaxHP <= 0) { sfxArenaVictory(); winArena(); return; } startDodgePhase(); }, 1500);
+    var damageGeneration = arenaEncounterGeneration;
+    setTimeout(function() { if (!arenaActive || arenaEncounterGeneration !== damageGeneration || arenaPhase !== "attack") return; if (arenaBossMaxHP <= 0) { sfxArenaVictory(); winArena(); return; } startDodgePhase(); }, 1500);
 }
 
 function spawnBlaster(w) {
@@ -2868,7 +2872,31 @@ function spawnAttack() {
     }
 }
 
+// Передача общего canvas самостоятельной второй фазе Кайдо, без победы/награды.
+window.MBReleaseArenaForKaido = function() {
+    if (!arenaActive || arenaCurrentWave !== 750) return false;
+    arenaEncounterGeneration++;
+    arenaActive = false;
+    if (arenaAttackInterval) clearInterval(arenaAttackInterval);
+    if (arenaDodgeTimerInterval) clearInterval(arenaDodgeTimerInterval);
+    if (arenaPhaseTimeout) clearTimeout(arenaPhaseTimeout);
+    if (wallWarningTimer) clearTimeout(wallWarningTimer);
+    arenaAttackInterval = arenaDodgeTimerInterval = arenaPhaseTimeout = wallWarningTimer = null;
+    if (animFrameId !== null) {
+        if (arenaUsesHybridFPS && typeof window.MBStopHybridLoop === "function") window.MBStopHybridLoop(animFrameId);
+        else cancelAnimationFrame(animFrameId);
+    }
+    animFrameId = null; arenaUsesHybridFPS = false;
+    arenaPhase = "dodge"; arenaExtendedState = null; wallGapIndicator = null;
+    attacks = []; arenaBlasters = []; arenaClickTargets = []; arenaParticles = [];
+    floatingTexts = []; arenaTrail = []; arenaShockwaves = [];
+    joystickActive = false; joystickId = null; arenaKarma = 0;
+    stopArenaAmbient();
+    return true;
+};
+
 function stopArena() {
+    arenaEncounterGeneration++;
     if (arenaDodgeTimerInterval) { clearInterval(arenaDodgeTimerInterval); arenaDodgeTimerInterval = null; }
     if (arenaPhaseTimeout) { clearTimeout(arenaPhaseTimeout); arenaPhaseTimeout = null; }
     if (wallWarningTimer) { clearTimeout(wallWarningTimer); wallWarningTimer = null; }

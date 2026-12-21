@@ -215,7 +215,7 @@
 
     function isBattleActive() {
         try {
-            var getters = ['getArenaActive', 'getLivingStoneActive', 'getWaystarActive', 'getRWBActive'];
+            var getters = ['getArenaActive', 'MBKaidoIsActive', 'getLivingStoneActive', 'getWaystarActive', 'getRWBActive'];
             for (var i = 0; i < getters.length; i++) {
                 if (typeof window[getters[i]] === 'function' && window[getters[i]]() === true) return true;
             }
