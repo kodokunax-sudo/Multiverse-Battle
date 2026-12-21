@@ -535,7 +535,7 @@
     }
 
     function isLivingStoneContext(ctx) {
-        return !!ctx && (ctx.type === "stone" || ctx.type === "stonesuper");
+        return !!ctx && (ctx.type === "stone" || ctx.type === "stoneSuper");
     }
 
     function getLivingStoneGERMod(ctx, current) {
