@@ -1880,7 +1880,7 @@
                     <div class="shop-item">
                         <div>
                             <strong>🎞️ Ограничение FPS</strong>
-                            <div style="font-size:12px;color:#aaa;margin-top:4px;">Предел для основного цикла. Симуляция остаётся на 60 Гц, поэтому обычные сцены не превысят 60 FPS; отдельные специальные бои сохраняют свой внутренний лимит.</div>
+                            <div style="font-size:12px;color:#aaa;margin-top:4px;">Обычная арена рисуется с выбранной частотой до 120 FPS, а игровые действия и попадания остаются на 60 Гц. Специальные бои используют собственные лимиты.</div>
                         </div>
                         <div>
                             <select id="fpsLimitSelect" onchange="changeFPSLimit(this.value)">
@@ -2548,7 +2548,7 @@
 </div>
 
 <!-- ★★★ FPS-FIX ПОДКЛЮЧАЕТСЯ ПЕРВЫМ ★★★ -->
-<script src="fps-fix.js?v=6" defer></script>
+<script src="fps-fix.js?v=7" defer></script>
     <!-- Реестр изображений подключается до загрузчика ресурсов -->
 <script src="images.js?v=18" defer></script>
 <!-- Экран загрузки музыки и изображений -->
@@ -2562,7 +2562,7 @@
 <script src="pass.js?v=15" defer></script>
 <script src="dandy.js?v=9" defer></script>
 <script src="game.js?v=210" defer></script>
-<script src="battle.js?v=91" defer></script>
+<script src="battle.js?v=92" defer></script>
 <script src="supers.js?v=171" defer></script>
 <script src="anti_spiral_void_skill.js?v=15" defer></script>
 <script src="dio.js?v=28" defer></script>
