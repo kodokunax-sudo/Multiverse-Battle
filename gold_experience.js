@@ -1451,19 +1451,66 @@
         return path;
     }
 
+    function prioritizeCompanionAttacks(attacks, x, y, horizon, maxCount) {
+        if (!Array.isArray(attacks) || attacks.length <= maxCount) return attacks || [];
+        var ranked = [];
+        for (var i = 0; i < attacks.length; i++) {
+            var attack = attacks[i];
+            if (!attack || attack.state === "done" || attack.dioAggroNoPlayer ||
+                attack.dioStandHitOnce || attack._mbGEIgnored) continue;
+            var ax = Number.isFinite(Number(attack.x)) ? Number(attack.x) : Number(attack.targetX);
+            var ay = Number.isFinite(Number(attack.y)) ? Number(attack.y) : Number(attack.targetY);
+            if (!Number.isFinite(ax) && Number.isFinite(Number(attack.x1)) &&
+                Number.isFinite(Number(attack.x2))) ax = (Number(attack.x1) + Number(attack.x2)) * 0.5;
+            if (!Number.isFinite(ay) && Number.isFinite(Number(attack.y1)) &&
+                Number.isFinite(Number(attack.y2))) ay = (Number(attack.y1) + Number(attack.y2)) * 0.5;
+            if (!Number.isFinite(ax) || !Number.isFinite(ay)) {
+                if (Array.isArray(attack.path) && attack.path.length) {
+                    ax = Number(attack.path[0] && attack.path[0].x);
+                    ay = Number(attack.path[0] && attack.path[0].y);
+                }
+            }
+            if (!Number.isFinite(ax) || !Number.isFinite(ay)) {
+                ranked.push({ attack: attack, priority: -100 });
+                continue;
+            }
+            var speed = Math.hypot(Number(attack.vx) || 0, Number(attack.vy) || 0);
+            speed += Math.hypot(Number(attack.accelerationX) || Number(attack.accelX) || 0,
+                Number(attack.accelerationY) || Number(attack.accelY) || Number(attack.gravity) || 0) *
+                Math.min(20, horizon) * 0.5;
+            var radius = Math.max(Number(attack.radius) || 0, Number(attack.size) || 0,
+                Number(attack.width) || 0, Number(attack.height) || 0) * 0.5;
+            var type = String(attack.type || attack.kind || "").toLowerCase();
+            var broadHazard = type.indexOf("laser") !== -1 || type.indexOf("beam") !== -1 ||
+                type.indexOf("wall") !== -1 || type.indexOf("gate") !== -1 ||
+                type.indexOf("sweep") !== -1 || type.indexOf("well") !== -1 ||
+                type.indexOf("spike") !== -1 || type === "boss_dash";
+            var reachableDistance = speed * horizon + radius + 72;
+            var priority = Math.max(0, Math.hypot(x - ax, y - ay) - reachableDistance);
+            if (broadHazard) priority -= 180;
+            if (attack.state === "warning" || Number(attack.warning) > 0 ||
+                Number(attack.warningTimer) > 0) priority -= 70;
+            ranked.push({ attack: attack, priority: priority });
+        }
+        ranked.sort(function (a, b) { return a.priority - b.priority; });
+        var result = [];
+        for (var j = 0; j < ranked.length && result.length < maxCount; j++) {
+            result.push(ranked[j].attack);
+        }
+        return result;
+    }
+
     function findIncomingCompanionThreat(ctx) {
         var attacks = getAttackList(ctx);
         var waves = getCompanionShockwaves(ctx);
+        if (attacks.length > 32) attacks = prioritizeCompanionAttacks(attacks,
+            Number(state.x) || 200, Number(state.y) || 360, horizon || 280, 32);
         if (!attacks.length && !waves.length) return null;
 
         var skill = Math.max(0.14, Math.min(1, Number(state.aiSkill) || 0.94));
         var horizon = Math.round(190 + skill * 92);
-        var times = [];
-        for (var sampleTime = 0; sampleTime <= horizon;) {
-            times.push(sampleTime);
-            sampleTime += sampleTime < 24 ? 2 : (sampleTime < 72 ? 4 : 9);
-        }
-        if (times[times.length - 1] !== horizon) times.push(horizon);
+        var times = [0, 2, 4, 6, 8, 11, 14, 18, 22, 27, 33, 40,
+            48, 58, 70, 86, 106, 130, 158, 190, 228, horizon];
         var goalX = Number.isFinite(Number(state.moveTargetX)) ? Number(state.moveTargetX) : state.x;
         var goalY = Number.isFinite(Number(state.moveTargetY)) ? Number(state.moveTargetY) : state.y;
         var coastX = Math.max(18, Math.min(382, state.x + (Number(state.vx) || 0) * 9));
@@ -1597,7 +1644,9 @@
     function chooseSafeCompanionDodge(ctx, incoming) {
         var left = 20, right = 380, top = 12, bottom = 480;
         var livingStoneDodge = isLivingStoneContext(ctx);
-        var attacks = getAttackList(ctx);
+        var attacks = prioritizeCompanionAttacks(
+            getAttackList(ctx), state.x, state.y, 72, 32
+        );
         var waves = getCompanionShockwaves(ctx);
         var boss = getBossPosition(ctx, state.x, state.y);
         var goalX = Number.isFinite(Number(state.moveTargetX)) ? Number(state.moveTargetX) : boss.x;
@@ -1614,14 +1663,20 @@
             reducedMode = typeof window.MBShouldReduceBossEffects === "function" &&
                 window.MBShouldReduceBossEffects() === true;
         } catch (e) {}
-        var beamWidth = reducedMode ? 5 : 7;
-        var layers = reducedMode ? 8 : 12;
+        var beamWidth = reducedMode ? 4 : 6;
+        var layers = reducedMode ? 7 : 10;
         var framesPerLayer = 6;
-        var sampleEvery = 2;
         var maxHorizon = layers * framesPerLayer;
+        var fastestProjectile = 0;
+        for (var speedIndex = 0; speedIndex < attacks.length; speedIndex++) {
+            var trackedAttack = attacks[speedIndex];
+            fastestProjectile = Math.max(fastestProjectile,
+                Math.hypot(Number(trackedAttack && trackedAttack.vx) || 0,
+                    Number(trackedAttack && trackedAttack.vy) || 0));
+        }
         var branchOffsets = reducedMode
             ? [-2.15, -1.42, -0.72, 0, 0.72, 1.42, 2.15]
-            : [-2.45, -1.75, -1.05, -0.48, 0, 0.48, 1.05, 1.75, 2.45];
+            : [-2.2, -1.6, -1.0, -0.46, 0, 0.46, 1.0, 1.6, 2.2];
         var trainingBossKey = companionTrainingBossKey(ctx);
         var trainingAttackKey = incoming
             ? companionTrainingAttackKey(incoming.attack, incoming.attackType) : "unknown";
@@ -1679,7 +1734,8 @@
                         if (x !== nextX) vx *= -0.18;
                         if (y !== nextY) vy *= -0.18;
 
-                        if (frame % sampleEvery === 0 || frame === framesPerLayer) {
+                        var denseSampling = fastestProjectile >= 7 && elapsedBeforeLayer < 24;
+                        if ((denseSampling || frame % 2 === 0) && frame <= framesPerLayer) {
                             var absoluteFrame = elapsedBeforeLayer + frame;
                             var danger = companionRouteRiskAt(ctx, attacks, waves, x, y, absoluteFrame);
                             var timeWeight = 1.24 - Math.min(1, absoluteFrame / maxHorizon) * 0.38;
