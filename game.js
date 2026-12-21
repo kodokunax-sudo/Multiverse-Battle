@@ -1277,7 +1277,8 @@ function finishSlotLoad(slot) {
     loadArenaSettings();
     generateEnemy(); saveAll();
     processOfflineProgress();
-    if (!challenges.length || Date.now() - (lastChallengeReset || 0) >= 86400000) genChallenges();
+    if (!challenges.length || !challenges.every(function (challenge) { return challenge && challenge.questVersion === 2; }) ||
+        Date.now() - (lastChallengeReset || 0) >= 86400000) genChallenges();
     renderMyCards(); renderTeam(); renderAfkTeam(); renderEnemy(); renderPoints(); renderShop();
     renderUpgrades(); renderActiveBuffs(); renderDefeatHistory(); renderFreeSpins(); renderAchievements();
     renderChallenges(); renderBook(); renderCheckpoints(); renderRebirthInfo(); renderRebirthStats();
@@ -3774,6 +3775,7 @@ function createCard(r, options) {
     if (!isPreviewCard) {
         if (points > maxPoints) maxPoints = points;
         updateChallengeProgress("collectCards", 1);
+        if (["Легендарная", "Секретная", "Звёздная"].indexOf(r) !== -1) updateChallengeProgress("rareCards", 1);
     }
     return { id: Date.now() + Math.random() * 10000, name: n, rarity: r, damage: d, hp: hp, sellPrice: sp, speed: spd, ability: a, universe: u, unsellable: uns, preGroup: r === "Звёздная" ? (template.preGroup || "Секретная") : (template.preGroup || null), patchId: template.patchId || null, minRebirth: template.minRebirth || minRebirth, statusAbility: template.statusAbility || null, extraStatus: template.extraStatus || null, superAbility: template.superAbility || null, mastery: 1, masteryExp: 0, gurrenCard: template.gurrenCard === true, gurrenLevel: template.gurrenCard === true ? Math.max(1, Math.min(8, Number(template.gurrenLevel) || 1)) : null, gurrenUnlockedLevel: template.gurrenCard === true ? 1 : null, gurrenProgressionVersion: template.gurrenCard === true ? 1 : null };
 }
@@ -3807,8 +3809,8 @@ function checkAchievements() { if (totalWins >= 10 && !achievements.win10) { ach
 function claimCardByTimer() { let n = Date.now(); if (mode !== "moder" && lastCardClaimTime && (n - lastCardClaimTime) < 7200000) return; let c = createCard(getRandomRarity()); if (!c) return; myCards.push(c); lastCardClaimTime = n; saveAll(); renderMyCards(); updateClaimTimer(); sfxCardObtain(); }
 function updateClaimTimer() { let n = Date.now(), r = (mode !== "moder" && lastCardClaimTime) ? Math.max(0, 7200000 - (n - lastCardClaimTime)) : 0; let d = document.getElementById("claimTimer"); if (d) { if (r <= 0) d.innerHTML = "✅ Можно получать!"; else { let h = Math.floor(r / 3600000), m = Math.floor((r % 3600000) / 60000); d.innerHTML = '⏳ Доступно через: ' + h + 'ч ' + m + 'м'; } } }
 function checkFreeSpinReset() { let n = Date.now(); if (!lastFreeSpinReset) { lastFreeSpinReset = n; saveAll(); return; } let p = (n - lastFreeSpinReset) / 3600000; if (p >= 24) { let rs = Math.floor(p / 24); freeSpins += rs * 3; lastFreeSpinReset += rs * 86400000; saveAll(); } }
-function useFreeSpin() { if (freeSpins <= 0) return; let c = createCard(getRandomRarity()); if (!c) return; myCards.push(c); freeSpins--; saveAll(); renderMyCards(); sfxCardObtain(); }
-function buySpin() { if (mode !== "moder" && points < 150) return; if (mode !== "moder") points -= 150; let c = createCard(getRandomRarity()); if (!c) return; myCards.push(c); saveAll(); renderMyCards(); renderPoints(); sfxCardObtain(); }
+function useFreeSpin() { if (freeSpins <= 0) return; let c = createCard(getRandomRarity()); if (!c) return; myCards.push(c); freeSpins--; updateChallengeProgress("gachaSpins", 1); saveAll(); renderMyCards(); renderFreeSpins(); sfxCardObtain(); }
+function buySpin() { if (mode !== "moder" && points < 150) return; if (mode !== "moder") points -= 150; let c = createCard(getRandomRarity()); if (!c) return; myCards.push(c); updateChallengeProgress("gachaSpins", 1); saveAll(); renderMyCards(); renderPoints(); sfxCardObtain(); }
 function sellCard(idx) { let c = myCards[idx]; if (!c) return; if (c.rarity === "Звёздная") { if (typeof showFloatingText === "function") showFloatingText("🌟 Звёздных персонажей нельзя продавать!", "#c9eaff"); return; } if (c.unsellable) return; let requiresConfirmation = ["Мифическая", "Легендарная", "Секретная", "Босс"].includes(c.rarity); if (!requiresConfirmation) { doSellCard(idx); return; } if (confirm("⚠️ Вы точно хотите продать " + c.name + " (" + c.rarity + ")?")) doSellCard(idx); }
 function doSellCard(idx) {
     let c = myCards[idx];
@@ -4273,6 +4275,7 @@ function performGacha(type) {
 
     myCards.push(card);
     totalCardsObtained++;
+    updateChallengeProgress("gachaSpins", 1);
     if (points > maxPoints) maxPoints = points;
     if (!discoveredCards.includes(card.name)) discoveredCards.push(card.name);
     saveAll();
@@ -5270,8 +5273,9 @@ function victory() {
     }
     
     enemyStatuses.poisonDamage = 0; 
-    wave++; 
+    wave++;
     if (wave > highestWaveReached) highestWaveReached = wave;
+    updateChallengeProgress("waveReach", highestWaveReached);
     if (dekusNerfWaves > 0) dekusNerfWaves--; 
     increaseFatigue(); 
     clicksSinceLastCounter = 0; 
@@ -6264,8 +6268,114 @@ function submitCode() {
     renderActiveBuffs();
     updatePlayerStats();
 }
-function genChallenges() { let t = [ { name: "10 боссов", target: 10, reward: Math.floor(500 * getStarMult()), type: "bossKills", progress: 0 }, { name: "1000⭐", target: 1000, reward: Math.floor(300 * getStarMult()), type: "earnPoints", progress: 0 }, { name: "50 побед", target: 50, reward: Math.floor(400 * getStarMult()), type: "wins", progress: 0 }, { name: "10к урон", target: 10000, reward: Math.floor(350 * getStarMult()), type: "bigDamage", progress: 0 }, { name: "10 ур.", target: 10, reward: Math.floor(800 * getStarMult()), type: "levelUp", progress: playerLevel }, { name: "Усталость 0", target: 1, reward: Math.floor(200 * getStarMult()), type: "fatigueZero", progress: 0 }, { name: "5 карт", target: 5, reward: Math.floor(150 * getStarMult()), type: "collectCards", progress: myCards.length }, { name: "1000 кликов", target: 1000, reward: Math.floor(200 * getStarMult()), type: "totalClicksGoal", progress: 0 } ]; challenges = []; for (let i = 0; i < 3; i++) { let tp = t[Math.floor(Math.random() * t.length)]; challenges.push({ ...tp, id: Date.now() + i, completed: false }); } lastChallengeReset = Date.now(); saveAll(); renderChallenges(); }
-function updateChallengeProgress(tp, v) { if (!challenges || !challenges.length) return; let updated = false; challenges.forEach(ch => { if (!ch.completed && ch.type === tp) { ch.progress = (ch.progress || 0) + v; if (ch.type === "levelUp") ch.progress = playerLevel; if (ch.type === "collectCards") ch.progress = myCards.length; if (ch.type === "totalClicksGoal") ch.progress = totalClicks; if (ch.progress >= ch.target) { ch.completed = true; points += Math.floor(ch.reward * getStarMult()); if (points > maxPoints) maxPoints = points; addExp(Math.floor(ch.target * 2)); updated = true; showFloatingText("✅ Квест: " + ch.name + " +" + Math.floor(ch.reward * getStarMult()) + "⭐", "#2ecc71"); } } }); if (updated) { renderChallenges(); saveAll(); renderPoints(); } }
+let mbLastChallengeRenderAt = 0;
+function mbChallengeRewardSummary(r, stars) {
+    var p = [];
+    if (stars > 0) p.push("⭐ +" + stars.toLocaleString("ru-RU"));
+    if (r.freeSpins > 0) p.push("🎰 +" + r.freeSpins + " обычн. крут.");
+    if (r.legendaryTokens > 0) p.push("🟡 +" + r.legendaryTokens + " легенд.");
+    if (r.secretTokens > 0) p.push("🟣 +" + r.secretTokens + " секрет.");
+    if (r.starTokens > 0) p.push("🌟 +" + r.starTokens + " звёздн.");
+    if (r.powerPoints > 0) p.push("⚡ +" + r.powerPoints + " силы");
+    if (r.exp > 0) p.push("✨ +" + r.exp + " опыта");
+    return p.join(" · ");
+}
+function showChallengeCompletionNotification(ch, rewardText) {
+    try {
+        if (!document.body) return;
+        var host = document.getElementById("mbChallengeToastHost");
+        if (!host) {
+            host = document.createElement("div");
+            host.id = "mbChallengeToastHost";
+            host.style.cssText = "position:fixed;right:14px;bottom:16px;z-index:100500;display:flex;flex-direction:column;gap:9px;width:min(390px,calc(100vw - 28px));pointer-events:none;";
+            document.body.appendChild(host);
+        }
+        var toast = document.createElement("div");
+        toast.style.cssText = "padding:13px 15px;border-radius:15px;border:1px solid rgba(255,215,110,.65);background:linear-gradient(135deg,rgba(49,35,18,.97),rgba(22,20,37,.97));box-shadow:0 10px 34px rgba(0,0,0,.5);color:#fff;font-family:Nunito,Arial,sans-serif;opacity:0;transform:translateY(12px);transition:opacity .22s ease,transform .22s ease;";
+        var title = document.createElement("div"); title.textContent = "🏆 ИСПЫТАНИЕ ПРОЙДЕНО!";
+        title.style.cssText = "font-size:13px;font-weight:1000;color:#ffe08a;margin-bottom:4px;";
+        var name = document.createElement("div"); name.textContent = ch.name || "Ежедневный квест";
+        name.style.cssText = "font-size:14px;font-weight:900;margin-bottom:7px;";
+        var rewards = document.createElement("div"); rewards.textContent = rewardText || "Награда получена";
+        rewards.style.cssText = "font-size:11px;line-height:1.55;color:#d8f6df;font-weight:800;overflow-wrap:anywhere;";
+        toast.append(title,name,rewards); host.appendChild(toast);
+        while (host.children.length > 3) host.removeChild(host.firstChild);
+        requestAnimationFrame(function(){toast.style.opacity="1";toast.style.transform="translateY(0)";});
+        setTimeout(function(){if(!toast.parentNode)return;toast.style.opacity="0";toast.style.transform="translateY(8px)";setTimeout(function(){if(toast.parentNode)toast.remove();},260);},5200);
+    } catch (e) { console.warn("[MB QUEST] Уведомление:",e); }
+    if(typeof showFloatingText==="function")showFloatingText("🏆 ИСПЫТАНИЕ ПРОЙДЕНО!","#ffd66e");
+    if(typeof sfxUINotification==="function"){try{sfxUINotification();}catch(e){}}
+}
+function mbGrantChallengeReward(ch) {
+    var raw=ch.rewards&&typeof ch.rewards==="object"?ch.rewards:{stars:Number(ch.reward)||0};
+    var r={stars:Math.max(0,Math.floor(Number(raw.stars)||0)),exp:Math.max(0,Math.floor(Number(raw.exp)||0)),
+        freeSpins:Math.max(0,Math.floor(Number(raw.freeSpins)||0)),legendaryTokens:Math.max(0,Math.floor(Number(raw.legendaryTokens)||0)),
+        secretTokens:Math.max(0,Math.floor(Number(raw.secretTokens)||0)),starTokens:Math.max(0,Math.floor(Number(raw.starTokens)||0)),
+        powerPoints:Math.max(0,Math.floor(Number(raw.powerPoints)||0))};
+    var mult=typeof getStarMult==="function"?Math.max(1,Number(getStarMult())||1):1;
+    var paidStars=Math.floor(r.stars*mult);
+    if(paidStars>0){points=Math.max(0,Number(points)||0)+paidStars;maxPoints=Math.max(Number(maxPoints)||0,points);}
+    freeSpins=Math.max(0,Number(freeSpins)||0)+r.freeSpins;
+    legendaryGachaTokens=Math.max(0,Number(legendaryGachaTokens)||0)+r.legendaryTokens;
+    secretGachaTokens=Math.max(0,Number(secretGachaTokens)||0)+r.secretTokens;
+    starGachaTokens=Math.max(0,Number(starGachaTokens)||0)+r.starTokens;
+    if(r.powerPoints>0&&typeof window.getPowerPoints==="function"&&typeof window.setPowerPoints==="function")
+        window.setPowerPoints(Math.max(0,Number(window.getPowerPoints())||0)+r.powerPoints);
+    ch.rewardClaimed=true; ch.claimedAt=Date.now();
+    if(r.exp>0)addExp(r.exp);
+    var summary=mbChallengeRewardSummary(r,paidStars);
+    showChallengeCompletionNotification(ch,summary);
+}
+function genChallenges() {
+    var pool=[
+        {name:"Охота на титанов",description:"Победи 20 боссов. Обычные победы не засчитываются.",icon:"👹",tier:"rare",type:"bossKills",target:20,rewards:{stars:80000,exp:450,freeSpins:2,legendaryTokens:1}},
+        {name:"Покоритель арены",description:"Одержи 120 побед в обычных или АФК-боях.",icon:"⚔️",tier:"rare",type:"wins",target:120,rewards:{stars:110000,exp:650,freeSpins:2}},
+        {name:"Звёздный капитал",description:"Заработай 75 000 звёзд за время действия контракта.",icon:"💰",tier:"epic",type:"earnPoints",target:75000,rewards:{stars:150000,exp:700,freeSpins:2,legendaryTokens:1}},
+        {name:"Разрушитель миров",description:"Нанеси суммарно 1 500 000 урона в бою.",icon:"💥",tier:"epic",type:"bigDamage",target:1500000,rewards:{stars:170000,exp:850,freeSpins:1,secretTokens:1}},
+        {name:"Новый уровень силы",description:"Подними уровень игрока ещё на 4 уровня.",icon:"📈",tier:"rare",type:"levelUp",target:4,dynamicTarget:"playerLevel",rewards:{stars:125000,exp:800,freeSpins:2,legendaryTokens:1}},
+        {name:"Искусство отдыха",description:"Трижды полностью обнули усталость кнопкой отдыха.",icon:"🧘",tier:"rare",type:"fatigueZero",target:3,rewards:{stars:75000,exp:500,freeSpins:2}},
+        {name:"Коллекционер без тормозов",description:"Получи 10 новых карт любым способом.",icon:"🎴",tier:"rare",type:"collectCards",target:10,rewards:{stars:115000,exp:650,freeSpins:3}},
+        {name:"Пальцы мультивселенной",description:"Сделай 6 000 боевых кликов.",icon:"👆",tier:"common",type:"totalClicksGoal",target:6000,rewards:{stars:90000,exp:500,freeSpins:2}},
+        {name:"Крутильщик",description:"Проведи 6 успешных круток любого типа.",icon:"🎰",tier:"epic",type:"gachaSpins",target:6,rewards:{stars:130000,exp:700,freeSpins:2,secretTokens:1}},
+        {name:"Пробуждение мастерства",description:"Повышай суммарное мастерство карт на 4 уровня.",icon:"⭐",tier:"epic",type:"masteryLevels",target:4,rewards:{stars:180000,exp:850,freeSpins:2,legendaryTokens:1,powerPoints:15}},
+        {name:"За горизонтом",description:"Продвинь личный рекорд ещё на 75 волн.",icon:"🌊",tier:"legendary",type:"waveReach",target:75,dynamicTarget:"highestWave",rewards:{stars:220000,exp:900,freeSpins:2,secretTokens:1,starTokens:1}},
+        {name:"Охота за редкостями",description:"Получи 3 легендарные, секретные или звёздные карты.",icon:"💎",tier:"legendary",type:"rareCards",target:3,rewards:{stars:210000,exp:900,freeSpins:2,legendaryTokens:1,secretTokens:1,powerPoints:10}}
+    ];
+    var shuffled=pool.slice();
+    for(var i=shuffled.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var swap=shuffled[i];shuffled[i]=shuffled[j];shuffled[j]=swap;}
+    challenges=shuffled.slice(0,6).map(function(template,index){
+        var q=Object.assign({},template);q.id=String(Date.now())+"_"+index;q.questVersion=2;q.completed=false;q.rewardClaimed=false;
+        q.rewards=Object.assign({},template.rewards);q.progress=0;
+        if(template.dynamicTarget==="playerLevel"){q.progress=Math.max(1,Number(playerLevel)||1);q.target=q.progress+template.target;}
+        else if(template.dynamicTarget==="highestWave"){q.progress=Math.max(1,Number(highestWaveReached)||Number(wave)||1);q.target=Math.min(10000,q.progress+template.target);}
+        return q;
+    });
+    lastChallengeReset=Date.now();saveAll();renderChallenges();
+}
+function updateChallengeProgress(type,value) {
+    if(!Array.isArray(challenges)||!challenges.length||mode==="moder")return;
+    var amount=Number(value)||0,changed=false,completed=[];
+    challenges.forEach(function(ch){
+        if(!ch||ch.completed||ch.rewardClaimed||ch.type!==type)return;
+        var old=Math.max(0,Number(ch.progress)||0),target=Math.max(1,Number(ch.target)||1),next=old;
+        if(type==="levelUp")next=Math.max(old,Math.max(1,Number(playerLevel)||1));
+        else if(type==="waveReach")next=Math.max(old,amount);
+        else next=old+Math.max(0,amount);
+        next=Math.min(target,Math.max(0,next));
+        if(next===old)return;
+        ch.progress=next;changed=true;
+        if(next>=target){ch.completed=true;completed.push(ch);}
+    });
+    if(changed&&typeof window!=="undefined")window._needSave=true;
+    completed.forEach(mbGrantChallengeReward);
+    if(completed.length){
+        renderChallenges();saveAll(true);renderPoints();renderFreeSpins();
+        if(typeof renderGachaTab==="function")renderGachaTab();
+        if(typeof renderPowerPoints==="function")renderPowerPoints();
+    }else if(changed&&Date.now()-mbLastChallengeRenderAt>=1000){
+        mbLastChallengeRenderAt=Date.now();if(typeof renderChallenges==="function")renderChallenges();
+    }
+}
 
 function getRebirthRequirementInfo() {
     if (rebirthCount < REBIRTH_REQUIREMENTS.length) {
@@ -7214,7 +7324,8 @@ document.addEventListener("DOMContentLoaded", function () {
             updateClaimTimer(); 
             checkFreeSpinReset(); 
             checkGachaReset(); 
-            if (!challenges.length || Date.now() - (lastChallengeReset || 0) >= 86400000) genChallenges(); 
+            if (!challenges.length || !challenges.every(function (challenge) { return challenge && challenge.questVersion === 2; }) ||
+        Date.now() - (lastChallengeReset || 0) >= 86400000) genChallenges(); 
             // Combat clicks only mark the save dirty. Serializing the entire slot
             // every single second caused avoidable main-thread stalls on large collections.
             // Critical actions still call saveAll() directly and remain immediate.
