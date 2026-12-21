@@ -99,10 +99,13 @@
         markUntil: 0,
         markBossType: null,
         lastHitAt: 0,
-        lastHealAt: 0
+        lastHealAt: 0,
+        livingStoneMod: null
     };
     window.__mbGoldExperienceState = state;
     state.trainingPendingDecisions = Array.isArray(state.trainingPendingDecisions) ? state.trainingPendingDecisions : [];
+    state.livingStoneMod = state.livingStoneMod && typeof state.livingStoneMod === "object"
+        ? state.livingStoneMod : null;
     state.trainingRetryAt = Number(state.trainingRetryAt) || 0;
     state.trainingStartInFlight = false;
     state.trainingSessionStarted = false;
@@ -531,14 +534,92 @@
         return Math.max(7, size);
     }
 
+    function isLivingStoneContext(ctx) {
+        return !!ctx && (ctx.type === "stone" || ctx.type === "stonesuper");
+    }
+
+    function getLivingStoneGERMod(ctx, current) {
+        if (!isLivingStoneContext(ctx)) return null;
+        var mod = state.livingStoneMod;
+        var at = Number(current) || now();
+        if (!mod || !(Number(mod.until) > at)) {
+            if (mod) state.livingStoneMod = null;
+            return null;
+        }
+        return mod;
+    }
+
+    function getLivingStoneGERDamageMultiplier(ctx, isCombo) {
+        var mod = getLivingStoneGERMod(ctx);
+        if (!mod) return 1;
+        if (mod.type === 1) return isCombo ? 1.5 : 2;
+        if (mod.type === 5) return 1.25;
+        return 1;
+    }
+
+    function getLivingStoneGERAttackCooldownMultiplier(ctx) {
+        var mod = getLivingStoneGERMod(ctx);
+        if (!mod) return 1;
+        if (mod.type === 1) return 0.9;
+        if (mod.type === 2) return 0.5;
+        if (mod.type === 5) return 0.85;
+        return 1;
+    }
+
+    function getLivingStoneGERMudaCooldownMultiplier(ctx) {
+        var mod = getLivingStoneGERMod(ctx);
+        if (!mod) return 1;
+        if (mod.type === 2) return 0.75;
+        if (mod.type === 5) return 0.9;
+        return 1;
+    }
+
     function getCompanionMovementSpeed(ctx) {
         var speed = 4.5;
         try {
             if (ctx && typeof ctx.getHeartSpeed === "function") speed = Number(ctx.getHeartSpeed()) || speed;
         } catch (e) {}
-
+        var mod = getLivingStoneGERMod(ctx);
+        if (mod && mod.type === 3) speed *= 0.85;
+        if (mod && mod.type === 5) speed *= 1.35;
         return Math.max(0.5, Math.min(12, speed));
     }
+
+    window.MBGetGoldExperienceRequiemPosition = function () {
+        var ctx = getContext();
+        if (!isRequiemCompanionActive() || !isLivingStoneContext(ctx)) return null;
+        getLivingStoneGERMod(ctx);
+        return { x: Number(state.x) || 200, y: Number(state.y) || 360 };
+    };
+
+    window.MBGERApplyLivingStoneMod = function (mod) {
+        var ctx = getContext();
+        var modId = Number(mod && mod.id);
+        if (!isRequiemCompanionActive() || !isLivingStoneContext(ctx) ||
+            !Number.isInteger(modId) || modId < 1 || modId > 5) return false;
+        var cleanMod = mod && typeof mod === "object" ? mod : {};
+        var fallback = {
+            1: { name: "ДРОБОВИК", icon: "🎯", color: "#ff8800" },
+            2: { name: "САМОНАВЕДЕНИЕ", icon: "🧲", color: "#00d4ff" },
+            3: { name: "ЩИТ", icon: "🛡️", color: "#2ecc71" },
+            4: { name: "ОТРАЖЕНИЕ", icon: "🔷", color: "#00aaff" },
+            5: { name: "ПЕРЕГРУЗКА", icon: "⚡", color: "#ffd700" }
+        }[modId];
+        var duration = 10000;
+        var pickedAt = now();
+        state.livingStoneMod = {
+            type: modId,
+            name: String(cleanMod.name || fallback.name),
+            icon: String(cleanMod.icon || fallback.icon),
+            color: String(cleanMod.color || fallback.color),
+            startedAt: pickedAt,
+            until: pickedAt + duration,
+            duration: duration
+        };
+        toast("GER ПОЛУЧИЛ: " + state.livingStoneMod.icon + " " + state.livingStoneMod.name, state.livingStoneMod.color);
+        spawnHitEffect(state.x, state.y, state.livingStoneMod.color);
+        return true;
+    };
 
     function companionSegmentDistance(px, py, x1, y1, x2, y2) {
         var dx = x2 - x1, dy = y2 - y1, length2 = dx * dx + dy * dy;
@@ -1638,7 +1719,8 @@
         if (ctx.type !== "arena" && !target) return false;
         var current = now();
         var maxHp = getAttackBossMaxHp(ctx, target);
-        var damagePerHit = Math.max(1, Math.ceil(maxHp * GE_COMPANION_DAMAGE_RATE));
+        var damagePerHit = Math.max(1, Math.ceil(maxHp * GE_COMPANION_DAMAGE_RATE *
+            getLivingStoneGERDamageMultiplier(ctx, true)));
         var total = damagePerHit * GE_MUDA_HITS;
         var comboDuration = GE_MUDA_DURATION;
         var boss = target || getBossPosition(ctx, state.x, state.y);
@@ -1661,7 +1743,8 @@
         };
         state.comboCooldownUntil = current + comboDuration + 700;
         state.nextAttackAt = state.comboCooldownUntil;
-        state.nextMudaAt = current + 11000 + Math.random() * 6000;
+        state.nextMudaAt = current + (11000 + Math.random() * 6000) *
+            getLivingStoneGERMudaCooldownMultiplier(ctx);
         state.attackUntil = current + 150;
         state.attackFrame = 0;
         state.attackType = "muda";
@@ -1698,7 +1781,8 @@
         };
         state.comboCooldownUntil = current + duration + 700;
         state.nextAttackAt = state.comboCooldownUntil;
-        state.nextMudaAt = current + 11000 + Math.random() * 6000;
+        state.nextMudaAt = current + (11000 + Math.random() * 6000) *
+            getLivingStoneGERMudaCooldownMultiplier(ctx);
         state.attackUntil = current + 150;
         state.attackFrame = 0;
         state.attackType = "muda";
@@ -1886,9 +1970,12 @@
             targetType: ctx.type, targetId: target ? target.id : null,
             targetX: Number(boss.x) || state.x, targetY: Number(boss.y) || state.y,
             angle: angle, side: state.punchHand, startedAt: now(), duration: 235,
-            damage: Math.max(1, Math.ceil(maxHp * GE_COMPANION_DAMAGE_RATE)), hitDone: false
+            damage: Math.max(1, Math.ceil(maxHp * GE_COMPANION_DAMAGE_RATE *
+                getLivingStoneGERDamageMultiplier(ctx, false))), hitDone: false
         };
-        state.attackCooldown = 24 + Math.floor(Math.random() * 5);
+        var punchCooldown = 24 + Math.floor(Math.random() * 5);
+        punchCooldown *= getLivingStoneGERAttackCooldownMultiplier(ctx);
+        state.attackCooldown = Math.max(8, Math.floor(punchCooldown));
         state.attackUntil = now() + 235;
         state.attackType = "punch";
         state.lastAttackType = "punch";
@@ -2619,6 +2706,29 @@
             state.antiSpiralMugannTargetSide = null;
         }
 
+        var stoneModTarget = null;
+        if (!cloneMode && state.healState === "idle" && state.stunTimer <= 0 &&
+            isLivingStoneContext(ctx) &&
+            typeof window.MBLivingStoneGetModCapsules === "function") {
+            var stoneModCapsules = [];
+            try { stoneModCapsules = window.MBLivingStoneGetModCapsules() || []; } catch (e) {}
+            var nearestStoneModDistance = Infinity;
+            if (Array.isArray(stoneModCapsules)) {
+                for (var smi = 0; smi < stoneModCapsules.length; smi++) {
+                    var candidateMod = stoneModCapsules[smi];
+                    if (!candidateMod || !Number.isFinite(Number(candidateMod.x)) ||
+                        !Number.isFinite(Number(candidateMod.y))) continue;
+                    var candidateModDistance = Math.hypot(
+                        Number(candidateMod.x) - state.x, Number(candidateMod.y) - state.y
+                    );
+                    if (candidateModDistance < nearestStoneModDistance) {
+                        nearestStoneModDistance = candidateModDistance;
+                        stoneModTarget = candidateMod;
+                    }
+                }
+            }
+        }
+
         var goal;
         if (cloneMode) {
             var cloneGravity = antiInfo.gravity || { x: 0, y: 1 };
@@ -2652,6 +2762,13 @@
             };
             state.antiSpiralSealGoalX = Number(sealTarget.x);
             state.antiSpiralSealGoalY = Number(sealTarget.y);
+        } else if (stoneModTarget) {
+            goal = {
+                x: Math.max(18, Math.min(382, Number(stoneModTarget.x))),
+                y: Math.max(8, Math.min(482, Number(stoneModTarget.y)))
+            };
+            state.antiSpiralSealGoalX = null;
+            state.antiSpiralSealGoalY = null;
         } else {
             goal = chooseCompanionGoal(ctx, playerX, playerY, boss, frameScale);
             state.antiSpiralSealGoalX = null;
@@ -3327,6 +3444,29 @@
 
         if (state.combo) drawMudaBarrage(c, current);
         drawPunchEffects(c, current);
+
+        var activeStoneMod = getLivingStoneGERMod(ctx, current);
+        if (activeStoneMod) {
+            var modSecondsLeft = Math.max(0, (Number(activeStoneMod.until) - current) / 1000);
+            var modLabel = activeStoneMod.icon + " " + activeStoneMod.name + " " + modSecondsLeft.toFixed(1) + "с";
+            c.save();
+            c.globalAlpha = 0.82;
+            c.strokeStyle = activeStoneMod.color;
+            c.lineWidth = 2;
+            c.shadowColor = activeStoneMod.color;
+            c.shadowBlur = 7;
+            c.beginPath();
+            c.arc(state.x, state.y, size + 7, 0, Math.PI * 2);
+            c.stroke();
+            c.textAlign = "center";
+            c.font = "bold 10px Arial, sans-serif";
+            c.lineWidth = 2.5;
+            c.strokeStyle = "rgba(12,10,20,.9)";
+            c.strokeText(modLabel, state.x, state.y - size - 13);
+            c.fillStyle = activeStoneMod.color;
+            c.fillText(modLabel, state.x, state.y - size - 13);
+            c.restore();
+        }
     }
 
     window.MBGERPlayerTeacherSyncPosition = function (ctx) {
@@ -3607,6 +3747,7 @@
 
     function clearRequiemCompanion() {
         if (!state.active) return;
+        state.livingStoneMod = null;
         finishCompanionTrainingSession("aborted");
         state.active = false;
         state.activeUntil = 0;
@@ -3707,6 +3848,7 @@
         state.gerCharges = 0;
         state.markUntil = 0;
         state.markBossType = null;
+        state.livingStoneMod = null;
         state.charge = 0;
         if (typeof baseResetSupers === "function") return baseResetSupers.apply(this, arguments);
     };
@@ -3771,7 +3913,21 @@
         sourceAction.dioStandHitOnce = true;
         sourceAction._mbGERStandDamageRedirected = true;
         registerCompanionInterception(sourceAction);
-        return Math.max(1, Math.floor((Number(rawDamage) || 1) * 0.5));
+        var activeCtx = ctx || getContext();
+        var activeMod = getLivingStoneGERMod(activeCtx);
+        if (activeMod && activeMod.type === 4 && !sourceAction._mbGERLivingStoneReflectAttempted) {
+            sourceAction._mbGERLivingStoneReflectAttempted = true;
+            if (Math.random() < 0.75 &&
+                typeof window.MBLivingStoneGERReflectDamage === "function") {
+                var reflectedDamage = Math.max(1, Math.floor((Number(rawDamage) || 1) * 0.75));
+                if (window.MBLivingStoneGERReflectDamage(reflectedDamage) === true) {
+                    toast("ОТРАЖЕНИЕ GER · -" + reflectedDamage, "#8bdfff");
+                    spawnHitEffect(state.x, state.y, activeMod.color);
+                }
+            }
+        }
+        var redirectedDamageRatio = activeMod && activeMod.type === 3 ? 0.25 : 0.5;
+        return Math.max(1, Math.floor((Number(rawDamage) || 1) * redirectedDamageRatio));
     };
     // true means the action was cancelled. Repeated hits from the same attack
     // object remain cancelled without spending an additional charge.
