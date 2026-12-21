@@ -179,12 +179,12 @@
                 };
             }
             if (!asPotatoCanvasResolutionActive) {
-                c.width = 160;
-                c.height = 200;
-                c.style.imageRendering = "pixelated";
+                c.width = 256;
+                c.height = 320;
+                c.style.imageRendering = "auto";
                 asPotatoCanvasResolutionActive = true;
             }
-            asCanvasRenderScale = 0.4;
+            asCanvasRenderScale = 0.64;
             return;
         }
         if (!asPotatoCanvasResolutionActive) {
@@ -288,7 +288,7 @@
             const pulse = 1 + Math.sin(asFrame * .14 + seal.phase) * .12;
             c.save(); c.translate(seal.x, seal.y);
             c.globalAlpha = .76 + Math.sin(asFrame * .11 + seal.phase) * .18;
-            c.shadowColor = "#c576ff"; c.shadowBlur = asBossGlow(20);
+            c.shadowColor = "#c576ff"; c.shadowBlur = asFrameNoGlow ? 0 : (asBossGlow(20));
             c.strokeStyle = "#e5c5ff"; c.lineWidth = 1.8;
             c.beginPath(); c.arc(0, 0, seal.radius * 1.75 * pulse, 0, Math.PI * 2); c.stroke();
             c.rotate(now * .0015 + seal.phase);
@@ -517,7 +517,7 @@
                 c.strokeRect(g.x - 4, g.y - 4, g.w + 8, g.h + 8); c.setLineDash([]);
             }
             c.shadowColor = safe ? "#76ffff" : current ? "#5adfff" : "#a65dff";
-            c.shadowBlur = asBossGlow(safe ? 24 : current ? 16 : 10);
+            c.shadowBlur = asFrameNoGlow ? 0 : (asBossGlow(safe ? 24 : current ? 16 : 10));
             c.fillStyle = safe ? "rgba(104,255,255,.46)" : current ? "rgba(56,190,255,.42)" : "rgba(104,72,170,.48)";
             c.strokeStyle = safe ? "#e8ffff" : current ? "#8ef4ff" : "#bda5ff";
             c.lineWidth = safe ? 2.5 : 1.4;
@@ -783,9 +783,9 @@
         c.strokeStyle = "rgba(218,145,255,.92)";
         c.lineWidth = 1.3;
         c.shadowColor = "#bd68ff";
-        c.shadowBlur = asBossGlow(7);
+        c.shadowBlur = asFrameNoGlow ? 0 : (asBossGlow(7));
         c.strokeRect(boxX, boxY, boxW, boxH);
-        c.shadowBlur = 0;
+        c.shadowBlur = asFrameNoGlow ? 0 : (0);
         c.textAlign = "center";
         c.fillStyle = "#f4d8ff";
         c.font = "bold 9px monospace";
@@ -1201,7 +1201,7 @@
         c.globalAlpha = alpha;
         c.lineJoin = "round";
         c.shadowColor = "#ff174f";
-        c.shadowBlur = reduceGraphics ? 0 : 10;
+        c.shadowBlur = asFrameNoGlow ? 0 : (reduceGraphics ? 0 : 10);
 
         c.beginPath();
         c.moveTo(-w * .72, -h * .48);
@@ -1240,7 +1240,7 @@
         c.stroke();
 
         if (!reduceGraphics) {
-            c.shadowBlur = 6;
+            c.shadowBlur = asFrameNoGlow ? 0 : (6);
             c.strokeStyle = block.bright ? "#ffb3c2" : "rgba(255,66,103,.88)";
             c.lineWidth = Math.max(.55, scale * .9);
             c.beginPath();
@@ -1262,7 +1262,7 @@
         c.strokeStyle="#ff174f";
         c.lineWidth=1.5;
         c.shadowColor="#ff174f";
-        c.shadowBlur=reduceGraphics?2:16;
+        c.shadowBlur=asFrameNoGlow ? 0 : (reduceGraphics?2:16);
         c.beginPath();
         c.ellipse(centerX,centerY,30+build*22,34+build*28,0,0,Math.PI*2);
         c.stroke();
@@ -1287,7 +1287,7 @@
             c.globalAlpha=.12+pulse*.22;
             c.fillStyle="#ff315e";
             c.shadowColor="#ff174f";
-            c.shadowBlur=reduceGraphics?2:22;
+            c.shadowBlur=asFrameNoGlow ? 0 : (reduceGraphics?2:22);
             c.beginPath();c.arc(centerX,centerY,15+pulse*24,0,Math.PI*2);c.fill();
             c.restore();
         }
@@ -1325,7 +1325,7 @@
         c.lineJoin = "round";
         c.lineCap = "round";
         c.shadowColor = shard.glowColor;
-        c.shadowBlur = reduceGraphics ? 0 : 12;
+        c.shadowBlur = asFrameNoGlow ? 0 : (reduceGraphics ? 0 : 12);
 
         if (shard.shape === "ring" || shard.shape === "circle") {
             c.beginPath();
@@ -1366,7 +1366,7 @@
             if (reduceGraphics) {
                 // Keep the exact silhouette and color, but draw one crisp outline
                 // instead of two glowing strokes plus the internal white highlight.
-                c.shadowBlur = 0;
+                c.shadowBlur = asFrameNoGlow ? 0 : (0);
                 c.strokeStyle = shard.edgeColor;
                 c.lineWidth = Math.max(.85, r * .09);
                 c.stroke();
@@ -1374,7 +1374,7 @@
                 c.strokeStyle = shard.glowColor;
                 c.lineWidth = Math.max(1.3, r * .16);
                 c.stroke();
-                c.shadowBlur = 0;
+                c.shadowBlur = asFrameNoGlow ? 0 : (0);
                 c.strokeStyle = shard.edgeColor;
                 c.lineWidth = Math.max(.75, r * .075);
                 c.stroke();
@@ -1525,13 +1525,13 @@
     
                 // Only the protective field is translucent. Restore full opacity for the Mugann itself.
                 c.globalAlpha = 1;
-                c.shadowBlur = 0;
+                c.shadowBlur = asFrameNoGlow ? 0 : (0);
     
                 // The unmistakable wide, flattened disc above the body.
                 c.save();
                 c.translate(0, -29);
                 c.shadowColor = "#ff5d91";
-                c.shadowBlur = mugannLite ? 0 : 12;
+                c.shadowBlur = asFrameNoGlow ? 0 : (mugannLite ? 0 : 12);
                 c.fillStyle = "#4a4b53";
                 c.strokeStyle = "#171820";
                 c.lineWidth = 2.6;
@@ -1615,7 +1615,7 @@
                 // Thin hot-pink energy seams make it recognizably Mugann, not a generic drone.
                 c.strokeStyle = "#ff6d9d";
                 c.shadowColor = "#ff4f8e";
-                c.shadowBlur = mugannLite ? 0 : 7;
+                c.shadowBlur = asFrameNoGlow ? 0 : (mugannLite ? 0 : 7);
                 c.lineWidth = 1.45;
                 c.beginPath();
                 c.moveTo(-8,-10); c.lineTo(-2,-3); c.lineTo(0,7); c.lineTo(7,12);
@@ -1635,7 +1635,7 @@
                 c.lineTo(18,3); c.lineTo(3,4); c.closePath(); c.fill(); c.stroke();
                 c.fillStyle = mugann.flash > 0 ? "#ffffff" : "#ff7ca6";
                 c.shadowColor = "#ff5b93";
-                c.shadowBlur = mugannLite ? 1 : 14;
+                c.shadowBlur = asFrameNoGlow ? 0 : (mugannLite ? 1 : 14);
                 c.beginPath(); c.arc(18,0,3.2,0,Math.PI*2); c.fill();
                 if (mugann.fireTimer < 17) {
                     c.globalAlpha = .12 + .12 * Math.abs(Math.sin(asFrame * .35));
@@ -1696,9 +1696,9 @@
                 c.globalAlpha = 1;
                 c.fillStyle = "#ff287b";
                 c.shadowColor = "#ff287b";
-                c.shadowBlur = mugannLite ? 2 : 20;
+                c.shadowBlur = asFrameNoGlow ? 0 : (mugannLite ? 2 : 20);
                 c.beginPath(); c.arc(bullet.x,bullet.y,bullet.radius+1.6,0,Math.PI*2); c.fill();
-                c.shadowBlur = 0;
+                c.shadowBlur = asFrameNoGlow ? 0 : (0);
                 c.lineWidth = 1.8;
                 c.strokeStyle = "#3b1027";
                 c.stroke();
@@ -1829,7 +1829,7 @@
                 c.strokeStyle = pulse > 0 ? "#fff4fb" : "#ff8fc0";
                 c.lineWidth = pulse > 0 ? 4.5 : 3;
                 c.shadowColor = "#ff4f98";
-                c.shadowBlur = mugannLite ? 2 : 22;
+                c.shadowBlur = asFrameNoGlow ? 0 : (mugannLite ? 2 : 22);
                 c.beginPath(); c.ellipse(effect.x,effect.y,rx,ry,0,0,Math.PI*2); c.stroke();
                 c.globalAlpha = .5 * fadeOut;
                 c.strokeStyle = "#fff0f8";
@@ -1878,7 +1878,7 @@
                     c.strokeStyle = "#ffd98a";
                     c.lineWidth = Math.max(1, 3.5*(1-progress));
                     c.shadowColor = "#ff6b45";
-                    c.shadowBlur = 16;
+                    c.shadowBlur = asFrameNoGlow ? 0 : (16);
                     c.beginPath(); c.arc(effect.x,effect.y,radius*.78,0,Math.PI*2); c.stroke();
                     c.globalAlpha = fade*.78;
                     c.fillStyle = "#fff8df";
@@ -2249,7 +2249,7 @@
             c.save();
             c.globalAlpha = .22 + Math.abs(Math.sin(now / 130 + clone.phase)) * .14;
             c.strokeStyle = "#8e67ff"; c.lineWidth = 1.4;
-            c.shadowColor = "#a968ff"; c.shadowBlur = asBossGlow(14);
+            c.shadowColor = "#a968ff"; c.shadowBlur = asFrameNoGlow ? 0 : (asBossGlow(14));
             c.beginPath(); c.ellipse(clone.x, clone.y, 39, 49.4, Math.sin(now / 700 + clone.phase) * .12, 0, Math.PI * 2); c.stroke();
             c.restore();
             asDrawAntiSpiralHead(c, clone.x, clone.y, .86 * 1.3, now + clone.phase * 120, 1);
@@ -2498,11 +2498,11 @@
         const started = performance.now();
         function heart(x, y, scale, alpha) {
             ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale); ctx.globalAlpha = alpha;
-            ctx.fillStyle = "#ff315b"; ctx.shadowColor = "#ff315b"; ctx.shadowBlur = 18;
+            ctx.fillStyle = "#ff315b"; ctx.shadowColor = "#ff315b"; ctx.shadowBlur = asFrameNoGlow ? 0 : (18);
             ctx.beginPath(); ctx.moveTo(0, 18); ctx.bezierCurveTo(-9, 10, -30, -4, -26, -20);
             ctx.bezierCurveTo(-23, -34, -7, -34, 0, -21); ctx.bezierCurveTo(8, -35, 25, -32, 28, -19);
             ctx.bezierCurveTo(31, -4, 9, 10, 0, 18); ctx.closePath(); ctx.fill();
-            ctx.shadowBlur = 0; ctx.fillStyle = "#fff4f7";
+            ctx.shadowBlur = asFrameNoGlow ? 0 : (0); ctx.fillStyle = "#fff4f7";
             ctx.beginPath(); ctx.ellipse(-8,-16,3,4.5,-.1,0,Math.PI*2); ctx.ellipse(8,-16,3,4.5,.1,0,Math.PI*2); ctx.fill();
             ctx.restore();
         }
@@ -2998,6 +2998,7 @@
         asFrameFullGraphics = false;
         asFramePhoneGraphics = false;
         asFrameMediumGraphics = false;
+        asFrameNoGlow = false;
         asPerfFrameCount = 0; asPerfFrameTotalMs = 0; asPerfFrameMaxMs = 0;
         asPerfLastStats = { samples: 0, averageRenderMs: 0, maxRenderMs: 0, attacks: 0, turrets: 0, shards: 0 };
         if (typeof window.MBEndBossGraphicsModeForFight === "function") window.MBEndBossGraphicsModeForFight();
@@ -3104,7 +3105,7 @@
                     const p0=shot.trail[t-1],p1=shot.trail[t],f=t/shot.trail.length;
                     c.globalAlpha=(.14+.62*f)*(.65+shot.charge*.45);
                     c.strokeStyle=t%3===0?"#d3a4ff":"#65f5ff";
-                    c.shadowColor=c.strokeStyle;c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(7+shot.charge*17))):(7+shot.charge*17);
+                    c.shadowColor=c.strokeStyle;c.shadowBlur=asFrameNoGlow ? 0 : (reduceGraphics?Math.max(0,Math.min(3,(7+shot.charge*17))):(7+shot.charge*17));
                     c.lineWidth=(1.2+shot.charge*4.8)*f;
                     c.beginPath();c.moveTo(p0.x,p0.y);c.lineTo(p1.x,p1.y);c.stroke();
                 }
@@ -3112,9 +3113,9 @@
                 c.save(); c.translate(shot.x,shot.y); c.rotate(Math.atan2(shot.vy,shot.vx) + Math.PI/2);
                 const pulse=1+Math.sin(shot.phase*1.5)*.1;
                 const radius=shot.radius*(.94+shot.charge*.18)*pulse;
-                c.globalAlpha=.32;c.fillStyle="#62edff";c.shadowColor="#5eeeff";c.shadowBlur=asBossGlow(32);
+                c.globalAlpha=.32;c.fillStyle="#62edff";c.shadowColor="#5eeeff";c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(32));
                 c.beginPath();c.arc(0,0,radius*1.65,0,Math.PI*2);c.fill();
-                c.globalAlpha=1;c.shadowColor=shot.charge>.78?"#d19aff":"#55eaff";c.shadowBlur=asBossGlow(26+shot.charge*30);
+                c.globalAlpha=1;c.shadowColor=shot.charge>.78?"#d19aff":"#55eaff";c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(26+shot.charge*30));
                 if (reduceGraphics) {
                     c.fillStyle = shot.charge > .78 ? "#a56bff" : "#30c5ff";
                 } else {
@@ -3127,7 +3128,7 @@
                 c.lineTo(radius*.48,radius*.75);c.lineTo(0,radius*1.12);
                 c.lineTo(-radius*.48,radius*.75);c.lineTo(-radius*.76,-radius*.16);c.closePath();c.fill();
                 c.strokeStyle="#ffffff";c.lineWidth=1.7;c.stroke();
-                c.strokeStyle=shot.charge>.78?"#e4baff":"#bdfcff";c.lineWidth=1.6;c.shadowBlur=asBossGlow(18);
+                c.strokeStyle=shot.charge>.78?"#e4baff":"#bdfcff";c.lineWidth=1.6;c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(18));
                 c.beginPath();c.ellipse(0,0,radius*1.28,radius*.43,shot.phase,0,Math.PI*2);c.stroke();
                 c.beginPath();c.ellipse(0,0,radius*.84,radius*.28,-shot.phase*1.35,0,Math.PI*2);c.stroke();
                 c.globalAlpha=.95;c.lineWidth=1.4;
@@ -3242,6 +3243,7 @@
     let asPhoneAdaptiveLowGraphics = false;
     let asPhoneSlowFrameStreak = 0;
     let asFrameReduceGraphics = false;
+    let asFrameNoGlow = false;
     let asFrameFullGraphics = false;
     let asFramePhoneGraphics = false;
     let asFrameMediumGraphics = false;
@@ -3301,6 +3303,7 @@
     // Mobile Canvas blur is disproportionately expensive. Keep the visual hierarchy
     // but cap glow radii by device profile without changing attacks or hitboxes.
     function asBossGlow(value) {
+        if (asFrameNoGlow) return 0;
         const blur = Math.max(0, Number(value) || 0);
         if (asFrameReduceGraphics) return Math.min(3, blur);
         if (asFramePhoneGraphics) return Math.min(5, blur);
@@ -3313,7 +3316,7 @@
         const reduceGraphics = !!(asFrameReduceGraphics);
         c.save();c.translate(asPlayer.x,asPlayer.y-2);
         c.globalAlpha=.35+pct*.55;c.strokeStyle=pct>.8?"#ffffff":"#61eaff";
-        c.shadowColor=pct>.8?"#c08bff":"#39d9ff";c.shadowBlur=asBossGlow(8+pct*24);c.lineWidth=1.5+pct*2;
+        c.shadowColor=pct>.8?"#c08bff":"#39d9ff";c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(8+pct*24));c.lineWidth=1.5+pct*2;
         for(let i=0;i<3;i++){
             c.beginPath();c.ellipse(0,0,14+i*5,7+i*2,now*.006*(i%2?1:-1),0,Math.PI*1.7);c.stroke();
         }
@@ -3350,7 +3353,7 @@
             return;
         }
         const reduceGraphics = !!(asFrameReduceGraphics || asFramePhoneGraphics);
-        c.shadowColor="#33c7ff";c.shadowBlur=asBossGlow(18);
+        c.shadowColor="#33c7ff";c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(18));
         if (reduceGraphics) c.fillStyle = "#30c5ff";
         else {
             const g=c.createLinearGradient(-8,-10,8,9);g.addColorStop(0,"#c8f7ff");g.addColorStop(.45,"#30c5ff");g.addColorStop(1,"#0647ce");c.fillStyle=g;
@@ -3438,7 +3441,7 @@
         c.lineJoin = "round";
         c.lineCap = "round";
         c.shadowColor = "#e9e4ff";
-        c.shadowBlur = reduceGraphics ? 1.5 : 7;
+        c.shadowBlur = asFrameNoGlow ? 0 : (reduceGraphics ? 1.5 : 7);
 
         // Broad shoulders and a long black torso, like the reference silhouette.
         c.beginPath();
@@ -3454,7 +3457,7 @@
         c.fill();
 
         // A few long, uneven shoulder strands give the outline the chalk-sketched look.
-        c.shadowBlur = 0;
+        c.shadowBlur = asFrameNoGlow ? 0 : (0);
         c.strokeStyle = "#f8f6ff";
         c.globalAlpha = baseAlpha * .9;
         c.lineWidth = 1.05;
@@ -3482,7 +3485,7 @@
         ];
         c.strokeStyle = "#f7f4ff";
         c.shadowColor = "#ffffff";
-        c.shadowBlur = reduceGraphics ? 0 : 4;
+        c.shadowBlur = asFrameNoGlow ? 0 : (reduceGraphics ? 0 : 4);
         asDrawSketchPolyline(c, bodyContour, now, 1.2, reduceGraphics);
 
         // Large, smooth, almost featureless head.
@@ -3499,11 +3502,11 @@
 
         c.strokeStyle = "#fbfaff";
         c.shadowColor = "#ffffff";
-        c.shadowBlur = reduceGraphics ? 0 : 5;
+        c.shadowBlur = asFrameNoGlow ? 0 : (reduceGraphics ? 0 : 5);
         asDrawSketchEllipse(c, 0, -66, 42, 53, now, 2.5, reduceGraphics);
 
         // Fine white scratches travel across the cheeks and down into the shoulders.
-        c.shadowBlur = 0;
+        c.shadowBlur = asFrameNoGlow ? 0 : (0);
         c.lineCap = "round";
         for (let side = -1; side <= 1; side += 2) {
             for (let mark = 0; mark < 6; mark++) {
@@ -3563,7 +3566,7 @@
         c.strokeStyle = "#a04dff";
         c.lineWidth = 1.1;
         c.shadowColor = "#a04dff";
-        c.shadowBlur = reduceGraphics ? 0 : 7;
+        c.shadowBlur = asFrameNoGlow ? 0 : (reduceGraphics ? 0 : 7);
         c.beginPath();
         c.ellipse(x, y + 6, 99 * scale, 143 * scale, Math.sin(now * .0002) * .025, 0, Math.PI * 2);
         c.stroke();
@@ -3627,15 +3630,15 @@
             const phoneCache = !!(window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode());
             const potatoCache = window.__mbBossGraphicsModeForFight === "potato";
             if ((phoneCache || potatoCache) && imageWidth > 0 && imageHeight > 0) {
-                const maxTextureSide = potatoCache ? 80 : 256;
+                const maxTextureSide = potatoCache ? 160 : 256;
                 const scale = Math.min(1, maxTextureSide / Math.max(imageWidth, imageHeight));
                 const cacheCanvas = document.createElement("canvas");
                 cacheCanvas.width = Math.max(1, Math.round(imageWidth * scale));
                 cacheCanvas.height = Math.max(1, Math.round(imageHeight * scale));
                 const cacheContext = cacheCanvas.getContext("2d");
                 if (cacheContext) {
-                    cacheContext.imageSmoothingEnabled = !potatoCache;
-                    cacheContext.imageSmoothingQuality = potatoCache ? "low" : "medium";
+                    cacheContext.imageSmoothingEnabled = true;
+                    cacheContext.imageSmoothingQuality = "medium";
                     cacheContext.drawImage(decodedImage, 0, 0, cacheCanvas.width, cacheCanvas.height);
                     renderFrame = cacheCanvas;
                     asBossModelGifPhoneCache = true;
@@ -3712,8 +3715,8 @@
             (image !== asBossModelGif || image.complete)) {
             const sourceWidth = Number(image.displayWidth || image.naturalWidth || image.width) || 0;
             const sourceHeight = Number(image.displayHeight || image.naturalHeight || image.height) || 0;
-            if (sourceWidth > 80 && sourceHeight > 0) {
-                const cacheScale = Math.min(1, 80 / Math.max(sourceWidth, sourceHeight));
+            if (sourceWidth > 160 && sourceHeight > 0) {
+                const cacheScale = Math.min(1, 160 / Math.max(sourceWidth, sourceHeight));
                 const cacheWidth = Math.max(1, Math.round(sourceWidth * cacheScale));
                 const cacheHeight = Math.max(1, Math.round(sourceHeight * cacheScale));
                 if (!asBossModelGifPotatoCacheCanvas ||
@@ -3727,7 +3730,8 @@
                 const potatoCacheContext = asBossModelGifPotatoCacheCanvas.getContext("2d");
                 const cacheNow = performance.now();
                 if (potatoCacheContext && (!asBossModelGifPotatoCacheAt || cacheNow - asBossModelGifPotatoCacheAt >= 125)) {
-                    potatoCacheContext.imageSmoothingEnabled = false;
+                    potatoCacheContext.imageSmoothingEnabled = true;
+                    potatoCacheContext.imageSmoothingQuality = "medium";
                     potatoCacheContext.clearRect(0, 0, cacheWidth, cacheHeight);
                     potatoCacheContext.drawImage(image, 0, 0, cacheWidth, cacheHeight);
                     asBossModelGifPotatoCacheAt = cacheNow;
@@ -3768,7 +3772,7 @@
             c.globalAlpha = .36 + Math.sin(asFrame * .32) * .14;
             c.strokeStyle = "#e9ddff";
             c.shadowColor = "#b98cff";
-            c.shadowBlur = asBossGlow(9);
+            c.shadowBlur = asFrameNoGlow ? 0 : (asBossGlow(9));
             c.lineWidth = 1.7;
             c.beginPath();
             c.ellipse(asBoss.x, asBoss.y + 88, 61 + Math.sin(asFrame * .15) * 4,
@@ -3827,7 +3831,7 @@
             c.restore();
             return;
         }
-        c.globalCompositeOperation = "lighter";
+        c.globalCompositeOperation = asFrameNoGlow ? "source-over" : "lighter";
         const aura = c.createRadialGradient(0, 0, radius * .18, 0, 0, radius * 1.95);
         aura.addColorStop(0, warm ? "rgba(255,111,91,.36)" : "rgba(75,220,255,.38)");
         aura.addColorStop(.48, warm ? "rgba(198,53,112,.18)" : "rgba(67,91,255,.2)");
@@ -3905,7 +3909,7 @@
         c.globalAlpha = alpha * .82;
         c.strokeStyle = star;
         c.shadowColor = bright;
-        c.shadowBlur = reduce ? 0 : 9;
+        c.shadowBlur = asFrameNoGlow ? 0 : (reduce ? 0 : 9);
         c.lineWidth = 1.25;
         c.beginPath();
         c.ellipse(0, 0, radius * 1.24, radius * .38, rotation * .22, .08, Math.PI * 1.92);
@@ -3915,7 +3919,7 @@
 
     function asDrawRedHeart(c,x,y,now,shot) {
         c.save();c.translate(x,y);c.shadowColor="#ff233f";
-        c.shadowBlur = asBossGlow(shot ? 22 : 13);
+        c.shadowBlur = asFrameNoGlow ? 0 : (asBossGlow(shot ? 22 : 13));
         c.rotate(Math.sin(now/130)*.12);
         c.fillStyle=shot?"#ff4a52":"#ff203d";
         c.beginPath();c.moveTo(0,8);c.bezierCurveTo(-4,5,-12,-2,-11,-8);c.bezierCurveTo(-10,-16,-2,-15,0,-8);
@@ -4062,7 +4066,7 @@
                 const yy = top + phase, xx = left + width * lane;
                 c.strokeStyle = i % 2 ? "#66eaff" : "#c07aff";
                 c.shadowColor = c.strokeStyle;
-                c.shadowBlur = compact ? 0 : 8;
+                c.shadowBlur = asFrameNoGlow ? 0 : (compact ? 0 : 8);
                 c.beginPath();
                 c.moveTo(xx - 14, yy - 12);
                 c.quadraticCurveTo(xx + Math.sin(now / 390 + i) * 18, yy, xx + 12, yy + 15);
@@ -4140,13 +4144,13 @@
                 let sx,sy,back=0;
                 if(st<.62){sx=hx+16+st*190;sy=hy-8+i*7+Math.sin(st*14+i)*4;}
                 else {back=Math.min(1,(st-.62)/1.05);sx=hx+16+118*(1-back);sy=hy-8+i*7+back*34;}
-                c.save();c.globalAlpha=st<.62?1:Math.max(0,1-back*.55);c.strokeStyle="#ff354b";c.lineWidth=3;c.shadowColor="#ff173d";c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(15))):(15);
+                c.save();c.globalAlpha=st<.62?1:Math.max(0,1-back*.55);c.strokeStyle="#ff354b";c.lineWidth=3;c.shadowColor="#ff173d";c.shadowBlur=asFrameNoGlow ? 0 : (reduceGraphics?Math.max(0,Math.min(3,(15))):(15));
                 c.beginPath();c.moveTo(sx-24,sy-4);c.lineTo(sx+2,sy+1);c.stroke();c.restore();
-                c.save();c.translate(sx,sy);c.rotate(st*5);c.fillStyle="#ff263f";c.shadowColor="#ff2d48";c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(17))):(17);
+                c.save();c.translate(sx,sy);c.rotate(st*5);c.fillStyle="#ff263f";c.shadowColor="#ff2d48";c.shadowBlur=asFrameNoGlow ? 0 : (reduceGraphics?Math.max(0,Math.min(3,(17))):(17));
                 c.beginPath();c.moveTo(0,-7);c.lineTo(7,0);c.lineTo(0,7);c.lineTo(-7,0);c.closePath();c.fill();c.restore();
             }
             // A thin reality plane catches the shots; the Antispiralshchik does not move.
-            c.save();c.globalAlpha=.35+.18*Math.sin(now/42);c.strokeStyle="#c99aff";c.lineWidth=2;c.shadowColor="#ba59ff";c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(24))):(24);
+            c.save();c.globalAlpha=.35+.18*Math.sin(now/42);c.strokeStyle="#c99aff";c.lineWidth=2;c.shadowColor="#ba59ff";c.shadowBlur=asFrameNoGlow ? 0 : (reduceGraphics?Math.max(0,Math.min(3,(24))):(24));
             c.beginPath();c.moveTo(224,105);c.lineTo(224,337);c.stroke();
             for(let i=0;i<4;i++){c.beginPath();c.moveTo(211+i*6,155);c.lineTo(238-i*4,180+i*20);c.stroke();}
             c.restore();
@@ -4156,7 +4160,7 @@
         asCinematicArenaProgress=arena;
         if(arena>0){
             const w=30+arena*390,h=18+arena*345,top=278+arena*35;
-            c.save();c.globalAlpha=arena;c.strokeStyle="#7adfff";c.lineWidth=2;c.shadowColor="#7d3dff";c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(23))):(23);
+            c.save();c.globalAlpha=arena;c.strokeStyle="#7adfff";c.lineWidth=2;c.shadowColor="#7d3dff";c.shadowBlur=asFrameNoGlow ? 0 : (reduceGraphics?Math.max(0,Math.min(3,(23))):(23));
             c.fillStyle="rgba(34,13,77,.24)";c.fillRect((400-w)/2,top,w,h);c.strokeRect((400-w)/2,top,w,h);
             for(let i=0;i<7;i++){const xx=(400-w)/2+w*i/6;c.beginPath();c.moveTo(xx,top);c.lineTo(200+(xx-200)*.43,top-44*arena);c.stroke();}
             for(let i=0;i<4;i++){const yy=top+h*i/3;c.globalAlpha=arena*(.45+i*.12);c.beginPath();c.moveTo((400-w)/2,yy);c.lineTo((400+w)/2,yy);c.stroke();}
@@ -4178,7 +4182,7 @@
         else if(t>=16.65&&t<18.15) asDrawSpeech(c,"АНТИСПИРАЛЬЩИК","Тебе конец.",72,"#d4c4ff",now);
         if(t>=10.7&&t<14.6){
             // Muzzle flare on the red soul before each outgoing projectile.
-            c.save();c.globalAlpha=.65+.25*Math.sin(now/28);c.fillStyle="#ff223f";c.shadowColor="#ff173d";c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(20))):(20);
+            c.save();c.globalAlpha=.65+.25*Math.sin(now/28);c.fillStyle="#ff223f";c.shadowColor="#ff173d";c.shadowBlur=asFrameNoGlow ? 0 : (reduceGraphics?Math.max(0,Math.min(3,(20))):(20));
             c.beginPath();c.arc(hx+13,hy,4+Math.sin(now/26)*2,0,Math.PI*2);c.fill();c.restore();
         }
         asDrawRedHeart(c,hx,hy,now,t>=10.7&&t<14.6);
@@ -4337,7 +4341,7 @@
             c.globalAlpha = .7 - ring * .075;
             c.strokeStyle = ring % 2 ? "#79eaff" : "#d59aff";
             c.shadowColor = c.strokeStyle;
-            c.shadowBlur = asFrameReduceGraphics ? 2 : 13;
+            c.shadowBlur = asFrameNoGlow ? 0 : (asFrameReduceGraphics ? 2 : 13);
             c.beginPath();
             c.ellipse(0, 0, r, r * (.34 + progress * .08), ring * .13, 0, Math.PI * 1.82);
             c.stroke();
@@ -4364,7 +4368,7 @@
         c.rotate(spiral * 1.25);
         c.strokeStyle = "#79efff";
         c.shadowColor = "#9c67ff";
-        c.shadowBlur = asFrameReduceGraphics ? 2 : 14;
+        c.shadowBlur = asFrameNoGlow ? 0 : (asFrameReduceGraphics ? 2 : 14);
         c.lineWidth = 2;
         c.beginPath();
         c.ellipse(0, 0, 22 * (1 - eased * .65), 10 * (1 - eased * .65), spiral, 0, Math.PI * 1.7);
@@ -4669,28 +4673,28 @@
         c.globalAlpha = 1;
         c.strokeStyle = "#d9a5ff";
         c.shadowColor = "#994cff";
-        c.shadowBlur = reduceGraphics ? 4 : 24;
+        c.shadowBlur = asFrameNoGlow ? 0 : (reduceGraphics ? 4 : 24);
         c.lineWidth = 4;
         c.strokeRect(left, top, right - left, bottom - top);
         c.strokeStyle = "rgba(93,237,255,.75)";
         c.lineWidth = 1.2;
         c.strokeRect(left + 6, top + 6, right - left - 12, bottom - top - 12);
-        c.shadowBlur = 0;
+        c.shadowBlur = asFrameNoGlow ? 0 : (0);
         // Pocket lasers: clear warning lines first, then thick active beams with moving highlights.
         for(let i=0;i<asMiniLasers.length;i++){
             const laser=asMiniLasers[i],vertical=laser.orientation==="vertical";
             const start=vertical?top:left,end=vertical?bottom:right,coord=vertical?laser.x:laser.y;
             c.save();c.lineCap="round";c.strokeStyle=laser.color;c.shadowColor=laser.color;
             if(laser.warning>0){
-                c.globalAlpha=.45+Math.abs(Math.sin(now*.025))*.38;c.shadowBlur=reduceGraphics?3:16;c.lineWidth=2.2;c.setLineDash([8,6]);
+                c.globalAlpha=.45+Math.abs(Math.sin(now*.025))*.38;c.shadowBlur=asFrameNoGlow ? 0 : (reduceGraphics?3:16);c.lineWidth=2.2;c.setLineDash([8,6]);
                 c.beginPath();if(vertical){c.moveTo(coord,start);c.lineTo(coord,end);}else{c.moveTo(start,coord);c.lineTo(end,coord);}c.stroke();c.setLineDash([]);
                 c.globalAlpha=.85;c.lineWidth=1.2;
                 const tx=vertical?laser.x:asPlayer.x,ty=vertical?asPlayer.y:laser.y;
                 c.beginPath();c.arc(tx,ty,14+Math.sin(now*.03)*3,0,Math.PI*2);c.stroke();
                 c.beginPath();c.moveTo(tx-20,ty);c.lineTo(tx-8,ty);c.moveTo(tx+8,ty);c.lineTo(tx+20,ty);c.moveTo(tx,ty-20);c.lineTo(tx,ty-8);c.moveTo(tx,ty+8);c.lineTo(tx,ty+20);c.stroke();
             }else{
-                c.globalAlpha=.27;c.shadowBlur=reduceGraphics?4:28;c.lineWidth=23;c.beginPath();if(vertical){c.moveTo(coord,start);c.lineTo(coord,end);}else{c.moveTo(start,coord);c.lineTo(end,coord);}c.stroke();
-                c.globalAlpha=.92;c.shadowBlur=reduceGraphics?3:17;c.lineWidth=9;c.beginPath();if(vertical){c.moveTo(coord,start);c.lineTo(coord,end);}else{c.moveTo(start,coord);c.lineTo(end,coord);}c.stroke();
+                c.globalAlpha=.27;c.shadowBlur=asFrameNoGlow ? 0 : (reduceGraphics?4:28);c.lineWidth=23;c.beginPath();if(vertical){c.moveTo(coord,start);c.lineTo(coord,end);}else{c.moveTo(start,coord);c.lineTo(end,coord);}c.stroke();
+                c.globalAlpha=.92;c.shadowBlur=asFrameNoGlow ? 0 : (reduceGraphics?3:17);c.lineWidth=9;c.beginPath();if(vertical){c.moveTo(coord,start);c.lineTo(coord,end);}else{c.moveTo(start,coord);c.lineTo(end,coord);}c.stroke();
                 c.globalAlpha=1;c.strokeStyle="#ffffff";c.lineWidth=1.8;c.beginPath();if(vertical){c.moveTo(coord,start);c.lineTo(coord,end);}else{c.moveTo(start,coord);c.lineTo(end,coord);}c.stroke();
                 c.globalAlpha=.95;c.lineWidth=4;c.strokeStyle="#ffffff";
                 const fraction=((now*.28)%100)/100;
@@ -4708,7 +4712,7 @@
             c.globalAlpha = 0.8 + Math.sin(now * 0.008 + spiral.phase) * 0.18;
             c.strokeStyle = "#9af8ff";
             c.shadowColor = "#61eaff";
-            c.shadowBlur = reduceGraphics ? 3 : 17;
+            c.shadowBlur = asFrameNoGlow ? 0 : (reduceGraphics ? 3 : 17);
             c.lineWidth = 2.5;
             c.beginPath();
             c.arc(0, 0, 12 * pulse, 0, Math.PI * 1.72);
@@ -4727,7 +4731,7 @@
             c.globalAlpha = .86 + Math.sin(now * .006) * .1;
             c.strokeStyle = "#d6a0ff";
             c.shadowColor = "#b65cff";
-            c.shadowBlur = reduceGraphics ? 4 : 24;
+            c.shadowBlur = asFrameNoGlow ? 0 : (reduceGraphics ? 4 : 24);
             c.lineWidth = 2.8;
             c.beginPath();
             c.arc(0, 0, asMiniSealRadius * 1.55 * pulse, 0, Math.PI * 2);
@@ -4758,7 +4762,7 @@
             c.font = "bold 10px monospace";
             c.fillStyle = "#ecd8ff";
             c.shadowColor = "#b65cff";
-            c.shadowBlur = reduceGraphics ? 2 : 10;
+            c.shadowBlur = asFrameNoGlow ? 0 : (reduceGraphics ? 2 : 10);
             c.fillText("ПЕЧАТЬ", asMiniSealX, asMiniSealY - 34);
             if (!asMiniSealArmed) {
                 c.font = "bold 8px monospace";
@@ -4786,7 +4790,7 @@
         } else {
         c.scale(asPlayer.size/12,asPlayer.size/12);
         c.shadowColor = "#31dcff";
-        c.shadowBlur = reduceGraphics ? 3 : 25;
+        c.shadowBlur = asFrameNoGlow ? 0 : (reduceGraphics ? 3 : 25);
         c.fillStyle = "#36dfff";
         c.beginPath();
         c.moveTo(0, 7);
@@ -4805,14 +4809,14 @@
         c.globalAlpha = 0.48 + Math.sin(now * 0.012) * 0.22;
         c.strokeStyle = "#c58aff";
         c.shadowColor = "#a54dff";
-        c.shadowBlur = reduceGraphics ? 3 : 25;
+        c.shadowBlur = asFrameNoGlow ? 0 : (reduceGraphics ? 3 : 25);
         c.lineWidth = 2.3;
         c.beginPath();
         const miniVisualScale=asPlayer.size/12;
         c.ellipse(asPlayer.x, asPlayer.y, (22 + Math.sin(now * 0.009) * 4)*miniVisualScale, (17 + Math.sin(now * 0.008) * 3)*miniVisualScale, now * 0.001, 0, Math.PI * 2);
         c.stroke();
         c.restore();
-        c.shadowBlur = 0;
+        c.shadowBlur = asFrameNoGlow ? 0 : (0);
         c.globalAlpha = 1;
         c.fillStyle = "#f5eaff";
         c.textAlign = "center";
@@ -4858,7 +4862,7 @@
             const y = sy + (asPlayer.y - sy) * progress;
             c.fillStyle = i % 3 === 0 ? "#d8a4ff" : i % 3 === 1 ? "#5deaff" : "#ffffff";
             c.shadowColor = c.fillStyle;
-            c.shadowBlur = asBossGlow(9);
+            c.shadowBlur = asFrameNoGlow ? 0 : (asBossGlow(9));
             const size = 2 + (i % 4);
             c.fillRect(x, y, size, size);
         }
@@ -4933,6 +4937,7 @@
         const graphicsMode = window.__mbBossGraphicsModeForFight;
         const fullGraphicsForFight = graphicsMode === "full";
         const potatoLowResolution = potatoGraphics && asState !== "mini" && asState !== "pocketTransition";
+        asFrameNoGlow = potatoLowResolution;
         asSetPotatoRenderResolution(potatoLowResolution, false);
         const mediumGraphics = !!(window.MBIsMediumGraphics && window.MBIsMediumGraphics());
         const userReducedBossEffects = !fullGraphicsForFight &&
@@ -5033,8 +5038,8 @@
         c.fillStyle="rgba(0,0,0,.76)";c.fillRect(0,50,arenaLeft,450);c.fillRect(arenaLeft+asArenaWidth,50,400-(arenaLeft+asArenaWidth),450);
         const boxY=55+(445-asArenaHeight)/2;c.fillRect(arenaLeft,50,asArenaWidth,boxY-50);c.fillRect(arenaLeft,boxY+asArenaHeight,asArenaWidth,500-(boxY+asArenaHeight));
         asDrawArenaAtmosphere(c,now,arenaLeft,boxY,asArenaWidth,asArenaHeight);
-        c.strokeStyle="#8ceaff";c.lineWidth=2.5;c.shadowColor="#4bbcff";c.shadowBlur=asBossGlow(17);c.strokeRect(arenaLeft,boxY,asArenaWidth,asArenaHeight);
-        c.shadowColor="#b36cff";c.strokeStyle="rgba(187,127,255,.58)";c.lineWidth=1;c.strokeRect(arenaLeft+5,boxY+5,Math.max(0,asArenaWidth-10),Math.max(0,asArenaHeight-10));c.shadowBlur=0;
+        c.strokeStyle="#8ceaff";c.lineWidth=2.5;c.shadowColor="#4bbcff";c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(17));c.strokeRect(arenaLeft,boxY,asArenaWidth,asArenaHeight);
+        c.shadowColor="#b36cff";c.strokeStyle="rgba(187,127,255,.58)";c.lineWidth=1;c.strokeRect(arenaLeft+5,boxY+5,Math.max(0,asArenaWidth-10),Math.max(0,asArenaHeight-10));c.shadowBlur=asFrameNoGlow ? 0 : (0);
         // Small corner brackets make this feel like a framed boss arena, not a bare canvas.
         c.strokeStyle="rgba(202,239,255,.9)";c.lineWidth=2;
         [[arenaLeft+2,boxY+2,1,1],[arenaLeft+asArenaWidth-2,boxY+2,-1,1],[arenaLeft+2,boxY+asArenaHeight-2,1,-1],[arenaLeft+asArenaWidth-2,boxY+asArenaHeight-2,-1,-1]].forEach(function(p){
@@ -5052,7 +5057,7 @@
         if(now<asGravityTransitionUntil){
             const arrow=["↓","←","↑","→"][asGravityDirection];
             c.save();c.globalAlpha=.96;c.fillStyle="rgba(5,2,18,.94)";c.fillRect(42,101,316,62);
-            c.strokeStyle="#ff70eb";c.lineWidth=2;c.shadowColor="#d64cff";c.shadowBlur=asBossGlow(17);c.strokeRect(42,101,316,62);
+            c.strokeStyle="#ff70eb";c.lineWidth=2;c.shadowColor="#d64cff";c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(17));c.strokeRect(42,101,316,62);
             c.fillStyle="#ffb5f5";c.font="bold 25px monospace";c.textAlign="left";c.fillText(arrow,58,139);
             c.fillStyle="#ffffff";c.font="bold 13px monospace";c.textAlign="left";c.fillText("ГРАВИТАЦИЯ: "+asGravityLabels[asGravityDirection],102,125);
             c.fillStyle="#85eaff";c.font="bold 10px monospace";c.fillText("ТЯЖЕСТЬ ДЕЙСТВУЕТ В ЭТОМ НАПРАВЛЕНИИ",102,145);c.restore();
@@ -5095,11 +5100,11 @@
                         c.save();
                         if(path.length>1){
                             c.globalAlpha=.34;c.strokeStyle="#a76dff";c.lineWidth=2;
-                            c.shadowColor="#8b5dff";c.shadowBlur=asBossGlow(9);c.beginPath();
+                            c.shadowColor="#8b5dff";c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(9));c.beginPath();
                             c.moveTo(path[0].x,path[0].y);
                             for(let p=1;p<path.length;p++)c.lineTo(path[p].x,path[p].y);
                             c.stroke();
-                            c.globalAlpha=.76;c.fillStyle="#66eaff";c.shadowColor="#57dfff";c.shadowBlur=asBossGlow(12);
+                            c.globalAlpha=.76;c.fillStyle="#66eaff";c.shadowColor="#57dfff";c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(12));
                             const tail=path[path.length-1];c.beginPath();c.arc(tail.x,tail.y,3.5,0,Math.PI*2);c.fill();
                         }
                         c.restore();
@@ -5125,7 +5130,7 @@
                         c.save();
                         c.globalAlpha=.20;c.strokeStyle="#a46bff";c.lineWidth=2;c.beginPath();
                         c.moveTo(path[0].x,path[0].y);for(let p=1;p<path.length;p++)c.lineTo(path[p].x,path[p].y);c.stroke();
-                        c.lineCap="round";c.lineJoin="round";c.shadowColor="#ba62ff";c.shadowBlur=asBossGlow(17);
+                        c.lineCap="round";c.lineJoin="round";c.shadowColor="#ba62ff";c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(17));
                         for(let seg=0;seg<path.length-1;seg++){
                             if((a.hotUntil[seg]||0)<=asFrame)continue;
                             const p1=path[seg],p2=path[seg+1];
@@ -5139,7 +5144,7 @@
                             }
                         }
                         const ghost=path[index]||path[0];
-                        c.globalAlpha=.95;c.shadowColor="#63edff";c.shadowBlur=asBossGlow(25);c.fillStyle="#73f3ff";
+                        c.globalAlpha=.95;c.shadowColor="#63edff";c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(25));c.fillStyle="#73f3ff";
                         c.beginPath();c.moveTo(ghost.x,ghost.y+8);
                         c.bezierCurveTo(ghost.x-15,ghost.y-1,ghost.x-12,ghost.y-13,ghost.x-5,ghost.y-13);
                         c.bezierCurveTo(ghost.x-1,ghost.y-13,ghost.x,ghost.y-9,ghost.x,ghost.y-7);
@@ -5164,7 +5169,7 @@
                         c.globalAlpha=.18;c.strokeStyle="#ad6cff";c.lineWidth=2;c.setLineDash([4,7]);c.beginPath();
                         c.moveTo(path[0].x,path[0].y);for(let p=1;p<path.length;p++)c.lineTo(path[p].x,path[p].y);c.stroke();c.setLineDash([]);
                         const node=a.node||path[0],pulse=1+Math.sin(asFrame*.24)*.18;
-                        c.globalAlpha=.9;c.shadowColor="#5fefff";c.shadowBlur=asBossGlow(30);c.strokeStyle="#d7fcff";c.lineWidth=2.2;
+                        c.globalAlpha=.9;c.shadowColor="#5fefff";c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(30));c.strokeStyle="#d7fcff";c.lineWidth=2.2;
                         c.beginPath();c.arc(node.x,node.y,12*pulse,0,Math.PI*2);c.stroke();
                         c.globalAlpha=.34;c.fillStyle="#4be7ff";c.beginPath();c.arc(node.x,node.y,10*pulse,0,Math.PI*2);c.fill();
                         c.globalAlpha=1;c.strokeStyle="#ffffff";c.lineWidth=2;
@@ -5400,12 +5405,12 @@
                 if(a.kind==="sweep"){
                     if(a.warning>0){
                         a.warning-=asTimeScale;
-                        c.save();c.globalAlpha=.35+Math.abs(Math.sin(asFrame*.3))*.38;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(15);c.lineWidth=2;
+                        c.save();c.globalAlpha=.35+Math.abs(Math.sin(asFrame*.3))*.38;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(15));c.lineWidth=2;
                         c.setLineDash([9,6]);c.beginPath();c.moveTo(b.left,a.y);c.lineTo(b.right,a.y);c.stroke();c.setLineDash([]);
                         c.fillStyle="#ffffff";c.font="bold 10px monospace";c.textAlign="center";c.fillText("УДАР РУКОЙ — ПРЫГАЙ!",200,a.y-7);c.restore();
                     }else{
                         a.life-=asTimeScale;
-                        c.save();c.globalAlpha=.28;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(25);c.lineWidth=30;c.beginPath();c.moveTo(b.left,a.y);c.lineTo(b.right,a.y);c.stroke();
+                        c.save();c.globalAlpha=.28;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(25));c.lineWidth=30;c.beginPath();c.moveTo(b.left,a.y);c.lineTo(b.right,a.y);c.stroke();
                         c.globalAlpha=.95;c.lineWidth=8;c.beginPath();c.moveTo(b.left,a.y);c.lineTo(b.right,a.y);c.stroke();
                         c.globalAlpha=1;c.strokeStyle="#ffffff";c.lineWidth=1.5;c.beginPath();c.moveTo(b.left,a.y);c.lineTo(b.right,a.y);c.stroke();c.restore();
                         if(!a.hit && asPlayerTouchesSegment(b.left,a.y,b.right,a.y,20)){asDamagePlayer(a.damage,"УДАР ГРАНДЗЕБОМОЙ",a);a.hit=true;}
@@ -5420,7 +5425,7 @@
                         const lineX=side===1?wb.left+9:wb.right-9;
                         const lineY=side===2?wb.top+9:wb.bottom-9;
                         c.save();c.globalAlpha=.64+Math.abs(Math.sin(asFrame*.42))*.34;
-                        c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(25);c.lineWidth=3;
+                        c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(25));c.lineWidth=3;
                         c.setLineDash([10,6]);c.beginPath();
                         if(side%2===0){c.moveTo(wb.left+5,lineY);c.lineTo(wb.right-5,lineY);}
                         else{c.moveTo(lineX,wb.top+5);c.lineTo(lineX,wb.bottom-5);}
@@ -5456,7 +5461,7 @@
                     a.warning-=asTimeScale;
                     const wb=asBounds();
                     c.save();c.globalAlpha=.42+Math.abs(Math.sin(asFrame*.42))*.48;
-                    c.strokeStyle="#ff68d9";c.shadowColor="#ff46c8";c.shadowBlur=asBossGlow(16);c.lineWidth=2;
+                    c.strokeStyle="#ff68d9";c.shadowColor="#ff46c8";c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(16));c.lineWidth=2;
                     c.setLineDash([6,6]);c.beginPath();c.moveTo(a.x,wb.top+7);c.lineTo(a.x,wb.bottom-7);c.stroke();c.setLineDash([]);
                     c.fillStyle="#ffffff";c.font="bold 9px monospace";c.textAlign="center";
                     c.fillText("ОПАСНОСТЬ",a.x,wb.top+21);
@@ -5468,7 +5473,7 @@
                         a.timer=Math.max(0,a.timer-asTimeScale);
                         const pulse=1+Math.sin(asFrame*.22)*.12;
                         c.save();c.globalAlpha=.45+Math.abs(Math.sin(asFrame*.17))*.35;c.translate(a.x,a.y);
-                        c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(14);c.lineWidth=1.8;
+                        c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(14));c.lineWidth=1.8;
                         c.beginPath();c.arc(0,0,a.radius*pulse,0,Math.PI*2);c.stroke();
                         c.beginPath();c.arc(0,0,a.radius*.62,0,Math.PI*2);c.stroke();
                         c.beginPath();c.moveTo(-a.radius-7,0);c.lineTo(-a.radius*.48,0);c.moveTo(a.radius*.48,0);c.lineTo(a.radius+7,0);
@@ -5483,7 +5488,7 @@
                     }
                     if(a.burst){
                         const t=1-a.life/18;const radius=a.radius*(.6+t*.8);
-                        c.save();c.globalAlpha=Math.max(.08,a.life/18);c.strokeStyle=a.color;c.fillStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(20);c.lineWidth=3;
+                        c.save();c.globalAlpha=Math.max(.08,a.life/18);c.strokeStyle=a.color;c.fillStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(20));c.lineWidth=3;
                         c.beginPath();c.arc(a.x,a.y,radius,0,Math.PI*2);c.stroke();
                         c.globalAlpha=Math.max(.04,a.life/18)*.28;c.beginPath();c.arc(a.x,a.y,radius*.72,0,Math.PI*2);c.fill();c.restore();
                         if(!a.hit&&asPlayerTouchesCircle(a.x,a.y,a.radius,1)){asDamagePlayer(a.damage,"КОЛЛАПС ВЕРОЯТНОСТИ",a);a.hit=true;}
@@ -5499,7 +5504,7 @@
                             const pulse=1+Math.sin(asFrame*.32)*.12;
                             c.save();c.translate(a.x,a.y);
                             c.globalAlpha=.5+Math.abs(Math.sin(asFrame*.24))*.42;
-                            c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(24);c.lineWidth=2.2;
+                            c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(24));c.lineWidth=2.2;
                             const chargedWellRingCount = 4;
                             for(let ring=0;ring<chargedWellRingCount;ring++){
                                 const radius=(a.radius*.48+ring*13+charge*17)*pulse;
@@ -5515,7 +5520,7 @@
                             c.restore();
                             const warningBounds=asBounds();
                             c.save();c.fillStyle="rgba(4,2,16,.88)";c.fillRect(62,warningBounds.top+12,276,34);
-                            c.strokeStyle=a.color;c.lineWidth=1.5;c.shadowColor=a.color;c.shadowBlur=asBossGlow(12);c.strokeRect(62,warningBounds.top+12,276,34);
+                            c.strokeStyle=a.color;c.lineWidth=1.5;c.shadowColor=a.color;c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(12));c.strokeRect(62,warningBounds.top+12,276,34);
                             c.fillStyle="#ffffff";c.font="bold 11px monospace";c.textAlign="center";
                             c.fillText("⚠ ЧЁРНАЯ ДЫРА ЗАРЯЖАЕТСЯ",200,warningBounds.top+26);
                             c.fillStyle=a.color;c.font="bold 10px monospace";
@@ -5541,7 +5546,7 @@
                             const distortion=c.createRadialGradient(0,0,2,0,0,a.pullRadius*.56);
                             distortion.addColorStop(0,"rgba(0,0,0,.98)");distortion.addColorStop(.32,"rgba(4,2,18,.8)");distortion.addColorStop(.68,a.color+"22");distortion.addColorStop(1,"rgba(0,0,0,0)");
                             c.globalAlpha=.7;c.fillStyle=distortion;c.beginPath();c.arc(0,0,a.pullRadius*.56,0,Math.PI*2);c.fill();
-                            c.globalAlpha=.92;c.shadowColor=a.color;c.shadowBlur=32;
+                            c.globalAlpha=.92;c.shadowColor=a.color;c.shadowBlur=asFrameNoGlow ? 0 : (32);
                             const glow=c.createRadialGradient(0,0,2,0,0,a.radius*1.4);
                             glow.addColorStop(0,"rgba(5,4,20,.96)");glow.addColorStop(.42,a.color);glow.addColorStop(1,"rgba(5,4,20,0)");
                             c.fillStyle=glow;c.beginPath();c.arc(0,0,a.radius*1.4,0,Math.PI*2);c.fill();
@@ -5562,7 +5567,7 @@
                         }
                     }else{
                         const t=1-a.life/28;
-                        c.save();c.globalAlpha=Math.max(0,a.life/28);c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(18);c.lineWidth=2;
+                        c.save();c.globalAlpha=Math.max(0,a.life/28);c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(18));c.lineWidth=2;
                         c.beginPath();c.arc(a.x,a.y,12+t*a.radius,0,Math.PI*2);c.stroke();
                         c.restore();a.life-=asTimeScale;if(a.life<=0)asAttacks.splice(i,1);
                     }
@@ -5578,7 +5583,7 @@
                         const warnPulse=.32+Math.abs(Math.sin(asFrame*.28))*.32;
                         c.save();
                         c.fillStyle=a.color;c.globalAlpha=.075+warnPulse*.08;c.fillRect(bounds.left,startTop,bounds.right-bounds.left,height);
-                        c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(18);c.lineWidth=2;c.setLineDash([10,6]);
+                        c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(18));c.lineWidth=2;c.setLineDash([10,6]);
                         c.globalAlpha=.6+warnPulse*.35;c.strokeRect(bounds.left,startTop,bounds.right-bounds.left,height);c.setLineDash([]);
                         // Preview the zone's destination so the safe platforms are readable early.
                         const endTop=a.zone==="upper"?Math.min(bounds.bottom-height,startTop+travel):Math.max(bounds.top,startTop-travel);
@@ -5612,11 +5617,11 @@
                         } else {
                             const grad=c.createLinearGradient(0,zoneTop,0,zoneTop+height);
                             grad.addColorStop(0,"rgba(0,0,0,0)");grad.addColorStop(.18,a.color+"55");grad.addColorStop(.5,a.color+"99");grad.addColorStop(.82,a.color+"55");grad.addColorStop(1,"rgba(0,0,0,0)");
-                            c.fillStyle=grad;c.shadowColor=a.color;c.shadowBlur=28;c.fillRect(bounds.left,zoneTop,bounds.right-bounds.left,height);
+                            c.fillStyle=grad;c.shadowColor=a.color;c.shadowBlur=asFrameNoGlow ? 0 : (28);c.fillRect(bounds.left,zoneTop,bounds.right-bounds.left,height);
                         }
                         c.globalAlpha=.48;c.fillStyle=a.color;c.fillRect(bounds.left,zoneTop+height*.12,bounds.right-bounds.left,height*.76);
                         // Multiple moving filaments make it read as an enormous energized wall, not a thin line.
-                        c.globalAlpha=.8;c.lineWidth=2;c.strokeStyle="#ffffff";c.shadowColor=a.color;c.shadowBlur=asBossGlow(18);
+                        c.globalAlpha=.8;c.lineWidth=2;c.strokeStyle="#ffffff";c.shadowColor=a.color;c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(18));
                         const wallStripeCount = reduceBossEffects ? 2 : (phoneGraphics ? 4 : (mediumGraphics ? 5 : 7));
                         for(let stripe=0;stripe<wallStripeCount;stripe++){
                             const sy=zoneTop+((asFrame*4+stripe*29)%(Math.max(1,height)));
@@ -5649,7 +5654,7 @@
                     const lineCoord=vertical?a.x:a.y;
                     if(a.warning>0){
                         a.warning-=asTimeScale;
-                        c.save();c.globalAlpha=(barrier ? .45 : .35)+Math.abs(Math.sin(asFrame*.25))*.25;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(barrier?22:11);c.lineWidth=barrier?4:2;
+                        c.save();c.globalAlpha=(barrier ? .45 : .35)+Math.abs(Math.sin(asFrame*.25))*.25;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(barrier?22:11));c.lineWidth=barrier?4:2;
                         c.setLineDash([7,6]);c.beginPath();
                         if(vertical){c.moveTo(lineCoord,lineStart);c.lineTo(lineCoord,lineEnd);}
                         else{c.moveTo(lineStart,lineCoord);c.lineTo(lineEnd,lineCoord);}
@@ -5660,11 +5665,11 @@
                         a.life-=asTimeScale;
                         c.save();
                         
-                            c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(barrier?34:20);c.lineCap="round";
+                            c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(barrier?34:20));c.lineCap="round";
                             c.globalAlpha=barrier ? .3 : .27;c.lineWidth=beamWidth;c.beginPath();if(vertical){c.moveTo(lineCoord,lineStart);c.lineTo(lineCoord,lineEnd);}else{c.moveTo(lineStart,lineCoord);c.lineTo(lineEnd,lineCoord);}c.stroke();
                             c.globalAlpha=.95;c.lineWidth=barrier?Math.max(8,beamWidth*.3):8;c.beginPath();if(vertical){c.moveTo(lineCoord,lineStart);c.lineTo(lineCoord,lineEnd);}else{c.moveTo(lineStart,lineCoord);c.lineTo(lineEnd,lineCoord);}c.stroke();
-                            c.globalAlpha=1;c.strokeStyle="#ffffff";c.shadowBlur=asBossGlow(barrier?16:10);c.lineWidth=barrier?2.8:1.8;c.beginPath();if(vertical){c.moveTo(lineCoord,lineStart);c.lineTo(lineCoord,lineEnd);}else{c.moveTo(lineStart,lineCoord);c.lineTo(lineEnd,lineCoord);}c.stroke();
-                            c.strokeStyle="#ffffff";c.shadowColor=a.color;c.shadowBlur=asBossGlow(24);c.lineWidth=barrier?5:3;
+                            c.globalAlpha=1;c.strokeStyle="#ffffff";c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(barrier?16:10));c.lineWidth=barrier?2.8:1.8;c.beginPath();if(vertical){c.moveTo(lineCoord,lineStart);c.lineTo(lineCoord,lineEnd);}else{c.moveTo(lineStart,lineCoord);c.lineTo(lineEnd,lineCoord);}c.stroke();
+                            c.strokeStyle="#ffffff";c.shadowColor=a.color;c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(24));c.lineWidth=barrier?5:3;
                             for(let pulse=0;pulse<3;pulse++){
                                 const fraction=((asFrame*3.5+pulse*53)%100)/100;
                                 c.globalAlpha=.25+.6*Math.abs(Math.sin(asFrame*.17+pulse));
@@ -5700,12 +5705,12 @@
                     continue;
                 }
                 
-                    c.save();c.globalAlpha=a.homing?.72:.48;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(a.homing?22:14);c.lineWidth=a.homing?4:2.5;
+                    c.save();c.globalAlpha=a.homing?.72:.48;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(a.homing?22:14));c.lineWidth=a.homing?4:2.5;
                     c.beginPath();c.moveTo(a.x-a.vx*(a.homing?7:4),a.y-a.vy*(a.homing?7:4));c.lineTo(a.x+a.vx*1.5,a.y+a.vy*1.5);c.stroke();c.restore();
                     if(asFrame%3===0&&(a.homing||a.kind==="fall"||a.kind==="spiral")){
                         if (true) asParticles.push({x:a.x,y:a.y,vx:-a.vx*.18+(Math.random()-.5)*.7,vy:-a.vy*.18+(Math.random()-.5)*.7,life:12,maxLife:12,color:a.color,size:a.homing?2.8:1.8});
                     }
-                    c.save();c.translate(a.x,a.y);c.rotate(a.phase);c.shadowColor=a.color;c.shadowBlur=asBossGlow(a.homing?26:17);c.fillStyle=a.color;
+                    c.save();c.translate(a.x,a.y);c.rotate(a.phase);c.shadowColor=a.color;c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(a.homing?26:17));c.fillStyle=a.color;
                     if(a.kind==="ground"){
                     c.globalAlpha=.88;c.fillRect(-a.size,-a.size*.42,a.size*2,a.size*.84);
                     c.strokeStyle="#e1fbff";c.lineWidth=1;c.strokeRect(-a.size,-a.size*.42,a.size*2,a.size*.84);
@@ -5722,7 +5727,7 @@
                     c.beginPath();c.arc(0,0,a.size*(1+Math.sin(a.phase)*.08),0,Math.PI*2);c.fill();c.strokeStyle="#f1fdff";c.lineWidth=1;c.stroke();
                 }
                     if(a.kind==="orb"||a.homing){
-                        c.globalAlpha=.74;c.strokeStyle="#ffffff";c.lineWidth=1.1;c.shadowColor=a.color;c.shadowBlur=asBossGlow(18);
+                        c.globalAlpha=.74;c.strokeStyle="#ffffff";c.lineWidth=1.1;c.shadowColor=a.color;c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(18));
                         c.beginPath();c.arc(0,0,a.size*1.42+Math.sin(a.phase*1.7)*1.4,a.phase*.7,a.phase*.7+Math.PI*1.55);c.stroke();
                     }
                     c.restore();
@@ -5750,7 +5755,7 @@
             c.restore();
         }
         // Floating text, effects, and existing character super visuals.
-        for(let i=asTexts.length-1;i>=0;i--){const t=asTexts[i];t.y+=t.vy*asTimeScale;t.life-=asTimeScale;c.globalAlpha=Math.max(0,t.life/t.maxLife);c.fillStyle=t.color;c.shadowColor=t.color;c.shadowBlur=asBossGlow(8);c.textAlign="center";c.font="bold 12px monospace";c.fillText(t.text,t.x,t.y);if(t.life<=0)asTexts.splice(i,1);}
+        for(let i=asTexts.length-1;i>=0;i--){const t=asTexts[i];t.y+=t.vy*asTimeScale;t.life-=asTimeScale;c.globalAlpha=Math.max(0,t.life/t.maxLife);c.fillStyle=t.color;c.shadowColor=t.color;c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(8));c.textAlign="center";c.font="bold 12px monospace";c.fillText(t.text,t.x,t.y);if(t.life<=0)asTexts.splice(i,1);}
         c.globalAlpha=1;c.restore();
         asDrawPocketGateWarning(c, now);
         if(!reduceBossEffects && asFlash>0){c.save();c.globalAlpha=asFlash/35;c.fillStyle=asFlashColor;c.fillRect(0,0,400,500);c.restore();}
@@ -5788,7 +5793,7 @@
             const ax = Math.max(0, Math.min(400, asAimCursor.x));
             const ay = Math.max(45, Math.min(500, asAimCursor.y));
             c.globalAlpha = .9; c.strokeStyle = "#76f4ff"; c.lineWidth = 1.6;
-            c.shadowColor = "#53edff"; c.shadowBlur=asBossGlow(14);
+            c.shadowColor = "#53edff"; c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(14));
             c.setLineDash([5,5]); c.beginPath(); c.moveTo(asPlayer.x, asPlayer.y-5); c.lineTo(ax,ay); c.stroke(); c.setLineDash([]);
             c.beginPath(); c.arc(ax,ay,10+Math.sin(asFrame*.22)*1.5,0,Math.PI*2); c.stroke();
             c.beginPath(); c.moveTo(ax-17,ay); c.lineTo(ax-5,ay); c.moveTo(ax+5,ay); c.lineTo(ax+17,ay);
