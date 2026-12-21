@@ -6300,7 +6300,8 @@ function showChallengeCompletionNotification(ch, rewardText) {
         rewards.style.cssText = "font-size:11px;line-height:1.55;color:#d8f6df;font-weight:800;overflow-wrap:anywhere;";
         toast.append(title,name,rewards); host.appendChild(toast);
         while (host.children.length > 3) host.removeChild(host.firstChild);
-        requestAnimationFrame(function(){toast.style.opacity="1";toast.style.transform="translateY(0)";});
+        if (typeof requestAnimationFrame === "function") requestAnimationFrame(function(){toast.style.opacity="1";toast.style.transform="translateY(0)";});
+        else { toast.style.opacity="1"; toast.style.transform="translateY(0)"; }
         setTimeout(function(){if(!toast.parentNode)return;toast.style.opacity="0";toast.style.transform="translateY(8px)";setTimeout(function(){if(toast.parentNode)toast.remove();},260);},5200);
     } catch (e) { console.warn("[MB QUEST] Уведомление:",e); }
     if(typeof showFloatingText==="function")showFloatingText("🏆 ИСПЫТАНИЕ ПРОЙДЕНО!","#ffd66e");
@@ -6347,7 +6348,7 @@ function genChallenges() {
         var q=Object.assign({},template);q.id=String(Date.now())+"_"+index;q.questVersion=2;q.completed=false;q.rewardClaimed=false;
         q.rewards=Object.assign({},template.rewards);q.progress=0;
         if(template.dynamicTarget==="playerLevel"){q.progress=Math.max(1,Number(playerLevel)||1);q.target=q.progress+template.target;}
-        else if(template.dynamicTarget==="highestWave"){q.progress=Math.max(1,Number(highestWaveReached)||Number(wave)||1);q.target=Math.min(10000,q.progress+template.target);}
+        else if(template.dynamicTarget==="highestWave"){q.progress=Math.max(1,Number(highestWaveReached)||Number(wave)||1);q.target=q.progress+template.target;}
         return q;
     });
     lastChallengeReset=Date.now();saveAll();renderChallenges();
