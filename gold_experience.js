@@ -1814,10 +1814,10 @@
                         if (x !== nextX) vx *= -0.18;
                         if (y !== nextY) vy *= -0.18;
 
+                        var absoluteFrame = elapsedBeforeLayer + frame;
                         var denseSampling = elapsedBeforeLayer < 18 ||
                             (fastestProjectile >= 7 && elapsedBeforeLayer < 36);
                         if ((denseSampling || frame % 2 === 0) && frame <= framesPerLayer) {
-                            var absoluteFrame = elapsedBeforeLayer + frame;
                             var danger = companionRouteRiskAt(ctx, attacks, waves, x, y, absoluteFrame);
                             var timeWeight = 1.24 - Math.min(1, absoluteFrame / maxHorizon) * 0.38;
                             localScore -= danger.risk * timeWeight * 0.11;
@@ -1885,7 +1885,10 @@
                     if (incoming && incoming.risk) {
                         var incomingType = String(incoming.attackType ||
                             (incoming.attack && (incoming.attack.type || incoming.attack.kind)) || "").toLowerCase();
-                        if (incomingType === "ring" || incomingType.indexOf("shockwave") !== -1) {
+                        if (incoming.ringEscape) {
+                            // The ring-specific inward route score above owns this decision.
+                            // Do not reward standing outside the expanding circumference.
+                        } else if (incomingType === "ring" || incomingType.indexOf("shockwave") !== -1) {
                             // Measure clearance from the expanding circumference, not from
                             // its center. Rewarding distance from the center sent GER to corners.
                             var ringAttack = incoming.attack || {};
