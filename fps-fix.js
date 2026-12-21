@@ -20,7 +20,8 @@
     var FRAME_TIME = 1000 / TARGET_FPS;     // ~16.67 мс
     var DISPLAY_FPS_LIMIT = 60;             // User-selectable cap for the outer browser-frame loop.
     var DISPLAY_FRAME_TIME = 1000 / DISPLAY_FPS_LIMIT;
-    var lastAcceptedDisplayTime = null;
+    var lastDisplayRafTime = null;
+    var displayFrameAccumulator = DISPLAY_FRAME_TIME;
     var MAX_FRAME_TIME = 1000;              // Подхватываем фоновые интервалы без потери всего прошедшего времени
     var MAX_FRAMES_PER_LOOP = 60;           // Ограниченный догон симуляции после фоновой паузы
 
@@ -135,14 +136,29 @@
     // ========== ГЛАВНЫЙ ЛУП ==========
     function mainLoop(currentTime) {
         // Limit browser-frame scheduling without changing the fixed 60 Hz simulation.
-        // On a 120 Hz screen, a 60 cap accepts every second browser frame; on slower
-        // screens the physical refresh rate remains the natural upper bound.
-        if (!document.hidden && lastAcceptedDisplayTime !== null &&
-            currentTime - lastAcceptedDisplayTime < DISPLAY_FRAME_TIME - 0.5) {
-            scheduleMainLoop();
-            return;
+        // An accumulator handles fractional refresh ratios (for example 120 FPS on 144 Hz).
+        if (!document.hidden) {
+            if (lastDisplayRafTime === null) {
+                lastDisplayRafTime = currentTime;
+                displayFrameAccumulator = DISPLAY_FRAME_TIME;
+            } else {
+                var displayElapsed = Math.max(0, currentTime - lastDisplayRafTime);
+                lastDisplayRafTime = currentTime;
+                // Do not build a backlog when the monitor itself refreshes below the selected cap.
+                displayFrameAccumulator = Math.min(
+                    DISPLAY_FRAME_TIME,
+                    displayFrameAccumulator + displayElapsed
+                );
+            }
+            if (displayFrameAccumulator + 0.0001 < DISPLAY_FRAME_TIME) {
+                scheduleMainLoop();
+                return;
+            }
+            displayFrameAccumulator = Math.max(0, displayFrameAccumulator - DISPLAY_FRAME_TIME);
+        } else {
+            lastDisplayRafTime = null;
+            displayFrameAccumulator = DISPLAY_FRAME_TIME;
         }
-        if (!document.hidden) lastAcceptedDisplayTime = currentTime;
 
         var deltaTime = currentTime - lastTime;
         lastTime = currentTime;
@@ -215,7 +231,8 @@
         if (mainLoopId !== null) { originalCAF(mainLoopId); mainLoopId = null; }
         lastTime = performance.now();
         accumulator = 0;
-        lastAcceptedDisplayTime = null;
+        lastDisplayRafTime = null;
+        displayFrameAccumulator = DISPLAY_FRAME_TIME;
         if (document.hidden) scheduleMainLoop();
         else { isRunning = true; mainLoopId = originalRAF(mainLoop); }
     });
@@ -255,7 +272,8 @@
         if (nextLimit !== DISPLAY_FPS_LIMIT) {
             DISPLAY_FPS_LIMIT = nextLimit;
             DISPLAY_FRAME_TIME = 1000 / DISPLAY_FPS_LIMIT;
-            lastAcceptedDisplayTime = null;
+            lastDisplayRafTime = null;
+            displayFrameAccumulator = DISPLAY_FRAME_TIME;
             lastTime = performance.now();
             accumulator = 0;
         }
