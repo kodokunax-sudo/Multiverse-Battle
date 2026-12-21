@@ -4216,6 +4216,12 @@ n        }
         ls2CombatText("ПУТЕВОДНАЯ ЗВЕЗДА ОСЛЕПИЛА ЕГО!", "#f4eaff", 55);
         return true;
     };
+    window.MBLivingStoneSuperIsGERAnimation = function() {
+        if (!ls2Active) return false;
+        var phase = String(window.__mbLS2GreenPhase || "normal");
+        return ls2Phase === "intro" || phase === "chase" || phase === "escape";
+    };
+
     window.MBUpdateLivingStoneSuperPhase = function() {
         if (!window.livingStoneSuperActive || !ls2NativeMode) return;
         var phase = window.__mbLS2GreenPhase || "normal";
