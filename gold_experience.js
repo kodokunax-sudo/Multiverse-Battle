@@ -2417,6 +2417,7 @@
         if (!state.active || !isGERMain()) return;
         var current = now(), ctx = getContext();
         if (!ctx || typeof ctx.getHeartX !== "function" || typeof ctx.getHeartY !== "function") return;
+        if (!isLivingStoneContext(ctx) && state.livingStoneMod) state.livingStoneMod = null;
         requestCompanionTrainingStart(ctx, current);
         var frameScale = Math.max(0.35, Math.min(2.2, (Number(dt) || 16.667) / 16.667));
         var playerX = Number(ctx.getHeartX()) || 200;
