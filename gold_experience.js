@@ -1072,9 +1072,9 @@
     function chooseSafeCompanionDodge(ctx, incoming) {
         var left = 24, right = 376, top = 18, bottom = 474;
         // Score complete predicted escape paths across more lanes and distances.
-        var angles = 32;
-        var distances = [64, 92, 124, 160, 198, 232];
-        var futureTimes = [0, 3, 6, 10, 15, 21, 29, 39, 51, 66, 84, 105, 128];
+        var angles = 24;
+        var distances = [76, 112, 152, 188];
+        var futureTimes = [0, 4, 8, 13, 20, 29, 41, 56, 74];
         var attacks = getAttackList(ctx), waves = getCompanionShockwaves(ctx);
         var boss = getBossPosition(ctx, state.x, state.y);
         var currentSpeed = Math.hypot(Number(state.vx) || 0, Number(state.vy) || 0);
@@ -2667,12 +2667,12 @@
         if (incoming && incoming.time <= Math.round(190 + state.aiSkill * 92) &&
             (state.dodgeCooldown <= 0 || urgentThreat || state.healState !== "idle") &&
             (state.dodgePlanTimer <= 0 || urgentThreat || state.healState !== "idle" ||
-                (newThreat && incoming.time <= 22))) {
+                (newThreat && incoming.time <= 58))) {
             var safeTarget = chooseSafeCompanionDodge(ctx, incoming);
             state.moveTargetX = safeTarget.x;
             state.moveTargetY = safeTarget.y;
             state.wanderTimer = 28 + Math.floor((1 - state.aiSkill) * 12);
-            state.dodgePlanTimer = Math.max(13, Math.round(24 - state.aiSkill * 7));
+            state.dodgePlanTimer = Math.max(10, Math.round(19 - state.aiSkill * 2));
             state.lastThreatAttack = incoming.attack || null;
             if (newThreat && incoming.attack && Array.isArray(state.trainingPendingDecisions)) {
                 var trainingAlreadyPending = state.trainingPendingDecisions.some(function (entry) {
@@ -2729,8 +2729,8 @@
                 }
             }
             state.dodgeCooldown = incoming.time <= 12
-                ? Math.max(2, Math.round(6 - state.aiSkill * 3))
-                : Math.max(4, Math.round(10 - state.aiSkill * 5));
+                ? Math.max(3, Math.round(8 - state.aiSkill * 3))
+                : Math.max(6, Math.round(14 - state.aiSkill * 5));
             state.dodgeFlashTimer = 17;
             dodging = true;
             spawnHitEffect(state.x, state.y, "#ffe29a");
