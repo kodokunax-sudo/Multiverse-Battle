@@ -2577,6 +2577,38 @@
             state.antiSpiralSealTargetIndex = null;
         }
 
+        var mugannTarget = null;
+        if (!cloneMode && state.healState === "idle" && state.stunTimer <= 0 &&
+            Number(antiInfo && antiInfo.drillChargePct) < 50 &&
+            antiInfo && Array.isArray(antiInfo.muganns) && antiInfo.muganns.length) {
+            for (var mti = 0; mti < antiInfo.muganns.length; mti++) {
+                var possibleMugann = antiInfo.muganns[mti];
+                if (!possibleMugann) continue;
+                if (Number(possibleMugann.side) === Number(state.antiSpiralMugannTargetSide)) {
+                    mugannTarget = possibleMugann;
+                    break;
+                }
+            }
+            if (!mugannTarget) {
+                var nearestMugannDistance = Infinity;
+                for (var mni = 0; mni < antiInfo.muganns.length; mni++) {
+                    var candidateMugann = antiInfo.muganns[mni];
+                    if (!candidateMugann) continue;
+                    var candidateMugannDistance = Math.hypot(
+                        Number(candidateMugann.x) - state.x,
+                        Number(candidateMugann.y) - state.y
+                    );
+                    if (candidateMugannDistance < nearestMugannDistance) {
+                        nearestMugannDistance = candidateMugannDistance;
+                        mugannTarget = candidateMugann;
+                    }
+                }
+            }
+            state.antiSpiralMugannTargetSide = mugannTarget ? Number(mugannTarget.side) : null;
+        } else {
+            state.antiSpiralMugannTargetSide = null;
+        }
+
         var goal;
         if (cloneMode) {
             var cloneGravity = antiInfo.gravity || { x: 0, y: 1 };
@@ -2587,6 +2619,19 @@
                 x: Math.max(18, Math.min(382, playerX + cloneTangentX * cloneSide * 20)),
                 y: Math.max(8, Math.min(482, playerY + cloneTangentY * cloneSide * 20))
             };
+        } else if (mugannTarget) {
+            var fromMugannX = state.x - Number(mugannTarget.x);
+            var fromMugannY = state.y - Number(mugannTarget.y);
+            var fromMugannLength = Math.max(1, Math.hypot(fromMugannX, fromMugannY));
+            var mugannApproachDistance = 60;
+            goal = {
+                x: Math.max(18, Math.min(382,
+                    Number(mugannTarget.x) + fromMugannX / fromMugannLength * mugannApproachDistance)),
+                y: Math.max(8, Math.min(482,
+                    Number(mugannTarget.y) + fromMugannY / fromMugannLength * mugannApproachDistance))
+            };
+            state.antiSpiralSealGoalX = null;
+            state.antiSpiralSealGoalY = null;
         } else if (sealTarget) {
             var fromSealX = state.x - Number(sealTarget.x);
             var fromSealY = state.y - Number(sealTarget.y);
@@ -2729,6 +2774,15 @@
             state.y = Math.max(8, Math.min(482, nextY));
             if (state.x !== nextX) state.vx *= -0.18;
             if (state.y !== nextY) state.vy *= -0.18;
+        }
+
+        if (mugannTarget && !dodging && state.healState === "idle" &&
+            typeof window.MBAntiSpiralGERDestroyMugann === "function" &&
+            window.MBAntiSpiralGERDestroyMugann(mugannTarget.side, state.x, state.y)) {
+            state.antiSpiralMugannTargetSide = null;
+            state.attackUntil = current + 280;
+            state.attackType = "mugannPunch";
+            spawnHitEffect(state.x, state.y, "#ff83aa");
         }
 
         if (state.trail) {
