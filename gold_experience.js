@@ -487,12 +487,16 @@
                 var blasters = ctx.getBlasters();
                 if (Array.isArray(blasters)) list = list.concat(blasters);
             }
-            if (ctx && ctx.type === "stoneSuper") {
+            if (ctx && (ctx.type === "stone" || ctx.type === "stoneSuper")) {
+                // Both Living Stone contexts share the base attack array.
+                // The normal Stone context may not expose it through getAttacks(),
+                // so fetch it explicitly instead of leaving GER blind to its ring.
                 if (typeof window.MBLivingStoneGERGetBaseAttacks === "function") {
                     var baseStoneAttacks = window.MBLivingStoneGERGetBaseAttacks();
                     if (Array.isArray(baseStoneAttacks)) list = list.concat(baseStoneAttacks);
                 }
-                if (typeof window.MBGetLivingStoneSuperCompanionThreats === "function") {
+                if (ctx.type === "stoneSuper" &&
+                    typeof window.MBGetLivingStoneSuperCompanionThreats === "function") {
                     var primeThreats = window.MBGetLivingStoneSuperCompanionThreats();
                     if (Array.isArray(primeThreats)) list = list.concat(primeThreats);
                 }
@@ -1537,6 +1541,50 @@
         var earliest = null;
         var bestTime = Infinity;
 
+        // Expanding rings are special: their circumference moves toward GER even
+        // when neither of the ordinary predicted routes happens to sample a hit frame.
+        // Detect the crossing directly from the live ring geometry.
+        var directRingThreat = null;
+        var currentX = Number(state.x) || 200;
+        var currentY = Number(state.y) || 360;
+        var gerBodyRadius = getCompanionHitboxRadius(ctx);
+        for (var ringIndex = attacks.length - 1; ringIndex >= 0; ringIndex--) {
+            var ring = attacks[ringIndex];
+            if (!ring || String(ring.type || ring.kind || "").toLowerCase() !== "ring" ||
+                ring.state === "done" || ring.dioAggroNoPlayer || ring.dioStandHitOnce) continue;
+            var ringGrowth = Number(ring.growth) || Number(ring.expansionSpeed) ||
+                Number(ring.speed) || 0;
+            if (!(ringGrowth > 0)) continue;
+            var ringX = Number(ring.x), ringY = Number(ring.y);
+            if (!Number.isFinite(ringX) || !Number.isFinite(ringY)) continue;
+            var ringRadius = Math.max(0, Number(ring.radius) || Number(ring.currentRadius) || 0);
+            var ringMaximum = Number(ring.maxRadius);
+            var ringDistance = Math.hypot(currentX - ringX, currentY - ringY);
+            var ringSafety = Math.max(16,
+                (Number(ring.thickness) || 18) * 0.5 + gerBodyRadius + 10);
+            // Once the ring has already passed this radius, it is no longer an incoming threat.
+            if (ringDistance < ringRadius - ringSafety) continue;
+            if (Number.isFinite(ringMaximum) && ringDistance > ringMaximum + ringSafety) continue;
+            var contactRadius = ringDistance - ringSafety;
+            var contactTime = Math.max(0, (contactRadius - ringRadius) / ringGrowth);
+            if (contactTime > horizon) continue;
+            if (!directRingThreat || contactTime < directRingThreat.time) {
+                directRingThreat = {
+                    risk: {
+                        x: ringX, y: ringY, axis: "point",
+                        distance: Math.abs(ringDistance - ringRadius),
+                        radius: ringRadius, attack: ring, ringEscape: true
+                    },
+                    time: contactTime,
+                    attack: ring,
+                    attackType: "ring",
+                    predictedX: currentX,
+                    predictedY: currentY,
+                    ringEscape: true
+                };
+            }
+        }
+
         for (var r = 0; r < routes.length; r++) {
             var route = routes[r];
             for (var a = attacks.length - 1; a >= 0; a--) {
@@ -1568,6 +1616,9 @@
                     }
                 }
             }
+        }
+        if (directRingThreat && (!earliest || directRingThreat.time < earliest.time)) {
+            earliest = directRingThreat;
         }
         return earliest;
     }
@@ -1777,6 +1828,35 @@
                             localHardHits += ordinaryHardHits + ringHardHits * 0.2;
                             if (ordinaryHardHits > 0) localScore -= ordinaryHardHits * 32 * timeWeight;
                             if (ringHardHits > 0) localScore -= ringHardHits * 7 * timeWeight;
+                        }
+
+                        if (incoming && incoming.ringEscape && incoming.attack) {
+                            var escapeRing = incoming.attack;
+                            var escapeRingRadius = Math.max(0,
+                                Number(escapeRing.radius) || Number(escapeRing.currentRadius) || 0);
+                            var escapeRingGrowth = Number(escapeRing.growth) ||
+                                Number(escapeRing.expansionSpeed) || Number(escapeRing.speed) || 0;
+                            var escapeRingMax = Number(escapeRing.maxRadius);
+                            var predictedEscapeRadius = escapeRingRadius +
+                                escapeRingGrowth * absoluteFrame;
+                            if (Number.isFinite(escapeRingMax)) {
+                                predictedEscapeRadius = Math.min(predictedEscapeRadius, escapeRingMax);
+                            }
+                            var escapeCenterX = Number(escapeRing.x) || 0;
+                            var escapeCenterY = Number(escapeRing.y) || 0;
+                            var distanceFromRingCenter = Math.hypot(
+                                x - escapeCenterX, y - escapeCenterY
+                            );
+                            var innerSafeRadius = Math.max(0, predictedEscapeRadius -
+                                Math.max(18, (Number(escapeRing.thickness) || 18) * 0.5 +
+                                    getCompanionHitboxRadius(ctx) + 10));
+                            // The expanding edge sweeps outward. GER must cut inward
+                            // toward the center before it reaches his current radius.
+                            var outsideInnerSafeArea = Math.max(0,
+                                distanceFromRingCenter - innerSafeRadius);
+                            localScore -= outsideInnerSafeArea * 1.35;
+                            localScore += Math.max(0, innerSafeRadius -
+                                distanceFromRingCenter) * 0.12;
                         }
                     }
 
