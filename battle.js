@@ -1097,7 +1097,9 @@ function startArena(bossWave) {
     arenaUsesHybridFPS = false;
     startArenaAmbient();
     startDodgePhase();
-    arenaUsesHybridFPS = arenaCurrentWave !== 750 && arenaCurrentWave !== 1500 &&
+    // Phones keep the proven 60 Hz render cadence. A second full canvas redraw at
+    // 90/120 Hz can overload mobile GPUs without making the fixed 60 Hz simulation faster.
+    arenaUsesHybridFPS = !isMobile && arenaCurrentWave !== 750 && arenaCurrentWave !== 1500 &&
         typeof window.MBStartHybridLoop === "function";
     animFrameId = arenaUsesHybridFPS
         ? window.MBStartHybridLoop(renderArena)
