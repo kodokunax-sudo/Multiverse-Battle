@@ -522,7 +522,8 @@
 
     function startBossNotice(detail) {
         if (isOpen || !detail || !detail.buttonId || !onboardingWasStarted() ||
-            !isIntroCompleted() || slotData.mbBasicTutorialBossNoticeShown === true) return false;
+            !isIntroCompleted() || slotData.mbBasicTutorialBossNoticeShown === true ||
+            slotData.mbBasicTutorialBossExplained === true) return false;
         if (!document.getElementById("battleTab") ||
             !document.getElementById("battleTab").classList.contains("active")) return false;
         const button = document.getElementById(detail.buttonId);
@@ -638,7 +639,8 @@
     window.addEventListener("mb:boss-available", function (event) {
         const detail = event && event.detail ? event.detail : null;
         if (!detail || !onboardingWasStarted() || !isIntroCompleted() ||
-            slotData.mbBasicTutorialBossNoticeShown === true) return;
+            slotData.mbBasicTutorialBossNoticeShown === true ||
+            slotData.mbBasicTutorialBossExplained === true) return;
         pendingBossNotice = detail;
         window.setTimeout(tryShowPendingBossNotice, 350);
     });
