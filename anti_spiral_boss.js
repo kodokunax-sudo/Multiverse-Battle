@@ -5576,7 +5576,16 @@
             }
             if(typeof renderSuperVisuals==="function") {
                 const superRenderStartedAt = performance.now();
-                try{c.save();renderSuperVisuals(c);c.restore();}catch(e){}
+                const previousPhoneSuperScope = window.__mbPhoneSuperVfxScope;
+                if (phoneGraphics) window.__mbPhoneSuperVfxScope = true;
+                c.save();
+                try { renderSuperVisuals(c); }
+                catch(e) {}
+                finally {
+                    c.restore();
+                    if (previousPhoneSuperScope === undefined) delete window.__mbPhoneSuperVfxScope;
+                    else window.__mbPhoneSuperVfxScope = previousPhoneSuperScope;
+                }
                 asPerfSuperRenderFrameMs = Math.max(0, performance.now() - superRenderStartedAt);
             }
             if(typeof window.drawJoystick==="function"){try{window.drawJoystick();}catch(e){}}
