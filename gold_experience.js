@@ -2049,8 +2049,10 @@
         var currentHeight = state.x * normalX + state.y * normalY;
         var destinationHeight = destinationX * normalX + destinationY * normalY;
         var destinationTangent = destinationX * tangentX + destinationY * tangentY;
-        var routeIdentity = state.antiSpiralSealTargetIndex != null
-            ? Number(state.antiSpiralSealTargetIndex) : -1;
+        var routeIdentity = state.antiSpiralMugannTargetSide != null
+            ? "mugann:" + Number(state.antiSpiralMugannTargetSide)
+            : (state.antiSpiralSealTargetIndex != null
+                ? "seal:" + Number(state.antiSpiralSealTargetIndex) : "boss");
         if (state.antiSpiralRouteIdentity !== routeIdentity) {
             state.antiSpiralRouteIdentity = routeIdentity;
             state.antiSpiralRoutePlatformIndex = null;
@@ -2070,8 +2072,12 @@
             }
             if (!routePlatform) state.antiSpiralRoutePlatformIndex = null;
         }
+        var jumpMultiplierForRoute = (playerScale === 0.5 ? 0.65 : (playerScale === 2 ? 1.3 : 1)) * superSpeed;
+        var jumpVelocityForRoute = (23.2 / 1.5) * jumpMultiplierForRoute;
+        var maximumJumpHeight = Math.pow(jumpVelocityForRoute, 2) / (2 * 0.32) * 0.76;
         if (state.antiSpiralGrounded && destinationHeight > currentHeight + radius * 1.6) {
             var bestRouteScore = Infinity;
+            var currentTangent = state.x * tangentX + state.y * tangentY;
             for (var pi = 0; pi < platforms.length; pi++) {
                 var candidate = platforms[pi];
                 if (!candidate || candidate.index === state.antiSpiralPlatformIndex) continue;
@@ -2079,12 +2085,21 @@
                 var centerY = Number(candidate.y) + Number(candidate.h) / 2;
                 var candidateHeight = centerX * normalX + centerY * normalY;
                 var heightGain = candidateHeight - currentHeight;
-                if (heightGain < radius * 1.4 || heightGain > 250) continue;
-                if (candidateHeight > destinationHeight + 58) continue;
+                if (heightGain < radius * 1.4 || heightGain > Math.min(260, maximumJumpHeight)) continue;
+                if (candidateHeight > destinationHeight + radius * 1.3) continue;
                 var candidateTangent = centerX * tangentX + centerY * tangentY;
-                var surfaceDistance = Math.hypot(centerX - destinationX, centerY - destinationY);
-                var score = surfaceDistance + Math.abs(destinationHeight - candidateHeight) * 0.24 +
-                    Math.abs(destinationTangent - candidateTangent) * 0.10;
+                var tangentGap = Math.abs(candidateTangent - currentTangent);
+                var tangentHalfWidth = Math.abs(tangentX) > 0.5
+                    ? Number(candidate.w) * 0.5 : Number(candidate.h) * 0.5;
+                var energy = jumpVelocityForRoute * jumpVelocityForRoute - 2 * 0.32 * heightGain;
+                if (energy <= 0) continue;
+                var airtime = (jumpVelocityForRoute + Math.sqrt(energy)) / 0.32;
+                var tangentReach = Math.max(42, 6.2 * speedMultiplier * airtime * 0.58);
+                if (tangentGap > tangentReach + tangentHalfWidth - radius * 0.35) continue;
+                var remainingHeight = Math.max(0, destinationHeight - candidateHeight);
+                var remainingTangent = Math.abs(destinationTangent - candidateTangent);
+                var score = remainingHeight * 0.9 + tangentGap * 0.65 +
+                    remainingTangent * 0.12 + Math.max(0, heightGain - maximumJumpHeight * 0.72) * 0.08;
                 if (score < bestRouteScore) {
                     bestRouteScore = score;
                     routePlatform = candidate;
@@ -2108,11 +2123,19 @@
 
         // A jump is an explicit AI action, even when the next platform is sideways.
         var jumpDot = mx * normalX + my * normalY;
-        var needsPlatformJump = destinationHeight > currentHeight + radius * 1.6;
-        if (state.antiSpiralGrounded && (needsPlatformJump || jumpDot > 0.58)) {
+        var landingHeight = destinationHeight;
+        if (routePlatform) {
+            var routeCenterX = Number(routePlatform.x) + Number(routePlatform.w) / 2;
+            var routeCenterY = Number(routePlatform.y) + Number(routePlatform.h) / 2;
+            landingHeight = routeCenterX * normalX + routeCenterY * normalY;
+        }
+        var needsPlatformJump = landingHeight > currentHeight + radius * 1.6;
+        if (state.antiSpiralGrounded && (needsPlatformJump || jumpDot > 0.58) &&
+            current >= (Number(state.antiSpiralJumpCooldownUntil) || 0)) {
             var jumpMultiplier = (playerScale === 0.5 ? 0.65 : (playerScale === 2 ? 1.3 : 1)) * superSpeed;
             state.vx = -gravity.x * (23.2 / 1.5) * jumpMultiplier;
             state.vy = -gravity.y * (23.2 / 1.5) * jumpMultiplier;
+            state.antiSpiralJumpCooldownUntil = current + 240;
             state.antiSpiralGrounded = false;
             state.antiSpiralPlatformIndex = null;
         }
