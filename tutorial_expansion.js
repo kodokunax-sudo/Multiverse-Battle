@@ -74,9 +74,13 @@
         evolution: [
             { target:"#evoContent", title:"Эволюции", text:"Эволюционные формы открываются за особые условия. Сверяй требования каждой формы: могут понадобиться конкретные карты и прогресс.", visual:["🧬 Условия","🎴 Карты","🔓 Открытие"] }
         ],
-        autoProgress: [
+        autoSell: [
             { target:"#bulkSellItems", title:"Авто-продажа", text:"Настраивай, какие редкости и дубликаты продавать автоматически. Проверь правила хранения, чтобы не продать нужную копию.", visual:["💰 Авто-продажа","🎴 Дубликаты","⚙️ Правила"] },
-            { target:"#autoRestItems", title:"Авто-отдых", text:"Выбери порог усталости. Когда он достигнут, система пытается оплатить отдых и снять 40 пунктов усталости.", visual:["😫 Порог","💤 −40 усталости","⭐ Нужны звёзды"] }
+            { target:"#duplicateSellSettings", title:"Правила дубликатов", text:"Здесь можно настроить, сколько копий персонажа оставлять. Проверь правило, прежде чем включать автоматическую продажу.", visual:["🎴 Оставить копии","💰 Продать лишнее"] }
+        ],
+        autoRest: [
+            { target:"#autoRestItems", title:"Авто-отдых", text:"После третьего ребирта можно настроить автоматический отдых. Выбери порог усталости и включи систему.", visual:["🔓 От 3 ребиртов","😫 Порог","💤 Авто-отдых"] },
+            { target:"#autoRestItems", title:"Как работает авто-отдых", text:"Когда выбранный порог достигнут, игра пытается оплатить отдых и снять 40 пунктов усталости. Для этого нужны звёзды.", visual:["💤 −40 усталости","⭐ Нужны звёзды"] }
         ],
         autoClicker: [
             { target:"#mbAutoClickerPresets", title:"Шаблоны авто-кликера", text:"Выбери готовый режим как основу. Отдельный босс-фармер требует 1 000 000 звёзд и доступен после разблокировки.", visual:["🧱 База","🌿 Эконом отдыха","💎 Богатый","👑 Босс-фармер"] },
@@ -84,7 +88,9 @@
             { target:"#mbAutoClickerStart", title:"Запуск", text:"После настройки точек отдельно нажми «Запустить». Авто-кликер не включается сам после перезагрузки.", visual:["⏱️ Интервал","▶ Запустить","■ Остановить"] }
         ],
         online: [
-            { target:"#clansTab .online-auth-card", title:"Онлайн-аккаунт", text:"Войди или создай аккаунт. Онлайн-профиль и облачная синхронизация доступны после входа.", visual:["🔐 Войти","👤 Профиль","☁️ Облако"] },
+            { target:"#clansTab .online-auth-card", title:"Онлайн-аккаунт", text:"Войди или создай аккаунт. Профиль, друзья, кланы и облачные функции доступны после входа.", visual:["🔐 Войти","👤 Профиль","🌐 Сообщество"] }
+        ],
+        onlineCloud: [
             { target:"#cloudSaveCard", title:"Облачное сохранение", text:"После входа здесь можно проверить статус облака и загрузить или отправить сохранение. Перед восстановлением проверь выбранный слот.", visual:["☁️ Статус","⬇️ Загрузить","⬆️ Сохранить"] }
         ],
         onlineFriends: [
@@ -209,10 +215,14 @@
             schedule("inventory", function () { return hasInventoryContent() && visible(document.getElementById("inventoryContent")); }); return;
         }
         if (target.closest('#shopTab button.sub-tab-btn[data-subtab="autoRest"]')) {
-            schedule("autoProgress", function () {
-                return Number(typeof rebirthCount !== "undefined" ? rebirthCount : 0) >= 3 &&
-                    visible(document.getElementById("bulkSellItems")) && visible(document.getElementById("autoRestItems"));
-            }); return;
+            const canUseAutoRest = Number(typeof rebirthCount !== "undefined" ? rebirthCount : 0) >= 3 &&
+                visible(document.getElementById("autoRestItems"));
+            if (!T.hasShownSection("autoSell")) {
+                schedule("autoSell", function () { return visible(document.getElementById("bulkSellItems")); });
+            } else if (canUseAutoRest) {
+                schedule("autoRest", function () { return visible(document.getElementById("autoRestItems")); });
+            }
+            return;
         }
         if (target.closest('#shopTab button.sub-tab-btn[data-subtab="upgrades"]')) {
             schedule("upgrades", function () {
@@ -240,6 +250,9 @@
 
         if (target.closest('button.tab-btn[data-tab="clans"]')) {
             schedule("online", function () { return visible(document.querySelector("#clansTab .online-auth-card")); }); return;
+        }
+        if (target.closest('.online-subtab[data-online-view="profile"]')) {
+            schedule("onlineCloud", function () { return visible(document.getElementById("cloudSaveCard")); }); return;
         }
         const onlineViews = [
             ["friends","onlineFriends","#onlineFriendSearchForm"],
