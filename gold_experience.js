@@ -589,16 +589,19 @@
     }
 
     function getCompanionMovementSpeed(ctx) {
-        var speed = 4.5;
+        var playerSpeed = 4.5;
         try {
-            if (ctx && typeof ctx.getHeartSpeed === "function") speed = Number(ctx.getHeartSpeed()) || speed;
+            if (ctx && typeof ctx.getHeartSpeed === "function") {
+                playerSpeed = Number(ctx.getHeartSpeed()) || playerSpeed;
+            }
         } catch (e) {}
+        // GER moves at twice the player's current heart speed, including temporary
+        // speed boosts. Living Stone modifiers still affect him independently.
+        var speed = Math.max(0.25, playerSpeed) * 2;
         var mod = getLivingStoneGERMod(ctx);
         if (mod && mod.type === 3) speed *= 0.85;
         if (mod && mod.type === 5) speed *= 1.35;
-        var cappedSpeed = Math.max(0.5, Math.min(12, speed));
-        // Living Stone movement is deliberately more controlled: half the previous cap.
-        return isLivingStoneContext(ctx) ? Math.max(0.5, cappedSpeed * 0.5) : cappedSpeed;
+        return Math.max(0.5, speed);
     }
 
     window.MBGetGoldExperienceRequiemPosition = function () {
@@ -1372,6 +1375,10 @@
             var ringRadius = Math.max(0, Number(attack.radius) || Number(attack.currentRadius) || 0);
             var ringSpeed = Number(attack.speed) || Number(attack.expansionSpeed) || Number(attack.growth) || 0;
             ringRadius = Math.max(0, ringRadius + ringSpeed * t);
+            // Living Stone deletes an expanding ring as soon as it passes maxRadius.
+            // Do not keep predicting a phantom ring outside its real lifetime.
+            var ringMaxRadius = Number(attack.maxRadius);
+            if (Number.isFinite(ringMaxRadius) && ringRadius > ringMaxRadius) return null;
             if (Math.abs(distance - ringRadius) < Math.max(10, Number(attack.thickness) * 0.5 + body + padding)) {
                 return { x: ax, y: ay, axis: "point", distance: distance, radius: ringRadius, attack: attack };
             }
@@ -1622,15 +1629,26 @@
     function companionRouteRiskAt(ctx, attacks, waves, x, y, frames) {
         var risk = 0;
         var hardHits = 0;
+        var ringHardHits = 0;
         for (var a = attacks.length - 1; a >= 0; a--) {
-            var warningRisk = companionThreatAt(attacks[a], x, y, frames, true, ctx);
+            var attack = attacks[a];
+            var warningRisk = companionThreatAt(attack, x, y, frames, true, ctx);
             if (!warningRisk) continue;
-            var hardRisk = companionThreatAt(attacks[a], x, y, frames, false, ctx);
-            var basePenalty = hardRisk ? 220 : 48;
-            var damage = Math.max(0, Number(attacks[a].damage) || 0);
+            var hardRisk = companionThreatAt(attack, x, y, frames, false, ctx);
+            var type = String(attack && (attack.type || attack.kind) || "").toLowerCase();
+            var expandingRing = type === "ring" || type.indexOf("shockwave") !== -1;
+            // A ring is a moving, one-time crossing hazard, not a wall that seals
+            // the whole arena. GER should dodge it without abandoning the fight.
+            var basePenalty = hardRisk
+                ? (expandingRing ? 72 : 220)
+                : (expandingRing ? 18 : 48);
+            var damage = Math.max(0, Number(attack.damage) || 0);
             var damageScale = damage > 0 ? Math.max(0.8, Math.min(1.65, Math.sqrt(damage / 18))) : 1;
             risk += basePenalty * damageScale;
-            if (hardRisk) hardHits++;
+            if (hardRisk) {
+                hardHits++;
+                if (expandingRing) ringHardHits++;
+            }
         }
         for (var w = waves.length - 1; w >= 0; w--) {
             var waveWarning = companionShockwaveThreat(waves[w], x, y, frames, true, ctx);
@@ -1639,7 +1657,7 @@
             risk += waveHard ? 205 : 42;
             if (waveHard) hardHits++;
         }
-        return { risk: Math.min(520, risk), hardHits: hardHits };
+        return { risk: Math.min(520, risk), hardHits: hardHits, ringHardHits: ringHardHits };
     }
 
     function chooseSafeCompanionDodge(ctx, incoming) {
@@ -1741,8 +1759,13 @@
                             var danger = companionRouteRiskAt(ctx, attacks, waves, x, y, absoluteFrame);
                             var timeWeight = 1.24 - Math.min(1, absoluteFrame / maxHorizon) * 0.38;
                             localScore -= danger.risk * timeWeight * 0.11;
-                            localHardHits += danger.hardHits;
-                            if (danger.hardHits > 0) localScore -= danger.hardHits * 32 * timeWeight;
+                            var ringHardHits = Number(danger.ringHardHits) || 0;
+                            var ordinaryHardHits = Math.max(0, danger.hardHits - ringHardHits);
+                            // A ring crossing is less costly than abandoning the arena:
+                            // keep full caution for bullets, lasers, walls and other hazards.
+                            localHardHits += ordinaryHardHits + ringHardHits * 0.2;
+                            if (ordinaryHardHits > 0) localScore -= ordinaryHardHits * 32 * timeWeight;
+                            if (ringHardHits > 0) localScore -= ringHardHits * 7 * timeWeight;
                         }
                     }
 
@@ -1769,8 +1792,32 @@
                         Math.cos(routeAngle - node.lastAngle)));
                     localScore -= turn * 2.2;
                     if (incoming && incoming.risk) {
-                        var closestIncoming = Math.hypot(x - incoming.risk.x, y - incoming.risk.y);
-                        localScore += Math.min(160, closestIncoming) * 0.045;
+                        var incomingType = String(incoming.attackType ||
+                            (incoming.attack && (incoming.attack.type || incoming.attack.kind)) || "").toLowerCase();
+                        if (incomingType === "ring" || incomingType.indexOf("shockwave") !== -1) {
+                            // Measure clearance from the expanding circumference, not from
+                            // its center. Rewarding distance from the center sent GER to corners.
+                            var ringAttack = incoming.attack || {};
+                            var ringCenterX = Number(ringAttack.x) || 0;
+                            var ringCenterY = Number(ringAttack.y) || 0;
+                            var ringNow = Math.max(0, Number(ringAttack.radius) ||
+                                Number(ringAttack.currentRadius) || 0);
+                            var ringGrowth = Number(ringAttack.growth) ||
+                                Number(ringAttack.expansionSpeed) || Number(ringAttack.speed) || 0;
+                            var predictedRingRadius = Math.max(0,
+                                ringNow + ringGrowth * (elapsedBeforeLayer + framesPerLayer));
+                            var ringMaximum = Number(ringAttack.maxRadius);
+                            if (Number.isFinite(ringMaximum)) {
+                                predictedRingRadius = Math.min(predictedRingRadius, ringMaximum);
+                            }
+                            var ringCenterDistance = Math.hypot(x - ringCenterX, y - ringCenterY);
+                            var ringClearance = Math.abs(ringCenterDistance - predictedRingRadius);
+                            localScore += Math.min(160, ringClearance) * 0.045;
+                            if (ringCenterDistance < predictedRingRadius - 18) localScore += 4;
+                        } else {
+                            var closestIncoming = Math.hypot(x - incoming.risk.x, y - incoming.risk.y);
+                            localScore += Math.min(160, closestIncoming) * 0.045;
+                        }
                     }
 
                     var firstX = layer === 0 ? waypointX : node.firstX;
