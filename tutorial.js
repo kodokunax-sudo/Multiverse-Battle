@@ -684,6 +684,7 @@
         // ВАЖНО: никогда не запускаем обучающее окно автоматически во время боя.
         // Подсказки доступны по кнопке в углу арены и не блокируют управление.
         if (isOpen && tourType === "bossNotice") close(true);
+        else if (isOpen && tourType !== "bossArena") close(false);
     }
 
     nextBtn.addEventListener("click", function () {
