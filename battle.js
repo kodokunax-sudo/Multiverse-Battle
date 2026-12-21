@@ -1085,6 +1085,11 @@ function startArena(bossWave) {
 
     document.getElementById("arenaOverlay").style.display = "flex";
     document.getElementById("arenaBossName").innerText = arenaBoss;
+    if (!trainingMode && !bossTestMode && typeof window !== "undefined" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("mb:boss-arena-started", {
+            detail: { wave: bossIdentityWave, bossName: arenaBoss }
+        }));
+    }
     document.getElementById("arenaHP").innerText = Math.ceil(arenaHP);
     document.getElementById("arenaTimer").innerText = "∞";
     var skipBossBtn = document.getElementById("skipBossBtn");
