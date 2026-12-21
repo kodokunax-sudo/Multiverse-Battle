@@ -135,6 +135,7 @@
             target: null,
             title: "Доступен отдельный бой с боссом",
             text: "",
+            action: "bossLaunch",
             availability: "Обычные мини-боссы появляются на каждой 10-й волне, но отдельные аренные бои доступны только на специальных босс-вехах. Первая такая возможность появляется на 50-й волне. Уникальные боссы могут иметь собственные кнопки и отдельные правила."
         }
     ];
@@ -189,7 +190,7 @@
         ".mb-tutorial-actions button{min-height:38px;padding:8px 12px;border:1px solid rgba(255,255,255,.14);border-radius:10px;background:rgba(255,255,255,.06);color:#e9edf7;font:900 11px Nunito,Arial,sans-serif;cursor:pointer;}",
         ".mb-tutorial-actions button:focus-visible{outline:2px solid #8bcfff;outline-offset:3px;}",
         "#mbTutorialNext{border-color:rgba(126,199,255,.48);background:linear-gradient(135deg,#287fbd,#235b98);color:#fff;}",
-        ".mb-tutorial-focus{outline:3px solid #8bd5ff!important;outline-offset:5px!important;position:relative;z-index:100501!important;}",
+        ".mb-tutorial-focus{outline:3px solid #8bd5ff!important;outline-offset:5px!important;}",
         "@media(max-width:480px){#mbTutorialPanel{padding:14px 13px;border-radius:14px;max-height:40vh;}#mbTutorialTitle{font-size:18px;}#mbTutorialText{font-size:12px;line-height:1.5;}#mbTutorialAvailability{font-size:10px;}.mb-tutorial-actions button{padding:8px 9px;font-size:10px;}}",
         "@media(prefers-reduced-motion:reduce){#mbTutorialPanel{scroll-behavior:auto;}}"
     ].join("");
