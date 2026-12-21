@@ -493,6 +493,7 @@ function renderChallenges() {
         if (r.secretTokens > 0) tags.push('<span class="mb-challenge-reward">🟣 Секрет. ×' + number(r.secretTokens) + '</span>');
         if (r.starTokens > 0) tags.push('<span class="mb-challenge-reward">🌟 Звёздн. ×' + number(r.starTokens) + '</span>');
         if (r.powerPoints > 0) tags.push('<span class="mb-challenge-reward">⚡ ' + number(r.powerPoints) + ' силы</span>');
+        if (r.exp > 0) tags.push('<span class="mb-challenge-reward">✨ ' + number(r.exp) + ' опыта</span>');
         return tags.join("");
     }
     var completedCount = challenges.filter(function(ch){return ch && ch.completed;}).length;
