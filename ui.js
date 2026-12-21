@@ -471,10 +471,55 @@ function renderAchievements() {
     c.innerHTML = l.length ? l.map(a => '<span class="rarity-tag" style="background:#f5af19;color:#1a1a2e;box-shadow:none;">' + a + '</span>').join('') : "Нет"; 
 }
 
-function renderChallenges() { 
-    let c = document.getElementById("challengeList"); 
-    if (!challenges.length) { c.innerHTML = "Квесты загружаются..."; return; } 
-    c.innerHTML = challenges.map(ch => '<div class="challenge-item" style="opacity:' + (ch.completed ? 0.6 : 1) + '"><div><b>' + ch.name + '</b><br><small>' + (ch.progress || 0) + '/' + ch.target + '</small></div><div><span style="color:#f5af19;">' + ch.reward + '⭐</span> ' + (ch.completed ? '✅' : '') + '</div></div>').join(''); 
+function renderChallenges() {
+    var container = document.getElementById("challengeList");
+    if (!container) return;
+    if (!Array.isArray(challenges) || !challenges.length) {
+        container.innerHTML = '<div style="padding:18px;text-align:center;color:#aab;">Новые испытания готовятся…</div>';
+        return;
+    }
+    function esc(value) {
+        return String(value == null ? "" : value).replace(/&/g,"&amp;").replace(/</g,"&lt;")
+            .replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+    }
+    function number(value) { return Math.max(0,Math.floor(Number(value)||0)).toLocaleString("ru-RU"); }
+    function rewardMarkup(ch) {
+        var r = ch.rewards && typeof ch.rewards === "object" ? ch.rewards : {stars:Number(ch.reward)||0};
+        var stars = Math.floor((Number(r.stars)||0) * (typeof getStarMult === "function" ? Math.max(1,Number(getStarMult())||1) : 1));
+        var tags = [];
+        if (stars > 0) tags.push('<span class="mb-challenge-reward">⭐ ' + number(stars) + '</span>');
+        if (r.freeSpins > 0) tags.push('<span class="mb-challenge-reward">🎰 ×' + number(r.freeSpins) + '</span>');
+        if (r.legendaryTokens > 0) tags.push('<span class="mb-challenge-reward">🟡 Легенд. ×' + number(r.legendaryTokens) + '</span>');
+        if (r.secretTokens > 0) tags.push('<span class="mb-challenge-reward">🟣 Секрет. ×' + number(r.secretTokens) + '</span>');
+        if (r.starTokens > 0) tags.push('<span class="mb-challenge-reward">🌟 Звёздн. ×' + number(r.starTokens) + '</span>');
+        if (r.powerPoints > 0) tags.push('<span class="mb-challenge-reward">⚡ ' + number(r.powerPoints) + ' силы</span>');
+        return tags.join("");
+    }
+    var completedCount = challenges.filter(function(ch){return ch && ch.completed;}).length;
+    var remaining = Math.max(0,86400000-(Date.now()-Number(lastChallengeReset||Date.now())));
+    var remainingText = Math.floor(remaining/3600000) + " ч " + Math.floor((remaining%3600000)/60000) + " мин";
+    container.innerHTML =
+        '<div class="mb-challenge-board-head"><div><strong>⚔️ ЕЖЕДНЕВНЫЕ ИСПЫТАНИЯ</strong><small>Шесть разных контрактов. Награда выдаётся сразу после выполнения.</small></div><span>' +
+            completedCount + '/' + challenges.length + ' ГОТОВО</span></div>' +
+        challenges.map(function(ch){
+            var target = Math.max(1,Number(ch.target)||1);
+            var progress = Math.min(target,Math.max(0,Number(ch.progress)||0));
+            var percent = Math.max(0,Math.min(100,progress/target*100));
+            var done = ch.completed === true || ch.rewardClaimed === true;
+            var tier = ch.tier || "common";
+            var tierLabel = tier === "legendary" ? "ЛЕГЕНДАРНОЕ" : tier === "epic" ? "ЭПИЧЕСКОЕ" : tier === "rare" ? "РЕДКОЕ" : "КОНТРАКТ";
+            return '<article class="challenge-item mb-challenge ' + (done ? 'is-completed' : '') + '">' +
+                '<div class="mb-challenge-main">' +
+                    '<div class="mb-challenge-title-row"><span class="mb-challenge-icon">' + esc(ch.icon || "🎯") + '</span><strong>' + esc(ch.name) + '</strong><span class="mb-challenge-tier tier-' + esc(tier) + '">' + tierLabel + '</span></div>' +
+                    '<div class="mb-challenge-description">' + esc(ch.description || "Выполни цель и забери награду.") + '</div>' +
+                    '<div class="mb-challenge-progress-row"><span>' + number(progress) + ' / ' + number(target) + '</span><b>' + Math.floor(percent) + '%</b></div>' +
+                    '<div class="mb-challenge-progress-track"><div class="mb-challenge-progress-fill" style="width:' + percent + '%"></div></div>' +
+                    '<div class="mb-challenge-rewards-row"><small>НАГРАДА</small>' + rewardMarkup(ch) + '</div>' +
+                '</div>' +
+                '<div class="mb-challenge-status">' + (done ? '✅' : '⏳') + '</div>' +
+            '</article>';
+        }).join("") +
+        '<div class="mb-challenge-reset-note">⏱ Следующее обновление через ' + remainingText + '</div>';
 }
 
 // ============================================================
