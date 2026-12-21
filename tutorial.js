@@ -1,39 +1,44 @@
 // ============================================================
-// MULTIVERSE BATTLE — CONTEXT-AWARE TUTORIAL v3.0
-// Автозапуск только на новом слоте. Код ОБУЧЕНИЕ перезапускает весь тур.
+// MULTIVERSE BATTLE — VISUAL, NON-BLOCKING TUTORIAL v5.0
+// Подсветка целей, стрелки и точки прогресса. Арена босса не блокируется.
 // ============================================================
 (function () {
     "use strict";
 
-    const VERSION = 4;
+    const VERSION = 5;
     if (window.MBTutorial && window.MBTutorial.version >= VERSION) return;
 
     const INTRO_STEPS = [
         {
             target: "#collectionGrid",
-            title: "Твоя коллекция",
-            text: "Здесь находятся твои карты. В начале игры у тебя уже есть несколько персонажей. Выбирай карту, чтобы посмотреть её характеристики."
+            title: "Твои карты",
+            text: "Нажми на карточку, чтобы открыть персонажа, посмотреть его характеристики и мастерство.",
+            visual: ["🎴 Выбрать карту", "⭐ Изучить персонажа"]
         },
         {
             target: "#teamList",
-            title: "Основной отряд",
-            text: "Здесь собран отряд, который участвует в обычных боях. Можно выставить до 6 карт. Состав отряда влияет на то, какие способности помогут тебе в бою."
+            title: "Собери отряд",
+            text: "Именно этот состав участвует в обычных боях. Выставляй до 6 карт и подбирай способности под свою тактику.",
+            visual: ["👥 До 6 карт", "⚔️ Отряд сражается за тебя"]
         },
         {
             target: 'button.tab-btn[data-tab="battle"]',
-            title: "Переходим к битве",
-            text: "Нажми «Открыть». Во вкладке «Битва» проходит основная игра: побеждай врагов, проходи волны и добирайся до боссов.",
+            title: "Переходи в бой",
+            text: "Открой вкладку «Битва». Здесь проходят волны, появляются боссы и выдаются награды.",
+            visual: ["🌊 Волны", "👹 Боссы", "⭐ Награды"],
             action: "navigate"
         },
         {
             target: "#enemyContainer",
-            title: "Текущий противник",
-            text: "Здесь отображается враг, которого нужно победить, и его оставшееся здоровье. После победы игра перейдёт к следующей волне."
+            title: "Противник",
+            text: "Следи за здоровьем врага. Победишь его — перейдёшь к следующей волне.",
+            visual: ["❤️ HP врага", "🏆 Победа → следующая волна"]
         },
         {
             target: "#clickArea",
             title: "Атакуй",
-            text: "Нажми на эту область, чтобы нанести обычный удар. Победи противника и продолжай проходить волны.",
+            text: "Нажимай на эту область, чтобы наносить обычные удары. Быстрые серии ударов помогают поддерживать комбо.",
+            visual: ["🖱️ Клик = удар", "⚡ Серия = комбо"],
             action: "demonstrate"
         }
     ];
@@ -41,107 +46,216 @@
     const BOSS_NOTICE_STEPS = [
         {
             target: null,
-            title: "Доступен отдельный бой с боссом",
-            text: "",
-            action: "bossLaunch",
-            availability: "Обычные мини-боссы появляются на каждой 10-й волне, но отдельные аренные бои доступны только на специальных босс-вехах. Первая такая возможность появляется на 50-й волне. Уникальные боссы могут иметь собственные кнопки и отдельные правила."
+            title: "Открыт отдельный бой",
+            text: "Эта кнопка запускает отдельную арену босса. Обычные мини-боссы и специальные аренные бои — разные режимы.",
+            visual: ["⚔️ Отдельная арена", "👉 Кнопка отмечена кольцом"],
+            action: "bossLaunch"
         }
     ];
 
     const BOSS_ARENA_STEPS = [
         {
             target: "#arenaBossName",
-            title: "Начался бой с боссом",
-            text: "Это имя босса и текущая фаза боя. Следи за надписью: она подсказывает, что делать сейчас."
+            title: "Босс и фаза",
+            text: "Название и надпись фазы подсказывают, что сейчас происходит. Следи за сменой фаз.",
+            visual: ["👁️ Следи за фазой", "🔄 Механики могут меняться"]
         },
         {
             target: "#arenaHP",
-            title: "Здоровье босса и таймер",
-            text: "Здесь отображаются оставшееся HP босса и время текущей фазы. Твоя задача — пережить атаки и наносить урон в окна для контратаки."
+            title: "HP и таймер",
+            text: "Здесь видно здоровье босса и таймер текущей фазы. Не трать всё время на одну задачу: чередуй уклонение и контратаку.",
+            visual: ["❤️ Здоровье босса", "⏱️ Время фазы"]
         },
         {
             target: "#arenaCanvas",
-            title: "Фаза уклонения",
-            text: "Во время этой фазы управляй сердцем внутри арены и уворачивайся от атак. На компьютере используй WASD или стрелки. На телефоне двигай сердце касанием и перетаскиванием либо используй экранный джойстик."
+            title: "Уклоняйся",
+            text: "Во время опасной фазы двигай сердцем внутри поля и избегай атак.",
+            visual: ["W A S D", "← ↑ ↓ →", "📱 Касание / джойстик"]
         },
         {
             target: "#arenaCanvas",
-            title: "Фаза атаки",
-            text: "После уклонения появятся цели внутри арены. Когда надпись босса сменится на «БЕЙ!», быстро нажимай по этим целям. На атаку даётся короткое время, а точность влияет на нанесённый боссу урон."
+            title: "Контратакуй",
+            text: "Когда начинается фаза атаки и появляются цели, нажимай прямо по ним внутри арены.",
+            visual: ["🎯 Цель появилась", "🖱️ Нажми по цели"]
         },
         {
             target: "#arenaSkillHint",
-            title: "Способности персонажа",
-            text: "Под ареной отображаются подсказки по клавишам. Используй только те кнопки навыков, которые действительно появились для выбранной карты: набор способностей у персонажей различается."
+            title: "Навыки персонажа",
+            text: "Под ареной показаны доступные клавиши. Используй только те навыки, кнопки которых появились у выбранной карты.",
+            visual: ["1 / E", "2 / R", "3 / F", "4 / G", "5 / C", "Q — переключение"]
         },
         {
             target: "#arenaCanvas",
-            title: "Повторяй цикл до победы",
-            text: "Бой чередует уклонение и контратаку. Сохраняй здоровье, двигайся во время опасных атак и используй короткие окна, чтобы наносить урон. Уникальные боссы могут добавлять собственные правила."
+            title: "Повторяй цикл",
+            text: "Уклонение → окно атаки → снова уклонение. Уникальные боссы могут добавлять собственные правила.",
+            visual: ["🛡️ Выживи", "🎯 Нанеси урон", "🏆 Победи"]
         }
     ];
+
+    const CONTEXT_STEPS = {
+        pass: [
+            {
+                target: "#passCurrentTierLabel",
+                title: "Этапы пасса",
+                text: "Пасс состоит из 60 этапов. За продвижение по ним открываются награды.",
+                visual: ["🎫 60 этапов", "🎁 Награды за прогресс"]
+            },
+            {
+                target: "#passProgressFill",
+                title: "Опыт пасса",
+                text: "Опыт начисляется за клики, победы и убийства боссов. Полоса показывает, насколько близко следующий этап.",
+                visual: ["👆 Клики", "🏆 Победы", "👹 Боссы"]
+            },
+            {
+                target: "#passTiersList",
+                title: "Забирай награды",
+                text: "Листай этапы в сторону и забирай доступные награды. Не все награды открываются сразу.",
+                visual: ["← Листать →", "🎁 Забрать доступное"]
+            }
+        ],
+        upgrades: [
+            {
+                target: "#playerLevel",
+                title: "Уровень игрока",
+                text: "За игровой опыт повышается уровень. Некоторые улучшения становятся доступны только после нужного уровня.",
+                visual: ["📊 Опыт → уровень", "🔓 Уровень открывает улучшения"]
+            },
+            {
+                target: "#upgradeItems",
+                title: "Улучшения",
+                text: "Здесь усиливаются базовые параметры игрока. Смотри стоимость и требования каждой покупки перед улучшением.",
+                visual: ["💪 Сила удара", "❤️ Живучесть", "🔒 Другие улучшения"]
+            }
+        ],
+        fatigue: [
+            {
+                target: "#fatigueBar",
+                title: "Усталость",
+                text: "Усталость накапливается во время атак. Чем она выше, тем меньше урон игрока. Следи за полосой, особенно в длинных боях.",
+                visual: ["😫 Усталость растёт", "📉 Урон снижается"]
+            },
+            {
+                target: "#restBtn",
+                title: "Отдых",
+                text: "Обычный отдых снимает 40 пунктов усталости. Цена зависит от текущей усталости и показана прямо на кнопке.",
+                visual: ["💤 −40 усталости", "⭐ Цена указана на кнопке"]
+            }
+        ],
+        mastery: [
+            {
+                target: "#mbMasteryLevels",
+                title: "Уровень мастерства",
+                text: "У каждой карты 7 уровней мастерства. Новые уровни усиливают характеристики и постепенно открывают дополнительные эффекты.",
+                visual: ["⭐ Уровни 1–7", "⚡ Бонусы открываются постепенно"]
+            },
+            {
+                target: "#mbMasteryExpProgress",
+                title: "Опыт карты и ресурсы",
+                text: "Карты получают опыт в боях. Для повышения мастерства также нужны звёзды и сила. Все три требования показаны здесь.",
+                visual: ["📊 Опыт карты", "⭐ Звёзды", "⚡ Сила"]
+            },
+            {
+                target: "#mbMasteryUpgradeButton",
+                title: "Повышение мастерства",
+                text: "Когда хватает всех ресурсов, кнопка становится доступной. Можно повысить один уровень или использовать кнопку прокачки до максимума.",
+                visual: ["⬆️ +1 уровень", "⚡ Максимум за раз"]
+            }
+        ]
+    };
 
     const style = document.createElement("style");
     style.textContent = [
         "#mbBasicTutorialTour{position:fixed;inset:0;z-index:100500;pointer-events:none;font-family:Nunito,Arial,sans-serif;}",
         "#mbBasicTutorialTour[hidden]{display:none!important;}",
-        ".mb-tutorial-shade{position:fixed;background:rgba(3,5,12,.80);pointer-events:auto;}",
-        "#mbTutorialPanel{position:fixed;left:50%;transform:translateX(-50%);width:min(540px,calc(100vw - 24px));max-height:43vh;overflow:auto;box-sizing:border-box;padding:17px 18px;border:1px solid rgba(126,199,255,.42);border-radius:17px;background:linear-gradient(150deg,#20283b,#101522 75%);box-shadow:0 18px 55px rgba(0,0,0,.62),0 0 30px rgba(65,153,220,.16);color:#f5f7ff;pointer-events:auto;}",
-        "#mbTutorialEyebrow{margin-bottom:7px;color:#8bcfff;font-size:10px;font-weight:1000;letter-spacing:1.2px;text-transform:uppercase;}",
-        "#mbTutorialTitle{margin:0 0 8px;font-size:20px;line-height:1.2;font-weight:1000;color:#fff;}",
-        "#mbTutorialText{margin:0;color:#d7deec;font-size:13px;line-height:1.6;white-space:pre-line;}",
-        "#mbTutorialAvailability{margin-top:11px;padding:9px 11px;border-left:3px solid #65bfff;border-radius:8px;background:rgba(87,161,225,.09);color:#b8d7f0;font-size:11px;line-height:1.55;}",
-        "#mbTutorialAvailability:empty{display:none;}",
-        "#mbTutorialFooter{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-top:14px;}",
-        "#mbTutorialCount{color:#92a3bb;font-size:10px;font-weight:900;white-space:nowrap;}",
-        ".mb-tutorial-actions{display:flex;gap:7px;}",
-        ".mb-tutorial-actions button{min-height:38px;padding:8px 12px;border:1px solid rgba(255,255,255,.14);border-radius:10px;background:rgba(255,255,255,.06);color:#e9edf7;font:900 11px Nunito,Arial,sans-serif;cursor:pointer;}",
-        ".mb-tutorial-actions button:focus-visible{outline:2px solid #8bcfff;outline-offset:3px;}",
-        "#mbTutorialNext{border-color:rgba(126,199,255,.48);background:linear-gradient(135deg,#287fbd,#235b98);color:#fff;}",
-        ".mb-tutorial-focus{outline:3px solid #8bd5ff!important;outline-offset:5px!important;}",
-        "@media(max-width:480px){#mbTutorialPanel{padding:14px 13px;border-radius:14px;max-height:40vh;}#mbTutorialTitle{font-size:18px;}#mbTutorialText{font-size:12px;line-height:1.5;}#mbTutorialAvailability{font-size:10px;}.mb-tutorial-actions button{padding:8px 9px;font-size:10px;}}",
-        "@media(prefers-reduced-motion:reduce){#mbTutorialPanel{scroll-behavior:auto;}}"
+        "#mbTutorialPanel{position:fixed;left:12px;top:12px;width:min(320px,calc(100vw - 24px));max-height:34vh;overflow:auto;box-sizing:border-box;padding:12px 13px;border:1px solid rgba(115,207,255,.62);border-radius:15px;background:linear-gradient(145deg,rgba(18,30,49,.97),rgba(8,13,25,.97));box-shadow:0 12px 36px rgba(0,0,0,.42),0 0 22px rgba(65,153,220,.2);color:#f5f7ff;pointer-events:auto;backdrop-filter:blur(8px);}",
+        "#mbTutorialTop{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;}",
+        "#mbTutorialEyebrow{display:flex;align-items:center;gap:6px;color:#8bd7ff;font-size:9px;font-weight:1000;letter-spacing:1px;text-transform:uppercase;}",
+        "#mbTutorialEyebrow:before{content:'';width:7px;height:7px;border-radius:50%;background:#61d5ff;box-shadow:0 0 9px #61d5ff;}",
+        "#mbTutorialClose{width:26px;height:26px;border:1px solid rgba(255,255,255,.16);border-radius:50%;background:rgba(255,255,255,.07);color:#fff;font-size:17px;line-height:1;cursor:pointer;}",
+        "#mbTutorialHeading{display:flex;align-items:center;gap:9px;margin-bottom:7px;}",
+        "#mbTutorialNumber{display:flex;align-items:center;justify-content:center;flex:0 0 28px;width:28px;height:28px;border:2px solid #78d5ff;border-radius:50%;background:rgba(51,157,220,.2);color:#fff;font-size:12px;font-weight:1000;box-shadow:0 0 13px rgba(91,197,255,.28);}",
+        "#mbTutorialTitle{margin:0;color:#fff;font-size:16px;line-height:1.15;font-weight:1000;}",
+        "#mbTutorialText{margin:0;color:#d7e3f2;font-size:11px;line-height:1.45;}",
+        "#mbTutorialVisual{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px;}",
+        ".mb-tutorial-chip{display:inline-flex;align-items:center;gap:4px;padding:5px 7px;border:1px solid rgba(121,199,255,.28);border-radius:9px;background:rgba(71,145,204,.12);color:#c7eaff;font-size:10px;font-weight:900;}",
+        ".mb-tutorial-chip.key{border-color:rgba(255,255,255,.26);background:rgba(255,255,255,.1);color:#fff;box-shadow:inset 0 -2px 0 rgba(0,0,0,.22);}",
+        "#mbTutorialAvailability{margin-top:8px;color:#9ebbd2;font-size:10px;line-height:1.4;}",
+        "#mbTutorialFooter{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:11px;}",
+        "#mbTutorialDots{display:flex;align-items:center;gap:4px;min-width:0;}",
+        ".mb-tutorial-dot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.22);transition:all .16s ease;}",
+        ".mb-tutorial-dot.active{width:17px;border-radius:7px;background:#77d4ff;box-shadow:0 0 8px rgba(119,212,255,.55);}",
+        ".mb-tutorial-actions{display:flex;gap:6px;}",
+        ".mb-tutorial-actions button{min-height:31px;padding:6px 9px;border:1px solid rgba(255,255,255,.15);border-radius:9px;background:rgba(255,255,255,.07);color:#edf6ff;font:900 10px Nunito,Arial,sans-serif;cursor:pointer;}",
+        "#mbTutorialNext{border-color:rgba(126,199,255,.58);background:linear-gradient(135deg,#287fbd,#235b98);color:#fff;}",
+        "#mbTutorialArrow{position:fixed;inset:0;width:100vw;height:100vh;overflow:visible;pointer-events:none;}",
+        "#mbTutorialArrow path{fill:none;stroke:#77d4ff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 5px rgba(80,190,255,.95));}",
+        "#mbTutorialHalo{position:fixed;box-sizing:border-box;border:2px solid #78d8ff;border-radius:13px;box-shadow:0 0 0 4px rgba(81,185,255,.12),0 0 20px rgba(88,200,255,.45);pointer-events:none;animation:mbTutorialPulse 1.6s ease-in-out infinite;}",
+        "#mbTutorialHalo[hidden]{display:none!important;}",
+        "#mbTutorialHaloBadge{position:absolute;top:-13px;left:-13px;display:flex;align-items:center;justify-content:center;width:25px;height:25px;border:2px solid #fff;border-radius:50%;background:#147dbb;color:#fff;font-size:11px;font-weight:1000;box-shadow:0 0 13px rgba(72,185,255,.7);}",
+        "@keyframes mbTutorialPulse{0%,100%{box-shadow:0 0 0 3px rgba(81,185,255,.12),0 0 15px rgba(88,200,255,.35)}50%{box-shadow:0 0 0 8px rgba(81,185,255,.07),0 0 25px rgba(88,200,255,.65)}}",
+        ".mb-tutorial-focus{outline:2px solid rgba(120,216,255,.88)!important;outline-offset:4px!important;}",
+        "#mbBossTutorialButton{position:absolute;top:max(10px,env(safe-area-inset-top));right:10px;z-index:45;padding:7px 10px;border:1px solid rgba(130,210,255,.65);border-radius:20px;background:rgba(13,28,47,.88);color:#dff5ff;font:900 11px Nunito,Arial,sans-serif;box-shadow:0 0 14px rgba(60,170,230,.22);cursor:pointer;pointer-events:auto;}",
+        "#mbBossTutorialButton:active{transform:scale(.97)}",
+        "@media(max-width:600px){#mbTutorialPanel{width:min(270px,calc(100vw - 24px));max-height:28vh;padding:10px 11px;}#mbTutorialTitle{font-size:14px;}#mbTutorialText{font-size:10px;line-height:1.35;}#mbTutorialAvailability{font-size:9px;}#mbTutorialPanel.mb-tutorial-boss{width:min(220px,calc(100vw - 24px));max-height:23vh;padding:9px 10px;}#mbTutorialPanel.mb-tutorial-boss #mbTutorialText{font-size:9px;}.mb-tutorial-chip{font-size:9px;padding:4px 6px;}}",
+        "@media(prefers-reduced-motion:reduce){#mbTutorialHalo{animation:none}.mb-tutorial-dot{transition:none}}"
     ].join("");
     document.head.appendChild(style);
 
     const overlay = document.createElement("div");
     overlay.id = "mbBasicTutorialTour";
     overlay.hidden = true;
-    overlay.setAttribute("role", "dialog");
-    overlay.setAttribute("aria-modal", "true");
-    overlay.setAttribute("aria-labelledby", "mbTutorialTitle");
+    overlay.setAttribute("role", "region");
+    overlay.setAttribute("aria-label", "Обучение");
 
-    const shades = [];
-    for (let i = 0; i < 4; i++) {
-        const shade = document.createElement("div");
-        shade.className = "mb-tutorial-shade";
-        overlay.appendChild(shade);
-        shades.push(shade);
-    }
+    const arrow = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    arrow.id = "mbTutorialArrow";
+    arrow.setAttribute("aria-hidden", "true");
+    const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+    const marker = document.createElementNS("http://www.w3.org/2000/svg", "marker");
+    marker.setAttribute("id", "mbTutorialArrowHead");
+    marker.setAttribute("markerWidth", "10");
+    marker.setAttribute("markerHeight", "10");
+    marker.setAttribute("refX", "7");
+    marker.setAttribute("refY", "4");
+    marker.setAttribute("orient", "auto");
+    const markerPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    markerPath.setAttribute("d", "M0,0 L8,4 L0,8 Z");
+    markerPath.setAttribute("fill", "#77d4ff");
+    marker.appendChild(markerPath);
+    defs.appendChild(marker);
+    arrow.appendChild(defs);
+    const arrowPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    arrowPath.setAttribute("marker-end", "url(#mbTutorialArrowHead)");
+    arrow.appendChild(arrowPath);
+    overlay.appendChild(arrow);
+
+    const halo = document.createElement("div");
+    halo.id = "mbTutorialHalo";
+    halo.hidden = true;
+    const haloBadge = document.createElement("span");
+    haloBadge.id = "mbTutorialHaloBadge";
+    halo.appendChild(haloBadge);
+    overlay.appendChild(halo);
 
     const panel = document.createElement("section");
     panel.id = "mbTutorialPanel";
     panel.innerHTML =
-        '<div id="mbTutorialEyebrow">MULTIVERSE BATTLE · ОБУЧЕНИЕ</div>' +
-        '<h2 id="mbTutorialTitle"></h2>' +
-        '<p id="mbTutorialText"></p>' +
-        '<div id="mbTutorialAvailability"></div>' +
-        '<div id="mbTutorialFooter">' +
-            '<span id="mbTutorialCount"></span>' +
-            '<div class="mb-tutorial-actions">' +
-                '<button type="button" id="mbTutorialSkip">Пропустить</button>' +
-                '<button type="button" id="mbTutorialNext">Далее →</button>' +
-            '</div>' +
-        '</div>';
+        '<div id="mbTutorialTop"><span id="mbTutorialEyebrow">MULTIVERSE BATTLE · ОБУЧЕНИЕ</span><button type="button" id="mbTutorialClose" aria-label="Закрыть подсказку">×</button></div>' +
+        '<div id="mbTutorialHeading"><span id="mbTutorialNumber">1</span><h2 id="mbTutorialTitle"></h2></div>' +
+        '<p id="mbTutorialText"></p><div id="mbTutorialVisual"></div><div id="mbTutorialAvailability"></div>' +
+        '<div id="mbTutorialFooter"><div id="mbTutorialDots"></div><div class="mb-tutorial-actions"><button type="button" id="mbTutorialSkip">Пропустить</button><button type="button" id="mbTutorialNext">Далее →</button></div></div>';
     overlay.appendChild(panel);
     document.body.appendChild(overlay);
 
     const titleEl = panel.querySelector("#mbTutorialTitle");
     const textEl = panel.querySelector("#mbTutorialText");
+    const visualEl = panel.querySelector("#mbTutorialVisual");
     const availabilityEl = panel.querySelector("#mbTutorialAvailability");
-    const countEl = panel.querySelector("#mbTutorialCount");
+    const numberEl = panel.querySelector("#mbTutorialNumber");
+    const dotsEl = panel.querySelector("#mbTutorialDots");
     const nextBtn = panel.querySelector("#mbTutorialNext");
     const skipBtn = panel.querySelector("#mbTutorialSkip");
+    const closeBtn = panel.querySelector("#mbTutorialClose");
 
     let index = 0;
     let isOpen = false;
@@ -154,6 +268,8 @@
     function currentSteps() {
         if (tourType === "bossNotice") return BOSS_NOTICE_STEPS;
         if (tourType === "bossArena") return BOSS_ARENA_STEPS;
+        if (tourType === "pass" || tourType === "upgrades" ||
+            tourType === "fatigue" || tourType === "mastery") return CONTEXT_STEPS[tourType];
         return INTRO_STEPS;
     }
 
@@ -199,8 +315,6 @@
     }
 
     function isIntroCompleted() {
-        // Завершённое старое обучение не запускаем повторно после обновления:
-        // новый короткий маршрут доступен вручную через код ОБУЧЕНИЕ.
         return typeof slotData !== "undefined" && slotData &&
             slotData.mbBasicTutorialCompleted === true;
     }
@@ -217,60 +331,84 @@
             Number(css.opacity || 1) !== 0;
     }
 
-    function setShade(element, left, top, width, height) {
-        element.style.left = Math.max(0, left) + "px";
-        element.style.top = Math.max(0, top) + "px";
-        element.style.width = Math.max(0, width) + "px";
-        element.style.height = Math.max(0, height) + "px";
+    function arenaIsOpen() {
+        const arena = document.getElementById("arenaOverlay");
+        return !!(arena && window.getComputedStyle(arena).display !== "none");
     }
 
-    function updateSpotlight() {
+    function setSvgViewport() {
+        arrow.setAttribute("width", String(window.innerWidth));
+        arrow.setAttribute("height", String(window.innerHeight));
+        arrow.setAttribute("viewBox", "0 0 " + window.innerWidth + " " + window.innerHeight);
+    }
+
+    function positionPanel() {
         if (!isOpen || !activeTarget) return;
         const rect = activeTarget.getBoundingClientRect();
-        const pad = 8;
-        const left = Math.max(0, rect.left - pad);
-        const top = Math.max(0, rect.top - pad);
-        const right = Math.min(window.innerWidth, rect.right + pad);
-        const bottom = Math.min(window.innerHeight, rect.bottom + pad);
-        const width = Math.max(0, right - left);
-        const height = Math.max(0, bottom - top);
+        const panelRect = panel.getBoundingClientRect();
+        const pw = panelRect.width || 300;
+        const ph = panelRect.height || 150;
+        const gap = 16;
+        let left = 12;
+        let top = 12;
 
-        setShade(shades[0], 0, 0, window.innerWidth, top);
-        setShade(shades[1], 0, bottom, window.innerWidth, window.innerHeight - bottom);
-        setShade(shades[2], 0, top, left, height);
-        setShade(shades[3], right, top, window.innerWidth - right, height);
-
-        const panelHeight = panel.getBoundingClientRect().height || 190;
-        const spaceBelow = window.innerHeight - bottom;
-        if (spaceBelow >= panelHeight + 14) {
-            panel.style.top = Math.min(window.innerHeight - panelHeight - 10, bottom + 14) + "px";
-            panel.style.bottom = "auto";
+        if (tourType === "bossArena") {
+            const canvas = document.getElementById("arenaCanvas");
+            const anchor = canvas && isVisible(canvas) ? canvas.getBoundingClientRect() : rect;
+            if (window.innerWidth >= 760 && anchor.right + pw + gap <= window.innerWidth - 10) {
+                left = anchor.right + gap;
+                top = Math.max(10, Math.min(window.innerHeight - ph - 10, anchor.top + 10));
+            } else if (window.innerWidth >= 760 && anchor.left - pw - gap >= 10) {
+                left = anchor.left - pw - gap;
+                top = Math.max(10, Math.min(window.innerHeight - ph - 10, anchor.top + 10));
+            } else {
+                left = Math.max(8, window.innerWidth - pw - 8);
+                top = 8;
+            }
         } else {
-            panel.style.top = Math.max(10, top - panelHeight - 14) + "px";
-            panel.style.bottom = "auto";
+            const preferLeft = rect.left > window.innerWidth * 0.54;
+            if (!preferLeft && rect.right + pw + gap <= window.innerWidth - 8) {
+                left = rect.right + gap;
+                top = rect.top + rect.height / 2 - ph / 2;
+            } else if (rect.left - pw - gap >= 8) {
+                left = rect.left - pw - gap;
+                top = rect.top + rect.height / 2 - ph / 2;
+            } else {
+                left = Math.max(8, Math.min(window.innerWidth - pw - 8, rect.left));
+                top = rect.bottom + gap;
+                if (top + ph > window.innerHeight - 8) top = rect.top - ph - gap;
+            }
         }
+
+        left = Math.max(8, Math.min(window.innerWidth - pw - 8, left));
+        top = Math.max(8, Math.min(window.innerHeight - ph - 8, top));
+        panel.style.left = left + "px";
+        panel.style.top = top + "px";
+
+        const finalRect = panel.getBoundingClientRect();
+        const tx = rect.left + rect.width / 2;
+        const ty = rect.top + rect.height / 2;
+        const px = finalRect.left + finalRect.width / 2;
+        const py = finalRect.top + finalRect.height / 2;
+        const sx = tx >= px ? finalRect.right : finalRect.left;
+        const sy = Math.max(finalRect.top + 14, Math.min(finalRect.bottom - 14, ty));
+        arrowPath.setAttribute("d", "M " + sx + " " + sy + " L " + tx + " " + ty);
+        arrow.style.display = "block";
+
+        const pad = 6;
+        halo.style.left = Math.max(0, rect.left - pad) + "px";
+        halo.style.top = Math.max(0, rect.top - pad) + "px";
+        halo.style.width = Math.min(window.innerWidth, rect.width + pad * 2) + "px";
+        halo.style.height = Math.min(window.innerHeight, rect.height + pad * 2) + "px";
+        haloBadge.textContent = String(index + 1);
+        halo.hidden = false;
     }
 
-    function availabilityFor(step) {
-        if (step.availability) return step.availability;
-
-        if (step.title === "Когда доступен ребирт") {
-            try {
-                const info = typeof getRebirthRequirementInfo === "function"
-                    ? getRebirthRequirementInfo()
-                    : null;
-                if (info && info.wave) {
-                    const already = typeof canDoRebirth === "function" && canDoRebirth();
-                    if (already) return "Условие выполнено. Ребирт уже можно совершить, но сначала прочитай, какой прогресс он сбросит.";
-                    return info.isBossRequirement
-                        ? "Сейчас недоступен. Сначала победи босса на волне " + info.wave +
-                          (info.bossName ? " (" + info.bossName + ")" : "") + "."
-                        : "Сейчас недоступен. Сначала достигни волны " + info.wave + ".";
-                }
-            } catch (_error) {}
-        }
-
-        return "";
+    function hideVisualTarget() {
+        if (activeTarget) activeTarget.classList.remove("mb-tutorial-focus");
+        activeTarget = null;
+        halo.hidden = true;
+        arrow.style.display = "none";
     }
 
     function findTarget(step) {
@@ -284,9 +422,29 @@
         return null;
     }
 
+    function renderDots(total) {
+        dotsEl.innerHTML = "";
+        for (let i = 0; i < total; i++) {
+            const dot = document.createElement("span");
+            dot.className = "mb-tutorial-dot" + (i === index ? " active" : "");
+            dot.setAttribute("aria-hidden", "true");
+            dotsEl.appendChild(dot);
+        }
+    }
+
+    function renderVisuals(items) {
+        visualEl.innerHTML = "";
+        (items || []).forEach(function (item) {
+            const chip = document.createElement("span");
+            chip.className = "mb-tutorial-chip";
+            if (/^(W A S D|←|↑|↓|→|1 \/|2 \/|3 \/|4 \/|5 \/|Q )/.test(item)) chip.classList.add("key");
+            chip.textContent = item;
+            visualEl.appendChild(chip);
+        });
+    }
+
     function renderStep() {
         if (!isOpen) return;
-
         const steps = currentSteps();
         if (index >= steps.length) {
             close(true);
@@ -294,7 +452,7 @@
         }
 
         const step = steps[index];
-        if (activeTarget) activeTarget.classList.remove("mb-tutorial-focus");
+        hideVisualTarget();
         activeTarget = findTarget(step);
 
         if (!isVisible(activeTarget)) {
@@ -310,33 +468,35 @@
 
         titleEl.textContent = step.title;
         textEl.textContent = tourType === "bossNotice"
-            ? "На волне " + pendingBossNotice.wave + " появилась кнопка отдельного боя. Нажми подсвеченную кнопку, когда будешь готов. "
-                + "Это не обычный кликер: откроется отдельная боевая арена."
+            ? "На волне " + pendingBossNotice.wave + " открылась кнопка отдельного боя. Нажимать необязательно: подсказку можно закрыть."
             : step.text;
-        availabilityEl.textContent = availabilityFor(step);
+        numberEl.textContent = String(index + 1);
+        availabilityEl.textContent = step.availability || "";
+        renderVisuals(step.visual);
+        renderDots(steps.length);
 
-        countEl.textContent = tourType === "intro"
-            ? "ШАГ " + (index + 1) + " / " + steps.length
-            : (tourType === "bossNotice" ? "НОВАЯ ВОЗМОЖНОСТЬ" : "БОЙ С БОССОМ · ШАГ " + (index + 1) + " / " + steps.length);
+        panel.classList.toggle("mb-tutorial-boss", tourType === "bossArena");
+        const eyebrow = panel.querySelector("#mbTutorialEyebrow");
+        eyebrow.textContent = tourType === "bossArena" ? "БОЙ С БОССОМ · ПОДСКАЗКИ" : "MULTIVERSE BATTLE · ОБУЧЕНИЕ";
 
         if (tourType === "bossNotice") {
             nextBtn.textContent = "Понятно";
             skipBtn.textContent = "Позже";
-        } else if (tourType === "bossArena") {
-            nextBtn.textContent = index === steps.length - 1 ? "Завершить ✓" : "Далее →";
-            skipBtn.textContent = "Пропустить";
         } else {
             nextBtn.textContent = index === steps.length - 1 ? "Завершить ✓" :
                 (step.action === "navigate" ? "Открыть →" :
-                (step.action === "demonstrate" ? "Пропустить шаг" : "Далее →"));
-            skipBtn.textContent = "Пропустить обучение";
+                (step.action === "demonstrate" ? "Дальше →" : "Дальше →"));
+            skipBtn.textContent = "Пропустить";
         }
 
         overlay.hidden = false;
-        activeTarget.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+        if (tourType !== "bossArena") {
+            activeTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+        }
         activeTarget.classList.add("mb-tutorial-focus");
-        window.setTimeout(updateSpotlight, 280);
-        window.setTimeout(updateSpotlight, 520);
+        setSvgViewport();
+        window.requestAnimationFrame(positionPanel);
+        window.setTimeout(positionPanel, 120);
     }
 
     function persistTutorialFlag(flag) {
@@ -344,6 +504,13 @@
             typeof currentSlot === "undefined" || currentSlot < 0) return;
         slotData[flag] = true;
         if (typeof saveAll === "function") saveAll(true);
+    }
+
+    function flagForTour(type) {
+        if (type === "intro") return null;
+        if (type === "bossNotice") return "mbBasicTutorialBossNoticeShown";
+        if (type === "bossArena") return "mbBasicTutorialBossExplained";
+        return "mbTutorial" + type.charAt(0).toUpperCase() + type.slice(1) + "Shown";
     }
 
     function close(markCompleted) {
@@ -355,8 +522,8 @@
             window.clearTimeout(advanceTimer);
             advanceTimer = null;
         }
-        if (activeTarget) activeTarget.classList.remove("mb-tutorial-focus");
-        activeTarget = null;
+        hideVisualTarget();
+        panel.classList.remove("mb-tutorial-boss");
 
         if (markCompleted) {
             if (closingType === "intro") {
@@ -366,21 +533,18 @@
                     slotData.mbBasicTutorialStarted = true;
                     if (typeof saveAll === "function") saveAll(true);
                 }
-            } else if (closingType === "bossNotice") {
-                persistTutorialFlag("mbBasicTutorialBossNoticeShown");
-            } else if (closingType === "bossArena") {
-                persistTutorialFlag("mbBasicTutorialBossExplained");
+            } else {
+                const flag = flagForTour(closingType);
+                if (flag) persistTutorialFlag(flag);
             }
         }
 
         tourType = "intro";
         if (markCompleted && pendingBossArena && closingType === "intro") {
-            const detail = pendingBossArena;
-            pendingBossArena = null;
-            window.setTimeout(function () { startBossArenaTour(detail); }, 250);
-            return;
+            // Боссовый тур не открывается поверх боя автоматически.
+            // Игрок сам запускает его кнопкой «Подсказки» на арене.
+            pendingBossArena = pendingBossArena;
         }
-
         if (markCompleted && closingType === "intro") {
             window.setTimeout(tryShowPendingBossNotice, 250);
         }
@@ -395,6 +559,17 @@
         }
         index++;
         renderStep();
+    }
+
+    function startTour(type, options) {
+        options = options || {};
+        if (isOpen) return false;
+        if (type !== "bossArena" && arenaIsOpen()) return false;
+        tourType = type;
+        index = 0;
+        isOpen = true;
+        renderStep();
+        return isOpen;
     }
 
     function startIntro(options) {
@@ -413,18 +588,19 @@
             slotData.mbBasicTutorialVersion = VERSION;
             slotData.mbBasicTutorialBossNoticeShown = false;
             slotData.mbBasicTutorialBossExplained = false;
+            slotData.mbTutorialPassShown = false;
+            slotData.mbTutorialUpgradesShown = false;
+            slotData.mbTutorialFatigueShown = false;
+            slotData.mbTutorialMasteryShown = false;
             pendingBossNotice = null;
-            // If the player restarts the tour while a dedicated boss button is
-            // already available, keep that opportunity for the end of the tour.
             if (typeof currentEnemy !== "undefined" && currentEnemy && currentEnemy.isBoss) {
-                const availableBossButtonIds = [
+                const ids = [
                     "startArenaBtn", "startLivingStoneBtn", "startWaystarBtn",
                     "startRogerWB", "startAntiSpiralBossBtn", "startLivingStoneSuperBtn"
                 ];
-                for (let i = 0; i < availableBossButtonIds.length; i++) {
-                    const button = document.getElementById(availableBossButtonIds[i]);
-                    if (button && button.style.display !== "none" &&
-                        window.getComputedStyle(button).display !== "none") {
+                for (let i = 0; i < ids.length; i++) {
+                    const button = document.getElementById(ids[i]);
+                    if (isVisible(button)) {
                         pendingBossNotice = {
                             wave: Number(typeof wave !== "undefined" ? wave : 0),
                             buttonId: button.id,
@@ -455,66 +631,80 @@
         if (isOpen || !detail || !detail.buttonId || !onboardingWasStarted() ||
             !isIntroCompleted() || slotData.mbBasicTutorialBossNoticeShown === true ||
             slotData.mbBasicTutorialBossExplained === true) return false;
-        if (!document.getElementById("battleTab") ||
-            !document.getElementById("battleTab").classList.contains("active")) return false;
+        const battleTab = document.getElementById("battleTab");
+        if (!battleTab || !battleTab.classList.contains("active")) return false;
         const button = document.getElementById(detail.buttonId);
         if (!isVisible(button)) return false;
 
         pendingBossNotice = detail;
-        tourType = "bossNotice";
-        index = 0;
-        isOpen = true;
-        renderStep();
-        return true;
+        return startTour("bossNotice");
     }
 
     function tryShowPendingBossNotice() {
-        if (!pendingBossNotice || isOpen) return;
+        if (!pendingBossNotice || isOpen || arenaIsOpen()) return;
         startBossNotice(pendingBossNotice);
     }
 
+    function ensureBossHelpButton() {
+        const arena = document.getElementById("arenaOverlay");
+        if (!arena) return;
+        let button = document.getElementById("mbBossTutorialButton");
+        if (button && button.parentNode === arena) return;
+        if (button) button.remove();
+        button = document.createElement("button");
+        button.type = "button";
+        button.id = "mbBossTutorialButton";
+        button.textContent = "❔ ПОДСКАЗКИ";
+        button.setAttribute("aria-label", "Открыть визуальные подсказки боя с боссом");
+        button.addEventListener("click", function () {
+            if (isOpen && tourType === "bossArena") {
+                close(false);
+                return;
+            }
+            startBossArenaTour(pendingBossArena || {});
+        });
+        arena.appendChild(button);
+    }
+
     function startBossArenaTour(detail) {
-        if (!detail || isOpen || !onboardingWasStarted() ||
-            slotData.mbBasicTutorialBossExplained === true) return false;
+        if (isOpen || !arenaIsOpen()) return false;
         const arena = document.getElementById("arenaOverlay");
         const canvas = document.getElementById("arenaCanvas");
-        if (!arena || window.getComputedStyle(arena).display === "none" || !isVisible(canvas)) return false;
-
+        if (!arena || !isVisible(canvas)) return false;
         pendingBossNotice = null;
-        tourType = "bossArena";
-        index = 0;
-        isOpen = true;
-        renderStep();
-        return true;
+        pendingBossArena = detail || pendingBossArena || {};
+        return startTour("bossArena");
     }
 
     function handleBossArenaStarted(event) {
         const detail = event && event.detail ? event.detail : {};
-        if (!onboardingWasStarted() || slotData.mbBasicTutorialBossExplained === true) return;
-        if (isOpen && tourType === "intro") {
-            pendingBossArena = detail;
-            return;
-        }
+        pendingBossArena = detail;
+        ensureBossHelpButton();
+
+        // ВАЖНО: никогда не запускаем обучающее окно автоматически во время боя.
+        // Подсказки доступны по кнопке в углу арены и не блокируют управление.
         if (isOpen && tourType === "bossNotice") close(true);
-        if (isOpen) return;
-        startBossArenaTour(detail);
     }
 
     nextBtn.addEventListener("click", function () {
         if (!isOpen) return;
-        if (tourType === "bossNotice") {
-            close(true);
-            return;
-        }
         const step = currentSteps()[index];
         if (step.action === "navigate" && activeTarget && isVisible(activeTarget)) {
             activeTarget.click();
+            return;
+        }
+        if (tourType === "bossNotice") {
+            close(true);
             return;
         }
         advance();
     });
 
     skipBtn.addEventListener("click", function () {
+        if (!isOpen) return;
+        close(true);
+    });
+    closeBtn.addEventListener("click", function () {
         if (!isOpen) return;
         close(true);
     });
@@ -539,15 +729,71 @@
         if (event.key === "Escape") {
             event.preventDefault();
             close(true);
-        } else if (tourType !== "bossArena" && event.key === "ArrowRight") {
+        } else if (event.key === "ArrowRight" && tourType !== "bossArena") {
             event.preventDefault();
             advance();
         }
     });
 
-    window.addEventListener("resize", updateSpotlight);
+    document.addEventListener("click", function (event) {
+        if (!onboardingWasStarted() || !isIntroCompleted() || isOpen || arenaIsOpen()) return;
+        const target = event.target && event.target.closest ? event.target : null;
+        if (!target) return;
+
+        if (target.closest('#collectionTab button.sub-tab-btn[data-subtab="pass"]')) {
+            window.setTimeout(function () {
+                if (isVisible(document.getElementById("passCurrentTierLabel")) &&
+                    !slotData.mbTutorialPassShown) startTour("pass");
+            }, 180);
+            return;
+        }
+
+        if (target.closest('#shopTab button.sub-tab-btn[data-subtab="upgrades"]')) {
+            window.setTimeout(function () {
+                const canUse = typeof points !== "undefined" && Number(points) >= 25;
+                if (canUse && isVisible(document.getElementById("upgradeItems")) &&
+                    !slotData.mbTutorialUpgradesShown) startTour("upgrades");
+            }, 180);
+            return;
+        }
+
+        if (target.closest("#clickArea")) {
+            window.setTimeout(function () {
+                const value = Number((document.getElementById("fatiguePercent") || {}).textContent);
+                const battleTab = document.getElementById("battleTab");
+                if (value >= 10 && battleTab && battleTab.classList.contains("active") &&
+                    !arenaIsOpen() && !isOpen && !slotData.mbTutorialFatigueShown) {
+                    startTour("fatigue");
+                }
+            }, 80);
+        }
+    }, true);
+
+    function installMasteryHook() {
+        const original = window.showMasteryModal;
+        if (typeof original !== "function" || original.__mbTutorialWrapped) return;
+        const wrapped = function (cardIndex) {
+            const result = original.apply(this, arguments);
+            window.setTimeout(function () {
+                if (!onboardingWasStarted() || !isIntroCompleted() || isOpen ||
+                    arenaIsOpen() || !slotData || slotData.mbTutorialMasteryShown) return;
+                const power = typeof window.getPowerPoints === "function" ? Number(window.getPowerPoints()) : 0;
+                const expBar = document.getElementById("mbMasteryExpProgress");
+                if (power > 0 && isVisible(expBar)) startTour("mastery");
+            }, 100);
+            return result;
+        };
+        wrapped.__mbTutorialWrapped = true;
+        window.showMasteryModal = wrapped;
+    }
+
+    window.addEventListener("resize", function () {
+        if (!isOpen) return;
+        setSvgViewport();
+        positionPanel();
+    });
     window.addEventListener("scroll", function () {
-        if (isOpen) window.setTimeout(updateSpotlight, 50);
+        if (isOpen) window.setTimeout(positionPanel, 40);
     }, true);
 
     window.addEventListener("mb:slot-ready", function () {
@@ -555,9 +801,9 @@
             if (!onboardingWasStarted() && isFreshPlayer() && !isIntroCompleted()) {
                 startIntro();
             } else if (onboardingWasStarted() && !isIntroCompleted()) {
-                // Resume an interrupted introduction, but never start it on old progressed saves.
                 startIntro();
             }
+            installMasteryHook();
         }, 500);
     });
 
@@ -591,13 +837,20 @@
 
     window.addEventListener("mb:boss-arena-started", handleBossArenaStarted);
 
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", ensureBossHelpButton, { once: true });
+    } else {
+        ensureBossHelpButton();
+    }
+
     window.MBTutorial = {
         version: VERSION,
         start: function (options) { return startIntro(options); },
         close: function () { close(true); },
         isOpen: function () { return isOpen; },
-        hasCheckpointOrPastProgress: hasCheckpointOrPastProgress
+        hasCheckpointOrPastProgress: hasCheckpointOrPastProgress,
+        showBossHelp: function () { return startBossArenaTour(pendingBossArena || {}); }
     };
 
-    console.log("[MB tutorial] Context-aware beginner and boss-fight lessons loaded.");
+    console.log("[MB tutorial] Visual non-blocking tutorial v5 loaded.");
 })();
