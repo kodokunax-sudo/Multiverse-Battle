@@ -121,6 +121,9 @@ let arenaSettings = {
 window.MBIsPhoneGraphicsMode = function () {
     return !!(arenaSettings && arenaSettings.graphics === "phone");
 };
+window.MBIsPotatoGraphicsMode = function () {
+    return !!(arenaSettings && arenaSettings.graphics === "potato");
+};
 
 // Accessibility mode remains a persistent, explicit Settings choice.
 // The per-fight "full/light graphics" prompt is a separate temporary performance profile.
@@ -128,7 +131,9 @@ var MB_REDUCED_BOSS_EFFECTS_KEY = "mbReducedBossEffectsByUser";
 window.__mbBossGraphicsModeForFight = null;
 
 window.MBGetGraphicsQuality = function() {
-    if (!arenaSettings || arenaSettings.graphics !== "phone") return "pc";
+    if (!arenaSettings) return "pc";
+    if (arenaSettings.graphics === "potato") return "potato";
+    if (arenaSettings.graphics !== "phone") return "pc";
     return ["low", "medium", "high"].indexOf(arenaSettings.phoneGraphicsQuality) !== -1 ? arenaSettings.phoneGraphicsQuality : "high";
 };
 window.MBIsMediumGraphics = function() { return window.MBGetGraphicsQuality() === "medium"; };
@@ -145,7 +150,7 @@ window.MBShouldReduceBossEffects = function() {
     // The temporary scope is set around renderSuperVisuals() and never changes gameplay ticks.
     if (window.__mbPhoneSuperVfxScope === true) return true;
     try {
-        if (window.MBGetGraphicsQuality() === "low" || localStorage.getItem(MB_REDUCED_BOSS_EFFECTS_KEY) === "1") return true;
+        if (window.MBGetGraphicsQuality() === "low" || window.MBGetGraphicsQuality() === "potato" || localStorage.getItem(MB_REDUCED_BOSS_EFFECTS_KEY) === "1") return true;
     } catch (e) { if (window.MBGetGraphicsQuality() === "low") return true; }
     return window.__mbBossGraphicsModeForFight === "light";
 };
@@ -1321,7 +1326,7 @@ function loadArenaSettings() {
             arenaSettings.musicVolume = Number.isFinite(savedMusicVolume) ? Math.max(0, Math.min(1, savedMusicVolume)) : 0.20;
             arenaSettings.soundVolume = Number.isFinite(savedSoundVolume) ? Math.max(0, Math.min(1, savedSoundVolume)) : 1.0;
             arenaSettings.effectsOpacity = s.effectsOpacity ?? 1.0;
-            arenaSettings.graphics = (s.graphics === "phone" || s.graphics === "pc") ? s.graphics : arenaSettings.graphics;
+            arenaSettings.graphics = (s.graphics === "phone" || s.graphics === "pc" || s.graphics === "potato") ? s.graphics : arenaSettings.graphics;
             arenaSettings.phoneGraphicsQuality = ["low", "medium", "high"].indexOf(s.phoneGraphicsQuality) !== -1 ? s.phoneGraphicsQuality : "high";
             arenaSettings.autoSuper = s.autoSuper ?? false;
             arenaSettings.autoSkipDefeatedBosses = s.autoSkipDefeatedBosses ?? false;
@@ -1412,6 +1417,7 @@ function applyArenaSettings() {
         document.body.classList.toggle("phone-graphics", arenaSettings.graphics === "phone");
         document.body.classList.toggle("phone-graphics-low", arenaSettings.graphics === "phone" && arenaSettings.phoneGraphicsQuality === "low");
         document.body.classList.toggle("phone-graphics-medium", arenaSettings.graphics === "phone" && arenaSettings.phoneGraphicsQuality === "medium");
+        document.body.classList.toggle("potato-graphics", arenaSettings.graphics === "potato");
     }
     let graphicsSelect = document.getElementById("graphicsQualitySelect");
     if (graphicsSelect) graphicsSelect.value = arenaSettings.graphics || "pc";
@@ -1516,10 +1522,13 @@ function toggleFPSCounter(checked) {
 window.toggleFPSCounter = toggleFPSCounter;
 
 function changeGraphicsQuality(val) {
-    arenaSettings.graphics = val === "phone" ? "phone" : "pc";
+    arenaSettings.graphics = ["phone", "pc", "potato"].indexOf(val) !== -1 ? val : "pc";
     applyArenaSettings();
     saveArenaSettings();
-    if (typeof showFloatingText === "function") showFloatingText(arenaSettings.graphics === "phone" ? "📱 Включена лёгкая графика" : "🖥️ Включена графика ПК", "#f5af19");
+    if (typeof showFloatingText === "function") {
+        var labels = { phone: "📱 Включена телефонная графика", pc: "🖥️ Включена графика ПК", potato: "🥔 Включена картошечная графика" };
+        showFloatingText(labels[arenaSettings.graphics], "#f5af19");
+    }
 }
 window.changeGraphicsQuality = changeGraphicsQuality;
 function changePhoneGraphicsQuality(val) {
