@@ -3203,12 +3203,16 @@
     let asPerfFrameCount = 0;
     let asPerfFrameTotalMs = 0;
     let asPerfFrameMaxMs = 0;
-    let asPerfLastStats = { samples: 0, averageRenderMs: 0, maxRenderMs: 0, attacks: 0, turrets: 0, shards: 0 };
+    let asPerfSuperTickTotalMs = 0;
+    let asPerfSuperRenderTotalMs = 0;
+    let asPerfLastStats = { samples: 0, averageRenderMs: 0, maxRenderMs: 0, averageSuperTickMs: 0, averageSuperRenderMs: 0, attacks: 0, turrets: 0, shards: 0 };
     window.MBGetAntiSpiralPerfStats = function() {
         return {
             samples: asPerfLastStats.samples,
             averageRenderMs: Number(asPerfLastStats.averageRenderMs.toFixed(2)),
             maxRenderMs: Number(asPerfLastStats.maxRenderMs.toFixed(2)),
+            averageSuperTickMs: Number(asPerfLastStats.averageSuperTickMs.toFixed(2)),
+            averageSuperRenderMs: Number(asPerfLastStats.averageSuperRenderMs.toFixed(2)),
             attacks: asPerfLastStats.attacks,
             turrets: asPerfLastStats.turrets,
             shards: asPerfLastStats.shards
@@ -4742,6 +4746,8 @@
             window.MBRecordRenderedFrame(rafNow);
         }
         const asPerfStartedAt = performance.now();
+        let asPerfSuperTickFrameMs = 0;
+        let asPerfSuperRenderFrameMs = 0;
         // Full graphics retain the original visuals throughout the encounter.
         // cinematic, so selecting it cannot alter the intro animation.
         const graphicsMode = window.__mbBossGraphicsModeForFight;
@@ -5563,9 +5569,15 @@
             c.restore();
         }
         if(asState==="fight"){
-            if(typeof tickSupers==="function") {try{tickSupers();}catch(e){}}
+            if(typeof tickSupers==="function") {
+                const superTickStartedAt = performance.now();
+                try{tickSupers();}catch(e){}
+                asPerfSuperTickFrameMs = Math.max(0, performance.now() - superTickStartedAt);
+            }
             if(typeof renderSuperVisuals==="function") {
+                const superRenderStartedAt = performance.now();
                 try{c.save();renderSuperVisuals(c);c.restore();}catch(e){}
+                asPerfSuperRenderFrameMs = Math.max(0, performance.now() - superRenderStartedAt);
             }
             if(typeof window.drawJoystick==="function"){try{window.drawJoystick();}catch(e){}}
         }
@@ -5715,17 +5727,22 @@
             const workMs = Math.max(0, performance.now() - asPerfStartedAt);
             asPerfFrameCount++;
             asPerfFrameTotalMs += workMs;
+            asPerfSuperTickTotalMs += asPerfSuperTickFrameMs;
+            asPerfSuperRenderTotalMs += asPerfSuperRenderFrameMs;
             if (workMs > asPerfFrameMaxMs) asPerfFrameMaxMs = workMs;
             if (asPerfFrameCount >= 60) {
                 asPerfLastStats = {
                     samples: asPerfFrameCount,
                     averageRenderMs: asPerfFrameTotalMs / asPerfFrameCount,
                     maxRenderMs: asPerfFrameMaxMs,
+                    averageSuperTickMs: asPerfSuperTickTotalMs / asPerfFrameCount,
+                    averageSuperRenderMs: asPerfSuperRenderTotalMs / asPerfFrameCount,
                     attacks: asAttacks.length,
                     turrets: asMuganns.length,
                     shards: asMugannShards.length
                 };
                 asPerfFrameCount = 0; asPerfFrameTotalMs = 0; asPerfFrameMaxMs = 0;
+                asPerfSuperTickTotalMs = 0; asPerfSuperRenderTotalMs = 0;
             }
         }
         asAnimFrame=asRequestRenderFrame();
