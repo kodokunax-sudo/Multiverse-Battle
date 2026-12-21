@@ -1251,17 +1251,25 @@
                     for (var a = attacks.length - 1; a >= 0; a--) {
                         if (companionThreatAt(attacks[a], point.x, point.y, point.time, true, ctx)) {
                             collisions++;
-                            score -= (p < 3 ? 245 : 170) * timeWeight;
+                            var projectileRiskPenalty = livingStoneDodge
+                                ? (p < 3 ? 185 : (p < 7 ? 112 : 64))
+                                : (p < 3 ? 245 : 170);
+                            score -= projectileRiskPenalty * timeWeight;
                         }
                     }
                     for (var w = waves.length - 1; w >= 0; w--) {
                         if (companionShockwaveThreat(waves[w], point.x, point.y, point.time, true)) {
                             collisions++;
-                            score -= (p < 3 ? 225 : 155) * timeWeight;
+                            var shockwaveRiskPenalty = livingStoneDodge
+                                ? (p < 3 ? 175 : (p < 7 ? 105 : 60))
+                                : (p < 3 ? 225 : 155);
+                            score -= shockwaveRiskPenalty * timeWeight;
                         }
                     }
                 }
-                score += collisions === 0 ? 520 : -collisions * 48;
+                score += collisions === 0
+                    ? (livingStoneDodge ? 320 : 520)
+                    : -collisions * (livingStoneDodge ? 36 : 48);
                 if (incoming && incoming.risk) {
                     score += Math.min(280, Math.hypot(tx - incoming.risk.x, ty - incoming.risk.y)) * 0.72;
                 }
@@ -1281,7 +1289,7 @@
                 if (livingStoneDodge) {
                     var currentBossDistance = Math.hypot(state.x - boss.x, state.y - boss.y);
                     var bossProgress = Math.max(-110, Math.min(110, currentBossDistance - bossDistance));
-                    score += bossProgress * 0.92;
+                    score += bossProgress * 1.3;
                     // Fight close enough to hit. Only avoid physically crowding the boss.
                     score -= Math.min(105, Math.abs(bossDistance - 86)) * 0.48;
                     if (bossDistance < 43) score -= (43 - bossDistance) * 2.1;
