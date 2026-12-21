@@ -4754,7 +4754,7 @@
         asFrameFullGraphics = fullGraphicsForFight;
         asFramePhoneGraphics = phoneGraphics;
         asFrameMediumGraphics = mediumGraphics;
-        if (reduceBossEffects || phoneGraphics) {
+        if (reduceBossEffects) {
             // Light mode keeps camera shake and all character models. Remove screen flashes
             // and limit only decorative particles; gameplay attacks/hazards remain untouched.
             asFlash = 0; asBossDamageFlash = 0;
