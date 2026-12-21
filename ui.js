@@ -496,10 +496,10 @@ function renderChallenges() {
         return tags.join("");
     }
     var completedCount = challenges.filter(function(ch){return ch && ch.completed;}).length;
-    var remaining = Math.max(0,86400000-(Date.now()-Number(lastChallengeReset||Date.now())));
+    var remaining = Math.max(0,12*60*60*1000-(Date.now()-Number(lastChallengeReset||Date.now())));
     var remainingText = Math.floor(remaining/3600000) + " ч " + Math.floor((remaining%3600000)/60000) + " мин";
     container.innerHTML =
-        '<div class="mb-challenge-board-head"><div><strong>⚔️ ЕЖЕДНЕВНЫЕ ИСПЫТАНИЯ</strong><small>Шесть разных контрактов. Награда выдаётся сразу после выполнения.</small></div><span>' +
+        '<div class="mb-challenge-board-head"><div><strong>⚔️ ИСПЫТАНИЯ КАЖДЫЕ 12 ЧАСОВ</strong><small>Три контракта на цикл. Обновляются каждые 12 часов, награда выдаётся сразу.</small></div><span>' +
             completedCount + '/' + challenges.length + ' ГОТОВО</span></div>' +
         challenges.map(function(ch){
             var target = Math.max(1,Number(ch.target)||1);
