@@ -125,6 +125,8 @@
     state.predictedNextAttackKey = state.predictedNextAttackKey || null;
     state.predictedNextAttackUntil = Number(state.predictedNextAttackUntil) || 0;
     state.lastResolvedTrainingAttackKey = state.lastResolvedTrainingAttackKey || null;
+    state.livingStoneQteAssistAccumulatorMs = Math.max(0,
+        Number(state.livingStoneQteAssistAccumulatorMs) || 0);
 
     var rafId = 0;
     var lastFrameAt = 0;
@@ -485,6 +487,16 @@
                 var blasters = ctx.getBlasters();
                 if (Array.isArray(blasters)) list = list.concat(blasters);
             }
+            if (ctx && ctx.type === "stoneSuper") {
+                if (typeof window.MBLivingStoneGERGetBaseAttacks === "function") {
+                    var baseStoneAttacks = window.MBLivingStoneGERGetBaseAttacks();
+                    if (Array.isArray(baseStoneAttacks)) list = list.concat(baseStoneAttacks);
+                }
+                if (typeof window.MBGetLivingStoneSuperCompanionThreats === "function") {
+                    var primeThreats = window.MBGetLivingStoneSuperCompanionThreats();
+                    if (Array.isArray(primeThreats)) list = list.concat(primeThreats);
+                }
+            }
         } catch (e) {}
         return list.filter(function (attack, index) {
             return attack && list.indexOf(attack) === index;
@@ -666,14 +678,48 @@
         if (!Number.isFinite(ay)) ay = Number(attack.originY);
 
         var vx = Number(attack.vx) || 0, vy = Number(attack.vy) || 0;
+        var motionFrames = t;
+        if (type === "stone_spike" || type === "greenstrike" || type === "boulder") {
+            motionFrames = Math.max(0, t - Math.max(0, Number(attack.delay) || 0));
+        }
         if (!telegraph) {
-            ax = (Number.isFinite(ax) ? ax : 0) + vx * t;
-            ay = (Number.isFinite(ay) ? ay : 0) + vy * t;
+            ax = (Number.isFinite(ax) ? ax : 0) + vx * motionFrames;
+            ay = (Number.isFinite(ay) ? ay : 0) + vy * motionFrames;
             var gravity = Number(attack.gravity) || 0;
-            if (gravity) ay += gravity * t * (t + 1) * 0.5;
+            if (gravity) ay += gravity * motionFrames * (motionFrames + 1) * 0.5;
+        }
+        if (type === "gravity_stone" &&
+            Number.isFinite(Number(attack.wellX)) && Number.isFinite(Number(attack.wellY))) {
+            var wellDx = Number(attack.wellX) - ax;
+            var wellDy = Number(attack.wellY) - ay;
+            var wellProgress = Math.min(0.92, motionFrames / 155);
+            ax += wellDx * wellProgress;
+            ay += wellDy * wellProgress;
         }
         if (!Number.isFinite(ax)) ax = x;
         if (!Number.isFinite(ay)) ay = y;
+
+        if (type === "gravity_well") {
+            var wellInfluenceRadius = Math.max(180, Number(attack.maxRadius) || 0);
+            var wellDistance = Math.hypot(x - ax, y - ay);
+            if (wellDistance < wellInfluenceRadius + body + padding) {
+                return { x: ax, y: ay, axis: "point", distance: wellDistance,
+                    radius: wellInfluenceRadius, attack: attack };
+            }
+            return null;
+        }
+        if (type === "boss_dash" &&
+            Number.isFinite(Number(attack.targetX)) && Number.isFinite(Number(attack.targetY))) {
+            var dashDistance = companionSegmentDistance(x, y, ax, ay,
+                Number(attack.targetX), Number(attack.targetY));
+            var dashLimit = Math.max(24, Number(attack.size) || 42) * 0.5 + body + padding;
+            if (dashDistance < dashLimit) {
+                return { x: (ax + Number(attack.targetX)) * 0.5,
+                    y: (ay + Number(attack.targetY)) * 0.5,
+                    axis: "segment", distance: dashDistance, attack: attack };
+            }
+            return null;
+        }
 
         var width = Math.max(6, Number(attack.width) || Number(attack.thickness) || 14);
         var height = Math.max(0, Number(attack.height) || Number(attack.currentHeight) || 0);
@@ -725,6 +771,18 @@
             var spikeX = Number(attack.x);
             var spikeHeight = Math.max(Number(attack.height) || 0, Number(attack.maxHeight) || 0);
             var spikeWidth = Math.max(12, Number(attack.width) || Number(attack.size) || 20);
+            if (attack.wallSide === "left" || attack.wallSide === "right") {
+                var wallExtent = Math.max(0, Number(attack.height) || 0);
+                var wallLaneDistance = Math.abs(y - ay);
+                var insideWall = attack.wallSide === "left"
+                    ? x < wallExtent + body + padding
+                    : x > 400 - wallExtent - body - padding;
+                if (insideWall && wallLaneDistance < 24 + body + padding) {
+                    return { x: attack.wallSide === "left" ? wallExtent * 0.5 : 400 - wallExtent * 0.5,
+                        y: ay, axis: "rect", distance: wallLaneDistance, attack: attack };
+                }
+                return null;
+            }
             var spikeTop = 500 - spikeHeight;
             if (Number.isFinite(spikeX) && Math.abs(x - spikeX) < spikeWidth * 0.5 + body + padding &&
                 y >= spikeTop - body - padding) {
@@ -1159,6 +1217,11 @@
         var attacks = getAttackList(ctx), waves = getCompanionShockwaves(ctx);
         var boss = getBossPosition(ctx, state.x, state.y);
         var currentSpeed = Math.hypot(Number(state.vx) || 0, Number(state.vy) || 0);
+        var livingStoneDodge = isLivingStoneContext(ctx);
+        if (livingStoneDodge && incoming && Number(incoming.time) > 74) {
+            futureTimes.push(Math.min(120, Math.round(Number(incoming.time))));
+            futureTimes.sort(function (a, b) { return a - b; });
+        }
         var trainingBossKey = companionTrainingBossKey(ctx);
         var trainingAttackKey = incoming ? companionTrainingAttackKey(incoming.attack, incoming.attackType) : "unknown";
         var trainingApi = window.MBGERTraining;
@@ -1207,8 +1270,10 @@
                 score += Math.min(54, Math.max(0, margin)) * 0.72;
                 if (margin < 42) score -= (42 - margin) * 2.8;
                 var bossDistance = Math.hypot(tx - boss.x, ty - boss.y);
-                if (bossDistance < 104) score -= (104 - bossDistance) * 2.2;
-                else score += Math.min(110, bossDistance - 104) * 0.12;
+                var bossKeepout = livingStoneDodge ? 126 : 104;
+                if (bossDistance < bossKeepout) score -= (bossKeepout - bossDistance) *
+                    (livingStoneDodge ? 2.6 : 2.2);
+                else score += Math.min(110, bossDistance - bossKeepout) * 0.12;
 
                 if (trainingApi && typeof trainingApi.getDirectionStats === "function" && incoming) {
                     var learnedDirection = companionTrainingDirection(state.x, state.y, tx, ty);
@@ -2492,6 +2557,51 @@
             return;
         }
 
+        var stoneSceneInfo = isLivingStoneContext(ctx) &&
+            typeof window.MBLivingStoneGERGetSceneInfo === "function"
+            ? window.MBLivingStoneGERGetSceneInfo() : null;
+        if (stoneSceneInfo && stoneSceneInfo.qteActive === true &&
+            typeof window.MBLivingStoneGERAssistQTEClick === "function") {
+            state.livingStoneQteAssistAccumulatorMs += Math.max(0, Math.min(50, Number(dt) || 16.667));
+            var assistedClicks = 0;
+            while (state.livingStoneQteAssistAccumulatorMs >= 125 && assistedClicks < 1) {
+                if (window.MBLivingStoneGERAssistQTEClick() !== true) {
+                    state.livingStoneQteAssistAccumulatorMs = 0;
+                    break;
+                }
+                state.livingStoneQteAssistAccumulatorMs -= 125;
+                assistedClicks++;
+            }
+        } else {
+            state.livingStoneQteAssistAccumulatorMs = 0;
+        }
+
+        if (stoneSceneInfo && stoneSceneInfo.animationActive === true) {
+            var sceneSide = Number(state.companionSide) || -1;
+            var sceneOffset = 36;
+            if (playerX + sceneSide * sceneOffset < 20 ||
+                playerX + sceneSide * sceneOffset > 380) sceneSide *= -1;
+            state.companionSide = sceneSide;
+            state.x = Math.max(12, Math.min(388, playerX + sceneSide * sceneOffset));
+            var sceneVerticalOffset = playerY > 438 ? 32 : 20;
+            state.y = Math.max(12, Math.min(484, playerY - sceneVerticalOffset));
+            state.vx = 0;
+            state.vy = 0;
+            state.moveTargetX = state.x;
+            state.moveTargetY = state.y;
+            state.combo = null;
+            state.punch = null;
+            state.specialAttack = null;
+            state.attackType = null;
+            state.attackUntil = 0;
+            state.punchEffects = [];
+            state.trail = [];
+            state.isDodging = false;
+            state.dodgePlanTimer = 0;
+            stopMudaMusic();
+            return;
+        }
+
         var antiInfo = ctx.type === "antispiral" &&
             typeof window.getAntiSpiralBossCompanionInfo === "function"
             ? window.getAntiSpiralBossCompanionInfo() : null;
@@ -3749,6 +3859,7 @@
     function clearRequiemCompanion() {
         if (!state.active) return;
         state.livingStoneMod = null;
+        state.livingStoneQteAssistAccumulatorMs = 0;
         finishCompanionTrainingSession("aborted");
         state.active = false;
         state.activeUntil = 0;
@@ -3850,6 +3961,7 @@
         state.markUntil = 0;
         state.markBossType = null;
         state.livingStoneMod = null;
+        state.livingStoneQteAssistAccumulatorMs = 0;
         state.charge = 0;
         if (typeof baseResetSupers === "function") return baseResetSupers.apply(this, arguments);
     };
