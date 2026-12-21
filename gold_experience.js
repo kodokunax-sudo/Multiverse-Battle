@@ -502,19 +502,19 @@
     // attack shapes already understood by the primary GER dodge brain.
     window.MBGERTrainingThreatAt = companionThreatAt;
 
-    function companionShockwaveThreat(wave, x, y, frames, alert) {
+    function companionShockwaveThreat(wave, x, y, frames, alert, ctx) {
         if (!wave || wave.odenHit || !(Number(wave.damage) > 0)) return null;
         var radius = Math.max(0, Number(wave.radius) || 0) +
             Math.max(0, Number(wave.speed) || 0) * Math.max(0, Number(frames) || 0);
-        var cx = Number(wave.x) || 0, cy = Number(wave.y) || 0;
-        var distance = Math.hypot(x - cx, y - cy);
-        var teacherMode = window.__mbGERTrainingPlayerTeacherActive === true;
-        var bodyRadius = teacherMode
-            ? trainingPlayerHitbox(getContext())
-            : (window.__mbGERTrainingSwarmActive ? Math.max(20, getCompanionSize(null) * 1.3) : getCompanionSize(null) * 0.72);
+        var distance = Math.hypot(x - (Number(wave.x) || 0), y - (Number(wave.y) || 0));
+        var bodyRadius = window.__mbGERTrainingSwarmActive
+            ? Math.max(20, getCompanionSize(null) * 1.3)
+            : trainingPlayerHitbox(ctx || getContext());
         var limit = (Number(wave.width) || 5) * 0.7 + bodyRadius + (alert ? 34 : 0);
-        if (Math.abs(distance - radius) >= limit) return null;
-        return { x: cx, y: cy, axis: "point", distance: Math.abs(distance - radius), attack: wave };
+        return Math.abs(distance - radius) < limit
+            ? { x: Number(wave.x) || 0, y: Number(wave.y) || 0, axis: "point",
+                distance: Math.abs(distance - radius), attack: wave }
+            : null;
     }
 
     function getCompanionSize(ctx) {
@@ -575,9 +575,9 @@
         if (telegraph && !alert) return null;
 
         var t = Math.max(0, Number(frames) || 0);
-        var body = (window.__mbGERTrainingSwarmActive ||
-            window.__mbGERTrainingPlayerTeacherActive === true)
-            ? trainingPlayerHitbox(ctx) : getCompanionSize(null) * 0.72;
+        var body = window.__mbGERTrainingSwarmActive
+            ? Math.max(20, getCompanionSize(null) * 1.3)
+            : trainingPlayerHitbox(ctx || getContext());
         var padding = alert ? 38 : 0;
         var ax = Number.isFinite(Number(attack.x)) ? Number(attack.x) : Number(attack.targetX);
         var ay = Number.isFinite(Number(attack.y)) ? Number(attack.y) : Number(attack.targetY);
@@ -899,12 +899,15 @@
             : null;
     }
 
-    function companionShockwaveThreat(wave, x, y, frames, alert) {
+    function companionShockwaveThreat(wave, x, y, frames, alert, ctx) {
         if (!wave || wave.odenHit || !(Number(wave.damage) > 0)) return null;
         var radius = Math.max(0, Number(wave.radius) || 0) +
             Math.max(0, Number(wave.speed) || 0) * Math.max(0, Number(frames) || 0);
         var distance = Math.hypot(x - (Number(wave.x) || 0), y - (Number(wave.y) || 0));
-        var limit = (Number(wave.width) || 5) * 0.7 + getCompanionSize(null) * 0.72 + (alert ? 34 : 0);
+        var bodyRadius = window.__mbGERTrainingSwarmActive
+            ? Math.max(20, getCompanionSize(null) * 1.3)
+            : trainingPlayerHitbox(ctx || getContext());
+        var limit = (Number(wave.width) || 5) * 0.7 + bodyRadius + (alert ? 34 : 0);
         return Math.abs(distance - radius) < limit
             ? { x: Number(wave.x) || 0, y: Number(wave.y) || 0, axis: "point",
                 distance: Math.abs(distance - radius), attack: wave }
@@ -3047,8 +3050,8 @@
             // two player radii while preserving the model's original aspect ratio.
             var sourceWidth = standImage.width || standImage.naturalWidth;
             var sourceHeight = standImage.height || standImage.naturalHeight;
-            var maxImageWidth = isPlayerTeacher ? 15 * 2 : 15 * 3.6;
-            var maxImageHeight = isPlayerTeacher ? 15 * 2 : 15 * 4.4;
+            var maxImageWidth = 15 * 2;
+            var maxImageHeight = 15 * 2;
             var imageScale = Math.min(maxImageWidth / sourceWidth, maxImageHeight / sourceHeight);
             var imageWidth = sourceWidth * imageScale;
             var imageHeight = sourceHeight * imageScale;
