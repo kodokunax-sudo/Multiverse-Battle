@@ -4301,7 +4301,9 @@
         var base = Math.max(0, Number(baseDamage) || 0);
         if (isRequiemCompanionActive()) {
             registerCompanionInterception(null);
-            return Math.max(1, Math.floor(base * 0.5));
+            var activeMod = getLivingStoneGERMod(getContext());
+            var remainingDamageRatio = activeMod && activeMod.type === 3 ? 0.10 : 0.30;
+            return Math.max(1, Math.floor(base * remainingDamageRatio));
         }
         return typeof baseScaleStandDamage === "function"
             ? baseScaleStandDamage.apply(this, arguments)
