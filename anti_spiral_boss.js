@@ -935,14 +935,16 @@
     function asMugannAddExplosion(x, y, scale, sparkCount) {
         const power = Math.max(.25, Math.min(1.8, Number(scale) || 1));
         const reduceGraphics = !!asFrameReduceGraphics;
+        const phoneGraphics = !!asFramePhoneGraphics;
+        const compactGraphics = reduceGraphics || phoneGraphics;
         let activeBlasts = 0;
-        if (reduceGraphics) {
+        if (compactGraphics) {
             for (let i = 0; i < asMugannExplosions.length; i++) {
                 if (asMugannExplosions[i] && asMugannExplosions[i].kind === "blast") activeBlasts++;
             }
         }
-        const blastLimit = 12;
-        if (!reduceGraphics || activeBlasts < blastLimit) {
+        const blastLimit = phoneGraphics ? 5 : 12;
+        if (!compactGraphics || activeBlasts < blastLimit) {
             asMugannExplosions.push({
                 kind: "blast", x: x, y: y, scale: power,
                 rotation: Math.random() * Math.PI * 2,
@@ -954,7 +956,7 @@
         const requestedSparks = Number.isFinite(sparkCount) ? sparkCount : Math.round(12 + power * 9);
         const sparks = reduceGraphics
             ? Math.min(2, Math.max(0, 8 - asParticles.length))
-            : requestedSparks;
+            : (phoneGraphics ? Math.min(5, Math.max(0, 24 - asParticles.length)) : requestedSparks);
         const palette = ["#fff7dd", "#ffe06a", "#ff9b43", "#ff4e55", "#ffffff"];
         for (let i = 0; i < sparks; i++) {
             const angle = Math.PI * 2 * i / Math.max(1, sparks) + (Math.random() - .5) * .24;
@@ -1110,9 +1112,9 @@
         return dome;
     }
 
-    function asMugannMakeVoxelBlocks() {
-        // Irregular layered silhouette: a dense, floating mass of red outlined cubes.
-        const rowHalfWidths = [3,4,5,6,6,6,5,5,4,3,2,1];
+    function asMugannMakeVoxelBlocks(compactGraphics) {
+        // Preserve the recognizable silhouette with fewer decorative cubes on phones.
+        const rowHalfWidths = compactGraphics ? [2,3,4,4,4,3,2,1] : [3,4,5,6,6,6,5,5,4,3,2,1];
         const blocks = [];
         for (let row = 0; row < rowHalfWidths.length; row++) {
             const halfWidth = rowHalfWidths[row];
@@ -1132,7 +1134,7 @@
                     bright:Math.random()<.19
                 });
                 // A few offset blocks create the layered depth visible in the reference.
-                if (Math.random() < .20) {
+                if (!compactGraphics && Math.random() < .20) {
                     blocks.push({
                         fromX:(Math.random()-.5)*25,
                         fromY:(Math.random()-.5)*36,
@@ -1392,8 +1394,10 @@
                 domeFuse:0
             });
         }
-        for(let i=0;i<(asFrameReduceGraphics ? 0 : 34);i++) {
-            const angle=Math.PI*2*i/34;
+        const phoneSparkCount = asFramePhoneGraphics ? 10 : 34;
+        const releaseSparkCount = asFrameReduceGraphics ? 0 : phoneSparkCount;
+        for(let i=0;i<releaseSparkCount;i++) {
+            const angle=Math.PI*2*i/releaseSparkCount;
             const speed=1.1+Math.random()*3.8;
             const colors=["#ffffff","#ff6bd2","#67eaff","#e6ff71","#a4ff6a"];
             if (true) asParticles.push({
@@ -1406,7 +1410,7 @@
         asMugannAddExplosion(originX,originY,effect.fullCharge?1.05:.88,24);
         asText(originX,originY-28,effect.fullCharge?"МУГАНН РАСПАЛСЯ ВНУТРИ КУПОЛА!":"МУГАНН РАСПАЛСЯ!","#ffd7e5",78);
         asSound(720,"triangle",.42,.13);
-        if(!asFrameReduceGraphics&&!effect.fullCharge&&typeof window.antiSpiralAddShockwave==="function") {
+        if(!asFrameReduceGraphics&&!asFramePhoneGraphics&&!effect.fullCharge&&typeof window.antiSpiralAddShockwave==="function") {
             window.antiSpiralAddShockwave(originX,originY,"#ff78a2",3,26,2.5);
         }
     }
@@ -1424,7 +1428,7 @@
             duration:37,
             fullCharge:!!fullCharge,
             dome:dome,
-            blocks:asMugannMakeVoxelBlocks(),
+            blocks:asMugannMakeVoxelBlocks(!!(asFrameReduceGraphics || asFramePhoneGraphics)),
             released:false
         };
         asFlash=Math.max(asFlash,fullCharge?9:6);
@@ -1435,11 +1439,13 @@
     }
     function asDrawMuganns(c, now) {
         const reduceGraphics = !!asFrameReduceGraphics;
+        const phoneGraphics = !!asFramePhoneGraphics;
+        const mugannLite = reduceGraphics || phoneGraphics;
         for (let i = asMuganns.length - 1; i >= 0; i--) {
             const mugann = asMuganns[i];
             if(mugann.destruction) {
                 mugann.destruction.elapsed+=asTimeScale;
-                asDrawMugannVoxelTransition(c,mugann,reduceGraphics);
+                asDrawMugannVoxelTransition(c,mugann,mugannLite);
                 if(mugann.destruction.elapsed>=mugann.destruction.duration) {
                     asReleaseMugannFragments(mugann);
                     asMuganns.splice(i,1);
@@ -1472,9 +1478,9 @@
 
             
                 // Thin protective field around the hovering, faceless machine.
-                c.globalAlpha = .11 + Math.abs(Math.sin(asFrame*.08+mugann.phase))*.045;
+                c.globalAlpha = phoneGraphics ? .075 : (.11 + Math.abs(Math.sin(asFrame*.08+mugann.phase))*.045);
                 c.strokeStyle = "#ff79a7";
-                c.lineWidth = 1.2;
+                c.lineWidth = phoneGraphics ? .9 : 1.2;
                 c.beginPath(); c.ellipse(0, -3, 41, 52, 0, 0, Math.PI*2); c.stroke();
     
                 // Only the protective field is translucent. Restore full opacity for the Mugann itself.
@@ -1485,7 +1491,7 @@
                 c.save();
                 c.translate(0, -29);
                 c.shadowColor = "#ff5d91";
-                c.shadowBlur = reduceGraphics ? 2 : 12;
+                c.shadowBlur = mugannLite ? 0 : 12;
                 c.fillStyle = "#4a4b53";
                 c.strokeStyle = "#171820";
                 c.lineWidth = 2.6;
@@ -1497,8 +1503,9 @@
                 c.lineWidth = 2.1;
                 c.beginPath(); c.ellipse(0, 1, 36, 10.3, 0, .08, Math.PI-.08); c.stroke();
                 c.beginPath(); c.ellipse(0, 1, 36, 10.3, 0, Math.PI+.08, Math.PI*2-.08); c.stroke();
-                for (let panel = 0; panel < 12; panel++) {
-                    const angle = panel * Math.PI*2/12 + mugann.phase*.08;
+                const panelCount = phoneGraphics ? 4 : (reduceGraphics ? 6 : 12);
+                for (let panel = 0; panel < panelCount; panel++) {
+                    const angle = panel * Math.PI*2/panelCount + mugann.phase*.08;
                     c.strokeStyle = panel%3===0 ? "#ff8fb0" : "#c94b70";
                     c.lineWidth = panel%3===0 ? 1.35 : .8;
                     c.beginPath();
@@ -1568,7 +1575,7 @@
                 // Thin hot-pink energy seams make it recognizably Mugann, not a generic drone.
                 c.strokeStyle = "#ff6d9d";
                 c.shadowColor = "#ff4f8e";
-                c.shadowBlur = reduceGraphics ? 1 : 7;
+                c.shadowBlur = mugannLite ? 0 : 7;
                 c.lineWidth = 1.45;
                 c.beginPath();
                 c.moveTo(-8,-10); c.lineTo(-2,-3); c.lineTo(0,7); c.lineTo(7,12);
@@ -1588,14 +1595,15 @@
                 c.lineTo(18,3); c.lineTo(3,4); c.closePath(); c.fill(); c.stroke();
                 c.fillStyle = mugann.flash > 0 ? "#ffffff" : "#ff7ca6";
                 c.shadowColor = "#ff5b93";
-                c.shadowBlur = reduceGraphics ? 2 : 14;
+                c.shadowBlur = mugannLite ? 1 : 14;
                 c.beginPath(); c.arc(18,0,3.2,0,Math.PI*2); c.fill();
                 if (mugann.fireTimer < 17) {
                     c.globalAlpha = .12 + .12 * Math.abs(Math.sin(asFrame * .35));
                     c.strokeStyle = "#ffdce7";
                     c.lineWidth = 1.1;
-                    c.setLineDash([4,5]);
-                    c.beginPath(); c.moveTo(24,0); c.lineTo(154,0); c.stroke(); c.setLineDash([]);
+                    if (!phoneGraphics) c.setLineDash([4,5]);
+                    c.beginPath(); c.moveTo(24,0); c.lineTo(154,0); c.stroke();
+                    if (!phoneGraphics) c.setLineDash([]);
                 }
                 c.restore();
     
@@ -1610,7 +1618,7 @@
             const bullet = asMugannBullets[i];
             const previousX = bullet.x, previousY = bullet.y;
             bullet.trail.push({x:bullet.x,y:bullet.y});
-            const trailLimit = reduceGraphics ? 4 : 9;
+            const trailLimit = phoneGraphics ? 2 : (reduceGraphics ? 4 : 9);
             if (bullet.trail.length > trailLimit) bullet.trail.shift();
             const nextX = bullet.x + bullet.vx * asTimeScale;
             const nextY = bullet.y + bullet.vy * asTimeScale;
@@ -1637,7 +1645,7 @@
                     c.strokeStyle = "#ff287b";
                     c.lineWidth = 2 + f * 5;
                     c.beginPath(); c.moveTo(p0.x,p0.y); c.lineTo(p1.x,p1.y); c.stroke();
-                    if (!reduceGraphics) {
+                    if (!mugannLite) {
                         c.globalAlpha = .22 + f * .55;
                         c.strokeStyle = "#ffd1e1";
                         c.lineWidth = .8 + f * 1.5;
@@ -1648,7 +1656,7 @@
                 c.globalAlpha = 1;
                 c.fillStyle = "#ff287b";
                 c.shadowColor = "#ff287b";
-                c.shadowBlur = reduceGraphics ? 4 : 20;
+                c.shadowBlur = mugannLite ? 2 : 20;
                 c.beginPath(); c.arc(bullet.x,bullet.y,bullet.radius+1.6,0,Math.PI*2); c.fill();
                 c.shadowBlur = 0;
                 c.lineWidth = 1.8;
@@ -1691,7 +1699,7 @@
                 continue;
             }
 
-            asDrawMugannShardShape(c, shard, reduceGraphics);
+            asDrawMugannShardShape(c, shard, mugannLite);
 
             let hitPlayer = asPlayerTouchesCircle(shard.x,shard.y,shard.size*.72,.6);
             if (hitPlayer) {
@@ -1781,12 +1789,12 @@
                 c.strokeStyle = pulse > 0 ? "#fff4fb" : "#ff8fc0";
                 c.lineWidth = pulse > 0 ? 4.5 : 3;
                 c.shadowColor = "#ff4f98";
-                c.shadowBlur = reduceGraphics ? 3 : 22;
+                c.shadowBlur = mugannLite ? 2 : 22;
                 c.beginPath(); c.ellipse(effect.x,effect.y,rx,ry,0,0,Math.PI*2); c.stroke();
                 c.globalAlpha = .5 * fadeOut;
                 c.strokeStyle = "#fff0f8";
                 c.lineWidth = 1.2;
-                const ringCount = reduceGraphics ? 1 : 3;
+                const ringCount = mugannLite ? 1 : 3;
                 for (let ring = 1; ring <= ringCount; ring++) {
                     c.beginPath();
                     c.ellipse(effect.x,effect.y,rx*(.34+ring*.13),ry*(.34+ring*.13),0,0,Math.PI*2);
@@ -1795,7 +1803,7 @@
                 c.globalAlpha = .3 * fadeOut;
                 c.strokeStyle = "#ffb2d2";
                 c.lineWidth = 1;
-                const arcCount = reduceGraphics ? 4 : 8;
+                const arcCount = mugannLite ? 2 : 8;
                 for (let arc = 0; arc < arcCount; arc++) {
                     const angle = arc*Math.PI/4 + progress*1.7;
                     c.beginPath();
@@ -1805,7 +1813,7 @@
             } else {
                 const radius = (8 + effect.scale * 54) * (1 - Math.pow(1 - progress, 2));
                 const coreRadius = Math.max(1, radius * (1 - progress * .78));
-                if (reduceGraphics) {
+                if (mugannLite) {
                     // Solid layered circles replace a fresh radial-gradient shader per blast.
                     c.globalAlpha = fade * .78;
                     c.fillStyle = "#8b263b";
@@ -2946,6 +2954,8 @@
         asGraphicsChoicePending = false;
         asFrameReduceGraphics = false;
         asFrameFullGraphics = false;
+        asFramePhoneGraphics = false;
+        asFrameMediumGraphics = false;
         asPerfFrameCount = 0; asPerfFrameTotalMs = 0; asPerfFrameMaxMs = 0;
         asPerfLastStats = { samples: 0, averageRenderMs: 0, maxRenderMs: 0, attacks: 0, turrets: 0, shards: 0 };
         if (typeof window.MBEndBossGraphicsModeForFight === "function") window.MBEndBossGraphicsModeForFight();
@@ -3188,6 +3198,8 @@
     }
     let asFrameReduceGraphics = false;
     let asFrameFullGraphics = false;
+    let asFramePhoneGraphics = false;
+    let asFrameMediumGraphics = false;
     let asPerfFrameCount = 0;
     let asPerfFrameTotalMs = 0;
     let asPerfFrameMaxMs = 0;
@@ -3805,78 +3817,84 @@
         document.head.appendChild(style);
     }
     let asArenaAtmosphereCacheCanvas = null;
-    let asArenaAtmosphereCacheWidth = 0;
-    let asArenaAtmosphereCacheHeight = 0;
-    function asGetArenaAtmosphereCache(width,height) {
-        // Quantize cache dimensions so fractional arena easing does not rebuild it every frame.
-        const w=Math.max(1,Math.round(width/4)*4),h=Math.max(1,Math.round(height/4)*4);
-        if(asArenaAtmosphereCacheCanvas&&w===asArenaAtmosphereCacheWidth&&h===asArenaAtmosphereCacheHeight)return asArenaAtmosphereCacheCanvas;
+    function asGetArenaAtmosphereCache() {
+        if (asArenaAtmosphereCacheCanvas) return asArenaAtmosphereCacheCanvas;
         try {
-            const surface=document.createElement("canvas");surface.width=w;surface.height=h;
-            const b=surface.getContext("2d");if(!b)return null;
-            const bg=b.createLinearGradient(0,0,w,h);
-            bg.addColorStop(0,"#070719");bg.addColorStop(.5,"#0b0b29");bg.addColorStop(1,"#030712");
-            b.fillStyle=bg;b.fillRect(0,0,w,h);
-            const nebula=b.createRadialGradient(w*.64,h*.42,2,w*.64,h*.42,w*.72);
-            nebula.addColorStop(0,"rgba(130,63,204,.28)");nebula.addColorStop(.48,"rgba(48,91,189,.14)");nebula.addColorStop(1,"rgba(0,0,0,0)");
-            b.fillStyle=nebula;b.fillRect(0,0,w,h);
-            const cyan=b.createRadialGradient(w*.24,h*.8,1,w*.24,h*.8,w*.6);
-            cyan.addColorStop(0,"rgba(0,193,235,.17)");cyan.addColorStop(1,"rgba(0,0,0,0)");
-            b.fillStyle=cyan;b.fillRect(0,0,w,h);
-            b.strokeStyle="rgba(91,196,255,.075)";b.lineWidth=1;
-            for(let x=22;x<w;x+=44){b.beginPath();b.moveTo(x,0);b.lineTo(x,h);b.stroke();}
-            for(let y=24;y<h;y+=44){b.beginPath();b.moveTo(0,y);b.lineTo(w,y);b.stroke();}
-            asArenaAtmosphereCacheCanvas=surface;asArenaAtmosphereCacheWidth=w;asArenaAtmosphereCacheHeight=h;
+            const surface = document.createElement("canvas");
+            surface.width = 400;
+            surface.height = 470;
+            const b = surface.getContext("2d");
+            if (!b) return null;
+            const bg = b.createLinearGradient(0, 0, 400, 470);
+            bg.addColorStop(0, "#070719"); bg.addColorStop(.5, "#0b0b29"); bg.addColorStop(1, "#030712");
+            b.fillStyle = bg; b.fillRect(0, 0, 400, 470);
+            const nebula = b.createRadialGradient(256, 197, 2, 256, 197, 288);
+            nebula.addColorStop(0, "rgba(130,63,204,.28)");
+            nebula.addColorStop(.48, "rgba(48,91,189,.14)");
+            nebula.addColorStop(1, "rgba(0,0,0,0)");
+            b.fillStyle = nebula; b.fillRect(0, 0, 400, 470);
+            const cyan = b.createRadialGradient(96, 376, 1, 96, 376, 240);
+            cyan.addColorStop(0, "rgba(0,193,235,.17)");
+            cyan.addColorStop(1, "rgba(0,0,0,0)");
+            b.fillStyle = cyan; b.fillRect(0, 0, 400, 470);
+            b.strokeStyle = "rgba(91,196,255,.075)"; b.lineWidth = 1;
+            for (let x = 22; x < 400; x += 44) { b.beginPath(); b.moveTo(x, 0); b.lineTo(x, 470); b.stroke(); }
+            for (let y = 24; y < 470; y += 44) { b.beginPath(); b.moveTo(0, y); b.lineTo(400, y); b.stroke(); }
+            asArenaAtmosphereCacheCanvas = surface;
             return surface;
-        } catch(e) { return null; }
+        } catch (e) { return null; }
     }
     function asDrawArenaAtmosphere(c, now, left, top, width, height) {
         c.save();
-        c.beginPath();c.rect(left,top,width,height);c.clip();
-        
-        const cachedBase = asFrameFullGraphics ? asGetArenaAtmosphereCache(width,height) : null;
+        c.beginPath(); c.rect(left, top, width, height); c.clip();
+        const cachedBase = asGetArenaAtmosphereCache();
         if (cachedBase) {
-            c.drawImage(cachedBase,left,top,width,height);
+            c.drawImage(cachedBase, left, top, width, height);
         } else {
-            const bg=c.createLinearGradient(left,top,left+width,top+height);
-            bg.addColorStop(0,"#070719");bg.addColorStop(.5,"#0b0b29");bg.addColorStop(1,"#030712");
-            c.fillStyle=bg;c.fillRect(left,top,width,height);
-            const nebula=c.createRadialGradient(left+width*.64,top+height*.42,2,left+width*.64,top+height*.42,width*.72);
-            nebula.addColorStop(0,"rgba(130,63,204,.28)");nebula.addColorStop(.48,"rgba(48,91,189,.14)");nebula.addColorStop(1,"rgba(0,0,0,0)");
-            c.fillStyle=nebula;c.fillRect(left,top,width,height);
-            const cyan=c.createRadialGradient(left+width*.24,top+height*.8,1,left+width*.24,top+height*.8,width*.6);
-            cyan.addColorStop(0,"rgba(0,193,235,.17)");cyan.addColorStop(1,"rgba(0,0,0,0)");
-            c.fillStyle=cyan;c.fillRect(left,top,width,height);
+            c.fillStyle = "#08091c";
+            c.fillRect(left, top, width, height);
         }
-        c.save();c.translate(200,top+height*.47);c.rotate(now*.0001);
-        for(let i=0;i<6;i++){
-            c.beginPath();c.ellipse(0,0,width*(.12+i*.075),height*(.035+i*.022),i*.19,0,Math.PI*1.72);
-            c.strokeStyle="rgba(163,121,255,"+(.06+i*.014)+")";c.lineWidth=1;c.stroke();
+
+        const compact = asFrameReduceGraphics || asFramePhoneGraphics || asFrameMediumGraphics;
+        const orbitCount = asFrameReduceGraphics ? 0 : (asFramePhoneGraphics ? 2 : (asFrameMediumGraphics ? 4 : 6));
+        if (orbitCount > 0) {
+            c.save(); c.translate(200, top + height * .47); c.rotate(now * .0001);
+            for (let i = 0; i < orbitCount; i++) {
+                c.beginPath();
+                c.ellipse(0, 0, width * (.12 + i * .075), height * (.035 + i * .022), i * .19, 0, Math.PI * 1.72);
+                c.strokeStyle = "rgba(163,121,255," + (.06 + i * .014) + ")";
+                c.lineWidth = 1; c.stroke();
+            }
+            c.restore();
         }
+        const starCount = asFrameReduceGraphics ? 8 : (asFramePhoneGraphics ? 18 : (asFrameMediumGraphics ? 34 : 58));
+        for (let i = 0; i < starCount; i++) {
+            const x = left + ((i * 73 + Math.sin(now * .001 + i) * 13) % (Math.max(1, width - 2)));
+            const y = top + ((i * 127 + now * (.008 + (i % 4) * .003)) % (Math.max(1, height - 2)));
+            const alpha = .22 + Math.abs(Math.sin(now / 540 + i)) * .65;
+            c.globalAlpha = alpha;
+            c.fillStyle = i % 5 === 0 ? "#d1b5ff" : (i % 3 === 0 ? "#a9f2ff" : "#ffffff");
+            c.fillRect(x, y, i % 7 === 0 ? 2 : 1, i % 8 === 0 ? 2 : 1);
+        }
+        const filamentCount = asFrameReduceGraphics ? 0 : (asFramePhoneGraphics ? 2 : (asFrameMediumGraphics ? 4 : 8));
+        if (filamentCount > 0) {
+            c.save(); c.globalAlpha = .2; c.lineWidth = 1.15;
+            for (let i = 0; i < filamentCount; i++) {
+                const lane = i / Math.max(1, filamentCount - 1);
+                const phase = (now * .035 + i * 61) % (height + 80) - 40;
+                const yy = top + phase, xx = left + width * lane;
+                c.strokeStyle = i % 2 ? "#66eaff" : "#c07aff";
+                c.shadowColor = c.strokeStyle;
+                c.shadowBlur = compact ? 0 : 8;
+                c.beginPath();
+                c.moveTo(xx - 14, yy - 12);
+                c.quadraticCurveTo(xx + Math.sin(now / 390 + i) * 18, yy, xx + 12, yy + 15);
+                c.stroke();
+            }
+            c.restore();
+        }
+        c.globalAlpha = 1;
         c.restore();
-        if (!cachedBase) {
-            c.strokeStyle="rgba(91,196,255,.075)";c.lineWidth=1;
-            for(let x=left+22;x<left+width;x+=44){c.beginPath();c.moveTo(x,top);c.lineTo(x,top+height);c.stroke();}
-            for(let y=top+24;y<top+height;y+=44){c.beginPath();c.moveTo(left,y);c.lineTo(left+width,y);c.stroke();}
-        }
-        for(let i=0;i<58;i++){
-            const x=left+((i*73+Math.sin(now*.001+i)*13)%(Math.max(1,width-2)));
-            const y=top+((i*127+now*(.008+(i%4)*.003))%(Math.max(1,height-2)));
-            const alpha=.22+Math.abs(Math.sin(now/540+i))*.65;
-            c.globalAlpha=alpha;c.fillStyle=i%5===0?"#d1b5ff":(i%3===0?"#a9f2ff":"#ffffff");
-            c.fillRect(x,y,i%7===0?2:1,i%8===0?2:1);
-        }
-        // Flowing rift filaments travel through the arena, adding motion even between attacks.
-        c.save();c.globalAlpha=.2;c.lineWidth=1.15;
-        for(let i=0;i<8;i++){
-            const lane=i/7,phase=(now*.035+i*61)%(height+80)-40;
-            const yy=top+phase,xx=left+width*lane;
-            c.strokeStyle=i%2?"#66eaff":"#c07aff";
-            c.shadowColor=c.strokeStyle;c.shadowBlur=8;
-            c.beginPath();c.moveTo(xx-14,yy-12);c.quadraticCurveTo(xx+Math.sin(now/390+i)*18,yy,xx+12,yy+15);c.stroke();
-        }
-        c.restore();
-        c.globalAlpha=1;c.restore();
     }
     function asDrawSpeech(c, speaker, text, y, color, now) {
         const words=text.split(/\s+/);const lines=[];let line="";
@@ -4718,16 +4736,21 @@
         // cinematic, so selecting it cannot alter the intro animation.
         const graphicsMode = window.__mbBossGraphicsModeForFight;
         const fullGraphicsForFight = graphicsMode === "full";
+        const phoneGraphics = !!(window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode());
+        const mediumGraphics = !!(window.MBIsMediumGraphics && window.MBIsMediumGraphics());
         const reduceBossEffects = !fullGraphicsForFight &&
             !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
         asFrameReduceGraphics = reduceBossEffects;
         asFrameFullGraphics = fullGraphicsForFight;
-        const mediumGraphics = !!(window.MBIsMediumGraphics && window.MBIsMediumGraphics());
+        asFramePhoneGraphics = phoneGraphics;
+        asFrameMediumGraphics = mediumGraphics;
         if (reduceBossEffects) {
             // Light mode keeps camera shake and all character models. Remove screen flashes
             // and limit only decorative particles; gameplay attacks/hazards remain untouched.
             asFlash = 0; asBossDamageFlash = 0;
             if (asParticles.length > 8) asParticles.splice(0, asParticles.length - 8);
+        } else if (phoneGraphics && asParticles.length > 42) {
+            asParticles.splice(0, asParticles.length - 42);
         } else if (mediumGraphics && asParticles.length > 75) {
             asParticles.splice(0, asParticles.length - 75);
         }
@@ -4771,9 +4794,10 @@
         if(asPocketGateRedFlash>0)asPocketGateRedFlash=Math.max(0,asPocketGateRedFlash-asTimeScale);
         c.save();c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,400,500);
         c.fillStyle="#03030d";c.fillRect(0,0,400,500);
-        // The phone profile uses a plain dark backdrop instead of the animated star field.
-        if (!reduceBossEffects) {
-            for(let i=0;i<55;i++){
+        // Keep the ambient field alive, but scale its cost to the active device profile.
+        const outerStarCount = reduceBossEffects ? 0 : (phoneGraphics ? 14 : (mediumGraphics ? 30 : 55));
+        if (outerStarCount > 0) {
+            for(let i=0;i<outerStarCount;i++){
                 const x=(i*79+Math.sin(now/1800+i)*18)%400;
                 const y=(i*137+now*(.018+(i%3)*.008))%500;
                 c.globalAlpha=.25+Math.abs(Math.sin(now/650+i))*.6;c.fillStyle=i%4===0?"#bb80ff":"#66dfff";
