@@ -2693,7 +2693,7 @@ const REBIRTH_REQUIREMENTS = [
 let enemyStatuses = { fireTicks:0, fireDamage:0, poisonDamage:0, bleedMult:1.0, freezeStacks:0, shockChance:0, blindStacks:0 };
 let hasFireArtifact = false, hasCompoundV = {}, skipUsed = false, dekusNerfWaves = 0, currentDialog = null;
 let challenges = [], lastChallengeReset = null;
-const MB_CHALLENGE_VERSION = 3;
+const MB_CHALLENGE_VERSION = 4;
 const MB_CHALLENGE_INTERVAL_MS = 12 * 60 * 60 * 1000;
 const MB_CHALLENGE_COUNT = 3;
 let comboCount = 0, lastClickTime = 0, comboMultiplier = 1;
@@ -3810,8 +3810,8 @@ function checkAchievements() { if (totalWins >= 10 && !achievements.win10) { ach
 function claimCardByTimer() { let n = Date.now(); if (mode !== "moder" && lastCardClaimTime && (n - lastCardClaimTime) < 7200000) return; let c = createCard(getRandomRarity()); if (!c) return; myCards.push(c); lastCardClaimTime = n; saveAll(); renderMyCards(); updateClaimTimer(); sfxCardObtain(); }
 function updateClaimTimer() { let n = Date.now(), r = (mode !== "moder" && lastCardClaimTime) ? Math.max(0, 7200000 - (n - lastCardClaimTime)) : 0; let d = document.getElementById("claimTimer"); if (d) { if (r <= 0) d.innerHTML = "✅ Можно получать!"; else { let h = Math.floor(r / 3600000), m = Math.floor((r % 3600000) / 60000); d.innerHTML = '⏳ Доступно через: ' + h + 'ч ' + m + 'м'; } } }
 function checkFreeSpinReset() { let n = Date.now(); if (!lastFreeSpinReset) { lastFreeSpinReset = n; saveAll(); return; } let p = (n - lastFreeSpinReset) / 3600000; if (p >= 24) { let rs = Math.floor(p / 24); freeSpins += rs * 3; lastFreeSpinReset += rs * 86400000; saveAll(); } }
-function useFreeSpin() { if (freeSpins <= 0) return; let c = createCard(getRandomRarity()); if (!c) return; myCards.push(c); freeSpins--; updateChallengeProgress("gachaSpins", 1); saveAll(); renderMyCards(); renderFreeSpins(); sfxCardObtain(); }
-function buySpin() { if (mode !== "moder" && points < 150) return; if (mode !== "moder") points -= 150; let c = createCard(getRandomRarity()); if (!c) return; myCards.push(c); updateChallengeProgress("gachaSpins", 1); saveAll(); renderMyCards(); renderPoints(); sfxCardObtain(); }
+function useFreeSpin() { if (freeSpins <= 0) return; let c = createCard(getRandomRarity()); if (!c) return; myCards.push(c); freeSpins--; mbRecordChallengeGachaCard(c); saveAll(); renderMyCards(); renderFreeSpins(); sfxCardObtain(); }
+function buySpin() { if (mode !== "moder" && points < 150) return; if (mode !== "moder") points -= 150; let c = createCard(getRandomRarity()); if (!c) return; myCards.push(c); mbRecordChallengeGachaCard(c); saveAll(); renderMyCards(); renderPoints(); sfxCardObtain(); }
 function sellCard(idx) { let c = myCards[idx]; if (!c) return; if (c.rarity === "Звёздная") { if (typeof showFloatingText === "function") showFloatingText("🌟 Звёздных персонажей нельзя продавать!", "#c9eaff"); return; } if (c.unsellable) return; let requiresConfirmation = ["Мифическая", "Легендарная", "Секретная", "Босс"].includes(c.rarity); if (!requiresConfirmation) { doSellCard(idx); return; } if (confirm("⚠️ Вы точно хотите продать " + c.name + " (" + c.rarity + ")?")) doSellCard(idx); }
 function doSellCard(idx) {
     let c = myCards[idx];
@@ -3820,7 +3820,8 @@ function doSellCard(idx) {
     points += Math.floor((c.sellPrice || 0) * getStarMult()); 
     if (points > maxPoints) maxPoints = points; 
     totalCardsObtained--; 
-    removeCard(idx); 
+    removeCard(idx);
+    updateChallengeProgress("cardsSold", 1);
     if (!achievements.sellCard100 && myCards.length <= 0) { achievements.sellCard100 = true; points += Math.floor(200 * getStarMult()); saveAll(); renderAchievements(); } 
 }
 function removeCard(idx) { let p = team.indexOf(idx); if (p !== -1) { team.splice(p, 1); normalizeMainCard(); } p = afkTeam.indexOf(idx); if (p !== -1) afkTeam.splice(p, 1); myCards.splice(idx, 1); for (let i = 0; i < team.length; i++) if (team[i] > idx) team[i]--; for (let i = 0; i < afkTeam.length; i++) if (afkTeam[i] > idx) afkTeam[i]--; normalizeMainCard(); saveAll(); renderMyCards(); renderTeam(); renderAfkTeam(); updatePlayerStats(); mbUpdateWaystarChallengeAccess(); }
@@ -4276,7 +4277,7 @@ function performGacha(type) {
 
     myCards.push(card);
     totalCardsObtained++;
-    updateChallengeProgress("gachaSpins", 1);
+    mbRecordChallengeGachaCard(card);
     if (points > maxPoints) maxPoints = points;
     if (!discoveredCards.includes(card.name)) discoveredCards.push(card.name);
     saveAll();
@@ -5078,6 +5079,7 @@ function handleClick() {
         comboCount = 1;
         comboMultiplier = 1;
     }
+    updateChallengeProgress("comboPeak", comboCount);
     if (comboCount >= 50) comboMultiplier = 5;
     else if (comboCount >= 25) comboMultiplier = 3;
     else if (comboCount >= 10) comboMultiplier = 2; 
@@ -5130,7 +5132,7 @@ function handleClick() {
         }
     });
     
-    if (oneShotChance > 0 && Math.random() < oneShotChance) { dmg = currentEnemy.hp; if (team.some(idx => myCards[idx]?.name === "Сайтама") && team.some(idx => myCards[idx]?.name === "Космический Гароу")) { evoProgress.oneShotCount++; } sfxCrit(); showClickCombatText("💀 ВАНШОТ!", "#ff0000"); } else { dmg = Math.floor(dmg * comboMultiplier); if (Math.random() < cc) { dmg = Math.floor(dmg * 2); sfxCrit(); showClickCombatText("💥 КРИТ! x2", "#feca57"); } else { sfxClick(); showClickCombatText("-" + dmg, "#fff"); } dmg = Math.floor(dmg * enemyStatuses.bleedMult); } 
+    if (oneShotChance > 0 && Math.random() < oneShotChance) { dmg = currentEnemy.hp; if (team.some(idx => myCards[idx]?.name === "Сайтама") && team.some(idx => myCards[idx]?.name === "Космический Гароу")) { evoProgress.oneShotCount++; } sfxCrit(); showClickCombatText("💀 ВАНШОТ!", "#ff0000"); } else { dmg = Math.floor(dmg * comboMultiplier); if (Math.random() < cc) { dmg = Math.floor(dmg * 2); updateChallengeProgress("criticalHits", 1); sfxCrit(); showClickCombatText("💥 КРИТ! x2", "#feca57"); } else { sfxClick(); showClickCombatText("-" + dmg, "#fff"); } dmg = Math.floor(dmg * enemyStatuses.bleedMult); } 
     if (enemyStatuses.fireTicks > 0 && enemyStatuses.fireDamage > 0) { startFireEffectPassive(enemyStatuses.fireDamage, enemyStatuses.fireTicks * 1000); enemyStatuses.fireTicks = 0; } 
     currentEnemy.hp -= dmg; 
     if (wave === 500 && typeof waystarActive !== 'undefined' && waystarActive && typeof waystarState !== 'undefined' && waystarState === "phase1" && typeof damageWaystarBoss === 'function') {
@@ -5226,9 +5228,16 @@ function victory() {
     addExp(isBoss ? 25 : 5); 
     addPassExp(isBoss ? 25 : 5); 
     updateChallengeProgress("earnPoints", rew); 
-    updateChallengeProgress("wins", 1); 
-    if (isBoss) updateChallengeProgress("bossKills", 1); 
+    updateChallengeProgress("wins", 1);
+    var validQuestTeamCount = Array.isArray(team) ? team.filter(function(idx){return myCards[idx];}).length : 0;
+    if (validQuestTeamCount === 6) updateChallengeProgress("fullTeamWins", 1);
+    if (validQuestTeamCount === 1) updateChallengeProgress("soloWins", 1);
+    if (isBoss) {
+        updateChallengeProgress("bossKills", 1);
+        if (playerHp >= (Number(window.playerMaxHp) || 100) * 0.8) updateChallengeProgress("highHpBossWins", 1);
+    } 
     if (isBoss && wave % 50 === 0) {
+        updateChallengeProgress("checkpointBosses", 1);
         highestCheckpoint = Math.max(highestCheckpoint, wave);
         mbAdvanceActiveCheckpointToHighest();
         grantBossGachaReward(wave);
@@ -5659,7 +5668,9 @@ function runAfkTick() {
                 renderMyCards(); 
             }
         } 
-        afkCurrentWave++; 
+        updateChallengeProgress("afkWinsGoal", 1);
+        if (afkCurrentWave % 10 === 0) updateChallengeProgress("afkBossesGoal", 1);
+        afkCurrentWave++;
         afkWavesCompleted++; 
         afkWinsCompleted = (afkWinsCompleted || 0) + 1; 
         // AFK wave progress stays separate from the player's real wave record.
@@ -6328,6 +6339,12 @@ function mbGrantChallengeReward(ch) {
     var summary=mbChallengeRewardSummary(r,paidStars);
     showChallengeCompletionNotification(ch,summary);
 }
+function mbRecordChallengeGachaCard(card) {
+    updateChallengeProgress("gachaSpins", 1);
+    if (card && ["Мифическая", "Легендарная", "Секретная", "Звёздная"].indexOf(card.rarity) !== -1) {
+        updateChallengeProgress("highRaritySpins", 1);
+    }
+}
 function genChallenges() {
     var pool=[
         {name:"Охота на титанов",description:"Победи 20 боссов. Обычные победы не засчитываются.",icon:"👹",tier:"rare",type:"bossKills",target:20,rewards:{stars:80000,exp:450,freeSpins:2,legendaryTokens:1}},
@@ -6341,7 +6358,17 @@ function genChallenges() {
         {name:"Крутильщик",description:"Проведи 6 успешных круток любого типа.",icon:"🎰",tier:"epic",type:"gachaSpins",target:6,rewards:{stars:130000,exp:700,freeSpins:2,secretTokens:1}},
         {name:"Пробуждение мастерства",description:"Повышай суммарное мастерство карт на 4 уровня.",icon:"⭐",tier:"epic",type:"masteryLevels",target:4,rewards:{stars:180000,exp:850,freeSpins:2,legendaryTokens:1,powerPoints:15}},
         {name:"За горизонтом",description:"Продвинь личный рекорд ещё на 75 волн.",icon:"🌊",tier:"legendary",type:"waveReach",target:75,dynamicTarget:"highestWave",rewards:{stars:220000,exp:900,freeSpins:2,secretTokens:1,starTokens:1}},
-        {name:"Охота за редкостями",description:"Получи 3 легендарные, секретные или звёздные карты.",icon:"💎",tier:"legendary",type:"rareCards",target:3,rewards:{stars:210000,exp:900,freeSpins:2,legendaryTokens:1,secretTokens:1,powerPoints:10}}
+        {name:"Охота за редкостями",description:"Получи 3 легендарные, секретные или звёздные карты.",icon:"💎",tier:"legendary",type:"rareCards",target:3,rewards:{stars:210000,exp:900,freeSpins:2,legendaryTokens:1,secretTokens:1,powerPoints:10}},
+        {name:"Комбо на пределе",description:"Достигни серии из 50 боевых кликов подряд, не прерывая комбо.",icon:"⚡",tier:"epic",type:"comboPeak",target:50,rewards:{stars:145000,exp:700,freeSpins:2,legendaryTokens:1}},
+        {name:"Критическая масса",description:"Нанеси 20 критических ударов по противникам.",icon:"💥",tier:"rare",type:"criticalHits",target:20,rewards:{stars:125000,exp:600,freeSpins:2}},
+        {name:"Шестеро в деле",description:"Одержи 8 побед в обычных боях с полным отрядом из 6 карт.",icon:"🛡️",tier:"epic",type:"fullTeamWins",target:8,rewards:{stars:175000,exp:800,freeSpins:2,legendaryTokens:1,powerPoints:5}},
+        {name:"Соло-рейд",description:"Победи 5 противников, оставив в активном отряде только одну карту.",icon:"🗡️",tier:"epic",type:"soloWins",target:5,rewards:{stars:185000,exp:850,freeSpins:2,secretTokens:1}},
+        {name:"Хранитель рубежа",description:"Победи 2 боссов на контрольных волнах, кратных 50.",icon:"🏰",tier:"legendary",type:"checkpointBosses",target:2,rewards:{stars:220000,exp:900,freeSpins:2,secretTokens:1}},
+        {name:"Освободи хранилище",description:"Продай 5 карт. Звёздные карты не учитываются.",icon:"♻️",tier:"common",type:"cardsSold",target:5,rewards:{stars:85000,exp:450,freeSpins:2}},
+        {name:"Победа почти без царапин",description:"Победи 2 боссов, сохранив не менее 80% максимального HP.",icon:"💚",tier:"legendary",type:"highHpBossWins",target:2,rewards:{stars:230000,exp:950,freeSpins:2,secretTokens:1,powerPoints:10}},
+        {name:"Охота за мифами",description:"Получи из гачи 1 карту мифической редкости или выше.",icon:"🌌",tier:"legendary",type:"highRaritySpins",target:1,rewards:{stars:200000,exp:850,freeSpins:2,secretTokens:1}},
+        {name:"Автопилот не спит",description:"Заверши 30 успешных волн в АФК-режиме.",icon:"🤖",tier:"rare",type:"afkWinsGoal",target:30,rewards:{stars:140000,exp:700,freeSpins:2}},
+        {name:"АФК-боссхантер",description:"Победи 3 боссов в АФК-режиме. Обычные волны не засчитываются.",icon:"🦾",tier:"epic",type:"afkBossesGoal",target:3,rewards:{stars:190000,exp:850,freeSpins:2,legendaryTokens:1}}
     ];
     var shuffled=pool.slice();
     for(var i=shuffled.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var swap=shuffled[i];shuffled[i]=shuffled[j];shuffled[j]=swap;}
@@ -6361,7 +6388,7 @@ function updateChallengeProgress(type,value) {
         if(!ch||ch.completed||ch.rewardClaimed||ch.type!==type)return;
         var old=Math.max(0,Number(ch.progress)||0),target=Math.max(1,Number(ch.target)||1),next=old;
         if(type==="levelUp")next=Math.max(old,Math.max(1,Number(playerLevel)||1));
-        else if(type==="waveReach")next=Math.max(old,amount);
+        else if(type==="waveReach"||type==="comboPeak")next=Math.max(old,amount);
         else next=old+Math.max(0,amount);
         next=Math.min(target,Math.max(0,next));
         if(next===old)return;
