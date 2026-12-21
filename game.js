@@ -1277,8 +1277,8 @@ function finishSlotLoad(slot) {
     loadArenaSettings();
     generateEnemy(); saveAll();
     processOfflineProgress();
-    if (!challenges.length || !challenges.every(function (challenge) { return challenge && challenge.questVersion === 2; }) ||
-        Date.now() - (lastChallengeReset || 0) >= 86400000) genChallenges();
+    if (!challenges.length || !challenges.every(function (challenge) { return challenge && challenge.questVersion === MB_CHALLENGE_VERSION; }) ||
+        Date.now() - (lastChallengeReset || 0) >= MB_CHALLENGE_INTERVAL_MS) genChallenges();
     renderMyCards(); renderTeam(); renderAfkTeam(); renderEnemy(); renderPoints(); renderShop();
     renderUpgrades(); renderActiveBuffs(); renderDefeatHistory(); renderFreeSpins(); renderAchievements();
     renderChallenges(); renderBook(); renderCheckpoints(); renderRebirthInfo(); renderRebirthStats();
@@ -2695,6 +2695,9 @@ const REBIRTH_REQUIREMENTS = [
 let enemyStatuses = { fireTicks:0, fireDamage:0, poisonDamage:0, bleedMult:1.0, freezeStacks:0, shockChance:0, blindStacks:0 };
 let hasFireArtifact = false, hasCompoundV = {}, skipUsed = false, dekusNerfWaves = 0, currentDialog = null;
 let challenges = [], lastChallengeReset = null;
+const MB_CHALLENGE_VERSION = 3;
+const MB_CHALLENGE_INTERVAL_MS = 12 * 60 * 60 * 1000;
+const MB_CHALLENGE_COUNT = 3;
 let comboCount = 0, lastClickTime = 0, comboMultiplier = 1;
 let musicEnabled = true;
 
@@ -6344,8 +6347,8 @@ function genChallenges() {
     ];
     var shuffled=pool.slice();
     for(var i=shuffled.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var swap=shuffled[i];shuffled[i]=shuffled[j];shuffled[j]=swap;}
-    challenges=shuffled.slice(0,6).map(function(template,index){
-        var q=Object.assign({},template);q.id=String(Date.now())+"_"+index;q.questVersion=2;q.completed=false;q.rewardClaimed=false;
+    challenges=shuffled.slice(0,MB_CHALLENGE_COUNT).map(function(template,index){
+        var q=Object.assign({},template);q.id=String(Date.now())+"_"+index;q.questVersion=MB_CHALLENGE_VERSION;q.completed=false;q.rewardClaimed=false;
         q.rewards=Object.assign({},template.rewards);q.progress=0;
         if(template.dynamicTarget==="playerLevel"){q.progress=Math.max(1,Number(playerLevel)||1);q.target=q.progress+template.target;}
         else if(template.dynamicTarget==="highestWave"){q.progress=Math.max(1,Number(highestWaveReached)||Number(wave)||1);q.target=q.progress+template.target;}
@@ -7325,8 +7328,8 @@ document.addEventListener("DOMContentLoaded", function () {
             updateClaimTimer(); 
             checkFreeSpinReset(); 
             checkGachaReset(); 
-            if (!challenges.length || !challenges.every(function (challenge) { return challenge && challenge.questVersion === 2; }) ||
-        Date.now() - (lastChallengeReset || 0) >= 86400000) genChallenges(); 
+            if (!challenges.length || !challenges.every(function (challenge) { return challenge && challenge.questVersion === MB_CHALLENGE_VERSION; }) ||
+        Date.now() - (lastChallengeReset || 0) >= MB_CHALLENGE_INTERVAL_MS) genChallenges(); 
             // Combat clicks only mark the save dirty. Serializing the entire slot
             // every single second caused avoidable main-thread stalls on large collections.
             // Critical actions still call saveAll() directly and remain immediate.
