@@ -26,6 +26,7 @@
         "One piece": "One Piece"
     };
     var view = { search: "", universe: "all", rarity: "all", sort: "source" };
+    var viewSortSlotKey = null;
     var selectedKey = null;
     var bound = false;
     var sessionUnlocked = false;
@@ -340,6 +341,16 @@
     function render() {
         var root = document.getElementById("tierListRoot");
         if (!root || !unlocked()) return;
+        var slotKey = typeof window.MBGetSortPreferenceSlotKey === "function"
+            ? window.MBGetSortPreferenceSlotKey()
+            : (typeof currentSlot !== "undefined" ? String(currentSlot) : "none");
+        if (viewSortSlotKey !== slotKey) {
+            view.sort = typeof window.MBGetSortPreference === "function"
+                ? window.MBGetSortPreference("tierListCharacters", "source",
+                    ["source", "name", "rarity", "damage", "hp", "speed", "universe"])
+                : "source";
+            viewSortSlotKey = slotKey;
+        }
         var state = getState();
         var catalogData = getCatalog();
         var characters = catalogData.characters;
@@ -834,6 +845,10 @@
             var filter = event.target && event.target.getAttribute("data-tier-filter");
             if (!filter || filter === "search") return;
             view[filter] = event.target.value;
+            if (filter === "sort" && typeof window.MBSetSortPreference === "function") {
+                window.MBSetSortPreference("tierListCharacters", view.sort,
+                    ["source", "name", "rarity", "damage", "hp", "speed", "universe"]);
+            }
             renderPool(getCatalog(), getState());
         });
 
@@ -1001,6 +1016,7 @@
         }
         window.addEventListener("mb:slot-changing", function () {
             sessionUnlocked = false;
+            viewSortSlotKey = null;
             selectedKey = null;
             refreshAccess(false);
             var buttonToHide = document.querySelector('.sub-tab-btn[data-subtab="tierList"]');
