@@ -9,6 +9,13 @@ function matchesCardRarityFilter(card, selectedRarity) {
 
 // ========== ОТРИСОВКА КАРТОЧЕК ==========
 function renderMyCards() {
+    var collectionSortSelect = document.getElementById("cardSortFilter");
+    if (collectionSortSelect && typeof window.MBApplySortPreference === "function") {
+        cardFilter.sort = window.MBApplySortPreference(collectionSortSelect, "collectionCards", "default", [
+            "default", "dmg_desc", "dmg_asc", "power_desc", "power_asc",
+            "hp_desc", "speed_desc", "rarity_desc", "mastery_desc", "name_asc"
+        ]);
+    }
     if (typeof window !== "undefined" && typeof window.MBNormalizeGurrenCollection === "function" && window.MBNormalizeGurrenCollection() && typeof saveAll === "function") saveAll();
     if (typeof window !== "undefined" && typeof window.syncGurrenCardData === "function" && Array.isArray(myCards)) {
         myCards.forEach(function(card) { if (card && card.gurrenCard === true) window.syncGurrenCardData(card); });
@@ -1125,10 +1132,17 @@ function renderBook() {
     const statusSelect = document.getElementById("bookStatusFilter");
     const sortSelect = document.getElementById("bookSortSelect");
     const searchInput = document.getElementById("bookSearch");
+    const bookSortValues = ["default", "name_asc", "name_desc", "rarity_asc", "rarity_desc", "universe"];
+    if (sortSelect && typeof window.MBApplySortPreference === "function") {
+        window.MBApplySortPreference(sortSelect, "bookCards", "default", bookSortValues);
+    }
     const selectedUniverse = universeSelect ? universeSelect.value : "all";
     const selectedRarity = raritySelect ? raritySelect.value : "all";
     const selectedStatus = statusSelect ? statusSelect.value : "all";
     const selectedSort = sortSelect ? sortSelect.value : "default";
+    if (sortSelect && typeof window.MBSetSortPreference === "function") {
+        window.MBSetSortPreference("bookCards", selectedSort, bookSortValues);
+    }
     const searchText = searchInput ? searchInput.value.trim().toLocaleLowerCase() : "";
 
     const entries = all.map((t, index) => {
