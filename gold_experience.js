@@ -972,12 +972,76 @@
         if (type === "stone_spike" || type === "greenstrike" || type === "boulder") {
             motionFrames = Math.max(0, t - Math.max(0, Number(attack.delay) || 0));
         }
-        if (!telegraph) {
-            ax = (Number.isFinite(ax) ? ax : 0) + vx * motionFrames;
-            ay = (Number.isFinite(ay) ? ay : 0) + vy * motionFrames;
+        var baseAx = Number.isFinite(ax) ? ax : 0;
+        var baseAy = Number.isFinite(ay) ? ay : 0;
+        var shiftX = 0, shiftY = 0;
+        if (!telegraph && motionFrames > 0) {
+            var accelX = Number(attack.accelerationX);
+            if (!Number.isFinite(accelX)) accelX = Number(attack.accelX) || 0;
+            var accelY = Number(attack.accelerationY);
+            if (!Number.isFinite(accelY)) accelY = Number(attack.accelY) || 0;
             var gravity = Number(attack.gravity) || 0;
-            if (gravity) ay += gravity * motionFrames * (motionFrames + 1) * 0.5;
+            accelY += gravity;
+
+            var turnRate = Number(attack.turnRate);
+            if (!Number.isFinite(turnRate)) turnRate = Number(attack.angularVelocity) || 0;
+            var homing = attack.homing === true || attack.tracking === true ||
+                attack.isHoming === true || type.indexOf("homing") !== -1 ||
+                type.indexOf("guided") !== -1;
+            var hasHomingTarget = Number.isFinite(Number(attack.targetX)) &&
+                Number.isFinite(Number(attack.targetY));
+            var isPlayerHoming = attack.homingTarget === "player" ||
+                attack.homingTarget === "heart" || attack.targetType === "player";
+            if (isPlayerHoming && ctx && typeof ctx.getHeartX === "function" &&
+                typeof ctx.getHeartY === "function") {
+                var trackedX = Number(ctx.getHeartX());
+                var trackedY = Number(ctx.getHeartY());
+                if (Number.isFinite(trackedX) && Number.isFinite(trackedY)) {
+                    attack = Object.assign({}, attack, { targetX: trackedX, targetY: trackedY });
+                    hasHomingTarget = true;
+                }
+            }
+
+            if (homing && hasHomingTarget) {
+                var aimDx = Number(attack.targetX) - baseAx;
+                var aimDy = Number(attack.targetY) - baseAy;
+                var aimDistance = Math.hypot(aimDx, aimDy);
+                var projectileSpeed = Math.max(0.1, Number(attack.speed) ||
+                    Math.hypot(vx, vy) || 1);
+                var travel = Math.min(Math.max(0, aimDistance), projectileSpeed * motionFrames);
+                if (aimDistance > 0.001) {
+                    shiftX = aimDx / aimDistance * travel;
+                    shiftY = aimDy / aimDistance * travel;
+                }
+            } else if (Math.abs(turnRate) > 0.00001 && Math.hypot(vx, vy) > 0.001) {
+                var curveSpeed = Math.max(0.1, Number(attack.speed) || Math.hypot(vx, vy));
+                var curveAngle = Math.atan2(vy, vx);
+                var curveSteps = Math.max(1, Math.min(30, Math.ceil(motionFrames / 3)));
+                var curveStep = motionFrames / curveSteps;
+                for (var curveIndex = 0; curveIndex < curveSteps; curveIndex++) {
+                    curveAngle += turnRate * curveStep;
+                    vx = Math.cos(curveAngle) * curveSpeed;
+                    vy = Math.sin(curveAngle) * curveSpeed;
+                    shiftX += vx * curveStep + 0.5 * accelX * curveStep * curveStep;
+                    shiftY += vy * curveStep + 0.5 * accelY * curveStep * curveStep;
+                    vx += accelX * curveStep;
+                    vy += accelY * curveStep;
+                    var acceleratedSpeed = Math.hypot(vx, vy);
+                    var maxProjectileSpeed = Number(attack.maxSpeed) || 0;
+                    if (maxProjectileSpeed > 0 && acceleratedSpeed > maxProjectileSpeed) {
+                        vx = vx / acceleratedSpeed * maxProjectileSpeed;
+                        vy = vy / acceleratedSpeed * maxProjectileSpeed;
+                    }
+                }
+            } else {
+                shiftX = vx * motionFrames + accelX * motionFrames * (motionFrames + 1) * 0.5;
+                shiftY = vy * motionFrames + accelY * motionFrames * (motionFrames + 1) * 0.5;
+            }
+            ax = baseAx + shiftX;
+            ay = baseAy + shiftY;
         }
+        if (!Number.isFinite(ax)) ax = x;
+        if (!Number.isFinite(ay)) ay = y;
         if (type === "gravity_stone" &&
             Number.isFinite(Number(attack.wellX)) && Number.isFinite(Number(attack.wellY))) {
             var wellDx = Number(attack.wellX) - ax;
@@ -1013,8 +1077,10 @@
 
         var width = Math.max(6, Number(attack.width) || Number(attack.thickness) || 14);
         var height = Math.max(0, Number(attack.height) || Number(attack.currentHeight) || 0);
-        var shiftX = !telegraph ? vx * t : 0;
-        var shiftY = !telegraph ? vy * t : 0;
+        // Every segment and path below uses the same predicted displacement as the projectile centre.
+        // Delayed attacks retain their original location until their delay expires.
+        var shiftX = telegraph ? 0 : (ax - baseAx);
+        var shiftY = telegraph ? 0 : (ay - baseAy);
 
         // Antispiralshchik stores attack kinds in "kind" and warning counters in "warning".
         if (type === "sweep" || type === "barrierlaser") {
@@ -1392,7 +1458,12 @@
 
         var skill = Math.max(0.14, Math.min(1, Number(state.aiSkill) || 0.94));
         var horizon = Math.round(190 + skill * 92);
-        var times = [0, 2, 4, 7, 11, 16, 23, 32, 44, 58, 74, 92, 116, 145, horizon];
+        var times = [];
+        for (var sampleTime = 0; sampleTime <= horizon;) {
+            times.push(sampleTime);
+            sampleTime += sampleTime < 24 ? 2 : (sampleTime < 72 ? 4 : 9);
+        }
+        if (times[times.length - 1] !== horizon) times.push(horizon);
         var goalX = Number.isFinite(Number(state.moveTargetX)) ? Number(state.moveTargetX) : state.x;
         var goalY = Number.isFinite(Number(state.moveTargetY)) ? Number(state.moveTargetY) : state.y;
         var coastX = Math.max(18, Math.min(382, state.x + (Number(state.vx) || 0) * 9));
@@ -1409,7 +1480,7 @@
             for (var a = attacks.length - 1; a >= 0; a--) {
                 for (var p = 0; p < route.length; p++) {
                     var point = route[p];
-                    var risk = companionThreatAt(attacks[a], point.x, point.y, point.time, true);
+                    var risk = companionThreatAt(attacks[a], point.x, point.y, point.time, true, ctx);
                     if (risk && point.time < bestTime) {
                         bestTime = point.time;
                         earliest = {
@@ -1424,7 +1495,7 @@
             for (var w = waves.length - 1; w >= 0; w--) {
                 for (var wp = 0; wp < route.length; wp++) {
                     var wavePoint = route[wp];
-                    var waveRisk = companionShockwaveThreat(waves[w], wavePoint.x, wavePoint.y, wavePoint.time, true);
+                    var waveRisk = companionShockwaveThreat(waves[w], wavePoint.x, wavePoint.y, wavePoint.time, true, ctx);
                     if (waveRisk && wavePoint.time < bestTime) {
                         bestTime = wavePoint.time;
                         earliest = {
@@ -1500,128 +1571,237 @@
         };
     }
 
-    function chooseSafeCompanionDodge(ctx, incoming) {
-        var left = 24, right = 376, top = 18, bottom = 474;
-        var livingStoneDodge = isLivingStoneContext(ctx);
-        // Keep the search cost stable, but inspect the first part of Stone routes
-        // more closely so the planner can recognize a real narrow opening.
-        var angles = 24;
-        var distances = livingStoneDodge ? [64, 96, 136, 176] : [76, 112, 152, 188];
-        var futureTimes = livingStoneDodge
-            ? [0, 2, 4, 6, 8, 11, 15, 20, 29, 41, 56, 74]
-            : [0, 4, 8, 13, 20, 29, 41, 56, 74];
-        var attacks = getAttackList(ctx), waves = getCompanionShockwaves(ctx);
-        var boss = getBossPosition(ctx, state.x, state.y);
-        var currentSpeed = Math.hypot(Number(state.vx) || 0, Number(state.vy) || 0);
-        if (livingStoneDodge && incoming && Number(incoming.time) > 74) {
-            futureTimes.push(Math.min(120, Math.round(Number(incoming.time))));
-            futureTimes.sort(function (a, b) { return a - b; });
+    function companionRouteRiskAt(ctx, attacks, waves, x, y, frames) {
+        var risk = 0;
+        var hardHits = 0;
+        for (var a = attacks.length - 1; a >= 0; a--) {
+            var warningRisk = companionThreatAt(attacks[a], x, y, frames, true, ctx);
+            if (!warningRisk) continue;
+            var hardRisk = companionThreatAt(attacks[a], x, y, frames, false, ctx);
+            var basePenalty = hardRisk ? 220 : 48;
+            var damage = Math.max(0, Number(attacks[a].damage) || 0);
+            var damageScale = damage > 0 ? Math.max(0.8, Math.min(1.65, Math.sqrt(damage / 18))) : 1;
+            risk += basePenalty * damageScale;
+            if (hardRisk) hardHits++;
         }
+        for (var w = waves.length - 1; w >= 0; w--) {
+            var waveWarning = companionShockwaveThreat(waves[w], x, y, frames, true, ctx);
+            if (!waveWarning) continue;
+            var waveHard = companionShockwaveThreat(waves[w], x, y, frames, false, ctx);
+            risk += waveHard ? 205 : 42;
+            if (waveHard) hardHits++;
+        }
+        return { risk: Math.min(520, risk), hardHits: hardHits };
+    }
+
+    function chooseSafeCompanionDodge(ctx, incoming) {
+        var left = 20, right = 380, top = 12, bottom = 480;
+        var livingStoneDodge = isLivingStoneContext(ctx);
+        var attacks = getAttackList(ctx);
+        var waves = getCompanionShockwaves(ctx);
+        var boss = getBossPosition(ctx, state.x, state.y);
+        var goalX = Number.isFinite(Number(state.moveTargetX)) ? Number(state.moveTargetX) : boss.x;
+        var goalY = Number.isFinite(Number(state.moveTargetY)) ? Number(state.moveTargetY) : boss.y;
+        var startX = Number(state.x) || 200, startY = Number(state.y) || 360;
+        var startBossDistance = Math.hypot(startX - boss.x, startY - boss.y);
+        var currentSpeed = Math.hypot(Number(state.vx) || 0, Number(state.vy) || 0);
+        var maxSpeed = getCompanionMovementSpeed(ctx);
+        var urgent = !!incoming && Number(incoming.time) <= 13;
+        var steering = urgent ? 0.33 : 0.14 + Math.max(0.14, Math.min(1,
+            Number(state.aiSkill) || GER_AI_SKILL)) * 0.12;
+        var reducedMode = false;
+        try {
+            reducedMode = typeof window.MBShouldReduceBossEffects === "function" &&
+                window.MBShouldReduceBossEffects() === true;
+        } catch (e) {}
+        var beamWidth = reducedMode ? 5 : 7;
+        var layers = reducedMode ? 8 : 12;
+        var framesPerLayer = 6;
+        var sampleEvery = 2;
+        var maxHorizon = layers * framesPerLayer;
+        var branchOffsets = reducedMode
+            ? [-2.15, -1.42, -0.72, 0, 0.72, 1.42, 2.15]
+            : [-2.45, -1.75, -1.05, -0.48, 0, 0.48, 1.05, 1.75, 2.45];
         var trainingBossKey = companionTrainingBossKey(ctx);
-        var trainingAttackKey = incoming ? companionTrainingAttackKey(incoming.attack, incoming.attackType) : "unknown";
+        var trainingAttackKey = incoming
+            ? companionTrainingAttackKey(incoming.attack, incoming.attackType) : "unknown";
         var trainingApi = window.MBGERTraining;
         var trainingContext = companionTrainingContext(ctx);
-        var best = null, bestScore = -Infinity;
-        var currentTargetX = Number(state.moveTargetX) || state.x;
-        var currentTargetY = Number(state.moveTargetY) || state.y;
+        var beam = [{
+            x: startX, y: startY,
+            vx: Number(state.vx) || 0, vy: Number(state.vy) || 0,
+            score: 0, firstX: startX, firstY: startY,
+            lastAngle: Math.atan2(goalY - startY, goalX - startX),
+            hardHits: 0
+        }];
 
-        for (var d = 0; d < distances.length; d++) {
-            for (var k = 0; k < angles; k++) {
-                var angle = k * Math.PI * 2 / angles;
-                var tx = Math.max(left, Math.min(right, state.x + Math.cos(angle) * distances[d]));
-                var ty = Math.max(top, Math.min(bottom, state.y + Math.sin(angle) * distances[d]));
-                var route = predictCompanionRoute(ctx, tx, ty, futureTimes);
-                var score = 0, collisions = 0;
-                for (var p = 0; p < route.length; p++) {
-                    var point = route[p];
-                    var timeWeight = p < 3 ? 1.65 : (p < 7 ? 1.25 : 0.9);
-                    for (var a = attacks.length - 1; a >= 0; a--) {
-                        if (companionThreatAt(attacks[a], point.x, point.y, point.time, true, ctx)) {
-                            collisions++;
-                            var projectileRiskPenalty = livingStoneDodge
-                                ? (p < 3 ? 185 : (p < 7 ? 112 : 64))
-                                : (p < 3 ? 245 : 170);
-                            score -= projectileRiskPenalty * timeWeight;
+        for (var layer = 0; layer < layers; layer++) {
+            var expanded = [];
+            var elapsedBeforeLayer = layer * framesPerLayer;
+            for (var ni = 0; ni < beam.length; ni++) {
+                var node = beam[ni];
+                var goalAngle = Math.atan2(goalY - node.y, goalX - node.x);
+                var nodeGoalDistance = Math.hypot(goalX - node.x, goalY - node.y);
+                if (nodeGoalDistance < 8) goalAngle = node.lastAngle;
+
+                for (var bi = 0; bi < branchOffsets.length; bi++) {
+                    var routeAngle = goalAngle + branchOffsets[bi];
+                    var waypointDistance = 76;
+                    var waypointX = Math.max(left, Math.min(right,
+                        node.x + Math.cos(routeAngle) * waypointDistance));
+                    var waypointY = Math.max(top, Math.min(bottom,
+                        node.y + Math.sin(routeAngle) * waypointDistance));
+                    var x = node.x, y = node.y, vx = node.vx, vy = node.vy;
+                    var localScore = node.score;
+                    var localHardHits = 0;
+                    var routeStartGoalDistance = nodeGoalDistance;
+                    var routeStartBossDistance = Math.hypot(node.x - boss.x, node.y - boss.y);
+                    var routeStepDistance = 0;
+
+                    for (var frame = 1; frame <= framesPerLayer; frame++) {
+                        var dx = waypointX - x, dy = waypointY - y;
+                        var distance = Math.hypot(dx, dy);
+                        var desiredSpeed = distance < 3 ? 0 :
+                            Math.min(maxSpeed, Math.max(0.45, distance * 0.22));
+                        var desiredVx = distance > 0 ? dx / distance * desiredSpeed : 0;
+                        var desiredVy = distance > 0 ? dy / distance * desiredSpeed : 0;
+                        vx += (desiredVx - vx) * steering;
+                        vy += (desiredVy - vy) * steering;
+                        var velocity = Math.hypot(vx, vy);
+                        if (velocity > maxSpeed) {
+                            vx = vx / velocity * maxSpeed;
+                            vy = vy / velocity * maxSpeed;
+                        }
+                        var nextX = x + vx;
+                        var nextY = y + vy;
+                        x = Math.max(left, Math.min(right, nextX));
+                        y = Math.max(top, Math.min(bottom, nextY));
+                        if (x !== nextX) vx *= -0.18;
+                        if (y !== nextY) vy *= -0.18;
+
+                        if (frame % sampleEvery === 0 || frame === framesPerLayer) {
+                            var absoluteFrame = elapsedBeforeLayer + frame;
+                            var danger = companionRouteRiskAt(ctx, attacks, waves, x, y, absoluteFrame);
+                            var timeWeight = 1.24 - Math.min(1, absoluteFrame / maxHorizon) * 0.38;
+                            localScore -= danger.risk * timeWeight * 0.11;
+                            localHardHits += danger.hardHits;
+                            if (danger.hardHits > 0) localScore -= danger.hardHits * 32 * timeWeight;
                         }
                     }
-                    for (var w = waves.length - 1; w >= 0; w--) {
-                        if (companionShockwaveThreat(waves[w], point.x, point.y, point.time, true)) {
-                            collisions++;
-                            var shockwaveRiskPenalty = livingStoneDodge
-                                ? (p < 3 ? 175 : (p < 7 ? 105 : 60))
-                                : (p < 3 ? 225 : 155);
-                            score -= shockwaveRiskPenalty * timeWeight;
+
+                    var newGoalDistance = Math.hypot(goalX - x, goalY - y);
+                    var newBossDistance = Math.hypot(x - boss.x, y - boss.y);
+                    var progress = routeStartGoalDistance - newGoalDistance;
+                    localScore += progress * 0.72;
+                    localScore -= Math.max(0, Math.hypot(x - startX, y - startY) - 110) * 0.035;
+
+                    // Avoid getting trapped against arena edges while keeping a narrow escape lane usable.
+                    var edgeMargin = Math.min(x - left, right - x, y - top, bottom - y);
+                    if (edgeMargin < 26) localScore -= (26 - edgeMargin) * 1.45;
+                    else localScore += Math.min(22, edgeMargin - 26) * 0.045;
+
+                    // Preserve combat pressure without choosing a collision course to the boss.
+                    if (livingStoneDodge) {
+                        localScore += (routeStartBossDistance - newBossDistance) * 0.24;
+                        localScore -= Math.min(88, Math.abs(newBossDistance - 86)) * 0.10;
+                    } else {
+                        localScore += (routeStartBossDistance - newBossDistance) * 0.08;
+                    }
+
+                    var turn = Math.abs(Math.atan2(Math.sin(routeAngle - node.lastAngle),
+                        Math.cos(routeAngle - node.lastAngle)));
+                    localScore -= turn * 2.2;
+                    if (incoming && incoming.risk) {
+                        var closestIncoming = Math.hypot(x - incoming.risk.x, y - incoming.risk.y);
+                        localScore += Math.min(160, closestIncoming) * 0.045;
+                    }
+
+                    var firstX = layer === 0 ? waypointX : node.firstX;
+                    var firstY = layer === 0 ? waypointY : node.firstY;
+                    if (layer === 0 && trainingApi && incoming) {
+                        var routeDirection = companionTrainingDirection(startX, startY, waypointX, waypointY);
+                        if (typeof trainingApi.getDirectionStats === "function") {
+                            var directionStats = trainingApi.getDirectionStats(
+                                trainingBossKey, trainingAttackKey, routeDirection
+                            );
+                            var directionCount = Number(directionStats && directionStats.sample_count) || 0;
+                            if (directionCount >= 4) {
+                                var directionSuccess = (Number(directionStats.evaded_count || 0) +
+                                    Number(directionStats.blocked_count || 0) * 0.72 + 1) /
+                                    (directionCount + 2);
+                                localScore += (directionSuccess - 0.5) * 22 *
+                                    Math.min(1, directionCount / 24);
+                            }
+                        }
+                        if (typeof trainingApi.getContextStats === "function") {
+                            var learnedContext = trainingApi.getContextStats(
+                                trainingBossKey, trainingAttackKey,
+                                trainingContext.positionBucket, trainingContext.hazardBucket,
+                                trainingContext.wallBucket, routeDirection
+                            );
+                            var learnedCount = Number(learnedContext && learnedContext.sample_count) || 0;
+                            if (learnedCount >= 3) {
+                                var learnedSuccess = (Number(learnedContext.evaded_count || 0) +
+                                    Number(learnedContext.blocked_count || 0) * 0.72 + 1) /
+                                    (learnedCount + 2);
+                                localScore += (learnedSuccess - 0.5) * 26 *
+                                    Math.min(1, learnedCount / 12);
+                            }
                         }
                     }
-                }
-                score += collisions === 0
-                    ? (livingStoneDodge ? 320 : 520)
-                    : -collisions * (livingStoneDodge ? 36 : 48);
-                if (incoming && incoming.risk) {
-                    score += Math.min(280, Math.hypot(tx - incoming.risk.x, ty - incoming.risk.y)) * 0.72;
-                }
-                if (currentSpeed > 0.8) {
-                    var routeDx = tx - state.x, routeDy = ty - state.y;
-                    var routeLength = Math.hypot(routeDx, routeDy) || 1;
-                    var alignment = ((Number(state.vx) || 0) * routeDx + (Number(state.vy) || 0) * routeDy) /
-                        Math.max(1, currentSpeed * routeLength);
-                    score += alignment * 18;
-                }
-                var continuity = Math.hypot(tx - currentTargetX, ty - currentTargetY);
-                score -= Math.min(180, continuity) * 0.11;
-                var margin = Math.min(tx - left, right - tx, ty - top, bottom - ty);
-                score += Math.min(54, Math.max(0, margin)) * 0.72;
-                if (margin < 42) score -= (42 - margin) * 2.8;
-                var bossDistance = Math.hypot(tx - boss.x, ty - boss.y);
-                if (livingStoneDodge) {
-                    var currentBossDistance = Math.hypot(state.x - boss.x, state.y - boss.y);
-                    var bossProgress = Math.max(-110, Math.min(110, currentBossDistance - bossDistance));
-                    score += bossProgress * 1.3;
-                    // Fight close enough to hit. Only avoid physically crowding the boss.
-                    score -= Math.min(105, Math.abs(bossDistance - 86)) * 0.48;
-                    if (bossDistance < 43) score -= (43 - bossDistance) * 2.1;
-                } else {
-                    var bossKeepout = 104;
-                    if (bossDistance < bossKeepout) score -= (bossKeepout - bossDistance) * 2.2;
-                    else score += Math.min(110, bossDistance - bossKeepout) * 0.12;
-                }
-
-                if (trainingApi && typeof trainingApi.getDirectionStats === "function" && incoming) {
-                    var learnedDirection = companionTrainingDirection(state.x, state.y, tx, ty);
-                    var learnedStats = trainingApi.getDirectionStats(trainingBossKey, trainingAttackKey, learnedDirection);
-                    var learnedCount = Number(learnedStats && learnedStats.sample_count) || 0;
-                    if (learnedCount >= 4) {
-                        var learnedEvades = Number(learnedStats.evaded_count) || 0;
-                        var learnedBlocks = Number(learnedStats.blocked_count) || 0;
-                        var learnedRate = (learnedEvades + learnedBlocks * 0.72 + 1) / (learnedCount + 2);
-                        score += (learnedRate - 0.5) * 46 * Math.min(1, learnedCount / 24);
-                    }
-                }
-                if (trainingApi && typeof trainingApi.getContextStats === "function" && incoming) {
-                    var contextStats = trainingApi.getContextStats(
-                        trainingBossKey, trainingAttackKey,
-                        trainingContext.positionBucket, trainingContext.hazardBucket,
-                        trainingContext.wallBucket,
-                        companionTrainingDirection(state.x, state.y, tx, ty)
-                    );
-                    var contextCount = Number(contextStats && contextStats.sample_count) || 0;
-                    if (contextCount >= 3) {
-                        var contextSuccess = (Number(contextStats.evaded_count) +
-                            Number(contextStats.blocked_count) * 0.72 + 1) / (contextCount + 2);
-                        score += (contextSuccess - 0.5) * 64 * Math.min(1, contextCount / 12);
-                    }
-                }
-                // Stable tie-break prevents frame-to-frame target jitter.
-                score += Math.sin(k * 12.9898 + d * 78.233) * 0.18;
-                if (score > bestScore) {
-                    bestScore = score;
-                    best = { x: tx, y: ty, safe: collisions === 0, score: score };
+                    expanded.push({
+                        x: x, y: y, vx: vx, vy: vy,
+                        score: localScore, firstX: firstX, firstY: firstY,
+                        lastAngle: routeAngle, hardHits: node.hardHits + localHardHits
+                    });
                 }
             }
+
+            expanded.sort(function (a, b) { return b.score - a.score; });
+            var nextBeam = [];
+            for (var ei = 0; ei < expanded.length && nextBeam.length < beamWidth; ei++) {
+                var candidate = expanded[ei];
+                var duplicate = false;
+                for (var selected = 0; selected < nextBeam.length; selected++) {
+                    if (Math.hypot(candidate.x - nextBeam[selected].x,
+                        candidate.y - nextBeam[selected].y) < 13) {
+                        duplicate = true;
+                        break;
+                    }
+                }
+                if (!duplicate) nextBeam.push(candidate);
+            }
+            if (!nextBeam.length) break;
+            beam = nextBeam;
         }
-        return best || {
-            x: Math.max(left, Math.min(right, state.x + (state.x < 200 ? 120 : -120))),
-            y: Math.max(top, Math.min(bottom, state.y - 72)), safe: false
+
+        var best = null, bestScore = -Infinity;
+        for (var finalIndex = 0; finalIndex < beam.length; finalIndex++) {
+            var finalNode = beam[finalIndex];
+            var remainingGoalDistance = Math.hypot(goalX - finalNode.x, goalY - finalNode.y);
+            var finalScore = finalNode.score - remainingGoalDistance * 0.19 -
+                finalNode.hardHits * 12;
+            var direction = companionTrainingDirection(startX, startY,
+                finalNode.firstX, finalNode.firstY);
+            finalScore += Math.sin(direction * 12.9898 + finalIndex * 78.233) * 0.03;
+            if (finalScore > bestScore) {
+                bestScore = finalScore;
+                best = finalNode;
+            }
+        }
+        if (best) {
+            return {
+                x: best.firstX, y: best.firstY,
+                safe: best.hardHits === 0,
+                score: bestScore,
+                predictedHardHits: best.hardHits,
+                horizonFrames: maxHorizon
+            };
+        }
+        return {
+            x: Math.max(left, Math.min(right, goalX)),
+            y: Math.max(top, Math.min(bottom, goalY)),
+            safe: false, score: -Infinity
         };
     }
 
