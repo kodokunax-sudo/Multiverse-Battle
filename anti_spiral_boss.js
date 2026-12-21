@@ -248,7 +248,7 @@
             const pulse = 1 + Math.sin(asFrame * .14 + seal.phase) * .12;
             c.save(); c.translate(seal.x, seal.y);
             c.globalAlpha = .76 + Math.sin(asFrame * .11 + seal.phase) * .18;
-            c.shadowColor = "#c576ff"; c.shadowBlur = reduceGraphics ? 3 : 20;
+            c.shadowColor = "#c576ff"; c.shadowBlur = asBossGlow(20);
             c.strokeStyle = "#e5c5ff"; c.lineWidth = 1.8;
             c.beginPath(); c.arc(0, 0, seal.radius * 1.75 * pulse, 0, Math.PI * 2); c.stroke();
             c.rotate(now * .0015 + seal.phase);
@@ -477,7 +477,7 @@
                 c.strokeRect(g.x - 4, g.y - 4, g.w + 8, g.h + 8); c.setLineDash([]);
             }
             c.shadowColor = safe ? "#76ffff" : current ? "#5adfff" : "#a65dff";
-            c.shadowBlur = reduceGraphics ? 3 : (safe ? 24 : current ? 16 : 10);
+            c.shadowBlur = asBossGlow(safe ? 24 : current ? 16 : 10);
             c.fillStyle = safe ? "rgba(104,255,255,.46)" : current ? "rgba(56,190,255,.42)" : "rgba(104,72,170,.48)";
             c.strokeStyle = safe ? "#e8ffff" : current ? "#8ef4ff" : "#bda5ff";
             c.lineWidth = safe ? 2.5 : 1.4;
@@ -1390,6 +1390,7 @@
                 outlineOnly:shape==="ring"||Math.random()<.34,
                 damage:Math.max(4,Math.floor(mugann.damage*.42)),
                 dome:effect.dome,
+                renderOnPhone: i % 2 === 0,
                 domeBounced:false,
                 domeFuse:0
             });
@@ -1699,7 +1700,7 @@
                 continue;
             }
 
-            asDrawMugannShardShape(c, shard, mugannLite);
+            if (!phoneGraphics || shard.renderOnPhone !== false) asDrawMugannShardShape(c, shard, mugannLite);
 
             let hitPlayer = asPlayerTouchesCircle(shard.x,shard.y,shard.size*.72,.6);
             if (hitPlayer) {
@@ -3041,7 +3042,7 @@
     };
 
     function asDrawDrillShots(c,now) {
-        const reduceGraphics = asFrameReduceGraphics;
+        const reduceGraphics = !!(asFrameReduceGraphics || asFramePhoneGraphics);
         for (let i = asDrillShots.length - 1; i >= 0; i--) {
             const shot = asDrillShots[i];
             const speed = Math.max(.01, Math.hypot(shot.vx, shot.vy));
@@ -3069,9 +3070,9 @@
                 c.save(); c.translate(shot.x,shot.y); c.rotate(Math.atan2(shot.vy,shot.vx) + Math.PI/2);
                 const pulse=1+Math.sin(shot.phase*1.5)*.1;
                 const radius=shot.radius*(.94+shot.charge*.18)*pulse;
-                c.globalAlpha=.32;c.fillStyle="#62edff";c.shadowColor="#5eeeff";c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(32))):(32);
+                c.globalAlpha=.32;c.fillStyle="#62edff";c.shadowColor="#5eeeff";c.shadowBlur=asBossGlow(32);
                 c.beginPath();c.arc(0,0,radius*1.65,0,Math.PI*2);c.fill();
-                c.globalAlpha=1;c.shadowColor=shot.charge>.78?"#d19aff":"#55eaff";c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(26+shot.charge*30))):(26+shot.charge*30);
+                c.globalAlpha=1;c.shadowColor=shot.charge>.78?"#d19aff":"#55eaff";c.shadowBlur=asBossGlow(26+shot.charge*30);
                 if (reduceGraphics) {
                     c.fillStyle = shot.charge > .78 ? "#a56bff" : "#30c5ff";
                 } else {
@@ -3084,7 +3085,7 @@
                 c.lineTo(radius*.48,radius*.75);c.lineTo(0,radius*1.12);
                 c.lineTo(-radius*.48,radius*.75);c.lineTo(-radius*.76,-radius*.16);c.closePath();c.fill();
                 c.strokeStyle="#ffffff";c.lineWidth=1.7;c.stroke();
-                c.strokeStyle=shot.charge>.78?"#e4baff":"#bdfcff";c.lineWidth=1.6;c.shadowBlur=reduceGraphics?Math.max(0,Math.min(3,(18))):(18);
+                c.strokeStyle=shot.charge>.78?"#e4baff":"#bdfcff";c.lineWidth=1.6;c.shadowBlur=asBossGlow(18);
                 c.beginPath();c.ellipse(0,0,radius*1.28,radius*.43,shot.phase,0,Math.PI*2);c.stroke();
                 c.beginPath();c.ellipse(0,0,radius*.84,radius*.28,-shot.phase*1.35,0,Math.PI*2);c.stroke();
                 c.globalAlpha=.95;c.lineWidth=1.4;
@@ -3214,13 +3215,23 @@
             shards: asPerfLastStats.shards
         };
     };
+
+    // Mobile Canvas blur is disproportionately expensive. Keep the visual hierarchy
+    // but cap glow radii by device profile without changing attacks or hitboxes.
+    function asBossGlow(value) {
+        const blur = Math.max(0, Number(value) || 0);
+        if (asFrameReduceGraphics) return Math.min(3, blur);
+        if (asFramePhoneGraphics) return Math.min(5, blur);
+        if (asFrameMediumGraphics) return Math.min(8, blur);
+        return blur;
+    }
     function asDrawChargeAura(c,now) {
         if(asChargeFrames<=0)return;
         const pct=Math.min(1,asChargeFrames/150);
         const reduceGraphics = !!(asFrameReduceGraphics);
         c.save();c.translate(asPlayer.x,asPlayer.y-2);
         c.globalAlpha=.35+pct*.55;c.strokeStyle=pct>.8?"#ffffff":"#61eaff";
-        c.shadowColor=pct>.8?"#c08bff":"#39d9ff";c.shadowBlur=reduceGraphics?3:8+pct*24;c.lineWidth=1.5+pct*2;
+        c.shadowColor=pct>.8?"#c08bff":"#39d9ff";c.shadowBlur=asBossGlow(8+pct*24);c.lineWidth=1.5+pct*2;
         for(let i=0;i<3;i++){
             c.beginPath();c.ellipse(0,0,14+i*5,7+i*2,now*.006*(i%2?1:-1),0,Math.PI*1.7);c.stroke();
         }
@@ -3256,8 +3267,8 @@
             c.restore();
             return;
         }
-        const reduceGraphics = !!(asFrameReduceGraphics);
-        c.shadowColor="#33c7ff";c.shadowBlur=reduceGraphics?2:18;
+        const reduceGraphics = !!(asFrameReduceGraphics || asFramePhoneGraphics);
+        c.shadowColor="#33c7ff";c.shadowBlur=asBossGlow(18);
         if (reduceGraphics) c.fillStyle = "#30c5ff";
         else {
             const g=c.createLinearGradient(-8,-10,8,9);g.addColorStop(0,"#c8f7ff");g.addColorStop(.45,"#30c5ff");g.addColorStop(1,"#0647ce");c.fillStyle=g;
@@ -3273,7 +3284,7 @@
         c.lineCap="round"; c.lineJoin="round";
         c.beginPath(); c.ellipse(x,y,r,r*0.9,Math.sin(now/900)*0.08,0,Math.PI*2); c.stroke();
         c.beginPath();
-        const spiralSteps = asFrameReduceGraphics ? 36 : 52;
+        const spiralSteps = (asFrameReduceGraphics || asFramePhoneGraphics) ? 36 : (asFrameMediumGraphics ? 44 : 52);
         for(let n=0;n<spiralSteps;n++){
             const q=n/(spiralSteps-1), a=(reverse?-1:1)*q*Math.PI*5.4+now*0.00025;
             const rr=(0.08+q*0.82)*r;
@@ -3334,7 +3345,7 @@
     }
     function asDrawAntiSpiralFigure(c, x, y, scale, now, opacity, enhancedFightBody) {
         const bob = Math.sin(now / 360) * 1.8;
-        const reduceGraphics = !!asFrameReduceGraphics;
+        const reduceGraphics = !!(asFrameReduceGraphics || asFramePhoneGraphics);
         const baseAlpha = opacity === undefined ? 1 : opacity;
         c.save();
         c.translate(x, y + bob);
@@ -3593,7 +3604,7 @@
             c.globalAlpha = .36 + Math.sin(asFrame * .32) * .14;
             c.strokeStyle = "#e9ddff";
             c.shadowColor = "#b98cff";
-            c.shadowBlur = reduceGraphics ? 1 : 9;
+            c.shadowBlur = asBossGlow(9);
             c.lineWidth = 1.7;
             c.beginPath();
             c.ellipse(asBoss.x, asBoss.y + 88, 61 + Math.sin(asFrame * .15) * 4,
@@ -3617,7 +3628,7 @@
         c.restore();
     }
     function asDrawUniverseSphere(c, x, y, radius, now, universe, opacity) {
-        const reduce = !!asFrameReduceGraphics;
+        const reduce = !!(asFrameReduceGraphics || asFramePhoneGraphics);
         const alpha = opacity === undefined ? 1 : opacity;
         const warm = universe === 0;
         const deep = warm ? "#32102f" : "#101c55";
@@ -4669,7 +4680,7 @@
         if (now >= asReassemblyEffectUntil) return;
         const progress = 1 - Math.max(0, asReassemblyEffectUntil - now) / 1200;
         const reduceGraphics = !!(asFrameReduceGraphics);
-        const shardCount = reduceGraphics ? 12 : 34;
+        const shardCount = reduceGraphics ? 12 : (asFramePhoneGraphics ? 18 : (asFrameMediumGraphics ? 26 : 34));
         c.save();
         c.globalAlpha = Math.max(0, 1 - progress * 0.65);
         for (let i = 0; i < shardCount; i++) {
@@ -4681,7 +4692,7 @@
             const y = sy + (asPlayer.y - sy) * progress;
             c.fillStyle = i % 3 === 0 ? "#d8a4ff" : i % 3 === 1 ? "#5deaff" : "#ffffff";
             c.shadowColor = c.fillStyle;
-            c.shadowBlur = reduceGraphics ? 2 : 9;
+            c.shadowBlur = asBossGlow(9);
             const size = 2 + (i % 4);
             c.fillRect(x, y, size, size);
         }
@@ -4744,7 +4755,7 @@
         asFrameFullGraphics = fullGraphicsForFight;
         asFramePhoneGraphics = phoneGraphics;
         asFrameMediumGraphics = mediumGraphics;
-        if (reduceBossEffects) {
+        if (reduceBossEffects || phoneGraphics) {
             // Light mode keeps camera shake and all character models. Remove screen flashes
             // and limit only decorative particles; gameplay attacks/hazards remain untouched.
             asFlash = 0; asBossDamageFlash = 0;
@@ -4832,7 +4843,7 @@
         c.fillStyle="rgba(0,0,0,.76)";c.fillRect(0,50,arenaLeft,450);c.fillRect(arenaLeft+asArenaWidth,50,400-(arenaLeft+asArenaWidth),450);
         const boxY=55+(445-asArenaHeight)/2;c.fillRect(arenaLeft,50,asArenaWidth,boxY-50);c.fillRect(arenaLeft,boxY+asArenaHeight,asArenaWidth,500-(boxY+asArenaHeight));
         asDrawArenaAtmosphere(c,now,arenaLeft,boxY,asArenaWidth,asArenaHeight);
-        c.strokeStyle="#8ceaff";c.lineWidth=2.5;c.shadowColor="#4bbcff";c.shadowBlur=reduceBossEffects?3:17;c.strokeRect(arenaLeft,boxY,asArenaWidth,asArenaHeight);
+        c.strokeStyle="#8ceaff";c.lineWidth=2.5;c.shadowColor="#4bbcff";c.shadowBlur=asBossGlow(17);c.strokeRect(arenaLeft,boxY,asArenaWidth,asArenaHeight);
         c.shadowColor="#b36cff";c.strokeStyle="rgba(187,127,255,.58)";c.lineWidth=1;c.strokeRect(arenaLeft+5,boxY+5,Math.max(0,asArenaWidth-10),Math.max(0,asArenaHeight-10));c.shadowBlur=0;
         // Small corner brackets make this feel like a framed boss arena, not a bare canvas.
         c.strokeStyle="rgba(202,239,255,.9)";c.lineWidth=2;
@@ -4851,7 +4862,7 @@
         if(now<asGravityTransitionUntil){
             const arrow=["↓","←","↑","→"][asGravityDirection];
             c.save();c.globalAlpha=.96;c.fillStyle="rgba(5,2,18,.94)";c.fillRect(42,101,316,62);
-            c.strokeStyle="#ff70eb";c.lineWidth=2;c.shadowColor="#d64cff";c.shadowBlur=reduceBossEffects?3:17;c.strokeRect(42,101,316,62);
+            c.strokeStyle="#ff70eb";c.lineWidth=2;c.shadowColor="#d64cff";c.shadowBlur=asBossGlow(17);c.strokeRect(42,101,316,62);
             c.fillStyle="#ffb5f5";c.font="bold 25px monospace";c.textAlign="left";c.fillText(arrow,58,139);
             c.fillStyle="#ffffff";c.font="bold 13px monospace";c.textAlign="left";c.fillText("ГРАВИТАЦИЯ: "+asGravityLabels[asGravityDirection],102,125);
             c.fillStyle="#85eaff";c.font="bold 10px monospace";c.fillText("ТЯЖЕСТЬ ДЕЙСТВУЕТ В ЭТОМ НАПРАВЛЕНИИ",102,145);c.restore();
@@ -4889,11 +4900,11 @@
                         c.save();
                         if(path.length>1){
                             c.globalAlpha=.34;c.strokeStyle="#a76dff";c.lineWidth=2;
-                            c.shadowColor="#8b5dff";c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(9))):(9);c.beginPath();
+                            c.shadowColor="#8b5dff";c.shadowBlur=asBossGlow(9);c.beginPath();
                             c.moveTo(path[0].x,path[0].y);
                             for(let p=1;p<path.length;p++)c.lineTo(path[p].x,path[p].y);
                             c.stroke();
-                            c.globalAlpha=.76;c.fillStyle="#66eaff";c.shadowColor="#57dfff";c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(12))):(12);
+                            c.globalAlpha=.76;c.fillStyle="#66eaff";c.shadowColor="#57dfff";c.shadowBlur=asBossGlow(12);
                             const tail=path[path.length-1];c.beginPath();c.arc(tail.x,tail.y,3.5,0,Math.PI*2);c.fill();
                         }
                         c.restore();
@@ -4919,7 +4930,7 @@
                         c.save();
                         c.globalAlpha=.20;c.strokeStyle="#a46bff";c.lineWidth=2;c.beginPath();
                         c.moveTo(path[0].x,path[0].y);for(let p=1;p<path.length;p++)c.lineTo(path[p].x,path[p].y);c.stroke();
-                        c.lineCap="round";c.lineJoin="round";c.shadowColor="#ba62ff";c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(17))):(17);
+                        c.lineCap="round";c.lineJoin="round";c.shadowColor="#ba62ff";c.shadowBlur=asBossGlow(17);
                         for(let seg=0;seg<path.length-1;seg++){
                             if((a.hotUntil[seg]||0)<=asFrame)continue;
                             const p1=path[seg],p2=path[seg+1];
@@ -4933,7 +4944,7 @@
                             }
                         }
                         const ghost=path[index]||path[0];
-                        c.globalAlpha=.95;c.shadowColor="#63edff";c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(25))):(25);c.fillStyle="#73f3ff";
+                        c.globalAlpha=.95;c.shadowColor="#63edff";c.shadowBlur=asBossGlow(25);c.fillStyle="#73f3ff";
                         c.beginPath();c.moveTo(ghost.x,ghost.y+8);
                         c.bezierCurveTo(ghost.x-15,ghost.y-1,ghost.x-12,ghost.y-13,ghost.x-5,ghost.y-13);
                         c.bezierCurveTo(ghost.x-1,ghost.y-13,ghost.x,ghost.y-9,ghost.x,ghost.y-7);
@@ -4958,7 +4969,7 @@
                         c.globalAlpha=.18;c.strokeStyle="#ad6cff";c.lineWidth=2;c.setLineDash([4,7]);c.beginPath();
                         c.moveTo(path[0].x,path[0].y);for(let p=1;p<path.length;p++)c.lineTo(path[p].x,path[p].y);c.stroke();c.setLineDash([]);
                         const node=a.node||path[0],pulse=1+Math.sin(asFrame*.24)*.18;
-                        c.globalAlpha=.9;c.shadowColor="#5fefff";c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(30))):(30);c.strokeStyle="#d7fcff";c.lineWidth=2.2;
+                        c.globalAlpha=.9;c.shadowColor="#5fefff";c.shadowBlur=asBossGlow(30);c.strokeStyle="#d7fcff";c.lineWidth=2.2;
                         c.beginPath();c.arc(node.x,node.y,12*pulse,0,Math.PI*2);c.stroke();
                         c.globalAlpha=.34;c.fillStyle="#4be7ff";c.beginPath();c.arc(node.x,node.y,10*pulse,0,Math.PI*2);c.fill();
                         c.globalAlpha=1;c.strokeStyle="#ffffff";c.lineWidth=2;
@@ -5055,7 +5066,7 @@
                         // The merged core becomes a tiny white singularity surrounded by both colors.
                         const coreRadius=6+t*7+gather*17;
                         c.globalAlpha=.72+gather*.28;
-                        if (reduceBossEffects) {
+                        if (reduceBossEffects || phoneGraphics) {
                             c.fillStyle = "#7d55b8";
                             c.beginPath(); c.arc(cx,cy,coreRadius*2.25,0,Math.PI*2); c.fill();
                             c.globalAlpha = .9;
@@ -5194,12 +5205,12 @@
                 if(a.kind==="sweep"){
                     if(a.warning>0){
                         a.warning-=asTimeScale;
-                        c.save();c.globalAlpha=.35+Math.abs(Math.sin(asFrame*.3))*.38;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(15))):(15);c.lineWidth=2;
+                        c.save();c.globalAlpha=.35+Math.abs(Math.sin(asFrame*.3))*.38;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(15);c.lineWidth=2;
                         c.setLineDash([9,6]);c.beginPath();c.moveTo(b.left,a.y);c.lineTo(b.right,a.y);c.stroke();c.setLineDash([]);
                         c.fillStyle="#ffffff";c.font="bold 10px monospace";c.textAlign="center";c.fillText("УДАР РУКОЙ — ПРЫГАЙ!",200,a.y-7);c.restore();
                     }else{
                         a.life-=asTimeScale;
-                        c.save();c.globalAlpha=.28;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(25))):(25);c.lineWidth=30;c.beginPath();c.moveTo(b.left,a.y);c.lineTo(b.right,a.y);c.stroke();
+                        c.save();c.globalAlpha=.28;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(25);c.lineWidth=30;c.beginPath();c.moveTo(b.left,a.y);c.lineTo(b.right,a.y);c.stroke();
                         c.globalAlpha=.95;c.lineWidth=8;c.beginPath();c.moveTo(b.left,a.y);c.lineTo(b.right,a.y);c.stroke();
                         c.globalAlpha=1;c.strokeStyle="#ffffff";c.lineWidth=1.5;c.beginPath();c.moveTo(b.left,a.y);c.lineTo(b.right,a.y);c.stroke();c.restore();
                         if(!a.hit && asPlayerTouchesSegment(b.left,a.y,b.right,a.y,20)){asDamagePlayer(a.damage,"УДАР ГРАНДЗЕБОМОЙ",a);a.hit=true;}
@@ -5214,7 +5225,7 @@
                         const lineX=side===1?wb.left+9:wb.right-9;
                         const lineY=side===2?wb.top+9:wb.bottom-9;
                         c.save();c.globalAlpha=.64+Math.abs(Math.sin(asFrame*.42))*.34;
-                        c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(25))):(25);c.lineWidth=3;
+                        c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(25);c.lineWidth=3;
                         c.setLineDash([10,6]);c.beginPath();
                         if(side%2===0){c.moveTo(wb.left+5,lineY);c.lineTo(wb.right-5,lineY);}
                         else{c.moveTo(lineX,wb.top+5);c.lineTo(lineX,wb.bottom-5);}
@@ -5250,7 +5261,7 @@
                     a.warning-=asTimeScale;
                     const wb=asBounds();
                     c.save();c.globalAlpha=.42+Math.abs(Math.sin(asFrame*.42))*.48;
-                    c.strokeStyle="#ff68d9";c.shadowColor="#ff46c8";c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(16))):(16);c.lineWidth=2;
+                    c.strokeStyle="#ff68d9";c.shadowColor="#ff46c8";c.shadowBlur=asBossGlow(16);c.lineWidth=2;
                     c.setLineDash([6,6]);c.beginPath();c.moveTo(a.x,wb.top+7);c.lineTo(a.x,wb.bottom-7);c.stroke();c.setLineDash([]);
                     c.fillStyle="#ffffff";c.font="bold 9px monospace";c.textAlign="center";
                     c.fillText("ОПАСНОСТЬ",a.x,wb.top+21);
@@ -5262,7 +5273,7 @@
                         a.timer=Math.max(0,a.timer-asTimeScale);
                         const pulse=1+Math.sin(asFrame*.22)*.12;
                         c.save();c.globalAlpha=.45+Math.abs(Math.sin(asFrame*.17))*.35;c.translate(a.x,a.y);
-                        c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(14))):(14);c.lineWidth=1.8;
+                        c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(14);c.lineWidth=1.8;
                         c.beginPath();c.arc(0,0,a.radius*pulse,0,Math.PI*2);c.stroke();
                         c.beginPath();c.arc(0,0,a.radius*.62,0,Math.PI*2);c.stroke();
                         c.beginPath();c.moveTo(-a.radius-7,0);c.lineTo(-a.radius*.48,0);c.moveTo(a.radius*.48,0);c.lineTo(a.radius+7,0);
@@ -5277,7 +5288,7 @@
                     }
                     if(a.burst){
                         const t=1-a.life/18;const radius=a.radius*(.6+t*.8);
-                        c.save();c.globalAlpha=Math.max(.08,a.life/18);c.strokeStyle=a.color;c.fillStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(20))):(20);c.lineWidth=3;
+                        c.save();c.globalAlpha=Math.max(.08,a.life/18);c.strokeStyle=a.color;c.fillStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(20);c.lineWidth=3;
                         c.beginPath();c.arc(a.x,a.y,radius,0,Math.PI*2);c.stroke();
                         c.globalAlpha=Math.max(.04,a.life/18)*.28;c.beginPath();c.arc(a.x,a.y,radius*.72,0,Math.PI*2);c.fill();c.restore();
                         if(!a.hit&&asPlayerTouchesCircle(a.x,a.y,a.radius,1)){asDamagePlayer(a.damage,"КОЛЛАПС ВЕРОЯТНОСТИ",a);a.hit=true;}
@@ -5293,7 +5304,7 @@
                             const pulse=1+Math.sin(asFrame*.32)*.12;
                             c.save();c.translate(a.x,a.y);
                             c.globalAlpha=.5+Math.abs(Math.sin(asFrame*.24))*.42;
-                            c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(24))):(24);c.lineWidth=2.2;
+                            c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(24);c.lineWidth=2.2;
                             const chargedWellRingCount = 4;
                             for(let ring=0;ring<chargedWellRingCount;ring++){
                                 const radius=(a.radius*.48+ring*13+charge*17)*pulse;
@@ -5309,7 +5320,7 @@
                             c.restore();
                             const warningBounds=asBounds();
                             c.save();c.fillStyle="rgba(4,2,16,.88)";c.fillRect(62,warningBounds.top+12,276,34);
-                            c.strokeStyle=a.color;c.lineWidth=1.5;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(12))):(12);c.strokeRect(62,warningBounds.top+12,276,34);
+                            c.strokeStyle=a.color;c.lineWidth=1.5;c.shadowColor=a.color;c.shadowBlur=asBossGlow(12);c.strokeRect(62,warningBounds.top+12,276,34);
                             c.fillStyle="#ffffff";c.font="bold 11px monospace";c.textAlign="center";
                             c.fillText("⚠ ЧЁРНАЯ ДЫРА ЗАРЯЖАЕТСЯ",200,warningBounds.top+26);
                             c.fillStyle=a.color;c.font="bold 10px monospace";
@@ -5324,7 +5335,7 @@
                         a.timer=Math.max(0,a.timer-asTimeScale);
                         const pulse=1+Math.sin(asFrame*.16)*.1;
                         c.save();c.translate(a.x,a.y);
-                        if (reduceBossEffects) {
+                        if (reduceBossEffects || phoneGraphics) {
                             c.globalAlpha = .55;
                             c.fillStyle = "#05030b";
                             c.beginPath(); c.arc(0, 0, a.pullRadius * .56, 0, Math.PI * 2); c.fill();
@@ -5341,12 +5352,12 @@
                             c.fillStyle=glow;c.beginPath();c.arc(0,0,a.radius*1.4,0,Math.PI*2);c.fill();
                         }
                         c.strokeStyle=a.color;c.lineWidth=1.5;
-                        const singularityRingCount = reduceBossEffects ? (2) : 7;
+                        const singularityRingCount = reduceBossEffects ? 2 : (phoneGraphics ? 4 : (mediumGraphics ? 5 : 7));
                         for(let ring=0;ring<singularityRingCount;ring++){c.globalAlpha=.24+ring*.075;c.lineWidth=ring<2?2.4:1.3;c.beginPath();c.ellipse(0,0,a.radius*pulse+ring*10,a.radius*.38+ring*5,asFrame*.012*(ring%2?1:-1),0,Math.PI*2);c.stroke();}
                         c.globalAlpha=.95;c.strokeStyle="#e9e1ff";c.lineWidth=2.4;c.beginPath();c.arc(0,0,12+Math.sin(asFrame*.2)*4,0,Math.PI*2);c.stroke();
                         c.fillStyle="#000000";c.beginPath();c.arc(0,0,a.radius*.38,0,Math.PI*2);c.fill();
                         c.strokeStyle="#ffffff";c.globalAlpha=.7;c.lineWidth=1;c.beginPath();c.arc(0,0,a.radius*.38+3,0,Math.PI*2);c.stroke();
-                        if (!reduceBossEffects) for(let p=0;p<18;p++){const ang=asFrame*.035+p*Math.PI*2/18,rr=a.radius*.55+Math.sin(asFrame*.08+p)*8;c.globalAlpha=.55+Math.abs(Math.sin(asFrame*.1+p))*.4;c.fillStyle=p%3===0?"#ffffff":a.color;c.beginPath();c.arc(Math.cos(ang)*rr,Math.sin(ang)*rr*.48,1.4+(p%3)*.45,0,Math.PI*2);c.fill();}
+                        if (!reduceBossEffects && !phoneGraphics) for(let p=0;p<18;p++){const ang=asFrame*.035+p*Math.PI*2/18,rr=a.radius*.55+Math.sin(asFrame*.08+p)*8;c.globalAlpha=.55+Math.abs(Math.sin(asFrame*.1+p))*.4;c.fillStyle=p%3===0?"#ffffff":a.color;c.beginPath();c.arc(Math.cos(ang)*rr,Math.sin(ang)*rr*.48,1.4+(p%3)*.45,0,Math.PI*2);c.fill();}
                         c.restore();
                         if(a.timer<=0){
                             a.burst=true;a.life=28;asShake=Math.max(asShake,8);
@@ -5356,7 +5367,7 @@
                         }
                     }else{
                         const t=1-a.life/28;
-                        c.save();c.globalAlpha=Math.max(0,a.life/28);c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(18))):(18);c.lineWidth=2;
+                        c.save();c.globalAlpha=Math.max(0,a.life/28);c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(18);c.lineWidth=2;
                         c.beginPath();c.arc(a.x,a.y,12+t*a.radius,0,Math.PI*2);c.stroke();
                         c.restore();a.life-=asTimeScale;if(a.life<=0)asAttacks.splice(i,1);
                     }
@@ -5372,7 +5383,7 @@
                         const warnPulse=.32+Math.abs(Math.sin(asFrame*.28))*.32;
                         c.save();
                         c.fillStyle=a.color;c.globalAlpha=.075+warnPulse*.08;c.fillRect(bounds.left,startTop,bounds.right-bounds.left,height);
-                        c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(18))):(18);c.lineWidth=2;c.setLineDash([10,6]);
+                        c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(18);c.lineWidth=2;c.setLineDash([10,6]);
                         c.globalAlpha=.6+warnPulse*.35;c.strokeRect(bounds.left,startTop,bounds.right-bounds.left,height);c.setLineDash([]);
                         // Preview the zone's destination so the safe platforms are readable early.
                         const endTop=a.zone==="upper"?Math.min(bounds.bottom-height,startTop+travel):Math.max(bounds.top,startTop-travel);
@@ -5399,7 +5410,7 @@
                             ?Math.min(bounds.bottom-height-2,startTop+travel*progress)
                             :Math.max(bounds.top+2,startTop-travel*progress);
                         c.save();
-                        if (reduceBossEffects) {
+                        if (reduceBossEffects || phoneGraphics) {
                             c.fillStyle = a.color;
                             c.globalAlpha = .42;
                             c.fillRect(bounds.left, zoneTop, bounds.right - bounds.left, height);
@@ -5410,8 +5421,8 @@
                         }
                         c.globalAlpha=.48;c.fillStyle=a.color;c.fillRect(bounds.left,zoneTop+height*.12,bounds.right-bounds.left,height*.76);
                         // Multiple moving filaments make it read as an enormous energized wall, not a thin line.
-                        c.globalAlpha=.8;c.lineWidth=2;c.strokeStyle="#ffffff";c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(18))):(18);
-                        const wallStripeCount = reduceBossEffects ? (2) : 7;
+                        c.globalAlpha=.8;c.lineWidth=2;c.strokeStyle="#ffffff";c.shadowColor=a.color;c.shadowBlur=asBossGlow(18);
+                        const wallStripeCount = reduceBossEffects ? 2 : (phoneGraphics ? 4 : (mediumGraphics ? 5 : 7));
                         for(let stripe=0;stripe<wallStripeCount;stripe++){
                             const sy=zoneTop+((asFrame*4+stripe*29)%(Math.max(1,height)));
                             c.globalAlpha=.3+(stripe%3)*.18;c.beginPath();c.moveTo(bounds.left,sy);c.lineTo(bounds.right,sy+Math.sin(asFrame*.12+stripe)*2);c.stroke();
@@ -5443,7 +5454,7 @@
                     const lineCoord=vertical?a.x:a.y;
                     if(a.warning>0){
                         a.warning-=asTimeScale;
-                        c.save();c.globalAlpha=(barrier ? .45 : .35)+Math.abs(Math.sin(asFrame*.25))*.25;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(barrier?22:11))):(barrier?22:11);c.lineWidth=barrier?4:2;
+                        c.save();c.globalAlpha=(barrier ? .45 : .35)+Math.abs(Math.sin(asFrame*.25))*.25;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(barrier?22:11);c.lineWidth=barrier?4:2;
                         c.setLineDash([7,6]);c.beginPath();
                         if(vertical){c.moveTo(lineCoord,lineStart);c.lineTo(lineCoord,lineEnd);}
                         else{c.moveTo(lineStart,lineCoord);c.lineTo(lineEnd,lineCoord);}
@@ -5454,11 +5465,11 @@
                         a.life-=asTimeScale;
                         c.save();
                         
-                            c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(barrier?34:20))):(barrier?34:20);c.lineCap="round";
+                            c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(barrier?34:20);c.lineCap="round";
                             c.globalAlpha=barrier ? .3 : .27;c.lineWidth=beamWidth;c.beginPath();if(vertical){c.moveTo(lineCoord,lineStart);c.lineTo(lineCoord,lineEnd);}else{c.moveTo(lineStart,lineCoord);c.lineTo(lineEnd,lineCoord);}c.stroke();
                             c.globalAlpha=.95;c.lineWidth=barrier?Math.max(8,beamWidth*.3):8;c.beginPath();if(vertical){c.moveTo(lineCoord,lineStart);c.lineTo(lineCoord,lineEnd);}else{c.moveTo(lineStart,lineCoord);c.lineTo(lineEnd,lineCoord);}c.stroke();
-                            c.globalAlpha=1;c.strokeStyle="#ffffff";c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(barrier?16:10))):(barrier?16:10);c.lineWidth=barrier?2.8:1.8;c.beginPath();if(vertical){c.moveTo(lineCoord,lineStart);c.lineTo(lineCoord,lineEnd);}else{c.moveTo(lineStart,lineCoord);c.lineTo(lineEnd,lineCoord);}c.stroke();
-                            c.strokeStyle="#ffffff";c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(24))):(24);c.lineWidth=barrier?5:3;
+                            c.globalAlpha=1;c.strokeStyle="#ffffff";c.shadowBlur=asBossGlow(barrier?16:10);c.lineWidth=barrier?2.8:1.8;c.beginPath();if(vertical){c.moveTo(lineCoord,lineStart);c.lineTo(lineCoord,lineEnd);}else{c.moveTo(lineStart,lineCoord);c.lineTo(lineEnd,lineCoord);}c.stroke();
+                            c.strokeStyle="#ffffff";c.shadowColor=a.color;c.shadowBlur=asBossGlow(24);c.lineWidth=barrier?5:3;
                             for(let pulse=0;pulse<3;pulse++){
                                 const fraction=((asFrame*3.5+pulse*53)%100)/100;
                                 c.globalAlpha=.25+.6*Math.abs(Math.sin(asFrame*.17+pulse));
@@ -5494,12 +5505,12 @@
                     continue;
                 }
                 
-                    c.save();c.globalAlpha=a.homing?.72:.48;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(a.homing?22:14))):(a.homing?22:14);c.lineWidth=a.homing?4:2.5;
+                    c.save();c.globalAlpha=a.homing?.72:.48;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asBossGlow(a.homing?22:14);c.lineWidth=a.homing?4:2.5;
                     c.beginPath();c.moveTo(a.x-a.vx*(a.homing?7:4),a.y-a.vy*(a.homing?7:4));c.lineTo(a.x+a.vx*1.5,a.y+a.vy*1.5);c.stroke();c.restore();
                     if(asFrame%3===0&&(a.homing||a.kind==="fall"||a.kind==="spiral")){
                         if (true) asParticles.push({x:a.x,y:a.y,vx:-a.vx*.18+(Math.random()-.5)*.7,vy:-a.vy*.18+(Math.random()-.5)*.7,life:12,maxLife:12,color:a.color,size:a.homing?2.8:1.8});
                     }
-                    c.save();c.translate(a.x,a.y);c.rotate(a.phase);c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(a.homing?26:17))):(a.homing?26:17);c.fillStyle=a.color;
+                    c.save();c.translate(a.x,a.y);c.rotate(a.phase);c.shadowColor=a.color;c.shadowBlur=asBossGlow(a.homing?26:17);c.fillStyle=a.color;
                     if(a.kind==="ground"){
                     c.globalAlpha=.88;c.fillRect(-a.size,-a.size*.42,a.size*2,a.size*.84);
                     c.strokeStyle="#e1fbff";c.lineWidth=1;c.strokeRect(-a.size,-a.size*.42,a.size*2,a.size*.84);
@@ -5516,7 +5527,7 @@
                     c.beginPath();c.arc(0,0,a.size*(1+Math.sin(a.phase)*.08),0,Math.PI*2);c.fill();c.strokeStyle="#f1fdff";c.lineWidth=1;c.stroke();
                 }
                     if(a.kind==="orb"||a.homing){
-                        c.globalAlpha=.74;c.strokeStyle="#ffffff";c.lineWidth=1.1;c.shadowColor=a.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(18))):(18);
+                        c.globalAlpha=.74;c.strokeStyle="#ffffff";c.lineWidth=1.1;c.shadowColor=a.color;c.shadowBlur=asBossGlow(18);
                         c.beginPath();c.arc(0,0,a.size*1.42+Math.sin(a.phase*1.7)*1.4,a.phase*.7,a.phase*.7+Math.PI*1.55);c.stroke();
                     }
                     c.restore();
@@ -5541,7 +5552,7 @@
             c.restore();
         }
         // Floating text, effects, and existing character super visuals.
-        for(let i=asTexts.length-1;i>=0;i--){const t=asTexts[i];t.y+=t.vy*asTimeScale;t.life-=asTimeScale;c.globalAlpha=Math.max(0,t.life/t.maxLife);c.fillStyle=t.color;c.shadowColor=t.color;c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(8))):(8);c.textAlign="center";c.font="bold 12px monospace";c.fillText(t.text,t.x,t.y);if(t.life<=0)asTexts.splice(i,1);}
+        for(let i=asTexts.length-1;i>=0;i--){const t=asTexts[i];t.y+=t.vy*asTimeScale;t.life-=asTimeScale;c.globalAlpha=Math.max(0,t.life/t.maxLife);c.fillStyle=t.color;c.shadowColor=t.color;c.shadowBlur=asBossGlow(8);c.textAlign="center";c.font="bold 12px monospace";c.fillText(t.text,t.x,t.y);if(t.life<=0)asTexts.splice(i,1);}
         c.globalAlpha=1;c.restore();
         asDrawPocketGateWarning(c, now);
         if(!reduceBossEffects && asFlash>0){c.save();c.globalAlpha=asFlash/35;c.fillStyle=asFlashColor;c.fillRect(0,0,400,500);c.restore();}
@@ -5564,7 +5575,7 @@
             const ax = Math.max(0, Math.min(400, asAimCursor.x));
             const ay = Math.max(45, Math.min(500, asAimCursor.y));
             c.globalAlpha = .9; c.strokeStyle = "#76f4ff"; c.lineWidth = 1.6;
-            c.shadowColor = "#53edff"; c.shadowBlur=reduceBossEffects?Math.max(0,Math.min(3,(14))):(14);
+            c.shadowColor = "#53edff"; c.shadowBlur=asBossGlow(14);
             c.setLineDash([5,5]); c.beginPath(); c.moveTo(asPlayer.x, asPlayer.y-5); c.lineTo(ax,ay); c.stroke(); c.setLineDash([]);
             c.beginPath(); c.arc(ax,ay,10+Math.sin(asFrame*.22)*1.5,0,Math.PI*2); c.stroke();
             c.beginPath(); c.moveTo(ax-17,ay); c.lineTo(ax-5,ay); c.moveTo(ax+5,ay); c.lineTo(ax+17,ay);
