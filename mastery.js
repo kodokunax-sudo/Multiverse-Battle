@@ -332,7 +332,7 @@ function showMasteryModal(cardIndex) {
     let lvl = card.mastery || 1;
     let currentExp = card.masteryExp || 0;
 
-    let html = '<h2>⭐ МАСТЕРСТВО КАРТЫ</h2>';
+    let html = '<h2 id="mbMasteryTitle">⭐ МАСТЕРСТВО КАРТЫ</h2>';
 
     html += '<div style="display:flex;justify-content:center;gap:25px;align-items:center;flex-wrap:wrap;margin-bottom:15px;padding:10px;background:rgba(0,0,0,0.3);border-radius:14px;border:1px solid rgba(245,175,25,0.2);">';
     html += '<span style="font-weight:900;font-size:15px;color:#f5af19;text-shadow:0 0 8px rgba(245,175,25,0.4);">⭐ ' + (typeof points !== 'undefined' ? points.toLocaleString() : 0) + '</span>';
@@ -352,7 +352,7 @@ function showMasteryModal(cardIndex) {
     else if (lvl === 7) currentBonusText = "+25% + РЕБИРТ-ПРОХОД (130%)";
     html += '<div style="font-size:13px;color:#aaa;margin-bottom:15px;text-align:center;">Уровень: <span style="color:#ffd700;font-weight:900;">' + lvl + '/7</span> — <span style="color:#00d4ff;font-weight:bold;">' + currentBonusText + '</span></div>';
 
-    html += '<div style="display:flex;gap:3px;margin-bottom:20px;">';
+    html += '<div id="mbMasteryLevels" style="display:flex;gap:3px;margin-bottom:20px;">';
     for (let i = 1; i <= 7; i++) {
         let col = i <= lvl ? (i >= 7 ? "#ff00ff" : (i >= 6 ? "#ff8800" : "#ffd700")) : "#333";
         html += '<div style="flex:1;height:10px;background:' + col + ';border-radius:5px;box-shadow:' + (i <= lvl ? '0 0 8px ' + col : 'none') + ';"></div>';
@@ -383,7 +383,7 @@ function showMasteryModal(cardIndex) {
         let nextGain = MASTERY_GAIN_TEXT[lvl + 1] || "";
         let leftoverAfter = Math.max(0, Math.floor(currentExp - expNeeded));
 
-        html += '<div style="background:rgba(0,0,0,0.4);border-radius:12px;padding:12px;margin-bottom:12px;">';
+        html += '<div id="mbMasteryExpProgress" style="background:rgba(0,0,0,0.4);border-radius:12px;padding:12px;margin-bottom:12px;">';
         html += '<div style="font-size:12px;color:#aaa;margin-bottom:6px;text-align:center;">📊 Опыт карты:</div>';
         html += '<div style="background:rgba(0,0,0,0.5);border-radius:8px;height:16px;overflow:hidden;position:relative;">';
         let expPct = Math.min(100, (currentExp / expNeeded) * 100);
@@ -409,7 +409,7 @@ function showMasteryModal(cardIndex) {
         }
 
         let maxPlan = getMasteryMaxUpgradePlan(card);
-        html += '<button class="btn btn-primary" style="width:100%;padding:14px;font-size:16px;" onclick="closeModal();upgradeMastery(' + cardIndex + ');" ' + (!canAfford ? 'disabled' : '') + '>' + (lvl + 1 === 7 ? '⭐⭐⭐ ПРОКАЧАТЬ ДО 7★ ⭐⭐⭐' : '⬆️ ПРОКАЧАТЬ НА 1 УРОВЕНЬ') + '</button>';
+        html += '<button id="mbMasteryUpgradeButton" class="btn btn-primary" style="width:100%;padding:14px;font-size:16px;" onclick="closeModal();upgradeMastery(' + cardIndex + ');" ' + (!canAfford ? 'disabled' : '') + '>' + (lvl + 1 === 7 ? '⭐⭐⭐ ПРОКАЧАТЬ ДО 7★ ⭐⭐⭐' : '⬆️ ПРОКАЧАТЬ НА 1 УРОВЕНЬ') + '</button>';
         html += '<button class="btn" style="width:100%;padding:12px;margin-top:8px;background:linear-gradient(135deg,#8e44ad,#5b2c83);color:#fff;font-weight:900;" onclick="closeModal();upgradeMasteryMax(' + cardIndex + ');" ' + (maxPlan.levels < 1 ? 'disabled' : '') + '>⚡ ПРОКАЧАТЬ МАКСИМУМ ' + (maxPlan.levels > 0 ? '(+' + maxPlan.levels + ' ур. до ' + maxPlan.targetLevel + '★)' : '(нет ресурсов)') + '</button>';
         if (maxPlan.levels > 1 && mode !== "moder") {
             html += '<div style="font-size:10px;color:#aaa;text-align:center;margin-top:5px;">Потребуется: ⭐ ' + maxPlan.stars.toLocaleString() + ' · ⚡ ' + maxPlan.power.toLocaleString() + ' · 📊 ' + maxPlan.exp.toLocaleString() + ' опыта</div>';
