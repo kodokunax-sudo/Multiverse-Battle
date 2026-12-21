@@ -10,6 +10,9 @@
     let asGraphicsChoicePending = false;
     let asState = "idle";
     let asAnimFrame = null;
+    let asCanvasRenderScale = 1;
+    let asOriginalCanvasResolution = null;
+    let asPotatoCanvasResolutionActive = false;
     // Full PC and phone-light profiles use native RAF, avoiding repeated full-canvas
     // renders during FPS-FIX catch-up. Simulation time is accumulated below.
     let asUsesDirectRAF = false;
@@ -164,6 +167,41 @@
         return typeof canvas !== "undefined" ? canvas : document.getElementById("arenaCanvas");
     }
     function asCtx() { return typeof ctx !== "undefined" ? ctx : (asCanvas() && asCanvas().getContext("2d")); }
+    function asSetPotatoRenderResolution(enabled, releaseOriginal) {
+        const c = typeof document !== "undefined" ? document.getElementById("arenaCanvas") : null;
+        if (!c) return;
+        if (enabled) {
+            if (!asOriginalCanvasResolution) {
+                asOriginalCanvasResolution = {
+                    width: c.width || 400,
+                    height: c.height || 500,
+                    imageRendering: c.style.imageRendering || ""
+                };
+            }
+            if (!asPotatoCanvasResolutionActive) {
+                c.width = 160;
+                c.height = 200;
+                c.style.imageRendering = "pixelated";
+                asPotatoCanvasResolutionActive = true;
+            }
+            asCanvasRenderScale = 0.4;
+            return;
+        }
+        if (asPotatoCanvasResolutionActive) {
+            if (asOriginalCanvasResolution) {
+                c.width = asOriginalCanvasResolution.width;
+                c.height = asOriginalCanvasResolution.height;
+                c.style.imageRendering = asOriginalCanvasResolution.imageRendering;
+            }
+            asPotatoCanvasResolutionActive = false;
+        }
+        asCanvasRenderScale = 1;
+        try {
+            const renderContext = c.getContext("2d");
+            if (renderContext) renderContext.setTransform(1, 0, 0, 1, 0, 0);
+        } catch (e) {}
+        if (releaseOriginal) asOriginalCanvasResolution = null;
+    }
     function asClockNow() {
         return Date.now() + (asClockReady ? asGameClock - performance.now() : 0);
     }
@@ -2961,6 +2999,7 @@
         asPerfFrameCount = 0; asPerfFrameTotalMs = 0; asPerfFrameMaxMs = 0;
         asPerfLastStats = { samples: 0, averageRenderMs: 0, maxRenderMs: 0, attacks: 0, turrets: 0, shards: 0 };
         if (typeof window.MBEndBossGraphicsModeForFight === "function") window.MBEndBossGraphicsModeForFight();
+        asSetPotatoRenderResolution(false, true);
         asActive=false; asAimMode=false; asSlowUntilReal=0; asTimeScale=1; asPreviousTimeScale=1; asCloneMode=false;asClones=[];asCloneUntil=0;asCloneNextShuffleAt=0;asClonePhase="idle";asCloneStageUntil=0;asArenaLockUntil=0;asArenaWarpUntil=0; window.antiSpiralBossActive=false;
         if(asAnimFrame) asCancelRenderFrame(asAnimFrame);
         asAnimFrame=null;
@@ -3547,6 +3586,8 @@
     let asBossModelGifOriginalWidth = 0;
     let asBossModelGifOriginalHeight = 0;
     let asBossModelGifPhoneCache = false;
+    let asBossModelGifPotatoCacheCanvas = null;
+    let asBossModelGifPotatoCacheAt = 0;
 
     function asLoadAntiSpiralGifFallback() {
         if (asBossModelGif || typeof Image === "undefined") return;
@@ -3582,16 +3623,17 @@
             // instead of repeatedly sampling a potentially much larger VideoFrame.
             let renderFrame = decodedImage;
             const phoneCache = !!(window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode());
-            if (phoneCache && imageWidth > 0 && imageHeight > 0) {
-                const maxTextureSide = 256;
+            const potatoCache = window.__mbBossGraphicsModeForFight === "potato";
+            if ((phoneCache || potatoCache) && imageWidth > 0 && imageHeight > 0) {
+                const maxTextureSide = potatoCache ? 80 : 256;
                 const scale = Math.min(1, maxTextureSide / Math.max(imageWidth, imageHeight));
                 const cacheCanvas = document.createElement("canvas");
                 cacheCanvas.width = Math.max(1, Math.round(imageWidth * scale));
                 cacheCanvas.height = Math.max(1, Math.round(imageHeight * scale));
                 const cacheContext = cacheCanvas.getContext("2d");
                 if (cacheContext) {
-                    cacheContext.imageSmoothingEnabled = true;
-                    cacheContext.imageSmoothingQuality = "medium";
+                    cacheContext.imageSmoothingEnabled = !potatoCache;
+                    cacheContext.imageSmoothingQuality = potatoCache ? "low" : "medium";
                     cacheContext.drawImage(decodedImage, 0, 0, cacheCanvas.width, cacheCanvas.height);
                     renderFrame = cacheCanvas;
                     asBossModelGifPhoneCache = true;
@@ -3607,7 +3649,10 @@
                 try { decodedImage.close(); } catch (e) {}
             }
 
-            const delayMs = Math.max(24, Math.min(1000, decodedDurationUs / 1000));
+            const potatoGifMode = window.__mbBossGraphicsModeForFight === "potato";
+            const delayMs = potatoGifMode
+                ? Math.max(125, Math.min(1000, decodedDurationUs / 1000))
+                : Math.max(24, Math.min(1000, decodedDurationUs / 1000));
             if (asBossModelGifTimer) clearTimeout(asBossModelGifTimer);
             const nextFrame = (frameIndex + 1) % asBossModelGifFrameCount;
             asBossModelGifTimer = setTimeout(function () {
@@ -3658,8 +3703,36 @@
 
     function asDrawAntiSpiralGif(c, x, y, scale, opacity, baseHeight) {
         asStartAntiSpiralGif();
-        const image = asBossModelGifFrame || asBossModelGif;
+        let image = asBossModelGifFrame || asBossModelGif;
         if (!image) return false;
+        const potatoGifMode = window.__mbBossGraphicsModeForFight === "potato";
+        if (potatoGifMode && image === asBossModelGif && image.complete) {
+            const sourceWidth = Number(image.naturalWidth || image.width) || 0;
+            const sourceHeight = Number(image.naturalHeight || image.height) || 0;
+            if (sourceWidth > 0 && sourceHeight > 0) {
+                const maxTextureSide = 80;
+                const cacheScale = Math.min(1, maxTextureSide / Math.max(sourceWidth, sourceHeight));
+                const cacheWidth = Math.max(1, Math.round(sourceWidth * cacheScale));
+                const cacheHeight = Math.max(1, Math.round(sourceHeight * cacheScale));
+                if (!asBossModelGifPotatoCacheCanvas ||
+                    asBossModelGifPotatoCacheCanvas.width !== cacheWidth ||
+                    asBossModelGifPotatoCacheCanvas.height !== cacheHeight) {
+                    asBossModelGifPotatoCacheCanvas = document.createElement("canvas");
+                    asBossModelGifPotatoCacheCanvas.width = cacheWidth;
+                    asBossModelGifPotatoCacheCanvas.height = cacheHeight;
+                    asBossModelGifPotatoCacheAt = 0;
+                }
+                const potatoCacheContext = asBossModelGifPotatoCacheCanvas.getContext("2d");
+                const cacheNow = performance.now();
+                if (potatoCacheContext && (!asBossModelGifPotatoCacheAt || cacheNow - asBossModelGifPotatoCacheAt >= 125)) {
+                    potatoCacheContext.imageSmoothingEnabled = false;
+                    potatoCacheContext.clearRect(0, 0, cacheWidth, cacheHeight);
+                    potatoCacheContext.drawImage(image, 0, 0, cacheWidth, cacheHeight);
+                    asBossModelGifPotatoCacheAt = cacheNow;
+                }
+                if (potatoCacheContext && asBossModelGifPotatoCacheAt) image = asBossModelGifPotatoCacheCanvas;
+            }
+        }
         const imageWidth = Number(image.displayWidth || image.naturalWidth || image.width) || 0;
         const imageHeight = Number(image.displayHeight || image.naturalHeight || image.height) || 0;
         if (!imageWidth || !imageHeight || (image === asBossModelGif && !image.complete)) return false;
@@ -4857,6 +4930,8 @@
         // cinematic, so selecting it cannot alter the intro animation.
         const graphicsMode = window.__mbBossGraphicsModeForFight;
         const fullGraphicsForFight = graphicsMode === "full";
+        const potatoLowResolution = potatoGraphics && asState !== "mini" && asState !== "pocketTransition";
+        asSetPotatoRenderResolution(potatoLowResolution, false);
         const mediumGraphics = !!(window.MBIsMediumGraphics && window.MBIsMediumGraphics());
         const userReducedBossEffects = !fullGraphicsForFight &&
             !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
@@ -4866,7 +4941,7 @@
             (userReducedBossEffects || asPhoneAdaptiveLowGraphics || potatoGraphics);
         asFrameReduceGraphics = reduceBossEffects;
         asFrameFullGraphics = fullGraphicsForFight;
-        asFramePhoneGraphics = phoneGraphics || potatoGraphics;
+        asFramePhoneGraphics = phoneGraphics || potatoLowResolution;
         asFrameMediumGraphics = mediumGraphics;
         if (reduceBossEffects) {
             // Light mode keeps camera shake and all character models. Remove screen flashes
@@ -4916,7 +4991,7 @@
         if(asShake>0.2)asShake*=Math.pow(.86,asTimeScale);else asShake=0;
         if(!reduceBossEffects && asFlash>0)asFlash-=asTimeScale;
         if(asPocketGateRedFlash>0)asPocketGateRedFlash=Math.max(0,asPocketGateRedFlash-asTimeScale);
-        c.save();c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,400,500);
+        c.save();c.setTransform(asCanvasRenderScale,0,0,asCanvasRenderScale,0,0);c.clearRect(0,0,400,500);
         c.fillStyle="#03030d";c.fillRect(0,0,400,500);
         // Keep the ambient field alive, but scale its cost to the active device profile.
         const outerStarCount = (reduceBossEffects || phoneGraphics) ? 0 : (mediumGraphics ? 30 : 55);
@@ -5707,7 +5782,7 @@
             if(typeof window.drawJoystick==="function"){try{window.drawJoystick();}catch(e){}}
         }
         if (asAimMode) {
-            c.save(); c.setTransform(1,0,0,1,0,0);
+            c.save(); c.setTransform(asCanvasRenderScale,0,0,asCanvasRenderScale,0,0);
             const ax = Math.max(0, Math.min(400, asAimCursor.x));
             const ay = Math.max(45, Math.min(500, asAimCursor.y));
             c.globalAlpha = .9; c.strokeStyle = "#76f4ff"; c.lineWidth = 1.6;
@@ -5911,6 +5986,8 @@
             typeof window.MBSetBossGraphicsModeForFight === "function") {
             window.MBSetBossGraphicsModeForFight(graphicsModeChoice);
         }
+        asSetPotatoRenderResolution(graphicsModeChoice === "potato", false);
+        asBossModelGifPotatoCacheAt = 0;
         // All three profiles use the native RAF loop. Potato additionally uses the
         // compact visual profile while keeping simulation, damage and hitboxes intact.
         asUsesDirectRAF = (graphicsModeChoice === "full" || graphicsModeChoice === "light" || graphicsModeChoice === "potato") &&
@@ -5965,6 +6042,7 @@
         const hp=document.getElementById("arenaHP");if(hp)hp.innerText=asPlayerHp;
         const timer=document.getElementById("arenaTimer");if(timer)timer.innerText="∞";
         if(!asBind()){
+            asSetPotatoRenderResolution(false, true);
             asActive=false;window.antiSpiralBossActive=false;stopASMusic();
             asUsesDirectRAF=false;asDirectNativeLastTimestamp=null;asDirectNativeAccumulator=0;
             return;
