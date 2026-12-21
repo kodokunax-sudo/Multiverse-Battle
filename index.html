@@ -1880,7 +1880,7 @@
                     <div class="shop-item">
                         <div>
                             <strong>🎞️ Ограничение FPS</strong>
-                            <div style="font-size:12px;color:#aaa;margin-top:4px;">Максимальная частота кадров. Основная игровая симуляция остаётся на 60 Гц; некоторые специальные бои сохраняют собственный внутренний лимит ради стабильности механик.</div>
+                            <div style="font-size:12px;color:#aaa;margin-top:4px;">Предел для основного цикла. Симуляция остаётся на 60 Гц, поэтому обычные сцены не превысят 60 FPS; отдельные специальные бои сохраняют свой внутренний лимит.</div>
                         </div>
                         <div>
                             <select id="fpsLimitSelect" onchange="changeFPSLimit(this.value)">
@@ -2548,7 +2548,7 @@
 </div>
 
 <!-- ★★★ FPS-FIX ПОДКЛЮЧАЕТСЯ ПЕРВЫМ ★★★ -->
-<script src="fps-fix.js?v=4" defer></script>
+<script src="fps-fix.js?v=5" defer></script>
     <!-- Реестр изображений подключается до загрузчика ресурсов -->
 <script src="images.js?v=18" defer></script>
 <!-- Экран загрузки музыки и изображений -->
