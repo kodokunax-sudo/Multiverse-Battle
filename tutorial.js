@@ -504,6 +504,28 @@
             slotData.mbBasicTutorialVersion = VERSION;
             slotData.mbBasicTutorialBossNoticeShown = false;
             slotData.mbBasicTutorialBossExplained = false;
+            pendingBossNotice = null;
+            // If the player restarts the tour while a dedicated boss button is
+            // already available, keep that opportunity for the end of the tour.
+            if (typeof currentEnemy !== "undefined" && currentEnemy && currentEnemy.isBoss) {
+                const availableBossButtonIds = [
+                    "startArenaBtn", "startLivingStoneBtn", "startWaystarBtn",
+                    "startRogerWB", "startAntiSpiralBossBtn", "startLivingStoneSuperBtn"
+                ];
+                for (let i = 0; i < availableBossButtonIds.length; i++) {
+                    const button = document.getElementById(availableBossButtonIds[i]);
+                    if (button && button.style.display !== "none" &&
+                        window.getComputedStyle(button).display !== "none") {
+                        pendingBossNotice = {
+                            wave: Number(typeof wave !== "undefined" ? wave : 0),
+                            buttonId: button.id,
+                            bossName: currentEnemy.name || "Босс",
+                            isUniqueBoss: !!(typeof bossTemplates !== "undefined" && bossTemplates[wave] !== undefined)
+                        };
+                        break;
+                    }
+                }
+            }
             if (typeof saveAll === "function") saveAll(true);
         }
 
