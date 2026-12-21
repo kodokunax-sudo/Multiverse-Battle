@@ -517,7 +517,7 @@
                 c.strokeRect(g.x - 4, g.y - 4, g.w + 8, g.h + 8); c.setLineDash([]);
             }
             c.shadowColor = safe ? "#76ffff" : current ? "#5adfff" : "#a65dff";
-            c.shadowBlur = asFrameNoGlow ? 0 : (asBossGlow(safe ? 24 : current ? 16 : 10));
+            c.shadowBlur = (asFramePhoneGraphics || asFrameNoGlow) ? 0 : asBossGlow(safe ? 24 : current ? 16 : 10);
             c.fillStyle = safe ? "rgba(104,255,255,.46)" : current ? "rgba(56,190,255,.42)" : "rgba(104,72,170,.48)";
             c.strokeStyle = safe ? "#e8ffff" : current ? "#8ef4ff" : "#bda5ff";
             c.lineWidth = safe ? 2.5 : 1.4;
