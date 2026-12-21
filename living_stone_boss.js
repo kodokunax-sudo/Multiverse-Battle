@@ -181,6 +181,10 @@ function generateStoneTextures() {
 }
 
 function preloadQTEMusic() {
+    // Предзагрузка скачивает только байты трека. Не создаём Audio и не
+    // вызываем play() до реальной сцены Живого Камня: iOS Safari не всегда
+    // применяет программную volume=0 и может начать играть трек после первого
+    // касания по странице.
     if (qteMusicPreloaded) return;
     qteMusicPreloaded = true;
     var tryFetchIndex = 0;
@@ -190,41 +194,15 @@ function preloadQTEMusic() {
         fetch(path, { method: 'GET' })
             .then(function(r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); })
             .then(function(blob) {
+                if (qteMusicBlobUrl && qteMusicBlobUrl.indexOf("blob:") === 0) {
+                    try { URL.revokeObjectURL(qteMusicBlobUrl); } catch(e) {}
+                }
                 qteMusicBlobUrl = URL.createObjectURL(blob);
-                console.log("[LS] Музыка загружена:", path);
-                silentWarmupMusic();
+                console.log("[LS] Музыка предзагружена без запуска:", path);
             })
             .catch(function() { tryFetch(); });
     }
     tryFetch();
-}
-
-function silentWarmupMusic() {
-    if (!qteMusicBlobUrl || qteMusic) return;
-    try {
-        qteMusic = new Audio(qteMusicBlobUrl);
-        if (typeof window.MBRegisterBackgroundMusic === "function") window.MBRegisterBackgroundMusic(qteMusic);
-        qteMusic.volume = 0;
-        qteMusic.currentTime = qteMusicStartOffset;
-        var seek = function() { try { qteMusic.currentTime = qteMusicStartOffset; } catch(e) {} };
-        qteMusic.addEventListener('loadedmetadata', seek);
-        if (qteMusic.readyState >= 1) seek();
-        qteMusic.addEventListener('timeupdate', function() {
-            if (!qteMusic || !qteMusic.duration) return;
-            if (qteMusic.currentTime >= qteMusic.duration - 0.5) {
-                try { qteMusic.currentTime = qteMusicStartOffset; } catch(e) {}
-            }
-        });
-        qteMusic.play().then(function() { qteMusicReady = true; }).catch(function() {
-            var retry = function() {
-                try { qteMusic.play().then(function() { qteMusicReady = true; }); } catch(e) {}
-                document.removeEventListener("click", retry);
-                document.removeEventListener("touchstart", retry);
-            };
-            document.addEventListener("click", retry);
-            document.addEventListener("touchstart", retry);
-        });
-    } catch(e) {}
 }
 preloadQTEMusic();
 generateStoneTextures();
