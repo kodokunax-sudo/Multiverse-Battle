@@ -1449,10 +1449,44 @@ window.MBLivingStoneGERGetSceneInfo = function () {
         typeof window.MBLivingStoneSuperIsGERAnimation === "function") {
         try { animationActive = window.MBLivingStoneSuperIsGERAnimation() === true; } catch (e) {}
     }
+    var superSceneInfo = null;
+    if (window.livingStoneSuperActive === true) {
+        var superHeart = null, superBoss = null;
+        try { if (typeof window.getLivingStoneSuperHeart === "function") superHeart = window.getLivingStoneSuperHeart(); } catch (e) {}
+        try { if (typeof window.getLivingStoneSuperBossTarget === "function") superBoss = window.getLivingStoneSuperBossTarget(); } catch (e) {}
+        superSceneInfo = {
+            phase: String(window.__mbLS2GreenPhase || "normal"),
+            phaseFrames: Number(window.__mbLS2PhaseFrames) || 0,
+            runnerActive: window.__mbLS2RunnerActive === true,
+            chaseLane: Number(window.__mbLS2ChaseLane) || 0,
+            jumpTimer: Number(window.__mbLS2ChaseJumpTimer) || 0,
+            slideTimer: Number(window.__mbLS2ChaseSlideTimer) || 0,
+            escapeStage: String(window.__mbLS2EscapeStage || ""),
+            escapeFrame: Number(window.__mbLS2EscapeFrame) || 0,
+            playerX: Number(superHeart && superHeart.x),
+            playerY: Number(superHeart && superHeart.y),
+            bossX: Number(superBoss && superBoss.x),
+            bossY: Number(superBoss && superBoss.y)
+        };
+    }
     return {
         state: String(livingStoneState || ""),
         animationActive: animationActive,
-        qteActive: qteActive === true && livingStoneState === "qte_punch" && !window.livingStoneSuperActive
+        qteActive: qteActive === true && livingStoneState === "qte_punch" && !window.livingStoneSuperActive,
+        openingFrame: Number(livingStoneOpeningIntroFrame) || 0,
+        qteCinematicPhase: String(qteCinematicPhase || ""),
+        qteCinematicTimer: Number(qteCinematicTimer) || 0,
+        qteClicks: Number(qteClicks) || 0,
+        qteTarget: Number(qteClickTarget) || 100,
+        finalSceneActive: finalSceneActive === true,
+        finalPhase: String(finalScenePhase || ""),
+        finalTimer: Number(finalSceneTimer) || 0,
+        finalBlackHole: finalBlackHole ? { x: Number(finalBlackHole.x) || 200, y: Number(finalBlackHole.y) || 250 } : null,
+        playerX: Number(livingStonePlayer && livingStonePlayer.x),
+        playerY: Number(livingStonePlayer && livingStonePlayer.y),
+        bossX: Number(livingStoneBoss && livingStoneBoss.x),
+        bossY: Number(livingStoneBoss && livingStoneBoss.y),
+        superScene: superSceneInfo
     };
 };
 
