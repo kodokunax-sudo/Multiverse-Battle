@@ -5,7 +5,7 @@
 (function () {
     "use strict";
 
-    const VERSION = 5;
+    const VERSION = 6;
     if (window.MBTutorial && window.MBTutorial.version >= VERSION) return;
 
     const INTRO_STEPS = [
@@ -852,8 +852,28 @@
         close: function () { close(true); },
         isOpen: function () { return isOpen; },
         hasCheckpointOrPastProgress: hasCheckpointOrPastProgress,
-        showBossHelp: function () { return startBossArenaTour(pendingBossArena || {}); }
+        showBossHelp: function () { return startBossArenaTour(pendingBossArena || {}); },
+        registerSection: function (type, steps) {
+            if (typeof type !== "string" || !type || !Array.isArray(steps) || !steps.length) return false;
+            CONTEXT_STEPS[type] = steps;
+            return true;
+        },
+        showSection: function (type) {
+            if (!CONTEXT_STEPS[type] || isOpen || arenaIsOpen() ||
+                !onboardingWasStarted() || !isIntroCompleted()) return false;
+            if (typeof slotData !== "undefined" && slotData && slotData[flagForTour(type)] === true) return false;
+            var first = CONTEXT_STEPS[type][0];
+            var target = first && first.target ? document.querySelector(first.target) : null;
+            if (!isVisible(target)) return false;
+            return startTour(type);
+        },
+        hasShownSection: function (type) {
+            return !!(typeof slotData !== "undefined" && slotData && slotData[flagForTour(type)] === true);
+        },
+        isOnboardingActive: function () {
+            return onboardingWasStarted() && isIntroCompleted();
+        }
     };
 
-    console.log("[MB tutorial] Visual non-blocking tutorial v5 loaded.");
+    console.log("[MB tutorial] Visual non-blocking tutorial v6 loaded.");
 })();
