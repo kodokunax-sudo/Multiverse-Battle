@@ -16,7 +16,7 @@
     var GER_CHARGES = 2;
     // GER's baseline tactical execution is always at maximum intelligence.
     // Server learning changes his decisions, never his allowed skill level.
-    var GER_AI_SKILL = 0.99;
+    var GER_AI_SKILL = 1;
 
     var GER_MODEL_PATH = "Model/Без названия7_20261105214421.png";
     var GER_DAMAGE_MODEL_PATH = "Model/Без названия7_20261105214647.png";
@@ -960,7 +960,7 @@
         if (!attacks.length && !waves.length) return null;
 
         var skill = Math.max(0.14, Math.min(1, Number(state.aiSkill) || 0.94));
-        var horizon = Math.round(168 + skill * 66);
+        var horizon = Math.round(190 + skill * 92);
         var times = [0, 2, 4, 7, 11, 16, 23, 32, 44, 58, 74, 92, 116, 145, horizon];
         var goalX = Number.isFinite(Number(state.moveTargetX)) ? Number(state.moveTargetX) : state.x;
         var goalY = Number.isFinite(Number(state.moveTargetY)) ? Number(state.moveTargetY) : state.y;
@@ -1071,8 +1071,10 @@
 
     function chooseSafeCompanionDodge(ctx, incoming) {
         var left = 24, right = 376, top = 18, bottom = 474;
-        var angles = 24, distances = [76, 112, 152, 188];
-        var futureTimes = [0, 4, 8, 13, 20, 29, 41, 56, 74];
+        // Score complete predicted escape paths across more lanes and distances.
+        var angles = 32;
+        var distances = [64, 92, 124, 160, 198, 232];
+        var futureTimes = [0, 3, 6, 10, 15, 21, 29, 39, 51, 66, 84, 105, 128];
         var attacks = getAttackList(ctx), waves = getCompanionShockwaves(ctx);
         var boss = getBossPosition(ctx, state.x, state.y);
         var currentSpeed = Math.hypot(Number(state.vx) || 0, Number(state.vy) || 0);
@@ -1081,6 +1083,9 @@
         var trainingApi = window.MBGERTraining;
         var trainingContext = companionTrainingContext(ctx);
         var best = null, bestScore = -Infinity;
+        var currentTargetX = Number(state.moveTargetX) || state.x;
+        var currentTargetY = Number(state.moveTargetY) || state.y;
+
         for (var d = 0; d < distances.length; d++) {
             for (var k = 0; k < angles; k++) {
                 var angle = k * Math.PI * 2 / angles;
@@ -1090,47 +1095,49 @@
                 var score = 0, collisions = 0;
                 for (var p = 0; p < route.length; p++) {
                     var point = route[p];
+                    var timeWeight = p < 3 ? 1.65 : (p < 7 ? 1.25 : 0.9);
                     for (var a = attacks.length - 1; a >= 0; a--) {
-                        if (companionThreatAt(attacks[a], point.x, point.y, point.time, true)) {
-                            collisions++; score -= p < 2 ? 132 : 92;
+                        if (companionThreatAt(attacks[a], point.x, point.y, point.time, true, ctx)) {
+                            collisions++;
+                            score -= (p < 3 ? 245 : 170) * timeWeight;
                         }
                     }
                     for (var w = waves.length - 1; w >= 0; w--) {
                         if (companionShockwaveThreat(waves[w], point.x, point.y, point.time, true)) {
-                            collisions++; score -= p < 2 ? 118 : 84;
+                            collisions++;
+                            score -= (p < 3 ? 225 : 155) * timeWeight;
                         }
                     }
                 }
-                if (collisions === 0) score += 330;
-                else score -= collisions * 24;
+                score += collisions === 0 ? 520 : -collisions * 48;
                 if (incoming && incoming.risk) {
-                    score += Math.min(220, Math.hypot(tx - incoming.risk.x, ty - incoming.risk.y)) * 0.42;
+                    score += Math.min(280, Math.hypot(tx - incoming.risk.x, ty - incoming.risk.y)) * 0.72;
                 }
                 if (currentSpeed > 0.8) {
                     var routeDx = tx - state.x, routeDy = ty - state.y;
                     var routeLength = Math.hypot(routeDx, routeDy) || 1;
                     var alignment = ((Number(state.vx) || 0) * routeDx + (Number(state.vy) || 0) * routeDy) /
                         Math.max(1, currentSpeed * routeLength);
-                    score += alignment * 12;
+                    score += alignment * 18;
                 }
-                var continuity = Math.hypot(tx - (Number(state.moveTargetX) || state.x),
-                    ty - (Number(state.moveTargetY) || state.y));
-                score -= Math.min(80, continuity) * 0.035;
+                var continuity = Math.hypot(tx - currentTargetX, ty - currentTargetY);
+                score -= Math.min(180, continuity) * 0.11;
                 var margin = Math.min(tx - left, right - tx, ty - top, bottom - ty);
-                score += Math.min(28, Math.max(0, margin)) * 0.55;
+                score += Math.min(54, Math.max(0, margin)) * 0.72;
+                if (margin < 42) score -= (42 - margin) * 2.8;
                 var bossDistance = Math.hypot(tx - boss.x, ty - boss.y);
-                if (bossDistance < 92) score -= (92 - bossDistance) * 1.8;
-                else score += Math.min(70, bossDistance - 92) * 0.08;
+                if (bossDistance < 104) score -= (104 - bossDistance) * 2.2;
+                else score += Math.min(110, bossDistance - 104) * 0.12;
+
                 if (trainingApi && typeof trainingApi.getDirectionStats === "function" && incoming) {
                     var learnedDirection = companionTrainingDirection(state.x, state.y, tx, ty);
                     var learnedStats = trainingApi.getDirectionStats(trainingBossKey, trainingAttackKey, learnedDirection);
                     var learnedCount = Number(learnedStats && learnedStats.sample_count) || 0;
-                    if (learnedCount >= 5) {
+                    if (learnedCount >= 4) {
                         var learnedEvades = Number(learnedStats.evaded_count) || 0;
                         var learnedBlocks = Number(learnedStats.blocked_count) || 0;
                         var learnedRate = (learnedEvades + learnedBlocks * 0.72 + 1) / (learnedCount + 2);
-                        var learningConfidence = Math.min(1, learnedCount / 28);
-                        score += (learnedRate - 0.5) * 34 * learningConfidence;
+                        score += (learnedRate - 0.5) * 46 * Math.min(1, learnedCount / 24);
                     }
                 }
                 if (trainingApi && typeof trainingApi.getContextStats === "function" && incoming) {
@@ -1144,21 +1151,24 @@
                     if (contextCount >= 3) {
                         var contextSuccess = (Number(contextStats.evaded_count) +
                             Number(contextStats.blocked_count) * 0.72 + 1) / (contextCount + 2);
-                        var contextConfidence = Math.min(1, contextCount / 14);
-                        score += (contextSuccess - 0.5) * 50 * contextConfidence;
+                        score += (contextSuccess - 0.5) * 64 * Math.min(1, contextCount / 12);
                     }
                 }
-                score += Math.random() * 1.5;
-                if (score > bestScore) { bestScore = score; best = { x: tx, y: ty, safe: collisions === 0 }; }
+                // Stable tie-break prevents frame-to-frame target jitter.
+                score += Math.sin(k * 12.9898 + d * 78.233) * 0.18;
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = { x: tx, y: ty, safe: collisions === 0, score: score };
+                }
             }
         }
         return best || {
-            x: Math.max(left, Math.min(right, state.x + (state.x < 200 ? 100 : -100))),
-            y: Math.max(top, Math.min(bottom, state.y - 55)), safe: false
+            x: Math.max(left, Math.min(right, state.x + (state.x < 200 ? 120 : -120))),
+            y: Math.max(top, Math.min(bottom, state.y - 72)), safe: false
         };
     }
 
-        function chooseCompanionGoal(ctx, playerX, playerY, boss, frameScale) {
+    function chooseCompanionGoal(ctx, playerX, playerY, boss, frameScale) {
         var playerHp = Math.max(0, Number(ctx.getPlayerHp && ctx.getPlayerHp()) || 0);
         var playerMaxHp = Math.max(1, Number(ctx.getPlayerMaxHp && ctx.getPlayerMaxHp()) || 1);
         var lowHp = playerHp / playerMaxHp < 0.45;
@@ -2654,7 +2664,7 @@
         var newThreat = !!incoming && incoming.attack !== state.lastThreatAttack;
         var dodging = false;
 
-        if (incoming && incoming.time <= Math.round(168 + state.aiSkill * 66) &&
+        if (incoming && incoming.time <= Math.round(190 + state.aiSkill * 92) &&
             (state.dodgeCooldown <= 0 || urgentThreat || state.healState !== "idle") &&
             (state.dodgePlanTimer <= 0 || urgentThreat || state.healState !== "idle" ||
                 (newThreat && incoming.time <= 22))) {
@@ -2662,7 +2672,7 @@
             state.moveTargetX = safeTarget.x;
             state.moveTargetY = safeTarget.y;
             state.wanderTimer = 28 + Math.floor((1 - state.aiSkill) * 12);
-            state.dodgePlanTimer = Math.max(8, Math.round(19 - state.aiSkill * 7));
+            state.dodgePlanTimer = Math.max(13, Math.round(24 - state.aiSkill * 7));
             state.lastThreatAttack = incoming.attack || null;
             if (newThreat && incoming.attack && Array.isArray(state.trainingPendingDecisions)) {
                 var trainingAlreadyPending = state.trainingPendingDecisions.some(function (entry) {
@@ -2719,8 +2729,8 @@
                 }
             }
             state.dodgeCooldown = incoming.time <= 12
-                ? Math.max(3, Math.round(8 - state.aiSkill * 3))
-                : Math.max(6, Math.round(14 - state.aiSkill * 5));
+                ? Math.max(2, Math.round(6 - state.aiSkill * 3))
+                : Math.max(4, Math.round(10 - state.aiSkill * 5));
             state.dodgeFlashTimer = 17;
             dodging = true;
             spawnHitEffect(state.x, state.y, "#ffe29a");
@@ -2733,7 +2743,7 @@
             var preparationTarget = chooseSafeCompanionDodge(ctx, null);
             state.moveTargetX = preparationTarget.x;
             state.moveTargetY = preparationTarget.y;
-            state.dodgePlanTimer = 22;
+            state.dodgePlanTimer = 30;
             state.lastThreatAttack = null;
         } else if (!incoming && state.dodgePlanTimer <= 0) {
             state.lastThreatAttack = null;
