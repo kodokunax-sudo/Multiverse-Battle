@@ -2930,6 +2930,62 @@ let hpDecayInterval = null;
 let mainCardIndex = 0;
 window._needSave = false;
 
+// ========== СОХРАНЕНИЕ ПОЛЬЗОВАТЕЛЬСКИХ СОРТИРОВОК ==========
+function mbGetSortPreferenceSlotKey() {
+    try {
+        var slot = Number(currentSlot);
+        if (Number.isInteger(slot) && slot >= 0 && slot < 5) return String(slot);
+    } catch (e) {}
+    return "none";
+}
+
+function mbGetSavedSortPreference(key, fallback, allowedValues) {
+    try {
+        if (typeof slotData === "undefined" || !slotData || mbGetSortPreferenceSlotKey() === "none") return fallback;
+        var preferences = slotData.mbSortPreferences;
+        var value = preferences && typeof preferences === "object" ? preferences[key] : null;
+        return Array.isArray(allowedValues) && allowedValues.indexOf(value) !== -1 ? value : fallback;
+    } catch (e) {
+        return fallback;
+    }
+}
+
+function mbSaveSortPreference(key, value, allowedValues) {
+    try {
+        if (typeof slotData === "undefined" || !slotData || mbGetSortPreferenceSlotKey() === "none") return false;
+        if (!Array.isArray(allowedValues) || allowedValues.indexOf(value) === -1) return false;
+        var preferences = slotData.mbSortPreferences;
+        if (!preferences || typeof preferences !== "object" || Array.isArray(preferences)) {
+            preferences = { version: 1 };
+            slotData.mbSortPreferences = preferences;
+        }
+        if (preferences[key] === value) return true;
+        preferences.version = 1;
+        preferences[key] = value;
+        if (typeof saveAll === "function") saveAll();
+        return true;
+    } catch (error) {
+        console.warn("[MB SORT] Не удалось сохранить сортировку:", error);
+        return false;
+    }
+}
+
+function mbApplySavedSortPreference(select, key, fallback, allowedValues) {
+    if (!select) return fallback;
+    var slotKey = mbGetSortPreferenceSlotKey();
+    if (select.getAttribute("data-mb-sort-slot") !== slotKey) {
+        var savedValue = mbGetSavedSortPreference(key, fallback, allowedValues);
+        select.value = savedValue;
+        select.setAttribute("data-mb-sort-slot", slotKey);
+    }
+    return select.value;
+}
+
+window.MBGetSortPreference = mbGetSavedSortPreference;
+window.MBSetSortPreference = mbSaveSortPreference;
+window.MBApplySortPreference = mbApplySavedSortPreference;
+window.MBGetSortPreferenceSlotKey = mbGetSortPreferenceSlotKey;
+
 // ========== ФИЛЬТР КАРТ ==========
 let cardFilter = {
     search: '',
@@ -2996,7 +3052,13 @@ function updateCardFilter() {
     let sortEl = document.getElementById("cardSortFilter");
     if (searchEl) cardFilter.search = searchEl.value.toLowerCase().trim();
     if (rarityEl) cardFilter.rarity = rarityEl.value;
-    if (sortEl) cardFilter.sort = sortEl.value;
+    if (sortEl) {
+        cardFilter.sort = sortEl.value;
+        mbSaveSortPreference("collectionCards", cardFilter.sort, [
+            "default", "dmg_desc", "dmg_asc", "power_desc", "power_asc",
+            "hp_desc", "speed_desc", "rarity_desc", "mastery_desc", "name_asc"
+        ]);
+    }
     if (typeof renderMyCards === 'function') renderMyCards();
     if (typeof sfxUITab === 'function') sfxUITab();
 }
@@ -3009,6 +3071,10 @@ function resetCardFilter() {
     if (searchEl) searchEl.value = '';
     if (rarityEl) rarityEl.value = 'all';
     if (sortEl) sortEl.value = 'default';
+    mbSaveSortPreference("collectionCards", "default", [
+        "default", "dmg_desc", "dmg_asc", "power_desc", "power_asc",
+        "hp_desc", "speed_desc", "rarity_desc", "mastery_desc", "name_asc"
+    ]);
     if (typeof renderMyCards === 'function') renderMyCards();
     if (typeof sfxUIClose === 'function') sfxUIClose();
 }
