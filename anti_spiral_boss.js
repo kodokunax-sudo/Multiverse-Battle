@@ -1390,7 +1390,6 @@
                 outlineOnly:shape==="ring"||Math.random()<.34,
                 damage:Math.max(4,Math.floor(mugann.damage*.42)),
                 dome:effect.dome,
-                renderOnPhone: i % 2 === 0,
                 domeBounced:false,
                 domeFuse:0
             });
@@ -1700,7 +1699,7 @@
                 continue;
             }
 
-            if (!phoneGraphics || shard.renderOnPhone !== false) asDrawMugannShardShape(c, shard, mugannLite);
+            asDrawMugannShardShape(c, shard, mugannLite);
 
             let hitPlayer = asPlayerTouchesCircle(shard.x,shard.y,shard.size*.72,.6);
             if (hitPlayer) {
