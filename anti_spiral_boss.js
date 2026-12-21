@@ -2952,6 +2952,8 @@
     function asStop() {
         if (typeof window.MBUniqueBossFightFinish === "function") window.MBUniqueBossFightFinish("anti_spiral", "abandoned");
         asGraphicsChoicePending = false;
+        asPhoneAdaptiveLowGraphics = false;
+        asPhoneSlowFrameStreak = 0;
         asFrameReduceGraphics = false;
         asFrameFullGraphics = false;
         asFramePhoneGraphics = false;
@@ -3196,6 +3198,8 @@
             if(shot.travelled >= (shot.distanceMax || Infinity) || shot.life<=0 || shot.x<-50 || shot.x>450 || shot.y<-50 || shot.y>550)asDrillShots.splice(i,1);
         }
     }
+    let asPhoneAdaptiveLowGraphics = false;
+    let asPhoneSlowFrameStreak = 0;
     let asFrameReduceGraphics = false;
     let asFrameFullGraphics = false;
     let asFramePhoneGraphics = false;
@@ -3241,6 +3245,8 @@
             canvasHeight: Number(perfCanvas && perfCanvas.height) || 0,
             devicePixelRatio: Number(window.devicePixelRatio) || 1,
             phoneGraphics: !!(window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode()),
+            phoneAdaptiveLowGraphics: !!asPhoneAdaptiveLowGraphics,
+            phoneSlowFrameStreak: asPhoneSlowFrameStreak,
             graphicsQuality: window.MBGetGraphicsQuality ? window.MBGetGraphicsQuality() : "unknown",
             gifSource: asBossModelGifPhoneCache ? "phone-cached-canvas" :
                 (asBossModelGifFrame ? "decoded-frame" : (asBossModelGif ? "native-gif-image" : "loading")),
@@ -4827,9 +4833,18 @@
             window.MBRecordRenderedFrame(rafNow);
         }
         const asPerfStartedAt = performance.now();
+        const phoneGraphics = !!(window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode());
         const asPerfFrameIntervalMs = asPerfLastRafTimestamp
             ? Math.max(0, rafNow - asPerfLastRafTimestamp) : 0;
         asPerfLastRafTimestamp = rafNow;
+        // A phone can report the correct graphics mode yet still render too slowly.
+        // After six consecutive slow fight frames, switch this boss to its compact VFX
+        // profile for the rest of the encounter. Combat logic and hitboxes are untouched.
+        if (phoneGraphics && asState === "fight" && !asPhoneAdaptiveLowGraphics) {
+            if (asPerfFrameIntervalMs > 25) asPhoneSlowFrameStreak++;
+            else asPhoneSlowFrameStreak = Math.max(0, asPhoneSlowFrameStreak - 1);
+            if (asPhoneSlowFrameStreak >= 6) asPhoneAdaptiveLowGraphics = true;
+        }
         let asPerfSuperTickFrameMs = 0;
         let asPerfSuperRenderFrameMs = 0;
         let asPerfBossModelFrameMs = 0;
@@ -4840,10 +4855,12 @@
         // cinematic, so selecting it cannot alter the intro animation.
         const graphicsMode = window.__mbBossGraphicsModeForFight;
         const fullGraphicsForFight = graphicsMode === "full";
-        const phoneGraphics = !!(window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode());
         const mediumGraphics = !!(window.MBIsMediumGraphics && window.MBIsMediumGraphics());
-        const reduceBossEffects = !fullGraphicsForFight &&
+        const userReducedBossEffects = !fullGraphicsForFight &&
             !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
+        // Full graphics remain available on capable devices. On phones, however, an
+        // observed slow frame rate automatically activates compact decorative VFX.
+        const reduceBossEffects = userReducedBossEffects || asPhoneAdaptiveLowGraphics;
         asFrameReduceGraphics = reduceBossEffects;
         asFrameFullGraphics = fullGraphicsForFight;
         asFramePhoneGraphics = phoneGraphics;
@@ -5905,6 +5922,8 @@
         asSlowUntilReal = 0; asTimeScale = 1; asPreviousTimeScale = 1;
         if(typeof currentEnemy==="undefined"||!currentEnemy||currentEnemy.hp<=0) return;
         asDreamChoiceSilenceMusic = false;
+        asPhoneAdaptiveLowGraphics = false;
+        asPhoneSlowFrameStreak = 0;
         asActive=true;window.antiSpiralBossActive=true;asState="cinematic";asWinPending=false;asDefeatPending=false;
         asInitPlatforms();asInitSeals();
         asFramePlatformCache.length = 0;
