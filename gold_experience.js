@@ -596,7 +596,9 @@
         var mod = getLivingStoneGERMod(ctx);
         if (mod && mod.type === 3) speed *= 0.85;
         if (mod && mod.type === 5) speed *= 1.35;
-        return Math.max(0.5, Math.min(12, speed));
+        var cappedSpeed = Math.max(0.5, Math.min(12, speed));
+        // Living Stone movement is deliberately more controlled: half the previous cap.
+        return isLivingStoneContext(ctx) ? Math.max(0.5, cappedSpeed * 0.5) : cappedSpeed;
     }
 
     window.MBGetGoldExperienceRequiemPosition = function () {
@@ -634,6 +636,291 @@
         spawnHitEffect(state.x, state.y, state.livingStoneMod.color);
         return true;
     };
+
+    function moveLivingStoneSceneGER(ctx, targetX, targetY, frameScale) {
+        var left = 12, right = 388, top = 8, bottom = 484;
+        targetX = Math.max(left, Math.min(right, Number(targetX) || state.x));
+        targetY = Math.max(top, Math.min(bottom, Number(targetY) || state.y));
+        var dx = targetX - state.x, dy = targetY - state.y;
+        var distance = Math.hypot(dx, dy);
+        var scale = Math.max(0.35, Number(frameScale) || 1);
+        var maxStep = Math.max(0.35, getCompanionMovementSpeed(ctx) * scale);
+        var step = Math.min(distance, maxStep);
+        var oldX = state.x, oldY = state.y;
+        if (distance > 0.001 && step > 0) {
+            state.x += dx / distance * step;
+            state.y += dy / distance * step;
+        }
+        state.vx = (state.x - oldX) / scale;
+        state.vy = (state.y - oldY) / scale;
+        state.moveTargetX = targetX;
+        state.moveTargetY = targetY;
+    }
+
+    function startLivingStoneScenePunch(current, targetX, targetY, interval, color) {
+        if (current < (Number(state.livingStoneSceneNextPunchAt) || 0)) return false;
+        targetX = Number(targetX);
+        targetY = Number(targetY);
+        if (!Number.isFinite(targetX) || !Number.isFinite(targetY)) return false;
+        var dx = targetX - state.x, dy = targetY - state.y;
+        var angle = Math.atan2(dy, dx);
+        var duration = 270;
+        state.punchHand = (Number(state.punchHand) || 1) * -1;
+        state.punch = {
+            targetX: targetX,
+            targetY: targetY,
+            angle: angle,
+            side: state.punchHand,
+            startedAt: current,
+            duration: duration,
+            sceneOnly: true
+        };
+        state.attackUntil = current + duration;
+        state.attackType = "stoneScenePunch";
+        state.facing = Math.cos(angle) < 0 ? -1 : 1;
+        state.livingStoneSceneNextPunchAt = current + Math.max(duration + 60, Number(interval) || 480);
+        if (!Array.isArray(state.punchEffects)) state.punchEffects = [];
+        state.punchEffects.push({
+            x: targetX, y: targetY, startedAt: current + 85,
+            duration: 210, angle: angle, heavy: true,
+            color: color || "#ffe08a"
+        });
+        if (state.punchEffects.length > 12) state.punchEffects.splice(0, state.punchEffects.length - 12);
+        return true;
+    }
+
+    function updateLivingStoneGERAnimation(ctx, sceneInfo, playerX, playerY, frameScale, current) {
+        var superScene = sceneInfo && sceneInfo.superScene ? sceneInfo.superScene : null;
+        var isSuperScene = !!(superScene &&
+            (superScene.phase === "intro" || superScene.phase === "chase" || superScene.phase === "escape"));
+        var sceneName = isSuperScene ? "super:" + superScene.phase + ":" + String(superScene.escapeStage || "") :
+            (sceneInfo.finalSceneActive ? "final:" + String(sceneInfo.finalPhase || "") :
+                String(sceneInfo.state || "scene"));
+        if (state.livingStoneSceneKey !== sceneName) {
+            state.livingStoneSceneKey = sceneName;
+            state.livingStoneSceneFrame = 0;
+            state.livingStoneSceneNextPunchAt = current + (sceneName.indexOf("intro") !== -1 ? 650 : 260);
+            if (state.punch && state.punch.sceneOnly) state.punch = null;
+            state.combo = null;
+            state.specialAttack = null;
+            state.attackType = null;
+            state.attackUntil = 0;
+            state.trail = [];
+        }
+        state.livingStoneSceneFrame = Math.max(0, Number(state.livingStoneSceneFrame) || 0) +
+            Math.max(0.2, Number(frameScale) || 1);
+        var sceneFrame = state.livingStoneSceneFrame;
+
+        var bossX = Number(sceneInfo.bossX);
+        var bossY = Number(sceneInfo.bossY);
+        if (isSuperScene) {
+            bossX = Number(superScene.bossX);
+            bossY = Number(superScene.bossY);
+        }
+        if (!Number.isFinite(bossX)) bossX = 200;
+        if (!Number.isFinite(bossY)) bossY = 112;
+        var heartX = Number(sceneInfo.playerX);
+        var heartY = Number(sceneInfo.playerY);
+        if (isSuperScene) {
+            heartX = Number(superScene.playerX);
+            heartY = Number(superScene.playerY);
+        }
+        if (!Number.isFinite(heartX)) heartX = Number(playerX) || 200;
+        if (!Number.isFinite(heartY)) heartY = Number(playerY) || 400;
+
+        var goalX = heartX + 38, goalY = heartY - 18;
+        var punchX = null, punchY = null, punchInterval = 480;
+        var shouldPunch = false, guarding = false, running = false;
+
+        if (isSuperScene) {
+            if (superScene.phase === "intro") {
+                goalX = bossX + 58;
+                goalY = bossY + 54;
+                shouldPunch = sceneFrame > 16;
+                punchX = bossX;
+                punchY = bossY + 18;
+                punchInterval = 780;
+            } else if (superScene.phase === "chase") {
+                var lanes = [70, 200, 330];
+                var lane = Math.max(0, Math.min(2, Math.round(Number(superScene.chaseLane) || 0)));
+                var jumpTimer = Math.max(0, Number(superScene.jumpTimer) || 0);
+                var slideTimer = Math.max(0, Number(superScene.slideTimer) || 0);
+                goalX = lanes[lane] - 25;
+                goalY = 414 - (jumpTimer > 0 ? 20 : 0) + (slideTimer > 0 ? 13 : 0);
+                running = true;
+                guarding = jumpTimer > 0 || slideTimer > 0;
+            } else {
+                var escapeStage = String(superScene.escapeStage || "");
+                if (escapeStage === "flee" || escapeStage === "runForward") {
+                    goalX = heartX - 34;
+                    goalY = heartY - 18;
+                    running = true;
+                    guarding = true;
+                } else {
+                    goalX = heartX + 38;
+                    goalY = heartY - 16;
+                    if (escapeStage === "stoneBarrier" || escapeStage === "blackHole" ||
+                        escapeStage === "prison" || escapeStage === "breakBarrier") {
+                        shouldPunch = true;
+                        punchX = bossX;
+                        punchY = Math.max(100, Math.min(350, bossY + 36));
+                        punchInterval = 520;
+                    }
+                    guarding = true;
+                }
+            }
+        } else if (sceneInfo.finalSceneActive) {
+            var finalPhase = String(sceneInfo.finalPhase || "");
+            if (finalPhase === "cracks") {
+                goalX = bossX + 58; goalY = bossY + 45;
+                shouldPunch = sceneFrame > 16; punchX = bossX; punchY = bossY;
+                punchInterval = 700;
+            } else if (finalPhase === "blackhole_appear") {
+                goalX = heartX + 36; goalY = heartY - 8;
+                if (sceneInfo.finalBlackHole) {
+                    punchX = Number(sceneInfo.finalBlackHole.x);
+                    punchY = Number(sceneInfo.finalBlackHole.y);
+                    shouldPunch = sceneFrame > 50;
+                    punchInterval = 900;
+                }
+                guarding = true;
+            } else if (finalPhase === "pull_heart") {
+                goalX = heartX + 30; goalY = heartY - 10;
+                guarding = true;
+                if (sceneInfo.finalBlackHole) {
+                    punchX = Number(sceneInfo.finalBlackHole.x);
+                    punchY = Number(sceneInfo.finalBlackHole.y);
+                    shouldPunch = sceneFrame > 20;
+                    punchInterval = 620;
+                }
+            } else if (finalPhase === "heart_gone") {
+                goalX = 200; goalY = 250;
+                guarding = true;
+            } else {
+                goalX = heartX + 38; goalY = heartY - 18;
+                guarding = true;
+            }
+        } else {
+            var cinematicPhase = String(sceneInfo.qteCinematicPhase || "");
+            switch (String(sceneInfo.state || "")) {
+                case "opening_intro":
+                    goalX = bossX + 58;
+                    goalY = bossY + 54;
+                    shouldPunch = sceneFrame > 128;
+                    punchX = bossX;
+                    punchY = bossY + 18;
+                    punchInterval = 900;
+                    break;
+                case "restore":
+                    goalX = bossX + 56;
+                    goalY = bossY + 38;
+                    shouldPunch = true;
+                    punchX = bossX;
+                    punchY = bossY;
+                    punchInterval = 560;
+                    break;
+                case "qte_intro":
+                    goalX = bossX + 58;
+                    goalY = bossY + 50;
+                    shouldPunch = true;
+                    punchX = bossX;
+                    punchY = bossY + 18;
+                    punchInterval = 1450;
+                    break;
+                case "qte_cinematic":
+                    if (cinematicPhase === "grabbed") {
+                        goalX = bossX - 56;
+                        goalY = bossY + 48;
+                        shouldPunch = true;
+                        punchX = bossX - 8;
+                        punchY = bossY + 32;
+                        punchInterval = 620;
+                    } else if (cinematicPhase === "flying") {
+                        goalX = heartX - 38;
+                        goalY = heartY - 16;
+                        running = true;
+                        guarding = true;
+                    } else if (cinematicPhase === "angry") {
+                        goalX = heartX - 38;
+                        goalY = heartY - 18;
+                        guarding = true;
+                    } else if (cinematicPhase === "running_slow" || cinematicPhase === "running_fast") {
+                        var runDirection = bossX < heartX ? -1 : 1;
+                        goalX = heartX + runDirection * 34;
+                        goalY = heartY - 16;
+                        running = true;
+                        guarding = cinematicPhase === "running_fast";
+                    } else if (cinematicPhase === "punch") {
+                        goalX = bossX + 62;
+                        goalY = bossY + 46;
+                        shouldPunch = true;
+                        punchX = bossX;
+                        punchY = bossY + 12;
+                        punchInterval = 210;
+                    }
+                    break;
+                case "qte_punch":
+                    goalX = bossX + 60;
+                    goalY = bossY + 45;
+                    shouldPunch = true;
+                    punchX = bossX;
+                    punchY = bossY + 12;
+                    punchInterval = 220;
+                    break;
+                case "qte_finish":
+                    goalX = (heartX + bossX) * 0.5 + 28;
+                    goalY = (heartY + bossY) * 0.5;
+                    shouldPunch = true;
+                    punchX = bossX;
+                    punchY = bossY + 12;
+                    punchInterval = 360;
+                    guarding = true;
+                    break;
+                case "victory":
+                    goalX = bossX + 58;
+                    goalY = bossY + 44;
+                    shouldPunch = sceneFrame < 50;
+                    punchX = bossX;
+                    punchY = bossY;
+                    punchInterval = 680;
+                    break;
+                case "defeat":
+                    goalX = heartX + 38;
+                    goalY = heartY - 16;
+                    guarding = true;
+                    break;
+                default:
+                    goalX = heartX + 38;
+                    goalY = heartY - 18;
+                    guarding = true;
+                    break;
+            }
+        }
+
+        moveLivingStoneSceneGER(ctx, goalX, goalY, frameScale);
+        state.heartSize = getCompanionSize(ctx);
+        state.isDodging = guarding || running;
+        state.dodgeFlashTimer = state.isDodging ? Math.max(Number(state.dodgeFlashTimer) || 0, 5) :
+            Math.max(0, (Number(state.dodgeFlashTimer) || 0) - frameScale);
+
+        if (state.punch && state.punch.sceneOnly &&
+            current - Number(state.punch.startedAt) >= Number(state.punch.duration)) {
+            state.punch = null;
+            if (state.attackType === "stoneScenePunch") state.attackType = null;
+        }
+        if (shouldPunch && punchX !== null && punchY !== null) {
+            startLivingStoneScenePunch(current, punchX, punchY, punchInterval,
+                isSuperScene ? "#d8f6ff" : "#ffe08a");
+        }
+        if (state.trail) {
+            state.trail.push({ x: state.x, y: state.y, life: 9 });
+            if (state.trail.length > 8) state.trail.shift();
+            for (var ti = state.trail.length - 1; ti >= 0; ti--) state.trail[ti].life -= frameScale;
+            while (state.trail.length && state.trail[0].life <= 0) state.trail.shift();
+        }
+        updatePunchEffects(frameScale);
+        stopMudaMusic();
+    }
 
     function companionSegmentDistance(px, py, x1, y1, x2, y2) {
         var dx = x2 - x1, dy = y2 - y1, length2 = dx * dx + dy * dy;
@@ -2604,29 +2891,19 @@
         }
 
         if (stoneSceneInfo && stoneSceneInfo.animationActive === true) {
-            var sceneSide = Number(state.companionSide) || -1;
-            var sceneOffset = 36;
-            if (playerX + sceneSide * sceneOffset < 20 ||
-                playerX + sceneSide * sceneOffset > 380) sceneSide *= -1;
-            state.companionSide = sceneSide;
-            state.x = Math.max(12, Math.min(388, playerX + sceneSide * sceneOffset));
-            var sceneVerticalOffset = playerY > 438 ? 32 : 20;
-            state.y = Math.max(12, Math.min(484, playerY - sceneVerticalOffset));
-            state.vx = 0;
-            state.vy = 0;
-            state.moveTargetX = state.x;
-            state.moveTargetY = state.y;
-            state.combo = null;
-            state.punch = null;
-            state.specialAttack = null;
-            state.attackType = null;
-            state.attackUntil = 0;
-            state.punchEffects = [];
-            state.trail = [];
-            state.isDodging = false;
+            updateLivingStoneGERAnimation(ctx, stoneSceneInfo, playerX, playerY, frameScale, current);
             state.dodgePlanTimer = 0;
-            stopMudaMusic();
             return;
+        } else {
+            if (state.punch && state.punch.sceneOnly) state.punch = null;
+            if (state.livingStoneSceneKey) {
+                state.livingStoneSceneKey = null;
+                state.livingStoneSceneFrame = 0;
+                state.livingStoneSceneNextPunchAt = 0;
+                state.attackType = null;
+                state.attackUntil = 0;
+                state.isDodging = false;
+            }
         }
 
         var antiInfo = ctx.type === "antispiral" &&
@@ -3736,7 +4013,7 @@
                     ? "✦ SUPER: ВОЗВРАЩЕНИЕ К НУЛЮ"
                     : "✦ REQUIEM · " + Math.floor(state.charge) + "%";
             btn.disabled = activeLeft <= 0 && state.charge < 100;
-            btn.title = "При 100% заряда: 5 секунд и 2 обнуления. Золотое Сердце сопровождает Джорно, уклоняется, атакует и перенаправляет попавшие по нему удары Джорно со снижением урона на 50%.";
+            btn.title = "При 100% заряда: 5 секунд и 2 обнуления. Золотое Сердце сопровождает Джорно, участвует в кат-сценах, уклоняется, атакует и поглощает 70% попавшего по нему урона (90% со Щитом).";
             if (status) {
                 status.textContent = "";
                 status.style.display = "none";
@@ -4068,11 +4345,15 @@
                 }
             }
         }
-        var redirectedDamageRatio = activeMod && activeMod.type === 3 ? 0.25 : 0.5;
+        var redirectedDamageRatio = activeMod && activeMod.type === 3 ? 0.10 : 0.30;
         return Math.max(1, Math.floor((Number(rawDamage) || 1) * redirectedDamageRatio));
     };
     // true means the action was cancelled. Repeated hits from the same attack
     // object remain cancelled without spending an additional charge.
+    window.MBGoldExperienceGetRedirectedDamagePercent = function (ctx) {
+        var activeMod = getLivingStoneGERMod(ctx || getContext());
+        return activeMod && activeMod.type === 3 ? 10 : 30;
+    };
     window.MBGERTryNullifyDamage = function (damage, sourceAction, category) {
         if (!isGERMain()) return false;
         var kind = String(category || "combat").toLowerCase();
