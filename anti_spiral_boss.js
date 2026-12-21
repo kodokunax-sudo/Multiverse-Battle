@@ -5833,9 +5833,19 @@
         return {
             active: !!asActive,
             state: asState,
-            hidden: asState !== "fight" && asState !== "cinematic" && asState !== "mini",
+            hidden: asState !== "fight" && asState !== "cinematic" && asState !== "mini" && asState !== "pocketTransition",
             cloneMode: asState === "fight" && !!asCloneMode,
             clonePhase: asClonePhase,
+            drillChargePct: Math.max(0, Math.min(100, asChargeFrames / 150 * 100)),
+            muganns: asState === "fight" ? asMuganns.map(function(mugann) {
+                return mugann && !mugann.destruction
+                    ? { side: Number(mugann.side) || 0, x: Number(mugann.x) || 0, y: Number(mugann.y) || 0 }
+                    : null;
+            }).filter(Boolean) : [],
+            pocketEntry: asState === "pocketTransition" ? {
+                x: Math.max(48, Math.min(352, Number(asBoss.x) || 200)),
+                y: Math.max(104, Math.min(370, (Number(asBoss.y) || 140) + 43))
+            } : null,
             player: {
                 x: Number(anchor && anchor.x) || 0,
                 y: Number(anchor && anchor.y) || 0,
@@ -5868,6 +5878,20 @@
             } : null,
             timeScale: asTimeScale
         };
+    };
+    window.MBAntiSpiralGERDestroyMugann = function(side, gerX, gerY) {
+        if (!asActive || asState !== "fight" || asChargeFrames >= 75) return false;
+        const x = Number(gerX), y = Number(gerY);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+        const index = asMuganns.findIndex(function(mugann) {
+            return mugann && !mugann.destruction && Number(mugann.side) === Number(side);
+        });
+        if (index < 0) return false;
+        const mugann = asMuganns[index];
+        if (Math.hypot(x - mugann.x, y - mugann.y) > 68) return false;
+        asShatterMugann(index, mugann.x, mugann.y, false);
+        asText(mugann.x, mugann.y + 66, "GER УНИЧТОЖИЛ МУГАНН!", "#b8faff", 72);
+        return true;
     };
     window.startAntiSpiralBossFight = startAntiSpiralBossFight;
     window.stopAntiSpiralBossFight = asStop;
