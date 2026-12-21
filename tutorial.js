@@ -843,6 +843,8 @@
         ensureBossHelpButton();
     }
 
+    installMasteryHook();
+
     window.MBTutorial = {
         version: VERSION,
         start: function (options) { return startIntro(options); },
