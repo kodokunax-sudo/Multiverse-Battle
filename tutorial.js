@@ -588,10 +588,11 @@
             slotData.mbBasicTutorialVersion = VERSION;
             slotData.mbBasicTutorialBossNoticeShown = false;
             slotData.mbBasicTutorialBossExplained = false;
-            slotData.mbTutorialPassShown = false;
-            slotData.mbTutorialUpgradesShown = false;
-            slotData.mbTutorialFatigueShown = false;
-            slotData.mbTutorialMasteryShown = false;
+            // Reset every registered context lesson, including sections
+            // added by tutorial_expansion.js after this core script loads.
+            Object.keys(CONTEXT_STEPS).forEach(function (type) {
+                slotData[flagForTour(type)] = false;
+            });
             pendingBossNotice = null;
             if (typeof currentEnemy !== "undefined" && currentEnemy && currentEnemy.isBoss) {
                 const ids = [
