@@ -2121,9 +2121,16 @@
         }
         container.appendChild(node('p', 'clan-muted', 'Загружаем рейтинг…'));
         try {
-            var sortKey = byId('clanLeaderboardSort') ? byId('clanLeaderboardSort').value : 'highest_wave';
+            var sortSelect = byId('clanLeaderboardSort');
             var allowedSorts = ['highest_wave', 'total_wins', 'rebirth_count', 'cards_collected', 'bosses_defeated', 'total_clicks'];
+            if (sortSelect && typeof window.MBApplySortPreference === 'function') {
+                window.MBApplySortPreference(sortSelect, 'clanLeaderboard', 'highest_wave', allowedSorts);
+            }
+            var sortKey = sortSelect ? sortSelect.value : 'highest_wave';
             if (allowedSorts.indexOf(sortKey) === -1) sortKey = 'highest_wave';
+            if (sortSelect && typeof window.MBSetSortPreference === 'function') {
+                window.MBSetSortPreference('clanLeaderboard', sortKey, allowedSorts);
+            }
             var result = await db.from('profiles')
                 .select('id, display_name, friend_code, avatar_name, description, active_title, achievement_title_unlocks, showcase_cards, current_rebirth_stats, lifetime_stats, rebirth_history, total_wins, highest_wave, rebirth_count, cards_collected, bosses_defeated, total_clicks')
                 // Hide this account from the public ranking only; keep its profile and save intact.
