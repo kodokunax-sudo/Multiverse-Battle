@@ -4835,7 +4835,7 @@
         }
         const asPerfStartedAt = performance.now();
         const phoneGraphics = !!(window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode());
-        const potatoGraphics = !!(window.MBIsPotatoGraphicsMode && window.MBIsPotatoGraphicsMode());
+        const potatoGraphics = window.__mbBossGraphicsModeForFight === "potato";
         const asPerfFrameIntervalMs = asPerfLastRafTimestamp
             ? Math.max(0, rafNow - asPerfLastRafTimestamp) : 0;
         asPerfLastRafTimestamp = rafNow;
@@ -5896,7 +5896,7 @@
         if(asActive) return;
         if(Number(typeof wave!=="undefined"?wave:0)!==1500) return;
         if(typeof currentEnemy==="undefined"||!currentEnemy||currentEnemy.hp<=0) return;
-        if (graphicsModeChoice !== "full" && graphicsModeChoice !== "light" &&
+        if (graphicsModeChoice !== "full" && graphicsModeChoice !== "light" && graphicsModeChoice !== "potato" &&
             typeof window.MBChooseBossGraphicsMode === "function") {
             if (asGraphicsChoicePending) return;
             asGraphicsChoicePending = true;
@@ -5907,13 +5907,13 @@
             return;
         }
         asGraphicsChoicePending = false;
-        if ((graphicsModeChoice === "full" || graphicsModeChoice === "light") &&
+        if ((graphicsModeChoice === "full" || graphicsModeChoice === "light" || graphicsModeChoice === "potato") &&
             typeof window.MBSetBossGraphicsModeForFight === "function") {
             window.MBSetBossGraphicsModeForFight(graphicsModeChoice);
         }
-        // Both supported profiles bypass FPS-FIX catch-up rendering. Full PC keeps
-        // every visual effect and uses the cached static-background layer.
-        asUsesDirectRAF = (graphicsModeChoice === "full" || graphicsModeChoice === "light") &&
+        // All three profiles use the native RAF loop. Potato additionally uses the
+        // compact visual profile while keeping simulation, damage and hitboxes intact.
+        asUsesDirectRAF = (graphicsModeChoice === "full" || graphicsModeChoice === "light" || graphicsModeChoice === "potato") &&
             typeof window.MBRequestAnimationFrameDirect === "function" &&
             typeof window.MBCancelAnimationFrameDirect === "function";
         asDirectNativeLastTimestamp = asUsesDirectRAF ? performance.now() : null;
