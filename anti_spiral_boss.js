@@ -187,14 +187,16 @@
             asCanvasRenderScale = 0.4;
             return;
         }
-        if (asPotatoCanvasResolutionActive) {
-            if (asOriginalCanvasResolution) {
-                c.width = asOriginalCanvasResolution.width;
-                c.height = asOriginalCanvasResolution.height;
-                c.style.imageRendering = asOriginalCanvasResolution.imageRendering;
-            }
-            asPotatoCanvasResolutionActive = false;
+        if (!asPotatoCanvasResolutionActive) {
+            if (releaseOriginal) asOriginalCanvasResolution = null;
+            return;
         }
+        if (asOriginalCanvasResolution) {
+            c.width = asOriginalCanvasResolution.width;
+            c.height = asOriginalCanvasResolution.height;
+            c.style.imageRendering = asOriginalCanvasResolution.imageRendering;
+        }
+        asPotatoCanvasResolutionActive = false;
         asCanvasRenderScale = 1;
         try {
             const renderContext = c.getContext("2d");
@@ -3287,7 +3289,7 @@
             phoneAdaptiveLowGraphics: !!asPhoneAdaptiveLowGraphics,
             phoneSlowFrameStreak: asPhoneSlowFrameStreak,
             graphicsQuality: window.MBGetGraphicsQuality ? window.MBGetGraphicsQuality() : "unknown",
-            gifSource: asBossModelGifPhoneCache ? "phone-cached-canvas" :
+            gifSource: asBossModelGifPhoneCache ? "reduced-cached-canvas" :
                 (asBossModelGifFrame ? "decoded-frame" : (asBossModelGif ? "native-gif-image" : "loading")),
             gifWidth: asBossModelGifOriginalWidth || Number(asBossModelGif && (asBossModelGif.naturalWidth || asBossModelGif.width)) || 0,
             gifHeight: asBossModelGifOriginalHeight || Number(asBossModelGif && (asBossModelGif.naturalHeight || asBossModelGif.height)) || 0,
@@ -3706,12 +3708,12 @@
         let image = asBossModelGifFrame || asBossModelGif;
         if (!image) return false;
         const potatoGifMode = window.__mbBossGraphicsModeForFight === "potato";
-        if (potatoGifMode && image === asBossModelGif && image.complete) {
-            const sourceWidth = Number(image.naturalWidth || image.width) || 0;
-            const sourceHeight = Number(image.naturalHeight || image.height) || 0;
-            if (sourceWidth > 0 && sourceHeight > 0) {
-                const maxTextureSide = 80;
-                const cacheScale = Math.min(1, maxTextureSide / Math.max(sourceWidth, sourceHeight));
+        if (potatoGifMode && image && image !== asBossModelGifPotatoCacheCanvas &&
+            (image !== asBossModelGif || image.complete)) {
+            const sourceWidth = Number(image.displayWidth || image.naturalWidth || image.width) || 0;
+            const sourceHeight = Number(image.displayHeight || image.naturalHeight || image.height) || 0;
+            if (sourceWidth > 80 && sourceHeight > 0) {
+                const cacheScale = Math.min(1, 80 / Math.max(sourceWidth, sourceHeight));
                 const cacheWidth = Math.max(1, Math.round(sourceWidth * cacheScale));
                 const cacheHeight = Math.max(1, Math.round(sourceHeight * cacheScale));
                 if (!asBossModelGifPotatoCacheCanvas ||
