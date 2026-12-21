@@ -2413,7 +2413,45 @@
             stopMudaMusic();
             return;
         }
+        if (antiInfo && antiInfo.state === "pocketTransition" && antiInfo.pocketEntry) {
+            var entryX = Number(antiInfo.pocketEntry.x) || 200;
+            var entryY = Number(antiInfo.pocketEntry.y) || 260;
+            var entryDx = entryX - state.x, entryDy = entryY - state.y;
+            var entryDistance = Math.max(1, Math.hypot(entryDx, entryDy));
+            var entrySpeed = Math.min(15, 10.5 + entryDistance * 0.025);
+            state.vx += (entryDx / entryDistance * entrySpeed - state.vx) * 0.34;
+            state.vy += (entryDy / entryDistance * entrySpeed - state.vy) * 0.34;
+            state.x = Math.max(8, Math.min(392, state.x + state.vx * frameScale));
+            state.y = Math.max(8, Math.min(492, state.y + state.vy * frameScale));
+            var remainingToRift = Math.hypot(entryX - state.x, entryY - state.y);
+            state.moveTargetX = entryX;
+            state.moveTargetY = entryY;
+            state.antiSpiralPocketScale = Math.max(0.08, Math.min(1, (remainingToRift - 7) / 76));
+            state.antiSpiralPocketEntered = remainingToRift <= 14;
+            state.antiSpiralMugannTargetSide = null;
+            state.antiSpiralPhysicsInitialized = false;
+            state.antiSpiralMiniInitialized = false;
+            state.isDodging = false;
+            state.punch = null;
+            state.combo = null;
+            state.specialAttack = null;
+            state.attackType = null;
+            state.attackUntil = 0;
+            state.punchEffects = [];
+            state.trail = state.trail || [];
+            state.trail.push({ x: state.x, y: state.y, life: 10 });
+            if (state.trail.length > 9) state.trail.shift();
+            for (var portalTrail = state.trail.length - 1; portalTrail >= 0; portalTrail--) {
+                state.trail[portalTrail].life -= frameScale;
+            }
+            while (state.trail.length && state.trail[0].life <= 0) state.trail.shift();
+            stopMudaMusic();
+            return;
+        }
+
         if (antiInfo && antiInfo.state === "mini") {
+            state.antiSpiralPocketScale = 1;
+            state.antiSpiralPocketEntered = false;
             var miniPlayer = antiInfo.player || { x: playerX, y: playerY };
             playerX = Number(miniPlayer.x) || playerX;
             playerY = Number(miniPlayer.y) || playerY;
