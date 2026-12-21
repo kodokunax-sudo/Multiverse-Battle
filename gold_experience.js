@@ -524,7 +524,7 @@
         var distance = Math.hypot(x - (Number(wave.x) || 0), y - (Number(wave.y) || 0));
         var bodyRadius = window.__mbGERTrainingSwarmActive
             ? Math.max(20, getCompanionSize(null) * 1.3)
-            : trainingPlayerHitbox(ctx || getContext());
+            : getCompanionHitboxRadius(ctx || getContext());
         var livingStoneShockwaveMode = isLivingStoneContext(ctx || getContext());
         var alertMargin = alert ? (livingStoneShockwaveMode ? 10 : 34) : 0;
         var limit = (Number(wave.width) || 5) * 0.7 + bodyRadius + alertMargin;
@@ -546,6 +546,12 @@
         // the larger Super Living Stone heart). Keep normal companion sizing intact.
         // Never clamp away a boss-specific player-size modifier: the model follows the real soul size.
         return Math.max(7, size);
+    }
+
+    function getCompanionHitboxRadius(ctx) {
+        // The old stand radius was max(20, size * 1.3). Keep the same
+        // size scaling but reduce the effective collision radius by 40%.
+        return Math.max(12, getCompanionSize(ctx) * 0.78);
     }
 
     function isLivingStoneContext(ctx) {
@@ -595,9 +601,9 @@
                 playerSpeed = Number(ctx.getHeartSpeed()) || playerSpeed;
             }
         } catch (e) {}
-        // GER moves at twice the player's current heart speed, including temporary
-        // speed boosts. Living Stone modifiers still affect him independently.
-        var speed = Math.max(0.25, playerSpeed) * 2;
+        // The previous 2x speed is reduced by 1.5: GER now moves at 4/3
+        // of the player's current heart speed, including temporary boosts.
+        var speed = Math.max(0.25, playerSpeed) * (4 / 3);
         var mod = getLivingStoneGERMod(ctx);
         if (mod && mod.type === 3) speed *= 0.85;
         if (mod && mod.type === 5) speed *= 1.35;
@@ -962,7 +968,7 @@
         var t = Math.max(0, Number(frames) || 0);
         var body = window.__mbGERTrainingSwarmActive
             ? Math.max(20, getCompanionSize(null) * 1.3)
-            : trainingPlayerHitbox(ctx || getContext());
+            : getCompanionHitboxRadius(ctx || getContext());
         var livingStoneThreatMode = isLivingStoneContext(ctx || getContext());
         var padding = alert ? (livingStoneThreatMode ? 10 : 38) : 0;
         var ax = Number.isFinite(Number(attack.x)) ? Number(attack.x) : Number(attack.targetX);
@@ -1408,7 +1414,7 @@
         var distance = Math.hypot(x - (Number(wave.x) || 0), y - (Number(wave.y) || 0));
         var bodyRadius = window.__mbGERTrainingSwarmActive
             ? Math.max(20, getCompanionSize(null) * 1.3)
-            : trainingPlayerHitbox(ctx || getContext());
+            : getCompanionHitboxRadius(ctx || getContext());
         var livingStoneShockwaveMode = isLivingStoneContext(ctx || getContext());
         var alertMargin = alert ? (livingStoneShockwaveMode ? 10 : 34) : 0;
         var limit = (Number(wave.width) || 5) * 0.7 + bodyRadius + alertMargin;
@@ -1430,7 +1436,7 @@
         var path = [];
         var maxSpeed = getCompanionMovementSpeed(ctx);
         var skill = Math.max(0.14, Math.min(1, Number(state.aiSkill) || 0.62));
-        var steering = state.tsunamiEvading ? 0.28 : 0.17 + skill * 0.13;
+        var steering = state.tsunamiEvading ? 0.40 : 0.24 + skill * 0.16;
         var x = Number(state.x) || 0, y = Number(state.y) || 0;
         var vx = Number(state.vx) || 0, vy = Number(state.vy) || 0;
 
@@ -1516,8 +1522,9 @@
             Number(state.x) || 200, Number(state.y) || 360, horizon, 32);
         if (!attacks.length && !waves.length) return null;
 
-        var times = [0, 2, 4, 6, 8, 11, 14, 18, 22, 27, 33, 40,
-            48, 58, 70, 86, 106, 130, 158, 190, Math.min(228, horizon)];
+        var times = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+            14, 16, 18, 22, 26, 30, 36, 44, 54, 66, 80, 98, 120,
+            146, 176, 210, Math.min(228, horizon)];
         if (times[times.length - 1] !== horizon) times.push(horizon);
         var goalX = Number.isFinite(Number(state.moveTargetX)) ? Number(state.moveTargetX) : state.x;
         var goalY = Number.isFinite(Number(state.moveTargetY)) ? Number(state.moveTargetY) : state.y;
@@ -1678,8 +1685,8 @@
         var currentSpeed = Math.hypot(Number(state.vx) || 0, Number(state.vy) || 0);
         var maxSpeed = getCompanionMovementSpeed(ctx);
         var urgent = !!incoming && Number(incoming.time) <= 13;
-        var steering = urgent ? 0.33 : 0.14 + Math.max(0.14, Math.min(1,
-            Number(state.aiSkill) || GER_AI_SKILL)) * 0.12;
+        var steering = urgent ? 0.52 : 0.24 + Math.max(0.14, Math.min(1,
+            Number(state.aiSkill) || GER_AI_SKILL)) * 0.16;
         var reducedMode = false;
         try {
             reducedMode = typeof window.MBShouldReduceBossEffects === "function" &&
@@ -1756,7 +1763,8 @@
                         if (x !== nextX) vx *= -0.18;
                         if (y !== nextY) vy *= -0.18;
 
-                        var denseSampling = fastestProjectile >= 7 && elapsedBeforeLayer < 24;
+                        var denseSampling = elapsedBeforeLayer < 18 ||
+                            (fastestProjectile >= 7 && elapsedBeforeLayer < 36);
                         if ((denseSampling || frame % 2 === 0) && frame <= framesPerLayer) {
                             var absoluteFrame = elapsedBeforeLayer + frame;
                             var danger = companionRouteRiskAt(ctx, attacks, waves, x, y, absoluteFrame);
@@ -3513,7 +3521,7 @@
             state.moveTargetX = safeTarget.x;
             state.moveTargetY = safeTarget.y;
             state.wanderTimer = 28 + Math.floor((1 - state.aiSkill) * 12);
-            state.dodgePlanTimer = Math.max(10, Math.round(19 - state.aiSkill * 2));
+            state.dodgePlanTimer = Math.max(5, Math.round(8 - state.aiSkill * 2));
             state.lastThreatAttack = incoming.attack || null;
             if (newThreat && incoming.attack && Array.isArray(state.trainingPendingDecisions)) {
                 var trainingAlreadyPending = state.trainingPendingDecisions.some(function (entry) {
@@ -3570,8 +3578,8 @@
                 }
             }
             state.dodgeCooldown = incoming.time <= 12
-                ? Math.max(3, Math.round(8 - state.aiSkill * 3))
-                : Math.max(6, Math.round(14 - state.aiSkill * 5));
+                ? Math.max(2, Math.round(6 - state.aiSkill * 2))
+                : Math.max(3, Math.round(9 - state.aiSkill * 3));
             state.dodgeFlashTimer = 17;
             dodging = true;
             spawnHitEffect(state.x, state.y, "#ffe29a");
@@ -3611,7 +3619,8 @@
                 ? 0 : Math.min(maxSpeed, Math.max(0.45, distanceToGoal * 0.22));
             var desiredVx = toX / distanceToGoal * desiredSpeed;
             var desiredVy = toY / distanceToGoal * desiredSpeed;
-            var steering = urgentThreat ? 0.33 : (0.14 + state.aiSkill * 0.12);
+            var steering = urgentThreat ? 0.52 :
+                (dodging ? 0.40 : (0.14 + state.aiSkill * 0.12));
             state.vx += (desiredVx - state.vx) * steering;
             state.vy += (desiredVy - state.vy) * steering;
             var currentSpeed = Math.hypot(state.vx, state.vy);
@@ -4596,7 +4605,7 @@
         if (isRequiemCompanionActive()) {
             var ctx = getContext();
             return { x: state.x, y: state.y,
-                radius: Math.max(20, getCompanionSize(ctx) * 1.3),
+                radius: getCompanionHitboxRadius(ctx),
                 color: "#ffe36b", stand: "Gold Experience Requiem" };
         }
         return typeof baseStandPosition === "function" ? baseStandPosition.apply(this, arguments) : null;
