@@ -20,6 +20,13 @@
     var finalStoneShardLayouts = null, finalCollapseSnapshot = null;
     var collapseStartedAt = 0, collapsePreProgress = 0;
     var riftStarfieldCanvas = null, riftPlanetCanvas = null;
+    // Prime dialogue: render the detailed model into an offscreen cache at a lower cadence.
+    var primeDialogueSourceCanvas = null, primeDialogueSourceCtx = null;
+    var primeDialogueCanvas = null, primeDialogueCtx = null;
+    var primeDialogueCacheAt = -Infinity, primeDialogueCacheExpression = "";
+    var primeDialogueCacheReduced = null;
+    // The cosmic arena background is static except for its star/dust layers.
+    var arenaBackgroundCanvas = null, arenaBackgroundCtx = null;
 
     function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
     function hasOwn(o, key) { return !!o && Object.prototype.hasOwnProperty.call(o, key); }
@@ -258,7 +265,7 @@
         if (!canvas || !ctx) return;
         var width = Math.max(1, window.innerWidth || 1);
         var height = Math.max(1, window.innerHeight || 1);
-        dpr = clamp(Number(window.devicePixelRatio) || 1, 1, 1.5);
+        dpr = clamp(Number(window.devicePixelRatio) || 1, 1, finaleIsPhone() ? 1.15 : 1.5);
         canvas.width = Math.round(width * dpr);
         canvas.height = Math.round(height * dpr);
         viewW = 1000;
@@ -466,7 +473,14 @@
     }
 
     function finaleFxReduced() {
-        try { return !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects()); }
+        try {
+            var phone = typeof window.MBIsPhoneGraphicsMode === "function" && window.MBIsPhoneGraphicsMode();
+            return !!phone || !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
+        } catch (e) { return false; }
+    }
+
+    function finaleIsPhone() {
+        try { return typeof window.MBIsPhoneGraphicsMode === "function" && window.MBIsPhoneGraphicsMode(); }
         catch (e) { return false; }
     }
 
@@ -755,60 +769,92 @@
         c.globalAlpha = 1;
     }
 
+    function ensureArenaBackgroundCache() {
+        if (arenaBackgroundCanvas && arenaBackgroundCtx) return true;
+        try {
+            arenaBackgroundCanvas = document.createElement("canvas");
+            arenaBackgroundCanvas.width = 1000;
+            arenaBackgroundCanvas.height = 600;
+            arenaBackgroundCtx = arenaBackgroundCanvas.getContext("2d", { alpha: false });
+            if (!arenaBackgroundCtx) throw new Error("2D context unavailable");
+
+            var b = arenaBackgroundCtx;
+            var bg = b.createLinearGradient(0, 0, 0, 600);
+            bg.addColorStop(0, "#030713");
+            bg.addColorStop(.48, "#080d25");
+            bg.addColorStop(1, "#02040d");
+            b.fillStyle = bg;
+            b.fillRect(0, 0, 1000, 600);
+
+            var nebulaA = b.createRadialGradient(185, 210, 8, 185, 210, 315);
+            nebulaA.addColorStop(0, "rgba(47,94,190,.28)");
+            nebulaA.addColorStop(.52, "rgba(40,48,135,.13)");
+            nebulaA.addColorStop(1, "rgba(0,0,0,0)");
+            b.fillStyle = nebulaA;
+            b.fillRect(0, 0, 540, 510);
+
+            var nebulaB = b.createRadialGradient(820, 390, 8, 820, 390, 270);
+            nebulaB.addColorStop(0, "rgba(120,43,150,.17)");
+            nebulaB.addColorStop(.55, "rgba(54,34,120,.09)");
+            nebulaB.addColorStop(1, "rgba(0,0,0,0)");
+            b.fillStyle = nebulaB;
+            b.fillRect(520, 130, 480, 470);
+
+            // The original planet drift is only a few pixels over many seconds.
+            // Keep its detailed ring, atmosphere and surface as one reusable layer.
+            b.save();
+            b.translate(815, 150);
+            b.rotate(0);
+            b.strokeStyle = "rgba(156,190,255,.34)";
+            b.lineWidth = 3;
+            b.beginPath();
+            b.ellipse(0, 0, 126, 34, -.28, 0, Math.PI * 2);
+            b.stroke();
+            var planet = b.createRadialGradient(-25, -31, 4, 0, 0, 88);
+            planet.addColorStop(0, "#9ab5e8");
+            planet.addColorStop(.35, "#425c9b");
+            planet.addColorStop(.78, "#1c2a52");
+            planet.addColorStop(1, "#080d20");
+            b.fillStyle = planet;
+            b.beginPath();
+            b.arc(0, 0, 78, 0, Math.PI * 2);
+            b.fill();
+            b.save();
+            b.beginPath();
+            b.arc(0, 0, 78, 0, Math.PI * 2);
+            b.clip();
+            b.strokeStyle = "rgba(190,213,255,.22)";
+            b.lineWidth = 4;
+            b.beginPath();
+            b.ellipse(-18, -8, 67, 20, -.35, -.8, 1.8);
+            b.stroke();
+            b.restore();
+            b.restore();
+
+            var vignette = b.createRadialGradient(500, 285, 120, 500, 285, 620);
+            vignette.addColorStop(0, "rgba(0,0,0,0)");
+            vignette.addColorStop(1, "rgba(0,0,0,.42)");
+            b.fillStyle = vignette;
+            b.fillRect(0, 0, 1000, 600);
+            return true;
+        } catch (e) {
+            arenaBackgroundCanvas = null;
+            arenaBackgroundCtx = null;
+            return false;
+        }
+    }
+
     function drawArena(c, time) {
-        // Широкая версия космического фона штатной арены Живого Камня.
-        var bg = c.createLinearGradient(0, 0, 0, 600);
-        bg.addColorStop(0, "#030713");
-        bg.addColorStop(.48, "#080d25");
-        bg.addColorStop(1, "#02040d");
-        c.fillStyle = bg;
-        c.fillRect(0, 0, 1000, 600);
+        if (ensureArenaBackgroundCache()) {
+            c.drawImage(arenaBackgroundCanvas, 0, 0);
+        } else {
+            c.fillStyle = "#050919";
+            c.fillRect(0, 0, 1000, 600);
+        }
 
-        var nebulaA = c.createRadialGradient(185, 210, 8, 185, 210, 315);
-        nebulaA.addColorStop(0, "rgba(47,94,190,.28)");
-        nebulaA.addColorStop(.52, "rgba(40,48,135,.13)");
-        nebulaA.addColorStop(1, "rgba(0,0,0,0)");
-        c.fillStyle = nebulaA;
-        c.fillRect(0, 0, 540, 510);
-
-        var nebulaB = c.createRadialGradient(820, 390, 8, 820, 390, 270);
-        nebulaB.addColorStop(0, "rgba(120,43,150,.17)");
-        nebulaB.addColorStop(.55, "rgba(54,34,120,.09)");
-        nebulaB.addColorStop(1, "rgba(0,0,0,0)");
-        c.fillStyle = nebulaB;
-        c.fillRect(520, 130, 480, 470);
-
-        // Далёкая голубая планета и тонкое кольцо, как в боевом фоне.
-        c.save();
-        c.translate(815 + Math.sin(time * .00011) * 7, 150 + Math.cos(time * .00009) * 5);
-        c.rotate(Math.sin(time * .00008) * .018);
-        c.strokeStyle = "rgba(156,190,255,.34)";
-        c.lineWidth = 3;
-        c.beginPath();
-        c.ellipse(0, 0, 126, 34, -.28, 0, Math.PI * 2);
-        c.stroke();
-        var planet = c.createRadialGradient(-25, -31, 4, 0, 0, 88);
-        planet.addColorStop(0, "#9ab5e8");
-        planet.addColorStop(.35, "#425c9b");
-        planet.addColorStop(.78, "#1c2a52");
-        planet.addColorStop(1, "#080d20");
-        c.fillStyle = planet;
-        c.beginPath();
-        c.arc(0, 0, 78, 0, Math.PI * 2);
-        c.fill();
-        c.save();
-        c.beginPath();
-        c.arc(0, 0, 78, 0, Math.PI * 2);
-        c.clip();
-        c.strokeStyle = "rgba(190,213,255,.22)";
-        c.lineWidth = 4;
-        c.beginPath();
-        c.ellipse(-18, -8, 67, 20, -.35, -.8, 1.8);
-        c.stroke();
-        c.restore();
-        c.restore();
-
-        for (var i = 0; i < 76; i++) {
+        var reduced = finaleFxReduced();
+        var starCount = reduced ? 38 : 76;
+        for (var i = 0; i < starCount; i++) {
             var depth = 0.12 + (i % 5) * 0.055;
             var x = ((i * 173.3 + 47 + time * depth * .012) % 1020 + 1020) % 1020 - 10;
             var y = ((i * 83.7 + 19 + time * depth * .003) % 575 + 575) % 575;
@@ -817,7 +863,8 @@
             c.fillStyle = i % 9 === 0 ? "#a8d7ff" : (i % 7 === 0 ? "#d9c9ff" : "#d8d8d0");
             c.fillRect(x, y, i % 8 === 0 ? 2 : 1, i % 8 === 0 ? 2 : 1);
         }
-        for (var dust = 0; dust < 22; dust++) {
+        var dustCount = reduced ? 8 : 22;
+        for (var dust = 0; dust < dustCount; dust++) {
             var phase = (time * (.000018 + (dust % 4) * .000006) + dust * .137) % 1;
             var dx = (dust * 97 + phase * 1120) % 1040 - 20;
             var dy = 35 + (dust * 61) % 510 + Math.sin(time * .0007 + dust) * 5;
@@ -826,7 +873,8 @@
             c.lineWidth = dust % 6 === 0 ? 1.5 : .8;
             c.beginPath(); c.moveTo(dx - 5, dy - 2); c.lineTo(dx + 5, dy + 2); c.stroke();
         }
-        for (var meteor = 0; meteor < 2; meteor++) {
+        var meteorCount = reduced ? 1 : 2;
+        for (var meteor = 0; meteor < meteorCount; meteor++) {
             var mp = (time * .000035 + meteor * .53) % 1;
             var mx = ((meteor * 510 + mp * 1140) % 1120) - 60;
             var my = 75 + meteor * 165 + mp * 115;
@@ -835,11 +883,6 @@
             c.beginPath(); c.moveTo(mx - 23, my - 12); c.lineTo(mx, my); c.stroke();
         }
         c.globalAlpha = 1;
-        var vignette = c.createRadialGradient(500, 285, 120, 500, 285, 620);
-        vignette.addColorStop(0, "rgba(0,0,0,0)");
-        vignette.addColorStop(1, "rgba(0,0,0,.42)");
-        c.fillStyle = vignette;
-        c.fillRect(0, 0, 1000, 600);
     }
 
     function drawRockPile(c, x, y, scale, alpha, time) {
@@ -3356,7 +3399,7 @@
         try {
             reduced = !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
         } catch (e) {}
-        var particleCount = reduced ? 8 : 15;
+        var particleCount = reduced ? 6 : 15;
 
         // Свет от трещин на земле и медленно вращающиеся энергетические орбиты.
         c.save();
@@ -3414,7 +3457,7 @@
         }
 
         // Искры идут вверх от корпуса, словно трещины продолжают отдавать энергию.
-        for (var mote = 0; mote < (reduced ? 7 : 12); mote++) {
+        for (var mote = 0; mote < (reduced ? 5 : 12); mote++) {
             var progress = (time * (.00016 + (mote % 3) * .000035) + mote * .091) % 1;
             var mx = 418 + (mote * 37) % 164 + Math.sin(time * .001 + mote) * 9;
             var my = 454 - progress * (105 + (mote % 4) * 15);
@@ -3447,6 +3490,110 @@
         }
     }
 
+    function ensurePrimeDialogueCache() {
+        if (primeDialogueSourceCanvas && primeDialogueSourceCtx && primeDialogueCanvas && primeDialogueCtx) return true;
+        try {
+            primeDialogueSourceCanvas = document.createElement("canvas");
+            primeDialogueSourceCanvas.width = 400;
+            primeDialogueSourceCanvas.height = 500;
+            primeDialogueSourceCtx = primeDialogueSourceCanvas.getContext("2d", { alpha: true });
+
+            primeDialogueCanvas = document.createElement("canvas");
+            primeDialogueCanvas.width = 400;
+            primeDialogueCanvas.height = 500;
+            primeDialogueCtx = primeDialogueCanvas.getContext("2d", { alpha: true });
+            if (!primeDialogueSourceCtx || !primeDialogueCtx) throw new Error("Dialogue cache context unavailable");
+            return true;
+        } catch (e) {
+            primeDialogueSourceCanvas = null; primeDialogueSourceCtx = null;
+            primeDialogueCanvas = null; primeDialogueCtx = null;
+            return false;
+        }
+    }
+
+    function refreshPrimeDialogueCache(time, expression, reduced) {
+        if (!ensurePrimeDialogueCache()) return false;
+        var source = primeDialogueSourceCtx;
+        source.setTransform(1, 0, 0, 1, 0, 0);
+        source.globalAlpha = 1;
+        source.globalCompositeOperation = "source-over";
+        source.clearRect(0, 0, 400, 500);
+
+        var rendered = false;
+        try {
+            rendered = typeof window.MBDrawLivingStoneSuperModel === "function" &&
+                window.MBDrawLivingStoneSuperModel(source, time, reduced, expression, .76, true) === true;
+        } catch (e) { rendered = false; }
+        if (!rendered) return false;
+
+        source.save();
+        source.translate(200, 128);
+        drawGameStoneEyeFade(source, .035);
+        source.restore();
+
+        // Assemble the slightly separated outer chips once per cache refresh.
+        var composite = primeDialogueCtx;
+        composite.setTransform(1, 0, 0, 1, 0, 0);
+        composite.globalAlpha = 1;
+        composite.globalCompositeOperation = "source-over";
+        composite.clearRect(0, 0, 400, 500);
+        composite.drawImage(primeDialogueSourceCanvas, 0, 0);
+
+        var shards = getFinalStoneShardLayouts();
+        var detached = getInitialFinalDetachedShards(shards);
+        composite.globalCompositeOperation = "destination-out";
+        for (var i = 0; i < shards.length; i++) {
+            if (!isFinalShardDetached(shards[i].index, detached)) continue;
+            var points = shards[i].points;
+            composite.beginPath();
+            for (var p = 0; p < points.length; p++) {
+                var px = 200 + points[p][0], py = 128 + points[p][1];
+                if (p === 0) composite.moveTo(px, py);
+                else composite.lineTo(px, py);
+            }
+            composite.closePath();
+            composite.fill();
+        }
+        composite.globalCompositeOperation = "source-over";
+        for (var j = 0; j < shards.length; j++) {
+            var shard = shards[j];
+            if (!isFinalShardDetached(shard.index, detached)) continue;
+            var angle = Math.atan2(shard.cy, shard.cx);
+            var gap = 2.5;
+            drawAftermathShard(composite, primeDialogueSourceCanvas, shard,
+                200 + shard.cx + Math.cos(angle) * gap,
+                128 + shard.cy + Math.sin(angle) * gap,
+                0, 1, reduced ? .22 : .42, 1);
+        }
+
+        primeDialogueCacheAt = time;
+        primeDialogueCacheExpression = expression;
+        primeDialogueCacheReduced = reduced;
+        return true;
+    }
+
+    function drawCachedPrimeDialogueModel(c, x, y, scale, time, expression, rotation) {
+        var reduced = finaleFxReduced();
+        var mobile = finaleIsPhone();
+        var refreshInterval = mobile ? 70 : 50;
+        var cacheMissing = !primeDialogueCanvas || primeDialogueCacheAt === -Infinity;
+        var cacheExpired = time - primeDialogueCacheAt >= refreshInterval;
+        var cacheChanged = expression !== primeDialogueCacheExpression || reduced !== primeDialogueCacheReduced;
+        if ((cacheMissing || cacheExpired || cacheChanged) &&
+            !refreshPrimeDialogueCache(time, expression, reduced)) {
+            drawGameStone(c, x, y, scale, 1, time, .76, .035, 1, 1, expression);
+            return;
+        }
+
+        c.save();
+        c.translate(x, y);
+        c.rotate(rotation || 0);
+        c.scale(scale, scale);
+        c.translate(-200, -128);
+        c.drawImage(primeDialogueCanvas, 0, 0);
+        c.restore();
+    }
+
     function drawPrimeDialogue(c, time) {
         var expression = getPrimeDialogueExpression(time);
         var laughPulse = expression === "laugh" ? (.55 + .45 * Math.sin(time * .018)) : 0;
@@ -3461,7 +3608,7 @@
         c.translate(500 + sway, 342 + bob);
         c.rotate(tilt);
         c.translate(-500 - sway, -342 - bob);
-        drawUnstablePrime(c, 500 + sway, 342 + bob, 1.62, time, 0, expression, tilt);
+        drawCachedPrimeDialogueModel(c, 500 + sway, 342 + bob, 1.62, time, expression, tilt);
         c.restore();
         drawHeart(c, 500, 515 + Math.sin(time * .004) * 1.5, 18, .72);
     }
@@ -3646,6 +3793,10 @@
             }
         }
         updateMusicFade(now);
+        if (typeof window.MBIsLastFixedStep === "function" && !window.MBIsLastFixedStep()) {
+            frameId=requestAnimationFrame(frame);
+            return;
+        }
         render(now);
         frameId=requestAnimationFrame(frame);
     }
