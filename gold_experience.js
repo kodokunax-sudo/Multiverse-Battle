@@ -1663,6 +1663,9 @@
     function chooseSafeCompanionDodge(ctx, incoming) {
         var left = 20, right = 380, top = 12, bottom = 480;
         var livingStoneDodge = isLivingStoneContext(ctx);
+        var activeLivingStoneMod = getLivingStoneGERMod(ctx);
+        var shotgunFlankMode = !!(livingStoneDodge && activeLivingStoneMod && activeLivingStoneMod.type === 1);
+        var preferredBossRange = shotgunFlankMode ? 54 : 86;
         var attacks = prioritizeCompanionAttacks(
             getAttackList(ctx), state.x, state.y, 72, 32
         );
@@ -1783,7 +1786,7 @@
                     // Preserve combat pressure without choosing a collision course to the boss.
                     if (livingStoneDodge) {
                         localScore += (routeStartBossDistance - newBossDistance) * 0.24;
-                        localScore -= Math.min(88, Math.abs(newBossDistance - 86)) * 0.10;
+                        localScore -= Math.min(88, Math.abs(newBossDistance - preferredBossRange)) * 0.10;
                     } else {
                         localScore += (routeStartBossDistance - newBossDistance) * 0.08;
                     }
@@ -1930,6 +1933,25 @@
             var leadY = Math.max(-15, Math.min(15, (Number(boss.vy) || 0) * 5));
             var predictedX = bossX + leadX;
             var predictedY = bossY + leadY;
+            var shotgunMod = isLivingStoneContext(ctx) ? getLivingStoneGERMod(ctx) : null;
+            if (shotgunMod && shotgunMod.type === 1) {
+                // During the Stone's shotgun phase, stay on the far side of the boss,
+                // opposite Giorno's firing lane. A tiny lateral shift prevents GER
+                // from becoming a stationary target without returning to the boss's front.
+                var towardBossX = predictedX - playerX;
+                var towardBossY = predictedY - playerY;
+                var towardBossLength = Math.max(1, Math.hypot(towardBossX, towardBossY));
+                var forwardX = towardBossX / towardBossLength;
+                var forwardY = towardBossY / towardBossLength;
+                var lateralShift = Math.sin(now() / 430 + state.orbitPhase) * 5;
+                var rearDistance = 52;
+                return {
+                    x: Math.max(24, Math.min(376,
+                        predictedX + forwardX * rearDistance - forwardY * lateralShift)),
+                    y: Math.max(20, Math.min(480,
+                        predictedY + forwardY * rearDistance + forwardX * lateralShift))
+                };
+            }
             var awayX = state.x - predictedX;
             var awayY = state.y - predictedY;
             var distance = Math.hypot(awayX, awayY);
@@ -3324,6 +3346,9 @@
         if (ctx.type !== "arena" && !target) target = getUniqueBossTarget(ctx);
         if (target) state.targetId = target.id;
         var boss = target || getBossPosition(ctx, playerX, playerY);
+        var activeLivingStoneMod = getLivingStoneGERMod(ctx, current);
+        var livingStoneShotgunMode = !!(isLivingStoneContext(ctx) &&
+            activeLivingStoneMod && activeLivingStoneMod.type === 1);
 
         state.heartSize = getCompanionSize(ctx);
         state.aiSkill = GER_AI_SKILL;
@@ -3572,8 +3597,8 @@
 
         // Pursue the boss, strafe around it, and brake naturally before the next punch.
         var calm = !incoming && !dodging && state.healState === "idle";
-        var driftX = calm ? Math.sin(current / 420 + state.orbitPhase) * 2.6 : 0;
-        var driftY = calm ? Math.cos(current / 610 + state.orbitPhase) * 2.1 : 0;
+        var driftX = calm && !livingStoneShotgunMode ? Math.sin(current / 420 + state.orbitPhase) * 2.6 : 0;
+        var driftY = calm && !livingStoneShotgunMode ? Math.cos(current / 610 + state.orbitPhase) * 2.1 : 0;
         if (antiInfo) {
             // Never mix free-flight steering with the Antispiralshchik gravity controller.
             updateAntiSpiralCompanionPhysics(antiInfo, playerX, playerY, frameScale, current);
@@ -3666,8 +3691,10 @@
         }
         if (!cloneMode && state.healState === "idle" && state.stunTimer <= 0) {
             if (state.punch) {
-                var keepPunchingThroughMinorRisk = isLivingStoneContext(ctx) &&
-                    incoming && Number(incoming.time) > 10 && attackDistance <= 154;
+                var keepPunchingThroughMinorRisk = livingStoneShotgunMode
+                    ? attackDistance <= 122
+                    : (isLivingStoneContext(ctx) && incoming &&
+                        Number(incoming.time) > 10 && attackDistance <= 154);
                 if (dodging && !keepPunchingThroughMinorRisk) {
                     state.punch = null;
                     if (state.attackType === "punch" || state.attackType === "sealPunch") state.attackType = null;
@@ -3687,7 +3714,8 @@
                 }
             } else if (state.combo) {
                 updateMudaCombo(ctx);
-            } else if (!dodging && !state.specialAttack && (ctx.type === "arena" || currentTarget)) {
+            } else if ((!dodging || livingStoneShotgunMode) &&
+                !state.specialAttack && (ctx.type === "arena" || currentTarget)) {
                 if (current >= (Number(state.nextMudaAt) || 0) && attackDistance >= 20 && attackDistance <= 184) {
                     beginMudaCombo(ctx, currentTarget, currentCard());
                 } else if (state.attackCooldown <= 0 && attackDistance >= 14 && attackDistance <= 190) {
