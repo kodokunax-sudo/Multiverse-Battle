@@ -252,6 +252,7 @@
         if (!isOpen) return;
 
         let step = STEPS[index];
+        if (activeTarget) activeTarget.classList.remove("mb-tutorial-focus");
         activeTarget = findTarget(step);
 
         if (!isVisible(activeTarget)) {
@@ -265,6 +266,7 @@
             return;
         }
 
+        activeTarget.classList.add("mb-tutorial-focus");
         titleEl.textContent = step.title;
         textEl.textContent = step.text;
         countEl.textContent = "ШАГ " + (index + 1) + " / " + STEPS.length;
