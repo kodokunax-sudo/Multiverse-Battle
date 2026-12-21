@@ -153,6 +153,23 @@ function easterSubmitCode() {
     if (inp === "ТРИЛЛИОН") inp = "ТРИЛЛИОНЫ";
     let resultEl = document.getElementById("codeResult");
 
+    // Повторяемое обучающее руководство. Это не промокод-награда:
+    // не записываем его в usedCodes и разрешаем запускать сколько угодно раз.
+    if (inp === "ОБУЧЕНИЕ") {
+        let opened = !!(window.MBTutorial &&
+            typeof window.MBTutorial.start === "function" &&
+            window.MBTutorial.start({ force: true }));
+        if (resultEl) {
+            resultEl.innerHTML = opened
+                ? "✅ Обучение запущено! Его можно пропустить в любой момент."
+                : "❌ Не удалось открыть обучение. Перезагрузи игру и попробуй снова.";
+        }
+        if (opened && typeof showFloatingText === "function") {
+            showFloatingText("📘 ОБУЧЕНИЕ НАЧИНАЕТСЯ!", "#8bd5ff");
+        }
+        return;
+    }
+
     // Moderator-only repeatable code. It deliberately bypasses usedCodes,
     // so it can be activated any number of times by a verified moderator.
     if (inp === "ЖИВ") {
