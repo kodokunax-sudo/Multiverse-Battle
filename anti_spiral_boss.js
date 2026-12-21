@@ -4709,6 +4709,10 @@
                 asDirectNativeAccumulator = Math.max(0, asDirectNativeAccumulator - asDirectFrameElapsed);
             }
         }
+        // Count only frames that pass the direct renderer's internal 60 Hz simulation gate.
+        if (asUsesDirectRAF && typeof window.MBRecordRenderedFrame === "function") {
+            window.MBRecordRenderedFrame(rafNow);
+        }
         const asPerfStartedAt = performance.now();
         // Full graphics retain the original visuals throughout the encounter.
         // cinematic, so selecting it cannot alter the intro animation.
