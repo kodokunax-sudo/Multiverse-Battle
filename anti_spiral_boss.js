@@ -88,6 +88,7 @@
     let asUltimateActive = false;
     let asPatternSpawned = false;
     let asControls = null;
+    let asUserPotatoMode = false;
     let asHintElement = null;
     let asOriginalHint = "";
     let asShake = 0;
@@ -520,7 +521,23 @@
         const row = document.createElement("div");
         row.id = "antiSpiralControls";
         row.style.cssText = "display:flex;gap:9px;justify-content:center;align-items:stretch;flex-wrap:wrap;width:min(400px,calc(100vw - 24px));margin:7px auto 4px;z-index:5;font-family:Arial,sans-serif;";
-        const buttonStyle = "flex:1;min-width:125px;min-height:43px;padding:9px 12px;border:1px solid #5bdcff;border-radius:10px;background:linear-gradient(135deg,#102b51,#241445);color:#fff;font-weight:900;font-size:12px;touch-action:none;user-select:none;-webkit-user-select:none;";
+        const buttonStyle = "flex:1;min-width:100px;min-height:43px;padding:9px 10px;border:1px solid #5bdcff;border-radius:10px;background:linear-gradient(135deg,#102b51,#241445);color:#fff;font-weight:900;font-size:11px;touch-action:none;user-select:none;-webkit-user-select:none;";
+        const potato = document.createElement("button");
+        potato.type = "button";
+        potato.setAttribute("aria-pressed", asUserPotatoMode ? "true" : "false");
+        potato.style.cssText = buttonStyle + (asUserPotatoMode
+            ? "border-color:#9cff9c;background:linear-gradient(135deg,#16451e,#173d36);"
+            : "border-color:#a6a6b8;background:linear-gradient(135deg,#25283b,#30233f);");
+        potato.textContent = asUserPotatoMode ? "🥔 КАРТОШКА: ВКЛ" : "🥔 КАРТОШКА: ВЫКЛ";
+        potato.addEventListener("click", function() {
+            asUserPotatoMode = !asUserPotatoMode;
+            potato.setAttribute("aria-pressed", asUserPotatoMode ? "true" : "false");
+            potato.textContent = asUserPotatoMode ? "🥔 КАРТОШКА: ВКЛ" : "🥔 КАРТОШКА: ВЫКЛ";
+            potato.style.borderColor = asUserPotatoMode ? "#9cff9c" : "#a6a6b8";
+            potato.style.background = asUserPotatoMode
+                ? "linear-gradient(135deg,#16451e,#173d36)"
+                : "linear-gradient(135deg,#25283b,#30233f)";
+        });
         const jump = document.createElement("button");
         jump.type = "button"; jump.textContent = "⬆ ПРЫЖОК";
         jump.style.cssText = buttonStyle;
@@ -539,9 +556,9 @@
         const hint = document.createElement("div");
         hint.textContent = "WASD / ← → — движение · W / ↑ / ПРОБЕЛ — прыжок · Z/X или кнопка БУР — замедлить время в 2 раза на 1,5 сек. реального времени; затем нажми на арену. Заряд растёт после 3 сек. без урона";
         hint.style.cssText = "flex-basis:100%;color:#b8eaff;text-align:center;font-size:10px;line-height:1.35;";
-        row.appendChild(jump); row.appendChild(drill); row.appendChild(hint);
+        row.appendChild(jump); row.appendChild(drill); row.appendChild(potato); row.appendChild(hint);
         c.parentNode.insertBefore(row, c.nextSibling);
-        asControls = { row: row, jump: jump, drill: drill };
+        asControls = { row: row, jump: jump, drill: drill, potato: potato };
     }
     function asUpdateControls() {
         if (!asControls) return;
@@ -3957,7 +3974,8 @@
         }
 
         const compact = asFrameReduceGraphics || asFramePhoneGraphics || asFrameMediumGraphics;
-        const orbitCount = asFrameReduceGraphics ? 0 : (asFramePhoneGraphics ? 2 : (asFrameMediumGraphics ? 4 : 6));
+        const phoneStaticBackground = !!asFramePhoneGraphics;
+        const orbitCount = (asFrameReduceGraphics || phoneStaticBackground) ? 0 : (asFrameMediumGraphics ? 4 : 6);
         if (orbitCount > 0) {
             c.save(); c.translate(200, top + height * .47); c.rotate(now * .0001);
             for (let i = 0; i < orbitCount; i++) {
@@ -3968,16 +3986,16 @@
             }
             c.restore();
         }
-        const starCount = asFrameReduceGraphics ? 8 : (asFramePhoneGraphics ? 18 : (asFrameMediumGraphics ? 34 : 58));
+        const starCount = phoneStaticBackground ? 14 : (asFrameReduceGraphics ? 8 : (asFrameMediumGraphics ? 34 : 58));
         for (let i = 0; i < starCount; i++) {
-            const x = left + ((i * 73 + Math.sin(now * .001 + i) * 13) % (Math.max(1, width - 2)));
-            const y = top + ((i * 127 + now * (.008 + (i % 4) * .003)) % (Math.max(1, height - 2)));
-            const alpha = .22 + Math.abs(Math.sin(now / 540 + i)) * .65;
+            const x = left + ((i * 73 + (phoneStaticBackground ? 0 : Math.sin(now * .001 + i) * 13)) % (Math.max(1, width - 2)));
+            const y = top + ((i * 127 + (phoneStaticBackground ? 0 : now * (.008 + (i % 4) * .003))) % (Math.max(1, height - 2)));
+            const alpha = phoneStaticBackground ? .48 : (.22 + Math.abs(Math.sin(now / 540 + i)) * .65);
             c.globalAlpha = alpha;
             c.fillStyle = i % 5 === 0 ? "#d1b5ff" : (i % 3 === 0 ? "#a9f2ff" : "#ffffff");
             c.fillRect(x, y, i % 7 === 0 ? 2 : 1, i % 8 === 0 ? 2 : 1);
         }
-        const filamentCount = asFrameReduceGraphics ? 0 : (asFramePhoneGraphics ? 2 : (asFrameMediumGraphics ? 4 : 8));
+        const filamentCount = (asFrameReduceGraphics || phoneStaticBackground) ? 0 : (asFrameMediumGraphics ? 4 : 8);
         if (filamentCount > 0) {
             c.save(); c.globalAlpha = .2; c.lineWidth = 1.15;
             for (let i = 0; i < filamentCount; i++) {
@@ -4861,7 +4879,7 @@
         // Adaptive reductions apply only to the main fight. The pocket-dimension
         // sequence keeps its own renderer and visual quality unchanged.
         const reduceBossEffects = asState === "fight" &&
-            (userReducedBossEffects || asPhoneAdaptiveLowGraphics);
+            (userReducedBossEffects || asPhoneAdaptiveLowGraphics || asUserPotatoMode);
         asFrameReduceGraphics = reduceBossEffects;
         asFrameFullGraphics = fullGraphicsForFight;
         asFramePhoneGraphics = phoneGraphics;
@@ -4917,7 +4935,7 @@
         c.save();c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,400,500);
         c.fillStyle="#03030d";c.fillRect(0,0,400,500);
         // Keep the ambient field alive, but scale its cost to the active device profile.
-        const outerStarCount = reduceBossEffects ? 0 : (phoneGraphics ? 14 : (mediumGraphics ? 30 : 55));
+        const outerStarCount = (reduceBossEffects || phoneGraphics) ? 0 : (mediumGraphics ? 30 : 55);
         if (outerStarCount > 0) {
             for(let i=0;i<outerStarCount;i++){
                 const x=(i*79+Math.sin(now/1800+i)*18)%400;
