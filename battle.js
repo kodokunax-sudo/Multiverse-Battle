@@ -445,10 +445,11 @@ function sfxShieldBreak() { playArenaSound(150, 'sawtooth', 0.3, 0.08); setTimeo
 function initArena() {
     canvas = document.getElementById("arenaCanvas");
     if (!canvas) return;
-    // The arena is repainted opaquely every frame. Avoid per-frame alpha compositing
-    // and request low-latency canvas presentation where the browser supports it.
+    // The arena is repainted opaquely every frame, so keep the opaque context
+    // optimization but use normal synchronized presentation to avoid partial-frame
+    // artifacts on browsers/devices that handle desynchronized canvases poorly.
     try {
-        ctx = canvas.getContext("2d", { alpha: false, desynchronized: true });
+        ctx = canvas.getContext("2d", { alpha: false });
     } catch (e) {
         ctx = canvas.getContext("2d");
     }
