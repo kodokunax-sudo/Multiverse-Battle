@@ -445,7 +445,14 @@ function sfxShieldBreak() { playArenaSound(150, 'sawtooth', 0.3, 0.08); setTimeo
 function initArena() {
     canvas = document.getElementById("arenaCanvas");
     if (!canvas) return;
-    ctx = canvas.getContext("2d");
+    // The arena is repainted opaquely every frame. Avoid per-frame alpha compositing
+    // and request low-latency canvas presentation where the browser supports it.
+    try {
+        ctx = canvas.getContext("2d", { alpha: false, desynchronized: true });
+    } catch (e) {
+        ctx = canvas.getContext("2d");
+    }
+    if (!ctx) ctx = canvas.getContext("2d");
 
 
     canvas.addEventListener("touchstart", function(ev) {
