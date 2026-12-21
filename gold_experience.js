@@ -1501,16 +1501,17 @@
     }
 
     function findIncomingCompanionThreat(ctx) {
+        var skill = Math.max(0.14, Math.min(1, Number(state.aiSkill) || 0.94));
+        var horizon = Math.round(190 + skill * 92);
         var attacks = getAttackList(ctx);
         var waves = getCompanionShockwaves(ctx);
         if (attacks.length > 32) attacks = prioritizeCompanionAttacks(attacks,
-            Number(state.x) || 200, Number(state.y) || 360, horizon || 280, 32);
+            Number(state.x) || 200, Number(state.y) || 360, horizon, 32);
         if (!attacks.length && !waves.length) return null;
 
-        var skill = Math.max(0.14, Math.min(1, Number(state.aiSkill) || 0.94));
-        var horizon = Math.round(190 + skill * 92);
         var times = [0, 2, 4, 6, 8, 11, 14, 18, 22, 27, 33, 40,
-            48, 58, 70, 86, 106, 130, 158, 190, 228, horizon];
+            48, 58, 70, 86, 106, 130, 158, 190, Math.min(228, horizon)];
+        if (times[times.length - 1] !== horizon) times.push(horizon);
         var goalX = Number.isFinite(Number(state.moveTargetX)) ? Number(state.moveTargetX) : state.x;
         var goalY = Number.isFinite(Number(state.moveTargetY)) ? Number(state.moveTargetY) : state.y;
         var coastX = Math.max(18, Math.min(382, state.x + (Number(state.vx) || 0) * 9));
