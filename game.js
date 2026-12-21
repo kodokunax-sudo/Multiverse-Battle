@@ -1723,7 +1723,9 @@ function resetArenaSettings() {
         joystickLayouts: savedJoystickLayouts,
         activeJoystickLayout: 0,
         autoSkipDefeatedBosses: false,
-        hideClickTexts: false
+        hideClickTexts: false,
+        fpsLimit: 60,
+        showFPS: false
     }; 
     saveArenaSettings(); 
     applyArenaSettings(); 
