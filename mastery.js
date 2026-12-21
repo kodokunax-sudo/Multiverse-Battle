@@ -204,6 +204,7 @@ function upgradeMasteryMax(cardIndex) {
         powerPoints -= plan.power;
     }
     card.mastery = startLevel + plan.levels;
+    if (typeof updateChallengeProgress === "function") updateChallengeProgress("masteryLevels", plan.levels);
     card.masteryExp = Math.max(0, Math.floor((Number(card.masteryExp) || 0) - plan.exp));
     if (card.mastery >= 6) registerCharacterMasteryTitle(card, true);
 
@@ -261,6 +262,7 @@ function upgradeMastery(cardIndex) {
     if (leftoverExp < 0) leftoverExp = 0;
 
     card.mastery = targetLevel;
+    if (typeof updateChallengeProgress === "function") updateChallengeProgress("masteryLevels", 1);
     card.masteryExp = leftoverExp;
     if (targetLevel >= 6) registerCharacterMasteryTitle(card, true);
 
