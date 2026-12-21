@@ -1438,6 +1438,36 @@ window.MBLivingStoneGERReflectDamage = function (amount) {
     return Math.max(0, before - Math.max(0, Number(livingStoneBossHp) || 0)) > 0;
 };
 
+window.MBLivingStoneGERGetSceneInfo = function () {
+    if (!livingStoneActive) return null;
+    var scriptedStates = [
+        "opening_intro", "restore", "qte_intro", "qte_cinematic",
+        "qte_punch", "qte_finish", "victory", "defeat"
+    ];
+    var animationActive = !!finalSceneActive || scriptedStates.indexOf(livingStoneState) !== -1;
+    if (!animationActive && window.livingStoneSuperActive === true &&
+        typeof window.MBLivingStoneSuperIsGERAnimation === "function") {
+        try { animationActive = window.MBLivingStoneSuperIsGERAnimation() === true; } catch (e) {}
+    }
+    return {
+        state: String(livingStoneState || ""),
+        animationActive: animationActive,
+        qteActive: qteActive === true && livingStoneState === "qte_punch" && !window.livingStoneSuperActive
+    };
+};
+
+window.MBLivingStoneGERAssistQTEClick = function () {
+    if (!livingStoneActive || window.livingStoneSuperActive === true ||
+        livingStoneState !== "qte_punch" || !qteActive) return false;
+    handleQTEClick(null);
+    return true;
+};
+
+window.MBLivingStoneGERGetBaseAttacks = function () {
+    return livingStoneActive && Array.isArray(livingStoneAttacks)
+        ? livingStoneAttacks.slice() : [];
+};
+
 // ========== МОДИФИКАЦИИ ==========
 function spawnLSModCapsule() {
     if (!livingStoneActive) return;
