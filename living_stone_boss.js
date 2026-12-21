@@ -1429,10 +1429,12 @@ window.MBLivingStoneGERReflectDamage = function (amount) {
     if (!livingStoneActive || finalSceneActive ||
         (livingStoneState !== "phase1" && livingStoneState !== "phase2")) return false;
     var reflected = Math.max(1, Math.floor(Number(amount) || 1));
+    if (window.livingStoneSuperActive === true &&
+        typeof window.MBLivingStoneSuperDamage === "function") {
+        return window.MBLivingStoneSuperDamage(reflected) === true;
+    }
     var before = Math.max(0, Number(livingStoneBossHp) || 0);
     damageLivingStone(reflected);
-    if (window.livingStoneSuperActive === true &&
-        typeof window.MBLivingStoneSuperDamage === "function") return true;
     return Math.max(0, before - Math.max(0, Number(livingStoneBossHp) || 0)) > 0;
 };
 
