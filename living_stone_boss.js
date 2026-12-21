@@ -75,6 +75,7 @@ let finalTextTimer = 0;
 let finalSceneEndTimer = 0;
 
 let lsModCapsules = [];
+let lsModCapsuleSequence = 0;
 let lsHealDrops = [];
 let lsHealNextSpawnAt = 0;
 const LS_HEAL_SPAWN_INTERVAL_MS = 10000;
@@ -1424,6 +1425,17 @@ function damageLivingStone(dmg) {
     if (livingStoneBossHp <= 0 && livingStoneState === "phase2") { livingStoneBossHp = 0; livingStoneVictory(); }
 }
 
+window.MBLivingStoneGERReflectDamage = function (amount) {
+    if (!livingStoneActive || finalSceneActive ||
+        (livingStoneState !== "phase1" && livingStoneState !== "phase2")) return false;
+    var reflected = Math.max(1, Math.floor(Number(amount) || 1));
+    var before = Math.max(0, Number(livingStoneBossHp) || 0);
+    damageLivingStone(reflected);
+    if (window.livingStoneSuperActive === true &&
+        typeof window.MBLivingStoneSuperDamage === "function") return true;
+    return Math.max(0, before - Math.max(0, Number(livingStoneBossHp) || 0)) > 0;
+};
+
 // ========== МОДИФИКАЦИИ ==========
 function spawnLSModCapsule() {
     if (!livingStoneActive) return;
@@ -1432,6 +1444,7 @@ function spawnLSModCapsule() {
     var mod = LS_MODS[Math.floor(Math.random() * LS_MODS.length)];
     var x = 60 + Math.random() * 280;
     lsModCapsules.push({
+        id: ++lsModCapsuleSequence,
         x: x, y: -30,
         vy: 1.5 + Math.random() * 0.8,
         mod: mod,
@@ -1445,6 +1458,10 @@ function spawnLSModCapsule() {
 }
 
 function updateLSModCapsules() {
+    var gerPosition = null;
+    if (typeof window.MBGetGoldExperienceRequiemPosition === "function") {
+        try { gerPosition = window.MBGetGoldExperienceRequiemPosition(); } catch (e) {}
+    }
     for (var i = lsModCapsules.length - 1; i >= 0; i--) {
         var c = lsModCapsules[i];
         c.y += c.vy;
@@ -1462,6 +1479,18 @@ function updateLSModCapsules() {
             continue;
         }
 
+        // GER may collect the same capsule, but each capsule is consumed only once.
+        if (gerPosition && typeof window.MBGERApplyLivingStoneMod === "function") {
+            var gerDist = Math.hypot(c.x - Number(gerPosition.x), c.y - Number(gerPosition.y));
+            if (gerDist < c.size + 12 && window.MBGERApplyLivingStoneMod(c.mod) === true) {
+                spawnLivingStoneParticles(c.x, c.y, 20, c.mod.color, 5);
+                spawnLivingStoneText(Number(gerPosition.x) || c.x, (Number(gerPosition.y) || c.y) - 30,
+                    "GER · " + c.mod.icon + " " + c.mod.name, c.mod.color, 85);
+                lsModCapsules.splice(i, 1);
+                continue;
+            }
+        }
+
         if (c.y > 520 || c.life <= 0) {
             lsModCapsules.splice(i, 1);
         }
@@ -1473,6 +1502,20 @@ function updateLSModCapsules() {
         spawnLSModCapsule();
     }
 }
+
+window.MBLivingStoneGetModCapsules = function () {
+    if (!livingStoneActive || finalSceneActive ||
+        (livingStoneState !== "phase1" && livingStoneState !== "phase2")) return [];
+    return lsModCapsules.map(function (capsule) {
+        return capsule ? {
+            id: Number(capsule.id) || 0,
+            x: Number(capsule.x) || 0,
+            y: Number(capsule.y) || 0,
+            size: Number(capsule.size) || 18,
+            modId: Number(capsule.mod && capsule.mod.id) || 0
+        } : null;
+    }).filter(Boolean);
+};
 
 function spawnLSHealDrop() {
     if (!livingStoneActive || window.livingStoneSuperActive !== true || finalSceneActive) return;
