@@ -6365,7 +6365,7 @@ function genChallenges() {
         {name:"Хранитель рубежа",description:"Победи 2 боссов на контрольных волнах, кратных 50.",icon:"🏰",tier:"legendary",type:"checkpointBosses",target:6,rewards:{"stars":32000,"exp":230,"freeSpins":1}},
         {name:"Освободи хранилище",description:"Продай 5 карт. Звёздные карты не учитываются.",icon:"♻️",tier:"common",type:"cardsSold",target:20,rewards:{"stars":8000,"exp":60}},
         {name:"Победа почти без царапин",description:"Победи 2 боссов, сохранив не менее 80% максимального HP.",icon:"💚",tier:"legendary",type:"highHpBossWins",target:8,rewards:{"stars":35000,"exp":250,"freeSpins":1}},
-        {name:"Мифическая коллекция",description:"Получи 10 карт мифической редкости любым способом. Засчитываются только настоящие карты, не предпросмотр.",icon:"🌌",tier:"legendary",type:"mythicCards",target:1,rewards:{stars:200000,exp:850,freeSpins:2,secretTokens:1}},
+        {name:"Мифическая коллекция",description:"Получи 10 карт мифической редкости любым способом. Засчитываются только настоящие карты, не предпросмотр.",icon:"🌌",tier:"legendary",type:"mythicCards",target:10,rewards:{stars:40000,exp:280,freeSpins:1}},
         {name:"Автопилот не спит",description:"Заверши 30 успешных волн в АФК-режиме.",icon:"🤖",tier:"rare",type:"afkWinsGoal",target:150,rewards:{"stars":16000,"exp":110,"freeSpins":1}},
         {name:"АФК-боссхантер",description:"Победи 3 боссов в АФК-режиме. Обычные волны не засчитываются.",icon:"🦾",tier:"epic",type:"afkBossesGoal",target:12,rewards:{"stars":28000,"exp":200,"freeSpins":1}}
     ];
