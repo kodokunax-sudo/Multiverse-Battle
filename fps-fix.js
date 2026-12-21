@@ -146,7 +146,7 @@
                 lastDisplayRafTime = currentTime;
                 // Do not build a backlog when the monitor itself refreshes below the selected cap.
                 displayFrameAccumulator = Math.min(
-                    DISPLAY_FRAME_TIME,
+                    DISPLAY_FRAME_TIME * 2,
                     displayFrameAccumulator + displayElapsed
                 );
             }
