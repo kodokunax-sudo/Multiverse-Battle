@@ -1,328 +1,411 @@
 // ============================================================
-// MULTIVERSE BATTLE — BASIC TUTORIAL v1.0
-// Автоматически показывается один раз на слот. Повторный запуск: код ОБУЧЕНИЕ.
+// MULTIVERSE BATTLE — INTERACTIVE FIRST-RUN TOUR v2.0
+// Автозапуск только для нового игрока без прогресса.
+// Повторный запуск в любой момент: код ОБУЧЕНИЕ.
 // ============================================================
 (function () {
     "use strict";
 
-    if (window.MBTutorial) return;
+    if (window.MBTutorial && window.MBTutorial.version >= 2) return;
 
-    const steps = [
+    const VERSION = 2;
+    const STEPS = [
         {
-            icon: "🌌",
-            title: "Добро пожаловать в Multiverse Battle!",
-            text: "Твоя цель — собирать персонажей, создавать сильный отряд и проходить всё более сложные волны. Это короткое обучение объяснит основу игры.",
-            note: "Обучение можно пропустить. Прогресс прохождения игры от него не зависит."
+            target: "#collectionGrid",
+            title: "Твои карты",
+            text: "Это настоящая коллекция. Здесь появляются все полученные персонажи. Нажми «Далее», чтобы посмотреть, куда их отправлять."
         },
         {
-            icon: "⚔️",
-            title: "Битва и волны",
-            text: "Открой вкладку «Битва». В обычном бою нажимай большую кнопку атаки, чтобы побеждать врагов и продвигаться по волнам. На арене боссов двигай сердечко, уклоняйся от атак и используй навыки персонажа.",
-            note: "На компьютере для движения доступны WASD, на телефоне — экранный джойстик или выбранное управление."
+            target: "#teamList",
+            title: "Собери отряд",
+            text: "Вот твой основной отряд. Добавляй сюда персонажей из коллекции. В бою одновременно помогают до 6 карт."
         },
         {
-            icon: "🃏",
-            title: "Карты и твой отряд",
-            text: "Во вкладке «Коллекция» находятся твои карты. Собирай персонажей и формируй основной отряд: одновременно в нём может быть до 6 карт. Подбирай состав под нужный стиль боя.",
-            note: "Карты отличаются редкостью, характеристиками и способностями."
+            target: 'button.tab-btn[data-tab="battle"]',
+            title: "Переходим в битву",
+            text: "Нажми подсвеченную вкладку «Битва». Откроется настоящий боевой экран.",
+            action: "navigate"
         },
         {
-            icon: "🎰",
-            title: "Лавка и усиления",
-            text: "Вкладка «Лавка» объединяет товары, рулетку, инвентарь и улучшения. Здесь можно получать новые карты, покупать полезные предметы и усиливать игровой прогресс.",
-            note: "Перед покупкой проверяй цену и описание. Звёзды лучше распределять с умом."
+            target: "#enemyContainer",
+            title: "Противник",
+            text: "Здесь отображается враг, его здоровье и эффекты. Следи за полоской HP, чтобы понимать, сколько осталось до победы."
         },
         {
-            icon: "👑",
-            title: "Боссы и развитие",
-            text: "На отдельных волнах тебя ждут боссы и особые испытания. Следи за здоровьем, используй способности и открывай чекпоинты. Улучшения, мастерство карт и экипировка помогут подготовиться к более трудным боям.",
-            note: "Не обязательно осваивать все механики сразу. Новые системы можно изучать постепенно."
+            target: "#clickArea",
+            title: "Твоя атака",
+            text: "Нажми большую кнопку атаки один раз. Увидишь, как твой удар отнимает здоровье врага. Это обычная атака в игре.",
+            action: "demonstrate"
         },
         {
-            icon: "📖",
-            title: "Где искать помощь",
-            text: "Во вкладке «Прочее» находятся ребирт, статистика, настройки и другие системные разделы. Подробные объяснения механик доступны в разделе «Справка».",
-            note: "Чтобы пройти это обучение ещё раз, открой «Лавка» → «Коды» и введи ОБУЧЕНИЕ."
+            target: 'button.sub-tab-btn[data-subtab="checkpoint"]',
+            title: "Чекпоинты",
+            text: "Нажми эту кнопку, чтобы открыть раздел контрольных точек.",
+            action: "navigate"
+        },
+        {
+            target: "#checkpointList",
+            title: "Сохранение продвижения",
+            text: "Здесь появляются открытые чекпоинты. Они открываются по мере прохождения волн и помогают вернуться к достигнутому рубежу после поражения."
+        },
+        {
+            target: 'button.tab-btn[data-tab="shop"]',
+            title: "Лавка",
+            text: "Открой подсвеченную вкладку. Здесь находятся покупки, предметы, улучшения и рулетка.",
+            action: "navigate"
+        },
+        {
+            target: 'button.sub-tab-btn[data-subtab="gacha"]',
+            title: "Рулетка",
+            text: "Нажми «Рулетка», чтобы открыть систему получения новых карт.",
+            action: "navigate"
+        },
+        {
+            target: "#gachaItems",
+            title: "Получение персонажей",
+            text: "Здесь находятся доступные крутки. Проверяй редкость, стоимость и количество бесплатных попыток перед нажатием."
+        },
+        {
+            target: 'button.tab-btn[data-tab="other"]',
+            title: "Прочее",
+            text: "Открой эту вкладку. Здесь находятся ребирт, статистика, слоты и настройки.",
+            action: "navigate"
+        },
+        {
+            target: 'button.sub-tab-btn[data-subtab="settings"]',
+            title: "Настройки игры",
+            text: "Нажми «Настройки», чтобы увидеть управление, звук и параметры графики.",
+            action: "navigate"
+        },
+        {
+            target: "#showFPSCheckbox",
+            title: "Готово!",
+            text: "Это один из настоящих переключателей настроек. Здесь можно включить счётчик FPS. Остальные параметры работают так же: меняешь настройку и игра применяет её. Обучение завершено!"
         }
     ];
 
-    const styles = document.createElement("style");
-    styles.textContent = `
-        #mbBasicTutorial {
-            position: fixed;
-            inset: 0;
-            z-index: 10050;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 18px;
-            box-sizing: border-box;
-            background: rgba(3, 5, 12, .82);
-            backdrop-filter: blur(7px);
-            -webkit-backdrop-filter: blur(7px);
-        }
-        #mbBasicTutorial[hidden] { display: none !important; }
-        .mb-tutorial-card {
-            width: min(100%, 520px);
-            padding: 24px;
-            box-sizing: border-box;
-            border: 1px solid rgba(139, 213, 255, .28);
-            border-radius: 22px;
-            background:
-                radial-gradient(circle at 85% 0%, rgba(73, 139, 208, .18), transparent 38%),
-                linear-gradient(160deg, #1d2032, #10121e 72%);
-            color: #f5f7ff;
-            box-shadow: 0 24px 80px rgba(0,0,0,.62), 0 0 36px rgba(69,145,220,.12);
-            font-family: Nunito, Arial, sans-serif;
-        }
-        .mb-tutorial-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 18px;
-            color: #9dcfff;
-            font-size: 10px;
-            font-weight: 1000;
-            letter-spacing: 1.3px;
-            text-transform: uppercase;
-        }
-        .mb-tutorial-count {
-            flex: 0 0 auto;
-            padding: 6px 9px;
-            border: 1px solid rgba(157,207,255,.25);
-            border-radius: 999px;
-            background: rgba(89,155,220,.10);
-            color: #d8edff;
-            letter-spacing: .3px;
-        }
-        .mb-tutorial-progress {
-            height: 5px;
-            margin: -7px 0 22px;
-            overflow: hidden;
-            border-radius: 99px;
-            background: rgba(255,255,255,.09);
-        }
-        .mb-tutorial-progress-fill {
-            width: 16.666%;
-            height: 100%;
-            border-radius: inherit;
-            background: linear-gradient(90deg, #59b8ff, #a4e0ff);
-            transition: width .22s ease;
-        }
-        .mb-tutorial-icon {
-            display: grid;
-            width: 64px;
-            height: 64px;
-            margin: 0 auto 13px;
-            place-items: center;
-            border: 1px solid rgba(139,213,255,.23);
-            border-radius: 18px;
-            background: rgba(93,164,230,.12);
-            font-size: 34px;
-        }
-        .mb-tutorial-title {
-            margin: 0 0 12px;
-            color: #fff;
-            font-size: clamp(20px, 5vw, 25px);
-            line-height: 1.2;
-            font-weight: 1000;
-            text-align: center;
-        }
-        .mb-tutorial-text {
-            min-height: 100px;
-            margin: 0;
-            color: #d7dbea;
-            font-size: 14px;
-            line-height: 1.75;
-            text-align: center;
-            white-space: pre-line;
-        }
-        .mb-tutorial-note {
-            margin-top: 17px;
-            padding: 11px 13px;
-            border-left: 3px solid #65bfff;
-            border-radius: 8px;
-            background: rgba(87,161,225,.09);
-            color: #a9c8e4;
-            font-size: 12px;
-            line-height: 1.55;
-        }
-        .mb-tutorial-actions {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            margin-top: 22px;
-        }
-        .mb-tutorial-actions button {
-            min-height: 43px;
-            padding: 10px 15px;
-            border: 1px solid rgba(255,255,255,.13);
-            border-radius: 12px;
-            color: #e7eaf3;
-            background: rgba(255,255,255,.06);
-            font: 900 12px Nunito, Arial, sans-serif;
-            cursor: pointer;
-        }
-        .mb-tutorial-actions button:focus-visible {
-            outline: 2px solid #8bd5ff;
-            outline-offset: 3px;
-        }
-        #mbTutorialBack { margin-right: auto; }
-        #mbTutorialSkip { color: #aeb8ca; }
-        #mbTutorialNext {
-            min-width: 128px;
-            border-color: rgba(139,213,255,.38);
-            background: linear-gradient(135deg, #287fbd, #2460a3);
-            color: #fff;
-        }
-        @media (max-width: 480px) {
-            .mb-tutorial-card { padding: 19px 16px; border-radius: 18px; }
-            .mb-tutorial-text { min-height: 118px; font-size: 13px; }
-            .mb-tutorial-actions { gap: 7px; }
-            .mb-tutorial-actions button { padding: 10px 11px; font-size: 11px; }
-            #mbTutorialNext { min-width: 110px; }
-        }
-        @media (prefers-reduced-motion: reduce) {
-            .mb-tutorial-progress-fill { transition: none; }
-        }
-    `;
-    document.head.appendChild(styles);
+    const style = document.createElement("style");
+    style.textContent = [
+        "#mbBasicTutorialTour{position:fixed;inset:0;z-index:100500;pointer-events:none;font-family:Nunito,Arial,sans-serif;}",
+        "#mbBasicTutorialTour[hidden]{display:none!important;}",
+        ".mb-tutorial-shade{position:fixed;background:rgba(3,5,12,.78);pointer-events:auto;}",
+        "#mbTutorialPanel{position:fixed;left:50%;transform:translateX(-50%);width:min(520px,calc(100vw - 24px));max-height:42vh;overflow:auto;box-sizing:border-box;padding:17px 18px;border:1px solid rgba(126,199,255,.42);border-radius:17px;background:linear-gradient(150deg,#20283b,#101522 75%);box-shadow:0 18px 55px rgba(0,0,0,.62),0 0 30px rgba(65,153,220,.16);color:#f5f7ff;pointer-events:auto;}",
+        "#mbTutorialEyebrow{margin-bottom:7px;color:#8bcfff;font-size:10px;font-weight:1000;letter-spacing:1.2px;text-transform:uppercase;}",
+        "#mbTutorialTitle{margin:0 0 8px;font-size:20px;line-height:1.2;font-weight:1000;color:#fff;}",
+        "#mbTutorialText{margin:0;color:#d7deec;font-size:13px;line-height:1.6;}",
+        "#mbTutorialFooter{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-top:14px;}",
+        "#mbTutorialCount{color:#92a3bb;font-size:10px;font-weight:900;white-space:nowrap;}",
+        ".mb-tutorial-actions{display:flex;gap:7px;}",
+        ".mb-tutorial-actions button{min-height:38px;padding:8px 12px;border:1px solid rgba(255,255,255,.14);border-radius:10px;background:rgba(255,255,255,.06);color:#e9edf7;font:900 11px Nunito,Arial,sans-serif;cursor:pointer;}",
+        ".mb-tutorial-actions button:focus-visible{outline:2px solid #8bcfff;outline-offset:3px;}",
+        "#mbTutorialNext{border-color:rgba(126,199,255,.48);background:linear-gradient(135deg,#287fbd,#235b98);color:#fff;}",
+        ".mb-tutorial-focus{outline:3px solid #8bd5ff!important;outline-offset:5px!important;}",
+        "@media(max-width:480px){#mbTutorialPanel{padding:14px 13px;border-radius:14px;max-height:38vh;}#mbTutorialTitle{font-size:18px;}#mbTutorialText{font-size:12px;line-height:1.5;}.mb-tutorial-actions button{padding:8px 9px;font-size:10px;}}",
+        "@media(prefers-reduced-motion:reduce){#mbTutorialPanel{scroll-behavior:auto;}}"
+    ].join("");
+    document.head.appendChild(style);
 
     const overlay = document.createElement("div");
-    overlay.id = "mbBasicTutorial";
+    overlay.id = "mbBasicTutorialTour";
     overlay.hidden = true;
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-labelledby", "mbTutorialTitle");
-    overlay.innerHTML = `
-        <section class="mb-tutorial-card">
-            <div class="mb-tutorial-top">
-                <span>Multiverse Battle · Обучение</span>
-                <span class="mb-tutorial-count" id="mbTutorialCount">ШАГ 1 / 6</span>
-            </div>
-            <div class="mb-tutorial-progress"><div class="mb-tutorial-progress-fill" id="mbTutorialProgress"></div></div>
-            <div class="mb-tutorial-icon" id="mbTutorialIcon" aria-hidden="true">🌌</div>
-            <h2 class="mb-tutorial-title" id="mbTutorialTitle"></h2>
-            <p class="mb-tutorial-text" id="mbTutorialText"></p>
-            <div class="mb-tutorial-note" id="mbTutorialNote"></div>
-            <div class="mb-tutorial-actions">
-                <button type="button" id="mbTutorialBack" hidden>← Назад</button>
-                <button type="button" id="mbTutorialSkip">Пропустить</button>
-                <button type="button" id="mbTutorialNext">Далее →</button>
-            </div>
-        </section>
-    `;
+
+    const shades = [];
+    for (let i = 0; i < 4; i++) {
+        const shade = document.createElement("div");
+        shade.className = "mb-tutorial-shade";
+        overlay.appendChild(shade);
+        shades.push(shade);
+    }
+
+    const panel = document.createElement("section");
+    panel.id = "mbTutorialPanel";
+    panel.innerHTML =
+        '<div id="mbTutorialEyebrow">MULTIVERSE BATTLE · ТУР ПО ИГРЕ</div>' +
+        '<h2 id="mbTutorialTitle"></h2>' +
+        '<p id="mbTutorialText"></p>' +
+        '<div id="mbTutorialFooter">' +
+            '<span id="mbTutorialCount"></span>' +
+            '<div class="mb-tutorial-actions">' +
+                '<button type="button" id="mbTutorialSkip">Пропустить обучение</button>' +
+                '<button type="button" id="mbTutorialNext">Далее →</button>' +
+            '</div>' +
+        '</div>';
+    overlay.appendChild(panel);
     document.body.appendChild(overlay);
 
-    const countEl = overlay.querySelector("#mbTutorialCount");
-    const progressEl = overlay.querySelector("#mbTutorialProgress");
-    const iconEl = overlay.querySelector("#mbTutorialIcon");
-    const titleEl = overlay.querySelector("#mbTutorialTitle");
-    const textEl = overlay.querySelector("#mbTutorialText");
-    const noteEl = overlay.querySelector("#mbTutorialNote");
-    const backBtn = overlay.querySelector("#mbTutorialBack");
-    const skipBtn = overlay.querySelector("#mbTutorialSkip");
-    const nextBtn = overlay.querySelector("#mbTutorialNext");
+    const titleEl = panel.querySelector("#mbTutorialTitle");
+    const textEl = panel.querySelector("#mbTutorialText");
+    const countEl = panel.querySelector("#mbTutorialCount");
+    const nextBtn = panel.querySelector("#mbTutorialNext");
+    const skipBtn = panel.querySelector("#mbTutorialSkip");
 
-    let currentStep = 0;
+    let index = 0;
+    let activeTarget = null;
     let isOpen = false;
+    let advanceTimer = null;
 
-    function tutorialAlreadyCompleted() {
-        return typeof slotData !== "undefined" &&
-            !!slotData &&
+    function numberOr(value, fallback) {
+        const n = Number(value);
+        return Number.isFinite(n) ? n : fallback;
+    }
+
+    function hasCheckpointOrPastProgress() {
+        if (typeof slotData === "undefined" || !slotData) return true;
+
+        const highest = Math.max(
+            numberOr(typeof highestCheckpoint !== "undefined" ? highestCheckpoint : 1, 1),
+            numberOr(slotData.highestCheckpoint, 1)
+        );
+        const highestWave = Math.max(
+            numberOr(typeof highestWaveReached !== "undefined" ? highestWaveReached : 1, 1),
+            numberOr(slotData.highestWaveReached, 1)
+        );
+        const currentWave = numberOr(typeof wave !== "undefined" ? wave : slotData.wave, 1);
+        const selected = Math.max(
+            numberOr(typeof activeCheckpoint !== "undefined" ? activeCheckpoint : 0, 0),
+            numberOr(slotData.activeCheckpoint, 0)
+        );
+        const rebirths = Math.max(
+            numberOr(typeof rebirthCount !== "undefined" ? rebirthCount : 0, 0),
+            numberOr(slotData.rebirthCount, 0)
+        );
+
+        return highest > 1 || highestWave >= 50 || currentWave >= 50 ||
+            selected > 0 || rebirths > 0;
+    }
+
+    function isFreshPlayer() {
+        if (typeof currentSlot === "undefined" || currentSlot < 0 ||
+            typeof slotData === "undefined" || !slotData) return false;
+
+        // Не показываем обучение поверх слота, который ещё восстанавливается из облака.
+        if (typeof mbCloudRecoveryPendingSlot !== "undefined" &&
+            mbCloudRecoveryPendingSlot === currentSlot) return false;
+
+        if (hasCheckpointOrPastProgress()) return false;
+
+        const currentWave = numberOr(typeof wave !== "undefined" ? wave : slotData.wave, 1);
+        const highestWave = numberOr(
+            typeof highestWaveReached !== "undefined" ? highestWaveReached : slotData.highestWaveReached,
+            1
+        );
+        return currentWave <= 1 && highestWave <= 1;
+    }
+
+    function isCompleted() {
+        return typeof slotData !== "undefined" && slotData &&
+            Number(slotData.mbBasicTutorialVersion) >= VERSION &&
             slotData.mbBasicTutorialCompleted === true;
     }
 
-    function renderStep() {
-        const step = steps[currentStep];
-        countEl.textContent = "ШАГ " + (currentStep + 1) + " / " + steps.length;
-        progressEl.style.width = (((currentStep + 1) / steps.length) * 100) + "%";
-        iconEl.textContent = step.icon;
-        titleEl.textContent = step.title;
-        textEl.textContent = step.text;
-        noteEl.textContent = step.note;
-        backBtn.hidden = currentStep === 0;
-        nextBtn.textContent = currentStep === steps.length - 1 ? "Завершить ✓" : "Далее →";
+    function isVisible(element) {
+        if (!element || !element.getClientRects || element.getClientRects().length === 0) return false;
+        const css = window.getComputedStyle(element);
+        return css.display !== "none" && css.visibility !== "hidden" &&
+            Number(css.opacity || 1) !== 0;
     }
 
-    function closeTutorial(markCompleted) {
+    function setShade(element, left, top, width, height) {
+        element.style.left = Math.max(0, left) + "px";
+        element.style.top = Math.max(0, top) + "px";
+        element.style.width = Math.max(0, width) + "px";
+        element.style.height = Math.max(0, height) + "px";
+    }
+
+    function updateSpotlight() {
+        if (!isOpen || !activeTarget) return;
+        const rect = activeTarget.getBoundingClientRect();
+        const pad = 8;
+        const left = Math.max(0, rect.left - pad);
+        const top = Math.max(0, rect.top - pad);
+        const right = Math.min(window.innerWidth, rect.right + pad);
+        const bottom = Math.min(window.innerHeight, rect.bottom + pad);
+        const width = Math.max(0, right - left);
+        const height = Math.max(0, bottom - top);
+
+        // Четыре затемнённые области оставляют настоящую кнопку/панель доступной для клика.
+        setShade(shades[0], 0, 0, window.innerWidth, top);
+        setShade(shades[1], 0, bottom, window.innerWidth, window.innerHeight - bottom);
+        setShade(shades[2], 0, top, left, height);
+        setShade(shades[3], right, top, window.innerWidth - right, height);
+
+        const panelHeight = panel.getBoundingClientRect().height || 190;
+        const spaceBelow = window.innerHeight - bottom;
+        if (spaceBelow >= panelHeight + 14) {
+            panel.style.top = Math.min(window.innerHeight - panelHeight - 10, bottom + 14) + "px";
+            panel.style.bottom = "auto";
+        } else {
+            panel.style.top = Math.max(10, top - panelHeight - 14) + "px";
+            panel.style.bottom = "auto";
+        }
+    }
+
+    function findTarget(step) {
+        try { return document.querySelector(step.target); }
+        catch (_error) { return null; }
+    }
+
+    function renderStep() {
+        if (!isOpen) return;
+
+        let step = STEPS[index];
+        activeTarget = findTarget(step);
+
+        if (!isVisible(activeTarget)) {
+            console.warn("[MB tutorial] Элемент шага не найден или скрыт:", step.target);
+            if (index < STEPS.length - 1) {
+                index++;
+                renderStep();
+            } else {
+                close(true);
+            }
+            return;
+        }
+
+        titleEl.textContent = step.title;
+        textEl.textContent = step.text;
+        countEl.textContent = "ШАГ " + (index + 1) + " / " + STEPS.length;
+
+        if (index === STEPS.length - 1) {
+            nextBtn.textContent = "Завершить ✓";
+        } else if (step.action === "navigate") {
+            nextBtn.textContent = "Открыть →";
+        } else if (step.action === "demonstrate") {
+            nextBtn.textContent = "Пропустить шаг";
+        } else {
+            nextBtn.textContent = "Далее →";
+        }
+
+        overlay.hidden = false;
+        activeTarget.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+        window.setTimeout(updateSpotlight, 280);
+        window.setTimeout(updateSpotlight, 520);
+    }
+
+    function close(markCompleted) {
         if (!isOpen) return;
         isOpen = false;
         overlay.hidden = true;
+        if (advanceTimer) {
+            window.clearTimeout(advanceTimer);
+            advanceTimer = null;
+        }
+        if (activeTarget) activeTarget.classList.remove("mb-tutorial-focus");
+        activeTarget = null;
+
         if (markCompleted && typeof slotData !== "undefined" && slotData &&
             typeof currentSlot !== "undefined" && currentSlot >= 0) {
             slotData.mbBasicTutorialCompleted = true;
+            slotData.mbBasicTutorialVersion = VERSION;
+            slotData.mbBasicTutorialStarted = false;
             if (typeof saveAll === "function") saveAll(true);
         }
     }
 
+    function goNext() {
+        if (!isOpen) return;
+        if (index >= STEPS.length - 1) {
+            close(true);
+            return;
+        }
+        index++;
+        renderStep();
+    }
+
     function start(options) {
         options = options || {};
+        if (typeof currentSlot === "undefined" || currentSlot < 0 ||
+            typeof slotData === "undefined" || !slotData) return false;
+
+        if (!options.force) {
+            if (!isFreshPlayer() || isCompleted()) return false;
+            // После перезагрузки незаконченный тур можно продолжить даже после первых волн.
+            if (slotData.mbBasicTutorialStarted !== true) {
+                slotData.mbBasicTutorialStarted = true;
+                if (typeof saveAll === "function") saveAll(true);
+            }
+        }
+
         if (isOpen) {
-            currentStep = 0;
+            index = 0;
             renderStep();
             return true;
         }
-        if (!options.force && tutorialAlreadyCompleted()) return false;
-        currentStep = 0;
+
+        const collectionTab = document.querySelector('button.tab-btn[data-tab="collection"]');
+        if (collectionTab && !collectionTab.classList.contains("active")) collectionTab.click();
+        const cardsSubTab = document.querySelector('#collectionTab button.sub-tab-btn[data-subtab="myCards"]');
+        if (cardsSubTab && !cardsSubTab.classList.contains("active")) cardsSubTab.click();
+
+        index = 0;
         isOpen = true;
         renderStep();
-        overlay.hidden = false;
-        nextBtn.focus();
         return true;
     }
 
-    function next() {
+    nextBtn.addEventListener("click", function () {
         if (!isOpen) return;
-        if (currentStep >= steps.length - 1) {
-            closeTutorial(true);
+        const step = STEPS[index];
+
+        if (step.action === "navigate" && activeTarget && isVisible(activeTarget)) {
+            // Реально нажимаем подсвеченную вкладку, чтобы игрок увидел сам раздел.
+            activeTarget.click();
             return;
         }
-        currentStep++;
-        renderStep();
-    }
 
-    function previous() {
-        if (!isOpen || currentStep <= 0) return;
-        currentStep--;
-        renderStep();
-    }
+        // Для обычных шагов «Далее» ведёт дальше; демонстрацию атаки можно пропустить.
+        goNext();
+    });
 
-    nextBtn.addEventListener("click", next);
-    backBtn.addEventListener("click", previous);
-    skipBtn.addEventListener("click", function () { closeTutorial(true); });
+    skipBtn.addEventListener("click", function () { close(true); });
+
+    document.addEventListener("click", function (event) {
+        if (!isOpen || !activeTarget || !STEPS[index].action) return;
+        if (activeTarget === event.target || activeTarget.contains(event.target)) {
+            if (advanceTimer) window.clearTimeout(advanceTimer);
+            advanceTimer = window.setTimeout(function () {
+                advanceTimer = null;
+                goNext();
+            }, 120);
+        }
+    }, true);
 
     document.addEventListener("keydown", function (event) {
         if (!isOpen) return;
         if (event.key === "Escape") {
             event.preventDefault();
-            closeTutorial(true);
+            close(true);
         } else if (event.key === "ArrowRight") {
             event.preventDefault();
-            next();
-        } else if (event.key === "ArrowLeft") {
-            event.preventDefault();
-            previous();
+            goNext();
         }
     });
 
+    window.addEventListener("resize", updateSpotlight);
+    window.addEventListener("scroll", function () {
+        if (isOpen) window.setTimeout(updateSpotlight, 50);
+    }, true);
+
     window.addEventListener("mb:slot-ready", function () {
         window.setTimeout(function () {
-            if (!tutorialAlreadyCompleted()) start();
-        }, 450);
+            if (!isCompleted() && isFreshPlayer()) start();
+        }, 500);
     });
 
     window.addEventListener("mb:slot-changing", function () {
-        closeTutorial(false);
+        close(false);
     });
 
     window.MBTutorial = {
+        version: VERSION,
         start: start,
-        close: function () { closeTutorial(true); },
-        isOpen: function () { return isOpen; }
+        close: function () { close(true); },
+        isOpen: function () { return isOpen; },
+        hasCheckpointOrPastProgress: hasCheckpointOrPastProgress
     };
 
-    console.log("[MB tutorial] Базовое обучение загружено.");
+    console.log("[MB tutorial] Interactive beginner tour v2 loaded.");
 })();
