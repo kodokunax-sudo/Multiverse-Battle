@@ -141,6 +141,9 @@ window.MBGetBossEffectsScale = function() {
     return window.MBIsMediumGraphics && window.MBIsMediumGraphics() ? 0.68 : 1;
 };
 window.MBShouldReduceBossEffects = function() {
+    // During Anti-Spiral fights, compact only the active super-VFX render pass on phones.
+    // The temporary scope is set around renderSuperVisuals() and never changes gameplay ticks.
+    if (window.__mbPhoneSuperVfxScope === true) return true;
     try {
         if (window.MBGetGraphicsQuality() === "low" || localStorage.getItem(MB_REDUCED_BOSS_EFFECTS_KEY) === "1") return true;
     } catch (e) { if (window.MBGetGraphicsQuality() === "low") return true; }
