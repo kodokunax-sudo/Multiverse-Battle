@@ -3064,7 +3064,10 @@
         var standImageReady = !!(standImage &&
             Number(standImage.width || standImage.naturalWidth) > 0 &&
             Number(standImage.height || standImage.naturalHeight) > 0);
-        var scale = size / 15;
+        var pocketVisualScale = ctx && ctx.type === "antispiral" &&
+            antiInfo && antiInfo.state === "pocketTransition"
+            ? Math.max(0.08, Math.min(1, Number(state.antiSpiralPocketScale) || 1)) : 1;
+        var scale = size / 15 * pocketVisualScale;
         var healing = state.healState !== "idle";
         var dodging = !!state.isDodging || state.dodgeFlashTimer > 0;
         var attacking = !!(state.combo || state.punch || current < state.attackUntil);
