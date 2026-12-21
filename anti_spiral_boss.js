@@ -743,7 +743,7 @@
         c.strokeStyle = "rgba(218,145,255,.92)";
         c.lineWidth = 1.3;
         c.shadowColor = "#bd68ff";
-        c.shadowBlur = asFrameReduceGraphics ? 1 : 7;
+        c.shadowBlur = asBossGlow(7);
         c.strokeRect(boxX, boxY, boxW, boxH);
         c.shadowBlur = 0;
         c.textAlign = "center";
@@ -2203,13 +2203,13 @@
         if (asClonePhase === "shuffle" && now >= asCloneNextShuffleAt) asShuffleCloneTargets(now);
     }
     function asDrawCloneHunt(c, now) {
-        const reduceGraphics = asFrameReduceGraphics;
+        const reduceGraphics = !!(asFrameReduceGraphics || asFramePhoneGraphics);
         asClones.forEach(function(clone) {
             if (!clone.alive) return;
             c.save();
             c.globalAlpha = .22 + Math.abs(Math.sin(now / 130 + clone.phase)) * .14;
             c.strokeStyle = "#8e67ff"; c.lineWidth = 1.4;
-            c.shadowColor = "#a968ff"; c.shadowBlur = reduceGraphics ? 3 : 14;
+            c.shadowColor = "#a968ff"; c.shadowBlur = asBossGlow(14);
             c.beginPath(); c.ellipse(clone.x, clone.y, 39, 49.4, Math.sin(now / 700 + clone.phase) * .12, 0, Math.PI * 2); c.stroke();
             c.restore();
             asDrawAntiSpiralHead(c, clone.x, clone.y, .86 * 1.3, now + clone.phase * 120, 1);
@@ -3205,7 +3205,20 @@
     let asPerfFrameMaxMs = 0;
     let asPerfSuperTickTotalMs = 0;
     let asPerfSuperRenderTotalMs = 0;
-    let asPerfLastStats = { samples: 0, averageRenderMs: 0, maxRenderMs: 0, averageSuperTickMs: 0, averageSuperRenderMs: 0, attacks: 0, turrets: 0, shards: 0 };
+    let asPerfBossModelTotalMs = 0;
+    let asPerfMugannTotalMs = 0;
+    let asPerfAttackTotalMs = 0;
+    let asPerfParticleTotalMs = 0;
+    let asPerfFrameIntervalTotalMs = 0;
+    let asPerfLastRafTimestamp = 0;
+    let asPerfLastStats = {
+        samples: 0, averageRenderMs: 0, maxRenderMs: 0,
+        averageSuperTickMs: 0, averageSuperRenderMs: 0,
+        averageBossModelMs: 0, averageMugannMs: 0,
+        averageAttacksMs: 0, averageParticlesMs: 0,
+        averageOtherMs: 0, averageFrameIntervalMs: 0,
+        attacks: 0, turrets: 0, shards: 0
+    };
     window.MBGetAntiSpiralPerfStats = function() {
         return {
             samples: asPerfLastStats.samples,
@@ -3213,9 +3226,26 @@
             maxRenderMs: Number(asPerfLastStats.maxRenderMs.toFixed(2)),
             averageSuperTickMs: Number(asPerfLastStats.averageSuperTickMs.toFixed(2)),
             averageSuperRenderMs: Number(asPerfLastStats.averageSuperRenderMs.toFixed(2)),
+            averageBossModelMs: Number(asPerfLastStats.averageBossModelMs.toFixed(2)),
+            averageMugannMs: Number(asPerfLastStats.averageMugannMs.toFixed(2)),
+            averageAttacksMs: Number(asPerfLastStats.averageAttacksMs.toFixed(2)),
+            averageParticlesMs: Number(asPerfLastStats.averageParticlesMs.toFixed(2)),
+            averageOtherMs: Number(asPerfLastStats.averageOtherMs.toFixed(2)),
+            averageFrameIntervalMs: Number(asPerfLastStats.averageFrameIntervalMs.toFixed(2)),
             attacks: asPerfLastStats.attacks,
             turrets: asPerfLastStats.turrets,
-            shards: asPerfLastStats.shards
+            shards: asPerfLastStats.shards,
+            canvasWidth: Number(asCanvas() && asCanvas().width) || 0,
+            canvasHeight: Number(asCanvas() && asCanvas().height) || 0,
+            devicePixelRatio: Number(window.devicePixelRatio) || 1,
+            phoneGraphics: !!(window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode()),
+            graphicsQuality: window.MBGetGraphicsQuality ? window.MBGetGraphicsQuality() : "unknown",
+            gifSource: asBossModelGifPhoneCache ? "phone-cached-canvas" :
+                (asBossModelGifFrame ? "decoded-frame" : (asBossModelGif ? "native-gif-image" : "loading")),
+            gifWidth: asBossModelGifOriginalWidth || Number(asBossModelGif && (asBossModelGif.naturalWidth || asBossModelGif.width)) || 0,
+            gifHeight: asBossModelGifOriginalHeight || Number(asBossModelGif && (asBossModelGif.naturalHeight || asBossModelGif.height)) || 0,
+            gifFrameCount: asBossModelGifFrameCount,
+            gifLastDecodeMs: Number(asBossModelGifDecodeMs.toFixed(2))
         };
     };
 
@@ -3505,21 +3535,69 @@
     let asBossModelGifLoading = false;
     let asBossModelGifDecodeFailed = false;
     let asBossModelGifTimer = null;
+    let asBossModelGifDecodeMs = 0;
+    let asBossModelGifOriginalWidth = 0;
+    let asBossModelGifOriginalHeight = 0;
+    let asBossModelGifPhoneCache = false;
+
+    function asLoadAntiSpiralGifFallback() {
+        if (asBossModelGif || typeof Image === "undefined") return;
+        asBossModelGif = new Image();
+        asBossModelGif.decoding = "async";
+        asBossModelGif.onerror = function () {
+            console.warn("[АНТИСПИРАЛЬЩИК] Не удалось загрузить резервную копию Model/20261218_231100.gif");
+        };
+        asBossModelGif.src = "Model/20261218_231100.gif";
+    }
 
     async function asDecodeAntiSpiralGifFrame(frameIndex) {
         const decoder = asBossModelGifDecoder;
         if (!decoder || asBossModelGifDecodeFailed || asBossModelGifFrameCount < 1) return;
         try {
+            const decodeStartedAt = performance.now();
             const result = await decoder.decode({ frameIndex: frameIndex, completeFramesOnly: true });
+            asBossModelGifDecodeMs = Math.max(0, performance.now() - decodeStartedAt);
             if (decoder !== asBossModelGifDecoder || asBossModelGifDecodeFailed) {
                 try { result.image.close(); } catch (e) {}
                 return;
             }
+
+            const decodedImage = result.image;
+            const imageWidth = Number(decodedImage.displayWidth || decodedImage.width) || 0;
+            const imageHeight = Number(decodedImage.displayHeight || decodedImage.height) || 0;
+            asBossModelGifOriginalWidth = imageWidth;
+            asBossModelGifOriginalHeight = imageHeight;
+
+            // The boss is displayed at roughly 100 CSS pixels high on phones.
+            // Cache each decoded GIF frame once at a device-appropriate texture size,
+            // instead of repeatedly sampling a potentially much larger VideoFrame.
+            let renderFrame = decodedImage;
+            const phoneCache = !!(window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode());
+            if (phoneCache && imageWidth > 0 && imageHeight > 0) {
+                const maxTextureSide = 256;
+                const scale = Math.min(1, maxTextureSide / Math.max(imageWidth, imageHeight));
+                const cacheCanvas = document.createElement("canvas");
+                cacheCanvas.width = Math.max(1, Math.round(imageWidth * scale));
+                cacheCanvas.height = Math.max(1, Math.round(imageHeight * scale));
+                const cacheContext = cacheCanvas.getContext("2d");
+                if (cacheContext) {
+                    cacheContext.imageSmoothingEnabled = true;
+                    cacheContext.imageSmoothingQuality = "medium";
+                    cacheContext.drawImage(decodedImage, 0, 0, cacheCanvas.width, cacheCanvas.height);
+                    renderFrame = cacheCanvas;
+                    asBossModelGifPhoneCache = true;
+                }
+            }
+
             const previousFrame = asBossModelGifFrame;
-            asBossModelGifFrame = result.image;
-            if (previousFrame && previousFrame !== asBossModelGifFrame) {
+            asBossModelGifFrame = renderFrame;
+            if (previousFrame && previousFrame !== renderFrame && typeof previousFrame.close === "function") {
                 try { previousFrame.close(); } catch (e) {}
             }
+            if (renderFrame !== decodedImage && typeof decodedImage.close === "function") {
+                try { decodedImage.close(); } catch (e) {}
+            }
+
             const durationUs = Number(result.image.duration) || 80000;
             const delayMs = Math.max(24, Math.min(1000, durationUs / 1000));
             if (asBossModelGifTimer) clearTimeout(asBossModelGifTimer);
@@ -3529,6 +3607,7 @@
             }, delayMs);
         } catch (error) {
             asBossModelGifDecodeFailed = true;
+            asLoadAntiSpiralGifFallback();
             console.warn("[АНТИСПИРАЛЬЩИК] Ошибка покадрового декодирования GIF; используется резервная загрузка", error);
         }
     }
@@ -3536,15 +3615,13 @@
     function asStartAntiSpiralGif() {
         if (asBossModelGifLoading) return;
         asBossModelGifLoading = true;
-        if (typeof Image !== "undefined") {
-            asBossModelGif = new Image();
-            asBossModelGif.decoding = "async";
-            asBossModelGif.onerror = function () {
-                console.warn("[АНТИСПИРАЛЬЩИК] Не удалось загрузить резервную копию Model/20261218_231100.gif");
-            };
-            asBossModelGif.src = "Model/20261218_231100.gif";
+
+        // Only start the native animated-Image fallback when ImageDecoder is unavailable.
+        // On browsers with ImageDecoder, loading both paths decoded the same GIF twice.
+        if (typeof ImageDecoder !== "function" || typeof fetch !== "function") {
+            asLoadAntiSpiralGifFallback();
+            return;
         }
-        if (typeof ImageDecoder !== "function" || typeof fetch !== "function") return;
         fetch("Model/20261218_231100.gif", { cache: "force-cache" })
             .then(function (response) {
                 if (!response.ok) throw new Error("HTTP " + response.status);
@@ -3566,6 +3643,7 @@
             })
             .catch(function (error) {
                 asBossModelGifDecodeFailed = true;
+                asLoadAntiSpiralGifFallback();
                 console.warn("[АНТИСПИРАЛЬЩИК] Не удалось запустить анимацию GIF", error);
             });
     }
@@ -3754,7 +3832,7 @@
 
     function asDrawRedHeart(c,x,y,now,shot) {
         c.save();c.translate(x,y);c.shadowColor="#ff233f";
-        c.shadowBlur = asFrameReduceGraphics ? 3 : (shot ? 22 : 13);
+        c.shadowBlur = asBossGlow(shot ? 22 : 13);
         c.rotate(Math.sin(now/130)*.12);
         c.fillStyle=shot?"#ff4a52":"#ff203d";
         c.beginPath();c.moveTo(0,8);c.bezierCurveTo(-4,5,-12,-2,-11,-8);c.bezierCurveTo(-10,-16,-2,-15,0,-8);
@@ -4746,8 +4824,15 @@
             window.MBRecordRenderedFrame(rafNow);
         }
         const asPerfStartedAt = performance.now();
+        const asPerfFrameIntervalMs = asPerfLastRafTimestamp
+            ? Math.max(0, rafNow - asPerfLastRafTimestamp) : 0;
+        asPerfLastRafTimestamp = rafNow;
         let asPerfSuperTickFrameMs = 0;
         let asPerfSuperRenderFrameMs = 0;
+        let asPerfBossModelFrameMs = 0;
+        let asPerfMugannFrameMs = 0;
+        let asPerfAttackFrameMs = 0;
+        let asPerfParticleFrameMs = 0;
         // Full graphics retain the original visuals throughout the encounter.
         // cinematic, so selecting it cannot alter the intro animation.
         const graphicsMode = window.__mbBossGraphicsModeForFight;
@@ -4878,14 +4963,19 @@
             c.save();
             asDrawPlatforms(c,now);
             asDrawSeals(c,now);
+            const bossModelStartedAt = performance.now();
             asDrawBoss(c,now);
+            asPerfBossModelFrameMs = Math.max(0, performance.now() - bossModelStartedAt);
+            const mugannStartedAt = performance.now();
             asDrawMuganns(c,now);
+            asPerfMugannFrameMs = Math.max(0, performance.now() - mugannStartedAt);
             if (true) asDrawReassemblyEffect(c,now);
             // The pull is visual as well as physical.
             c.save();c.globalAlpha=.12+.05*Math.sin(now/180);c.strokeStyle="#50cfff";c.lineWidth=1;
             for(let i=0;i<5;i++){c.beginPath();c.arc(asBoss.x,asBoss.y,asBoss.size+18+i*19,0,Math.PI*2);c.stroke();}c.restore();
             if (typeof window.MBIsZenoEraseActive === "function" &&
                 window.MBIsZenoEraseActive("antispiral")) asAttacks.length = 0;
+            const attackLayerStartedAt = performance.now();
             for(let i=asAttacks.length-1;i>=0;i--){
                 const a=asAttacks[i];
                 if (!a.dioStandHitOnce && typeof window.dioAttackTouchesStand === "function" &&
@@ -5545,6 +5635,8 @@
                 }
                 if(a.life<=0||a.x<-80||a.x>480||a.y<-80||a.y>580)asAttacks.splice(i,1);
             }
+            asPerfAttackFrameMs = Math.max(0, performance.now() - attackLayerStartedAt);
+            const particleLayerStartedAt = performance.now();
             for(let i=asParticles.length-1;i>=0;i--){
                 const p=asParticles[i];p.x+=p.vx*asTimeScale;p.y+=p.vy*asTimeScale;p.vx*=Math.pow(.97,asTimeScale);p.vy*=Math.pow(.97,asTimeScale);p.life-=asTimeScale;
                 c.globalAlpha=Math.max(0,p.life/p.maxLife);c.fillStyle=p.color;c.beginPath();c.arc(p.x,p.y,Math.max(.1,p.size*p.life/p.maxLife),0,Math.PI*2);c.fill();
@@ -5553,6 +5645,7 @@
             asDrawDrillShots(c,now);
             c.globalAlpha=1;asDrawHeart(c);
             asDrawChargeAura(c,now);
+            asPerfParticleFrameMs = Math.max(0, performance.now() - particleLayerStartedAt);
             c.globalAlpha=1;
             c.restore();
         }
@@ -5738,6 +5831,11 @@
             asPerfFrameTotalMs += workMs;
             asPerfSuperTickTotalMs += asPerfSuperTickFrameMs;
             asPerfSuperRenderTotalMs += asPerfSuperRenderFrameMs;
+            asPerfBossModelTotalMs += asPerfBossModelFrameMs;
+            asPerfMugannTotalMs += asPerfMugannFrameMs;
+            asPerfAttackTotalMs += asPerfAttackFrameMs;
+            asPerfParticleTotalMs += asPerfParticleFrameMs;
+            asPerfFrameIntervalTotalMs += asPerfFrameIntervalMs;
             if (workMs > asPerfFrameMaxMs) asPerfFrameMaxMs = workMs;
             if (asPerfFrameCount >= 60) {
                 asPerfLastStats = {
@@ -5746,12 +5844,27 @@
                     maxRenderMs: asPerfFrameMaxMs,
                     averageSuperTickMs: asPerfSuperTickTotalMs / asPerfFrameCount,
                     averageSuperRenderMs: asPerfSuperRenderTotalMs / asPerfFrameCount,
+                    averageBossModelMs: asPerfBossModelTotalMs / asPerfFrameCount,
+                    averageMugannMs: asPerfMugannTotalMs / asPerfFrameCount,
+                    averageAttacksMs: asPerfAttackTotalMs / asPerfFrameCount,
+                    averageParticlesMs: asPerfParticleTotalMs / asPerfFrameCount,
+                    averageOtherMs: Math.max(0, asPerfFrameTotalMs / asPerfFrameCount -
+                        asPerfSuperTickTotalMs / asPerfFrameCount -
+                        asPerfSuperRenderTotalMs / asPerfFrameCount -
+                        asPerfBossModelTotalMs / asPerfFrameCount -
+                        asPerfMugannTotalMs / asPerfFrameCount -
+                        asPerfAttackTotalMs / asPerfFrameCount -
+                        asPerfParticleTotalMs / asPerfFrameCount),
+                    averageFrameIntervalMs: asPerfFrameIntervalTotalMs / asPerfFrameCount,
                     attacks: asAttacks.length,
                     turrets: asMuganns.length,
                     shards: asMugannShards.length
                 };
                 asPerfFrameCount = 0; asPerfFrameTotalMs = 0; asPerfFrameMaxMs = 0;
                 asPerfSuperTickTotalMs = 0; asPerfSuperRenderTotalMs = 0;
+                asPerfBossModelTotalMs = 0; asPerfMugannTotalMs = 0;
+                asPerfAttackTotalMs = 0; asPerfParticleTotalMs = 0;
+                asPerfFrameIntervalTotalMs = 0;
             }
         }
         asAnimFrame=asRequestRenderFrame();
