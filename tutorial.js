@@ -268,8 +268,7 @@
     function currentSteps() {
         if (tourType === "bossNotice") return BOSS_NOTICE_STEPS;
         if (tourType === "bossArena") return BOSS_ARENA_STEPS;
-        if (tourType === "pass" || tourType === "upgrades" ||
-            tourType === "fatigue" || tourType === "mastery") return CONTEXT_STEPS[tourType];
+        if (CONTEXT_STEPS[tourType]) return CONTEXT_STEPS[tourType];
         return INTRO_STEPS;
     }
 
