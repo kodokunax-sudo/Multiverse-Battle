@@ -575,15 +575,29 @@
         }
     }
 
+    function isPhoneGraphics() {
+        try { return !!(window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode()); }
+        catch (e) { return false; }
+    }
+    function isCompactGraphics() {
+        try {
+            return isPhoneGraphics() ||
+                !!(window.MBIsMediumGraphics && window.MBIsMediumGraphics()) ||
+                !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
+        } catch (e) { return isPhoneGraphics(); }
+    }
     function nebula(c, x, y, r, color, alpha) {
         if (!(r > 0)) return;
-        var g = c.createRadialGradient(x, y, 0, x, y, r);
-        g.addColorStop(0, color);
-        g.addColorStop(1, "rgba(0,0,0,0)");
         c.save();
         c.globalCompositeOperation = "screen";
         c.globalAlpha = alpha;
-        c.fillStyle = g;
+        if (isCompactGraphics()) c.fillStyle = color;
+        else {
+            var g = c.createRadialGradient(x, y, 0, x, y, r);
+            g.addColorStop(0, color);
+            g.addColorStop(1, "rgba(0,0,0,0)");
+            c.fillStyle = g;
+        }
         c.beginPath();
         c.arc(x, y, r, 0, Math.PI * 2);
         c.fill();
@@ -594,14 +608,17 @@
         var zone = getAvoidanceZone(ctxB);
         if (!zone || !c) return;
         var active = typeof _superState !== "undefined" && _superState.antispiralActive;
+        var compact = isCompactGraphics();
         var t = Number(frameTime) || now();
         c.save();
-        var glow = c.createRadialGradient(zone.x, zone.y, zone.radius * 0.48, zone.x, zone.y, zone.radius * 1.08);
-        glow.addColorStop(0, "rgba(90,175,255,0)");
-        glow.addColorStop(0.78, active ? "rgba(92,184,255,0.012)" : "rgba(92,184,255,0.035)");
-        glow.addColorStop(1, "rgba(92,184,255,0)");
-        c.fillStyle = glow;
-        c.beginPath(); c.arc(zone.x, zone.y, zone.radius * 1.08, 0, Math.PI * 2); c.fill();
+        if (!compact) {
+            var glow = c.createRadialGradient(zone.x, zone.y, zone.radius * 0.48, zone.x, zone.y, zone.radius * 1.08);
+            glow.addColorStop(0, "rgba(90,175,255,0)");
+            glow.addColorStop(0.78, active ? "rgba(92,184,255,0.012)" : "rgba(92,184,255,0.035)");
+            glow.addColorStop(1, "rgba(92,184,255,0)");
+            c.fillStyle = glow;
+            c.beginPath(); c.arc(zone.x, zone.y, zone.radius * 1.08, 0, Math.PI * 2); c.fill();
+        }
         c.globalAlpha = active ? 0.13 : 0.28;
         c.strokeStyle = "#8fcfff"; c.lineWidth = 1;
         c.setLineDash([5, 8]); c.lineDashOffset = -t / 100;
@@ -623,30 +640,39 @@
         if (fade <= 0) return;
 
         var x = f.x, y = f.y, r = f.radius;
+        var compact = isCompactGraphics();
+        var phone = isPhoneGraphics();
         c.save();
         c.beginPath();
         c.arc(x, y, r, 0, Math.PI * 2);
         c.clip();
 
-        // Лёгкая глубина цвета. Не затемняет игровое поле и не прячет снаряды.
-        var atmosphere = c.createRadialGradient(x, y, r * 0.04, x, y, r);
-        atmosphere.addColorStop(0, "rgba(5,8,24,0.12)");
-        atmosphere.addColorStop(0.52, "rgba(13,25,62,0.10)");
-        atmosphere.addColorStop(0.86, "rgba(20,54,94,0.055)");
-        atmosphere.addColorStop(1, "rgba(15,35,70,0)");
         c.globalAlpha = fade;
-        c.fillStyle = atmosphere;
+        if (compact) c.fillStyle = "rgba(12,28,66,0.12)";
+        else {
+            var atmosphere = c.createRadialGradient(x, y, r * 0.04, x, y, r);
+            atmosphere.addColorStop(0, "rgba(5,8,24,0.12)");
+            atmosphere.addColorStop(0.52, "rgba(13,25,62,0.10)");
+            atmosphere.addColorStop(0.86, "rgba(20,54,94,0.055)");
+            atmosphere.addColorStop(1, "rgba(15,35,70,0)");
+            c.fillStyle = atmosphere;
+        }
         c.fillRect(x - r, y - r, r * 2, r * 2);
-
-        // Два мягких облака газа вместо плотной разноцветной заливки.
-        nebula(c, x - r * 0.27, y - r * 0.15, r * 0.57, "rgba(78,75,210,0.15)", fade * 0.52);
-        nebula(c, x + r * 0.25, y + r * 0.19, r * 0.54, "rgba(28,145,205,0.14)", fade * 0.48);
-        nebula(c, x - r * 0.02, y + r * 0.38, r * 0.34, "rgba(80,115,220,0.10)", fade * 0.34);
-
-        // Небольшие звёзды с холодным, почти белым свечением.
-        for (var i = 0; i < 34; i++) {
+        if (!compact) {
+            nebula(c, x - r * 0.27, y - r * 0.15, r * 0.57, "rgba(78,75,210,0.15)", fade * 0.52);
+            nebula(c, x + r * 0.25, y + r * 0.19, r * 0.54, "rgba(28,145,205,0.14)", fade * 0.48);
+            nebula(c, x - r * 0.02, y + r * 0.38, r * 0.34, "rgba(80,115,220,0.10)", fade * 0.34);
+        } else {
+            c.globalAlpha = fade * .18;
+            c.fillStyle = "rgba(78,75,210,0.3)";
+            c.beginPath(); c.arc(x-r*.22,y-r*.1,r*.45,0,Math.PI*2); c.fill();
+            c.fillStyle = "rgba(28,145,205,0.28)";
+            c.beginPath(); c.arc(x+r*.2,y+r*.18,r*.36,0,Math.PI*2); c.fill();
+        }
+        var starCount = phone ? 12 : (compact ? 20 : 34);
+        for (var i = 0; i < starCount; i++) {
             var a = i * 2.399963 + 0.7;
-            var dist = Math.sqrt((i + 0.5) / 34) * r * 0.9;
+            var dist = Math.sqrt((i + 0.5) / starCount) * r * 0.9;
             var sx = x + Math.cos(a) * dist;
             var sy = y + Math.sin(a) * dist;
             var twinkle = 0.66 + 0.34 * Math.sin(t / 260 + i * 1.71);
@@ -665,10 +691,11 @@
         // Тонкие рукава аккреционного диска. Они читаются как вихрь, а не как сетка.
         c.globalCompositeOperation = "lighter";
         c.lineCap = "round";
+        var armSteps = phone ? 28 : (compact ? 48 : 86);
         for (var arm = 0; arm < 2; arm++) {
             c.beginPath();
-            for (var step = 0; step <= 86; step++) {
-                var q = step / 86;
+            for (var step = 0; step <= armSteps; step++) {
+                var q = step / armSteps;
                 var spiralR = r * (0.13 + q * 0.76);
                 var angle = q * Math.PI * 2.65 + arm * Math.PI + t / 1900;
                 var px = x + Math.cos(angle) * spiralR;
@@ -680,7 +707,7 @@
             c.strokeStyle = arm === 0 ? "rgba(122,151,255,0.62)" : "rgba(91,204,238,0.48)";
             c.lineWidth = Math.max(0.8, Math.min(1.7, r * 0.006));
             c.shadowColor = arm === 0 ? "#879cff" : "#66d9ff";
-            c.shadowBlur = 5;
+            c.shadowBlur = phone ? 0 : (compact ? 2 : 5);
             c.stroke();
         }
         c.shadowBlur = 0;
@@ -704,12 +731,15 @@
         c.restore();
 
         // Компактная тёмная сердцевина.
-        var core = c.createRadialGradient(x, y, r * 0.025, x, y, r * 0.2);
-        core.addColorStop(0, "rgba(0,2,12,0.54)");
-        core.addColorStop(0.56, "rgba(2,7,24,0.34)");
-        core.addColorStop(1, "rgba(3,10,30,0)");
         c.globalAlpha = fade;
-        c.fillStyle = core;
+        if (compact) c.fillStyle = "rgba(0,3,16,0.38)";
+        else {
+            var core = c.createRadialGradient(x, y, r * 0.025, x, y, r * 0.2);
+            core.addColorStop(0, "rgba(0,2,12,0.54)");
+            core.addColorStop(0.56, "rgba(2,7,24,0.34)");
+            core.addColorStop(1, "rgba(3,10,30,0)");
+            c.fillStyle = core;
+        }
         c.beginPath();
         c.arc(x, y, r * 0.21, 0, Math.PI * 2);
         c.fill();
@@ -790,7 +820,7 @@
         c.strokeStyle = "rgba(128,177,255,0.74)";
         c.lineWidth = 1.1;
         c.shadowColor = "#6b9cff";
-        c.shadowBlur = 7;
+        c.shadowBlur = isPhoneGraphics() ? 0 : (isCompactGraphics() ? 2 : 7);
         c.setLineDash([9, 13]);
         c.lineDashOffset = -t / 95;
         c.beginPath();
