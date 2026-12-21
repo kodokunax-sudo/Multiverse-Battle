@@ -1489,6 +1489,26 @@ function spawnLSModCapsule() {
     if (typeof playArenaSound === 'function') playArenaSound(600, 'sine', 0.2, 0.08);
 }
 
+function applyLSModToBoth(mod, gerPosition, capsuleX, capsuleY) {
+    // Один подбор усиливает и сердце игрока, и активного GER.
+    activateLSMod(mod);
+
+    var gerApplied = false;
+    if (typeof window.MBGERApplyLivingStoneMod === "function") {
+        try { gerApplied = window.MBGERApplyLivingStoneMod(mod) === true; } catch (e) {}
+    }
+
+    spawnLivingStoneParticles(capsuleX, capsuleY, 20, mod.color, 5);
+    if (gerApplied) {
+        var gerX = gerPosition && Number.isFinite(Number(gerPosition.x))
+            ? Number(gerPosition.x) : capsuleX;
+        var gerY = gerPosition && Number.isFinite(Number(gerPosition.y))
+            ? Number(gerPosition.y) : capsuleY;
+        spawnLivingStoneText(gerX, gerY - 30,
+            "GER · " + mod.icon + " " + mod.name, mod.color, 85);
+    }
+}
+
 function updateLSModCapsules() {
     var gerPosition = null;
     if (typeof window.MBGetGoldExperienceRequiemPosition === "function") {
@@ -1505,19 +1525,16 @@ function updateLSModCapsules() {
         var dy = c.y - livingStonePlayer.y;
         var dist = Math.sqrt(dx * dx + dy * dy);
         if (dist < c.size + 12) {
-            activateLSMod(c.mod);
-            spawnLivingStoneParticles(c.x, c.y, 20, c.mod.color, 5);
+            applyLSModToBoth(c.mod, gerPosition, c.x, c.y);
             lsModCapsules.splice(i, 1);
             continue;
         }
 
-        // GER may collect the same capsule, but each capsule is consumed only once.
-        if (gerPosition && typeof window.MBGERApplyLivingStoneMod === "function") {
+        // Подбор GER выдаёт ту же модификацию и игроку. Неважно, кто коснулся капсулы первым.
+        if (gerPosition) {
             var gerDist = Math.hypot(c.x - Number(gerPosition.x), c.y - Number(gerPosition.y));
-            if (gerDist < c.size + 12 && window.MBGERApplyLivingStoneMod(c.mod) === true) {
-                spawnLivingStoneParticles(c.x, c.y, 20, c.mod.color, 5);
-                spawnLivingStoneText(Number(gerPosition.x) || c.x, (Number(gerPosition.y) || c.y) - 30,
-                    "GER · " + c.mod.icon + " " + c.mod.name, c.mod.color, 85);
+            if (gerDist < c.size + 12) {
+                applyLSModToBoth(c.mod, gerPosition, c.x, c.y);
                 lsModCapsules.splice(i, 1);
                 continue;
             }
