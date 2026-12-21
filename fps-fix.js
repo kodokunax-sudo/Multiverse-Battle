@@ -1,5 +1,5 @@
 // ============================================================
-// FPS-FIX v2.1 — фиксированная симуляция 60 Гц и настраиваемый предел кадров
+// FPS-FIX v3.0 — фиксированная симуляция 60 Гц и настраиваемый предел кадров
 // Лимит кадров не меняет скорость игровых таймеров и механик.
 // ============================================================
 // ПОДКЛЮЧАТЬ ПЕРВЫМ в index.html, ДО всех остальных скриптов!
@@ -30,15 +30,21 @@
     var originalCAF = window.cancelAnimationFrame.bind(window);
 
     // ========== ХРАНИЛИЩЕ CALLBACK'ОВ ==========
-    var rafCallbacks = {};      // { id: callback }
-    var rafIdCounter = 1;       // Счётчик ID
-    var mainLoopId = null;      // ID главного лупа
-    var isRunning = false;      // Запущен ли главный луп
+    var rafCallbacks = {};
+    var hybridCallbacks = {};
+    var rafIdCounter = 1;
+    var hybridIdCounter = 1;
+    var mainLoopId = null;
+    var isRunning = false;
     var lastTime = performance.now();
     var accumulator = 0;
-    // True only for the final fixed simulation step processed in the current browser frame.
-    // Render-heavy loops may use this to simulate every 60 Hz step but draw once per display frame.
     var isLastFixedStep = true;
+    var isHybridSimulationStep = false;
+    var hybridRenderDeltaScale = 1;
+    var hybridRenderAlpha = 1;
+    var lastAcceptedDisplayTime = null;
+    var displayIntervalEMA = FRAME_TIME;
+    var highRefreshDisplay = false;
     var hiddenTimer = null;
 
     function scheduleMainLoop() {
@@ -125,18 +131,29 @@
         }
     }
 
-    // ========== ПРОВЕРКА: ЕСТЬ ЛИ CALLBACK'И? ==========
+    // ========== ПРОВЕРКА И ВЫЗОВ CALLBACK'ОВ ==========
     function hasCallbacks() {
-        for (var id in rafCallbacks) {
-            if (rafCallbacks.hasOwnProperty(id)) return true;
+        return Object.keys(rafCallbacks).length > 0 || Object.keys(hybridCallbacks).length > 0;
+    }
+
+    function runHybridCallbacks(timestamp, simulationStep) {
+        isHybridSimulationStep = !!simulationStep;
+        var ids = Object.keys(hybridCallbacks);
+        for (var i = 0; i < ids.length; i++) {
+            var id = ids[i];
+            var callback = hybridCallbacks[id];
+            if (hybridCallbacks[id] !== callback || typeof callback !== "function") continue;
+            try {
+                callback(timestamp);
+            } catch (error) {
+                console.error("[FPS-FIX] Ошибка hybrid callback (id " + id + "):", error);
+            }
         }
-        return false;
+        isHybridSimulationStep = false;
     }
 
     // ========== ГЛАВНЫЙ ЛУП ==========
     function mainLoop(currentTime) {
-        // Limit browser-frame scheduling without changing the fixed 60 Hz simulation.
-        // An accumulator handles fractional refresh ratios (for example 120 FPS on 144 Hz).
         if (!document.hidden) {
             if (lastDisplayRafTime === null) {
                 lastDisplayRafTime = currentTime;
@@ -144,7 +161,6 @@
             } else {
                 var displayElapsed = Math.max(0, currentTime - lastDisplayRafTime);
                 lastDisplayRafTime = currentTime;
-                // Do not build a backlog when the monitor itself refreshes below the selected cap.
                 displayFrameAccumulator = Math.min(
                     DISPLAY_FRAME_TIME * 2,
                     displayFrameAccumulator + displayElapsed
@@ -155,71 +171,88 @@
                 return;
             }
             displayFrameAccumulator = Math.max(0, displayFrameAccumulator - DISPLAY_FRAME_TIME);
+
+            if (lastAcceptedDisplayTime !== null) {
+                var acceptedElapsed = Math.max(0, currentTime - lastAcceptedDisplayTime);
+                displayIntervalEMA = displayIntervalEMA * 0.75 + acceptedElapsed * 0.25;
+                highRefreshDisplay = DISPLAY_FPS_LIMIT > TARGET_FPS &&
+                    displayIntervalEMA < FRAME_TIME * 0.95;
+            }
+            lastAcceptedDisplayTime = currentTime;
         } else {
             lastDisplayRafTime = null;
+            lastAcceptedDisplayTime = null;
+            displayIntervalEMA = FRAME_TIME;
+            highRefreshDisplay = false;
             displayFrameAccumulator = DISPLAY_FRAME_TIME;
         }
 
         var deltaTime = currentTime - lastTime;
         lastTime = currentTime;
-
-        // ★ Защита от больших скачков (после переключения таба)
-        if (deltaTime > MAX_FRAME_TIME) {
-            deltaTime = MAX_FRAME_TIME;
-        }
-        // ★ Защита от отрицательного deltaTime (редкий баг браузеров)
+        if (deltaTime > MAX_FRAME_TIME) deltaTime = MAX_FRAME_TIME;
         if (deltaTime < 0) deltaTime = 0;
-
         accumulator += deltaTime;
 
-        // ★ Обрабатываем фиксированные кадры
         var framesProcessed = 0;
-        // Freeze the count for this browser frame. accumulator is reduced after each step,
-        // so recalculating the total inside the loop would mark an early step as final.
         var totalStepsDueThisDisplayFrame = Math.min(
             MAX_FRAMES_PER_LOOP,
-            Math.max(1, Math.floor((accumulator + 0.0001) / FRAME_TIME))
+            Math.floor((accumulator + 0.0001) / FRAME_TIME)
+        );
+        hybridRenderDeltaScale = Math.max(
+            0.25,
+            Math.min(2, deltaTime / (FRAME_TIME * Math.max(1, totalStepsDueThisDisplayFrame)))
         );
 
         while (accumulator + 0.0001 >= FRAME_TIME && framesProcessed < MAX_FRAMES_PER_LOOP) {
             isLastFixedStep = framesProcessed >= totalStepsDueThisDisplayFrame - 1;
-            // Копируем callback'и и очищаем хранилище
-            // (чтобы callback'и могли зарегать новый RAF)
+
+            // Legacy requestAnimationFrame callbacks still advance only at fixed 60 Hz.
             var callbacks = [];
             for (var id in rafCallbacks) {
-                if (rafCallbacks.hasOwnProperty(id)) {
+                if (Object.prototype.hasOwnProperty.call(rafCallbacks, id)) {
                     callbacks.push({ id: id, cb: rafCallbacks[id] });
                 }
             }
             rafCallbacks = {};
 
-            // Вызываем все callback'и
             for (var i = 0; i < callbacks.length; i++) {
                 try {
                     callbacks[i].cb(currentTime);
-                } catch(e) {
-                    console.error("[FPS-FIX] Ошибка в callback (id " + callbacks[i].id + "):", e);
+                } catch (error) {
+                    console.error("[FPS-FIX] Ошибка в callback (id " + callbacks[i].id + "):", error);
                 }
             }
+
+            hybridRenderAlpha = highRefreshDisplay
+                ? Math.max(0, Math.min(1, (accumulator - FRAME_TIME) / FRAME_TIME))
+                : 1;
+            if (Object.keys(hybridCallbacks).length > 0) runHybridCallbacks(currentTime, true);
 
             accumulator = Math.max(0, accumulator - FRAME_TIME);
             framesProcessed++;
             stats.framesProcessed++;
         }
 
-        // ★ Если накопилось слишком много — сбрасываем
-        if (accumulator > FRAME_TIME * MAX_FRAMES_PER_LOOP) {
-            accumulator = FRAME_TIME;
+        // Paint between fixed 60 Hz updates on high-refresh displays.
+        if (framesProcessed === 0 && !document.hidden && Object.keys(hybridCallbacks).length > 0) {
+            hybridRenderAlpha = highRefreshDisplay
+                ? Math.max(0, Math.min(1, accumulator / FRAME_TIME))
+                : 1;
+            isLastFixedStep = true;
+            runHybridCallbacks(currentTime, false);
         }
 
-        // Count actual game-render frames, not empty RAF callbacks between fixed 60 Hz steps.
-        if (framesProcessed > 0) recordRenderedFrame(currentTime);
+        if (accumulator > FRAME_TIME * MAX_FRAMES_PER_LOOP) accumulator = FRAME_TIME;
 
-        // ★ Если есть ещё callback'и — продолжаем луп
+        if (Object.keys(hybridCallbacks).length > 0 && !document.hidden) {
+            recordRenderedFrame(currentTime);
+        } else if (framesProcessed > 0) {
+            recordRenderedFrame(currentTime);
+        }
+
         if (hasCallbacks()) {
             scheduleMainLoop();
         } else {
-            // Нет callback'ов — останавливаем луп (экономия батареи)
             isRunning = false;
             mainLoopId = null;
         }
@@ -232,6 +265,10 @@
         lastTime = performance.now();
         accumulator = 0;
         lastDisplayRafTime = null;
+        lastAcceptedDisplayTime = null;
+        displayIntervalEMA = FRAME_TIME;
+        highRefreshDisplay = false;
+        hybridRenderAlpha = 1;
         displayFrameAccumulator = DISPLAY_FRAME_TIME;
         if (document.hidden) scheduleMainLoop();
         else { isRunning = true; mainLoopId = originalRAF(mainLoop); }
@@ -258,6 +295,23 @@
         return id;
     };
 
+    // Opt-in hybrid loop: fixed 60 Hz simulation plus display-rate rendering.
+    window.MBStartHybridLoop = function(callback) {
+        if (typeof callback !== "function") return -1;
+        var id = hybridIdCounter++;
+        hybridCallbacks[id] = callback;
+        if (!isRunning) {
+            isRunning = true;
+            lastTime = performance.now();
+            accumulator = 0;
+            scheduleMainLoop();
+        }
+        return id;
+    };
+    window.MBStopHybridLoop = function(id) {
+        if (id !== null && id !== undefined) delete hybridCallbacks[id];
+    };
+
     // ========== ПЕРЕОПРЕДЕЛЯЕМ cancelAnimationFrame ==========
     window.cancelAnimationFrame = function(id) {
         if (rafCallbacks[id]) {
@@ -273,6 +327,10 @@
             DISPLAY_FPS_LIMIT = nextLimit;
             DISPLAY_FRAME_TIME = 1000 / DISPLAY_FPS_LIMIT;
             lastDisplayRafTime = null;
+            lastAcceptedDisplayTime = null;
+            displayIntervalEMA = FRAME_TIME;
+            highRefreshDisplay = false;
+            hybridRenderAlpha = 1;
             displayFrameAccumulator = DISPLAY_FRAME_TIME;
             lastTime = performance.now();
             accumulator = 0;
@@ -299,12 +357,22 @@
         return isLastFixedStep;
     };
 
+    window.MBIsHybridSimulationStep = function() {
+        return isHybridSimulationStep;
+    };
+    window.MBGetHybridRenderDeltaScale = function() {
+        return hybridRenderDeltaScale;
+    };
+    window.MBGetHybridInterpolationAlpha = function() {
+        return hybridRenderAlpha;
+    };
+
     // ========== ЭКСПОРТ ДЛЯ ОТЛАДКИ ==========
     window.getFPSStats = function() {
         return {
             currentFPS: stats.lastFPS.toFixed(1),
             totalFramesProcessed: stats.framesProcessed,
-            activeCallbacks: Object.keys(rafCallbacks).length,
+            activeCallbacks: Object.keys(rafCallbacks).length + Object.keys(hybridCallbacks).length,
             isRunning: isRunning,
             targetFPS: DISPLAY_FPS_LIMIT,
             simulationFPS: TARGET_FPS
@@ -313,7 +381,7 @@
 
     // ========== ОТЛАДОЧНЫЙ ВЫВОД ==========
     console.log("╔════════════════════════════════════════╗");
-    console.log("║  🎯 FPS-FIX v2.0 загружен              ║");
+    console.log("║  🎯 FPS-FIX v3.0 загружен              ║");
     console.log("║  Целевой FPS: " + TARGET_FPS + "                       ║");
     console.log("║  Статистика: getFPSStats()             ║");
     console.log("╚════════════════════════════════════════╝");
