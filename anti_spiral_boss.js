@@ -88,7 +88,6 @@
     let asUltimateActive = false;
     let asPatternSpawned = false;
     let asControls = null;
-    let asUserPotatoMode = false;
     let asHintElement = null;
     let asOriginalHint = "";
     let asShake = 0;
@@ -522,22 +521,6 @@
         row.id = "antiSpiralControls";
         row.style.cssText = "display:flex;gap:9px;justify-content:center;align-items:stretch;flex-wrap:wrap;width:min(400px,calc(100vw - 24px));margin:7px auto 4px;z-index:5;font-family:Arial,sans-serif;";
         const buttonStyle = "flex:1;min-width:100px;min-height:43px;padding:9px 10px;border:1px solid #5bdcff;border-radius:10px;background:linear-gradient(135deg,#102b51,#241445);color:#fff;font-weight:900;font-size:11px;touch-action:none;user-select:none;-webkit-user-select:none;";
-        const potato = document.createElement("button");
-        potato.type = "button";
-        potato.setAttribute("aria-pressed", asUserPotatoMode ? "true" : "false");
-        potato.style.cssText = buttonStyle + (asUserPotatoMode
-            ? "border-color:#9cff9c;background:linear-gradient(135deg,#16451e,#173d36);"
-            : "border-color:#a6a6b8;background:linear-gradient(135deg,#25283b,#30233f);");
-        potato.textContent = asUserPotatoMode ? "🥔 КАРТОШКА: ВКЛ" : "🥔 КАРТОШКА: ВЫКЛ";
-        potato.addEventListener("click", function() {
-            asUserPotatoMode = !asUserPotatoMode;
-            potato.setAttribute("aria-pressed", asUserPotatoMode ? "true" : "false");
-            potato.textContent = asUserPotatoMode ? "🥔 КАРТОШКА: ВКЛ" : "🥔 КАРТОШКА: ВЫКЛ";
-            potato.style.borderColor = asUserPotatoMode ? "#9cff9c" : "#a6a6b8";
-            potato.style.background = asUserPotatoMode
-                ? "linear-gradient(135deg,#16451e,#173d36)"
-                : "linear-gradient(135deg,#25283b,#30233f)";
-        });
         const jump = document.createElement("button");
         jump.type = "button"; jump.textContent = "⬆ ПРЫЖОК";
         jump.style.cssText = buttonStyle;
@@ -556,9 +539,9 @@
         const hint = document.createElement("div");
         hint.textContent = "WASD / ← → — движение · W / ↑ / ПРОБЕЛ — прыжок · Z/X или кнопка БУР — замедлить время в 2 раза на 1,5 сек. реального времени; затем нажми на арену. Заряд растёт после 3 сек. без урона";
         hint.style.cssText = "flex-basis:100%;color:#b8eaff;text-align:center;font-size:10px;line-height:1.35;";
-        row.appendChild(jump); row.appendChild(drill); row.appendChild(potato); row.appendChild(hint);
+        row.appendChild(jump); row.appendChild(drill); row.appendChild(hint);
         c.parentNode.insertBefore(row, c.nextSibling);
-        asControls = { row: row, jump: jump, drill: drill, potato: potato };
+        asControls = { row: row, jump: jump, drill: drill };
     }
     function asUpdateControls() {
         if (!asControls) return;
@@ -4852,6 +4835,7 @@
         }
         const asPerfStartedAt = performance.now();
         const phoneGraphics = !!(window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode());
+        const potatoGraphics = !!(window.MBIsPotatoGraphicsMode && window.MBIsPotatoGraphicsMode());
         const asPerfFrameIntervalMs = asPerfLastRafTimestamp
             ? Math.max(0, rafNow - asPerfLastRafTimestamp) : 0;
         asPerfLastRafTimestamp = rafNow;
@@ -4879,10 +4863,10 @@
         // Adaptive reductions apply only to the main fight. The pocket-dimension
         // sequence keeps its own renderer and visual quality unchanged.
         const reduceBossEffects = asState === "fight" &&
-            (userReducedBossEffects || asPhoneAdaptiveLowGraphics || asUserPotatoMode);
+            (userReducedBossEffects || asPhoneAdaptiveLowGraphics || potatoGraphics);
         asFrameReduceGraphics = reduceBossEffects;
         asFrameFullGraphics = fullGraphicsForFight;
-        asFramePhoneGraphics = phoneGraphics;
+        asFramePhoneGraphics = phoneGraphics || potatoGraphics;
         asFrameMediumGraphics = mediumGraphics;
         if (reduceBossEffects) {
             // Light mode keeps camera shake and all character models. Remove screen flashes
