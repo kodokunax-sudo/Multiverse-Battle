@@ -525,7 +525,9 @@
         var bodyRadius = window.__mbGERTrainingSwarmActive
             ? Math.max(20, getCompanionSize(null) * 1.3)
             : trainingPlayerHitbox(ctx || getContext());
-        var limit = (Number(wave.width) || 5) * 0.7 + bodyRadius + (alert ? 34 : 0);
+        var livingStoneShockwaveMode = isLivingStoneContext(ctx || getContext());
+        var alertMargin = alert ? (livingStoneShockwaveMode ? 10 : 34) : 0;
+        var limit = (Number(wave.width) || 5) * 0.7 + bodyRadius + alertMargin;
         return Math.abs(distance - radius) < limit
             ? { x: Number(wave.x) || 0, y: Number(wave.y) || 0, axis: "point",
                 distance: Math.abs(distance - radius), attack: wave }
@@ -671,7 +673,8 @@
         var body = window.__mbGERTrainingSwarmActive
             ? Math.max(20, getCompanionSize(null) * 1.3)
             : trainingPlayerHitbox(ctx || getContext());
-        var padding = alert ? 38 : 0;
+        var livingStoneThreatMode = isLivingStoneContext(ctx || getContext());
+        var padding = alert ? (livingStoneThreatMode ? 10 : 38) : 0;
         var ax = Number.isFinite(Number(attack.x)) ? Number(attack.x) : Number(attack.targetX);
         var ay = Number.isFinite(Number(attack.y)) ? Number(attack.y) : Number(attack.targetY);
         if (!Number.isFinite(ax)) ax = Number(attack.originX);
@@ -1046,7 +1049,9 @@
         var bodyRadius = window.__mbGERTrainingSwarmActive
             ? Math.max(20, getCompanionSize(null) * 1.3)
             : trainingPlayerHitbox(ctx || getContext());
-        var limit = (Number(wave.width) || 5) * 0.7 + bodyRadius + (alert ? 34 : 0);
+        var livingStoneShockwaveMode = isLivingStoneContext(ctx || getContext());
+        var alertMargin = alert ? (livingStoneShockwaveMode ? 10 : 34) : 0;
+        var limit = (Number(wave.width) || 5) * 0.7 + bodyRadius + alertMargin;
         return Math.abs(distance - radius) < limit
             ? { x: Number(wave.x) || 0, y: Number(wave.y) || 0, axis: "point",
                 distance: Math.abs(distance - radius), attack: wave }
@@ -1210,14 +1215,17 @@
 
     function chooseSafeCompanionDodge(ctx, incoming) {
         var left = 24, right = 376, top = 18, bottom = 474;
-        // Score complete predicted escape paths across more lanes and distances.
+        var livingStoneDodge = isLivingStoneContext(ctx);
+        // Keep the search cost stable, but inspect the first part of Stone routes
+        // more closely so the planner can recognize a real narrow opening.
         var angles = 24;
-        var distances = [76, 112, 152, 188];
-        var futureTimes = [0, 4, 8, 13, 20, 29, 41, 56, 74];
+        var distances = livingStoneDodge ? [64, 96, 136, 176] : [76, 112, 152, 188];
+        var futureTimes = livingStoneDodge
+            ? [0, 2, 4, 6, 8, 11, 15, 20, 29, 41, 56, 74]
+            : [0, 4, 8, 13, 20, 29, 41, 56, 74];
         var attacks = getAttackList(ctx), waves = getCompanionShockwaves(ctx);
         var boss = getBossPosition(ctx, state.x, state.y);
         var currentSpeed = Math.hypot(Number(state.vx) || 0, Number(state.vy) || 0);
-        var livingStoneDodge = isLivingStoneContext(ctx);
         if (livingStoneDodge && incoming && Number(incoming.time) > 74) {
             futureTimes.push(Math.min(120, Math.round(Number(incoming.time))));
             futureTimes.sort(function (a, b) { return a - b; });
@@ -1270,10 +1278,18 @@
                 score += Math.min(54, Math.max(0, margin)) * 0.72;
                 if (margin < 42) score -= (42 - margin) * 2.8;
                 var bossDistance = Math.hypot(tx - boss.x, ty - boss.y);
-                var bossKeepout = livingStoneDodge ? 126 : 104;
-                if (bossDistance < bossKeepout) score -= (bossKeepout - bossDistance) *
-                    (livingStoneDodge ? 2.6 : 2.2);
-                else score += Math.min(110, bossDistance - bossKeepout) * 0.12;
+                if (livingStoneDodge) {
+                    var currentBossDistance = Math.hypot(state.x - boss.x, state.y - boss.y);
+                    var bossProgress = Math.max(-110, Math.min(110, currentBossDistance - bossDistance));
+                    score += bossProgress * 0.92;
+                    // Fight close enough to hit. Only avoid physically crowding the boss.
+                    score -= Math.min(105, Math.abs(bossDistance - 86)) * 0.48;
+                    if (bossDistance < 43) score -= (43 - bossDistance) * 2.1;
+                } else {
+                    var bossKeepout = 104;
+                    if (bossDistance < bossKeepout) score -= (bossKeepout - bossDistance) * 2.2;
+                    else score += Math.min(110, bossDistance - bossKeepout) * 0.12;
+                }
 
                 if (trainingApi && typeof trainingApi.getDirectionStats === "function" && incoming) {
                     var learnedDirection = companionTrainingDirection(state.x, state.y, tx, ty);
@@ -1351,8 +1367,11 @@
             }
 
             var angle = Math.atan2(awayY, awayX);
-            angle += Math.sin(now() / 620 + state.orbitPhase) * 0.34;
-            var desiredRange = 122 + Math.sin(now() / 510 + state.orbitPhase * 0.7) * 9;
+            angle += Math.sin(now() / 620 + state.orbitPhase) *
+                (isLivingStoneContext(ctx) ? 0.18 : 0.34);
+            var desiredRange = isLivingStoneContext(ctx)
+                ? 86 + Math.sin(now() / 510 + state.orbitPhase * 0.7) * 6
+                : 122 + Math.sin(now() / 510 + state.orbitPhase * 0.7) * 9;
             var goalX = predictedX + Math.cos(angle) * desiredRange;
             var goalY = predictedY + Math.sin(angle) * desiredRange;
 
@@ -3078,7 +3097,9 @@
         }
         if (!cloneMode && state.healState === "idle" && state.stunTimer <= 0) {
             if (state.punch) {
-                if (dodging) {
+                var keepPunchingThroughMinorRisk = isLivingStoneContext(ctx) &&
+                    incoming && Number(incoming.time) > 10 && attackDistance <= 154;
+                if (dodging && !keepPunchingThroughMinorRisk) {
                     state.punch = null;
                     if (state.attackType === "punch" || state.attackType === "sealPunch") state.attackType = null;
                 } else {
@@ -3098,9 +3119,9 @@
             } else if (state.combo) {
                 updateMudaCombo(ctx);
             } else if (!dodging && !state.specialAttack && (ctx.type === "arena" || currentTarget)) {
-                if (current >= (Number(state.nextMudaAt) || 0) && attackDistance >= 72 && attackDistance <= 184) {
+                if (current >= (Number(state.nextMudaAt) || 0) && attackDistance >= 20 && attackDistance <= 184) {
                     beginMudaCombo(ctx, currentTarget, currentCard());
-                } else if (state.attackCooldown <= 0 && attackDistance >= 72 && attackDistance <= 190) {
+                } else if (state.attackCooldown <= 0 && attackDistance >= 14 && attackDistance <= 190) {
                     beginCompanionPunch(ctx, currentTarget);
                 }
             }
