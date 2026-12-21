@@ -4626,7 +4626,35 @@ function generateEnemy() {
         // Wave 1000 intentionally has no manual skip option.
         skipBtn.style.display = Number(wave) === 1000 ? "none" : (alreadyDefeated ? "block" : "none");
     }
-    
+
+    // Notify the optional first-run guide only when a real dedicated fight button exists.
+    // Every-10-wave mini-bosses without a separate arena button are intentionally excluded.
+    if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+        var mbTutorialBossButtonIds = [
+            "startArenaBtn", "startLivingStoneBtn", "startWaystarBtn",
+            "startRogerWB", "startAntiSpiralBossBtn", "startLivingStoneSuperBtn"
+        ];
+        var mbTutorialBossButton = null;
+        for (var mbTutorialBossIndex = 0; mbTutorialBossIndex < mbTutorialBossButtonIds.length; mbTutorialBossIndex++) {
+            var mbCandidate = document.getElementById(mbTutorialBossButtonIds[mbTutorialBossIndex]);
+            if (mbCandidate && mbCandidate.style.display !== "none" &&
+                window.getComputedStyle(mbCandidate).display !== "none") {
+                mbTutorialBossButton = mbCandidate;
+                break;
+            }
+        }
+        if (mbTutorialBossButton) {
+            window.dispatchEvent(new CustomEvent("mb:boss-available", {
+                detail: {
+                    wave: Number(wave) || 0,
+                    buttonId: mbTutorialBossButton.id,
+                    bossName: currentEnemy && currentEnemy.name ? currentEnemy.name : "Босс",
+                    isUniqueBoss: !!isUniqueBoss
+                }
+            }));
+        }
+    }
+
     startBattleMusic(); renderEnemy(); updateStatusDisplay(); updateEnemyStatusDisplay();
     mbScheduleAutoSkipDefeatedBoss(wave, isUniqueBoss);
 }
@@ -6386,7 +6414,10 @@ function switchTab(tabName) {
         if (typeof renderInventory === 'function') renderInventory(); 
         setTimeout(hideFreeSpinsUI, 50); 
     } else { startMainMusic(); } 
-    if (tabName === "other") { renderRebirthInfo(); renderRebirthStats(); renderSettings(); renderSlotsInGame(); } 
+    if (tabName === "other") { renderRebirthInfo(); renderRebirthStats(); renderSettings(); renderSlotsInGame(); }
+    if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("mb:tab-changed", { detail: { tab: tabName } }));
+    }
 }
 function switchSubTab(subtabName, parentTabId) { 
     if (typeof sfxUITab === 'function') sfxUITab(); 
@@ -6414,7 +6445,12 @@ function switchSubTab(subtabName, parentTabId) {
     if (subtabName === "rebirthMain") renderRebirthInfo(); 
     if (subtabName === "rebirthStats") renderRebirthStats(); 
     if (subtabName === "slots") renderSlotsInGame(); 
-    if (subtabName === "settings") renderSettings(); 
+    if (subtabName === "settings") renderSettings();
+    if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("mb:subtab-changed", {
+            detail: { subtab: subtabName, parent: parentTabId }
+        }));
+    }
 }
 function renderAll() { 
     renderMyCards(); 
