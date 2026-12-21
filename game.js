@@ -2693,7 +2693,7 @@ const REBIRTH_REQUIREMENTS = [
 let enemyStatuses = { fireTicks:0, fireDamage:0, poisonDamage:0, bleedMult:1.0, freezeStacks:0, shockChance:0, blindStacks:0 };
 let hasFireArtifact = false, hasCompoundV = {}, skipUsed = false, dekusNerfWaves = 0, currentDialog = null;
 let challenges = [], lastChallengeReset = null;
-const MB_CHALLENGE_VERSION = 4;
+const MB_CHALLENGE_VERSION = 5;
 const MB_CHALLENGE_INTERVAL_MS = 12 * 60 * 60 * 1000;
 const MB_CHALLENGE_COUNT = 3;
 let comboCount = 0, lastClickTime = 0, comboMultiplier = 1;
@@ -3777,6 +3777,7 @@ function createCard(r, options) {
         if (points > maxPoints) maxPoints = points;
         updateChallengeProgress("collectCards", 1);
         if (["Легендарная", "Секретная", "Звёздная"].indexOf(r) !== -1) updateChallengeProgress("rareCards", 1);
+        if (r === "Мифическая") updateChallengeProgress("mythicCards", 1);
     }
     return { id: Date.now() + Math.random() * 10000, name: n, rarity: r, damage: d, hp: hp, sellPrice: sp, speed: spd, ability: a, universe: u, unsellable: uns, preGroup: r === "Звёздная" ? (template.preGroup || "Секретная") : (template.preGroup || null), patchId: template.patchId || null, minRebirth: template.minRebirth || minRebirth, statusAbility: template.statusAbility || null, extraStatus: template.extraStatus || null, superAbility: template.superAbility || null, mastery: 1, masteryExp: 0, gurrenCard: template.gurrenCard === true, gurrenLevel: template.gurrenCard === true ? Math.max(1, Math.min(8, Number(template.gurrenLevel) || 1)) : null, gurrenUnlockedLevel: template.gurrenCard === true ? 1 : null, gurrenProgressionVersion: template.gurrenCard === true ? 1 : null };
 }
@@ -6340,35 +6341,33 @@ function mbGrantChallengeReward(ch) {
     showChallengeCompletionNotification(ch,summary);
 }
 function mbRecordChallengeGachaCard(card) {
+    if (!card) return;
     updateChallengeProgress("gachaSpins", 1);
-    if (card && ["Мифическая", "Легендарная", "Секретная", "Звёздная"].indexOf(card.rarity) !== -1) {
-        updateChallengeProgress("highRaritySpins", 1);
-    }
 }
 function genChallenges() {
     var pool=[
-        {name:"Охота на титанов",description:"Победи 20 боссов. Обычные победы не засчитываются.",icon:"👹",tier:"rare",type:"bossKills",target:20,rewards:{stars:80000,exp:450,freeSpins:2,legendaryTokens:1}},
-        {name:"Покоритель арены",description:"Одержи 120 побед в обычных или АФК-боях.",icon:"⚔️",tier:"rare",type:"wins",target:120,rewards:{stars:110000,exp:650,freeSpins:2}},
-        {name:"Звёздный капитал",description:"Заработай 75 000 звёзд за время действия контракта.",icon:"💰",tier:"epic",type:"earnPoints",target:75000,rewards:{stars:150000,exp:700,freeSpins:2,legendaryTokens:1}},
-        {name:"Разрушитель миров",description:"Нанеси суммарно 1 500 000 урона в бою.",icon:"💥",tier:"epic",type:"bigDamage",target:1500000,rewards:{stars:170000,exp:850,freeSpins:1,secretTokens:1}},
-        {name:"Новый уровень силы",description:"Подними уровень игрока ещё на 4 уровня.",icon:"📈",tier:"rare",type:"levelUp",target:4,dynamicTarget:"playerLevel",rewards:{stars:125000,exp:800,freeSpins:2,legendaryTokens:1}},
-        {name:"Искусство отдыха",description:"Трижды полностью обнули усталость кнопкой отдыха.",icon:"🧘",tier:"rare",type:"fatigueZero",target:3,rewards:{stars:75000,exp:500,freeSpins:2}},
-        {name:"Коллекционер без тормозов",description:"Получи 10 новых карт любым способом.",icon:"🎴",tier:"rare",type:"collectCards",target:10,rewards:{stars:115000,exp:650,freeSpins:3}},
-        {name:"Пальцы мультивселенной",description:"Сделай 6 000 боевых кликов.",icon:"👆",tier:"common",type:"totalClicksGoal",target:6000,rewards:{stars:90000,exp:500,freeSpins:2}},
-        {name:"Крутильщик",description:"Проведи 6 успешных круток любого типа.",icon:"🎰",tier:"epic",type:"gachaSpins",target:6,rewards:{stars:130000,exp:700,freeSpins:2,secretTokens:1}},
-        {name:"Пробуждение мастерства",description:"Повышай суммарное мастерство карт на 4 уровня.",icon:"⭐",tier:"epic",type:"masteryLevels",target:4,rewards:{stars:180000,exp:850,freeSpins:2,legendaryTokens:1,powerPoints:15}},
-        {name:"За горизонтом",description:"Продвинь личный рекорд ещё на 75 волн.",icon:"🌊",tier:"legendary",type:"waveReach",target:75,dynamicTarget:"highestWave",rewards:{stars:220000,exp:900,freeSpins:2,secretTokens:1,starTokens:1}},
-        {name:"Охота за редкостями",description:"Получи 3 легендарные, секретные или звёздные карты.",icon:"💎",tier:"legendary",type:"rareCards",target:3,rewards:{stars:210000,exp:900,freeSpins:2,legendaryTokens:1,secretTokens:1,powerPoints:10}},
-        {name:"Комбо на пределе",description:"Достигни серии из 50 боевых кликов подряд, не прерывая комбо.",icon:"⚡",tier:"epic",type:"comboPeak",target:50,rewards:{stars:145000,exp:700,freeSpins:2,legendaryTokens:1}},
-        {name:"Критическая масса",description:"Нанеси 20 критических ударов по противникам.",icon:"💥",tier:"rare",type:"criticalHits",target:20,rewards:{stars:125000,exp:600,freeSpins:2}},
-        {name:"Шестеро в деле",description:"Одержи 8 побед в обычных боях с полным отрядом из 6 карт.",icon:"🛡️",tier:"epic",type:"fullTeamWins",target:8,rewards:{stars:175000,exp:800,freeSpins:2,legendaryTokens:1,powerPoints:5}},
-        {name:"Соло-рейд",description:"Победи 5 противников, оставив в активном отряде только одну карту.",icon:"🗡️",tier:"epic",type:"soloWins",target:5,rewards:{stars:185000,exp:850,freeSpins:2,secretTokens:1}},
-        {name:"Хранитель рубежа",description:"Победи 2 боссов на контрольных волнах, кратных 50.",icon:"🏰",tier:"legendary",type:"checkpointBosses",target:2,rewards:{stars:220000,exp:900,freeSpins:2,secretTokens:1}},
-        {name:"Освободи хранилище",description:"Продай 5 карт. Звёздные карты не учитываются.",icon:"♻️",tier:"common",type:"cardsSold",target:5,rewards:{stars:85000,exp:450,freeSpins:2}},
-        {name:"Победа почти без царапин",description:"Победи 2 боссов, сохранив не менее 80% максимального HP.",icon:"💚",tier:"legendary",type:"highHpBossWins",target:2,rewards:{stars:230000,exp:950,freeSpins:2,secretTokens:1,powerPoints:10}},
-        {name:"Охота за мифами",description:"Получи из гачи 1 карту мифической редкости или выше.",icon:"🌌",tier:"legendary",type:"highRaritySpins",target:1,rewards:{stars:200000,exp:850,freeSpins:2,secretTokens:1}},
-        {name:"Автопилот не спит",description:"Заверши 30 успешных волн в АФК-режиме.",icon:"🤖",tier:"rare",type:"afkWinsGoal",target:30,rewards:{stars:140000,exp:700,freeSpins:2}},
-        {name:"АФК-боссхантер",description:"Победи 3 боссов в АФК-режиме. Обычные волны не засчитываются.",icon:"🦾",tier:"epic",type:"afkBossesGoal",target:3,rewards:{stars:190000,exp:850,freeSpins:2,legendaryTokens:1}}
+        {name:"Охота на титанов",description:"Победи 20 боссов. Обычные победы не засчитываются.",icon:"👹",tier:"rare",type:"bossKills",target:40,rewards:{"stars":22000,"exp":150,"freeSpins":1}},
+        {name:"Покоритель арены",description:"Одержи 120 побед в обычных или АФК-боях.",icon:"⚔️",tier:"rare",type:"wins",target:250,rewards:{"stars":18000,"exp":120,"freeSpins":1}},
+        {name:"Звёздный капитал",description:"Заработай 75 000 звёзд за время действия контракта.",icon:"💰",tier:"epic",type:"earnPoints",target:300000,rewards:{"stars":20000,"exp":150,"freeSpins":1}},
+        {name:"Разрушитель миров",description:"Нанеси суммарно 1 500 000 урона в бою.",icon:"💥",tier:"epic",type:"bigDamage",target:15000000,rewards:{"stars":25000,"exp":180,"freeSpins":1}},
+        {name:"Новый уровень силы",description:"Подними уровень игрока ещё на 4 уровня.",icon:"📈",tier:"rare",type:"levelUp",target:10,dynamicTarget:"playerLevel",rewards:{"stars":18000,"exp":140,"freeSpins":1}},
+        {name:"Искусство отдыха",description:"Трижды полностью обнули усталость кнопкой отдыха.",icon:"🧘",tier:"rare",type:"fatigueZero",target:8,rewards:{"stars":10000,"exp":80}},
+        {name:"Коллекционер без тормозов",description:"Получи 10 новых карт любым способом.",icon:"🎴",tier:"rare",type:"collectCards",target:25,rewards:{"stars":16000,"exp":110,"freeSpins":1}},
+        {name:"Пальцы мультивселенной",description:"Сделай 6 000 боевых кликов.",icon:"👆",tier:"common",type:"totalClicksGoal",target:25000,rewards:{"stars":12000,"exp":80,"freeSpins":1}},
+        {name:"Крутильщик",description:"Проведи 6 успешных круток любого типа.",icon:"🎰",tier:"epic",type:"gachaSpins",target:25,rewards:{"stars":18000,"exp":130,"freeSpins":1}},
+        {name:"Пробуждение мастерства",description:"Повышай суммарное мастерство карт на 4 уровня.",icon:"⭐",tier:"epic",type:"masteryLevels",target:12,rewards:{"stars":26000,"exp":200,"freeSpins":1}},
+        {name:"За горизонтом",description:"Продвинь личный рекорд ещё на 75 волн.",icon:"🌊",tier:"legendary",type:"waveReach",target:250,dynamicTarget:"highestWave",rewards:{"stars":30000,"exp":220,"freeSpins":1}},
+        {name:"Охота за редкостями",description:"Получи 3 легендарные, секретные или звёздные карты.",icon:"💎",tier:"legendary",type:"rareCards",target:10,rewards:{"stars":30000,"exp":220,"freeSpins":1}},
+        {name:"Комбо на пределе",description:"Достигни серии из 50 боевых кликов подряд, не прерывая комбо.",icon:"⚡",tier:"epic",type:"comboPeak",target:100,rewards:{"stars":15000,"exp":100,"freeSpins":1}},
+        {name:"Критическая масса",description:"Нанеси 20 критических ударов по противникам.",icon:"💥",tier:"rare",type:"criticalHits",target:75,rewards:{"stars":14000,"exp":100,"freeSpins":1}},
+        {name:"Шестеро в деле",description:"Одержи 8 побед в обычных боях с полным отрядом из 6 карт.",icon:"🛡️",tier:"epic",type:"fullTeamWins",target:25,rewards:{"stars":20000,"exp":150,"freeSpins":1}},
+        {name:"Соло-рейд",description:"Победи 5 противников, оставив в активном отряде только одну карту.",icon:"🗡️",tier:"epic",type:"soloWins",target:15,rewards:{"stars":22000,"exp":160,"freeSpins":1}},
+        {name:"Хранитель рубежа",description:"Победи 2 боссов на контрольных волнах, кратных 50.",icon:"🏰",tier:"legendary",type:"checkpointBosses",target:6,rewards:{"stars":32000,"exp":230,"freeSpins":1}},
+        {name:"Освободи хранилище",description:"Продай 5 карт. Звёздные карты не учитываются.",icon:"♻️",tier:"common",type:"cardsSold",target:20,rewards:{"stars":8000,"exp":60}},
+        {name:"Победа почти без царапин",description:"Победи 2 боссов, сохранив не менее 80% максимального HP.",icon:"💚",tier:"legendary",type:"highHpBossWins",target:8,rewards:{"stars":35000,"exp":250,"freeSpins":1}},
+        {name:"Мифическая коллекция",description:"Получи 10 карт мифической редкости любым способом. Засчитываются только настоящие карты, не предпросмотр.",icon:"🌌",tier:"legendary",type:"mythicCards",target:1,rewards:{stars:200000,exp:850,freeSpins:2,secretTokens:1}},
+        {name:"Автопилот не спит",description:"Заверши 30 успешных волн в АФК-режиме.",icon:"🤖",tier:"rare",type:"afkWinsGoal",target:150,rewards:{"stars":16000,"exp":110,"freeSpins":1}},
+        {name:"АФК-боссхантер",description:"Победи 3 боссов в АФК-режиме. Обычные волны не засчитываются.",icon:"🦾",tier:"epic",type:"afkBossesGoal",target:12,rewards:{"stars":28000,"exp":200,"freeSpins":1}}
     ];
     var shuffled=pool.slice();
     for(var i=shuffled.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var swap=shuffled[i];shuffled[i]=shuffled[j];shuffled[j]=swap;}
