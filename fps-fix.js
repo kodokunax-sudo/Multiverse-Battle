@@ -16,8 +16,11 @@
     window._fpsFixLoaded = true;
 
     // ========== НАСТРОЙКИ ==========
-    var TARGET_FPS = 60;                    // Целевой FPS
+    var TARGET_FPS = 60;                    // Fixed simulation rate; never changes with the display cap.
     var FRAME_TIME = 1000 / TARGET_FPS;     // ~16.67 мс
+    var DISPLAY_FPS_LIMIT = 60;             // User-selectable cap for the outer browser-frame loop.
+    var DISPLAY_FRAME_TIME = 1000 / DISPLAY_FPS_LIMIT;
+    var lastAcceptedDisplayTime = null;
     var MAX_FRAME_TIME = 1000;              // Подхватываем фоновые интервалы без потери всего прошедшего времени
     var MAX_FRAMES_PER_LOOP = 60;           // Ограниченный догон симуляции после фоновой паузы
 
@@ -54,8 +57,72 @@
         framesProcessed: 0,
         lastFPS: 0,
         lastFPSTime: performance.now(),
-        frameCount: 0
+        frameCount: 0,
+        lastRenderedAt: 0
     };
+
+    var lastCountedFrameTimestamp = -Infinity;
+    var fpsCounterElement = null;
+    var fpsCounterTimer = null;
+    var fpsCounterVisible = false;
+
+    function updateFpsCounterText() {
+        if (!fpsCounterElement) return;
+        if (stats.lastRenderedAt && performance.now() - stats.lastRenderedAt > 1000) {
+            stats.lastFPS = 0;
+        }
+        fpsCounterElement.textContent = "FPS: " + (stats.lastRenderedAt ? Math.round(stats.lastFPS) : 0);
+    }
+
+    function ensureFpsCounter() {
+        if (fpsCounterElement || !document.body) return fpsCounterElement;
+        fpsCounterElement = document.createElement("div");
+        fpsCounterElement.id = "mbFpsCounter";
+        fpsCounterElement.setAttribute("aria-label", "Текущая частота кадров");
+        fpsCounterElement.setAttribute("role", "status");
+        fpsCounterElement.style.cssText =
+            "position:fixed;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));" +
+            "z-index:2147483647;display:none;padding:6px 9px;border:1px solid rgba(120,220,255,.45);" +
+            "border-radius:8px;background:rgba(5,12,22,.82);color:#b9f4ff;" +
+            "font:900 12px/1.2 monospace;letter-spacing:.3px;pointer-events:none;" +
+            "box-shadow:0 2px 12px rgba(0,0,0,.3);";
+        document.body.appendChild(fpsCounterElement);
+        return fpsCounterElement;
+    }
+
+    function setFpsCounterVisible(visible) {
+        fpsCounterVisible = !!visible;
+        if (fpsCounterTimer !== null) {
+            clearInterval(fpsCounterTimer);
+            fpsCounterTimer = null;
+        }
+        if (!fpsCounterVisible) {
+            if (fpsCounterElement) fpsCounterElement.style.display = "none";
+            return;
+        }
+        ensureFpsCounter();
+        if (!fpsCounterElement) return;
+        fpsCounterElement.style.display = "block";
+        updateFpsCounterText();
+        fpsCounterTimer = setInterval(updateFpsCounterText, 250);
+    }
+
+    function recordRenderedFrame(frameTimestamp) {
+        var stamp = Number.isFinite(Number(frameTimestamp)) ? Number(frameTimestamp) : performance.now();
+        // One browser paint can include both the fixed-step loop and a direct-render callback.
+        if (Math.abs(stamp - lastCountedFrameTimestamp) < 0.5) return;
+        lastCountedFrameTimestamp = stamp;
+        stats.frameCount++;
+        stats.lastRenderedAt = performance.now();
+        var now = performance.now();
+        var statsElapsed = now - stats.lastFPSTime;
+        if (statsElapsed >= 1000) {
+            stats.lastFPS = stats.frameCount * 1000 / statsElapsed;
+            stats.frameCount = 0;
+            stats.lastFPSTime = now;
+            if (fpsCounterVisible) updateFpsCounterText();
+        }
+    }
 
     // ========== ПРОВЕРКА: ЕСТЬ ЛИ CALLBACK'И? ==========
     function hasCallbacks() {
@@ -67,6 +134,16 @@
 
     // ========== ГЛАВНЫЙ ЛУП ==========
     function mainLoop(currentTime) {
+        // Limit browser-frame scheduling without changing the fixed 60 Hz simulation.
+        // On a 120 Hz screen, a 60 cap accepts every second browser frame; on slower
+        // screens the physical refresh rate remains the natural upper bound.
+        if (!document.hidden && lastAcceptedDisplayTime !== null &&
+            currentTime - lastAcceptedDisplayTime < DISPLAY_FRAME_TIME - 0.5) {
+            scheduleMainLoop();
+            return;
+        }
+        if (!document.hidden) lastAcceptedDisplayTime = currentTime;
+
         var deltaTime = currentTime - lastTime;
         lastTime = currentTime;
 
@@ -119,15 +196,8 @@
             accumulator = FRAME_TIME;
         }
 
-        // ★ Статистика FPS (обновляется раз в секунду)
-        stats.frameCount++;
-        var now = performance.now();
-        var statsElapsed = now - stats.lastFPSTime;
-        if (statsElapsed >= 1000) {
-            stats.lastFPS = stats.frameCount * 1000 / statsElapsed;
-            stats.frameCount = 0;
-            stats.lastFPSTime = now;
-        }
+        // Count actual game-render frames, not empty RAF callbacks between fixed 60 Hz steps.
+        if (framesProcessed > 0) recordRenderedFrame(currentTime);
 
         // ★ Если есть ещё callback'и — продолжаем луп
         if (hasCallbacks()) {
@@ -145,6 +215,7 @@
         if (mainLoopId !== null) { originalCAF(mainLoopId); mainLoopId = null; }
         lastTime = performance.now();
         accumulator = 0;
+        lastAcceptedDisplayTime = null;
         if (document.hidden) scheduleMainLoop();
         else { isRunning = true; mainLoopId = originalRAF(mainLoop); }
     });
@@ -177,6 +248,23 @@
         }
     };
 
+    // ========== НАСТРОЙКИ ЛИМИТА И СЧЁТЧИКА FPS ==========
+    window.MBSetFPSLimit = function(value) {
+        var nextLimit = Number(value);
+        if ([30, 60, 120].indexOf(nextLimit) === -1) nextLimit = 60;
+        if (nextLimit !== DISPLAY_FPS_LIMIT) {
+            DISPLAY_FPS_LIMIT = nextLimit;
+            DISPLAY_FRAME_TIME = 1000 / DISPLAY_FPS_LIMIT;
+            lastAcceptedDisplayTime = null;
+            lastTime = performance.now();
+            accumulator = 0;
+        }
+        return DISPLAY_FPS_LIMIT;
+    };
+    window.MBGetFPSLimit = function() { return DISPLAY_FPS_LIMIT; };
+    window.MBSetFPSCounterVisible = setFpsCounterVisible;
+    window.MBRecordRenderedFrame = recordRenderedFrame;
+
     // ========== DIRECT RAF ДЛЯ ТЯЖЁЛЫХ МОБИЛЬНЫХ БОЁВ ==========
     // This bypasses the fixed-step catch-up queue only for callers that opt in.
     // Ordinary game loops continue using the wrapped requestAnimationFrame below.
@@ -200,7 +288,8 @@
             totalFramesProcessed: stats.framesProcessed,
             activeCallbacks: Object.keys(rafCallbacks).length,
             isRunning: isRunning,
-            targetFPS: TARGET_FPS
+            targetFPS: DISPLAY_FPS_LIMIT,
+            simulationFPS: TARGET_FPS
         };
     };
 
