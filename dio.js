@@ -444,7 +444,11 @@ function dioGetStandPosition(ctxB){
  ctxB=ctxB||((typeof getBossContext==="function")?getBossContext():null);if(!ctxB||typeof ctxB.getHeartX!=="function"||typeof ctxB.getHeartY!=="function")return null;
  var px=Number(ctxB.getHeartX())||0,py=Number(ctxB.getHeartY())||0;
  if(typeof _superState!=="undefined"&&_superState.dioMudaActive&&_superState.dioMudaMode==="melee"&&isFinite(Number(_superState.dioMudaStandX))&&isFinite(Number(_superState.dioMudaStandY)))return{x:Number(_superState.dioMudaStandX),y:Number(_superState.dioMudaStandY),radius:7};
-  return{x:px+(px>300?-20:20),y:py-8,radius:7};
+ // Совпадает с прежним положением декоративного сердца в battle.js:
+ // translate(size * 0.95, -size * 0.35) относительно центра игрока.
+ var playerSize=ctxB.getHeartSize?Number(ctxB.getHeartSize()):14;
+ if(!isFinite(playerSize)||playerSize<=0)playerSize=14;
+ return{x:px+playerSize*0.95,y:py-2-playerSize*0.35,radius:7};
 }
 window.getDioStandPosition=dioGetStandPosition;
 function dioIsKnifeWindupActive(){return typeof _superState!=="undefined"&&!!_superState.dioMudaActive&&_superState.dioMudaMode==="knives"&&performance.now()-(_superState.dioMudaStartedAt||0)<2000;}
