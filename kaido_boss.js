@@ -6,6 +6,7 @@ var touchId = null, touchPoint = null, controlsLocked = null;
 var canvas = null, ctx = null, gifNodes = {}, gifLayer = null, fireGifNodes = [];
 var ASSET = "kaido/";
 var ATTACK_PAUSE=1500, VORTEX_PAUSE=500, GRAB_DELAY=300, GRAB_DASH_MS=350, GRAB_SPEED=1000;
+var KAIDO_BASE_PLAYER_SPEED=2.4, BEAST_WILL_COOLDOWN=7000, BEAST_WILL_TRIGGER_Y=500*(1-.15), BEAST_WILL_BASE_CHANCE=.10;
 var VORTEX_ROTATION_OFFSET=-Math.PI/2;
 var VORTEX_SPEED=84, VORTEX_RENDER_SIZE=72, VORTEX_HIT_RADIUS=33, VORTEX_PULL_RADIUS=150;
 var RUMBLE_MAX_RADIUS=100, RUMBLE_HIT_RADIUS=20;
@@ -89,7 +90,7 @@ function makeState() {
     active:false, phase:"", started:0, last:0, now:0, player:{x:200,y:410,size:14,hitbox:4,vx:0,vy:0,hp:1,maxHp:1,speed:1.2,invulnUntil:0}, bullets:[], nextShotAt:0, particles:[], texts:[], rings:[], shake:0, flash:0, flashColor:"#fff", boss:{x:200,y:112,angle:0,scale:1,alpha:1,moveUntil:0,moveTarget:200},
     hp:0,maxHp:0, fakeHp:1, vortexReadyAt:0, dialogue:"", dialogueAt:0, dialogueIndex:0, transitionAt:0, fallStartAt:0, fallImpactPlayed:false, autoAttackUnlocked:false, vortexHazards:[],
     attack:null, attacks:[], nextAttackAt:0, cooldowns:{}, roarBoostUntil:0, antiHealUntil:0, stunUntil:0,
-    beastFires:[], bottomPresenceMs:0,
+    beastFires:[], bottomPresenceMs:0, beastWillChanceBoostUntil:0,
     dodge:null, dodgeCooldownUntil:0, dodgeTrails:[],
     playerHpLast:0, slashAudioAt:0, dragon:false, invulnerable:false, biteAt:0, breathAt:0,
     lastDamageAt:0, attackCount:0, deathDone:false, clickCount:0, movePhase:0
@@ -127,7 +128,7 @@ function beginPhase2() {
   canvas=document.getElementById("arenaCanvas");if(!canvas)return;
   ctx=canvas.getContext("2d");if(!ctx)return;ensureGifNodes();
   var inheritedHp=Math.max(1,Number(arenaHP)||1), inheritedMax=Math.max(1,Number(arenaMaxHP)||1);
-  var inheritedSize=heart.size, inheritedHitbox=heart.hitbox, inheritedSpeed=heartSpeed;
+  var inheritedSize=heart.size, inheritedHitbox=heart.hitbox;
   var bossMax=Math.max(1000,Number(arenaBossOriginalMaxHP)||133035);
   var menuMusicWasPlaying=false;
   try { menuMusicWasPlaying=typeof currentMusic!=="undefined"&&!!currentMusic&&!currentMusic.paused; } catch(e) {}
@@ -138,7 +139,7 @@ function beginPhase2() {
   window.__mbExclusiveBossMusicOwner="kaido";
   if(typeof window.stopAllMusic==="function"){try{window.stopAllMusic();}catch(e){}}
   S.player.hp=Math.min(inheritedHp,inheritedMax);S.player.maxHp=inheritedMax;
-  S.player.size=inheritedSize;S.player.hitbox=inheritedHitbox;S.player.speed=inheritedSpeed;
+  S.player.size=inheritedSize;S.player.hitbox=inheritedHitbox;S.player.speed=KAIDO_BASE_PLAYER_SPEED;
   S.boss.x=200;S.boss.y=115;
   bindInput();setSkillControlsLocked(true);
   if(typeof initSuperState==="function")initSuperState();
@@ -308,10 +309,10 @@ function attackRoar(now) {
   S.cooldowns.roar=now+2000; S.boss.shakeUntil=now+5000;
 }
 function attackBeastWill(now){
-  var count=3+Math.floor(Math.random()*3),marks=[];
+  var count=4+Math.floor(Math.random()*4),marks=[];
   for(var i=0;i<count;i++)marks.push({x:48+Math.random()*304,y:410+Math.random()*48,radius:35,struck:false,lightningAt:0});
   S.attack={type:"beastWill",start:now,end:now+3000,marks:marks,warningUntil:now+800,nextStrikeAt:now+800,nextWaveAt:now, strikeCount:0,lightning:null};
-  S.cooldowns.beastWill=now+10000;S.boss.shakeUntil=now+3000;play("rumble",true);
+  S.cooldowns.beastWill=now+BEAST_WILL_COOLDOWN;S.boss.shakeUntil=now+3000;play("rumble",true);
 }
 function attackRumble(now){
   S.attack={type:"rumble",start:now,end:now+3000,waveIndex:0,waves:[]};
@@ -322,6 +323,11 @@ function attackRumble(now){
 function attackBreath(now, special) {
   var targetX=clamp(player().x,35,365);
   S.attack={type:"breath",start:now,end:now+(special?1100:1000),targetX:targetX,special:!!special,hit:false};
+  // Dragon Breath trims two seconds from the remaining Beast Will cooldown,
+  // then raises its chance to at least 5x base for the next three seconds.
+  var beastWillReadyAt=Number(S.cooldowns.beastWill)||now;
+  S.cooldowns.beastWill=Math.max(now,beastWillReadyAt-2000);
+  S.beastWillChanceBoostUntil=now+3000;
   S.boss.shakeUntil=now+1000; S.breathAt=now; play("boom",true);
 }
 function attackVortex(now) {
@@ -370,8 +376,11 @@ function chooseAttack(now) {
   var close=Math.hypot(player().x-S.boss.x,player().y-S.boss.y)<105;
   var noDamage=now-(S.lastPlayerHitAt||S.started)>10000;
   if(S.attackCount===0){if(Math.random()<.5)attackVortexSlash(now);else attackRoar(now);S.attackCount++;return;}
-  var bottomBoost=(S.bottomPresenceMs||0)>=2200?3:1;
-  if(now>=(S.cooldowns.beastWill||0)&&Math.random()<.10*bottomBoost){attackBeastWill(now);return;}
+  var inBottomTriggerZone=(S.bottomPresenceMs||0)>=2200;
+  var bottomBoost=inBottomTriggerZone?3:1;
+  var beastWillChance=BEAST_WILL_BASE_CHANCE*bottomBoost;
+  if(now<(S.beastWillChanceBoostUntil||0))beastWillChance=Math.max(beastWillChance,BEAST_WILL_BASE_CHANCE*5);
+  if(now>=(S.cooldowns.beastWill||0)&&Math.random()<beastWillChance){attackBeastWill(now);return;}
   if(now>=(S.cooldowns.grab||0)&&Math.random()<(noDamage?.30:.10)){attackGrab(now);return;}
   // Рев выбирается с отдельным шансом 50%, только пока игрок находится сверху.
   if(player().y<250&&now>=(S.cooldowns.rumble||0)&&now>=(S.rumbleRollAfter||0)){
@@ -516,8 +525,8 @@ function updateAttack(now,dt) {
       var mark=available[Math.floor(Math.random()*available.length)];mark.struck=true;mark.lightningAt=now;
       if(Math.hypot(player().x-mark.x,player().y-mark.y)<=mark.radius+Math.max(4,player().hitbox)){
         damagePlayer(player().maxHp*.03,false,true,mark);
-        var kx=200-player().x,ky=455-player().y,kl=Math.hypot(kx,ky)||1;
-        player().vx+=kx/kl*1.35;player().vy+=ky/kl*1.35;
+        var kx=200-player().x,ky=250-player().y,kl=Math.hypot(kx,ky)||1;
+        player().vx+=kx/kl*1.55;player().vy+=ky/kl*1.55;
       }
       mark.fireAt=now+500;mark.fireDuration=Math.random()<.5?2000:3000;
       a.lightning={x:mark.x,y:mark.y,at:now,seed:Math.random()};play("beastLightning",true);
@@ -832,7 +841,7 @@ function render(timestamp) {
   if(S.phase==="won"){finishBoss();return;}
   if(S.phase==="lost"||player().hp<=0){finishLoss();return;}
   var fighting=["combat","bite","grabSpin","grabBreath"].indexOf(S.phase)>=0;
-  if(combat()){if(player().y>=405)S.bottomPresenceMs=Math.min(5000,(S.bottomPresenceMs||0)+dt*1000);else S.bottomPresenceMs=Math.max(0,(S.bottomPresenceMs||0)-dt*1800);}
+  if(combat()){if(player().y>=BEAST_WILL_TRIGGER_Y)S.bottomPresenceMs=Math.min(5000,(S.bottomPresenceMs||0)+dt*1000);else S.bottomPresenceMs=Math.max(0,(S.bottomPresenceMs||0)-dt*1800);}
   var frozen=fighting&&freezeBoss();
   if(!frozen)S.now+=dt*1000;
   var now=S.now;updateBeastFires(now);updateVortexHazards(now,dt);
