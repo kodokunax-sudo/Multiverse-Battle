@@ -740,11 +740,11 @@ function moveHeart() {
                 bend: (Math.random() - 0.5) * 9,
                 split: (Math.random() - 0.5) * 4
             });
-        } else if (!dioTrailDisabled) {
+        } else if (!dioTrailDisabled && (!borosBlueAura || Math.random() > 0.75)) {
             arenaTrail.push({
                 x: heart.x, y: heart.y, life: borosBlueAura ? 17 : 12, maxLife: borosBlueAura ? 17 : 12,
                 size: Math.max(1, heart.size * (borosBlueAura ? 0.95 : 0.75)),
-                color: borosBlueAura ? "rgba(105, 220, 255, 0.62)" :
+                color: borosBlueAura ? "rgba(105, 220, 255, 0.155)" :
                     ((typeof _superState !== 'undefined' && _superState.takabaRainbowTrail)
                         ? "hsl(" + ((performance.now()/3)%360) + ",100%,60%)"
                         : (arenaCurrentWave === 1500 ? "rgba(38, 191, 255, 0.45)" : "rgba(255, 30, 30, 0.35)")),
@@ -4280,9 +4280,9 @@ function renderArena() {
         } else if (t.borosAura) {
             var borosTrailRadius = Math.max(2, t.size * ratio * 3.3);
             var borosGlow = ctx.createRadialGradient(t.x, t.y - 2, 0, t.x, t.y - 2, borosTrailRadius);
-            borosGlow.addColorStop(0, "rgba(205, 250, 255, " + (0.72 * ratio) + ")");
-            borosGlow.addColorStop(0.34, "rgba(75, 205, 255, " + (0.48 * ratio) + ")");
-            borosGlow.addColorStop(0.72, "rgba(35, 130, 255, " + (0.2 * ratio) + ")");
+            borosGlow.addColorStop(0, "rgba(205, 250, 255, " + (0.18 * ratio) + ")");
+            borosGlow.addColorStop(0.34, "rgba(75, 205, 255, " + (0.12 * ratio) + ")");
+            borosGlow.addColorStop(0.72, "rgba(35, 130, 255, " + (0.05 * ratio) + ")");
             borosGlow.addColorStop(1, "rgba(15, 80, 255, 0)");
             ctx.fillStyle = borosGlow;
             ctx.globalAlpha = 1;
@@ -4440,9 +4440,9 @@ function renderArena() {
             ctx.globalCompositeOperation = "lighter";
             var borosPulse = 0.92 + Math.sin(now / 170) * 0.08;
             var borosGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, 27 * borosPulse);
-            borosGlow.addColorStop(0, "rgba(190, 248, 255, 0.42)");
-            borosGlow.addColorStop(0.38, "rgba(75, 205, 255, 0.25)");
-            borosGlow.addColorStop(0.72, "rgba(35, 132, 255, 0.12)");
+            borosGlow.addColorStop(0, "rgba(190, 248, 255, 0.105)");
+            borosGlow.addColorStop(0.38, "rgba(75, 205, 255, 0.0625)");
+            borosGlow.addColorStop(0.72, "rgba(35, 132, 255, 0.03)");
             borosGlow.addColorStop(1, "rgba(20, 90, 255, 0)");
             ctx.fillStyle = borosGlow;
             ctx.beginPath(); ctx.arc(0, 0, 27 * borosPulse, 0, Math.PI * 2); ctx.fill();
