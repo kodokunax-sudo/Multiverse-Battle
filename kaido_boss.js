@@ -532,7 +532,7 @@ function updateAttack(now,dt) {
       var elapsed=clamp(now-a.rotateStart,0,5000),rotationT=elapsed/5000;
       a.angle=elapsed/1000*Math.PI*2*1.15;
       // За время вращения Кайдо проходит от центра к обоим краям и возвращается.
-      var travelX=a.cx+145*Math.sin(rotationT*Math.PI*2);
+      var travelX=a.cx+110*Math.sin(rotationT*Math.PI*2);
       S.boss.x=travelX+Math.cos(a.angle)*25;S.boss.y=a.cy+Math.sin(a.angle)*24;S.boss.angle=a.angle+Math.PI/2;
       if(now<a.end&&Math.floor(elapsed/1000)>Math.floor((elapsed-dt*1000)/1000)) {
         for(var i=0;i<18;i++)addSlash(a.cx,a.cy,i*20*Math.PI/180,145,14,"slash");
