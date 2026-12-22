@@ -9,7 +9,7 @@ var imageNames = {
   base:"Кайдо база.PNG", dragon:"Дракон .PNG", crack:"Треск.PNG", vortex:"Вихрь.PNG",
   slash:"Слеш .PNG", transform:"Пердеж.GIF", breath:"Бум.GIF", bite:"Укус.GIF"
 };
-var soundNames = { danger:"Опасность.mp3", boom:"Бум 1.mp3", slash:"Слеш 1.mp3" };
+var soundNames = { danger:"Опасность.mp3", boom:"Бум 1.mp3", slash:"Слеш 1.mp3", phaseStart:"Начинается в начале второй фазы.mp3", impact:"Удар.mp3" };
 function loadMedia() {
   Object.keys(imageNames).forEach(function(k) {
     var im = new Image(); im.decoding = "async"; im.src = ASSET + imageNames[k]; images[k] = im;
@@ -39,7 +39,7 @@ function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function makeState() {
   return {
     active:false, phase:"", started:0, last:0, now:0, player:{x:200,y:410,size:14,hitbox:4,vx:0,vy:0,hp:1,maxHp:1,speed:1.2,invulnUntil:0}, bullets:[], nextShotAt:0, particles:[], texts:[], rings:[], shake:0, flash:0, flashColor:"#fff", boss:{x:200,y:112,angle:0,scale:1,alpha:1,moveUntil:0,moveTarget:200},
-    hp:0,maxHp:0, fakeHp:1, dialogue:"", dialogueAt:0, dialogueIndex:0, transitionAt:0,
+    hp:0,maxHp:0, fakeHp:1, dialogue:"", dialogueAt:0, dialogueIndex:0, transitionAt:0, fallStartAt:0, fallImpactPlayed:false, autoAttackUnlocked:false,
     attack:null, attacks:[], nextAttackAt:0, cooldowns:{}, antiHealUntil:0, stunUntil:0,
     playerHpLast:0, slashAudioAt:0, dragon:false, invulnerable:false, biteAt:0, breathAt:0,
     lastDamageAt:0, attackCount:0, deathDone:false, clickCount:0, movePhase:0
@@ -86,7 +86,6 @@ function beginPhase2() {
   S.player.hp=Math.min(inheritedHp,inheritedMax);S.player.maxHp=inheritedMax;
   S.player.size=inheritedSize;S.player.hitbox=inheritedHitbox;S.player.speed=inheritedSpeed;
   S.boss.x=200;S.boss.y=115;
-  say("Избегайте зубов дракона",S.started);
   bindInput();setSkillControlsLocked(true);
   if(typeof initSuperState==="function")initSuperState();
   updateHud();frameId=requestAnimationFrame(render);
@@ -351,7 +350,7 @@ function drawPlayerBar(){var p=player();bar(20,480,360,12,p.hp,p.maxHp,"#27bc67"
 // Базовая автоатака как у остальных уникальных боссов. Без новых атак самого Кайдо.
 function shootPlayer(now,dt){
   var p=player();
-  if(combat()&&!freezePlayer()&&now>=S.stunUntil&&now>=S.nextShotAt){
+  if(S.autoAttackUnlocked&&combat()&&!freezePlayer()&&now>=S.stunUntil&&now>=S.nextShotAt){
     S.nextShotAt=now+240;
     var dmg=Math.max(1,Math.floor((Number(window.playerFinalDamage)||20)/4));
     if(typeof _superState!=="undefined"){
@@ -427,17 +426,17 @@ function render(timestamp) {
 
   if(S.phase==="fakehp") {
     S.fakeHp=Math.max(0,S.fakeHp-dt*.9);
-    if(S.fakeHp<=0){S.shake=12;if(typeof playArenaSound==="function")playArenaSound(58,"sawtooth",.22,.13);S.phase="kingLine";say("Король зверей: кто тут расшумелся. Ты?!",now);S.transitionAt=now+1400;}
+    if(S.fakeHp<=0){S.shake=12;if(typeof playArenaSound==="function")playArenaSound(58,"sawtooth",.22,.13);S.phase="kingLine";say("Король зверей: кто тут расшумелся. Ты?!",now);S.transitionAt=now+5000;}
   } else if(S.phase==="kingLine"&&now>=S.transitionAt) {
-    S.phase="reviveLine";say("Хотел меня так легко убить?",now);S.transitionAt=now+900;
+    S.phase="reviveLine";say("Хотел меня так легко убить?",now);S.transitionAt=now+5000;
   } else if(S.phase==="reviveLine"&&now>=S.transitionAt) {
     S.phase="restoring";S.hp=0;S.restoreAt=now;
   } else if(S.phase==="restoring"&&now-S.restoreAt>=45) {
     S.hp=Math.min(S.maxHp,S.hp+10000);S.restoreAt=now;
-    if(S.hp>=S.maxHp){S.phase="fall";S.dialogue="";S.transitionAt=now+1800;S.crackAt=now;S.boss.y=20;}
+    if(S.hp>=S.maxHp){S.phase="fall";S.dialogue="";S.fallStartAt=now+1000;S.fallImpactPlayed=false;S.transitionAt=now+1500;S.crackAt=now;S.boss.y=20;play("phaseStart",true);}
   } else if(S.phase==="fall") {
-    S.boss.y=Math.min(140,S.boss.y+dt*550);
-    if(now>=S.transitionAt){S.phase="lastWords";say("Король зверей: Последние слова?",now);S.transitionAt=now+1000;}
+    if(now>=S.fallStartAt&&S.boss.y<140){S.boss.y=Math.min(140,S.boss.y+dt*550);if(S.boss.y>=140&&!S.fallImpactPlayed){S.fallImpactPlayed=true;play("impact",true);}}
+    if(now>=S.transitionAt){S.phase="lastWords";say("Король зверей: Последние слова?",now);S.transitionAt=now+5000;}
   } else if(S.phase==="lastWords"&&now>=S.transitionAt) {
     S.phase="transform";S.transitionAt=now+1800;S.dragon=true;
   } else if(S.phase==="transform"&&now>=S.transitionAt) {
@@ -454,16 +453,19 @@ function render(timestamp) {
     image("dragon",S.boss.x-88,S.boss.y-88,176,176,clamp((transformElapsed-1300)/500,0,1));
     image("transform",S.boss.x-88,S.boss.y-88,176,176,1);
   } else {
-    var bossKey=S.dragon?"dragon":"base",size=S.dragon?176:88;
-    var drawBossX=S.boss.x+(now<(S.boss.shakeUntil||0)?(Math.random()-.5)*8:0)+(S.shake>0?(Math.random()-.5)*S.shake:0);S.shake=Math.max(0,S.shake-dt*30);
-    if(!image(bossKey,drawBossX-size/2,S.boss.y-size/2,size,size,S.boss.alpha,S.boss.angle)){ctx.fillStyle="#a66c35";ctx.beginPath();ctx.arc(drawBossX,S.boss.y,size/2,0,Math.PI*2);ctx.fill();}
-    if(S.crackAt&&now-S.crackAt<2000)image("crack",S.boss.x-28,S.boss.y+35,56,56,now-S.crackAt<1000?1:clamp(2-(now-S.crackAt)/1000,0,1));
+    var bossVisible=["fall","lastWords","transform","combat","bite","grabSpin","grabBreath","won","lost"].indexOf(S.phase)>=0;
+    if(bossVisible){
+      var bossKey=S.dragon?"dragon":"base",size=S.dragon?176:88;
+      var drawBossX=S.boss.x+(now<(S.boss.shakeUntil||0)?(Math.random()-.5)*8:0)+(S.shake>0?(Math.random()-.5)*S.shake:0);S.shake=Math.max(0,S.shake-dt*30);
+      if(!image(bossKey,drawBossX-size/2,S.boss.y-size/2,size,size,S.boss.alpha,S.boss.angle)){ctx.fillStyle="#a66c35";ctx.beginPath();ctx.arc(drawBossX,S.boss.y,size/2,0,Math.PI*2);ctx.fill();}
+      if(S.crackAt&&now-S.crackAt<2000)image("crack",S.boss.x-28,S.boss.y+35,56,56,now-S.crackAt<1000?1:clamp(2-(now-S.crackAt)/1000,0,1));
+    }
   }
   drawAttackEffects(now);
   if(typeof renderSuperVisuals==="function"){ctx.save();try{renderSuperVisuals(ctx);}catch(e){console.error("[KAIDO] SUPER visuals",e);}finally{ctx.restore();}}
   if(typeof updateTakabaConfidenceDisplay==="function")updateTakabaConfidenceDisplay();
   if(S.phase!=="bite"&&S.phase!=="grabSpin"&&S.phase!=="grabBreath")drawPlayer();
-  if(S.phraseUntil&&now<S.phraseUntil)text("Остерегайтесь зубов дракона",200,260,17,"#ffd36a");
+
   if(S.phase!=="fakehp"&&S.phase!=="kingLine"&&S.phase!=="reviveLine")drawBar();
   if(S.dialogue&&now-S.dialogueAt<5000) {
     var shown=Math.min(S.dialogue.length,Math.floor((now-S.dialogueAt)/20));
@@ -481,8 +483,7 @@ function click(ev) {
   if(!active())return;
   if(S.phase==="fakehp"||S.phase==="kingLine"||S.phase==="reviveLine"||S.phase==="fall"||S.phase==="lastWords") {
     if(S.phase==="fakehp"){S.fakeHp=0;return;}
-    if(S.phase==="kingLine"){S.transitionAt=S.now;return;}
-    if(S.phase==="reviveLine"){S.transitionAt=S.now;return;}
+    if(S.phase==="kingLine"||S.phase==="reviveLine"||S.phase==="lastWords"){S.transitionAt=S.now;return;}
   }
 }
 function point(t){var r=canvas.getBoundingClientRect();return {x:(t.clientX-r.left)*400/Math.max(1,r.width),y:(t.clientY-r.top)*500/Math.max(1,r.height)};}
@@ -532,6 +533,7 @@ window.MBKaidoBeginPhase2=beginPhase2;
 window.MBKaidoGetContext=context;
 window.MBKaidoGetState=function(){return active()?S.phase:"idle";};
 window.MBKaidoCanControl=function(){return combat()&&!locked();};
+window.MBKaidoUnlockAutoAttack=function(){if(active())S.autoAttackUnlocked=true;};
 window.MBKaidoClearAttacks=function(){if(active()){S.attacks.length=0;S.attack=null;S.nextAttackAt=S.now+300;if(["bite","grabSpin","grabBreath"].indexOf(S.phase)>=0){S.phase="combat";S.stunUntil=0;clampPlayer();}}};
 window.MBKaidoDamagePlayer=damagePlayer;
 window.MBKaidoTestRevive=function(v){if(active()&&window.__mbBossTestMode)player().hp=clamp(Number(v)||1,1,player().maxHp);};
