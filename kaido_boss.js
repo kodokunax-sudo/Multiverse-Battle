@@ -325,40 +325,36 @@ function attackRoar(now) {
   S.cooldowns.roar=now+6000; S.boss.shakeUntil=now+5000;
 }
 function attackBeastWill(now){
-  var count=5+Math.floor(Math.random()*6),marks=[],baseCount=count-3;
+  var count=5+Math.floor(Math.random()*6),marks=[];
   function canPlace(x,y){
-    x=clamp(x,35,365);y=clamp(y,67,433);
+    x=clamp(x,35,365);y=clamp(y,250,433);
     for(var i=0;i<marks.length;i++)if(Math.hypot(x-marks[i].x,y-marks[i].y)<70)return null;
     return {x:x,y:y,radius:35,struck:false,lightningAt:0,trajectory:false};
   }
-  function placeNear(x,y,trajectory){
-    var offsets=[];
-    for(var radius=0;radius<=210;radius+=35){
-      for(var angle=0;angle<Math.PI*2;angle+=Math.PI/4)offsets.push({x:Math.cos(angle)*radius,y:Math.sin(angle)*radius,r:radius});
-    }
-    offsets.sort(function(a,b){return a.r-b.r;});
-    for(var oi=0;oi<offsets.length;oi++){
-      var placed=canPlace(x+offsets[oi].x,y+offsets[oi].y);
-      if(placed){placed.trajectory=!!trajectory;marks.push(placed);return true;}
+  function placeRandom(){
+    for(var attempt=0;attempt<1200;attempt++){
+      var placed=canPlace(35+Math.random()*330,250+Math.random()*183);
+      if(placed){marks.push(placed);return true;}
     }
     return false;
   }
-  // Три прицельные отметки сначала резервируют будущую траекторию сердца.
-  var p=player(),vx=Number(S.motionVX)||p.vx*60||0,vy=Number(S.motionVY)||p.vy*60||0;
-  var speed=Math.hypot(vx,vy);if(speed>360){vx*=360/speed;vy*=360/speed;}
-  for(var futureIndex=1;futureIndex<=3;futureIndex++){
-    var futureTime=futureIndex*.5;
-    var targetX=clamp(p.x+vx*futureTime,35,365),targetY=clamp(p.y+vy*futureTime,67,433);
-    if(!placeNear(targetX,targetY,true))placeNear(200+(futureIndex-2)*90,250,true);
+  // Три первые отметки нацелены на текущее положение игрока в нижней части арены.
+  // Положение фиксируется один раз при начале атаки, без отслеживания движения.
+  var p=player(),targetX=clamp(p.x,35,365),targetY=clamp(p.y,250,433);
+  var targetedOffsets=[0,-78,78];
+  for(var ti=0;ti<3;ti++){
+    var placed=canPlace(targetX+targetedOffsets[ti],targetY);
+    if(!placed){
+      // Если игрок стоит у края или отметка занята, ищем ближайшее свободное место рядом.
+      for(var shift=1;shift<=8&&!placed;shift++){
+        placed=canPlace(targetX+targetedOffsets[ti]+(ti===1?-1:1)*shift*18,targetY);
+        if(!placed)placed=canPlace(targetX+targetedOffsets[ti],targetY-shift*18);
+      }
+    }
+    if(placed)marks.push(placed);
   }
-  // Остальные отметки распределяются по всей арене, не перекрывая три прицельные.
   var attempts=0;
-  while(marks.length<count&&attempts<5000){
-    attempts++;var candidate=canPlace(35+Math.random()*330,67+Math.random()*366);
-    if(candidate)marks.push(candidate);
-  }
-  // Прицельные отметки остаются последними в массиве и на траектории движения.
-  marks.sort(function(a,b){return Number(a.trajectory)-Number(b.trajectory);});
+  while(marks.length<count&&attempts<15000){attempts++;placeRandom();}
   S.attack={type:"beastWill",start:now,end:now+count*250+500,marks:marks,warningUntil:now+250,nextStrikeAt:now+250,nextWaveAt:now,strikeCount:0,lightning:null};
   S.cooldowns.beastWill=now+BEAST_WILL_COOLDOWN;S.boss.shakeUntil=S.attack.end;play("rumble",true);
 }
@@ -929,10 +925,7 @@ function render(timestamp) {
   var now=S.now;updatePhaseMusic(timestamp);updateBeastFires(now);updateVortexHazards(now,dt);
   if(fighting){
     if(combat()&&now>=S.stunUntil&&!freezePlayer()){
-      var motionBeforeX=player().x,motionBeforeY=player().y;
       movePlayer(dt);
-      S.motionVX=clamp((player().x-motionBeforeX)/Math.max(.001,dt),-360,360);
-      S.motionVY=clamp((player().y-motionBeforeY)/Math.max(.001,dt),-360,360);
     }
     if(!frozen){
       if(S.dodge)updateBossDodge(now);
