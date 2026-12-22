@@ -506,6 +506,12 @@
                 var blasters = ctx.getBlasters();
                 if (Array.isArray(blasters)) list = list.concat(blasters);
             }
+            // Some bosses keep their active attack phases outside getAttacks().
+            // A dedicated threat feed lets GER see those without changing boss combat logic.
+            if (ctx && typeof ctx.getCompanionThreats === "function") {
+                var companionThreats = ctx.getCompanionThreats();
+                if (Array.isArray(companionThreats)) list = list.concat(companionThreats);
+            }
             if (ctx && (ctx.type === "stone" || ctx.type === "stoneSuper")) {
                 // Both Living Stone contexts share the base attack array.
                 // The normal Stone context may not expose it through getAttacks(),
@@ -1014,7 +1020,13 @@
         if (!Number.isFinite(ax)) ax = Number(attack.originX);
         if (!Number.isFinite(ay)) ay = Number(attack.originY);
 
-        var vx = Number(attack.vx) || 0, vy = Number(attack.vy) || 0;
+        var velocityScale = Number(attack._mbGEVelocityScale);
+        if (!Number.isFinite(velocityScale) || velocityScale <= 0) velocityScale = 1;
+        var vx = (Number(attack.vx) || 0) * velocityScale;
+        var vy = (Number(attack.vy) || 0) * velocityScale;
+        var declaredSpeed = Number(attack.speed);
+        var predictedSpeed = Number.isFinite(declaredSpeed) && declaredSpeed > 0
+            ? declaredSpeed * velocityScale : Math.hypot(vx, vy);
         var motionFrames = t;
         if (type === "stone_spike" || type === "greenstrike" || type === "boulder") {
             motionFrames = Math.max(0, t - Math.max(0, Number(attack.delay) || 0));
@@ -1053,15 +1065,14 @@
                 var aimDx = Number(attack.targetX) - baseAx;
                 var aimDy = Number(attack.targetY) - baseAy;
                 var aimDistance = Math.hypot(aimDx, aimDy);
-                var projectileSpeed = Math.max(0.1, Number(attack.speed) ||
-                    Math.hypot(vx, vy) || 1);
+                var projectileSpeed = Math.max(0.1, predictedSpeed || 1);
                 var travel = Math.min(Math.max(0, aimDistance), projectileSpeed * motionFrames);
                 if (aimDistance > 0.001) {
                     shiftX = aimDx / aimDistance * travel;
                     shiftY = aimDy / aimDistance * travel;
                 }
             } else if (Math.abs(turnRate) > 0.00001 && Math.hypot(vx, vy) > 0.001) {
-                var curveSpeed = Math.max(0.1, Number(attack.speed) || Math.hypot(vx, vy));
+                var curveSpeed = Math.max(0.1, predictedSpeed || Math.hypot(vx, vy));
                 var curveAngle = Math.atan2(vy, vx);
                 var curveSteps = Math.max(1, Math.min(30, Math.ceil(motionFrames / 3)));
                 var curveStep = motionFrames / curveSteps;
@@ -1074,7 +1085,7 @@
                     vx += accelX * curveStep;
                     vy += accelY * curveStep;
                     var acceleratedSpeed = Math.hypot(vx, vy);
-                    var maxProjectileSpeed = Number(attack.maxSpeed) || 0;
+                    var maxProjectileSpeed = (Number(attack.maxSpeed) || 0) * velocityScale;
                     if (maxProjectileSpeed > 0 && acceleratedSpeed > maxProjectileSpeed) {
                         vx = vx / acceleratedSpeed * maxProjectileSpeed;
                         vy = vy / acceleratedSpeed * maxProjectileSpeed;
@@ -1089,6 +1100,19 @@
         }
         if (!Number.isFinite(ax)) ax = x;
         if (!Number.isFinite(ay)) ay = y;
+
+        // Kaido's slash/roar bolts are moving circles, not infinitely tall vertical beams.
+        // Their real hit radius and per-second velocity are supplied by the boss context.
+        if (attack._mbGEProjectile === true) {
+            var projectileHitRadius = Math.max(3, Number(attack.hitRadius) ||
+                Number(attack.size) * 0.5 || 8);
+            var projectileDistance = Math.hypot(x - ax, y - ay);
+            return projectileDistance < projectileHitRadius + body + padding
+                ? { x: ax, y: ay, axis: "point", distance: projectileDistance,
+                    limit: projectileHitRadius + body + padding, attack: attack }
+                : null;
+        }
+
         if (type === "gravity_stone" &&
             Number.isFinite(Number(attack.wellX)) && Number.isFinite(Number(attack.wellY))) {
             var wellDx = Number(attack.wellX) - ax;
@@ -1525,10 +1549,17 @@
                 ranked.push({ attack: attack, priority: -100 });
                 continue;
             }
-            var speed = Math.hypot(Number(attack.vx) || 0, Number(attack.vy) || 0);
+            var velocityScale = Number(attack._mbGEVelocityScale);
+            if (!Number.isFinite(velocityScale) || velocityScale <= 0) velocityScale = 1;
+            var speed = Math.hypot((Number(attack.vx) || 0) * velocityScale,
+                (Number(attack.vy) || 0) * velocityScale);
+            var declaredSpeed = Number(attack.speed);
+            if (Number.isFinite(declaredSpeed) && declaredSpeed > 0) {
+                speed = Math.max(speed, declaredSpeed * velocityScale);
+            }
             speed += Math.hypot(Number(attack.accelerationX) || Number(attack.accelX) || 0,
                 Number(attack.accelerationY) || Number(attack.accelY) || Number(attack.gravity) || 0) *
-                Math.min(20, horizon) * 0.5;
+                velocityScale * Math.min(20, horizon) * 0.5;
             var radius = Math.max(Number(attack.radius) || 0, Number(attack.size) || 0,
                 Number(attack.width) || 0, Number(attack.height) || 0) * 0.5;
             var type = String(attack.type || attack.kind || "").toLowerCase();
