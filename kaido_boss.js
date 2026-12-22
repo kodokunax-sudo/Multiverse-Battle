@@ -196,6 +196,72 @@ function context(){
     getHeartHitbox:function(){return p.hitbox;},setHeartHitbox:function(v){p.hitbox=Math.max(2,Number(v)||4);},
     getHeartSpeed:function(){return p.speed;},setHeartSpeed:function(v){p.speed=Math.max(.1,Number(v)||1.2);},
     getAttacks:function(){return state.attacks;},getBlasters:function(){return [];},
+    getCompanionThreats:function(){
+      var out=[],currentAttack=state.attack;
+      function addThreat(source,fields){
+        if(!source)return;
+        var descriptor=source._mbGERCompanionThreat;
+        if(!descriptor){
+          descriptor={_mbGESourceAction:source};
+          source._mbGERCompanionThreat=descriptor;
+        }
+        Object.keys(descriptor).forEach(function(key){
+          if(key!=="_mbGESourceAction")delete descriptor[key];
+        });
+        Object.assign(descriptor,fields);
+        descriptor._mbGESourceAction=source;
+        out.push(descriptor);
+      }
+      if(currentAttack){
+        if(currentAttack.type==="breath"){
+          var line=breathLine(currentAttack);
+          addThreat(currentAttack,{
+            type:"beam",x1:line.x,y1:line.y,x2:line.ex,y2:line.ey,
+            width:44,state:"active",damage:Math.max(1,p.maxHp*.15)
+          });
+        }else if(currentAttack.type==="grabWarning"||currentAttack.type==="grabDelay"||
+                 currentAttack.type==="grabDash"){
+          var isDashing=currentAttack.type==="grabDash";
+          addThreat(currentAttack,{
+            type:"boss_dash",
+            x:isDashing?state.boss.x:Number(currentAttack.ox),
+            y:isDashing?state.boss.y:Number(currentAttack.oy),
+            targetX:Number(currentAttack.ex),targetY:Number(currentAttack.ey),
+            size:bossRadius()*2,
+            state:isDashing?"active":"warning",
+            warningTimer:isDashing?0:Math.max(1,Number(currentAttack.end)-Number(state.now)),
+            damage:Math.max(1,p.maxHp*.2)
+          });
+        }else if(currentAttack.type==="grabBreath"){
+          addThreat(currentAttack,{
+            type:"zonelaser",zone:"lower",height:310,state:"active",
+            damage:Math.max(1,p.maxHp*.2)
+          });
+        }else if(currentAttack.type==="vortex"){
+          addThreat(currentAttack,{
+            type:"well",x:Number(currentAttack.cx),y:Number(currentAttack.cy),
+            radius:VORTEX_PULL_RADIUS+8,state:"warning",
+            warningTimer:Math.max(1,Number(currentAttack.spinEnd)-Number(state.now)),
+            damage:Math.max(1,p.maxHp*.03)
+          });
+        }
+      }
+      for(var i=0;i<state.vortexHazards.length;i++){
+        var vortex=state.vortexHazards[i];
+        if(!vortex||vortex.latched)continue;
+        addThreat(vortex,{
+          type:"well",x:Number(vortex.x),y:Number(vortex.y),
+          vx:Number(vortex.vx)||0,vy:Number(vortex.vy)||0,
+          _mbGEVelocityScale:1/60,
+          speed:Math.hypot(Number(vortex.vx)||0,Number(vortex.vy)||0),
+          homing:vortex.seeking===true,homingTarget:"player",
+          targetX:p.x,targetY:p.y,
+          radius:VORTEX_PULL_RADIUS+8,state:"active",
+          damage:Math.max(1,p.maxHp*.03)
+        });
+      }
+      return out;
+    },
     getParticles:function(){return state.particles;},getShockwaves:function(){return state.rings;},
     getBossMaxHp:function(){return state.maxHp;},getBossHp:function(){return state.hp;},
     setBossMaxHp:function(v){return S===state?setPhaseHp(v,"cardSkill"):0;},
@@ -218,7 +284,9 @@ function startSlashSound(now) {
   S.slashAudioAt=now; play("slash",true);
 }
 function addSlash(x,y,angle,speed,size,kind) {
-  S.attacks.push({x:x,y:y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,size:size*2,hitRadius:size*.75,type:kind||"slash",kind:kind||"slash",life:0,hit:false});
+  S.attacks.push({x:x,y:y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
+    size:size*2,hitRadius:size*.75,type:kind||"slash",kind:kind||"slash",
+    _mbGEProjectile:true,_mbGEVelocityScale:1/60,life:0,hit:false});
 }
 function attackVortexSlash(now) {
   var b=S.boss; var cx=200,cy=210;
