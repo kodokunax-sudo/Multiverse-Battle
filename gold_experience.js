@@ -563,8 +563,11 @@
 
     function companionShockwaveThreat(wave, x, y, frames, alert, ctx) {
         if (!wave || wave.odenHit || !(Number(wave.damage) > 0)) return null;
+        var futureFrames = Math.max(0, Number(frames) || 0);
+        var remainingLife = Number(wave.life);
+        if (Number.isFinite(remainingLife) && remainingLife > 0 && futureFrames >= remainingLife) return null;
         var radius = Math.max(0, Number(wave.radius) || 0) +
-            Math.max(0, Number(wave.speed) || 0) * Math.max(0, Number(frames) || 0);
+            Math.max(0, Number(wave.speed) || 0) * futureFrames;
         var distance = Math.hypot(x - (Number(wave.x) || 0), y - (Number(wave.y) || 0));
         var bodyRadius = window.__mbGERTrainingSwarmActive
             ? Math.max(20, getCompanionSize(null) * 1.3)
@@ -572,6 +575,8 @@
         var livingStoneShockwaveMode = isLivingStoneContext(ctx || getContext());
         var alertMargin = alert ? (livingStoneShockwaveMode ? 10 : 34) : 0;
         var limit = (Number(wave.width) || 5) * 0.7 + bodyRadius + alertMargin;
+        var maximumRadius = Number(wave.maxRadius);
+        if (Number.isFinite(maximumRadius) && radius > maximumRadius + limit) return null;
         return Math.abs(distance - radius) < limit
             ? { x: Number(wave.x) || 0, y: Number(wave.y) || 0, axis: "point",
                 distance: Math.abs(distance - radius), attack: wave }
@@ -1261,7 +1266,7 @@
                 var crackCurrentRadius = Math.max(0, Number(attack.radius) || 0);
                 var crackGrowth = crackMaxRadius / crackActiveLimit;
                 var crackPredictedRadius = Math.min(crackMaxRadius, crackCurrentRadius + crackGrowth * t);
-                if (t >= Math.max(0, Number(attack.activeTimer) || 0)) return null;
+                if (t > Math.max(0, Number(attack.activeTimer) || 0)) return null;
                 return crackDistance < crackPredictedRadius * 0.85 + body + padding
                     ? { x: crackX, y: crackY, axis: "point",
                         distance: crackDistance, radius: crackPredictedRadius, attack: attack }
@@ -1556,8 +1561,11 @@
 
     function companionShockwaveThreat(wave, x, y, frames, alert, ctx) {
         if (!wave || wave.odenHit || !(Number(wave.damage) > 0)) return null;
+        var futureFrames = Math.max(0, Number(frames) || 0);
+        var remainingLife = Number(wave.life);
+        if (Number.isFinite(remainingLife) && remainingLife > 0 && futureFrames >= remainingLife) return null;
         var radius = Math.max(0, Number(wave.radius) || 0) +
-            Math.max(0, Number(wave.speed) || 0) * Math.max(0, Number(frames) || 0);
+            Math.max(0, Number(wave.speed) || 0) * futureFrames;
         var distance = Math.hypot(x - (Number(wave.x) || 0), y - (Number(wave.y) || 0));
         var bodyRadius = window.__mbGERTrainingSwarmActive
             ? Math.max(20, getCompanionSize(null) * 1.3)
@@ -1565,6 +1573,8 @@
         var livingStoneShockwaveMode = isLivingStoneContext(ctx || getContext());
         var alertMargin = alert ? (livingStoneShockwaveMode ? 10 : 34) : 0;
         var limit = (Number(wave.width) || 5) * 0.7 + bodyRadius + alertMargin;
+        var maximumRadius = Number(wave.maxRadius);
+        if (Number.isFinite(maximumRadius) && radius > maximumRadius + limit) return null;
         return Math.abs(distance - radius) < limit
             ? { x: Number(wave.x) || 0, y: Number(wave.y) || 0, axis: "point",
                 distance: Math.abs(distance - radius), attack: wave }
@@ -1651,12 +1661,15 @@
             var broadHazard = type.indexOf("laser") !== -1 || type.indexOf("beam") !== -1 ||
                 type.indexOf("wall") !== -1 || type.indexOf("gate") !== -1 ||
                 type.indexOf("sweep") !== -1 || type.indexOf("well") !== -1 ||
-                type.indexOf("spike") !== -1 || type === "boss_dash";
+                type.indexOf("spike") !== -1 || type.indexOf("wave") !== -1 ||
+                type === "boss_dash" || type === "ring" || type === "gura_crack" ||
+                type === "hell_fire" || type === "tsunami";
             var reachableDistance = speed * horizon + radius + 72;
             var priority = Math.max(0, Math.hypot(x - ax, y - ay) - reachableDistance);
-            if (broadHazard) priority -= 180;
-            if (attack.state === "warning" || Number(attack.warning) > 0 ||
-                Number(attack.warningTimer) > 0) priority -= 70;
+            if (broadHazard) priority -= (type === "ring" ? 280 : 180);
+            if (attack.state === "warning" || attack.state === "windup" ||
+                type.indexOf("warning") !== -1 || Number(attack.warning) > 0 ||
+                Number(attack.warningTimer) > 0) priority -= 90;
             ranked.push({ attack: attack, priority: priority });
         }
         ranked.sort(function (a, b) { return a.priority - b.priority; });
@@ -1808,16 +1821,25 @@
             gerAINextThreatScanAt = current + scanInterval;
         }
         if (gerAICachedIncoming && gerAICachedIncoming.attack) {
-            // Ring attacks come directly from the live boss array and have stable identity.
-            // Other bosses may return fresh threat descriptors each frame, so do not
-            // accidentally erase valid cached warnings by comparing transient object identity.
-            if (gerAICachedIncoming.ringEscape) {
-                var activeSnapshot = getGERAIFightSnapshot(ctx);
-                var ringStillActive = activeSnapshot.attacks.indexOf(gerAICachedIncoming.attack) >= 0;
-                if (!ringStillActive) gerAICachedIncoming = null;
+            // Never keep dodging a projectile that the boss has already removed.
+            // Descriptor-producing bosses expose their underlying action identity so
+            // freshly-created wrapper objects can still be matched safely.
+            var activeSnapshot = getGERAIFightSnapshot(ctx);
+            var cachedAttack = gerAICachedIncoming.attack;
+            var cachedSource = cachedAttack._mbGESourceAction || null;
+            var cachedStillActive = activeSnapshot.attacks.indexOf(cachedAttack) >= 0;
+            if (!cachedStillActive && cachedSource) {
+                for (var activeIndex = 0; activeIndex < activeSnapshot.attacks.length; activeIndex++) {
+                    var activeAttack = activeSnapshot.attacks[activeIndex];
+                    if (activeAttack === cachedSource || activeAttack._mbGESourceAction === cachedSource) {
+                        cachedStillActive = true;
+                        break;
+                    }
+                }
             }
-            if (gerAICachedIncoming && (gerAICachedIncoming.attack.state === "done" ||
-                gerAICachedIncoming.attack._mbGEIgnored)) {
+            var cachedLife = Number(cachedAttack.life);
+            if (!cachedStillActive || cachedAttack.state === "done" ||
+                cachedAttack._mbGEIgnored || (Number.isFinite(cachedLife) && cachedLife <= 0)) {
                 gerAICachedIncoming = null;
             }
         }
