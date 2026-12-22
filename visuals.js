@@ -130,8 +130,18 @@
         lastComboShown = combo;
     }
     
-    // Проверяем комбо каждые 100мс (быстро и незаметно)
-    setInterval(updateClickAreaCombo, 100);
+    let comboUpdateTimer = null;
+    function startComboUpdates() {
+        if (document.body && document.body.classList.contains('battle-active')) return;
+        updateClickAreaCombo();
+        if (comboUpdateTimer === null) comboUpdateTimer = setInterval(updateClickAreaCombo, 100);
+    }
+    function stopComboUpdates() {
+        if (comboUpdateTimer !== null) {
+            clearInterval(comboUpdateTimer);
+            comboUpdateTimer = null;
+        }
+    }
     
     // ============================================================
     // ★★★ ПУЛЬСАЦИЯ ПРИ КРИТЕ ★★★
@@ -189,7 +199,18 @@
         area.classList.toggle('finisher', shouldHighlight);
     }
     
-    setInterval(checkFinisher, 300);
+    let finisherUpdateTimer = null;
+    function startFinisherUpdates() {
+        if (document.body && document.body.classList.contains('battle-active')) return;
+        checkFinisher();
+        if (finisherUpdateTimer === null) finisherUpdateTimer = setInterval(checkFinisher, 300);
+    }
+    function stopFinisherUpdates() {
+        if (finisherUpdateTimer !== null) {
+            clearInterval(finisherUpdateTimer);
+            finisherUpdateTimer = null;
+        }
+    }
     
     // ============================================================
     // ★★★ ЛЁГКАЯ ПУЛЬСАЦИЯ ЗВЁЗД В ТОПЕ ПРИ ИХ ПОЛУЧЕНИИ ★★★
@@ -215,7 +236,34 @@
         lastPoints = points;
     }
     
-    setInterval(checkPointsChange, 200);
+    let pointsUpdateTimer = null;
+    function startPointsUpdates() {
+        if (document.body && document.body.classList.contains('battle-active')) return;
+        checkPointsChange();
+        if (pointsUpdateTimer === null) pointsUpdateTimer = setInterval(checkPointsChange, 200);
+    }
+    function stopPointsUpdates() {
+        if (pointsUpdateTimer !== null) {
+            clearInterval(pointsUpdateTimer);
+            pointsUpdateTimer = null;
+        }
+    }
+
+    function pauseNonCombatVisualUpdates() {
+        stopComboUpdates();
+        stopFinisherUpdates();
+        stopPointsUpdates();
+    }
+    function resumeNonCombatVisualUpdates() {
+        if (document.body && document.body.classList.contains('battle-active')) return;
+        // Run each update once immediately after the result screen closes.
+        startComboUpdates();
+        startFinisherUpdates();
+        startPointsUpdates();
+    }
+    window.addEventListener('mb:boss-combat-start', pauseNonCombatVisualUpdates);
+    window.addEventListener('mb:boss-combat-end', resumeNonCombatVisualUpdates);
+    resumeNonCombatVisualUpdates();
     
     // ============================================================
     // ★★★ ЛОГ ★★★
