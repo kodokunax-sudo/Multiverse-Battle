@@ -1040,11 +1040,12 @@
         if (Number.isFinite(descriptorLife) && descriptorLife >= 0 && t >= descriptorLife) return null;
         // Timed warnings become live hazards once the future sample passes their
         // countdown. Some warning effects store that countdown in timer instead.
+        var timedMark = type === "mark";
         var warningValue = attack.warningTimer !== undefined && attack.warningTimer !== null
             ? Number(attack.warningTimer)
             : (attack.warning !== undefined && attack.warning !== null
-                ? Number(attack.warning) : (namedWarning ? Number(attack.timer) : NaN));
-        var namedWarningHasTimer = namedWarning &&
+                ? Number(attack.warning) : ((namedWarning || timedMark) ? Number(attack.timer) : NaN));
+        var namedWarningHasTimer = (namedWarning || timedMark) &&
             attack.timer !== undefined && attack.timer !== null &&
             Number.isFinite(Number(attack.timer));
         var hasWarningClockProperty =
@@ -1100,6 +1101,114 @@
         }
         var livingStoneThreatMode = isLivingStoneContext(ctx || getContext());
         var padding = alert ? (livingStoneThreatMode ? 10 : 38) : 0;
+
+        if (type === "predict") {
+            var predictRemaining = Math.max(0, 58 - (Number(attack.timer) || 0));
+            var predictDistance = Math.hypot(x - (Number(attack.x) || 0), y - (Number(attack.y) || 0));
+            var predictRadius = Math.max(5, Number(attack.radius) || 27) + body + padding;
+            if (attack.active !== true && t < predictRemaining) {
+                return alert && predictDistance < predictRadius
+                    ? { x: Number(attack.x) || 0, y: Number(attack.y) || 0,
+                        axis: "point", distance: predictDistance, attack: attack }
+                    : null;
+            }
+            if (t > predictRemaining + 1 || (attack.active === true && t > 0)) return null;
+            return predictDistance < predictRadius
+                ? { x: Number(attack.x) || 0, y: Number(attack.y) || 0,
+                    axis: "point", distance: predictDistance, attack: attack }
+                : null;
+        }
+
+        if (type === "fatetrace") {
+            if (attack.phase !== "rewind" || !Array.isArray(attack.path) || attack.path.length < 2) return null;
+            var tracePath = attack.path;
+            var traceCurrentFrame = Number(attack._mbGECurrentFrame) || 0;
+            var traceFutureFrame = traceCurrentFrame + t;
+            var traceDuration = Math.max(1, Number(attack.rewindDuration) || 108);
+            var traceRemaining = Math.max(0, Number(attack.timer) || 0);
+            var traceProgress = Math.max(0, Math.min(1, 1 - Math.max(0, traceRemaining - t) / traceDuration));
+            var traceSegmentIndex = Math.max(0, Math.min(tracePath.length - 2,
+                Math.floor(traceProgress * (tracePath.length - 1))));
+            var traceHotUntil = attack.hotUntil || {};
+            var traceBest = null;
+            for (var traceIndex = 0; traceIndex < tracePath.length - 1; traceIndex++) {
+                var traceActiveUntil = Number(traceHotUntil[traceIndex]) || 0;
+                var traceWillActivate = traceIndex === traceSegmentIndex ||
+                    traceIndex === traceSegmentIndex + 1;
+                if (traceActiveUntil <= traceFutureFrame && !traceWillActivate) continue;
+                var traceStart = tracePath[traceIndex], traceEnd = tracePath[traceIndex + 1];
+                if (!traceStart || !traceEnd) continue;
+                var traceDistance = companionSegmentDistance(x, y,
+                    Number(traceStart.x) || 0, Number(traceStart.y) || 0,
+                    Number(traceEnd.x) || 0, Number(traceEnd.y) || 0);
+                if (traceDistance < 7 + body + padding &&
+                    (!traceBest || traceDistance < traceBest.distance)) {
+                    traceBest = {
+                        x: (Number(traceStart.x) + Number(traceEnd.x)) * 0.5,
+                        y: (Number(traceStart.y) + Number(traceEnd.y)) * 0.5,
+                        axis: "segment", distance: traceDistance, attack: attack
+                    };
+                }
+            }
+            return traceBest;
+        }
+
+        if (type === "boomerang") {
+            var boomX = Number(attack.x) || 0, boomY = Number(attack.y) || 0;
+            var boomVx = Number(attack.vx) || 0, boomVy = Number(attack.vy) || 0;
+            var boomTimer = Math.max(0, Number(attack.timer) || 0);
+            var boomTurnAt = Math.max(1, Number(attack.turnAt) || 56);
+            var boomLife = Number(attack.life);
+            if (Number.isFinite(boomLife) && boomLife >= 0 && t >= boomLife) return null;
+            var boomBoss = null;
+            try { boomBoss = ctx && typeof ctx.getBossPosition === "function" ? ctx.getBossPosition() : null; } catch (e) {}
+            var boomBossX = Number(boomBoss && boomBoss.x);
+            var boomBossY = Number(boomBoss && boomBoss.y);
+            if (!Number.isFinite(boomBossX) || !Number.isFinite(boomBossY)) {
+                boomBossX = boomX; boomBossY = boomY;
+            }
+            var boomSteps = Math.min(180, Math.ceil(Math.max(0, t)));
+            for (var boomStep = 0; boomStep < boomSteps; boomStep++) {
+                if (attack.stage === "return" || boomTimer + boomStep + 1 >= boomTurnAt) {
+                    var boomDx = boomBossX - boomX, boomDy = boomBossY - boomY;
+                    var boomLength = Math.max(1, Math.hypot(boomDx, boomDy));
+                    boomVx += boomDx / boomLength * 0.28;
+                    boomVy += boomDy / boomLength * 0.28;
+                    var boomSpeed = Math.hypot(boomVx, boomVy);
+                    if (boomSpeed > 5.2) {
+                        boomVx = boomVx / boomSpeed * 5.2;
+                        boomVy = boomVy / boomSpeed * 5.2;
+                    }
+                }
+                boomX += boomVx;
+                boomY += boomVy;
+            }
+            var boomDistance = Math.hypot(x - boomX, y - boomY);
+            var boomRadius = Math.max(5, Number(attack.size) || 15) + body + padding;
+            return boomDistance < boomRadius
+                ? { x: boomX, y: boomY, axis: "point",
+                    distance: boomDistance, limit: boomRadius, attack: attack }
+                : null;
+        }
+
+        if (type === "mark") {
+            var markX = Number(attack.x) || 0, markY = Number(attack.y) || 0;
+            var markDistance = Math.hypot(x - markX, y - markY);
+            var markRadius = Math.max(8, Number(attack.radius) || 26) + body + padding;
+            var markDelay = attack.burst ? 0 : Math.max(0, Number(attack.timer) || 0);
+            if (!attack.burst && t < markDelay) {
+                return alert && markDistance < markRadius
+                    ? { x: markX, y: markY, axis: "point",
+                        distance: markDistance, radius: markRadius, attack: attack }
+                    : null;
+            }
+            var markLife = attack.burst ? Math.max(0, Number(attack.life) || 0) : 18;
+            if (t - markDelay >= markLife) return null;
+            return markDistance < markRadius
+                ? { x: markX, y: markY, axis: "point",
+                    distance: markDistance, radius: markRadius, attack: attack }
+                : null;
+        }
         var ax = Number.isFinite(Number(attack.x)) ? Number(attack.x) : Number(attack.targetX);
         var ay = Number.isFinite(Number(attack.y)) ? Number(attack.y) : Number(attack.targetY);
         if (!Number.isFinite(ax)) ax = Number(attack.originX);
@@ -1350,7 +1459,8 @@
         }
         if (type === "zonelaser") {
             var zoneHeight = Math.max(30, Number(attack.height) || 80);
-            var zoneDistance = Math.max(0, Number(attack.sweepDistance) || 0) * Math.min(1, t / 30);
+            var zoneDistance = Math.max(0, Number(attack.sweepDistance) || 0) *
+                Math.min(1, Math.max(0, t - warningFrames) / 30);
             var zone = String(attack.zone || "").toLowerCase();
             var inZone = zone === "lower"
                 ? y >= 500 - zoneHeight - zoneDistance - body - padding
