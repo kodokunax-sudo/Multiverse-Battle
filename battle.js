@@ -1515,6 +1515,7 @@ window.MBArenaGetCompanionThreats = function () {
                         radius: 18 + Math.min(1, shellExplosionAge / 430) * 86,
                         maxRadius: 104, growth: 86 / (430 / 16.667),
                         life: (430 - shellExplosionAge) / 16.667,
+                        _mbGELifeFrames: (430 - shellExplosionAge) / 16.667,
                         damage: damage, state: "active"
                     });
                 }
@@ -1570,6 +1571,7 @@ window.MBArenaGetCompanionThreats = function () {
                 warningRadius: Number(pool.targetR) || 60,
                 warningTimer: acidDelayFrames, growth: acidGrowth,
                 vx: acidVx, vy: acidVy, life: Math.max(1, (16000 - acidAge) / 16.667),
+                _mbGELifeFrames: Math.max(1, (16000 - acidAge) / 16.667),
                 damage: damage, state: "active"
             });
         }
@@ -1584,7 +1586,9 @@ window.MBArenaGetCompanionThreats = function () {
                         type: "expandingcircle", x: debris.x, y: debris.y,
                         radius: 20 + Math.min(1, blastAge / 420) * 82,
                         maxRadius: 102, growth: 82 / (420 / 16.667),
-                        life: (470 - blastAge) / 16.667, damage: damage, state: "active"
+                        life: (470 - blastAge) / 16.667,
+                        _mbGELifeFrames: (470 - blastAge) / 16.667,
+                        damage: damage, state: "active"
                     });
                 }
             } else {
@@ -1613,6 +1617,7 @@ window.MBArenaGetCompanionThreats = function () {
                 _mbGEProjectile: true,
                 warningTimer: Math.max(0, -bladeAge / 16.667),
                 life: Math.max(1, (2050 - Math.max(0, bladeAge)) / 16.667),
+                _mbGELifeFrames: Math.max(1, (2050 - Math.max(0, bladeAge)) / 16.667),
                 damage: damage, state: "active"
             });
         }
@@ -1628,6 +1633,7 @@ window.MBArenaGetCompanionThreats = function () {
                     type: "segment", path: lava.branches[branchIndex], x: lava.x, y: lava.y,
                     width: 12, warningTimer: lavaWarningFrames,
                     life: Math.max(1, (2250 - lavaAge) / 16.667),
+                    _mbGELifeFrames: Math.max(1, (2250 - lavaAge) / 16.667),
                     damage: damage, state: "active"
                 });
             }
@@ -1649,6 +1655,7 @@ window.MBArenaGetCompanionThreats = function () {
                 segments: [{ x1: tentacle.x, y1: tentacle.y, x2: tentacleX, y2: tentacleY, width: 27 }],
                 width: 27, warningTimer: Math.max(0, (535 - tentacleAge) / 16.667),
                 life: Math.max(1, (1900 - tentacleAge) / 16.667),
+                _mbGELifeFrames: Math.max(1, (1900 - tentacleAge) / 16.667),
                 damage: damage, state: "active"
             });
         }
@@ -1687,6 +1694,7 @@ window.MBArenaGetCompanionThreats = function () {
                     y2: segmentAge <= 0 ? p1.y : endY,
                     width: 19, warningTimer: Math.max(0, (becomesActiveAt - vineAge) / 16.667),
                     life: Math.max(1, (vineDuration - vineAge) / 16.667),
+                    _mbGELifeFrames: Math.max(1, (vineDuration - vineAge) / 16.667),
                     damage: damage, state: "active"
                 });
             }
@@ -1733,7 +1741,7 @@ window.MBArenaGetCompanionThreats = function () {
                     y: horizontal ? lane : Number(pair.meet),
                     width: horizontal ? 250 : 220,
                     height: horizontal ? 220 : 250,
-                    life: 1, damage: damage, state: "active"
+                    life: 1, _mbGELifeFrames: 1, damage: damage, state: "active"
                 });
             }
         }
