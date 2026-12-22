@@ -1184,6 +1184,92 @@
             }
             return null;
         }
+        // Whitebeard's Hell Fire is aimed at a fixed ground point and then
+        // expands into a large blast. Its live vx/vy are zero, so generic linear
+        // projectile prediction would leave GER standing in the impact zone.
+        if (type === "hell_fire") {
+            var fireTargetX = Number(attack.targetX);
+            var fireTargetY = Number(attack.targetY);
+            if (!Number.isFinite(fireTargetX) || !Number.isFinite(fireTargetY)) return null;
+            if (attack.state === "flying") {
+                var fireDx = fireTargetX - baseAx;
+                var fireDy = fireTargetY - baseAy;
+                var fireDistance = Math.max(0.001, Math.hypot(fireDx, fireDy));
+                var fireSpeed = Math.max(0.1, Number(attack.speed) || 3.8);
+                var fireArrival = fireDistance / fireSpeed;
+                if (t >= fireArrival) {
+                    var fireBlastElapsed = t - fireArrival;
+                    if (fireBlastElapsed >= 50) return null;
+                    var fireBlastRadius = 70 * Math.max(0, Math.min(1, fireBlastElapsed / 50));
+                    var fireBlastDistance = Math.hypot(x - fireTargetX, y - fireTargetY);
+                    return fireBlastDistance < fireBlastRadius + body + padding
+                        ? { x: fireTargetX, y: fireTargetY, axis: "point",
+                            distance: fireBlastDistance, radius: fireBlastRadius, attack: attack }
+                        : null;
+                }
+                var fireX = baseAx + fireDx / fireDistance * fireSpeed * t;
+                var fireY = baseAy + fireDy / fireDistance * fireSpeed * t;
+                var fireProjectileDistance = Math.hypot(x - fireX, y - fireY);
+                var fireProjectileLimit = Math.max(8, Number(attack.size) || 25) + body + padding;
+                return fireProjectileDistance < fireProjectileLimit
+                    ? { x: fireX, y: fireY, axis: "point",
+                        distance: fireProjectileDistance, limit: fireProjectileLimit, attack: attack }
+                    : null;
+            }
+            if (attack.state === "exploding") {
+                var fireExplosionRemaining = Math.max(0, Number(attack.explosionTimer) || 0);
+                if (t >= fireExplosionRemaining) return null;
+                var fireExplosionRadius = 70 * Math.max(0,
+                    Math.min(1, (50 - Math.max(0, fireExplosionRemaining - t)) / 50));
+                var fireExplosionDistance = Math.hypot(x - ax, y - ay);
+                return fireExplosionDistance < fireExplosionRadius + body + padding
+                    ? { x: ax, y: ay, axis: "point",
+                        distance: fireExplosionDistance, radius: fireExplosionRadius, attack: attack }
+                    : null;
+            }
+            return null;
+        }
+
+        // Gura's marked crack zone becomes a growing damaging circle after its
+        // warning. Treat the full marked radius as an early warning, then predict
+        // the actual expanding hit radius frame by frame.
+        if (type === "gura_crack") {
+            var crackX = Number.isFinite(Number(attack.x)) ? Number(attack.x) : ax;
+            var crackY = Number.isFinite(Number(attack.y)) ? Number(attack.y) : ay;
+            var crackDistance = Math.hypot(x - crackX, y - crackY);
+            var crackMaxRadius = Math.max(10, Number(attack.maxRadius) || 85);
+            if (attack.state === "warning") {
+                var crackWarningRemaining = Math.max(0, Number(attack.warningTimer) || 0);
+                if (t < crackWarningRemaining) {
+                    return alert && crackDistance < crackMaxRadius + body + padding
+                        ? { x: crackX, y: crackY, axis: "point",
+                            distance: crackDistance, radius: crackMaxRadius, attack: attack }
+                        : null;
+                }
+                var crackActiveElapsed = t - crackWarningRemaining;
+                if (crackActiveElapsed >= Math.max(1, Number(attack.maxActive) || 20)) return null;
+                var crackWarningRadius = crackMaxRadius *
+                    Math.max(0, Math.min(1, crackActiveElapsed /
+                        Math.max(1, Number(attack.maxActive) || 20)));
+                return crackDistance < crackWarningRadius * 0.85 + body + padding
+                    ? { x: crackX, y: crackY, axis: "point",
+                        distance: crackDistance, radius: crackWarningRadius, attack: attack }
+                    : null;
+            }
+            if (attack.state === "active") {
+                var crackActiveLimit = Math.max(1, Number(attack.maxActive) || 20);
+                var crackCurrentRadius = Math.max(0, Number(attack.radius) || 0);
+                var crackGrowth = crackMaxRadius / crackActiveLimit;
+                var crackPredictedRadius = Math.min(crackMaxRadius, crackCurrentRadius + crackGrowth * t);
+                if (t >= Math.max(0, Number(attack.activeTimer) || 0)) return null;
+                return crackDistance < crackPredictedRadius * 0.85 + body + padding
+                    ? { x: crackX, y: crackY, axis: "point",
+                        distance: crackDistance, radius: crackPredictedRadius, attack: attack }
+                    : null;
+            }
+            return null;
+        }
+
         if (type === "mark" || type === "well") {
             var areaRadius = Math.max(8, Number(attack.radius) || (type === "well" ? 84 : 26));
             var areaDistance = Math.hypot(x - ax, y - ay);
