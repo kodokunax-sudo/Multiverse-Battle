@@ -604,52 +604,46 @@
         .card-item:active { transform: scale(0.95); }
         .card-item.team-selected { border-color: #f5af19; background: linear-gradient(180deg, #2a2a3a 0%, #1a1a2e 100%); box-shadow: 0 0 15px rgba(245, 175, 25, 0.3); animation: borderGlow 2s infinite; }
         .card-item.afk-selected { border-color: #2ecc71; background: linear-gradient(180deg, #1a3a2a 0%, #0f1f15 100%); box-shadow: 0 0 15px rgba(46, 204, 113, 0.3); }
-        /* Уникальная рамка персонального подарка: не меняет обычные карты ДИО. */
+        /* Персональная карточка ДИО без красно-розовой ауры. */
         .card-item.dio-gift-card {
-            background: linear-gradient(145deg, #100d1c 0%, #35132f 48%, #101323 100%);
-            border: 1px solid #f8d98e;
-            box-shadow: 0 0 0 1px rgba(255,76,177,.32), 0 0 18px rgba(255,190,87,.24), inset 0 0 24px rgba(167,79,224,.16);
+            background: linear-gradient(145deg, #11131d 0%, #191923 48%, #101323 100%);
+            border: 1px solid rgba(232,211,166,.82);
+            box-shadow: none !important;
         }
         .card-item.dio-gift-card::before {
-            content: ""; position: absolute; inset: 4px; border: 1px solid rgba(255,220,145,.58);
+            content: ""; position: absolute; inset: 4px; border: 1px solid rgba(232,211,166,.32);
             border-radius: 11px; pointer-events: none; z-index: 0;
         }
-        .card-item.dio-gift-card::after {
-            content: ""; position: absolute; top: -75%; left: -70%; width: 55%; height: 250%;
-            background: linear-gradient(90deg, transparent, rgba(255,255,255,.12), rgba(255,211,125,.25), transparent);
-            transform: rotate(28deg); animation: dioGiftSweep 5.5s ease-in-out infinite;
-            pointer-events: none; z-index: 0;
-        }
+        .card-item.dio-gift-card::after { display: none !important; }
         .card-item.dio-gift-card > * { position: relative; z-index: 1; }
         .dio-gift-ribbon {
             width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
             padding: 4px 2px 3px; margin: -2px 0 7px; border-radius: 6px;
-            color: #24152d; background: linear-gradient(90deg, #ffe8a5, #ffb4d8, #d5baff, #ffe8a5);
-            background-size: 220% 100%; animation: dioGiftRibbon 5s linear infinite;
+            color: #211b10; background: linear-gradient(90deg, #f3dfa9, #d9c99d, #eee1bd);
             font-size: 7px; line-height: 1.2; font-weight: 900; letter-spacing: .25px;
-            box-shadow: 0 2px 7px rgba(255,190,87,.2);
+            box-shadow: none;
         }
         .dio-gift-art-frame {
-            padding: 3px; margin-bottom: 3px; border-radius: 13px;
-            background: linear-gradient(135deg, #ffe8a5, #ff54b7, #9a7dff, #ffe8a5);
-            box-shadow: 0 0 13px rgba(255,84,183,.32), 0 0 20px rgba(255,210,133,.16);
+            display: flex; align-items: center; justify-content: center;
+            width: 88px; height: 88px; padding: 0; margin: 0 auto 6px;
+            border-radius: 10px; background: transparent; box-shadow: none;
         }
         .card-item.dio-gift-card .dio-gift-art {
-            display: block; width: 66px; height: 66px; object-fit: cover;
-            margin: 0; border-radius: 9px; border: 1px solid rgba(255,255,255,.38);
-            filter: saturate(1.14) contrast(1.04);
+            display: block; width: 86px; height: 86px; object-fit: contain;
+            margin: 0; border-radius: 8px; border: 0; filter: none;
+            image-rendering: auto;
         }
         .card-item.dio-gift-card .card-name {
-            color: #fff1cc; text-shadow: 0 0 7px rgba(255,91,178,.48), 0 1px 2px #000;
+            color: #fff1cc; text-shadow: 0 1px 2px #000;
         }
-        .card-item.dio-gift-card .gift { box-shadow: 0 0 9px rgba(255,192,117,.28); }
+        .card-item.dio-gift-card .gift { box-shadow: none; }
         .dio-gift-edition {
             margin: 2px 0 1px; font-size: 7px; font-weight: 900; letter-spacing: .4px;
-            color: #ffb4d8; text-shadow: 0 0 7px rgba(255,84,183,.45);
+            color: #ead9b5; text-shadow: none;
         }
         .card-item.dio-gift-card .card-stats {
-            border: 1px solid rgba(255,214,141,.3);
-            background: linear-gradient(90deg, rgba(255,190,87,.11), rgba(255,84,183,.12));
+            border: 1px solid rgba(232,211,166,.24);
+            background: rgba(232,211,166,.06);
             color: #fff0d0;
         }
         .dio-gift-seal {
