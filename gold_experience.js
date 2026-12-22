@@ -1004,15 +1004,23 @@
             attack._mbGEIgnored || attack.state === "done") return null;
 
         var type = String(attack.type || attack.kind || "").toLowerCase();
-        var namedWarning = type.indexOf("warning") !== -1 || type.indexOf("telegraph") !== -1;
-        // A generic "timer" is often the warning countdown itself (for example
-        // Living Stone's laser_warning). It must not turn a telegraph into a live hit.
-        var telegraph = attack.state === "warning" || attack.state === "windup" ||
-            Number(attack.warningTimer) > 0 || Number(attack.warning) > 0 ||
-            (namedWarning && attack.state !== "active" && attack.state !== "done");
-        if (telegraph && !alert) return null;
-
+        if (type === "healcircle" || attack.heal === true ||
+            (Number(attack.healPercent) > 0 && type !== "rainbow" && attack.oneshot !== true)) return null;
         var t = Math.max(0, Number(frames) || 0);
+        var namedWarning = type.indexOf("warning") !== -1 || type.indexOf("telegraph") !== -1;
+        // Timed warnings become live hazards once the future sample passes their
+        // countdown. Some warning effects store that countdown in timer instead.
+        var warningValue = attack.warningTimer !== undefined && attack.warningTimer !== null
+            ? Number(attack.warningTimer)
+            : (attack.warning !== undefined && attack.warning !== null
+                ? Number(attack.warning) : (namedWarning ? Number(attack.timer) : NaN));
+        var hasTimedWarning = Number.isFinite(warningValue) && warningValue > 0;
+        var warningFrames = hasTimedWarning ? warningValue : 0;
+        var telegraph = attack.state === "windup" ||
+            ((attack.state === "warning" || hasTimedWarning) &&
+                (!hasTimedWarning || t < warningFrames)) ||
+            (namedWarning && !hasTimedWarning && attack.state !== "active" && attack.state !== "done");
+        if (telegraph && !alert) return null;
         var body = window.__mbGERTrainingSwarmActive
             ? Math.max(20, getCompanionSize(null) * 1.3)
             : getCompanionHitboxRadius(ctx || getContext());
@@ -1025,14 +1033,18 @@
 
         var velocityScale = Number(attack._mbGEVelocityScale);
         if (!Number.isFinite(velocityScale) || velocityScale <= 0) velocityScale = 1;
-        var vx = (Number(attack.vx) || 0) * velocityScale;
-        var vy = (Number(attack.vy) || 0) * velocityScale;
+        var rawVx = Number(attack.vx);
+        var rawVy = Number(attack.vy);
+        if (!Number.isFinite(rawVx)) rawVx = Number(attack.spd) || 0;
+        if (!Number.isFinite(rawVy)) rawVy = Number(attack.spdY) || 0;
+        var vx = rawVx * velocityScale;
+        var vy = rawVy * velocityScale;
         var declaredSpeed = Number(attack.speed);
         var predictedSpeed = Number.isFinite(declaredSpeed) && declaredSpeed > 0
             ? declaredSpeed * velocityScale : Math.hypot(vx, vy);
-        var motionFrames = t;
+        var motionFrames = Math.max(0, t - warningFrames);
         if (type === "stone_spike" || type === "greenstrike" || type === "boulder") {
-            motionFrames = Math.max(0, t - Math.max(0, Number(attack.delay) || 0));
+            motionFrames = Math.max(0, motionFrames - Math.max(0, Number(attack.delay) || 0));
         }
         var baseAx = Number.isFinite(ax) ? ax : 0;
         var baseAy = Number.isFinite(ay) ? ay : 0;
@@ -1114,6 +1126,79 @@
             return projectileDistance < projectileHitRadius + body + padding
                 ? { x: ax, y: ay, axis: "point", distance: projectileDistance,
                     limit: projectileHitRadius + body + padding, attack: attack }
+                : null;
+        }
+
+        // Arena bombs are harmlessly small while counting down, then expand
+        // into a damaging circle over 35 frames. Predict the blast rather than
+        // treating the fuse timer as projectile motion.
+        if (type === "bomb") {
+            var bombFuse = Number(attack.timer);
+            if (!Number.isFinite(bombFuse)) return null;
+            var bombMaxRadius = Math.max(18, Number(attack.maxRadius) || 40);
+            var bombDistance = Math.hypot(x - ax, y - ay);
+            if (bombFuse > 0 && t < bombFuse) {
+                return alert && bombDistance < bombMaxRadius + body + padding
+                    ? { x: ax, y: ay, axis: "point", distance: bombDistance,
+                        radius: bombMaxRadius, attack: attack }
+                    : null;
+            }
+            var bombElapsed = bombFuse > 0 ? t - bombFuse : -bombFuse + t;
+            if (bombElapsed < 0 || bombElapsed >= 35) return null;
+            var bombRadius = bombMaxRadius * Math.max(0, Math.min(1, bombElapsed / 35));
+            return bombDistance < bombRadius + body + padding
+                ? { x: ax, y: ay, axis: "point", distance: bombDistance,
+                    radius: bombRadius, attack: attack }
+                : null;
+        }
+
+        // Expanding filled circles are used by artillery blasts, acid pools and
+        // other arena hazards. Unlike rings, every point inside the radius is unsafe.
+        if (type === "expandingcircle") {
+            var circleLife = Number(attack.life);
+            if (Number.isFinite(circleLife) && circleLife > 0 && t >= circleLife) return null;
+            var circleDistance = Math.hypot(x - ax, y - ay);
+            var warningRadius = Math.max(Number(attack.warningRadius) || 0,
+                Number(attack.maxRadius) || 0, Number(attack.radius) || 0);
+            if (warningFrames > t) {
+                return alert && circleDistance < warningRadius + body + padding
+                    ? { x: ax, y: ay, axis: "point", distance: circleDistance,
+                        radius: warningRadius, attack: attack }
+                    : null;
+            }
+            var expansionElapsed = Math.max(0, t - warningFrames);
+            var expansionRadius = Math.max(0, Number(attack.radius) || 0) +
+                Math.max(0, Number(attack.growth) || 0) * expansionElapsed;
+            var expansionMax = Number(attack.maxRadius);
+            if (Number.isFinite(expansionMax) && expansionMax > 0) {
+                expansionRadius = Math.min(expansionRadius, expansionMax);
+            }
+            return circleDistance < expansionRadius + body + padding
+                ? { x: ax, y: ay, axis: "point", distance: circleDistance,
+                    radius: expansionRadius, attack: attack }
+                : null;
+        }
+
+        // Undertale arena squares and danger markers are stored by their top-left
+        // corner and collide as rectangles, not centre-based circles.
+        if (type === "square" || type === "danger") {
+            var arenaSize = Math.max(4, Number(attack.size) || 20);
+            var squareCenterX = ax + arenaSize * 0.5;
+            var squareCenterY = ay + arenaSize * 0.5;
+            if (Math.abs(x - squareCenterX) < arenaSize * 0.5 + body + padding &&
+                Math.abs(y - squareCenterY) < arenaSize * 0.5 + body + padding) {
+                return { x: squareCenterX, y: squareCenterY, axis: "rect",
+                    distance: Math.hypot(x - squareCenterX, y - squareCenterY), attack: attack };
+            }
+            return null;
+        }
+        // Basic arena swords collide as circles with half their displayed size.
+        if (type === "sword") {
+            var swordDistance = Math.hypot(x - ax, y - ay);
+            var swordLimit = Math.max(5, Number(attack.size) * 0.5 || 12) + body + padding;
+            return swordDistance < swordLimit
+                ? { x: ax, y: ay, axis: "point", distance: swordDistance,
+                    limit: swordLimit, attack: attack }
                 : null;
         }
 
