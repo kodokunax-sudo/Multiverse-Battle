@@ -557,7 +557,7 @@ function updateAttack(now,dt) {
       var travelX=rotationT<.25?200+125*(rotationT/.25):rotationT<.75?325-250*((rotationT-.25)/.5):75+125*((rotationT-.75)/.25);
       S.boss.x=travelX+Math.cos(a.angle)*12;S.boss.y=a.cy+Math.sin(a.angle)*18;S.boss.angle=a.angle+Math.PI/2;
       while(now<a.end&&now>=a.nextSlashAt) {
-        var boostedRow=(a.rowIndex%2)===1,rowSpeed=145*(boostedRow?1.5:1),rowSize=14*(boostedRow?1.875:2);
+        var boostedRow=(a.rowIndex%2)===1,rowSpeed=145*(boostedRow?1.5:1),rowSize=boostedRow?42:28;
         for(var i=0;i<9;i++)addSlash(S.boss.x,S.boss.y,i*40*Math.PI/180,rowSpeed,rowSize,"slash");
         a.rowIndex++;a.nextSlashAt+=1000;
         startSlashSound(now);
@@ -906,7 +906,20 @@ function drawAttackEffects(now) {
     // Только пользовательская GIF-анимация, ориентированная вдоль прежнего луча.
     showGif("breath",line.x-65,line.y,130,Math.max(1,Math.hypot(dx,dy)),1,Math.atan2(dy,dx)-Math.PI/2);
   }else hideGif("breath");
-  S.attacks.forEach(function(q){var slashAngle=Math.atan2(q.vy,q.vx)-Math.PI/2;if(!image("slash",q.x-q.size/2,q.y-q.size/2,q.size,q.size,1,slashAngle)){ctx.fillStyle="#ffcc66";ctx.beginPath();ctx.arc(q.x,q.y,q.size/2,0,Math.PI*2);ctx.fill();}});
+  S.attacks.forEach(function(q){
+    var slashAngle=Math.atan2(q.vy,q.vx)-Math.PI/2,im=images.slash,drawn=false;
+    if(q.kind==="slash"&&im&&im.complete&&im.naturalWidth){
+      var dw=q.size*.8,dh=q.size*1.8;
+      ctx.save();ctx.translate(q.x,q.y);ctx.rotate(slashAngle);
+      // В исходном квадратном PNG лежат три разнесённых слеша. Берём левый,
+      // чтобы каждый снаряд показывал один крупный слеш, а не весь лист целиком.
+      ctx.drawImage(im,0,0,im.naturalWidth*.5,im.naturalHeight*.88,-dw/2,-dh/2,dw,dh);
+      ctx.restore();drawn=true;
+    }else if(im&&im.complete&&im.naturalWidth){
+      drawn=image("slash",q.x-q.size/2,q.y-q.size/2,q.size,q.size,1,slashAngle);
+    }
+    if(!drawn){ctx.fillStyle="#ffcc66";ctx.beginPath();ctx.arc(q.x,q.y,q.size/2,0,Math.PI*2);ctx.fill();}
+  });
   if(a&&a.type==="grabWarning"){
     ctx.save();ctx.strokeStyle="rgba(255,23,23,.6)";ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(a.ox,a.oy);ctx.lineTo(a.ex,a.ey);ctx.stroke();ctx.restore();
     text("❗",S.boss.x,S.boss.y-55,32,"#ff2222");
