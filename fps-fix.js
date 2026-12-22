@@ -32,6 +32,11 @@
     // ========== ХРАНИЛИЩЕ CALLBACK'ОВ ==========
     var rafCallbacks = {};
     var hybridCallbacks = {};
+    var rafCallbackCount = 0;
+    var hybridCallbackIds = [];
+    var hybridCallbackCount = 0;
+    var hybridCallbacksRunning = false;
+    var hybridCallbackMutationDirty = false;
     var rafIdCounter = 1;
     var hybridIdCounter = 1;
     var mainLoopId = null;
@@ -133,22 +138,41 @@
 
     // ========== ПРОВЕРКА И ВЫЗОВ CALLBACK'ОВ ==========
     function hasCallbacks() {
-        return Object.keys(rafCallbacks).length > 0 || Object.keys(hybridCallbacks).length > 0;
+        return rafCallbackCount > 0 || hybridCallbackCount > 0;
+    }
+
+    function compactHybridCallbackIds() {
+        if (!hybridCallbackMutationDirty || hybridCallbacksRunning) return;
+        var writeIndex = 0;
+        for (var readIndex = 0; readIndex < hybridCallbackIds.length; readIndex++) {
+            var id = hybridCallbackIds[readIndex];
+            if (typeof hybridCallbacks[id] === "function") {
+                hybridCallbackIds[writeIndex++] = id;
+            }
+        }
+        hybridCallbackIds.length = writeIndex;
+        hybridCallbackMutationDirty = false;
     }
 
     function runHybridCallbacks(timestamp, simulationStep) {
         isHybridSimulationStep = !!simulationStep;
-        var ids = Object.keys(hybridCallbacks);
-        for (var i = 0; i < ids.length; i++) {
-            var id = ids[i];
+        hybridCallbacksRunning = true;
+        // The id list is maintained when loops start/stop. A captured length keeps
+        // callbacks added during this pass deferred until the next display frame,
+        // matching the previous Object.keys() snapshot without allocating an array.
+        var callbackCount = hybridCallbackIds.length;
+        for (var i = 0; i < callbackCount; i++) {
+            var id = hybridCallbackIds[i];
             var callback = hybridCallbacks[id];
-            if (hybridCallbacks[id] !== callback || typeof callback !== "function") continue;
+            if (typeof callback !== "function") continue;
             try {
                 callback(timestamp);
             } catch (error) {
                 console.error("[FPS-FIX] Ошибка hybrid callback (id " + id + "):", error);
             }
         }
+        hybridCallbacksRunning = false;
+        compactHybridCallbackIds();
         isHybridSimulationStep = false;
     }
 
@@ -207,26 +231,28 @@
             isLastFixedStep = framesProcessed >= totalStepsDueThisDisplayFrame - 1;
 
             // Legacy requestAnimationFrame callbacks still advance only at fixed 60 Hz.
-            var callbacks = [];
-            for (var id in rafCallbacks) {
-                if (Object.prototype.hasOwnProperty.call(rafCallbacks, id)) {
-                    callbacks.push({ id: id, cb: rafCallbacks[id] });
-                }
-            }
+            // Swap the queue and iterate its callbacks directly. The previous version
+            // allocated a new array plus one {id, cb} object per callback every 60 Hz step,
+            // creating steady garbage-collection pressure during every boss render loop.
+            var callbacksToRun = rafCallbacks;
             rafCallbacks = {};
+            rafCallbackCount = 0;
 
-            for (var i = 0; i < callbacks.length; i++) {
+            for (var id in callbacksToRun) {
+                if (!Object.prototype.hasOwnProperty.call(callbacksToRun, id)) continue;
+                var callback = callbacksToRun[id];
+                if (typeof callback !== "function") continue;
                 try {
-                    callbacks[i].cb(currentTime);
+                    callback(currentTime);
                 } catch (error) {
-                    console.error("[FPS-FIX] Ошибка в callback (id " + callbacks[i].id + "):", error);
+                    console.error("[FPS-FIX] Ошибка в callback (id " + id + "):", error);
                 }
             }
 
             hybridRenderAlpha = highRefreshDisplay
                 ? Math.max(0, Math.min(1, (accumulator - FRAME_TIME) / FRAME_TIME))
                 : 1;
-            if (Object.keys(hybridCallbacks).length > 0) runHybridCallbacks(currentTime, true);
+            if (hybridCallbackCount > 0) runHybridCallbacks(currentTime, true);
 
             accumulator = Math.max(0, accumulator - FRAME_TIME);
             framesProcessed++;
@@ -234,7 +260,7 @@
         }
 
         // Paint between fixed 60 Hz updates on high-refresh displays.
-        if (framesProcessed === 0 && !document.hidden && Object.keys(hybridCallbacks).length > 0) {
+        if (framesProcessed === 0 && !document.hidden && hybridCallbackCount > 0) {
             hybridRenderAlpha = highRefreshDisplay
                 ? Math.max(0, Math.min(1, accumulator / FRAME_TIME))
                 : 1;
@@ -244,7 +270,7 @@
 
         if (accumulator > FRAME_TIME * MAX_FRAMES_PER_LOOP) accumulator = FRAME_TIME;
 
-        if (Object.keys(hybridCallbacks).length > 0 && !document.hidden) {
+        if (hybridCallbackCount > 0 && !document.hidden) {
             recordRenderedFrame(currentTime);
         } else if (framesProcessed > 0) {
             recordRenderedFrame(currentTime);
@@ -283,6 +309,7 @@
 
         var id = rafIdCounter++;
         rafCallbacks[id] = callback;
+        rafCallbackCount++;
 
         // Запускаем главный луп если не запущен
         if (!isRunning) {
@@ -300,6 +327,8 @@
         if (typeof callback !== "function") return -1;
         var id = hybridIdCounter++;
         hybridCallbacks[id] = callback;
+        hybridCallbackIds.push(id);
+        hybridCallbackCount++;
         if (!isRunning) {
             isRunning = true;
             lastTime = performance.now();
@@ -309,13 +338,18 @@
         return id;
     };
     window.MBStopHybridLoop = function(id) {
-        if (id !== null && id !== undefined) delete hybridCallbacks[id];
+        if (id === null || id === undefined || typeof hybridCallbacks[id] !== "function") return;
+        delete hybridCallbacks[id];
+        hybridCallbackCount = Math.max(0, hybridCallbackCount - 1);
+        hybridCallbackMutationDirty = true;
+        compactHybridCallbackIds();
     };
 
     // ========== ПЕРЕОПРЕДЕЛЯЕМ cancelAnimationFrame ==========
     window.cancelAnimationFrame = function(id) {
-        if (rafCallbacks[id]) {
+        if (typeof rafCallbacks[id] === "function") {
             delete rafCallbacks[id];
+            rafCallbackCount = Math.max(0, rafCallbackCount - 1);
         }
     };
 
@@ -372,7 +406,7 @@
         return {
             currentFPS: stats.lastFPS.toFixed(1),
             totalFramesProcessed: stats.framesProcessed,
-            activeCallbacks: Object.keys(rafCallbacks).length + Object.keys(hybridCallbacks).length,
+            activeCallbacks: rafCallbackCount + hybridCallbackCount,
             isRunning: isRunning,
             targetFPS: DISPLAY_FPS_LIMIT,
             simulationFPS: TARGET_FPS
