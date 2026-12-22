@@ -2185,7 +2185,7 @@ window.MBGetMasteryTitleCatalog = function () {
 
 // ========== БОССЫ ==========
 const bossTemplates = {
-    50:  { name: "Король Демонов", hpMult: 4, dmgMult: 0.8, dialogue: "Ты думаешь, что сможешь одолеть меня? Глупец.", enemyStatus: { type: "freezeStacks", value: 1 }, arenaTypes: [0] },
+    50:  { name: "Охотник за головами", hpMult: 4, dmgMult: 0.8, dialogue: "За твою голову назначена награда. И я пришёл её забрать.", enemyStatus: { type: "freezeStacks", value: 1 }, arenaTypes: [0] },
     100: { name: "Маджин Буу", hpMult: 5.3, dmgMult: 0.1, dialogue: "Буу, я голоден! Ты станешь моим обедом!", enemyStatus: { type: "bleed", value: 0.2 }, arenaTypes: [0] },
     150: { name: "Дзирэн", hpMult: 6, dmgMult: 1.3, dialogue: "Сила — это абсолютная справедливость.", enemyStatus: { type: "shock", chance: 0.2 }, arenaTypes: [0,1] },
     200: { name: "Живой камень", hpMult: 32, dmgMult: 0.5, dialogue: "Может я и наношу мало урона, но сначала попробуй меня пробить!", enemyStatus: { type: "shock", chance: 0.4 }, arenaTypes: [0,1] },
