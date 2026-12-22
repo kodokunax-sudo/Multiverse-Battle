@@ -109,7 +109,7 @@ function makeState() {
     motionVX:0,motionVY:0,motionSampleX:200,motionSampleY:410,
     dodge:null, dodgeCooldownUntil:0, dodgeTrails:[],
     playerHpLast:0, slashAudioAt:0, dragon:false, invulnerable:false, biteAt:0, breathAt:0,
-    lastDamageAt:0, attackCount:0, deathDone:false, clickCount:0, movePhase:0
+    lastDamageAt:0, attackCount:0, lastAttackType:null, successfulGrab:false, deathDone:false, clickCount:0, movePhase:0
   };
 }
 function active(){return !!(S&&S.active);}
@@ -426,27 +426,35 @@ function chooseAttack(now) {
   if(S.attack)return;
   var close=Math.hypot(player().x-S.boss.x,player().y-S.boss.y)<105;
   var noDamage=now-(S.lastPlayerHitAt||S.started)>10000;
-  if(S.attackCount===0){if(Math.random()<.5)attackVortexSlash(now);else attackRoar(now);S.attackCount++;return;}
+  function canUse(type){return S.lastAttackType!==type;}
+  function start(type,fn){
+    fn(now);S.lastAttackType=type;S.attackCount++;
+  }
+  if(S.attackCount===0){
+    var firstType=Math.random()<.5?"vortexSlash":"roar";
+    if(!canUse(firstType))firstType=firstType==="roar"?"vortexSlash":"roar";
+    start(firstType,firstType==="roar"?attackRoar:attackVortexSlash);return;
+  }
   var inBottomTriggerZone=(S.bottomPresenceMs||0)>=1500;
   var bottomBoost=inBottomTriggerZone?3:1;
   var beastWillChance=BEAST_WILL_BASE_CHANCE*bottomBoost;
   if(now<(S.beastWillChanceBoostUntil||0))beastWillChance=Math.max(beastWillChance,BEAST_WILL_BASE_CHANCE*(S.beastWillChanceBoostMultiplier||1));
-  if(now>=(S.cooldowns.beastWill||0)&&Math.random()<beastWillChance){attackBeastWill(now);return;}
-  if(now>=(S.cooldowns.grab||0)&&Math.random()<(noDamage?.30:.10)){attackGrab(now);return;}
+  if(canUse("beastWill")&&now>=(S.cooldowns.beastWill||0)&&Math.random()<beastWillChance){start("beastWill",attackBeastWill);return;}
+  if(canUse("grab")&&now>=(S.cooldowns.grab||0)&&Math.random()<(noDamage?.30:.10)){start("grab",attackGrab);return;}
   // Рев выбирается с отдельным шансом 50%, только пока игрок находится сверху.
-  if(player().y<250&&now>=(S.cooldowns.rumble||0)&&now>=(S.rumbleRollAfter||0)){
-    if(Math.random()<.5){attackRumble(now);S.attackCount++;return;}
+  if(canUse("rumble")&&player().y<250&&now>=(S.cooldowns.rumble||0)&&now>=(S.rumbleRollAfter||0)){
+    if(Math.random()<.5){start("rumble",attackRumble);return;}
     S.rumbleRollAfter=now+1000;
   }
   var options=[];
-  if(now>=(S.cooldowns.vortexSlash||0))options.push({w:20,fn:attackVortexSlash});
-  if(now>=(S.cooldowns.roar||0))options.push({w:35*(now<(S.roarBoostUntil||0)?2:1),fn:attackRoar});
-  if(now>=(S.cooldowns.breath||0))options.push({w:close?50:10,fn:attackBreath});
-  if(now>=Math.max(S.cooldowns.vortex||0,S.vortexReadyAt||0))options.push({w:30,fn:attackVortex});
-  if(now>=(S.cooldowns.grab||0))options.push({w:noDamage?30:10,fn:attackGrab});
+  if(canUse("vortexSlash")&&now>=(S.cooldowns.vortexSlash||0))options.push({w:20,type:"vortexSlash",fn:attackVortexSlash});
+  if(canUse("roar")&&now>=(S.cooldowns.roar||0))options.push({w:35*(now<(S.roarBoostUntil||0)?2:1),type:"roar",fn:attackRoar});
+  if(canUse("breath")&&!S.successfulGrab&&now>=(S.cooldowns.breath||0))options.push({w:close?50:10,type:"breath",fn:attackBreath});
+  if(canUse("vortex")&&now>=Math.max(S.cooldowns.vortex||0,S.vortexReadyAt||0))options.push({w:30,type:"vortex",fn:attackVortex});
+  if(canUse("grab")&&now>=(S.cooldowns.grab||0))options.push({w:noDamage?30:10,type:"grab",fn:attackGrab});
   if(!options.length){S.nextAttackAt=now+300;return;}
   var total=options.reduce(function(a,b){return a+b.w;},0),roll=Math.random()*total;
-  for(var i=0;i<options.length;i++){roll-=options[i].w;if(roll<=0){options[i].fn(now);if(options[i].fn===attackBreath)S.cooldowns.breath=now+7000;S.attackCount++;return;}}
+  for(var i=0;i<options.length;i++){roll-=options[i].w;if(roll<=0){start(options[i].type,options[i].fn);if(options[i].type==="breath")S.cooldowns.breath=now+7000;return;}}
 }
 function damagePlayer(amount, antiHeal, ignoreStun, source) {
   if(!active()||(!ignoreStun&&S.now<S.stunUntil)||S.now<player().invulnUntil)return false;
@@ -687,7 +695,7 @@ function updateAttack(now,dt) {
     var traveled=Math.min(a.range,GRAB_SPEED*Math.max(0,now-a.start)/1000);
     S.boss.x=a.ox+a.dx*traveled;S.boss.y=a.oy+a.dy*traveled;
     if(Math.hypot(player().x-S.boss.x,player().y-S.boss.y)<bossRadius()){
-      S.stunUntil=now+6000;S.cooldowns.beastWill=Math.max(now,(Number(S.cooldowns.beastWill)||now)-1000);S.beastWillChanceBoostMultiplier=now<(S.beastWillChanceBoostUntil||0)?Math.max(S.beastWillChanceBoostMultiplier||1,3):3;S.beastWillChanceBoostUntil=now+3000;S.biteAt=now;restartGif("bite");S.phase="bite";a.type="bite";a.end=now+1200;
+      S.successfulGrab=true;S.stunUntil=now+6000;S.cooldowns.beastWill=Math.max(now,(Number(S.cooldowns.beastWill)||now)-1000);S.beastWillChanceBoostMultiplier=now<(S.beastWillChanceBoostUntil||0)?Math.max(S.beastWillChanceBoostMultiplier||1,3):3;S.beastWillChanceBoostUntil=now+3000;S.biteAt=now;restartGif("bite");S.phase="bite";a.type="bite";a.end=now+1200;
       player().x=S.boss.x;player().y=S.boss.y;
     } else if(now>=a.end){a.type="grabReturn";a.start=now;a.end=now+300;a.returnFromX=S.boss.x;a.returnFromY=S.boss.y;}
   } else if(a.type==="grabReturn") {
