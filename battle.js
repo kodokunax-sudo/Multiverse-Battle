@@ -4158,19 +4158,18 @@ function renderArena() {
                 ctx.restore();
             }
         } else if (dioMainHeart) {
-            // PNG заменяют исходные сердечки напрямую, не рисуем под ними старую форму.
+            // PNG полностью заменяют оба старых сердечка.
             if (typeof window.drawDioPlayerVisual === "function") {
                 window.drawDioPlayerVisual(ctx, 0, 0, heart.size);
             } else if (typeof window.drawDioHeartVisual === "function") {
                 window.drawDioHeartVisual(ctx, 0, 0, heart.size);
             }
 
-            // THE WORLD занимает ровно прежнее место белого сердечка:
-            // центр справа от ДИО, та же позиция и тот же масштаб 0.84.
+            // Стенд расположен рядом с ДИО, без наложения на его модель.
             if (typeof window.drawDioStandVisual === "function") {
                 window.drawDioStandVisual(
                     ctx,
-                    heart.size * 0.95,
+                    heart.size * 1.65,
                     -heart.size * 0.35,
                     Math.max(8, heart.size * 0.72)
                 );
