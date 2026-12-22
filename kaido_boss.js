@@ -5,9 +5,10 @@ var S = null, images = {}, sounds = {}, originalWin = null, frameId = null;
 var touchId = null, touchPoint = null, controlsLocked = null;
 var canvas = null, ctx = null, gifNodes = {}, gifLayer = null;
 var ASSET = "kaido/";
-var ATTACK_PAUSE=1000, VORTEX_PAUSE=500, GRAB_DELAY=300, GRAB_DASH_MS=350, GRAB_SPEED=1000;
+var ATTACK_PAUSE=1500, VORTEX_PAUSE=1500, GRAB_DELAY=300, GRAB_DASH_MS=350, GRAB_SPEED=1000;
 var VORTEX_ROTATION_OFFSET=-Math.PI/2;
-var VORTEX_SPEED=84, VORTEX_RENDER_SIZE=72, VORTEX_HIT_RADIUS=33, VORTEX_PULL_RADIUS=54;
+var VORTEX_SPEED=84, VORTEX_RENDER_SIZE=72, VORTEX_HIT_RADIUS=33, VORTEX_PULL_RADIUS=81;
+var RUMBLE_MAX_RADIUS=100, RUMBLE_HIT_RADIUS=20;
 var imageNames = {
   base:"Кайдо база.PNG", dragon:"Дракон .PNG", crack:"Треск.PNG", vortex:"Вихрь.PNG",
   slash:"Слеш .PNG", transform:"Пердеж.GIF", breath:"Бум.GIF", bite:"Укус.GIF"
@@ -55,6 +56,7 @@ function showGif(k,x,y,w,h,opacity,rotation){
   if(k==="bite")gifLayer.style.zIndex="30";
 }
 function hideGif(k){if(gifNodes[k])gifNodes[k].style.display="none";if(k==="bite"&&gifLayer)gifLayer.style.zIndex="5";}
+function restartGif(k){var im=gifNodes[k];if(!im)return;im.style.display="none";im.removeAttribute("src");im.src=ASSET+imageNames[k];}
 function hideGifs(){Object.keys(gifNodes).forEach(hideGif);}
 function loadMedia() {
   Object.keys(imageNames).forEach(function(k) {
@@ -85,7 +87,7 @@ function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function makeState() {
   return {
     active:false, phase:"", started:0, last:0, now:0, player:{x:200,y:410,size:14,hitbox:4,vx:0,vy:0,hp:1,maxHp:1,speed:1.2,invulnUntil:0}, bullets:[], nextShotAt:0, particles:[], texts:[], rings:[], shake:0, flash:0, flashColor:"#fff", boss:{x:200,y:112,angle:0,scale:1,alpha:1,moveUntil:0,moveTarget:200},
-    hp:0,maxHp:0, fakeHp:1, dialogue:"", dialogueAt:0, dialogueIndex:0, transitionAt:0, fallStartAt:0, fallImpactPlayed:false, autoAttackUnlocked:false, vortexHazards:[],
+    hp:0,maxHp:0, fakeHp:1, vortexReadyAt:0, dialogue:"", dialogueAt:0, dialogueIndex:0, transitionAt:0, fallStartAt:0, fallImpactPlayed:false, autoAttackUnlocked:false, vortexHazards:[],
     attack:null, attacks:[], nextAttackAt:0, cooldowns:{}, roarBoostUntil:0, antiHealUntil:0, stunUntil:0,
     dodge:null, dodgeCooldownUntil:0, dodgeTrails:[],
     playerHpLast:0, slashAudioAt:0, dragon:false, invulnerable:false, biteAt:0, breathAt:0,
@@ -311,8 +313,11 @@ function attackBreath(now, special) {
   S.boss.shakeUntil=now+1000; S.breathAt=now; play("boom",true);
 }
 function attackVortex(now) {
+  var readyAt=Math.max(S.cooldowns.vortex||0,S.vortexReadyAt||0);
+  if(now<readyAt)return false;
+  S.vortexReadyAt=now+5000;S.cooldowns.vortex=S.vortexReadyAt;
   S.attack={type:"vortex",start:now,end:now+2000,spinEnd:now+2000,cx:S.boss.x,cy:S.boss.y+45,launched:false};
-  S.cooldowns.vortex=now+5000;
+  return true;
 }
 function attackGrab(now) {
   S.attack={type:"grabWarning",start:now,end:now+800,tx:player().x,ty:player().y};
@@ -363,7 +368,7 @@ function chooseAttack(now) {
   if(now>=(S.cooldowns.vortexSlash||0))options.push({w:20,fn:attackVortexSlash});
   if(now>=(S.cooldowns.roar||0))options.push({w:35*(now<(S.roarBoostUntil||0)?2:1),fn:attackRoar});
   if(now>=(S.cooldowns.breath||0))options.push({w:close?50:10,fn:attackBreath});
-  if(now>=(S.cooldowns.vortex||0))options.push({w:30,fn:attackVortex});
+  if(now>=Math.max(S.cooldowns.vortex||0,S.vortexReadyAt||0))options.push({w:30,fn:attackVortex});
   if(now>=(S.cooldowns.grab||0))options.push({w:noDamage?30:10,fn:attackGrab});
   if(!options.length){S.nextAttackAt=now+300;return;}
   var total=options.reduce(function(a,b){return a+b.w;},0),roll=Math.random()*total;
@@ -503,9 +508,9 @@ function updateAttack(now,dt) {
     }
     for(var ri=a.waves.length-1;ri>=0;ri--){
       var wave=a.waves[ri],distance=Math.hypot(player().x-wave.x,player().y-wave.y);
-      wave.previous=wave.r;wave.r=Math.min(560,wave.r+550*dt);
+      wave.previous=wave.r;wave.r=Math.min(RUMBLE_MAX_RADIUS,wave.r+550*dt);
       // Толщина активной полосы кольца равна 30% ширины поля.
-      var halfHitbox=60;
+      var halfHitbox=RUMBLE_HIT_RADIUS;
       if(!wave.hit&&distance>=Math.max(0,wave.previous-halfHitbox)&&distance<=wave.r+halfHitbox){
         wave.hit=true;
         damagePlayer(player().maxHp*.05,false,true);
@@ -516,7 +521,7 @@ function updateAttack(now,dt) {
           touchPoint=null;
         }
       }
-      if(wave.r>=560&&distance>wave.r+halfHitbox)a.waves.splice(ri,1);
+      if(wave.r>=RUMBLE_MAX_RADIUS&&distance>wave.r+halfHitbox)a.waves.splice(ri,1);
     }
     if(now>=a.end){S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
   } else if(a.type==="breath") {
@@ -543,7 +548,7 @@ function updateAttack(now,dt) {
     var traveled=Math.min(a.range,GRAB_SPEED*Math.max(0,now-a.start)/1000);
     S.boss.x=a.ox+a.dx*traveled;S.boss.y=a.oy+a.dy*traveled;
     if(Math.hypot(player().x-S.boss.x,player().y-S.boss.y)<bossRadius()){
-      S.stunUntil=now+5200;S.biteAt=now;S.phase="bite";a.type="bite";a.end=now+1200;
+      S.stunUntil=now+5200;S.biteAt=now;restartGif("bite");S.phase="bite";a.type="bite";a.end=now+1200;
       player().x=S.boss.x;player().y=S.boss.y;
     } else if(now>=a.end){a.type="grabReturn";a.start=now;a.end=now+300;a.returnFromX=S.boss.x;a.returnFromY=S.boss.y;}
   } else if(a.type==="grabReturn") {
@@ -582,6 +587,7 @@ function updateVortexHazards(now,dt){
     }
     var pullDx=v.x-p.x,pullDy=v.y-p.y,pullDistance=Math.hypot(pullDx,pullDy)||1;
     var pullFactor=clamp(1-pullDistance/VORTEX_PULL_RADIUS,0,1);
+    if(pullFactor>0)S.vortexSlowUntil=now+120;
     if(pullFactor>0&&!v.latched){
       // Игрока тянет слабо, только внутри отдельной зоны стяга.
       p.x+=pullDx/pullDistance*18*pullFactor*dt;
@@ -605,7 +611,7 @@ function updateVortexHazards(now,dt){
       v.x=p.x+(v.offsetX||0);v.y=p.y+(v.offsetY||0);
       if(!v.nextDamageAt||now>=v.nextDamageAt){
         damagePlayer(p.maxHp*.03,false);
-        v.nextDamageAt=now+1000;S.vortexSlowUntil=now+80;
+        v.nextDamageAt=now+1000;S.vortexSlowUntil=now+120;
       }
     }
     if(now>=v.end||v.x<-100||v.x>500||v.y<-100||v.y>600)S.vortexHazards.splice(i,1);
@@ -786,7 +792,8 @@ function render(timestamp) {
   if(typeof updateTakabaConfidenceDisplay==="function")updateTakabaConfidenceDisplay();
   if(S.phase!=="bite"&&S.phase!=="grabSpin"&&S.phase!=="grabBreath")drawPlayer();
 
-  if(S.phase!=="fakehp"&&S.phase!=="kingLine"&&S.phase!=="reviveLine")drawBar();
+  if(S.phase==="fakehp"){bar(20,8,360,14,S.maxHp,S.maxHp,"#e33","МОЛОДОЙ КАЙДО");}
+  else if(S.phase!=="kingLine"&&S.phase!=="reviveLine")drawBar();
   if(S.dialogue&&now-S.dialogueAt<5000) {
     var shown=Math.min(S.dialogue.length,Math.floor((now-S.dialogueAt)/20));
     if(shown>S.dialogueIndex){S.dialogueIndex=shown;if(typeof playArenaSound==="function")playArenaSound(720,"square",0.025,0.008);}
