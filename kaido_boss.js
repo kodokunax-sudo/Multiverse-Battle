@@ -566,7 +566,7 @@ function updateAttack(now,dt) {
       a.angle=KAIDO_ORBIT_START_ANGLE+rotationT*Math.PI*3;
       setBossOnOrbit(a.angle,dt);
       while(now<a.end&&now>=a.nextSlashAt) {
-        var boostedRow=(a.rowIndex%2)===1,rowSpeed=145*(boostedRow?1.5:1),rowSize=boostedRow?28:28;
+        var boostedRow=(a.rowIndex%2)===1,rowSpeed=145*(boostedRow?1.5:1),rowSize=boostedRow?(28/1.5):28;
         for(var i=0;i<9;i++)addSlash(S.boss.x,S.boss.y,i*40*Math.PI/180,rowSpeed,rowSize,"slash");
         a.rowIndex++;a.nextSlashAt+=1000;
         startSlashSound(now);
@@ -909,7 +909,7 @@ function drawBeastFireGifs(now){
 }
 function drawAttackEffects(now) {
   var a=S.attack;
-  if(a&&a.type==="vortexSlash"){image("vortex",a.cx-36,a.cy-36,72,72,1,(a.vortexAngle||0)+VORTEX_ROTATION_OFFSET);} else if(a&&a.type==="vortex"&&!a.launched){image("vortex",a.cx-24,a.cy-24,48,48,1,(S.now-a.start)*.012+VORTEX_ROTATION_OFFSET);}
+  if(a&&a.type==="vortexSlash"){image("vortex",a.cx-48,a.cy-48,96,96,1,(a.vortexAngle||0)+VORTEX_ROTATION_OFFSET);} else if(a&&a.type==="vortex"&&!a.launched){image("vortex",a.cx-24,a.cy-24,48,48,1,(S.now-a.start)*.012+VORTEX_ROTATION_OFFSET);}
   S.vortexHazards.forEach(function(v){var z=VORTEX_RENDER_SIZE;image("vortex",v.x-z/2,v.y-z/2,z,z,1,v.angle+VORTEX_ROTATION_OFFSET);});
   if(a&&a.type==="beastWill")drawBeastWillEffects(now);
   if(a&&a.type==="rumble")a.waves.forEach(function(w){
