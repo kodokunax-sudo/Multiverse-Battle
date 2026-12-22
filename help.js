@@ -1087,11 +1087,27 @@
     }
 
     function reInject() {
-        // Help navigation is unrelated to combat. Do not rebuild its DOM while a boss is active.
         if (document.body && document.body.classList.contains('battle-active')) return;
         injectHelpSubTab();
         addQuestionButtons();
     }
+
+    // Stop the recurring help DOM scan for the whole boss fight.
+    // Rebuild once immediately after victory/defeat, then resume normal polling.
+    let reInjectInterval = null;
+    function pauseHelpPolling() {
+        if (reInjectInterval !== null) {
+            clearInterval(reInjectInterval);
+            reInjectInterval = null;
+        }
+    }
+    function resumeHelpPolling() {
+        if (document.body && document.body.classList.contains('battle-active')) return;
+        reInject();
+        if (reInjectInterval === null) reInjectInterval = setInterval(reInject, 2000);
+    }
+    window.addEventListener('mb:boss-combat-start', pauseHelpPolling);
+    window.addEventListener('mb:boss-combat-end', resumeHelpPolling);
 
     // ========== ИНИЦИАЛИЗАЦИЯ ==========
     function init() {
@@ -1102,7 +1118,8 @@
             let ok = injectHelpSubTab();
             if (ok) {
                 addQuestionButtons();
-                setInterval(reInject, 2000);
+                if (document.body && document.body.classList.contains('battle-active')) pauseHelpPolling();
+                else if (reInjectInterval === null) reInjectInterval = setInterval(reInject, 2000);
                 console.log("╔════════════════════════════════════════╗");
                 console.log("║  📖 HELP SYSTEM v2.0 загружено        ║");
                 console.log("║  15 разделов с примерами из игры      ║");
