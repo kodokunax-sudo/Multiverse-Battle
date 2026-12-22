@@ -2164,11 +2164,13 @@
             gerAICachedIncomingAt = 0;
             gerAINextThreatScanAt = 0;
             gerAINextDodgeReplanAt = 0;
+            gerAICachedThreatLoad = 0;
             gerAIPlannerQuality = 1;
         }
         if (disabled) {
             gerAICachedIncoming = null;
             gerAICachedIncomingAt = current;
+            gerAICachedThreatLoad = 0;
             gerAINextThreatScanAt = current + 48;
             return null;
         }
@@ -2177,11 +2179,16 @@
             gerAICachedIncomingAt = current;
             var impactFrames = gerAICachedIncoming
                 ? Math.max(0, Number(gerAICachedIncoming.time) || 0) : Infinity;
-            var scanInterval = gerAICachedIncoming && gerAICachedIncoming.ringEscape ? 20
-                : impactFrames <= 14 ? 18
-                    : impactFrames <= 36 ? 24
-                    : impactFrames <= 75 ? 34
-                    : (bossType === "antispiral" || bossType === "stonesuper" ? 50 : 64);
+            var threatBudget = getGERAIThreatBudget(gerAICachedThreatLoad);
+            var scanInterval = gerAICachedThreatLoad >= 120
+                ? (impactFrames <= 12 ? 24 : threatBudget.scanInterval)
+                : gerAICachedThreatLoad >= 40
+                    ? (impactFrames <= 12 ? 20 : threatBudget.scanInterval)
+                    : gerAICachedIncoming && gerAICachedIncoming.ringEscape ? 20
+                        : impactFrames <= 14 ? 18
+                            : impactFrames <= 36 ? 24
+                                : impactFrames <= 75 ? 34
+                                    : (bossType === "antispiral" || bossType === "stonesuper" ? 50 : 64);
             gerAINextThreatScanAt = current + scanInterval;
         }
         if (gerAICachedIncoming && gerAICachedIncoming.attack) {
@@ -2189,6 +2196,7 @@
             // Descriptor-producing bosses expose their underlying action identity so
             // freshly-created wrapper objects can still be matched safely.
             var activeSnapshot = getGERAIFightSnapshot(ctx);
+            gerAICachedThreatLoad = activeSnapshot.attacks.length + activeSnapshot.waves.length;
             var cachedAttack = gerAICachedIncoming.attack;
             var cachedSource = cachedAttack._mbGESourceAction || null;
             var activeHazardLists = [activeSnapshot.attacks, activeSnapshot.waves];
