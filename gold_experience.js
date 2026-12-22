@@ -1681,7 +1681,7 @@
             gerAICachedIncomingAt = current;
             var impactFrames = gerAICachedIncoming
                 ? Math.max(0, Number(gerAICachedIncoming.time) || 0) : Infinity;
-            var scanInterval = gerAICachedIncoming && gerAICachedIncoming.ringEscape ? 16
+            var scanInterval = gerAICachedIncoming && gerAICachedIncoming.ringEscape ? 24
                 : impactFrames <= 14 ? 22
                     : impactFrames <= 36 ? 32
                     : impactFrames <= 75 ? 44
@@ -3765,8 +3765,9 @@
             state.moveTargetX = safeTarget.x;
             state.moveTargetY = safeTarget.y;
             state.wanderTimer = 28 + Math.floor((1 - state.aiSkill) * 12);
-            state.dodgePlanTimer = Math.max(5, Math.round(8 - state.aiSkill * 2));
-            gerAINextDodgeReplanAt = incoming.ringEscape ? current + 32
+            state.dodgePlanTimer = incoming.ringEscape ? 3
+                : Math.max(5, Math.round(8 - state.aiSkill * 2));
+            gerAINextDodgeReplanAt = incoming.ringEscape ? current + 50
                 : (urgentThreat ? current + 38 : current + 82);
             state.lastThreatAttack = incoming.attack || null;
             if (newThreat && incoming.attack && Array.isArray(state.trainingPendingDecisions)) {
