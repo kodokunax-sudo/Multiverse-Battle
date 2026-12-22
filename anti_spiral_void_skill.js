@@ -212,25 +212,36 @@
     function updateAvoidanceHud() {
         var el = document.getElementById("antispiralAvoidCounterHud");
         if (!el) return;
-        var ctx = context(), visible = isCard() && !!ctx;
-        el.style.display = visible ? "block" : "none";
+        // This module is loaded for every player. Do not query the active boss
+        // context at 5.5 Hz when the main card is not Anti-Spiral.
+        if (!isCard()) {
+            if (el.style.display !== "none") el.style.display = "none";
+            return;
+        }
+        var ctx = context();
+        var visible = !!ctx;
+        var nextDisplay = visible ? "block" : "none";
+        if (el.style.display !== nextDisplay) el.style.display = nextDisplay;
         if (!visible) return;
         var activeLeft = 0;
         try {
             if (typeof _superState !== "undefined" && _superState.antispiralActive)
                 activeLeft = Math.max(0, (Number(_superState.antispiralDurationUntil) - now()) / 1000);
         } catch (e) {}
-        el.textContent = activeLeft > 0
+        var nextText = activeLeft > 0
             ? "🌀 ПРОХОДЫ " + avoidCounter + "/100 · СЖАТИЕ " + activeLeft.toFixed(1) + "с"
             : "🌀 ПРОХОДЫ " + avoidCounter + "/100 · SUPER " + (avoidCounter / 10).toFixed(1) + "с";
+        if (el.textContent !== nextText) el.textContent = nextText;
     }
     function updateAvoidanceCounter() {
-        var ctx = context();
-        if (!ctx) return;
+        // Check the selected card before resolving getBossContext() or reading
+        // any projectile arrays. This timer runs 22 times per second globally.
         if (!isCard()) {
             if (avoidCounter || avoidStates.size) resetAvoidanceCounter();
             return;
         }
+        var ctx = context();
+        if (!ctx) return;
         if (avoidContextType !== ctx.type) {
             if (avoidContextType !== null) resetAvoidanceCounter();
             avoidContextType = ctx.type;
@@ -884,27 +895,36 @@
     function updateButton() {
         var btn = document.getElementById("antiSpiralVoidSkillBtn");
         if (!btn) return;
+        // Avoid resolving all boss globals on every poll for unrelated cards.
+        if (!isCard()) {
+            if (btn.style.display !== "none") btn.style.display = "none";
+            return;
+        }
         var ctx = context();
         syncUseLimit(ctx);
-        var visible = isCard() && !!ctx && !(window.__mbBossTestMode && window.__mbBossTestAbilityMode === "passive");
-        btn.style.display = visible ? "block" : "none";
+        var visible = !!ctx && !(window.__mbBossTestMode && window.__mbBossTestAbilityMode === "passive");
+        var nextDisplay = visible ? "block" : "none";
+        if (btn.style.display !== nextDisplay) btn.style.display = nextDisplay;
         if (!visible) return;
 
         var left = Math.max(0, cooldownUntil - now());
         var remainingUses = getRemainingUses(ctx);
         var isLimited = Number.isFinite(remainingUses);
         var useLimitReached = isLimited && remainingUses <= 0;
-        btn.disabled = left > 0 || useLimitReached || !!field;
+        var nextDisabled = left > 0 || useLimitReached || !!field;
+        if (btn.disabled !== nextDisabled) btn.disabled = nextDisabled;
 
         var useCounter = isLimited ? " · " + remainingUses + "/" + MAX_USES_PER_FIGHT : "";
-        btn.textContent = field
+        var nextText = field
             ? "🌌 БЕЗДНА · " + Math.max(0, Math.ceil((field.endsAt - now()) / 1000)) + "с" + useCounter
             : (useLimitReached ? "⛔ БЕЗДНА (0/" + MAX_USES_PER_FIGHT + ")"
                 : left > 0 ? "⏳ БЕЗДНА (" + Math.ceil(left / 1000) + "с)" + useCounter
                 : "🌌 БЕЗДНА [R]" + useCounter);
+        if (btn.textContent !== nextText) btn.textContent = nextText;
 
         var hint = document.getElementById("arenaSkillHint");
-        if (hint) hint.textContent = "⌨️ E: СЖАТИЕ ПРОСТРАНСТВА · R: БЕЗДНА";
+        var hintText = "⌨️ E: СЖАТИЕ ПРОСТРАНСТВА · R: БЕЗДНА";
+        if (hint && hint.textContent !== hintText) hint.textContent = hintText;
     }
 
     function stopField(resetCooldown) {
