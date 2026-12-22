@@ -327,20 +327,20 @@ function attackRoar(now) {
 function attackBeastWill(now){
   var count=5+Math.floor(Math.random()*6),marks=[],MARK_RADIUS=52.5,MARK_SPACING=105;
   function canPlace(x,y){
-    x=clamp(x,MARK_RADIUS,400-MARK_RADIUS);y=clamp(y,350+MARK_RADIUS,500-MARK_RADIUS-15);
+    x=clamp(x,MARK_RADIUS,400-MARK_RADIUS);y=clamp(y,300+MARK_RADIUS,500-MARK_RADIUS-15);
     for(var i=0;i<marks.length;i++)if(Math.hypot(x-marks[i].x,y-marks[i].y)<MARK_SPACING)return null;
     return {x:x,y:y,radius:MARK_RADIUS,struck:false,lightningAt:0,trajectory:false};
   }
   function placeRandom(){
     for(var attempt=0;attempt<1200;attempt++){
-      var placed=canPlace(35+Math.random()*330,350+Math.random()*80);
+      var placed=canPlace(35+Math.random()*330,300+Math.random()*130);
       if(placed){marks.push(placed);return true;}
     }
     return false;
   }
   // Три первые отметки нацелены на текущее положение игрока в нижней части арены.
   // Положение фиксируется один раз при начале атаки, без отслеживания движения.
-  var p=player(),targetX=clamp(p.x,MARK_RADIUS,400-MARK_RADIUS),targetY=clamp(p.y,350+MARK_RADIUS,500-MARK_RADIUS-15);
+  var p=player(),targetX=clamp(p.x,MARK_RADIUS,400-MARK_RADIUS),targetY=clamp(p.y,300+MARK_RADIUS,500-MARK_RADIUS-15);
   var targetedOffsets=[0,-112,112];
   for(var ti=0;ti<3;ti++){
     var placed=canPlace(targetX+targetedOffsets[ti],targetY);
