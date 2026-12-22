@@ -422,23 +422,22 @@ function drawDioStandVisual(c,x,y,size){
  if(!c)return false;
  var img=dioGetStandModelImage();
  if(img){
-  // Та же подгонка, что в drawRWBCombatSprite для Роджера: 2.65×3.2 от size.
-  var maxW=Math.max(16,(Number(size)||10)*2.65);
-  var maxH=Math.max(24,(Number(size)||10)*3.2);
-  var fit=Math.min(maxW/img.naturalWidth,maxH/img.naturalHeight);
+  // Исходное сердце THE WORLD занимало контур 18×18 при scale 0.84.
+  // PNG вписывается именно в эту рамку и рисуется в том же центре.
+  var maxDimension=18*0.84;
+  var fit=Math.min(maxDimension/img.naturalWidth,maxDimension/img.naturalHeight);
   var w=img.naturalWidth*fit,h=img.naturalHeight*fit;
   c.save();
-  c.translate(Number(x)||0,Number(y)||0);
   c.shadowColor="#ffffff";
-  c.shadowBlur=8;
-  c.drawImage(img,-w/2,-h/2,w,h);
+  c.shadowBlur=13;
+  c.drawImage(img,(Number(x)||0)-w/2,(Number(y)||0)-h/2,w,h);
   c.restore();
   return true;
  }
- // Запасной вариант: старое сердце, если изображение недоступно.
- var sc=Math.max(.35,(Number(size)||10)/14);c.save();c.translate(Number(x)||0,Number(y)||0);c.scale(sc,sc);c.shadowColor="#fff";c.shadowBlur=12;
+ // Запасной вариант: прежнее белое сердечко, если изображение недоступно.
+ var sc=0.84;c.save();c.translate(Number(x)||0,Number(y)||0);c.scale(sc,sc);c.shadowColor="#fff";c.shadowBlur=13;
  var heart=function(){c.beginPath();c.moveTo(0,6);c.bezierCurveTo(-2,4,-9,-1,-9,-5);c.bezierCurveTo(-9,-11,-2,-12,0,-7);c.bezierCurveTo(2,-12,9,-11,9,-5);c.bezierCurveTo(9,-1,2,4,0,6);c.closePath();};
- var g=c.createLinearGradient(-7,-10,7,7);g.addColorStop(0,"#fff");g.addColorStop(.58,"#f4f8ff");g.addColorStop(1,"#b9c8dc");c.fillStyle=g;heart();c.fill();c.shadowBlur=0;c.strokeStyle="#fff";c.lineWidth=1.4;heart();c.stroke();c.fillStyle="#52647a";c.beginPath();c.arc(-3,-4.5,1,0,Math.PI*2);c.fill();c.beginPath();c.arc(3,-4.5,1,0,Math.PI*2);c.fill();c.restore();return true;
+ var g=c.createLinearGradient(-7,-10,7,7);g.addColorStop(0,"#fff");g.addColorStop(.55,"#f4f8ff");g.addColorStop(1,"#cbd8e8");c.fillStyle=g;heart();c.fill();c.strokeStyle="rgba(255,255,255,.98)";c.lineWidth=1.2;heart();c.stroke();c.restore();return true;
 }
 window.drawDioStandVisual=drawDioStandVisual;
 function dioGetStandPosition(ctxB){
