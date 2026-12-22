@@ -1552,14 +1552,16 @@ window.MBArenaGetCompanionThreats = function () {
             if (!pool) continue;
             var acidAge = Math.max(0, t - (Number(pool.born) || 0));
             if (acidAge > 16000 || Number(pool.r) <= 10) continue;
-            var acidDelayFrames = Math.max(0, (760 - acidAge) / 16.667);
+            var acidDelayFrames = Math.max(0, (900 - acidAge) / 16.667);
             var acidPourGrowth = 0.052 * 16.667;
             var acidSpreadGrowth = 0.025 * 16.667;
             var radiusAtDamageStart = Math.max(0, Number(pool.r) || 0);
-            if (acidAge < 760) {
-                radiusAtDamageStart = Math.min(Number(pool.targetR) || 60,
-                    radiusAtDamageStart + acidPourGrowth * acidDelayFrames);
-            }
+            var acidFramesBeforeSpread = Math.max(0, (760 - acidAge) / 16.667);
+            var acidPourFramesUntilDamage = Math.min(acidDelayFrames, acidFramesBeforeSpread);
+            var acidSpreadFramesUntilDamage = Math.max(0, acidDelayFrames - acidPourFramesUntilDamage);
+            radiusAtDamageStart = Math.min(Number(pool.targetR) || 60,
+                radiusAtDamageStart + acidPourGrowth * acidPourFramesUntilDamage +
+                acidSpreadGrowth * acidSpreadFramesUntilDamage);
             var acidGrowth = acidAge < 1600 ? acidSpreadGrowth : 0;
             var acidVx = acidAge > 900
                 ? Math.cos(Number(pool.flowAngle) || 0) * 0.0022 * 16.667 : 0;
@@ -1578,10 +1580,10 @@ window.MBArenaGetCompanionThreats = function () {
     } else if (st.type === 14) {
         for (var di = 0; di < hazards.length; di++) {
             var debris = hazards[di];
-            if (!debris || debris.hit) continue;
+            if (!debris) continue;
             if (debris.phase === "explode") {
                 var blastAge = Math.max(0, t - (Number(debris.explodedAt) || t));
-                if (blastAge < 470) {
+                if (!debris.blastHit && blastAge < 470) {
                     add(debris, "blast", {
                         type: "expandingcircle", x: debris.x, y: debris.y,
                         radius: 20 + Math.min(1, blastAge / 420) * 82,
@@ -1615,7 +1617,7 @@ window.MBArenaGetCompanionThreats = function () {
                 type: "circle", x: blade.x, y: blade.y,
                 vx: bladeVx, vy: bladeVy, size: 68, radius: 34, hitRadius: 34,
                 _mbGEProjectile: true, _mbGEPathModel: "arenaReturningBlade",
-                _mbGEAgeMs: Math.max(0, bladeAge),
+                _mbGEAgeMs: bladeAge,
                 ox: blade.ox, oy: blade.oy, tx: blade.tx, ty: blade.ty,
                 curveX: blade.curveX, curveY: blade.curveY,
                 warningTimer: Math.max(0, -bladeAge / 16.667),
@@ -1694,8 +1696,8 @@ window.MBArenaGetCompanionThreats = function () {
                 add(vine, "segment:" + vs, {
                     type: "segment", x: p0.x, y: p0.y,
                     x1: p0.x, y1: p0.y,
-                    x2: segmentAge <= 0 ? p1.x : endX,
-                    y2: segmentAge <= 0 ? p1.y : endY,
+                    x2: p1.x,
+                    y2: p1.y,
                     width: 19, warningTimer: Math.max(0, (becomesActiveAt - vineAge) / 16.667),
                     life: Math.max(1, (vineDuration - vineAge) / 16.667),
                     _mbGELifeFrames: Math.max(1, (vineDuration - vineAge) / 16.667),
