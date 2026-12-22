@@ -1720,11 +1720,16 @@
             gerAINextThreatScanAt = current + scanInterval;
         }
         if (gerAICachedIncoming && gerAICachedIncoming.attack) {
-            var activeSnapshot = getGERAIFightSnapshot(ctx);
-            var cachedAttackStillActive = activeSnapshot.attacks.indexOf(gerAICachedIncoming.attack) >= 0 ||
-                activeSnapshot.waves.indexOf(gerAICachedIncoming.attack) >= 0;
-            if (!cachedAttackStillActive || gerAICachedIncoming.attack.state === "done" ||
-                gerAICachedIncoming.attack._mbGEIgnored) {
+            // Ring attacks come directly from the live boss array and have stable identity.
+            // Other bosses may return fresh threat descriptors each frame, so do not
+            // accidentally erase valid cached warnings by comparing transient object identity.
+            if (gerAICachedIncoming.ringEscape) {
+                var activeSnapshot = getGERAIFightSnapshot(ctx);
+                var ringStillActive = activeSnapshot.attacks.indexOf(gerAICachedIncoming.attack) >= 0;
+                if (!ringStillActive) gerAICachedIncoming = null;
+            }
+            if (gerAICachedIncoming && (gerAICachedIncoming.attack.state === "done" ||
+                gerAICachedIncoming.attack._mbGEIgnored)) {
                 gerAICachedIncoming = null;
             }
         }
