@@ -6,7 +6,7 @@ var touchId = null, touchPoint = null, controlsLocked = null;
 var canvas = null, ctx = null, gifNodes = {}, gifLayer = null, fireGifNodes = [];
 var ASSET = "kaido/";
 var ATTACK_PAUSE=1500, VORTEX_PAUSE=500, GRAB_DELAY=300, GRAB_DASH_MS=350, GRAB_SPEED=1000;
-var KAIDO_BASE_PLAYER_SPEED=2.4, BEAST_WILL_COOLDOWN=7000, BEAST_WILL_TRIGGER_Y=500*(1-.15), BEAST_WILL_BASE_CHANCE=.10;
+var KAIDO_BASE_PLAYER_SPEED=2.4, BEAST_WILL_COOLDOWN=7000, BEAST_WILL_TRIGGER_Y=500*(1-.20), BEAST_WILL_BASE_CHANCE=.10;
 var VORTEX_ROTATION_OFFSET=-Math.PI/2;
 var VORTEX_SPEED=78, VORTEX_RENDER_SIZE=72, VORTEX_HIT_RADIUS=33, VORTEX_PULL_RADIUS=150;
 var VORTEX_TURN_RATE=1.05, VORTEX_PLAYER_PULL_FORCE=13, VORTEX_MAX_PULLED_SLASHES=5;
@@ -577,9 +577,19 @@ function updateAttack(now,dt) {
       a.nextWaveAt+=1000;
     }
     if(a.strikeCount<a.marks.length&&now>=a.nextStrikeAt){
-      var available=[];for(var mi=0;mi<a.marks.length;mi++)if(!a.marks[mi].struck)available.push(a.marks[mi]);
-      if(available.length){
-        var mark=available[Math.floor(Math.random()*available.length)];mark.struck=true;mark.lightningAt=now;
+      var available=[],trajectoryMarks=[];
+      // Сначала случайно поражаются обычные отметки, затем три отметки,
+      // поставленные по прогнозируемой траектории сердца. Так прицельная
+      // часть атаки действительно завершает серию, а не теряется в случайном порядке.
+      for(var mi=0;mi<a.marks.length;mi++)if(!a.marks[mi].struck){
+        if(a.marks[mi].trajectory)trajectoryMarks.push(a.marks[mi]);
+        else available.push(a.marks[mi]);
+      }
+      var mark=null;
+      if(available.length)mark=available[Math.floor(Math.random()*available.length)];
+      else if(trajectoryMarks.length)mark=trajectoryMarks[0];
+      if(mark){
+        mark.struck=true;mark.lightningAt=now;
         if(Math.hypot(player().x-mark.x,player().y-mark.y)<=mark.radius+Math.max(4,player().hitbox)){
           damagePlayer(player().maxHp*.03,false,true,mark);S.stunUntil=now+200;
           var otherMark=null,otherDistance=Infinity;
