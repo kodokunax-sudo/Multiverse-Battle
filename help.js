@@ -1087,6 +1087,8 @@
     }
 
     function reInject() {
+        // Help navigation is unrelated to combat. Do not rebuild its DOM while a boss is active.
+        if (document.body && document.body.classList.contains('battle-active')) return;
         injectHelpSubTab();
         addQuestionButtons();
     }
