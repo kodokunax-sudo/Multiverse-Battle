@@ -1688,10 +1688,14 @@
                     : (bossType === "antispiral" || bossType === "stonesuper" ? 54 : 68);
             gerAINextThreatScanAt = current + scanInterval;
         }
-        if (gerAICachedIncoming && gerAICachedIncoming.attack &&
-            (gerAICachedIncoming.attack.state === "done" ||
-             gerAICachedIncoming.attack._mbGEIgnored)) {
-            gerAICachedIncoming = null;
+        if (gerAICachedIncoming && gerAICachedIncoming.attack) {
+            var activeSnapshot = getGERAIFightSnapshot(ctx);
+            var cachedAttackStillActive = activeSnapshot.attacks.indexOf(gerAICachedIncoming.attack) >= 0 ||
+                activeSnapshot.waves.indexOf(gerAICachedIncoming.attack) >= 0;
+            if (!cachedAttackStillActive || gerAICachedIncoming.attack.state === "done" ||
+                gerAICachedIncoming.attack._mbGEIgnored) {
+                gerAICachedIncoming = null;
+            }
         }
         if (!gerAICachedIncoming) return null;
         // Cached predictions must count down between scans; otherwise GER reacts
@@ -2013,8 +2017,11 @@
                     if (edgeMargin < 26) localScore -= (26 - edgeMargin) * 1.45;
                     else localScore += Math.min(22, edgeMargin - 26) * 0.045;
 
-                    // Preserve combat pressure without choosing a collision course to the boss.
-                    if (livingStoneDodge) {
+                    // Attack positioning is suspended while escaping an expanding ring.
+                    // Otherwise the normal boss-range bonus cancels the survival route.
+                    if (incoming && incoming.ringEscape) {
+                        localScore += (newBossDistance - routeStartBossDistance) * 0.32;
+                    } else if (livingStoneDodge) {
                         localScore += (routeStartBossDistance - newBossDistance) * 0.24;
                         localScore -= Math.min(88, Math.abs(newBossDistance - preferredBossRange)) * 0.10;
                     } else {
