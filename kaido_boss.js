@@ -998,7 +998,7 @@ function render(timestamp) {
     if(now>=S.fallStartAt&&S.boss.y<140){S.boss.y=Math.min(140,S.boss.y+dt*550);if(S.boss.y>=140&&!S.fallImpactPlayed){S.fallImpactPlayed=true;S.crackAt=now;play("impact",true);}}
     if(now>=S.transitionAt){S.phase="lastWords";say("Король зверей: Последние слова?",now);S.transitionAt=now+5000;}
   } else if(S.phase==="lastWords"&&now>=S.transitionAt) {
-    S.phase="transform";S.transitionAt=now+1800;S.transformGifStarted=false;S.dragon=false;
+    S.phase="transform";S.transitionAt=now+1800;S.transformGifStarted=true;S.dragon=false;restartGif("transform");
   } else if(S.phase==="transform"&&now>=S.transitionAt) {
     S.phase="combat";S.hp=0;S.restoreAfterAppear=true;S.restoreAt=now;S.invulnerable=true;S.dragon=true;S.boss.scale=1.6;S.boss.x=Math.random()<.5?95:305;S.boss.y=125;S.nextAttackAt=now+5000;S.nextShotAt=now+240;S.phraseUntil=now+1000;
   }
@@ -1016,22 +1016,21 @@ function render(timestamp) {
     if(bossVisible){
       var transformElapsed=S.phase==="transform"?1800-(S.transitionAt-now):-1;
       if(S.phase==="transform"){
-        // Базовая модель исчезает через 0,5 с; GIF полностью закрывает место модели ровно 1 с.
-        if(transformElapsed>=500&&transformElapsed<1500){
+        // GIF начинается в тот же момент, когда исчезает базовая модель, и длится ровно 1 с.
+        if(transformElapsed>=0&&transformElapsed<1000){
           S.dragon=false;
-          if(!S.transformGifStarted){restartGif("transform");S.transformGifStarted=true;}
         }else{
           hideGif("transform");
-          S.dragon=transformElapsed>=1500;
+          S.dragon=transformElapsed>=1000;
         }
       }
       var bossKey=S.dragon?"dragon":"base",size=S.dragon?132:70;
       var drawBossX=S.boss.x+(now<(S.boss.shakeUntil||0)?(Math.random()-.5)*8:0)+(S.shake>0?(Math.random()-.5)*S.shake:0);S.shake=Math.max(0,S.shake-dt*30);
       if(S.crackAt&&now-S.crackAt<1800)image("crack",drawBossX-52,S.boss.y-5,104,104,now-S.crackAt<900?1:clamp(2-(now-S.crackAt)/900,0,1));
-      if(!(S.phase==="transform"&&transformElapsed>=500&&transformElapsed<1500)){
+      if(!(S.phase==="transform"&&transformElapsed>=0&&transformElapsed<1000)){
         if(!image(bossKey,drawBossX-size/2,S.boss.y-size/2,size,size,S.boss.alpha,S.boss.angle)){ctx.fillStyle="#a66c35";ctx.beginPath();ctx.arc(drawBossX,S.boss.y,size/2,0,Math.PI*2);ctx.fill();}
       }
-      if(S.phase==="transform"&&transformElapsed>=500&&transformElapsed<1500)showGif("transform",S.boss.x-66,S.boss.y-66,132,132,1);
+      if(S.phase==="transform"&&transformElapsed>=0&&transformElapsed<1000)showGif("transform",S.boss.x-66,S.boss.y-66,132,132,1);
     }
   }
   drawAttackEffects(now);drawBeastFireGifs(now);
