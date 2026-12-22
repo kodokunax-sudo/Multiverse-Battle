@@ -226,7 +226,35 @@
         // Формы Гуррена заранее загружаются как отдельные боевые модели.
         "gurrenForm1Model": "Model/Gurren.png",
         "gurrenForm2Model": "Model/Lagann!.png",
-        "gerCompanionModel": "Model/голден експириес рквием.jpg"
+        "gerCompanionModel": "Model/голден експириес рквием.jpg",
+        // Все визуальные ресурсы папки Kaido входят в очередь скачивания.
+        "kaidoArtifact": "kaido/Артефакт.PNG",
+        "kaidoPlayerAttack": "kaido/Атака игрока.PNG",
+        "kaidoCrazyClubGif": "kaido/Булава сумасшедший.GIF",
+        "kaidoClubUltimate": "kaido/Булава ульта.PNG",
+        "kaidoClub": "kaido/Булава.PNG",
+        "kaidoBoomGif": "kaido/Бум.GIF",
+        "kaidoCrazySpin": "kaido/Вертушка крейзи.PNG",
+        "kaidoSpin": "kaido/Вертушка.PNG",
+        "kaidoCrazyVortex": "kaido/Вихрь крейзи.PNG",
+        "kaidoVortex": "kaido/Вихрь.PNG",
+        "kaidoCrazyHybridGif": "kaido/Гибрид сумасшедший.GIF",
+        "kaidoHybridDamage": "kaido/Гибрид урон.PNG",
+        "kaidoHybrid": "kaido/Гибрид.PNG",
+        "kaidoDragon": "kaido/Дракон .PNG",
+        "kaidoDragonDamage": "kaido/Дракон урон.PNG",
+        "kaidoBase": "kaido/Кайдо база.PNG",
+        "kaidoWounded": "kaido/Кайдо рана.PNG",
+        "kaidoSword1": "kaido/Меч 1.PNG",
+        "kaidoSword2": "kaido/Меч 2.PNG",
+        "kaidoParryGif": "kaido/Парирование .GIF",
+        "kaidoTransformGif": "kaido/Пердеж.GIF",
+        "kaidoSlash": "kaido/Слеш .PNG",
+        "kaidoCrazySlash2": "kaido/Слеш 2 крейзи .PNG",
+        "kaidoSlash2": "kaido/Слеш 2.PNG",
+        "kaidoCrazySlash": "kaido/Слеш крейзи.PNG",
+        "kaidoCrack": "kaido/Треск.PNG",
+        "kaidoBiteGif": "kaido/Укус.GIF"
     };
 
     // Все арты карт из images.js также скачиваются заранее.
