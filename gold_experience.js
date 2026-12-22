@@ -4382,8 +4382,14 @@
         state.moveTargetY = goal.y;
         var incoming = getScheduledIncomingThreat(ctx, current, state.stunTimer > 0 || cloneMode);
         var urgentThreat = !!incoming && incoming.time <= 20;
+        var threatBudget = getGERAIThreatBudget(gerAICachedThreatLoad);
+        var crowdedThreatStream = gerAICachedThreatLoad >= 40;
         var newThreat = !!incoming && incoming.attack !== state.lastThreatAttack;
-        var canReplanDodge = current >= gerAINextDodgeReplanAt || newThreat;
+        // A bullet flood must not launch a new full planner pass for every new bullet.
+        // Only a collision that is about to happen may bypass the replan throttle.
+        var urgentNewThreat = newThreat && incoming.time <= 8;
+        var canReplanDodge = current >= gerAINextDodgeReplanAt ||
+            (newThreat && (!crowdedThreatStream || urgentNewThreat));
         var dodging = false;
 
         if (incoming && incoming.time <= Math.round(190 + state.aiSkill * 92) &&
@@ -4398,9 +4404,10 @@
             state.dodgePlanTimer = incoming.ringEscape ? 2
                 : Math.max(3, Math.round(incoming.time <= 18 ? 4 : 7 - state.aiSkill * 2));
             gerAINextDodgeReplanAt = incoming.ringEscape ? current + 28
-                : (incoming.time <= 8 ? current + 14
-                    : incoming.time <= 20 ? current + 18
-                        : incoming.time <= 42 ? current + 28 : current + 46);
+                : crowdedThreatStream ? current + threatBudget.replanInterval
+                    : (incoming.time <= 8 ? current + 14
+                        : incoming.time <= 20 ? current + 18
+                            : incoming.time <= 42 ? current + 28 : current + 46);
             state.lastThreatAttack = incoming.attack || null;
             if (newThreat && incoming.attack && Array.isArray(state.trainingPendingDecisions)) {
                 var trainingAlreadyPending = state.trainingPendingDecisions.some(function (entry) {
