@@ -2202,11 +2202,33 @@ let mbLastExpensiveProgressCheckAt = 0;
 let mbLastDirtyAutosaveAt = 0;
 let mbDirtyAutosaveIdlePending = false;
 // Full-slot serialization blocks the main thread. Run routine dirty saves during
-// browser idle time, while keeping important saveAll() calls immediate.
-const MB_DIRTY_AUTOSAVE_INTERVAL_MS = 6000;
+// browser idle time, and never write a save while a boss encounter is in progress.
+const MB_DIRTY_AUTOSAVE_INTERVAL_MS = 5000;
+
+function mbIsBossCombatActiveForAutosave() {
+    try {
+        var bossEnemyAlive = typeof currentEnemy !== "undefined" &&
+            currentEnemy && currentEnemy.isBoss === true && Number(currentEnemy.hp) > 0;
+        if (bossEnemyAlive && typeof arenaActive !== "undefined" && arenaActive === true) return true;
+
+        // Unique boss arenas use their own activity flags rather than the standard arena loop.
+        if (typeof livingStoneActive !== "undefined" && livingStoneActive === true) return true;
+        if (typeof waystarActive !== "undefined" && waystarActive === true) return true;
+        if (typeof rwbActive !== "undefined" && rwbActive === true) return true;
+        if (window.antiSpiralBossActive === true) return true;
+        if (window.livingStoneSuperActive === true) return true;
+        if (window._uniqueSuperBossId === "kaido" ||
+            window.__mbExclusiveBossMusicOwner === "kaido") return true;
+    } catch (error) {
+        // Fail closed: an uncertain encounter state must not trigger a heavy save.
+        return true;
+    }
+    return false;
+}
 
 function mbScheduleDirtyAutosave() {
-    if (mbDirtyAutosaveIdlePending || !window._needSave) return;
+    if (mbDirtyAutosaveIdlePending || !window._needSave ||
+        mbIsBossCombatActiveForAutosave()) return;
     mbDirtyAutosaveIdlePending = true;
 
     const scheduledSlot = currentSlot;
@@ -2247,6 +2269,16 @@ function mbFlushPendingPhoneSaveNow(force) {
 window.MBFlushPendingPhoneSaveNow = mbFlushPendingPhoneSaveNow;
 
 function saveAll(forceImmediate) {
+    // Defer all local/cloud autosaves until the boss encounter has resolved.
+    // Keep the dirty flag so the normal 5-second autosave writes the final result.
+    if (mbIsBossCombatActiveForAutosave()) {
+        window._needSave = true;
+        if (mbPhoneSaveTimer !== null) {
+            clearTimeout(mbPhoneSaveTimer);
+            mbPhoneSaveTimer = null;
+        }
+        return false;
+    }
     if (mbSlotDeleteInProgress || currentSlot < 0) return false;
     if (!mbIsSlotWriteAllowed(currentSlot)) {
         console.error("[MB save] Автосохранение заблокировано: активный слот не владеет загруженным игровым состоянием.", {
@@ -7425,7 +7457,9 @@ document.addEventListener("DOMContentLoaded", function () {
         Date.now() - (lastChallengeReset || 0) >= MB_CHALLENGE_INTERVAL_MS) genChallenges(); 
             // Routine full-slot saves are throttled and deferred to browser idle time.
             // Critical actions still call saveAll() directly and remain immediate.
-            if (window._needSave && Date.now() - mbLastDirtyAutosaveAt >= MB_DIRTY_AUTOSAVE_INTERVAL_MS) {
+            if (window._needSave &&
+                !mbIsBossCombatActiveForAutosave() &&
+                Date.now() - mbLastDirtyAutosaveAt >= MB_DIRTY_AUTOSAVE_INTERVAL_MS) {
                 mbLastDirtyAutosaveAt = Date.now();
                 mbScheduleDirtyAutosave();
             }
