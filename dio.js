@@ -139,6 +139,12 @@ function dioDrawPlayerModel(c, x, y, size) {
     var height = naturalHeight * fitScale;
     c.save();
     c.imageSmoothingEnabled = true;
+    // Не наследуем красную тень от предыдущего canvas-эффекта.
+    c.shadowColor = "rgba(0,0,0,0)";
+    c.shadowBlur = 0;
+    c.filter = "none";
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = 1;
     c.drawImage(image, (Number(x) || 0) - width / 2, (Number(y) || 0) - height / 2, width, height);
     c.restore();
     return true;
@@ -355,8 +361,9 @@ function drawDioHeartVisual(targetCtx, x, y, size) {
         targetCtx.bezierCurveTo(9, -1, 2, 4, 0, 6);
         targetCtx.closePath();
     };
-    targetCtx.shadowColor = "#ff1f35";
-    targetCtx.shadowBlur = 9;
+    // Без красного ореола на ДИО: контур сердца остаётся чётким.
+    targetCtx.shadowColor = "rgba(0,0,0,0)";
+    targetCtx.shadowBlur = 0;
     var mainGrad = targetCtx.createLinearGradient(-7, -10, 7, 7);
     mainGrad.addColorStop(0, "#ff6472");
     mainGrad.addColorStop(0.42, "#ed1235");
