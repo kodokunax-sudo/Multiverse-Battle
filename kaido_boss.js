@@ -315,7 +315,7 @@ function addSlash(x,y,angle,speed,size,kind) {
 }
 function attackVortexSlash(now) {
   var b=S.boss,cx=200,cy=165,approachMs=450,rotationMs=5000;
-  S.attack={type:"vortexSlash",start:now,approachEnd:now+approachMs,rotateStart:now+approachMs,end:now+approachMs+rotationMs,cx:cx,cy:cy,angle:0,vortexAngle:0,originX:b.x,originY:b.y};
+  S.attack={type:"vortexSlash",start:now,approachEnd:now+approachMs,rotateStart:now+approachMs,end:now+approachMs+rotationMs,cx:cx,cy:cy,angle:0,vortexAngle:0,originX:b.x,originY:b.y,rowIndex:0,nextSlashAt:now+approachMs+1000};
   // Положение Кайдо во время этой атаки задаётся непосредственно в updateAttack.
   b.moveTarget=cx;b.moveUntil=0;S.cooldowns.vortexSlash=now+10000;
   startSlashSound(now);
@@ -325,38 +325,34 @@ function attackRoar(now) {
   S.cooldowns.roar=now+6000; S.boss.shakeUntil=now+5000;
 }
 function attackBeastWill(now){
-  var count=5+Math.floor(Math.random()*6),marks=[],MARK_RADIUS=52.5,MARK_SPACING=105;
+  // Лёгкая исходная версия: 5–7 небольших отметок в нижней части арены.
+  // Ограниченное число попыток не допускает длинной блокировки игрового кадра.
+  var count=5+Math.floor(Math.random()*3),marks=[],MARK_RADIUS=35,MARK_SPACING=70;
   function canPlace(x,y){
-    x=clamp(x,MARK_RADIUS,400-MARK_RADIUS);y=clamp(y,300+MARK_RADIUS,500-MARK_RADIUS-15);
-    for(var i=0;i<marks.length;i++)if(Math.hypot(x-marks[i].x,y-marks[i].y)<MARK_SPACING)return null;
-    return {x:x,y:y,radius:MARK_RADIUS,struck:false,lightningAt:0,trajectory:false};
-  }
-  function placeRandom(){
-    for(var attempt=0;attempt<1200;attempt++){
-      var placed=canPlace(35+Math.random()*330,300+Math.random()*130);
-      if(placed){marks.push(placed);return true;}
+    x=clamp(x,MARK_RADIUS,400-MARK_RADIUS);
+    y=clamp(y,285+MARK_RADIUS,500-MARK_RADIUS-15);
+    for(var i=0;i<marks.length;i++){
+      var dx=x-marks[i].x,dy=y-marks[i].y;
+      if(dx*dx+dy*dy<MARK_SPACING*MARK_SPACING)return null;
     }
-    return false;
+    return {x:x,y:y,radius:MARK_RADIUS,struck:false,lightningAt:0};
   }
-  // Три первые отметки нацелены на текущее положение игрока в нижней части арены.
-  // Положение фиксируется один раз при начале атаки, без отслеживания движения.
-  var p=player(),targetX=clamp(p.x,MARK_RADIUS,400-MARK_RADIUS),targetY=clamp(p.y,300+MARK_RADIUS,500-MARK_RADIUS-15);
-  var targetedOffsets=[0,-112,112];
-  for(var ti=0;ti<3;ti++){
-    var placed=canPlace(targetX+targetedOffsets[ti],targetY);
+  for(var mi=0;mi<count;mi++){
+    var placed=null;
+    for(var attempt=0;attempt<100&&!placed;attempt++)placed=canPlace(35+Math.random()*330,320+Math.random()*110);
+    // Резервная сетка: гарантирует позицию без неограниченного перебора.
     if(!placed){
-      // Если игрок стоит у края или отметка занята, ищем ближайшее свободное место рядом.
-      for(var shift=1;shift<=8&&!placed;shift++){
-        placed=canPlace(targetX+targetedOffsets[ti]+(ti===1?-1:1)*shift*18,targetY);
-        if(!placed)placed=canPlace(targetX+targetedOffsets[ti],targetY-shift*18);
+      for(var gy=320;gy<=425&&!placed;gy+=35){
+        for(var gx=35;gx<=365&&!placed;gx+=35)placed=canPlace(gx,gy);
       }
     }
     if(placed)marks.push(placed);
   }
-  var attempts=0;
-  while(marks.length<count&&attempts<15000){attempts++;placeRandom();}
-  S.attack={type:"beastWill",start:now,end:now+count*250+500,marks:marks,warningUntil:now+250,nextStrikeAt:now+250,nextWaveAt:now,strikeCount:0,lightning:null,lastLightningAt:0,rowIndex:0};
-  S.cooldowns.beastWill=now+BEAST_WILL_COOLDOWN;S.boss.shakeUntil=S.attack.end;play("rumble",true);
+  S.attack={type:"beastWill",start:now,end:now+marks.length*250+500,marks:marks,
+    warningUntil:now+250,nextStrikeAt:now+250,nextWaveAt:now,strikeCount:0,
+    lightning:null,lastLightningAt:0};
+  S.cooldowns.beastWill=now+BEAST_WILL_COOLDOWN;
+  S.boss.shakeUntil=S.attack.end;play("rumble",true);
 }
 function attackRumble(now){
   S.attack={type:"rumble",start:now,moveEnd:now+300,roarStart:now+300,end:now+3300,fromX:S.boss.x,fromY:S.boss.y,toX:200,toY:250,roarStarted:false,waveIndex:0,waves:[]};
@@ -555,14 +551,14 @@ function updateAttack(now,dt) {
       aimBossAt(a.cx,a.cy,dt);
     }else{
       var elapsed=clamp(now-a.rotateStart,0,5000),rotationT=elapsed/5000;
-      a.angle=elapsed/1000*Math.PI*2*1.15;a.cx=S.boss.x;a.cy=S.boss.y;
+      a.angle=elapsed/1000*Math.PI*2*1.15;
       // Непрерывный маршрут без пауз: центр -> правый край -> левый край -> центр.
       var travelX=rotationT<.25?200+125*(rotationT/.25):rotationT<.75?325-250*((rotationT-.25)/.5):75+125*((rotationT-.75)/.25);
       S.boss.x=travelX+Math.cos(a.angle)*12;S.boss.y=a.cy+Math.sin(a.angle)*18;S.boss.angle=a.angle+Math.PI/2;
-      if(now<a.end&&Math.floor(elapsed/1000)>Math.floor((elapsed-dt*1000)/1000)) {
+      while(now<a.end&&now>=a.nextSlashAt) {
         var boostedRow=(a.rowIndex%2)===1,rowSpeed=145*(boostedRow?1.5:1),rowSize=14*(boostedRow?1.25:1);
         for(var i=0;i<9;i++)addSlash(S.boss.x,S.boss.y,i*40*Math.PI/180,rowSpeed,rowSize,"slash");
-        a.rowIndex++;
+        a.rowIndex++;a.nextSlashAt+=1000;
         startSlashSound(now);
       }
     }
@@ -893,7 +889,7 @@ function drawBeastFireGifs(now){
 }
 function drawAttackEffects(now) {
   var a=S.attack;
-  if(a&&a.type==="vortexSlash"){image("vortex",a.cx-24,a.cy-24,48,48,1,(a.vortexAngle||0)+VORTEX_ROTATION_OFFSET);} else if(a&&a.type==="vortex"&&!a.launched){image("vortex",a.cx-24,a.cy-24,48,48,1,(S.now-a.start)*.012+VORTEX_ROTATION_OFFSET);}
+  if(a&&a.type==="vortexSlash"){image("vortex",S.boss.x-24,S.boss.y-24,48,48,1,(a.vortexAngle||0)+VORTEX_ROTATION_OFFSET);} else if(a&&a.type==="vortex"&&!a.launched){image("vortex",a.cx-24,a.cy-24,48,48,1,(S.now-a.start)*.012+VORTEX_ROTATION_OFFSET);}
   S.vortexHazards.forEach(function(v){var z=VORTEX_RENDER_SIZE;image("vortex",v.x-z/2,v.y-z/2,z,z,1,v.angle+VORTEX_ROTATION_OFFSET);});
   if(a&&a.type==="beastWill")drawBeastWillEffects(now);
   if(a&&a.type==="rumble")a.waves.forEach(function(w){
