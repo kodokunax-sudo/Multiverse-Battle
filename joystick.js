@@ -1097,6 +1097,9 @@
     }
 
     function tryPatches() {
+        // Initial attempts still run before combat. Re-checking patch hooks every 3s
+        // during a fight only adds main-thread work and is not needed once initialized.
+        if (document.body && document.body.classList.contains('battle-active')) return;
         patchBattleMoveHeart();
         patchLivingStonePlayer();
         patchWaystarPlayer();
