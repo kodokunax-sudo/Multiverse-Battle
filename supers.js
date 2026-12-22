@@ -487,8 +487,18 @@ function getBossContext() {
                         dashHazard = { type: "waystar_dash", size: 26, radius: 26, state: "active", _mbTrainingSynthetic: true };
                         window.__mbGERTrainingWaystarDashHazard = dashHazard;
                     }
+                    var dashDuration = Math.max(1, Number(dash.duration) || 1);
+                    var dashVx = (Number(dash.targetX) - Number(dash.startX)) / dashDuration;
+                    var dashVy = (Number(dash.targetY) - Number(dash.startY)) / dashDuration;
                     dashHazard.x = Number(dash.startX) + (Number(dash.targetX) - Number(dash.startX)) * progress;
                     dashHazard.y = Number(dash.startY) + (Number(dash.targetY) - Number(dash.startY)) * progress;
+                    // GER needs the dash's future position, not only the current sprite point.
+                    dashHazard.vx = dashVx;
+                    dashHazard.vy = dashVy;
+                    dashHazard.radius = 25;
+                    dashHazard.hitRadius = 25;
+                    dashHazard.size = 50;
+                    dashHazard.life = Math.max(1, dashDuration - (Number(dash.progress) || 0));
                     dashHazard.damage = Number(dash.damage) || 20;
                     list.push(dashHazard);
                 } else {
