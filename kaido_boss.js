@@ -305,7 +305,7 @@ function attackRoar(now) {
 function attackBeastWill(now){
   var count=3+Math.floor(Math.random()*3),marks=[];
   for(var i=0;i<count;i++)marks.push({x:48+Math.random()*304,y:410+Math.random()*48,radius:35,struck:false,lightningAt:0});
-  S.attack={type:"beastWill",start:now,end:now+3000,marks:marks,warningUntil:now+800,nextStrikeAt:now+800,strikeCount:0,lightning:null};
+  S.attack={type:"beastWill",start:now,end:now+3000,marks:marks,warningUntil:now+800,nextStrikeAt:now+800,nextWaveAt:now, strikeCount:0,lightning:null};
   S.cooldowns.beastWill=now+10000;S.boss.shakeUntil=now+3000;play("rumble",true);
 }
 function attackRumble(now){
@@ -501,6 +501,10 @@ function updateAttack(now,dt) {
     if(now>=a.end){S.boss.moveUntil=0;S.boss.moveTarget=S.boss.x;S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
   } else if(a.type==="beastWill") {
     S.boss.shakeUntil=a.end;
+    while(now<a.end&&now>=a.nextWaveAt){
+      S.rings.push({x:S.boss.x,y:S.boss.y,r:5,color:"rgba(175,125,255,.65)",speed:190,life:.42,width:3});
+      a.nextWaveAt+=500;
+    }
     while(a.strikeCount<a.marks.length&&now>=a.nextStrikeAt){
       var available=[];for(var mi=0;mi<a.marks.length;mi++)if(!a.marks[mi].struck)available.push(a.marks[mi]);
       if(!available.length)break;
