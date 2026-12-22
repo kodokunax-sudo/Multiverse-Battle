@@ -2200,7 +2200,33 @@ let mbPhoneSaveTimer = null;
 let mbPhoneSaveFlushActive = false;
 let mbLastExpensiveProgressCheckAt = 0;
 let mbLastDirtyAutosaveAt = 0;
-const MB_DIRTY_AUTOSAVE_INTERVAL_MS = 2000;
+let mbDirtyAutosaveIdlePending = false;
+// Full-slot serialization blocks the main thread. Run routine dirty saves during
+// browser idle time, while keeping important saveAll() calls immediate.
+const MB_DIRTY_AUTOSAVE_INTERVAL_MS = 6000;
+
+function mbScheduleDirtyAutosave() {
+    if (mbDirtyAutosaveIdlePending || !window._needSave) return;
+    mbDirtyAutosaveIdlePending = true;
+
+    const scheduledSlot = currentSlot;
+    const scheduledGeneration = mbLoadedSlotGeneration;
+    const runAutosave = function () {
+        mbDirtyAutosaveIdlePending = false;
+        // Never let a delayed save write data into a different or reloaded slot.
+        if (!window._needSave ||
+            currentSlot !== scheduledSlot ||
+            mbLoadedSlotOwner !== scheduledSlot ||
+            mbLoadedSlotGeneration !== scheduledGeneration) return;
+        saveAll();
+    };
+
+    if (typeof window.requestIdleCallback === "function") {
+        window.requestIdleCallback(runAutosave, { timeout: 1800 });
+    } else {
+        window.setTimeout(runAutosave, 180);
+    }
+}
 
 function mbFlushPendingPhoneSaveNow(force) {
     if (mbPhoneSaveTimer !== null) {
@@ -7397,13 +7423,12 @@ document.addEventListener("DOMContentLoaded", function () {
             checkGachaReset(); 
             if (!challenges.length || !challenges.every(function (challenge) { return challenge && challenge.questVersion === MB_CHALLENGE_VERSION; }) ||
         Date.now() - (lastChallengeReset || 0) >= MB_CHALLENGE_INTERVAL_MS) genChallenges(); 
-            // Combat clicks only mark the save dirty. Serializing the entire slot
-            // every single second caused avoidable main-thread stalls on large collections.
+            // Routine full-slot saves are throttled and deferred to browser idle time.
             // Critical actions still call saveAll() directly and remain immediate.
             if (window._needSave && Date.now() - mbLastDirtyAutosaveAt >= MB_DIRTY_AUTOSAVE_INTERVAL_MS) {
                 mbLastDirtyAutosaveAt = Date.now();
-                saveAll(); // saveAll owns the dirty flag and keeps it set on failure.
-            } 
+                mbScheduleDirtyAutosave();
+            }
             hideFreeSpinsUI();
             if (document.getElementById("inventorySubTab") && document.getElementById("inventorySubTab").classList.contains("active")) {
                 if (typeof renderInventory === 'function') renderInventory();
