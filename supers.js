@@ -415,6 +415,10 @@ function getBossContext() {
                     var extra = Array.isArray(window.__mbGERUniqueTrainingAttacks) ? window.__mbGERUniqueTrainingAttacks : [];
                     return extra.length ? attacks.concat(extra) : attacks;
                 },
+                getCompanionThreats: function() {
+                    return typeof window.MBArenaGetCompanionThreats === "function"
+                        ? window.MBArenaGetCompanionThreats() : [];
+                },
                 getBlasters: function() { return arenaBlasters; },
                 getParticles: function() { return arenaParticles; },
                 getBossMaxHp: function() { return (typeof arenaBossOriginalMaxHP !== "undefined" && arenaBossOriginalMaxHP > 0) ? arenaBossOriginalMaxHP : arenaBossMaxHP; },
