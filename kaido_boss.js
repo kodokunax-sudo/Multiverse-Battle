@@ -3,7 +3,7 @@
 "use strict";
 var S = null, images = {}, sounds = {}, originalWin = null, frameId = null;
 var touchId = null, touchPoint = null, controlsLocked = null;
-var canvas = null, ctx = null, backgroundCanvas = null;
+var canvas = null, ctx = null;
 var ASSET = "kaido/";
 var imageNames = {
   base:"Кайдо база.PNG", dragon:"Дракон .PNG", crack:"Треск.PNG", vortex:"Вихрь.PNG",
@@ -39,7 +39,7 @@ function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function makeState() {
   return {
     active:false, phase:"", started:0, last:0, now:0, player:{x:200,y:410,size:14,hitbox:4,vx:0,vy:0,hp:1,maxHp:1,speed:1.2,invulnUntil:0}, bullets:[], nextShotAt:0, particles:[], texts:[], rings:[], shake:0, flash:0, flashColor:"#fff", boss:{x:200,y:112,angle:0,scale:1,alpha:1,moveUntil:0,moveTarget:200},
-    hp:0,maxHp:0, playerAttackDamage:0, bgParticles:[], fakeHp:1, dialogue:"", dialogueAt:0, dialogueIndex:0, transitionAt:0,
+    hp:0,maxHp:0, fakeHp:1, dialogue:"", dialogueAt:0, dialogueIndex:0, transitionAt:0,
     attack:null, attacks:[], nextAttackAt:0, cooldowns:{}, antiHealUntil:0, stunUntil:0,
     playerHpLast:0, slashAudioAt:0, dragon:false, invulnerable:false, biteAt:0, breathAt:0,
     lastDamageAt:0, attackCount:0, deathDone:false, clickCount:0, movePhase:0
@@ -82,8 +82,7 @@ function beginPhase2() {
   // Снимаем обычный цикл, но не закрываем overlay и не завершаем бой.
   if(!window.MBReleaseArenaForKaido||!window.MBReleaseArenaForKaido())return;
   S=makeState();S.active=true;S.phase="fakehp";S.started=performance.now();S.last=S.started;S.now=S.started;
-  S.maxHp=bossMax;S.hp=0;S.playerAttackDamage=Math.max(1,Math.round(S.maxHp*0.03));S.fakeHp=1;S.lastPlayerHitAt=S.started;
-  createBackgroundCache();
+  S.maxHp=bossMax;S.hp=0;S.fakeHp=1;S.lastPlayerHitAt=S.started;
   S.player.hp=Math.min(inheritedHp,inheritedMax);S.player.maxHp=inheritedMax;
   S.player.size=inheritedSize;S.player.hitbox=inheritedHitbox;S.player.speed=inheritedSpeed;
   S.boss.x=200;S.boss.y=115;
@@ -101,7 +100,6 @@ function stopFight() {
   if(window._uniqueSuperBossId==="kaido")window._uniqueSuperBossId=null;
 }
 function setPhaseHp(v) {
-  // Урон навыков карточки: Кайдо поглощает 70%, а один навык не снимает больше 25% текущего HP.
   if(!combat())return 0;
   var old=S.hp, requested=Math.max(0,Number(v)||0);
   if(requested>=old)return 0;
@@ -111,17 +109,6 @@ function setPhaseHp(v) {
   S.lastDamageAt=S.now;
   var dealt=old-S.hp;
   if(S.hp<=1){S.hp=0;S.phase="won";} // Завершение в цикле, не внутри callback SUPER.
-  return dealt;
-}
-function dealPlayerAttackDamage(amount) {
-  // Обычная атака игрока наносит фиксированное число HP, а не процент от остатка босса.
-  if(!combat())return 0;
-  var old=S.hp, damage=Math.max(0,Math.floor(Number(amount)||0));
-  if(damage<=0)return 0;
-  var dealt=Math.min(old,damage);
-  S.hp=Math.max(0,old-dealt);
-  S.lastDamageAt=S.now;
-  if(S.hp<=0){S.hp=0;S.phase="won";}
   return dealt;
 }
 function finishBoss() {
@@ -361,12 +348,12 @@ function bar(x,y,w,h,value,max,color,label){
 }
 function drawBar() {bar(20,8,360,14,S.hp,S.maxHp,"#e1a33a","КАЙДО");}
 function drawPlayerBar(){var p=player();bar(20,480,360,12,p.hp,p.maxHp,"#27bc67","HP");}
-// Базовая автоатака наносит фиксированные 3% максимального HP Кайдо за попадание.
+// Базовая автоатака как у остальных уникальных боссов. Без новых атак самого Кайдо.
 function shootPlayer(now,dt){
   var p=player();
   if(combat()&&!freezePlayer()&&now>=S.stunUntil&&now>=S.nextShotAt){
     S.nextShotAt=now+240;
-    var dmg=Math.max(1,Math.floor(Number(S.playerAttackDamage)||1));
+    var dmg=Math.max(1,Math.floor((Number(window.playerFinalDamage)||20)/4));
     if(typeof _superState!=="undefined"){
       var st=_superState;
       if(st.nikaActive)dmg*=st.nikaDmgMult||1;if(st.dekusActive)dmg*=st.dekusDmgMult||1;
@@ -383,71 +370,9 @@ function shootPlayer(now,dt){
   for(var i=S.bullets.length-1;i>=0;i--){
     var b=S.bullets[i],oldY=b.y;b.y-=480*dt;b.life+=dt;
     if(combat()&&Math.abs(b.x-S.boss.x)<=bossRadius()&&oldY>=S.boss.y-bossRadius()&&b.y<=S.boss.y+bossRadius()){
-      dealPlayerAttackDamage(b.damage);S.bullets.splice(i,1);
+      setPhaseHp(S.hp-b.damage);S.bullets.splice(i,1);
     }else if(b.y<0||b.life>2)S.bullets.splice(i,1);
   }
-}
-function createBackgroundCache() {
-  try {
-    if(!backgroundCanvas)backgroundCanvas=document.createElement("canvas");
-    backgroundCanvas.width=400;backgroundCanvas.height=500;
-    var b=backgroundCanvas.getContext("2d");
-    if(!b)return false;
-    var gradient=b.createLinearGradient(0,0,0,500);
-    gradient.addColorStop(0,"#080b16");
-    gradient.addColorStop(0.52,"#030711");
-    gradient.addColorStop(1,"#020309");
-    b.fillStyle=gradient;b.fillRect(0,0,400,500);
-
-    // Тёплая дымка над ареной, в едином стиле с классической ареной игры.
-    var haze=b.createRadialGradient(200,150,8,200,150,300);
-    haze.addColorStop(0,"rgba(135,78,35,.15)");
-    haze.addColorStop(.55,"rgba(70,43,34,.06)");
-    haze.addColorStop(1,"rgba(0,0,0,0)");
-    b.fillStyle=haze;b.fillRect(0,0,400,500);
-
-    b.save();b.strokeStyle="rgba(255,255,255,.025)";b.lineWidth=1;
-    for(var x=25;x<400;x+=25){b.beginPath();b.moveTo(x,0);b.lineTo(x,500);b.stroke();}
-    for(var y=25;y<500;y+=25){b.beginPath();b.moveTo(0,y);b.lineTo(400,y);b.stroke();}
-    b.restore();
-
-    b.strokeStyle="rgba(218,174,112,.42)";b.lineWidth=2;b.strokeRect(2,2,396,496);
-    return true;
-  } catch(e) {
-    console.warn("[KAIDO] Не удалось создать кэш фона:",e);
-    backgroundCanvas=null;
-    return false;
-  }
-}
-function drawArenaBackground(now,dt) {
-  ctx.clearRect(0,0,400,500);
-  if(backgroundCanvas)ctx.drawImage(backgroundCanvas,0,0);
-  else {ctx.fillStyle="#03030b";ctx.fillRect(0,0,400,500);}
-
-  var reduced=false;
-  try {reduced=typeof window.MBShouldReduceBossEffects==="function"&&window.MBShouldReduceBossEffects();} catch(e) {}
-  var limit=reduced?8:25;
-  while(S.bgParticles.length<limit) {
-    S.bgParticles.push({
-      x:Math.random()*400,y:Math.random()*500,
-      speed:7+Math.random()*12,drift:(Math.random()-.5)*5,
-      size:1+Math.random()*1.3,alpha:.07+Math.random()*.12,
-      phase:Math.random()*Math.PI*2,
-      tint:Math.random()<.22?"#e9bd7a":"#dce7ff"
-    });
-  }
-  if(S.bgParticles.length>limit)S.bgParticles.length=limit;
-
-  ctx.save();
-  for(var i=0;i<S.bgParticles.length;i++) {
-    var p=S.bgParticles[i];
-    p.y+=p.speed*dt;p.x+=p.drift*dt;
-    if(p.y>503){p.y=-3;p.x=Math.random()*400;}
-    if(p.x<-3)p.x=403;else if(p.x>403)p.x=-3;
-    ctx.globalAlpha=p.alpha*(.72+.28*Math.abs(Math.sin(now*.001+p.phase)));
-    ctx.fillStyle=p.tint;ctx.fillRect(p.x,p.y,p.size,p.size);
-  }
-  ctx.globalAlpha=1;ctx.restore();
 }
 function drawOwnEffects(dt){
   var i,q;
@@ -519,7 +444,8 @@ function render(timestamp) {
     S.phase="combat";S.boss.scale=1.6;S.boss.x=Math.random()<.5?95:305;S.boss.y=125;S.nextAttackAt=now+900;S.nextShotAt=now+240;S.phraseUntil=now+1000;setSkillControlsLocked(false);
   }
   if(!frozen&&S.boss.moveUntil&&now<S.boss.moveUntil&&S.phase==="combat"&&!S.attack){S.boss.x+=(S.boss.moveTarget-S.boss.x)*dt*2;}
-  drawArenaBackground(now,dt);
+  ctx.clearRect(0,0,400,500);ctx.fillStyle="#07090e";ctx.fillRect(0,0,400,500);
+  ctx.strokeStyle="rgba(255,255,255,.07)";ctx.lineWidth=1;for(var x=0;x<400;x+=25){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,500);ctx.stroke();}for(var y=0;y<500;y+=25){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(400,y);ctx.stroke();}
   if(S.phase==="fakehp"||S.phase==="kingLine"||S.phase==="reviveLine") {
     ctx.fillStyle="#333";ctx.fillRect(40,40,320,12);ctx.fillStyle="#e33";ctx.fillRect(40,40,320*S.fakeHp,12);
   } else if(S.phase==="transform") {
