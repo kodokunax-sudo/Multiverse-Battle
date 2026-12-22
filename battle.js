@@ -1068,7 +1068,7 @@ function startArena(bossWave) {
     arenaBossDmgMult = (bt && bt.dmgMult) ? bt.dmgMult * strengthFactor / identityFactor : strengthFactor;
     arenaBaseDmg = Math.max(2, Math.floor((5 + bossStrengthWave * 1.5) * arenaBossDmgMult / 3));
     arenaBaseDmg = Math.max(1, Math.floor(arenaBaseDmg * earlyArenaStrength));
-    if (arenaCurrentWave === 750 && !trainingMode && !bossTestMode) arenaBaseDmg = 1;
+    if (arenaCurrentWave === 750 && !trainingMode && !bossTestMode) arenaBaseDmg = 2;
     if (trainingMode) {
         // Normal drills use a practically unlimited target; unique-mix has configurable real HP.
         var configuredGERHp = Number(gerTrainingOptions.bossHp);
@@ -3007,7 +3007,7 @@ function applyHit(dmg, textMsg, isTrueOneshot, ignoreInvulnerability, sourceActi
     }
     // В первой, сюжетно-фальшивой фазе Кайдо урон всех атак сильно снижен;
     // даже атаки с флагом true one-shot не должны прерывать запланированный переход.
-    if (arenaCurrentWave === 750 && !window.__mbBossTestMode) { dmg = 1; isTrueOneshot = false; }
+    if (arenaCurrentWave === 750 && !window.__mbBossTestMode) { dmg = 2; isTrueOneshot = false; }
     // На палубе Арка попадание сначала принимает корабль, а не игрока.
     if (typeof window !== "undefined" && typeof window.MBGurrenArkCoverDamage === "function" &&
         window.MBGurrenArkCoverDamage(dmg)) return;
@@ -3805,12 +3805,16 @@ function renderArena() {
     ctx.fillStyle = "#fff"; ctx.font = "bold 10px monospace"; ctx.shadowColor = "#000"; ctx.shadowBlur = 2; ctx.fillText("❤️ HP: " + Math.max(0, Math.ceil(arenaHP)) + " / " + arenaMaxHP, 16, 24); ctx.shadowBlur = 0;
     drawMarkResurrections();
     ctx.fillStyle = "rgba(10,10,20,0.9)"; ctx.fillRect(8, 32, 384, 14);
-    var maxHp = (isJoystickTrainingMode() || isGERUniqueMixTraining())
-        ? Math.max(1, Number(arenaBossOriginalMaxHP) || Number(arenaBossMaxHP) || 1)
-        : ((typeof currentEnemy !== 'undefined' && currentEnemy) ? currentEnemy.maxHp : 1000);
+    var fakeKaidoFirstPhase = arenaCurrentWave === 750 && !window.__mbBossTestMode;
+    var maxHp = fakeKaidoFirstPhase
+        ? 1
+        : ((isJoystickTrainingMode() || isGERUniqueMixTraining())
+            ? Math.max(1, Number(arenaBossOriginalMaxHP) || Number(arenaBossMaxHP) || 1)
+            : ((typeof currentEnemy !== 'undefined' && currentEnemy) ? currentEnemy.maxHp : 1000));
     ctx.fillStyle = "#202020"; ctx.fillRect(14, 37, 372, 4); ctx.fillStyle = "#ff3333"; ctx.fillRect(14, 37, 372 * Math.max(0, ghostBossHP / maxHp), 4);
     var bossGlow = Math.sin(now / 250) * 0.15 + 0.85; ctx.fillStyle = "#ffdd00"; ctx.globalAlpha = bossGlow; ctx.fillRect(14, 37, 372 * Math.max(0, arenaBossMaxHP / maxHp), 4); ctx.globalAlpha = 1;
-    ctx.fillStyle = "#ccc"; ctx.font = "bold 9px monospace"; ctx.fillText("👾 " + arenaBoss, 16, 43);
+    ctx.fillStyle = "#ccc"; ctx.font = "bold 9px monospace"; ctx.textAlign = "left"; ctx.fillText("👾 " + arenaBoss, 16, 43);
+    if (fakeKaidoFirstPhase) { ctx.textAlign = "right"; ctx.fillStyle = "#ffdd00"; ctx.fillText(Math.max(0, Math.ceil(arenaBossMaxHP)) + " / 1", 384, 43); ctx.textAlign = "left"; }
     drawActiveBuffs();
     if (arenaComboTimer > 0 && arenaComboText) { ctx.save(); var comboAlpha = Math.min(1, arenaComboTimer / 20); ctx.fillStyle = "rgba(255,255,255," + comboAlpha + ")"; ctx.font = "bold 22px sans-serif"; ctx.textAlign = "center"; ctx.shadowColor = "#ffdd00"; ctx.shadowBlur = 15; ctx.fillText(arenaComboText, 200, 260); ctx.restore(); }
 

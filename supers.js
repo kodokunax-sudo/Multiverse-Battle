@@ -331,6 +331,9 @@ window.MBApplyBossDamage = function(ctx, amount, source) {
         if (typeof ctx.setBossMaxHp === "function") ctx.setBossMaxHp(Math.max(0, before - damage));
         return Math.max(0, before - Number(ctx.getBossHp && ctx.getBossHp()));
     }
+    if (ctx.type === "kaido" && typeof ctx.damageBoss === "function") {
+        return Math.max(0, Number(ctx.damageBoss(damage)) || 0);
+    }
     try {
         var target = typeof window.getDioUniqueBossTarget === "function"
             ? window.getDioUniqueBossTarget(ctx) : null;

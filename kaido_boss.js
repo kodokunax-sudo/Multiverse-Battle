@@ -7,6 +7,7 @@ var canvas = null, ctx = null, gifNodes = {}, gifLayer = null;
 var ASSET = "kaido/";
 var ATTACK_PAUSE=1000, VORTEX_PAUSE=500, GRAB_DELAY=300, GRAB_DASH_MS=350, GRAB_SPEED=1000;
 var VORTEX_ROTATION_OFFSET=-Math.PI/2;
+var VORTEX_SPEED=84, VORTEX_RENDER_SIZE=72, VORTEX_HIT_RADIUS=33, VORTEX_PULL_RADIUS=54;
 var imageNames = {
   base:"Кайдо база.PNG", dragon:"Дракон .PNG", crack:"Треск.PNG", vortex:"Вихрь.PNG",
   slash:"Слеш .PNG", transform:"Пердеж.GIF", breath:"Бум.GIF", bite:"Укус.GIF"
@@ -86,6 +87,7 @@ function makeState() {
     active:false, phase:"", started:0, last:0, now:0, player:{x:200,y:410,size:14,hitbox:4,vx:0,vy:0,hp:1,maxHp:1,speed:1.2,invulnUntil:0}, bullets:[], nextShotAt:0, particles:[], texts:[], rings:[], shake:0, flash:0, flashColor:"#fff", boss:{x:200,y:112,angle:0,scale:1,alpha:1,moveUntil:0,moveTarget:200},
     hp:0,maxHp:0, fakeHp:1, dialogue:"", dialogueAt:0, dialogueIndex:0, transitionAt:0, fallStartAt:0, fallImpactPlayed:false, autoAttackUnlocked:false, vortexHazards:[],
     attack:null, attacks:[], nextAttackAt:0, cooldowns:{}, roarBoostUntil:0, antiHealUntil:0, stunUntil:0,
+    dodge:null, dodgeRollReadyAt:0, dodgeTrails:[],
     playerHpLast:0, slashAudioAt:0, dragon:false, invulnerable:false, biteAt:0, breathAt:0,
     lastDamageAt:0, attackCount:0, deathDone:false, clickCount:0, movePhase:0
   };
@@ -143,8 +145,13 @@ function stopFight() {
   S=null;setSkillControlsLocked(false);
   if(window._uniqueSuperBossId==="kaido")window._uniqueSuperBossId=null;
 }
-function setPhaseHp(v) {
+function setPhaseHp(v,source) {
   if(!combat())return 0;
+  if(S.invulnerable||S.dodge)return 0;
+  if(source==="cardSkill"&&window.__mbGERTrainingSwarmActive!==true&&S.now>=(S.dodgeRollReadyAt||0)){
+    S.dodgeRollReadyAt=S.now+1800;
+    if(Math.random()<.30){startBossDodge(S.now);return 0;}
+  }
   var old=S.hp, requested=Math.max(0,Number(v)||0);
   if(requested>=old)return 0;
   var raw=old-requested;
@@ -191,8 +198,8 @@ function context(){
     getAttacks:function(){return state.attacks;},getBlasters:function(){return [];},
     getParticles:function(){return state.particles;},getShockwaves:function(){return state.rings;},
     getBossMaxHp:function(){return state.maxHp;},getBossHp:function(){return state.hp;},
-    setBossMaxHp:function(v){if(S===state)setPhaseHp(v);},
-    damageBoss:function(amount){return S===state?setPhaseHp(state.hp-Math.max(0,Number(amount)||0)):0;},
+    setBossMaxHp:function(v){return S===state?setPhaseHp(v,"cardSkill"):0;},
+    damageBoss:function(amount){return S===state?setPhaseHp(state.hp-Math.max(0,Number(amount)||0),"cardSkill"):0;},
     getBossPosition:function(){return {x:state.boss.x,y:state.boss.y,id:"kaido",radius:state.dragon?88:44};},
     getPlayerHp:function(){return p.hp;},getPlayerMaxHp:function(){return p.maxHp;},
     setPlayerHp:function(v){if(S===state)setPlayerHp(v);},
@@ -221,7 +228,7 @@ function attackVortexSlash(now) {
 }
 function attackRoar(now) {
   S.attack={type:"roar",start:now,end:now+5000,nextShot:now};
-  S.cooldowns.roar=now+7000; S.boss.shakeUntil=now+5000;
+  S.cooldowns.roar=now+2000; S.boss.shakeUntil=now+5000;
 }
 function attackBreath(now, special) {
   var targetX=clamp(player().x,35,365);
@@ -321,6 +328,60 @@ function hitCheck(x,y,r) {
   if(typeof window.MBGurrenHitboxTouchesCircle==="function")return window.MBGurrenHitboxTouchesCircle(p.x,p.y,x,y,r,p.hitbox);
   return Math.hypot(p.x-x,p.y-y)<r+Math.max(4,p.hitbox);
 }
+function chooseBossDodgeSegment(d,now){
+  var x=S.boss.x,dir;
+  if(x<=78)dir=1;
+  else if(x>=322)dir=-1;
+  else dir=Math.random()<.5?-1:1;
+  var distance=42+Math.random()*24;
+  var target=clamp(x+dir*distance,48,352);
+  if(Math.abs(target-x)<10)target=clamp(x-dir*distance,48,352);
+  d.fromX=x;d.toX=target;d.fromY=S.boss.y;d.toY=S.boss.y;d.start=now;
+}
+function startBossDodge(now){
+  var count=1+Math.floor(Math.random()*3);
+  S.attack=null;
+  S.boss.moveUntil=0;
+  S.invulnerable=true;
+  S.dodge={count:count,step:0,fromX:S.boss.x,toX:S.boss.x,fromY:S.boss.y,toY:S.boss.y,start:now};
+  chooseBossDodgeSegment(S.dodge,now);
+  S.nextAttackAt=now+count*400+ATTACK_PAUSE;
+}
+function updateBossDodge(now){
+  var d=S.dodge;if(!d)return;
+  while(d&&now>=d.start+400){
+    S.boss.x=d.toX;S.boss.y=d.toY;d.step++;
+    if(d.step>=d.count){
+      S.dodge=null;S.invulnerable=false;S.boss.moveUntil=0;
+      S.nextAttackAt=now+ATTACK_PAUSE;
+      return;
+    }
+    chooseBossDodgeSegment(d,d.start+400);
+  }
+  var t=clamp((now-d.start)/400,0,1),e=t*t*(3-2*t);
+  S.boss.x=d.fromX+(d.toX-d.fromX)*e;
+  S.boss.y=d.fromY+(d.toY-d.fromY)*e;
+  S.dodgeTrails.push({x:S.boss.x,y:S.boss.y,life:360});
+  if(S.dodgeTrails.length>26)S.dodgeTrails.shift();
+}
+function updateDodgeTrails(dt){
+  for(var i=S.dodgeTrails.length-1;i>=0;i--){
+    S.dodgeTrails[i].life-=dt*1000;
+    if(S.dodgeTrails[i].life<=0)S.dodgeTrails.splice(i,1);
+  }
+}
+function drawDodgeTrails(){
+  var a=S.dodgeTrails;if(!a||a.length<2)return;
+  ctx.save();ctx.lineCap="round";ctx.lineJoin="round";
+  for(var i=1;i<a.length;i++){
+    var alpha=Math.max(0,Math.min(a[i-1].life,a[i].life)/360);
+    if(alpha<=0)continue;
+    ctx.globalAlpha=alpha*.82;ctx.strokeStyle="#0061FF";ctx.shadowColor="#0061FF";
+    ctx.shadowBlur=12;ctx.lineWidth=2+7*alpha;
+    ctx.beginPath();ctx.moveTo(a[i-1].x,a[i-1].y);ctx.lineTo(a[i].x,a[i].y);ctx.stroke();
+  }
+  ctx.restore();
+}
 
 function updateAttack(now,dt) {
   var a=S.attack;if(!a)return;
@@ -332,7 +393,7 @@ function updateAttack(now,dt) {
       startSlashSound(now);
     }
     if(hitCheck(S.boss.x,S.boss.y,bossRadius())){var dx=player().x-S.boss.x,dy=player().y-S.boss.y,len=Math.hypot(dx,dy)||1;player().vx+=dx/len*2;player().vy+=dy/len*2;}
-    if(now>=a.end){S.boss.x=a.originX;S.boss.y=a.originY;S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
+    if(now>=a.end){S.boss.moveUntil=0;S.boss.moveTarget=S.boss.x;S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
   } else if(a.type==="roar") {
     S.boss.shakeUntil=a.end;
     aimBossAt(player().x,player().y,dt);
@@ -354,7 +415,7 @@ function updateAttack(now,dt) {
     }
   } else if(a.type==="vortex") {
     if(now<a.spinEnd){var spinT=(now-a.start)/1000;S.boss.x=a.cx+Math.cos(spinT*Math.PI*2)*38;S.boss.y=a.cy+Math.sin(spinT*Math.PI*2)*26;S.boss.angle=spinT*Math.PI*2+Math.PI/2;}
-    else if(!a.launched){a.launched=true;S.vortexHazards.push({x:a.cx,y:a.cy,angle:0,end:now+5000,nextDamageAt:0});S.roarBoostUntil=now+3000;S.attack=null;S.nextAttackAt=now+VORTEX_PAUSE;}
+    else if(!a.launched){a.launched=true;var launchDx=player().x-a.cx,launchDy=player().y-a.cy,launchLen=Math.hypot(launchDx,launchDy)||1;S.vortexHazards.push({x:a.cx,y:a.cy,vx:launchDx/launchLen*VORTEX_SPEED,vy:launchDy/launchLen*VORTEX_SPEED,angle:0,end:now+5000,nextDamageAt:0,seeking:true,latched:false,hitRadius:VORTEX_HIT_RADIUS,pullRadius:VORTEX_PULL_RADIUS});S.roarBoostUntil=now+3000;S.attack=null;S.nextAttackAt=now+VORTEX_PAUSE;}
   } else if(a.type==="grabWarning") {
     if(now<a.end)aimGrabLine(a);
     else {a.type="grabDelay";a.start=now;a.end=now+GRAB_DELAY;}
@@ -369,7 +430,12 @@ function updateAttack(now,dt) {
     if(Math.hypot(player().x-S.boss.x,player().y-S.boss.y)<bossRadius()){
       S.stunUntil=now+5200;S.biteAt=now;S.phase="bite";a.type="bite";a.end=now+1200;
       player().x=S.boss.x;player().y=S.boss.y;
-    } else if(now>=a.end){S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
+    } else if(now>=a.end){a.type="grabReturn";a.start=now;a.end=now+300;a.returnFromX=S.boss.x;a.returnFromY=S.boss.y;}
+  } else if(a.type==="grabReturn") {
+    var returnT=clamp((now-a.start)/Math.max(1,a.end-a.start),0,1),returnEase=returnT*returnT*(3-2*returnT);
+    S.boss.x=a.returnFromX+(a.ox-a.returnFromX)*returnEase;
+    S.boss.y=a.returnFromY+(a.oy-a.returnFromY)*returnEase;
+    if(now>=a.end){S.boss.x=a.ox;S.boss.y=a.oy;S.boss.moveUntil=0;S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
   } else if(a.type==="bite") {
     if(now>=a.end){S.phase="grabSpin";a.type="grabSpin";a.start=now;a.end=now+3000;S.boss.x=200;S.boss.y=145;}
   } else if(a.type==="grabSpin") {
@@ -381,7 +447,55 @@ function updateAttack(now,dt) {
     if(!a.hit&&now<a.end&&player().y>190){a.hit=true;damagePlayer(player().maxHp*.20,false,true);}
   }
 }
-function updateVortexHazards(now,dt){for(var i=S.vortexHazards.length-1;i>=0;i--){var v=S.vortexHazards[i];v.angle+=dt*15;var dx=player().x-v.x,dy=player().y-v.y,len=Math.hypot(dx,dy)||1;v.x+=dx/len*112*dt;v.y+=dy/len*112*dt;S.attacks.forEach(function(q){if((q.kind==="slash"||q.kind==="roar")&&Math.hypot(q.x-v.x,q.y-v.y)<95){q.vx+=(v.x-q.x)*dt*1.2;q.vy+=(v.y-q.y)*dt*1.2;}});if(hitCheck(v.x,v.y,22)){if(!v.nextDamageAt||now>=v.nextDamageAt){damagePlayer(player().maxHp*.03,false);v.nextDamageAt=now+1000;}S.vortexSlowUntil=now+80;}if(now>=v.end)S.vortexHazards.splice(i,1);}}
+function updateVortexHazards(now,dt){
+  for(var i=S.vortexHazards.length-1;i>=0;i--){
+    var v=S.vortexHazards[i],p=player();
+    v.angle+=dt*15;
+    if(v.latched){
+      v.x=p.x;v.y=p.y;
+    }else{
+      var dx=p.x-v.x,dy=p.y-v.y,dist=Math.hypot(dx,dy)||1;
+      if(v.seeking){
+        var currentAngle=Math.atan2(v.vy,v.vx),desiredAngle=Math.atan2(dy,dx);
+        var delta=Math.atan2(Math.sin(desiredAngle-currentAngle),Math.cos(desiredAngle-currentAngle));
+        var turn=clamp(delta,-1.35*dt,1.35*dt);
+        currentAngle+=turn;
+        v.vx=Math.cos(currentAngle)*VORTEX_SPEED;v.vy=Math.sin(currentAngle)*VORTEX_SPEED;
+        if(v.vx*dx+v.vy*dy<=0)v.seeking=false;
+      }
+      v.x+=v.vx*dt;v.y+=v.vy*dt;
+    }
+    var pullDx=v.x-p.x,pullDy=v.y-p.y,pullDistance=Math.hypot(pullDx,pullDy)||1;
+    var pullFactor=clamp(1-pullDistance/VORTEX_PULL_RADIUS,0,1);
+    if(pullFactor>0&&!v.latched){
+      // Игрока тянет слабо, только внутри отдельной зоны стяга.
+      p.x+=pullDx/pullDistance*18*pullFactor*dt;
+      p.y+=pullDy/pullDistance*18*pullFactor*dt;
+    }
+    S.attacks.forEach(function(q){
+      if(q.kind!=="slash"&&q.kind!=="roar")return;
+      var qdx=v.x-q.x,qdy=v.y-q.y,qd=Math.hypot(qdx,qdy)||1;
+      if(qd<VORTEX_PULL_RADIUS){
+        var strength=clamp(1-qd/VORTEX_PULL_RADIUS,0,1);
+        // Слеши стягиваются существенно сильнее игрока.
+        q.vx+=qdx/qd*220*strength*dt;
+        q.vy+=qdy/qd*220*strength*dt;
+      }
+    });
+    if(!v.latched&&hitCheck(v.x,v.y,v.hitRadius||VORTEX_HIT_RADIUS)){
+      // Контакт с малым уроном-хитбоксом означает, что вихрь не удалось облететь.
+      v.latched=true;v.seeking=false;v.offsetX=0;v.offsetY=0;v.x=p.x;v.y=p.y;
+    }
+    if(v.latched){
+      v.x=p.x+(v.offsetX||0);v.y=p.y+(v.offsetY||0);
+      if(!v.nextDamageAt||now>=v.nextDamageAt){
+        damagePlayer(p.maxHp*.03,false);
+        v.nextDamageAt=now+1000;S.vortexSlowUntil=now+80;
+      }
+    }
+    if(now>=v.end||v.x<-100||v.x>500||v.y<-100||v.y>600)S.vortexHazards.splice(i,1);
+  }
+}
 function updateProjectiles(now,dt) {
   for(var i=S.attacks.length-1;i>=0;i--){
     var a=S.attacks[i];a.x+=(Number(a.vx)||0)*dt;a.y+=(Number(a.vy)||0)*dt;a.life+=dt;
@@ -467,13 +581,13 @@ function drawOwnEffects(dt){
 function drawAttackEffects(now) {
   var a=S.attack;
   if(a&&a.type==="vortexSlash"){image("vortex",a.cx-24,a.cy-24,48,48,1,(a.vortexAngle||0)+VORTEX_ROTATION_OFFSET);} else if(a&&a.type==="vortex"&&!a.launched){image("vortex",a.cx-24,a.cy-24,48,48,1,(S.now-a.start)*.012+VORTEX_ROTATION_OFFSET);}
-  S.vortexHazards.forEach(function(v){image("vortex",v.x-24,v.y-24,48,48,1,v.angle+VORTEX_ROTATION_OFFSET);});
+  S.vortexHazards.forEach(function(v){var z=VORTEX_RENDER_SIZE;image("vortex",v.x-z/2,v.y-z/2,z,z,1,v.angle+VORTEX_ROTATION_OFFSET);});
   if(a&&(a.type==="breath"||a.type==="grabBreath")){
     var line=breathLine(a),dx=line.ex-line.x,dy=line.ey-line.y;
     // Только пользовательская GIF-анимация, ориентированная вдоль прежнего луча.
     showGif("breath",line.x-65,line.y,130,Math.max(1,Math.hypot(dx,dy)),1,Math.atan2(dy,dx)-Math.PI/2);
   }else hideGif("breath");
-  S.attacks.forEach(function(q){if(!image("slash",q.x-q.size/2,q.y-q.size/2,q.size,q.size,1,0)){ctx.fillStyle="#ffcc66";ctx.beginPath();ctx.arc(q.x,q.y,q.size/2,0,Math.PI*2);ctx.fill();}});
+  S.attacks.forEach(function(q){var slashAngle=Math.atan2(q.vy,q.vx)-Math.PI/2;if(!image("slash",q.x-q.size/2,q.y-q.size/2,q.size,q.size,1,slashAngle)){ctx.fillStyle="#ffcc66";ctx.beginPath();ctx.arc(q.x,q.y,q.size/2,0,Math.PI*2);ctx.fill();}});
   if(a&&a.type==="grabWarning"){
     ctx.save();ctx.strokeStyle="rgba(255,23,23,.6)";ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(a.ox,a.oy);ctx.lineTo(a.ex,a.ey);ctx.stroke();ctx.restore();
     text("❗",S.boss.x,S.boss.y-55,32,"#ff2222");
@@ -494,11 +608,13 @@ function render(timestamp) {
   if(fighting){
     if(combat()&&now>=S.stunUntil&&!freezePlayer())movePlayer(dt);
     if(!frozen){
-      if(now>=S.nextAttackAt&&combat())chooseAttack(now);
-      updateAttack(now,dt);
-      if(combat()&&!S.attack)turnBossTo(0,dt);
+      if(S.dodge)updateBossDodge(now);
+      else {
+        if(now>=S.nextAttackAt&&combat())chooseAttack(now);
+        updateAttack(now,dt);
+        if(combat()&&!S.attack&&!S.dodge)turnBossTo(0,dt);
+      }
       if(S.phase!=="lost")updateProjectiles(now,dt);
-      if(combat()&&!S.attack&&now>=(S.boss.nextMoveCheck||0)){S.boss.nextMoveCheck=now+1000;if(Math.random()<.30){S.boss.moveTarget=clamp(90+Math.random()*220,90,310);S.boss.moveUntil=now+1100;}}
     }
     if(S.phase!=="lost")shootPlayer(now,dt);
   }
@@ -523,9 +639,11 @@ function render(timestamp) {
   } else if(S.phase==="transform"&&now>=S.transitionAt) {
     S.phase="combat";S.dragon=true;S.boss.scale=1.6;S.boss.x=Math.random()<.5?95:305;S.boss.y=125;S.nextAttackAt=now+900;S.nextShotAt=now+240;S.phraseUntil=now+1000;setSkillControlsLocked(false);
   }
-  if(!frozen&&S.boss.moveUntil&&now<S.boss.moveUntil&&S.phase==="combat"&&!S.attack){S.boss.x+=(S.boss.moveTarget-S.boss.x)*dt*2;}
+  if(!frozen&&S.boss.moveUntil&&now>=S.boss.moveUntil)S.boss.moveUntil=0;
+  updateDodgeTrails(dt);
   ctx.clearRect(0,0,400,500);ctx.fillStyle="#07090e";ctx.fillRect(0,0,400,500);
   ctx.strokeStyle="rgba(255,255,255,.07)";ctx.lineWidth=1;for(var x=0;x<400;x+=25){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,500);ctx.stroke();}for(var y=0;y<500;y+=25){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(400,y);ctx.stroke();}
+  drawDodgeTrails();
   if(S.phase!=="transform")hideGif("transform");
   if(S.phase==="fakehp"||S.phase==="kingLine"||S.phase==="reviveLine") {
      bar(20,8,360,14,S.maxHp,S.maxHp,"#e33","МОЛОДОЙ КАЙДО");
