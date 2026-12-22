@@ -1686,8 +1686,8 @@
         var fightSnapshot = getGERAIFightSnapshot(ctx);
         var attacks = fightSnapshot.attacks;
         var waves = fightSnapshot.waves;
-        if (attacks.length > 32) attacks = prioritizeCompanionAttacks(attacks,
-            Number(state.x) || 200, Number(state.y) || 360, horizon, 32);
+        if (attacks.length > 24) attacks = prioritizeCompanionAttacks(attacks,
+            Number(state.x) || 200, Number(state.y) || 360, horizon, 24);
         if (!attacks.length && !waves.length) return null;
 
         // Dense near-term samples catch fast projectiles and crossing trajectories;
@@ -2063,9 +2063,16 @@
         var fastestProjectile = 0;
         for (var speedIndex = 0; speedIndex < attacks.length; speedIndex++) {
             var trackedAttack = attacks[speedIndex];
-            fastestProjectile = Math.max(fastestProjectile,
-                Math.hypot(Number(trackedAttack && trackedAttack.vx) || 0,
-                    Number(trackedAttack && trackedAttack.vy) || 0));
+            var trackedVelocityScale = Number(trackedAttack && trackedAttack._mbGEVelocityScale);
+            if (!Number.isFinite(trackedVelocityScale) || trackedVelocityScale <= 0) trackedVelocityScale = 1;
+            var trackedVx = (Number(trackedAttack && trackedAttack.vx) || 0) * trackedVelocityScale;
+            var trackedVy = (Number(trackedAttack && trackedAttack.vy) || 0) * trackedVelocityScale;
+            var trackedSpeed = Math.hypot(trackedVx, trackedVy);
+            var trackedDeclaredSpeed = Number(trackedAttack && trackedAttack.speed);
+            if (Number.isFinite(trackedDeclaredSpeed) && trackedDeclaredSpeed > 0) {
+                trackedSpeed = Math.max(trackedSpeed, trackedDeclaredSpeed * trackedVelocityScale);
+            }
+            fastestProjectile = Math.max(fastestProjectile, trackedSpeed);
         }
         var branchOffsets = reducedMode || quality < 0.82 || crowdedFight
             ? [-2.15, -1.42, -0.72, 0, 0.72, 1.42, 2.15]
@@ -2138,7 +2145,7 @@
 
                         var absoluteFrame = elapsedBeforeLayer + frame;
                         var denseSampling = elapsedBeforeLayer < 18 ||
-                            (fastestProjectile >= 6 && elapsedBeforeLayer < 48) ||
+                            (fastestProjectile >= 6 && elapsedBeforeLayer < 36) ||
                             (incoming && Number(incoming.time) <= 24);
                         if ((denseSampling || frame % 2 === 0) && frame <= framesPerLayer) {
                             var danger = companionRouteRiskAt(ctx, attacks, waves, x, y,
