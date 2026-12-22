@@ -1008,19 +1008,23 @@
             (Number(attack.healPercent) > 0 && type !== "rainbow" && attack.oneshot !== true)) return null;
         var t = Math.max(0, Number(frames) || 0);
         var namedWarning = type.indexOf("warning") !== -1 || type.indexOf("telegraph") !== -1;
+        var descriptorLife = Number(attack._mbGELifeFrames);
+        if (Number.isFinite(descriptorLife) && descriptorLife >= 0 && t >= descriptorLife) return null;
         // Timed warnings become live hazards once the future sample passes their
         // countdown. Some warning effects store that countdown in timer instead.
         var warningValue = attack.warningTimer !== undefined && attack.warningTimer !== null
             ? Number(attack.warningTimer)
             : (attack.warning !== undefined && attack.warning !== null
                 ? Number(attack.warning) : (namedWarning ? Number(attack.timer) : NaN));
+        var namedWarningHasTimer = namedWarning &&
+            attack.timer !== undefined && attack.timer !== null &&
+            Number.isFinite(Number(attack.timer));
         var hasWarningClockProperty =
             (attack.warningTimer !== undefined && attack.warningTimer !== null &&
                 Number.isFinite(Number(attack.warningTimer))) ||
             (attack.warning !== undefined && attack.warning !== null &&
                 Number.isFinite(Number(attack.warning))) ||
-            (namedWarning && attack.timer !== undefined && attack.timer !== null &&
-                Number.isFinite(Number(attack.timer)));
+            namedWarningHasTimer;
         var hasTimedWarning = Number.isFinite(warningValue) && warningValue > 0;
         var warningFrames = hasTimedWarning ? warningValue : 0;
         var telegraph = attack.state === "windup" ||
