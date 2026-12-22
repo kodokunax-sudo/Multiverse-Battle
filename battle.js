@@ -3807,7 +3807,7 @@ function renderArena() {
     ctx.fillStyle = "rgba(10,10,20,0.9)"; ctx.fillRect(8, 32, 384, 14);
     var fakeKaidoFirstPhase = arenaCurrentWave === 750 && !window.__mbBossTestMode;
     var maxHp = fakeKaidoFirstPhase
-        ? 1
+        ? Math.max(1, Number(arenaBossOriginalMaxHP) || Number(arenaBossMaxHP) || 1)
         : ((isJoystickTrainingMode() || isGERUniqueMixTraining())
             ? Math.max(1, Number(arenaBossOriginalMaxHP) || Number(arenaBossMaxHP) || 1)
             : ((typeof currentEnemy !== 'undefined' && currentEnemy) ? currentEnemy.maxHp : 1000));
