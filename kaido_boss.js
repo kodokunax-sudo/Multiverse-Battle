@@ -10,7 +10,7 @@ var KAIDO_BASE_PLAYER_SPEED=2.4, BEAST_WILL_COOLDOWN=7000, BEAST_WILL_TRIGGER_Y=
 var VORTEX_ROTATION_OFFSET=-Math.PI/2;
 var VORTEX_SPEED=78, VORTEX_RENDER_SIZE=72, VORTEX_HIT_RADIUS=33, VORTEX_PULL_RADIUS=150;
 var VORTEX_TURN_RATE=1.05, VORTEX_PLAYER_PULL_FORCE=13, VORTEX_MAX_PULLED_SLASHES=5;
-var RUMBLE_MAX_RADIUS=100, RUMBLE_HIT_RADIUS=20;
+var RUMBLE_MAX_RADIUS=100, RUMBLE_HIT_RADIUS=25;
 var imageNames = {
   base:"Кайдо база.PNG", dragon:"Дракон .PNG", crack:"Треск.PNG", vortex:"Вихрь.PNG",
   slash:"Слеш .PNG", transform:"Пердеж.GIF", breath:"Бум.GIF", bite:"Укус.GIF"
@@ -635,7 +635,7 @@ function updateAttack(now,dt) {
       if(!wave.hit&&distance>=Math.max(0,wave.previous-halfHitbox)&&distance<=wave.r+halfHitbox){
         wave.hit=true;
         damagePlayer(player().maxHp*.05,false,true);
-        S.stunUntil=now+1000;
+        S.stunUntil=now+3000;
         if(wave.index>=1){
           player().x=clamp(player().x,18,382);player().y=438;
           player().vx=0;player().vy=0;
@@ -644,7 +644,14 @@ function updateAttack(now,dt) {
       }
       if(wave.r>=RUMBLE_MAX_RADIUS&&distance>wave.r+halfHitbox)a.waves.splice(ri,1);
     }
-    if(now>=a.end){S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
+    if(now>=a.end){
+      // После завершения Рёва ускоряем следующую Волю зверя и повышаем её шанс на 3 секунды.
+      var beastWillReadyAt=Number(S.cooldowns.beastWill)||now;
+      S.cooldowns.beastWill=Math.max(now,beastWillReadyAt-3000);
+      S.beastWillChanceBoostUntil=now+3000;
+      S.beastWillChanceBoostMultiplier=5;
+      S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;
+    }
   } else if(a.type==="breath") {
     if(now>=a.end){S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
     var line=breathLine(a),length=line.ey-S.boss.y,beamX=line.ex;
