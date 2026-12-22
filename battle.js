@@ -4158,50 +4158,22 @@ function renderArena() {
                 ctx.restore();
             }
         } else if (dioMainHeart) {
-            // Сердце DIO: классический красный SOUL-силуэт с тёмной окантовкой и золотым бликом.
-            var hs = Math.max(0.7, heart.size / 14);
-            ctx.save();
-            ctx.scale(hs, hs);
-            var dioHeartPath = function() {
-                ctx.beginPath();
-                ctx.moveTo(0, 6);
-                ctx.bezierCurveTo(-2, 4, -9, -1, -9, -5);
-                ctx.bezierCurveTo(-9, -11, -2, -12, 0, -7);
-                ctx.bezierCurveTo(2, -12, 9, -11, 9, -5);
-                ctx.bezierCurveTo(9, -1, 2, 4, 0, 6);
-                ctx.closePath();
-            };
-            ctx.shadowColor = "#ff1f35"; ctx.shadowBlur = 9;
-            var dioHeartGrad = ctx.createLinearGradient(-7, -10, 7, 7);
-            dioHeartGrad.addColorStop(0, "#ff6472");
-            dioHeartGrad.addColorStop(0.42, "#ed1235");
-            dioHeartGrad.addColorStop(1, "#780018");
-            ctx.fillStyle = dioHeartGrad;
-            dioHeartPath(); ctx.fill();
-            ctx.shadowBlur = 0;
-            ctx.strokeStyle = "#510014"; ctx.lineWidth = 1.1; dioHeartPath(); ctx.stroke();
-            ctx.fillStyle = "rgba(255,245,195,.9)";
-            ctx.beginPath(); ctx.ellipse(-3.5, -6.5, 1.7, 2.4, -0.5, 0, Math.PI * 2); ctx.fill();
-
-            // THE WORLD постоянно находится рядом с ДИО, как в прежней версии.
-            ctx.save();
-            ctx.translate(heart.size * 0.95, -heart.size * 0.35);
-            ctx.scale(0.84, 0.84);
-            ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 13;
-            var standGrad = ctx.createLinearGradient(-7, -10, 7, 7);
-            standGrad.addColorStop(0, "#ffffff");
-            standGrad.addColorStop(0.55, "#f4f8ff");
-            standGrad.addColorStop(1, "#cbd8e8");
-            ctx.fillStyle = standGrad;
-            dioHeartPath(); ctx.fill();
-            ctx.strokeStyle = "rgba(255,255,255,.98)"; ctx.lineWidth = 1.2; dioHeartPath(); ctx.stroke();
-            ctx.restore();
-            ctx.restore();
+            // PNG заменяют исходные сердечки напрямую, не рисуем под ними старую форму.
             if (typeof window.drawDioPlayerVisual === "function") {
                 window.drawDioPlayerVisual(ctx, 0, 0, heart.size);
-                var dioCtxForStand = (typeof getBossContext === "function") ? getBossContext() : null;
-                var dioStandHere = (typeof window.getDioStandPosition === "function") ? window.getDioStandPosition(dioCtxForStand) : null;
-                if (dioStandHere && typeof window.drawDioStandVisual === "function") window.drawDioStandVisual(ctx, dioStandHere.x - heart.x, dioStandHere.y - (heart.y - 2), Math.max(8, heart.size * 0.72));
+            } else if (typeof window.drawDioHeartVisual === "function") {
+                window.drawDioHeartVisual(ctx, 0, 0, heart.size);
+            }
+
+            // THE WORLD занимает ровно прежнее место белого сердечка:
+            // центр справа от ДИО, та же позиция и тот же масштаб 0.84.
+            if (typeof window.drawDioStandVisual === "function") {
+                window.drawDioStandVisual(
+                    ctx,
+                    heart.size * 0.95,
+                    -heart.size * 0.35,
+                    Math.max(8, heart.size * 0.72)
+                );
             }
         } else if (arenaCurrentWave === 1500 &&
             getSecretHeartMainCardName() !== "Антиспиральщик" &&
