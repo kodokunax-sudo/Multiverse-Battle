@@ -13,7 +13,7 @@ var imageNames = {
   base:"Кайдо база.PNG", dragon:"Дракон .PNG", crack:"Треск.PNG", vortex:"Вихрь.PNG",
   slash:"Слеш .PNG", transform:"Пердеж.GIF", breath:"Бум.GIF", bite:"Укус.GIF"
 };
-var soundNames = { danger:"Опасность.mp3", boom:"Бум 1.mp3", slash:"Слеш 1.mp3", rumble:"Рев.mp3", phaseStart:"Начинается в начале второй фазы.mp3", impact:"Удар.mp3" };
+var soundNames = { danger:"Опасность.mp3", boom:"Бум 1.mp3", slash:"Слеш 1.mp3", beastLightning:"Слеш.mp3", rumble:"Рев.mp3", phaseStart:"Начинается в начале второй фазы.mp3", impact:"Удар.mp3" };
 function ensureGifNodes(){
   if(!canvas||!canvas.parentElement)return;
   if(!gifLayer){
@@ -129,10 +129,14 @@ function beginPhase2() {
   var inheritedHp=Math.max(1,Number(arenaHP)||1), inheritedMax=Math.max(1,Number(arenaMaxHP)||1);
   var inheritedSize=heart.size, inheritedHitbox=heart.hitbox, inheritedSpeed=heartSpeed;
   var bossMax=Math.max(1000,Number(arenaBossOriginalMaxHP)||133035);
+  var menuMusicWasPlaying=false;
+  try { menuMusicWasPlaying=typeof currentMusic!=="undefined"&&!!currentMusic&&!currentMusic.paused; } catch(e) {}
   // Снимаем обычный цикл, но не закрываем overlay и не завершаем бой.
   if(!window.MBReleaseArenaForKaido||!window.MBReleaseArenaForKaido())return;
   S=makeState();S.active=true;S.phase="fakehp";S.started=performance.now();S.last=S.started;S.now=S.started;
-  S.maxHp=bossMax;S.hp=0;S.fakeHp=1;S.lastPlayerHitAt=S.started;
+  S.maxHp=bossMax;S.hp=0;S.fakeHp=bossMax;S.fakeHpDropAt=S.started;S.fakeHpDropDuration=180;S.menuMusicWasPlaying=menuMusicWasPlaying;S.lastPlayerHitAt=S.started;
+  window.__mbExclusiveBossMusicOwner="kaido";
+  if(typeof window.stopAllMusic==="function"){try{window.stopAllMusic();}catch(e){}}
   S.player.hp=Math.min(inheritedHp,inheritedMax);S.player.maxHp=inheritedMax;
   S.player.size=inheritedSize;S.player.hitbox=inheritedHitbox;S.player.speed=inheritedSpeed;
   S.boss.x=200;S.boss.y=115;
@@ -146,6 +150,7 @@ function stopFight() {
   unbindInput();hideGifs();fireGifNodes.forEach(function(n){if(n.parentNode)n.parentNode.removeChild(n);});fireGifNodes=[];Object.keys(sounds).forEach(stop);
   if(S)S.active=false;
   S=null;setSkillControlsLocked(false);
+  if(window.__mbExclusiveBossMusicOwner==="kaido")window.__mbExclusiveBossMusicOwner=null;
   if(window._uniqueSuperBossId==="kaido")window._uniqueSuperBossId=null;
 }
 function setPhaseHp(v,source) {
@@ -503,7 +508,7 @@ function updateAttack(now,dt) {
     S.boss.shakeUntil=a.end;
     while(now<a.end&&now>=a.nextWaveAt){
       S.rings.push({x:S.boss.x,y:S.boss.y,r:5,color:"rgba(175,125,255,.65)",speed:190,life:.42,width:3});
-      a.nextWaveAt+=500;
+      a.nextWaveAt+=1000;
     }
     while(a.strikeCount<a.marks.length&&now>=a.nextStrikeAt){
       var available=[];for(var mi=0;mi<a.marks.length;mi++)if(!a.marks[mi].struck)available.push(a.marks[mi]);
@@ -515,7 +520,7 @@ function updateAttack(now,dt) {
         player().vx+=kx/kl*1.35;player().vy+=ky/kl*1.35;
       }
       mark.fireAt=now+500;mark.fireDuration=Math.random()<.5?2000:3000;
-      a.lightning={x:mark.x,y:mark.y,at:now,seed:Math.random()};
+      a.lightning={x:mark.x,y:mark.y,at:now,seed:Math.random()};play("beastLightning",true);
       a.strikeCount++;a.nextStrikeAt=now+500;
     }
     for(var fi=0;fi<a.marks.length;fi++){
@@ -749,10 +754,38 @@ function drawOwnEffects(dt){
 function drawBeastWillEffects(now){
   var a=S.attack;if(!a||a.type!=="beastWill")return;
   a.marks.forEach(function(m){if(!m.struck){ctx.save();ctx.fillStyle="rgba(255,35,48,.28)";ctx.strokeStyle="rgba(255,75,85,.78)";ctx.lineWidth=2;ctx.beginPath();ctx.arc(m.x,m.y,m.radius,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}});
-  if(a.lightning&&now-a.lightning.at<190){
-    var m=a.lightning,seed=Math.floor(m.seed*100000);ctx.save();ctx.strokeStyle="#c58aff";ctx.shadowColor="#a34dff";ctx.shadowBlur=15;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(m.x+(seed%17)-8,0);
-    for(var li=1;li<=9;li++){var yy=m.y*li/9,xx=m.x+Math.sin(seed+li*8.13)*13*(li/9);ctx.lineTo(xx,yy);}
-    ctx.lineTo(m.x,m.y);ctx.stroke();ctx.restore();
+  if(a.lightning&&now-a.lightning.at<260){
+    var m=a.lightning,seed=Math.floor(m.seed*100000),points=[],segments=13;
+    for(var li=0;li<=segments;li++){
+      var t=li/segments;
+      var bend=li===0?Math.sin(seed*.013)*10:(li===segments?0:(Math.sin(seed*.013+li*2.21)*19+Math.sin(seed*.003+li*4.7)*7)*(0.35+0.65*t));
+      points.push({x:m.x+bend,y:m.y*t});
+    }
+    function boltPath(path){
+      ctx.beginPath();ctx.moveTo(path[0].x,path[0].y);
+      for(var pi=1;pi<path.length;pi++)ctx.lineTo(path[pi].x,path[pi].y);
+    }
+    ctx.save();ctx.globalAlpha=clamp(1-(now-m.at)/260,0,1);ctx.lineCap="round";ctx.lineJoin="round";
+    // Wide violet glow, a bright lavender body, and a narrow white-hot core.
+    boltPath(points);ctx.strokeStyle="#7130ff";ctx.shadowColor="#8b35ff";ctx.shadowBlur=24;ctx.lineWidth=11;ctx.stroke();
+    boltPath(points);ctx.strokeStyle="#c58aff";ctx.shadowColor="#d7aaff";ctx.shadowBlur=13;ctx.lineWidth=5.5;ctx.stroke();
+    boltPath(points);ctx.strokeStyle="#fff7ff";ctx.shadowColor="#ffffff";ctx.shadowBlur=5;ctx.lineWidth=2;ctx.stroke();
+    // Forked side branches make the strike visibly irregular instead of a single zigzag.
+    [4,7,10].forEach(function(anchor,index){
+      var base=points[anchor],dir=index%2===0?-1:1;
+      var branch=[
+        {x:base.x,y:base.y},
+        {x:base.x+dir*10,y:base.y+7},
+        {x:base.x+dir*(20+index*3),y:base.y+13},
+        {x:base.x+dir*(27+index*3)+Math.sin(seed+index)*5,y:base.y+23}
+      ];
+      boltPath(branch);ctx.strokeStyle="#b77aff";ctx.shadowColor="#a74dff";ctx.shadowBlur=12;ctx.lineWidth=3.2;ctx.stroke();
+      boltPath(branch);ctx.strokeStyle="#f2e7ff";ctx.shadowBlur=4;ctx.lineWidth=1.1;ctx.stroke();
+    });
+    // Small impact flare at the marked strike point.
+    ctx.fillStyle="rgba(245,225,255,.95)";ctx.shadowColor="#a64dff";ctx.shadowBlur=20;
+    ctx.beginPath();ctx.arc(m.x,m.y,5+(1-(now-m.at)/260)*5,0,Math.PI*2);ctx.fill();
+    ctx.restore();
   }
 }
 function drawBeastFireGifs(now){
@@ -824,8 +857,9 @@ function render(timestamp) {
     if(S.hp>=S.maxHp){S.hp=S.maxHp;S.restoreAfterAppear=false;S.invulnerable=false;S.nextAttackAt=now+ATTACK_PAUSE;setSkillControlsLocked(false);}
   }
   if(S.phase==="fakehp") {
-    S.fakeHp=Math.max(0,S.fakeHp-dt*.9);
-    if(S.fakeHp<=0){S.shake=12;if(typeof playArenaSound==="function")playArenaSound(58,"sawtooth",.22,.13);S.phase="kingLine";say("Король зверей: кто тут расшумелся. Ты?!",now);S.transitionAt=now+5000;}
+    var fakeDropProgress=clamp((now-S.fakeHpDropAt)/Math.max(1,S.fakeHpDropDuration),0,1);
+    S.fakeHp=Math.max(0,S.maxHp*(1-fakeDropProgress));
+    if(S.fakeHp<=0){S.fakeHp=0;S.shake=12;if(typeof playArenaSound==="function")playArenaSound(58,"sawtooth",.22,.13);S.phase="kingLine";say("Король зверей: кто тут расшумелся. Ты?!",now);S.transitionAt=now+5000;}
   } else if(S.phase==="kingLine"&&now>=S.transitionAt) {
     S.phase="reviveLine";say("Хотел меня так легко убить?",now);S.transitionAt=now+5000;
   } else if(S.phase==="reviveLine"&&now>=S.transitionAt) {
@@ -848,7 +882,7 @@ function render(timestamp) {
   drawDodgeTrails();
   if(S.phase!=="transform")hideGif("transform");
   if(S.phase==="fakehp"||S.phase==="kingLine"||S.phase==="reviveLine") {
-     bar(20,8,360,14,S.maxHp,S.maxHp,"#e33","МОЛОДОЙ КАЙДО");
+     // До трансформации шкала остаётся на экране, но сам Кайдо ещё не показан.
   } else {
     var bossVisible=["fall","lastWords","transform","combat","bite","grabSpin","grabBreath","won","lost"].indexOf(S.phase)>=0;
     if(bossVisible){
@@ -866,8 +900,9 @@ function render(timestamp) {
   if(typeof updateTakabaConfidenceDisplay==="function")updateTakabaConfidenceDisplay();
   if(S.phase!=="bite"&&S.phase!=="grabSpin"&&S.phase!=="grabBreath")drawPlayer();
 
-  if(S.phase==="fakehp"){bar(20,8,360,14,S.maxHp,S.maxHp,"#e33","МОЛОДОЙ КАЙДО");}
-  else if(S.phase!=="kingLine"&&S.phase!=="reviveLine")drawBar();
+  var preCombatBar=["fakehp","kingLine","reviveLine","restoring","fall","lastWords","transform"].indexOf(S.phase)>=0;
+  if(preCombatBar)bar(20,8,360,14,S.fakeHp,S.maxHp,"#e33","МОЛОДОЙ КАЙДО");
+  else drawBar();
   if(S.dialogue&&now-S.dialogueAt<5000) {
     var shown=Math.min(S.dialogue.length,Math.floor((now-S.dialogueAt)/20));
     if(shown>S.dialogueIndex){S.dialogueIndex=shown;if(typeof playArenaSound==="function")playArenaSound(720,"square",0.025,0.008);}
@@ -883,7 +918,7 @@ function render(timestamp) {
 function click(ev) {
   if(!active())return;
   if(S.phase==="fakehp"||S.phase==="kingLine"||S.phase==="reviveLine"||S.phase==="fall"||S.phase==="lastWords") {
-    if(S.phase==="fakehp"){S.fakeHp=0;return;}
+    if(S.phase==="fakehp"){S.fakeHp=0;S.fakeHpDropAt=S.now-S.fakeHpDropDuration;return;}
     if(S.phase==="kingLine"||S.phase==="reviveLine"||S.phase==="lastWords"){S.transitionAt=S.now;return;}
   }
 }
@@ -919,9 +954,13 @@ function install() {
   window.winArena=function(){if(phaseOne()){beginPhase2();return;}if(active()){if(S.phase==="won")finishBoss();return;}if(originalWin)return originalWin.apply(this,arguments);};
   var oldStart=window.startArena,oldStop=window.stopArena,oldToggle=window.toggleSuper;
   if(oldStop)window.stopArena=function(){
+    var resumeMenuMusic=!!(active()&&S&&S.menuMusicWasPlaying);
     // resetAllSupers должен видеть контекст текущего босса при очистке.
     if(active()&&typeof resetAllSupers==="function")resetAllSupers();
-    stopFight();return oldStop.apply(this,arguments);
+    stopFight();
+    var result=oldStop.apply(this,arguments);
+    if(resumeMenuMusic&&!window.__mbExclusiveBossMusicOwner&&typeof window.startBattleMusic==="function"){try{window.startBattleMusic();}catch(e){}}
+    return result;
   };
   if(oldStart)window.startArena=function(w){if(active())window.stopArena();var r=oldStart.apply(this,arguments);if(phaseOne()){setSkillControlsLocked(true);var n=document.getElementById("arenaBossName");if(n)n.innerText="МОЛОДОЙ КАЙДО · Избегайте зубов дракона";}return r;};
   if(oldToggle)window.toggleSuper=function(){if(phaseOne()||locked())return;return oldToggle.apply(this,arguments);};
