@@ -43,7 +43,7 @@ function makeState() {
   return {
     active:false, phase:"", started:0, last:0, now:0, player:{x:200,y:410,size:14,hitbox:4,vx:0,vy:0,hp:1,maxHp:1,speed:1.2,invulnUntil:0}, bullets:[], nextShotAt:0, particles:[], texts:[], rings:[], shake:0, flash:0, flashColor:"#fff", boss:{x:200,y:112,angle:0,scale:1,alpha:1,moveUntil:0,moveTarget:200},
     hp:0,maxHp:0, fakeHp:1, dialogue:"", dialogueAt:0, dialogueIndex:0, transitionAt:0, fallStartAt:0, fallImpactPlayed:false, autoAttackUnlocked:false, vortexHazards:[],
-    attack:null, attacks:[], nextAttackAt:0, cooldowns:{}, antiHealUntil:0, stunUntil:0,
+    attack:null, attacks:[], nextAttackAt:0, cooldowns:{}, roarBoostUntil:0, antiHealUntil:0, stunUntil:0,
     playerHpLast:0, slashAudioAt:0, dragon:false, invulnerable:false, biteAt:0, breathAt:0,
     lastDamageAt:0, attackCount:0, deathDone:false, clickCount:0, movePhase:0
   };
@@ -106,7 +106,7 @@ function setPhaseHp(v) {
   var old=S.hp, requested=Math.max(0,Number(v)||0);
   if(requested>=old)return 0;
   var raw=old-requested;
-  var allowed=Math.min(Math.max(1,Math.floor(raw*.30)),Math.max(1,Math.floor((old-1)*.25)));
+  var allowed=Math.min(Math.max(1,Math.floor(raw*.30)),Math.max(1,Math.floor((old-1)*.25)),Math.max(1,Math.floor(S.maxHp*.13)));
   S.hp=Math.max(0,old-allowed);
   S.lastDamageAt=S.now;
   var dealt=old-S.hp;
@@ -202,7 +202,7 @@ function chooseAttack(now) {
   if(now>=(S.cooldowns.grab||0)&&Math.random()<(noDamage?.30:.10)){attackGrab(now);return;}
   var options=[];
   if(now>=(S.cooldowns.vortexSlash||0))options.push({w:20,fn:attackVortexSlash});
-  if(now>=(S.cooldowns.roar||0))options.push({w:35,fn:attackRoar});
+  if(now>=(S.cooldowns.roar||0))options.push({w:35*(now<(S.roarBoostUntil||0)?2:1),fn:attackRoar});
   if(now>=(S.cooldowns.breath||0))options.push({w:close?50:10,fn:attackBreath});
   if(now>=(S.cooldowns.vortex||0))options.push({w:30,fn:attackVortex});
   if(now>=(S.cooldowns.grab||0))options.push({w:noDamage?30:10,fn:attackGrab});
@@ -260,13 +260,13 @@ function updateAttack(now,dt) {
       startSlashSound(now);
     }
     if(hitCheck(S.boss.x,S.boss.y,bossRadius())){var dx=player().x-S.boss.x,dy=player().y-S.boss.y,len=Math.hypot(dx,dy)||1;player().vx+=dx/len*2;player().vy+=dy/len*2;}
-    if(now>=a.end){S.boss.x=a.originX;S.boss.y=a.originY;S.attack=null;S.nextAttackAt=now+350;}
+    if(now>=a.end){S.boss.x=a.originX;S.boss.y=a.originY;S.attack=null;S.nextAttackAt=now+500;}
   } else if(a.type==="roar") {
     S.boss.shakeUntil=a.end;
     if(now<a.end&&now>=a.nextShot){for(var j=0;j<3;j++){var spread=(j-1)*.13;addSlash(S.boss.x,S.boss.y,Math.atan2(player().y-S.boss.y,player().x-S.boss.x)+spread,185,21,"roar");}a.nextShot+=1000;startSlashSound(now);}
-    if(now>=a.end){S.attack=null;S.nextAttackAt=now+300;}
+    if(now>=a.end){S.attack=null;S.nextAttackAt=now+500;}
   } else if(a.type==="breath") {
-    if(now>=a.end){S.attack=null;S.nextAttackAt=now+400;}
+    if(now>=a.end){S.attack=null;S.nextAttackAt=now+500;}
     var length=Math.max(70,500-S.boss.y-30);
     var beamX=a.targetX;
     var beamStartY=S.boss.y+30;var beamT=clamp((player().y-beamStartY)/Math.max(1,length-30),0,1);var beamXAt=S.boss.x+(beamX-S.boss.x)*beamT;
@@ -276,7 +276,7 @@ function updateAttack(now,dt) {
     }
   } else if(a.type==="vortex") {
     if(now<a.spinEnd){var spinT=(now-a.start)/1000;S.boss.x=a.cx+Math.cos(spinT*Math.PI*2)*38;S.boss.y=a.cy+Math.sin(spinT*Math.PI*2)*26;S.boss.angle=spinT*Math.PI*2+Math.PI/2;}
-    else if(!a.launched){a.launched=true;S.vortexHazards.push({x:a.cx,y:a.cy,angle:0,end:now+5000,nextDamageAt:0});S.attack=null;S.nextAttackAt=now+250;}
+    else if(!a.launched){a.launched=true;S.vortexHazards.push({x:a.cx,y:a.cy,angle:0,end:now+5000,nextDamageAt:0});S.roarBoostUntil=now+3000;S.attack=null;S.nextAttackAt=now+250;}
   } else if(a.type==="grabWarning") {
     if(now>=a.end){a.type="grabDelay";a.start=now;a.end=now+500;}
   } else if(a.type==="grabDelay") {
@@ -285,16 +285,16 @@ function updateAttack(now,dt) {
     var dx=player().x-S.boss.x,dy=player().y-S.boss.y,len=Math.hypot(dx,dy)||1;
     S.boss.x+=dx/len*dt*1000;S.boss.y+=dy/len*dt*1000;
     if(Math.hypot(player().x-S.boss.x,player().y-S.boss.y)<bossRadius()){
-      S.stunUntil=now+6000;S.biteAt=now;S.phase="bite";a.type="bite";a.end=now+1200;
+      S.stunUntil=now+5200;S.biteAt=now;S.phase="bite";a.type="bite";a.end=now+1200;
       player().x=S.boss.x;player().y=S.boss.y;
-    } else if(now>=a.end){S.attack=null;S.nextAttackAt=now+300;}
+    } else if(now>=a.end){S.attack=null;S.nextAttackAt=now+500;}
   } else if(a.type==="bite") {
-    if(now>=a.end){S.phase="grabSpin";a.type="grabSpin";a.start=now;a.end=now+4000;S.boss.x=200;S.boss.y=145;}
+    if(now>=a.end){S.phase="grabSpin";a.type="grabSpin";a.start=now;a.end=now+3000;S.boss.x=200;S.boss.y=145;}
   } else if(a.type==="grabSpin") {
     var spinElapsed=(now-a.start)/1000;S.boss.x=200+Math.cos(spinElapsed*Math.PI*3)*42;S.boss.y=145+Math.sin(spinElapsed*Math.PI*3)*28;S.boss.angle=spinElapsed*Math.PI*3+Math.PI/2;
     if(now>=a.end){S.boss.x=200;S.boss.y=145;S.boss.angle=0;S.phase="grabBreath";a.type="grabBreath";a.start=now;a.end=now+1000;player().x=200;player().y=420;play("boom",true);}
   } else if(a.type==="grabBreath") {
-    if(now>=a.end){S.attack=null;if(S.phase!=="lost")S.phase="combat";S.nextAttackAt=now+300;}
+    if(now>=a.end){S.attack=null;if(S.phase!=="lost")S.phase="combat";S.nextAttackAt=now+500;}
     if(!a.hit&&now<a.end&&player().y>190){a.hit=true;damagePlayer(player().maxHp*.20,false,true);}
   }
 }
