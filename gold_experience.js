@@ -142,6 +142,7 @@
     var gerAINextThreatScanAt = 0;
     var gerAINextDodgeReplanAt = 0;
     var gerAICachedBossType = null;
+    var gerAICachedThreatLoad = 0;
     var gerAIPlannerQuality = 1;
 
     function now() {
@@ -156,6 +157,7 @@
         gerAINextThreatScanAt = 0;
         gerAINextDodgeReplanAt = 0;
         gerAICachedBossType = null;
+        gerAICachedThreatLoad = 0;
         gerAIPlannerQuality = 1;
     }
 
@@ -1921,6 +1923,63 @@
         return path;
     }
 
+    function getGERAIThreatBudget(threatLoad) {
+        var load = Math.max(0, Number(threatLoad) || 0);
+        if (load >= 120) {
+            return {
+                scanAttacks: 5, scanWaves: 3, planAttacks: 5, planWaves: 3,
+                scanHorizon: 118, nearFrames: 8, midEnd: 28, midStep: 4, farStep: 12,
+                scanInterval: 62, replanInterval: 58,
+                beamWidth: 2, layers: 4, framesPerLayer: 4,
+                branchOffsets: [-1.42, -0.72, 0, 0.72, 1.42],
+                denseWindow: 8, riskSampleStep: 2, cpuBudgetMs: 2.4,
+                allowLearning: false
+            };
+        }
+        if (load >= 70) {
+            return {
+                scanAttacks: 8, scanWaves: 4, planAttacks: 8, planWaves: 4,
+                scanHorizon: 150, nearFrames: 10, midEnd: 40, midStep: 4, farStep: 10,
+                scanInterval: 46, replanInterval: 46,
+                beamWidth: 3, layers: 5, framesPerLayer: 4,
+                branchOffsets: [-1.42, -0.72, 0, 0.72, 1.42],
+                denseWindow: 10, riskSampleStep: 2, cpuBudgetMs: 3.1,
+                allowLearning: false
+            };
+        }
+        if (load >= 40) {
+            return {
+                scanAttacks: 12, scanWaves: 6, planAttacks: 12, planWaves: 6,
+                scanHorizon: 182, nearFrames: 14, midEnd: 52, midStep: 3, farStep: 8,
+                scanInterval: 36, replanInterval: 38,
+                beamWidth: 4, layers: 6, framesPerLayer: 5,
+                branchOffsets: [-2.15, -1.42, -0.72, 0, 0.72, 1.42, 2.15],
+                denseWindow: 14, riskSampleStep: 2, cpuBudgetMs: 3.8,
+                allowLearning: false
+            };
+        }
+        if (load >= 24) {
+            return {
+                scanAttacks: 16, scanWaves: 8, planAttacks: 16, planWaves: 8,
+                scanHorizon: 220, nearFrames: 16, midEnd: 56, midStep: 2, farStep: 8,
+                scanInterval: 30, replanInterval: 32,
+                beamWidth: 5, layers: 7, framesPerLayer: 5,
+                branchOffsets: [-2.15, -1.42, -0.72, 0, 0.72, 1.42, 2.15],
+                denseWindow: 16, riskSampleStep: 2, cpuBudgetMs: 4.4,
+                allowLearning: false
+            };
+        }
+        return {
+            scanAttacks: 24, scanWaves: 12, planAttacks: 24, planWaves: 12,
+            scanHorizon: 282, nearFrames: 18, midEnd: 60, midStep: 2, farStep: 6,
+            scanInterval: 0, replanInterval: 0,
+            beamWidth: 6, layers: 10, framesPerLayer: 6,
+            branchOffsets: [-2.2, -1.6, -1.0, -0.46, 0, 0.46, 1.0, 1.6, 2.2],
+            denseWindow: 18, riskSampleStep: 1, cpuBudgetMs: 5.2,
+            allowLearning: true
+        };
+    }
+
     function prioritizeCompanionAttacks(attacks, x, y, horizon, maxCount) {
         if (!Array.isArray(attacks) || attacks.length <= maxCount) return attacks || [];
         var ranked = [];
@@ -1982,20 +2041,25 @@
 
     function findIncomingCompanionThreat(ctx) {
         var skill = Math.max(0.14, Math.min(1, Number(state.aiSkill) || 0.94));
-        var horizon = Math.round(190 + skill * 92);
         var fightSnapshot = getGERAIFightSnapshot(ctx);
-        var attacks = fightSnapshot.attacks;
-        var waves = fightSnapshot.waves;
-        if (attacks.length > 24) attacks = prioritizeCompanionAttacks(attacks,
-            Number(state.x) || 200, Number(state.y) || 360, horizon, 24);
+        var rawThreatLoad = fightSnapshot.attacks.length + fightSnapshot.waves.length;
+        gerAICachedThreatLoad = rawThreatLoad;
+        var threatBudget = getGERAIThreatBudget(rawThreatLoad);
+        var horizon = Math.min(Math.round(190 + skill * 92), threatBudget.scanHorizon);
+        var attacks = prioritizeCompanionAttacks(fightSnapshot.attacks,
+            Number(state.x) || 200, Number(state.y) || 360, horizon, threatBudget.scanAttacks);
+        var waves = prioritizeCompanionAttacks(fightSnapshot.waves,
+            Number(state.x) || 200, Number(state.y) || 360, horizon, threatBudget.scanWaves);
         if (!attacks.length && !waves.length) return null;
 
-        // Dense near-term samples catch fast projectiles and crossing trajectories;
-        // wider intervals farther out keep the scan cheap in projectile-heavy fights.
+        // Reduce both prediction horizon and temporal samples automatically during
+        // projectile floods. The first few frames stay dense enough for fast shots.
         var times = [0];
-        for (var nearFrame = 1; nearFrame <= 18; nearFrame++) times.push(nearFrame);
-        for (var midFrame = 20; midFrame <= 60; midFrame += 2) times.push(midFrame);
-        for (var farFrame = 66; farFrame <= horizon; farFrame += 6) times.push(farFrame);
+        for (var nearFrame = 1; nearFrame <= threatBudget.nearFrames; nearFrame++) times.push(nearFrame);
+        for (var midFrame = threatBudget.nearFrames + 1;
+            midFrame <= threatBudget.midEnd; midFrame += threatBudget.midStep) times.push(midFrame);
+        for (var farFrame = threatBudget.midEnd + threatBudget.farStep;
+            farFrame <= horizon; farFrame += threatBudget.farStep) times.push(farFrame);
         if (times[times.length - 1] !== horizon) times.push(horizon);
         var goalX = Number.isFinite(Number(state.moveTargetX)) ? Number(state.moveTargetX) : state.x;
         var goalY = Number.isFinite(Number(state.moveTargetY)) ? Number(state.moveTargetY) : state.y;
