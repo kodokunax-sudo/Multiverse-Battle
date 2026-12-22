@@ -11,6 +11,78 @@ var DIO_ENERGY_GAIN_PER_SECOND = 8;
 var _dioEnergyGainEvents = [];
 var DIO_PASSIVE_ENERGY_INTERVAL_MS = 2000;
 
+var DIO_OVER_HEAVEN_MODEL_PATH = "Model/Без названия20_20261222192616.png";
+var _dioPlayerModelImage = null;
+var _dioPlayerModelLoadRequested = false;
+
+function dioGetPlayerModelImage() {
+    if (_dioPlayerModelImage && _dioPlayerModelImage.complete &&
+        Number(_dioPlayerModelImage.naturalWidth || _dioPlayerModelImage.width) > 0) {
+        return _dioPlayerModelImage;
+    }
+    var encodedPath = encodeURI(DIO_OVER_HEAVEN_MODEL_PATH);
+    try {
+        if (typeof window.getPreloadedImage === "function") {
+            var preloaded = window.getPreloadedImage("dioOverHeavenModel", encodedPath);
+            if (preloaded) {
+                _dioPlayerModelImage = preloaded;
+                if (preloaded.complete && Number(preloaded.naturalWidth || preloaded.width) > 0) {
+                    _dioPlayerModelLoadRequested = true;
+                    return preloaded;
+                }
+                if (!_dioPlayerModelLoadRequested) {
+                    _dioPlayerModelLoadRequested = true;
+                    preloaded.addEventListener("load", function () {
+                        if (Number(preloaded.naturalWidth || preloaded.width) > 0) _dioPlayerModelImage = preloaded;
+                    }, { once: true });
+                    preloaded.addEventListener("error", function () {
+                        _dioPlayerModelImage = null;
+                        _dioPlayerModelLoadRequested = false;
+                    }, { once: true });
+                }
+                return null;
+            }
+        }
+        var cachedEntry = window.__loadedImages && window.__loadedImages.dioOverHeavenModel;
+        // The loading screen is decoding a low-memory cached image. Let it finish,
+        // then the next render pass will retrieve the decoded element.
+        if (cachedEntry && cachedEntry.cachedOnly) return null;
+        if (_dioPlayerModelLoadRequested || typeof window.Image !== "function") return null;
+        _dioPlayerModelLoadRequested = true;
+        var image = new window.Image();
+        image.decoding = "async";
+        image.onload = function () {
+            if (Number(image.naturalWidth || image.width) > 0) _dioPlayerModelImage = image;
+        };
+        image.onerror = function () {
+            _dioPlayerModelImage = null;
+            _dioPlayerModelLoadRequested = false;
+            console.warn("[DIO OH] Не удалось загрузить модель:", DIO_OVER_HEAVEN_MODEL_PATH);
+        };
+        image.src = encodedPath;
+        return null;
+    } catch (e) {
+        _dioPlayerModelLoadRequested = false;
+        return null;
+    }
+}
+
+function dioDrawPlayerModel(c, x, y, size) {
+    var image = dioGetPlayerModelImage();
+    if (!image) return false;
+    var naturalWidth = Math.max(1, Number(image.naturalWidth || image.width) || 1);
+    var naturalHeight = Math.max(1, Number(image.naturalHeight || image.height) || 1);
+    var height = Math.max(34, Math.min(52, (Number(size) || 12) * 3.2));
+    var width = height * naturalWidth / naturalHeight;
+    var bob = Math.sin((typeof performance !== "undefined" ? performance.now() : Date.now()) / 210) * 0.7;
+    c.save();
+    c.imageSmoothingEnabled = true;
+    c.drawImage(image, (Number(x) || 0) - width / 2, (Number(y) || 0) - height / 2 + bob, width, height);
+    c.restore();
+    return true;
+}
+
+
 function dioSoundKey(path) {
     if (path === "sound/dios-time-stop-teleportation-sound-effect-1.mp3") return "dioTeleport";
     if (path === "sound/za-warudo-time-stop-louder.mp3") return "dioTimeStop";
@@ -276,9 +348,11 @@ function drawDioHeartVisual(targetCtx, x, y, size) {
 }
 window.drawDioHeartVisual = drawDioHeartVisual;
 
-// В бою DIO снова использует исходный скин-сердце; GIF остаётся только для карточки.
+// В бою DIO Over Heaven использует отдельную модель. Сердце остаётся запасным видом,
+// если PNG ещё загружается или недоступен.
 function drawDioPlayerVisual(c,x,y,size){
  if(!c)return false;
+ if(dioDrawPlayerModel(c,x,y,size))return true;
  return drawDioHeartVisual(c,x,y,size);
 }
 window.drawDioPlayerVisual=drawDioPlayerVisual;
