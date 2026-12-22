@@ -284,7 +284,7 @@ function updateAttack(now,dt) {
   } else if(a.type==="grabDash") {
     var dx=player().x-S.boss.x,dy=player().y-S.boss.y,len=Math.hypot(dx,dy)||1;
     S.boss.x+=dx/len*dt*1000;S.boss.y+=dy/len*dt*1000;
-    if(Math.hypot(player().x-S.boss.x,player().y-S.boss.y)<(S.dragon?88:44)){
+    if(Math.hypot(player().x-S.boss.x,player().y-S.boss.y)<bossRadius()){
       S.stunUntil=now+6000;S.biteAt=now;S.phase="bite";a.type="bite";a.end=now+1200;
       player().x=S.boss.x;player().y=S.boss.y;
     } else if(now>=a.end){S.attack=null;S.nextAttackAt=now+300;}
@@ -390,7 +390,7 @@ function drawAttackEffects(now) {
     ctx.save();ctx.strokeStyle="#ff5b16";ctx.lineWidth=42;ctx.shadowColor="#ff4a00";ctx.shadowBlur=20;ctx.beginPath();ctx.moveTo(S.boss.x,S.boss.y+30);ctx.lineTo(bx,by);ctx.stroke();ctx.strokeStyle="#fff1a0";ctx.lineWidth=13;ctx.stroke();ctx.restore();
     showGif("breath",S.boss.x-65,S.boss.y+5,130,Math.max(100,by-S.boss.y),.9);
   }
-  S.attacks.forEach(function(q){if(!image("slash",q.x-q.size/2,q.y-q.size/2,q.size,q.size,1,Math.atan2(q.vy,q.vx)+Math.PI/2)){ctx.fillStyle="#ffcc66";ctx.beginPath();ctx.arc(q.x,q.y,q.size/2,0,Math.PI*2);ctx.fill();}});
+  S.attacks.forEach(function(q){if(!image("slash",q.x-q.size/2,q.y-q.size/2,q.size,q.size,1,Math.PI/2)){ctx.fillStyle="#ffcc66";ctx.beginPath();ctx.arc(q.x,q.y,q.size/2,0,Math.PI*2);ctx.fill();}});
   if(a&&a.type==="grabWarning"){
     ctx.save();ctx.strokeStyle="rgba(255,23,23,.6)";ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(S.boss.x,S.boss.y);ctx.lineTo(player().x,player().y);ctx.stroke();ctx.restore();
     text("❗",S.boss.x,S.boss.y-55,32,"#ff2222");
@@ -430,7 +430,7 @@ function render(timestamp) {
     S.phase="restoring";S.hp=0;S.restoreAt=now;
   } else if(S.phase==="restoring"&&now-S.restoreAt>=45) {
     S.hp=Math.min(S.maxHp,S.hp+10000);S.restoreAt=now;
-    if(S.hp>=S.maxHp){S.phase="fall";S.dialogue="";S.fallStartAt=now+1000;S.fallImpactPlayed=false;S.transitionAt=now+1500;S.crackAt=now;S.boss.y=20;play("phaseStart",true);}
+    if(S.hp>=S.maxHp){S.phase="fall";S.dialogue="";S.fallStartAt=now+1000;S.fallImpactPlayed=false;S.transitionAt=now+1500;S.crackAt=0;S.boss.y=20;play("phaseStart",true);}
   } else if(S.phase==="fall") {
     if(now>=S.fallStartAt&&S.boss.y<140){S.boss.y=Math.min(140,S.boss.y+dt*550);if(S.boss.y>=140&&!S.fallImpactPlayed){S.fallImpactPlayed=true;S.crackAt=now;play("impact",true);}}
     if(now>=S.transitionAt){S.phase="lastWords";say("Король зверей: Последние слова?",now);S.transitionAt=now+5000;}
