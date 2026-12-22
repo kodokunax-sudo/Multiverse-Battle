@@ -72,12 +72,16 @@ function dioDrawPlayerModel(c, x, y, size) {
     if (!image) return false;
     var naturalWidth = Math.max(1, Number(image.naturalWidth || image.width) || 1);
     var naturalHeight = Math.max(1, Number(image.naturalHeight || image.height) || 1);
-    var height = Math.max(34, Math.min(52, (Number(size) || 12) * 3.2));
-    var width = height * naturalWidth / naturalHeight;
-    var bob = Math.sin((typeof performance !== "undefined" ? performance.now() : Date.now()) / 210) * 0.7;
+    // Вписываем модель в тот же квадрат 18×18, который занимает контур сердца.
+    // Сохраняем пропорции PNG, чтобы модель не растягивалась.
+    var heartScale = Math.max(0.5, (Number(size) || 14) / 14);
+    var maxDimension = 18 * heartScale;
+    var fitScale = Math.min(maxDimension / naturalWidth, maxDimension / naturalHeight);
+    var width = naturalWidth * fitScale;
+    var height = naturalHeight * fitScale;
     c.save();
     c.imageSmoothingEnabled = true;
-    c.drawImage(image, (Number(x) || 0) - width / 2, (Number(y) || 0) - height / 2 + bob, width, height);
+    c.drawImage(image, (Number(x) || 0) - width / 2, (Number(y) || 0) - height / 2, width, height);
     c.restore();
     return true;
 }
