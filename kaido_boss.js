@@ -8,6 +8,7 @@ var ASSET = "kaido/";
 var ATTACK_PAUSE=1500, VORTEX_PAUSE=500, GRAB_DELAY=300, GRAB_DASH_MS=350, GRAB_SPEED=1000;
 var KAIDO_BASE_PLAYER_SPEED=2.4, BEAST_WILL_COOLDOWN=7000, BEAST_WILL_TRIGGER_Y=500*(1-.20), BEAST_WILL_BASE_CHANCE=.10;
 var VORTEX_ROTATION_OFFSET=-Math.PI/2;
+var KAIDO_ORBIT_CENTER_X=200,KAIDO_ORBIT_CENTER_Y=250,KAIDO_ORBIT_RADIUS=58,KAIDO_ORBIT_START_ANGLE=-Math.PI/2;
 var VORTEX_SPEED=78, VORTEX_RENDER_SIZE=72, VORTEX_HIT_RADIUS=33, VORTEX_PULL_RADIUS=150;
 var VORTEX_TURN_RATE=1.05, VORTEX_PLAYER_PULL_FORCE=13, VORTEX_MAX_PULLED_SLASHES=5;
 var RUMBLE_MAX_RADIUS=100, RUMBLE_HIT_RADIUS=25;
@@ -314,9 +315,10 @@ function addSlash(x,y,angle,speed,size,kind) {
     _mbGEProjectile:true,_mbGEVelocityScale:1/60,life:0,hit:false});
 }
 function attackVortexSlash(now) {
-  var b=S.boss,cx=200,cy=165,approachMs=450,rotationMs=5000;
-  S.attack={type:"vortexSlash",start:now,approachEnd:now+approachMs,rotateStart:now+approachMs,end:now+approachMs+rotationMs,cx:cx,cy:cy,angle:0,vortexAngle:0,originX:b.x,originY:b.y,rowIndex:0,nextSlashAt:now+approachMs+1000};
-  // Положение Кайдо во время этой атаки задаётся непосредственно в updateAttack.
+  var b=S.boss,cx=KAIDO_ORBIT_CENTER_X,cy=KAIDO_ORBIT_CENTER_Y,approachMs=450,rotationMs=5000;
+  var startX=cx+Math.cos(KAIDO_ORBIT_START_ANGLE)*KAIDO_ORBIT_RADIUS;
+  var startY=cy+Math.sin(KAIDO_ORBIT_START_ANGLE)*KAIDO_ORBIT_RADIUS;
+  S.attack={type:"vortexSlash",start:now,approachEnd:now+approachMs,rotateStart:now+approachMs,end:now+approachMs+rotationMs,cx:cx,cy:cy,angle:KAIDO_ORBIT_START_ANGLE,vortexAngle:0,originX:b.x,originY:b.y,orbitStartX:startX,orbitStartY:startY,rowIndex:0,nextSlashAt:now+approachMs+1000};
   b.moveTarget=cx;b.moveUntil=0;S.cooldowns.vortexSlash=now+10000;
   startSlashSound(now);
 }
@@ -374,7 +376,8 @@ function attackVortex(now) {
   var readyAt=Math.max(S.cooldowns.vortex||0,S.vortexReadyAt||0);
   if(now<readyAt)return false;
   S.vortexReadyAt=now+5000;S.cooldowns.vortex=S.vortexReadyAt;
-  S.attack={type:"vortex",start:now,end:now+2000,spinEnd:now+2000,cx:S.boss.x,cy:S.boss.y+45,launched:false};
+  var b=S.boss,cx=KAIDO_ORBIT_CENTER_X,cy=KAIDO_ORBIT_CENTER_Y,approachMs=300;
+  S.attack={type:"vortex",start:now,approachEnd:now+approachMs,spinStart:now+approachMs,end:now+approachMs+2000,spinEnd:now+approachMs+2000,cx:cx,cy:cy,originX:b.x,originY:b.y,launched:false};
   return true;
 }
 function attackGrab(now) {
@@ -395,6 +398,14 @@ function aimGrabLine(a){
   if(a.dy<0)range=Math.min(range,(0-a.oy)/a.dy);
   a.range=Math.max(0,range);
   a.ex=a.ox+a.dx*a.range;a.ey=a.oy+a.dy*a.range;
+}
+function setBossOnOrbit(angle,dt){
+  var b=S.boss,r=KAIDO_ORBIT_RADIUS;
+  b.x=KAIDO_ORBIT_CENTER_X+Math.cos(angle)*r;
+  b.y=KAIDO_ORBIT_CENTER_Y+Math.sin(angle)*r;
+  // Разворачиваем модель по касательной, а не вращаем её вокруг собственной оси.
+  var tangentX=-Math.sin(angle),tangentY=Math.cos(angle);
+  turnBossTo(Math.atan2(tangentY,tangentX)-Math.PI/2,dt);
 }
 function turnBossTo(angle,dt){
   var b=S.boss,delta=Math.atan2(Math.sin(angle-b.angle),Math.cos(angle-b.angle));
@@ -548,14 +559,12 @@ function updateAttack(now,dt) {
     a.vortexAngle+=dt*9;
     if(now<a.approachEnd){
       var approachT=clamp((now-a.start)/Math.max(1,a.approachEnd-a.start),0,1),approachEase=approachT*approachT*(3-2*approachT);
-      S.boss.x=a.originX+(a.cx-a.originX)*approachEase;S.boss.y=a.originY+(a.cy-a.originY)*approachEase;
-      aimBossAt(a.cx,a.cy,dt);
+      S.boss.x=a.originX+(a.orbitStartX-a.originX)*approachEase;S.boss.y=a.originY+(a.orbitStartY-a.originY)*approachEase;
+      aimBossAt(a.orbitStartX,a.orbitStartY,dt);
     }else{
       var elapsed=clamp(now-a.rotateStart,0,5000),rotationT=elapsed/5000;
-      a.angle=elapsed/1000*Math.PI*2*1.15;
-      // Непрерывный маршрут без пауз: центр -> правый край -> левый край -> центр.
-      var travelX=rotationT<.25?200+125*(rotationT/.25):rotationT<.75?325-250*((rotationT-.25)/.5):75+125*((rotationT-.75)/.25);
-      S.boss.x=travelX+Math.cos(a.angle)*12;S.boss.y=a.cy+Math.sin(a.angle)*18;S.boss.angle=a.angle+Math.PI/2;
+      a.angle=KAIDO_ORBIT_START_ANGLE+rotationT*Math.PI*2*1.15;
+      setBossOnOrbit(a.angle,dt);
       while(now<a.end&&now>=a.nextSlashAt) {
         var boostedRow=(a.rowIndex%2)===1,rowSpeed=145*(boostedRow?1.5:1),rowSize=boostedRow?42:28;
         for(var i=0;i<9;i++)addSlash(S.boss.x,S.boss.y,i*40*Math.PI/180,rowSpeed,rowSize,"slash");
@@ -659,7 +668,12 @@ function updateAttack(now,dt) {
       player().x=beamX;player().y=Math.min(480,S.boss.y+length-10);
     }
   } else if(a.type==="vortex") {
-    if(now<a.spinEnd){var spinT=(now-a.start)/1000;S.boss.x=a.cx+Math.cos(spinT*Math.PI*2)*38;S.boss.y=a.cy+Math.sin(spinT*Math.PI*2)*26;S.boss.angle=spinT*Math.PI*2+Math.PI/2;}
+    if(now<a.approachEnd){
+      var vortexApproachT=clamp((now-a.start)/Math.max(1,a.approachEnd-a.start),0,1),vortexApproachEase=vortexApproachT*vortexApproachT*(3-2*vortexApproachT);
+      var orbitStartX=a.cx+Math.cos(KAIDO_ORBIT_START_ANGLE)*KAIDO_ORBIT_RADIUS,orbitStartY=a.cy+Math.sin(KAIDO_ORBIT_START_ANGLE)*KAIDO_ORBIT_RADIUS;
+      S.boss.x=a.originX+(orbitStartX-a.originX)*vortexApproachEase;S.boss.y=a.originY+(orbitStartY-a.originY)*vortexApproachEase;
+      aimBossAt(orbitStartX,orbitStartY,dt);
+    }else if(now<a.spinEnd){var vortexSpinT=(now-a.spinStart)/2000;setBossOnOrbit(KAIDO_ORBIT_START_ANGLE+vortexSpinT*Math.PI*2,dt);}
     else if(!a.launched){a.launched=true;var launchDx=player().x-a.cx,launchDy=player().y-a.cy,launchLen=Math.hypot(launchDx,launchDy)||1;S.vortexHazards.push({x:a.cx,y:a.cy,vx:launchDx/launchLen*VORTEX_SPEED,vy:launchDy/launchLen*VORTEX_SPEED,angle:0,end:now+5000,nextDamageAt:0,seeking:true,latched:false,hitRadius:VORTEX_HIT_RADIUS,pullRadius:VORTEX_PULL_RADIUS,pulledSlashes:[]});var roarReadyAt=Number(S.cooldowns.roar)||now;S.cooldowns.roar=Math.max(now,roarReadyAt-2000);S.roarBoostUntil=now+3000;S.attack=null;S.nextAttackAt=now+VORTEX_PAUSE;}
   } else if(a.type==="grabWarning") {
     if(now<a.end)aimGrabLine(a);
@@ -684,8 +698,9 @@ function updateAttack(now,dt) {
   } else if(a.type==="bite") {
     if(now>=a.end){S.phase="grabSpin";a.type="grabSpin";a.start=now;a.end=now+3000;S.boss.x=200;S.boss.y=145;}
   } else if(a.type==="grabSpin") {
-    var spinElapsed=(now-a.start)/1000;S.boss.x=200+Math.cos(spinElapsed*Math.PI*3)*42;S.boss.y=145+Math.sin(spinElapsed*Math.PI*3)*28;S.boss.angle=spinElapsed*Math.PI*3+Math.PI/2;
-    if(now>=a.end){S.boss.x=200;S.boss.y=145;S.boss.angle=0;S.phase="grabBreath";a.type="grabBreath";a.start=now;a.end=now+1600;player().x=200;player().y=420;play("boom",true);}
+    var spinElapsed=(now-a.start)/1000,grabOrbitAngle=KAIDO_ORBIT_START_ANGLE+spinElapsed*Math.PI*3;
+    setBossOnOrbit(grabOrbitAngle,dt);
+    if(now>=a.end){S.boss.x=KAIDO_ORBIT_CENTER_X;S.boss.y=KAIDO_ORBIT_CENTER_Y;S.boss.angle=0;S.phase="grabBreath";a.type="grabBreath";a.start=now;a.end=now+1600;player().x=200;player().y=420;play("boom",true);}
   } else if(a.type==="grabBreath") {
     aimBossAt(200,breathLine(a).ey,dt);
     if(now>=a.end){
@@ -893,7 +908,7 @@ function drawBeastFireGifs(now){
 }
 function drawAttackEffects(now) {
   var a=S.attack;
-  if(a&&a.type==="vortexSlash"){image("vortex",S.boss.x-24,S.boss.y-24,48,48,1,(a.vortexAngle||0)+VORTEX_ROTATION_OFFSET);} else if(a&&a.type==="vortex"&&!a.launched){image("vortex",a.cx-24,a.cy-24,48,48,1,(S.now-a.start)*.012+VORTEX_ROTATION_OFFSET);}
+  if(a&&a.type==="vortexSlash"){image("vortex",a.cx-24,a.cy-24,48,48,1,(a.vortexAngle||0)+VORTEX_ROTATION_OFFSET);} else if(a&&a.type==="vortex"&&!a.launched){image("vortex",a.cx-24,a.cy-24,48,48,1,(S.now-a.start)*.012+VORTEX_ROTATION_OFFSET);}
   S.vortexHazards.forEach(function(v){var z=VORTEX_RENDER_SIZE;image("vortex",v.x-z/2,v.y-z/2,z,z,1,v.angle+VORTEX_ROTATION_OFFSET);});
   if(a&&a.type==="beastWill")drawBeastWillEffects(now);
   if(a&&a.type==="rumble")a.waves.forEach(function(w){
