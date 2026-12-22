@@ -1,7 +1,8 @@
 {
-  "version": "da3dbf2a5a618d783c249125af62289b212be5b1",
-  "generatedAt": "2026-12-22T17:03:29.944622+00:00",
+  "version": "12e21884d53c551106a1d49f47f1e66a878a5b15",
+  "generatedAt": "2026-12-22T19:12:21.426704+00:00",
   "paths": [
+    "kaido/Kaido dragon ost.mp3",
     "kaido/Атака рывок.mp3",
     "kaido/Бум 1.mp3",
     "kaido/Бум.mp3",
@@ -57,6 +58,7 @@
     "СУПЕР-ЖИВОЙ-КАМЕНЬ-OST.mp4"
   ],
   "revisions": {
+    "kaido/Kaido dragon ost.mp3": "10c090ede4e396eb4989db1cdba4456ca6c45b92",
     "kaido/Атака рывок.mp3": "4d87ea919d0392885282f25557d58b59e841c7d9",
     "kaido/Бум 1.mp3": "d9a39a4686de3f70c55b6af5b6bec68fbe21c245",
     "kaido/Бум.mp3": "4e3edf633bf199cdd5d8b7c727986085122b0c4f",
