@@ -4192,18 +4192,54 @@ n        }
     window.MBLivingStoneSuperDamage = function(amount) { return ls2DamageBoss(amount); };
     window.MBGetLivingStoneSuperCompanionThreats = function() {
         var threats = ls2UniqueAttacks.slice();
-        if (ls2BossDash && Array.isArray(ls2BossDash.targets)) {
-            var target = ls2BossDash.targets[Math.max(0, Number(ls2BossDash.step) || 0)];
-            if (target) {
-                threats.push({
-                    type: "boss_dash",
-                    x: Number(ls2BossDash.fromX) || (livingStoneBoss && livingStoneBoss.x) || 200,
-                    y: Number(ls2BossDash.fromY) || (livingStoneBoss && livingStoneBoss.y) || 110,
-                    targetX: Number(target.x), targetY: Number(target.y),
-                    size: 42, damage: 20, state: "active",
-                    _mbGESourceAction: ls2BossDash
-                });
+        // Keep projectile bounce limits and the exact green-arena bounds in the
+        // live attack records. These private fields are read-only to combat logic.
+        for (var attackIndex = 0; attackIndex < threats.length; attackIndex++) {
+            var attack = threats[attackIndex];
+            if (!attack) continue;
+            var kind = String(attack.type || "").toLowerCase();
+            var bounceCount = Math.max(0, Number(attack.bounces) || 0);
+            if (kind === "plate") {
+                attack.bouncesLeft = Math.max(0, 3 - bounceCount);
+                attack._mbGEBounceMinX = 15; attack._mbGEBounceMaxX = 385;
+                attack._mbGEBounceMinY = 75; attack._mbGEBounceMaxY = 475;
+            } else if (kind === "boulder") {
+                attack.bouncesLeft = Math.max(0, 2 - bounceCount);
+                attack._mbGEBounceMinX = 15; attack._mbGEBounceMaxX = 385;
+                attack._mbGEBounceMinY = 70; attack._mbGEBounceMaxY = 478;
+            } else if (kind === "greenstrike" && attack.greenStyle === "ricochet") {
+                attack.bouncesLeft = Math.max(0, 1 - bounceCount);
+                attack._mbGEBounceMinX = LS2_GREEN_ARENA.x + 5;
+                attack._mbGEBounceMaxX = LS2_GREEN_ARENA.x + LS2_GREEN_ARENA.w - 5;
+                attack._mbGEBounceMinY = 4; attack._mbGEBounceMaxY = 496;
+            } else if (kind === "greenstrike" && attack.greenStyle === "verticalRicochet") {
+                attack.bouncesLeft = Math.max(0, 3 - bounceCount);
+                attack._mbGEBounceMinX = 4; attack._mbGEBounceMaxX = 396;
+                attack._mbGEBounceMinY = LS2_GREEN_ARENA.y + 6;
+                attack._mbGEBounceMaxY = LS2_GREEN_ARENA.y + LS2_GREEN_ARENA.h - 6;
             }
+        }
+
+        // A boss dash is movement-only and never collides with the player. The
+        // dangerous follow-up is the delayed floor spike, exposed below instead.
+        for (var crackIndex = 0; crackIndex < ls2UniqueCracks.length; crackIndex++) {
+            var crack = ls2UniqueCracks[crackIndex];
+            if (!crack || !(Number(crack.timer) > 0)) continue;
+            var descriptor = crack._mbGEPreSpikeThreat;
+            if (!descriptor) {
+                descriptor = { _mbGESourceAction: crack, _mbGEThreatPart: "pre-spike" };
+                crack._mbGEPreSpikeThreat = descriptor;
+            }
+            descriptor.type = "spike";
+            descriptor.x = Number(crack.x) || 200;
+            descriptor.y = 500;
+            descriptor.height = 0;
+            descriptor.maxHeight = 78;
+            descriptor.width = 20;
+            descriptor.warningTimer = Math.max(0, Number(crack.timer) || 0) + 14;
+            descriptor.damage = 13;
+            descriptor.state = "warning";
+            threats.push(descriptor);
         }
         return threats;
     };
