@@ -15,58 +15,62 @@ var DIO_OVER_HEAVEN_MODEL_PATH = "Model/Без названия20_20261222192616
 var _dioPlayerModelImage = null;
 var _dioPlayerModelLoadRequested = false;
 
-var DIO_OVER_HEAVEN_STAND_MODEL_PATH = "Model/Без названия21_20261222200946.png";
-var _dioStandModelImage = null;
-var _dioStandModelLoadRequested = false;
+// Загрузка модели стенда по той же схеме, что и боевые модели Роджера/Белоуса.
+var dioStandCombatSprite = {
+    path: "Model/Без названия21_20261222200946.png",
+    preloadKey: "dioOverHeavenStandModel",
+    image: null,
+    loading: false,
+    failed: false
+};
 
 function dioGetStandModelImage() {
-    if (_dioStandModelImage && _dioStandModelImage.complete &&
-        Number(_dioStandModelImage.naturalWidth || _dioStandModelImage.width) > 0) {
-        return _dioStandModelImage;
-    }
-    var encodedPath = encodeURI(DIO_OVER_HEAVEN_STAND_MODEL_PATH);
-    try {
-        if (typeof window.getPreloadedImage === "function") {
-            var preloaded = window.getPreloadedImage("dioOverHeavenStandModel", encodedPath);
-            if (preloaded) {
-                _dioStandModelImage = preloaded;
-                if (preloaded.complete && Number(preloaded.naturalWidth || preloaded.width) > 0) {
-                    _dioStandModelLoadRequested = true;
-                    return preloaded;
+    var entry = dioStandCombatSprite;
+    if (!entry || entry.failed) return null;
+    if (!entry.image && !entry.loading) {
+        entry.loading = true;
+        try {
+            var preloaded = typeof window.getPreloadedImage === "function"
+                ? window.getPreloadedImage(entry.preloadKey, encodeURI(entry.path)) : null;
+            var img = preloaded || new Image();
+            entry.image = img;
+            var onLoaded = function() {
+                entry.image = img;
+                entry.loading = false;
+                if (!img.naturalWidth) {
+                    entry.failed = true;
+                    entry.image = null;
+                    console.warn("[DIO OH] Не удалось загрузить модель стенда:", entry.path);
                 }
-                if (!_dioStandModelLoadRequested) {
-                    _dioStandModelLoadRequested = true;
-                    preloaded.addEventListener("load", function () {
-                        if (Number(preloaded.naturalWidth || preloaded.width) > 0) _dioStandModelImage = preloaded;
-                    }, { once: true });
-                    preloaded.addEventListener("error", function () {
-                        _dioStandModelImage = null;
-                        _dioStandModelLoadRequested = false;
-                    }, { once: true });
+            };
+            var onFailed = function() {
+                entry.failed = true;
+                entry.loading = false;
+                entry.image = null;
+                console.warn("[DIO OH] Не удалось загрузить модель стенда:", entry.path);
+            };
+            if (!preloaded) {
+                img.onload = onLoaded;
+                img.onerror = onFailed;
+                img.src = encodeURI(entry.path);
+            } else if (img.complete) {
+                entry.loading = false;
+                if (!img.naturalWidth) {
+                    entry.failed = true;
+                    entry.image = null;
                 }
-                return null;
+            } else {
+                img.addEventListener("load", onLoaded, { once: true });
+                img.addEventListener("error", onFailed, { once: true });
             }
+        } catch (e) {
+            entry.failed = true;
+            entry.loading = false;
+            entry.image = null;
         }
-        var cachedEntry = window.__loadedImages && window.__loadedImages.dioOverHeavenStandModel;
-        if (cachedEntry && cachedEntry.cachedOnly) return null;
-        if (_dioStandModelLoadRequested || typeof window.Image !== "function") return null;
-        _dioStandModelLoadRequested = true;
-        var image = new window.Image();
-        image.decoding = "async";
-        image.onload = function () {
-            if (Number(image.naturalWidth || image.width) > 0) _dioStandModelImage = image;
-        };
-        image.onerror = function () {
-            _dioStandModelImage = null;
-            _dioStandModelLoadRequested = false;
-            console.warn("[DIO OH] Не удалось загрузить модель стенда:", DIO_OVER_HEAVEN_STAND_MODEL_PATH);
-        };
-        image.src = encodedPath;
-        return null;
-    } catch (e) {
-        _dioStandModelLoadRequested = false;
-        return null;
     }
+    return entry.image && entry.image.complete && entry.image.naturalWidth > 0
+        ? entry.image : null;
 }
 
 function dioGetPlayerModelImage() {
@@ -416,21 +420,22 @@ function drawDioPlayerVisual(c,x,y,size){
 window.drawDioPlayerVisual=drawDioPlayerVisual;
 function drawDioStandVisual(c,x,y,size){
  if(!c)return false;
- var image=dioGetStandModelImage();
- if(image){
-  var nw=Math.max(1,Number(image.naturalWidth||image.width)||1);
-  var nh=Math.max(1,Number(image.naturalHeight||image.height)||1);
-  var sc=Math.max(.35,(Number(size)||10)/14);
-  var maxDimension=18*sc;
-  var fit=Math.min(maxDimension/nw,maxDimension/nh);
-  var width=nw*fit,height=nh*fit;
+ var img=dioGetStandModelImage();
+ if(img){
+  // Та же подгонка, что в drawRWBCombatSprite для Роджера: 2.65×3.2 от size.
+  var maxW=Math.max(16,(Number(size)||10)*2.65);
+  var maxH=Math.max(24,(Number(size)||10)*3.2);
+  var fit=Math.min(maxW/img.naturalWidth,maxH/img.naturalHeight);
+  var w=img.naturalWidth*fit,h=img.naturalHeight*fit;
   c.save();
-  c.imageSmoothingEnabled=true;
-  c.drawImage(image,(Number(x)||0)-width/2,(Number(y)||0)-height/2,width,height);
+  c.translate(Number(x)||0,Number(y)||0);
+  c.shadowColor="#ffffff";
+  c.shadowBlur=8;
+  c.drawImage(img,-w/2,-h/2,w,h);
   c.restore();
   return true;
  }
- // Запасной вариант: старое сердце, если PNG ещё загружается или недоступен.
+ // Запасной вариант: старое сердце, если изображение недоступно.
  var sc=Math.max(.35,(Number(size)||10)/14);c.save();c.translate(Number(x)||0,Number(y)||0);c.scale(sc,sc);c.shadowColor="#fff";c.shadowBlur=12;
  var heart=function(){c.beginPath();c.moveTo(0,6);c.bezierCurveTo(-2,4,-9,-1,-9,-5);c.bezierCurveTo(-9,-11,-2,-12,0,-7);c.bezierCurveTo(2,-12,9,-11,9,-5);c.bezierCurveTo(9,-1,2,4,0,6);c.closePath();};
  var g=c.createLinearGradient(-7,-10,7,7);g.addColorStop(0,"#fff");g.addColorStop(.58,"#f4f8ff");g.addColorStop(1,"#b9c8dc");c.fillStyle=g;heart();c.fill();c.shadowBlur=0;c.strokeStyle="#fff";c.lineWidth=1.4;heart();c.stroke();c.fillStyle="#52647a";c.beginPath();c.arc(-3,-4.5,1,0,Math.PI*2);c.fill();c.beginPath();c.arc(3,-4.5,1,0,Math.PI*2);c.fill();c.restore();return true;
