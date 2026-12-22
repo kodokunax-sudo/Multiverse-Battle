@@ -710,7 +710,8 @@ function moveHeart() {
     clampHeart();
 
     if (Math.random() > 0.3) {
-        var trailMainCard = typeof getSecretHeartMainCardName === "function" ? getSecretHeartMainCardName() : "";
+        var trailMainCardData = typeof getMainCard === "function" ? getMainCard() : null;
+        var trailMainCard = trailMainCardData && trailMainCardData.name ? trailMainCardData.name : (typeof getSecretHeartMainCardName === "function" ? getSecretHeartMainCardName() : "");
         var antiSpiralWhiteTrail = trailMainCard === "Антиспиральщик" || trailMainCard === "Анти-спираль";
         var dioTrailDisabled = typeof isDioOverHeavenMain === "function" && isDioOverHeavenMain();
         var borosBlueAura = trailMainCard === "Борос";
@@ -4419,8 +4420,16 @@ function renderArena() {
         ctx.translate(drawHeartX, drawHeartY - 2);
         ctx.rotate(heartRotation * 0.3);
         var dioMainHeart = arenaCurrentWave !== 1500 && typeof isDioOverHeavenMain === "function" && isDioOverHeavenMain();
-        var borosMainHeartName = typeof getSecretHeartMainCardName === "function" ? getSecretHeartMainCardName() : "";
+        var borosMainHeartCard = typeof getMainCard === "function" ? getMainCard() : null;
+        var borosMainHeartName = borosMainHeartCard && borosMainHeartCard.name
+            ? borosMainHeartCard.name
+            : (typeof getSecretHeartMainCardName === "function" ? getSecretHeartMainCardName() : "");
         var borosMainHeart = borosMainHeartName === "Борос";
+        var borosHeartImage = borosMainHeart && typeof window.getPreloadedImage === "function"
+            ? window.getPreloadedImage("borosPlayerHeart", encodeURI("Model/Без названия24_20261222234118.png"))
+            : null;
+        var borosHeartImageReady = !!(borosHeartImage && borosHeartImage.complete &&
+            Number(borosHeartImage.naturalWidth || borosHeartImage.width) > 0);
         if (borosMainHeart) {
             // Постоянная мягкая голубая аура вокруг сердца Бороса.
             ctx.save();
@@ -4500,6 +4509,23 @@ function renderArena() {
                 ctx.restore();
                 ctx.restore();
             }
+        } else if (borosHeartImageReady) {
+            // Модель Бороса заменяет сердечко целиком, не являясь артом карточки.
+            var borosNaturalW = Math.max(1, Number(borosHeartImage.naturalWidth || borosHeartImage.width) || 1);
+            var borosNaturalH = Math.max(1, Number(borosHeartImage.naturalHeight || borosHeartImage.height) || 1);
+            var borosMaxDimension = Math.max(40, Number(heart.size || 14) * 3);
+            var borosFit = Math.min(borosMaxDimension / borosNaturalW, borosMaxDimension / borosNaturalH);
+            var borosDrawW = borosNaturalW * borosFit;
+            var borosDrawH = borosNaturalH * borosFit;
+            ctx.save();
+            ctx.globalCompositeOperation = "source-over";
+            ctx.globalAlpha = 1;
+            ctx.shadowColor = "rgba(0,0,0,0)";
+            ctx.shadowBlur = 0;
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = "high";
+            ctx.drawImage(borosHeartImage, -borosDrawW / 2, -borosDrawH / 2, borosDrawW, borosDrawH);
+            ctx.restore();
         } else if (dioMainHeart) {
             // PNG полностью заменяют оба старых сердечка.
             if (typeof window.drawDioPlayerVisual === "function") {
