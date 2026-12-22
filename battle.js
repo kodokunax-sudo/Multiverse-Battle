@@ -712,7 +712,10 @@ function moveHeart() {
     if (Math.random() > 0.3) {
         var trailMainCard = typeof getSecretHeartMainCardName === "function" ? getSecretHeartMainCardName() : "";
         var antiSpiralWhiteTrail = trailMainCard === "Антиспиральщик" || trailMainCard === "Анти-спираль";
-        if (antiSpiralWhiteTrail) {
+        var dioTrailDisabled = typeof isDioOverHeavenMain === "function" && isDioOverHeavenMain();
+        var borosBlueAura = trailMainCard === "Борос";
+        // У ДИО нет красного стандартного следа. Борос получает собственную голубую ауру.
+        if (!dioTrailDisabled && antiSpiralWhiteTrail) {
             var trailVX = Number(heart.vx) || 0;
             var trailVY = Number(heart.vy) || 0;
             var trailAngle = Math.atan2(trailVY, trailVX) + Math.PI;
@@ -732,13 +735,15 @@ function moveHeart() {
                 bend: (Math.random() - 0.5) * 9,
                 split: (Math.random() - 0.5) * 4
             });
-        } else {
+        } else if (!dioTrailDisabled) {
             arenaTrail.push({
-                x: heart.x, y: heart.y, life: 12, maxLife: 12,
-                size: Math.max(1, heart.size * 0.75),
-                color: (typeof _superState !== 'undefined' && _superState.takabaRainbowTrail)
-                    ? "hsl(" + ((performance.now()/3)%360) + ",100%,60%)"
-                    : (arenaCurrentWave === 1500 ? "rgba(38, 191, 255, 0.45)" : "rgba(255, 30, 30, 0.35)")
+                x: heart.x, y: heart.y, life: borosBlueAura ? 17 : 12, maxLife: borosBlueAura ? 17 : 12,
+                size: Math.max(1, heart.size * (borosBlueAura ? 0.95 : 0.75)),
+                color: borosBlueAura ? "rgba(105, 220, 255, 0.62)" :
+                    ((typeof _superState !== 'undefined' && _superState.takabaRainbowTrail)
+                        ? "hsl(" + ((performance.now()/3)%360) + ",100%,60%)"
+                        : (arenaCurrentWave === 1500 ? "rgba(38, 191, 255, 0.45)" : "rgba(255, 30, 30, 0.35)")),
+                borosAura: borosBlueAura
             });
         }
     }
@@ -4267,6 +4272,18 @@ function renderArena() {
             );
             ctx.stroke();
             ctx.restore();
+        } else if (t.borosAura) {
+            var borosTrailRadius = Math.max(2, t.size * ratio * 3.3);
+            var borosGlow = ctx.createRadialGradient(t.x, t.y - 2, 0, t.x, t.y - 2, borosTrailRadius);
+            borosGlow.addColorStop(0, "rgba(205, 250, 255, " + (0.72 * ratio) + ")");
+            borosGlow.addColorStop(0.34, "rgba(75, 205, 255, " + (0.48 * ratio) + ")");
+            borosGlow.addColorStop(0.72, "rgba(35, 130, 255, " + (0.2 * ratio) + ")");
+            borosGlow.addColorStop(1, "rgba(15, 80, 255, 0)");
+            ctx.fillStyle = borosGlow;
+            ctx.globalAlpha = 1;
+            ctx.beginPath();
+            ctx.arc(t.x, t.y - 2, borosTrailRadius, 0, Math.PI * 2);
+            ctx.fill();
         } else {
             var trailRadius = Math.max(0.1, t.size * ratio);
             ctx.fillStyle = t.color;
@@ -4402,6 +4419,22 @@ function renderArena() {
         ctx.translate(drawHeartX, drawHeartY - 2);
         ctx.rotate(heartRotation * 0.3);
         var dioMainHeart = arenaCurrentWave !== 1500 && typeof isDioOverHeavenMain === "function" && isDioOverHeavenMain();
+        var borosMainHeartName = typeof getSecretHeartMainCardName === "function" ? getSecretHeartMainCardName() : "";
+        var borosMainHeart = borosMainHeartName === "Борос";
+        if (borosMainHeart) {
+            // Постоянная мягкая голубая аура вокруг сердца Бороса.
+            ctx.save();
+            ctx.globalCompositeOperation = "lighter";
+            var borosPulse = 0.92 + Math.sin(now / 170) * 0.08;
+            var borosGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, 27 * borosPulse);
+            borosGlow.addColorStop(0, "rgba(190, 248, 255, 0.42)");
+            borosGlow.addColorStop(0.38, "rgba(75, 205, 255, 0.25)");
+            borosGlow.addColorStop(0.72, "rgba(35, 132, 255, 0.12)");
+            borosGlow.addColorStop(1, "rgba(20, 90, 255, 0)");
+            ctx.fillStyle = borosGlow;
+            ctx.beginPath(); ctx.arc(0, 0, 27 * borosPulse, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
         var gurrenBurrowedNow = typeof _superState !== "undefined" && _superState.gurrenTransformed && Number(_superState.gurrenBurrowUntil) > Date.now();
         var gurrenTransformedNow = typeof _superState !== "undefined" && _superState.gurrenTransformed;
         if (gurrenBurrowedNow) {
