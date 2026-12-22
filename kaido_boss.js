@@ -604,7 +604,7 @@ function updateAttack(now,dt) {
     var traveled=Math.min(a.range,GRAB_SPEED*Math.max(0,now-a.start)/1000);
     S.boss.x=a.ox+a.dx*traveled;S.boss.y=a.oy+a.dy*traveled;
     if(Math.hypot(player().x-S.boss.x,player().y-S.boss.y)<bossRadius()){
-      S.stunUntil=now+6000;S.cooldowns.beastWill=Math.max(now,(Number(S.cooldowns.beastWill)||now)-1000);S.beastWillChanceBoostUntil=now+3000;S.beastWillChanceBoostMultiplier=Math.max(S.beastWillChanceBoostMultiplier||1,3);S.biteAt=now;restartGif("bite");S.phase="bite";a.type="bite";a.end=now+1200;
+      S.stunUntil=now+6000;S.cooldowns.beastWill=Math.max(now,(Number(S.cooldowns.beastWill)||now)-1000);S.beastWillChanceBoostMultiplier=now<(S.beastWillChanceBoostUntil||0)?Math.max(S.beastWillChanceBoostMultiplier||1,3):3;S.beastWillChanceBoostUntil=now+3000;S.biteAt=now;restartGif("bite");S.phase="bite";a.type="bite";a.end=now+1200;
       player().x=S.boss.x;player().y=S.boss.y;
     } else if(now>=a.end){a.type="grabReturn";a.start=now;a.end=now+300;a.returnFromX=S.boss.x;a.returnFromY=S.boss.y;}
   } else if(a.type==="grabReturn") {
