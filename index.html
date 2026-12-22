@@ -754,6 +754,33 @@
         .shop-grid, .upgrade-grid, .challenge-grid { display: flex; flex-direction: column; gap: 10px; }
         .shop-item, .upgrade-item, .challenge-item { background: rgba(15, 15, 31, 0.6); border-radius: 16px; padding: 15px; display: flex; justify-content: space-between; align-items: center; transition: 0.2s; border: 1px solid rgba(255,255,255,0.03); }
         .shop-item:hover, .upgrade-item:hover, .challenge-item:hover { background: rgba(25, 25, 45, 0.8); border-color: rgba(255,255,255,0.1); transform: translateX(4px); }
+        .mb-challenge-board-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:4px 2px 10px;color:#fff}
+        .mb-challenge-board-head strong{display:block;font-size:13px;font-weight:1000;letter-spacing:.4px}
+        .mb-challenge-board-head small{display:block;margin-top:3px;color:#a9adc5;font-size:10px;line-height:1.4}
+        .mb-challenge-board-head>span{white-space:nowrap;padding:6px 9px;border-radius:20px;background:rgba(78,190,126,.13);border:1px solid rgba(78,190,126,.3);color:#9df0b8;font-size:9px;font-weight:1000}
+        .challenge-item.mb-challenge{display:flex;align-items:flex-start;gap:10px;padding:13px 12px;border-radius:14px;background:linear-gradient(145deg,rgba(24,27,48,.94),rgba(14,17,31,.96));border:1px solid rgba(135,145,190,.18);box-shadow:inset 0 1px rgba(255,255,255,.025)}
+        .challenge-item.mb-challenge:hover{transform:translateY(-1px);background:linear-gradient(145deg,rgba(30,34,59,.98),rgba(16,19,35,.98))}
+        .challenge-item.mb-challenge.is-completed{border-color:rgba(82,210,139,.45);background:linear-gradient(145deg,rgba(19,53,45,.75),rgba(14,25,34,.96))}
+        .mb-challenge-main{flex:1;min-width:0}
+        .mb-challenge-title-row{display:flex;align-items:center;gap:7px;min-width:0}
+        .mb-challenge-title-row>strong{font-size:13px;font-weight:1000;color:#fff;overflow-wrap:anywhere}
+        .mb-challenge-icon{font-size:19px;flex-shrink:0}
+        .mb-challenge-tier{margin-left:auto;flex-shrink:0;padding:4px 6px;border-radius:8px;font-size:8px;font-weight:1000;letter-spacing:.3px;background:rgba(155,165,190,.12);color:#bbc4d7}
+        .mb-challenge-tier.tier-rare{background:rgba(65,155,255,.14);color:#8ec8ff}
+        .mb-challenge-tier.tier-epic{background:rgba(172,93,255,.16);color:#d1a5ff}
+        .mb-challenge-tier.tier-legendary{background:rgba(255,190,70,.15);color:#ffd778}
+        .mb-challenge-description{margin:6px 0 10px;color:#aeb5cc;font-size:11px;line-height:1.4}
+        .mb-challenge-progress-row{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;color:#e5e9f4;font-size:10px;font-weight:900}
+        .mb-challenge-progress-row b{color:#9fe0ff}
+        .mb-challenge-progress-track{height:7px;border-radius:10px;overflow:hidden;background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.055)}
+        .mb-challenge-progress-fill{height:100%;border-radius:10px;background:linear-gradient(90deg,#35a9e8,#77edb1);box-shadow:0 0 10px rgba(82,211,172,.2);transition:width .25s ease}
+        .mb-challenge.is-completed .mb-challenge-progress-fill{background:linear-gradient(90deg,#36b978,#8ff3b0)}
+        .mb-challenge-rewards-row{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-top:9px}
+        .mb-challenge-rewards-row>small{font-size:8px;font-weight:1000;letter-spacing:.6px;color:#8893ad;margin-right:2px}
+        .mb-challenge-reward{display:inline-flex;align-items:center;padding:4px 6px;border-radius:7px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.07);font-size:9px;font-weight:900;color:#f1e8c9;white-space:nowrap}
+        .mb-challenge-status{font-size:17px;line-height:1;padding-top:1px;flex-shrink:0}
+        .mb-challenge-reset-note{text-align:center;padding:5px 0 1px;color:#818ba5;font-size:10px}
+        @media(max-width:520px){.challenge-item.mb-challenge{padding:11px 9px;gap:6px}.mb-challenge-title-row>strong{font-size:12px}.mb-challenge-tier{font-size:7px;padding:4px}.mb-challenge-reward{font-size:8px;padding:4px 5px}}
         .shop-price, .upgrade-price { color: #f5af19; font-weight: 900; margin-right: 12px; }
         .points { font-size: 28px; font-weight: 900; color: #f5af19; text-align: center; margin-bottom: 20px; text-shadow: 0 2px 10px rgba(245, 175, 25, 0.3); background: rgba(0,0,0,0.2); padding: 10px; border-radius: 20px; }
         .buff-active { background: rgba(44, 44, 58, 0.6); border-radius: 16px; padding: 12px; margin-top: 10px; font-size: 12px; font-weight: 600; border: 1px solid rgba(255,255,255,0.05); }
@@ -1859,7 +1886,7 @@
                         <div><button type="button" class="btn btn-primary" id="mbSpeedrunStartBtn" style="padding:10px 14px;white-space:nowrap;">🏁 Начать спидран!</button></div>
                     </div>
                     <div class="shop-item">
-                        <div><strong>🎨 Режим графики</strong><div style="font-size:12px;color:#aaa;margin-top:4px;">На ПК доступны все эффекты. На телефоне выбери уровень ниже.</div></div>
+                        <div><strong>🎨 Режим графики</strong><div style="font-size:12px;color:#aaa;margin-top:4px;">На ПК доступны все эффекты. На телефоне используется оптимизированная графика.</div></div>
                         <div>
                             <select id="graphicsQualitySelect" onchange="changeGraphicsQuality(this.value)">
                                 <option value="phone">📱 Телефон</option>
@@ -1880,7 +1907,7 @@
                     <div class="shop-item">
                         <div>
                             <strong>🎞️ Ограничение FPS</strong>
-                            <div style="font-size:12px;color:#aaa;margin-top:4px;">Обычная арена рисуется с выбранной частотой до 120 FPS, а игровые действия и попадания остаются на 60 Гц. Специальные бои используют собственные лимиты.</div>
+                            <div style="font-size:12px;color:#aaa;margin-top:4px;">На телефонах обычная арена рисуется до 60 FPS для стабильности. На ПК доступно до 120 FPS. Игровая симуляция остаётся на 60 Гц.</div>
                         </div>
                         <div>
                             <select id="fpsLimitSelect" onchange="changeFPSLimit(this.value)">
@@ -2555,40 +2582,42 @@
 <script src="music/loading_screen.js?v=36" defer></script>
 
 <!-- Остальные скрипты игры -->
-<script src="data.js?v=105" defer></script>
-<script src="easter_eggs.js?v=12" defer></script>
-<script src="mastery.js?v=13" defer></script>
+<script src="data.js?v=108" defer></script>
+<script src="easter_eggs.js?v=13" defer></script>
+<script src="mastery.js?v=15" defer></script>
 <script src="daily.js?v=10" defer></script>
 <script src="pass.js?v=15" defer></script>
 <script src="dandy.js?v=9" defer></script>
-<script src="game.js?v=211" defer></script>
-<script src="battle.js?v=93" defer></script>
+<script src="game.js?v=224" defer></script>
+<script src="battle.js?v=97" defer></script>
 <script src="supers.js?v=172" defer></script>
 <script src="anti_spiral_void_skill.js?v=15" defer></script>
 <script src="dio.js?v=28" defer></script>
 <script src="gojo.js?v=9" defer></script>
 <script src="takaba.js?v=13" defer></script>
-<script src="living_stone_boss.js?v=130" defer></script>
+<script src="living_stone_boss.js?v=131" defer></script>
 <script src="living_stone_super_boss.js?v=129" defer></script>
 <script src="living_stone_ending.js?v=36" defer></script>
-<script src="waystar_boss.js?v=90" defer></script>
+<script src="waystar_boss.js?v=91" defer></script>
 <script src="waystar_companion.js?v=24" defer></script>
 <script src="living_stone_finale.js?v=41" defer></script>
 <script src="roger_whitebeard_boss.js?v=106" defer></script>
 <script src="anti_spiral_dream_cinematic.js?v=9" defer></script>
-<script src="anti_spiral_boss.js?v=139" defer></script>
+<script src="anti_spiral_boss.js?v=153" defer></script>
 <script src="inventory.js?v=22" defer></script>
 <script src="cooking_minigame.js?v=5" defer></script>
 <script src="crafting.js?v=9" defer></script>
 <script src="equipment_combat.js?v=15" defer></script>
-<script src="ui.js?v=72" defer></script>
+<script src="ui.js?v=78" defer></script>
 <script src="auto_clicker.js?v=25" defer></script>
 <script src="gurren_progression.js?v=21" defer></script>
 <script src="patches.js?v=10" defer></script>
 <script src="help.js?v=7" defer></script>
+<script src="tutorial.js?v=8" defer></script>
+<script src="tutorial_expansion.js?v=3" defer></script>
 <script src="evolution_unlock.js?v=6" defer></script>
 <script src="fix_code.js?v=3" defer></script>
-<script src="tier_list.js?v=4" defer></script>
+<script src="tier_list.js?v=5" defer></script>
 <script src="visuals.js" defer></script>
 
 <!-- ★★★ ДЖОЙСТИК — САМЫМ ПОСЛЕДНИМ ★★★ -->
@@ -2603,12 +2632,12 @@
 <script src="mobile-battle-controls.js?v=7" defer></script>
 <script src="stand_users.js?v=10" defer></script>
 <script src="ger_training_client.js?v=14" defer></script>
-<script src="gold_experience.js?v=57" defer></script>
+<script src="gold_experience.js?v=69" defer></script>
 <script src="ger_training_swarm.js?v=39" defer></script>
 <script src="boss_test_mode.js?v=25" defer></script>
 <script src="ger_training_arena.js?v=8" defer></script>
 <script src="pucci_made_in_heaven.js?v=8" defer></script>
-    <script src="optional-integrations.js?v=26" defer></script>
+    <script src="optional-integrations.js?v=27" defer></script>
     <script src="hitbox_debug.js?v=13" defer></script>
 <script src="kaido_boss.js?v=2" defer></script>
 <div id="mbEpilepsyWarning" role="dialog" aria-modal="true" aria-labelledby="mbEpilepsyTitle">
