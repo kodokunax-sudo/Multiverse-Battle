@@ -90,7 +90,7 @@ function makeState() {
     active:false, phase:"", started:0, last:0, now:0, player:{x:200,y:410,size:14,hitbox:4,vx:0,vy:0,hp:1,maxHp:1,speed:1.2,invulnUntil:0}, bullets:[], nextShotAt:0, particles:[], texts:[], rings:[], shake:0, flash:0, flashColor:"#fff", boss:{x:200,y:112,angle:0,scale:1,alpha:1,moveUntil:0,moveTarget:200},
     hp:0,maxHp:0, fakeHp:1, vortexReadyAt:0, dialogue:"", dialogueAt:0, dialogueIndex:0, transitionAt:0, fallStartAt:0, fallImpactPlayed:false, autoAttackUnlocked:false, vortexHazards:[],
     attack:null, attacks:[], nextAttackAt:0, cooldowns:{}, roarBoostUntil:0, antiHealUntil:0, stunUntil:0,
-    beastFires:[], bottomPresenceMs:0, beastWillChanceBoostUntil:0,
+    beastFires:[], bottomPresenceMs:0, beastWillChanceBoostUntil:0, beastWillChanceBoostMultiplier:1,
     dodge:null, dodgeCooldownUntil:0, dodgeTrails:[],
     playerHpLast:0, slashAudioAt:0, dragon:false, invulnerable:false, biteAt:0, breathAt:0,
     lastDamageAt:0, attackCount:0, deathDone:false, clickCount:0, movePhase:0
@@ -306,19 +306,18 @@ function attackVortexSlash(now) {
 }
 function attackRoar(now) {
   S.attack={type:"roar",start:now,end:now+5000,nextShot:now};
-  S.cooldowns.roar=now+2000; S.boss.shakeUntil=now+5000;
+  S.cooldowns.roar=now+6000; S.boss.shakeUntil=now+5000;
 }
 function attackBeastWill(now){
   var count=4+Math.floor(Math.random()*4),marks=[];
   for(var i=0;i<count;i++)marks.push({x:48+Math.random()*304,y:410+Math.random()*48,radius:35,struck:false,lightningAt:0});
-  S.attack={type:"beastWill",start:now,end:now+3000,marks:marks,warningUntil:now+800,nextStrikeAt:now+800,nextWaveAt:now, strikeCount:0,lightning:null};
+  S.attack={type:"beastWill",start:now,end:now+3000,marks:marks,warningUntil:now+300,nextStrikeAt:now+300,nextWaveAt:now, strikeCount:0,lightning:null};
   S.cooldowns.beastWill=now+BEAST_WILL_COOLDOWN;S.boss.shakeUntil=now+3000;play("rumble",true);
 }
 function attackRumble(now){
-  S.attack={type:"rumble",start:now,end:now+3000,waveIndex:0,waves:[]};
-  S.boss.shakeUntil=now+3000;
+  S.attack={type:"rumble",start:now,moveEnd:now+300,roarStart:now+300,end:now+3300,fromX:S.boss.x,fromY:S.boss.y,toX:200,toY:250,roarStarted:false,waveIndex:0,waves:[]};
+  S.boss.shakeUntil=now+3300;
   S.cooldowns.rumble=now+20000;
-  play("rumble",true);
 }
 function attackBreath(now, special) {
   var targetX=clamp(player().x,35,365);
@@ -327,7 +326,7 @@ function attackBreath(now, special) {
   // then raises its chance to at least 5x base for the next three seconds.
   var beastWillReadyAt=Number(S.cooldowns.beastWill)||now;
   S.cooldowns.beastWill=Math.max(now,beastWillReadyAt-2000);
-  S.beastWillChanceBoostUntil=now+3000;
+  S.beastWillChanceBoostUntil=now+3000;S.beastWillChanceBoostMultiplier=5;
   S.boss.shakeUntil=now+1000; S.breathAt=now; play("boom",true);
 }
 function attackVortex(now) {
@@ -338,7 +337,7 @@ function attackVortex(now) {
   return true;
 }
 function attackGrab(now) {
-  S.attack={type:"grabWarning",start:now,end:now+800,tx:player().x,ty:player().y};
+  S.attack={type:"grabWarning",start:now,end:now+500,tx:player().x,ty:player().y};
   aimGrabLine(S.attack);
   S.cooldowns.grab=now+10000; play("danger",true);
 }
@@ -376,10 +375,10 @@ function chooseAttack(now) {
   var close=Math.hypot(player().x-S.boss.x,player().y-S.boss.y)<105;
   var noDamage=now-(S.lastPlayerHitAt||S.started)>10000;
   if(S.attackCount===0){if(Math.random()<.5)attackVortexSlash(now);else attackRoar(now);S.attackCount++;return;}
-  var inBottomTriggerZone=(S.bottomPresenceMs||0)>=2200;
+  var inBottomTriggerZone=(S.bottomPresenceMs||0)>=1500;
   var bottomBoost=inBottomTriggerZone?3:1;
   var beastWillChance=BEAST_WILL_BASE_CHANCE*bottomBoost;
-  if(now<(S.beastWillChanceBoostUntil||0))beastWillChance=Math.max(beastWillChance,BEAST_WILL_BASE_CHANCE*5);
+  if(now<(S.beastWillChanceBoostUntil||0))beastWillChance=Math.max(beastWillChance,BEAST_WILL_BASE_CHANCE*(S.beastWillChanceBoostMultiplier||1));
   if(now>=(S.cooldowns.beastWill||0)&&Math.random()<beastWillChance){attackBeastWill(now);return;}
   if(now>=(S.cooldowns.grab||0)&&Math.random()<(noDamage?.30:.10)){attackGrab(now);return;}
   // Рев выбирается с отдельным шансом 50%, только пока игрок находится сверху.
@@ -524,11 +523,16 @@ function updateAttack(now,dt) {
       if(!available.length)break;
       var mark=available[Math.floor(Math.random()*available.length)];mark.struck=true;mark.lightningAt=now;
       if(Math.hypot(player().x-mark.x,player().y-mark.y)<=mark.radius+Math.max(4,player().hitbox)){
-        damagePlayer(player().maxHp*.03,false,true,mark);
-        var kx=200-player().x,ky=250-player().y,kl=Math.hypot(kx,ky)||1;
+        damagePlayer(player().maxHp*.03,false,true,mark);S.stunUntil=now+200;
+        var otherMark=null,otherDistance=Infinity;
+        for(var oi=0;oi<a.marks.length;oi++)if(a.marks[oi]!==mark){
+          var od=Math.hypot(a.marks[oi].x-player().x,a.marks[oi].y-player().y);
+          if(od<otherDistance){otherDistance=od;otherMark=a.marks[oi];}
+        }
+        var kx=(otherMark?otherMark.x:200)-player().x,ky=(otherMark?otherMark.y:250)-player().y,kl=Math.hypot(kx,ky)||1;
         player().vx+=kx/kl*1.55;player().vy+=ky/kl*1.55;
       }
-      mark.fireAt=now+500;mark.fireDuration=Math.random()<.5?2000:3000;
+      mark.fireAt=now+300;mark.fireDuration=Math.random()<.5?2000:3000;
       a.lightning={x:mark.x,y:mark.y,at:now,seed:Math.random()};play("beastLightning",true);
       a.strikeCount++;a.nextStrikeAt=now+500;
     }
@@ -552,7 +556,9 @@ function updateAttack(now,dt) {
     if(now>=a.end){S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
   } else if(a.type==="rumble") {
     S.boss.shakeUntil=a.end;
-    while(a.waveIndex<3&&now>=a.start+a.waveIndex*1000){
+    if(now<a.moveEnd){var moveT=clamp((now-a.start)/300,0,1);S.boss.x=a.fromX+(a.toX-a.fromX)*moveT;S.boss.y=a.fromY+(a.toY-a.fromY)*moveT;}
+    else if(!a.roarStarted){S.boss.x=a.toX;S.boss.y=a.toY;a.roarStarted=true;play("rumble",true);}
+    while(a.waveIndex<3&&now>=a.roarStart+a.waveIndex*1000){
       a.waves.push({x:S.boss.x,y:S.boss.y,r:0,previous:0,hit:false,index:a.waveIndex});
       a.waveIndex++;
     }
@@ -580,12 +586,12 @@ function updateAttack(now,dt) {
     aimBossAt(line.ex,line.ey,dt);
     var beamStartY=line.y;var beamT=clamp((player().y-beamStartY)/Math.max(1,line.ey-line.y),0,1);var beamXAt=line.x+(beamX-line.x)*beamT;
     if(!a.hit&&Math.abs(player().x-beamXAt)<22&&player().y>beamStartY&&player().y<S.boss.y+length&&now<a.end){
-      a.hit=true;damagePlayer(S.maxHp?player().maxHp*.15:15,false);S.stunUntil=now+1500;
+      a.hit=true;damagePlayer(S.maxHp?player().maxHp*.15:15,false);S.stunUntil=now+2000;
       player().x=beamX;player().y=Math.min(480,S.boss.y+length-10);
     }
   } else if(a.type==="vortex") {
     if(now<a.spinEnd){var spinT=(now-a.start)/1000;S.boss.x=a.cx+Math.cos(spinT*Math.PI*2)*38;S.boss.y=a.cy+Math.sin(spinT*Math.PI*2)*26;S.boss.angle=spinT*Math.PI*2+Math.PI/2;}
-    else if(!a.launched){a.launched=true;var launchDx=player().x-a.cx,launchDy=player().y-a.cy,launchLen=Math.hypot(launchDx,launchDy)||1;S.vortexHazards.push({x:a.cx,y:a.cy,vx:launchDx/launchLen*VORTEX_SPEED,vy:launchDy/launchLen*VORTEX_SPEED,angle:0,end:now+5000,nextDamageAt:0,seeking:true,latched:false,hitRadius:VORTEX_HIT_RADIUS,pullRadius:VORTEX_PULL_RADIUS});S.roarBoostUntil=now+3000;S.attack=null;S.nextAttackAt=now+VORTEX_PAUSE;}
+    else if(!a.launched){a.launched=true;var launchDx=player().x-a.cx,launchDy=player().y-a.cy,launchLen=Math.hypot(launchDx,launchDy)||1;S.vortexHazards.push({x:a.cx,y:a.cy,vx:launchDx/launchLen*VORTEX_SPEED,vy:launchDy/launchLen*VORTEX_SPEED,angle:0,end:now+5000,nextDamageAt:0,seeking:true,latched:false,hitRadius:VORTEX_HIT_RADIUS,pullRadius:VORTEX_PULL_RADIUS});var roarReadyAt=Number(S.cooldowns.roar)||now;S.cooldowns.roar=Math.max(now,roarReadyAt-2000);S.roarBoostUntil=now+3000;S.attack=null;S.nextAttackAt=now+VORTEX_PAUSE;}
   } else if(a.type==="grabWarning") {
     if(now<a.end)aimGrabLine(a);
     else {a.type="grabDelay";a.start=now;a.end=now+GRAB_DELAY;}
@@ -598,7 +604,7 @@ function updateAttack(now,dt) {
     var traveled=Math.min(a.range,GRAB_SPEED*Math.max(0,now-a.start)/1000);
     S.boss.x=a.ox+a.dx*traveled;S.boss.y=a.oy+a.dy*traveled;
     if(Math.hypot(player().x-S.boss.x,player().y-S.boss.y)<bossRadius()){
-      S.stunUntil=now+5200;S.biteAt=now;restartGif("bite");S.phase="bite";a.type="bite";a.end=now+1200;
+      S.stunUntil=now+6000;S.cooldowns.beastWill=Math.max(now,(Number(S.cooldowns.beastWill)||now)-1000);S.beastWillChanceBoostUntil=now+3000;S.beastWillChanceBoostMultiplier=Math.max(S.beastWillChanceBoostMultiplier||1,3);S.biteAt=now;restartGif("bite");S.phase="bite";a.type="bite";a.end=now+1200;
       player().x=S.boss.x;player().y=S.boss.y;
     } else if(now>=a.end){a.type="grabReturn";a.start=now;a.end=now+300;a.returnFromX=S.boss.x;a.returnFromY=S.boss.y;}
   } else if(a.type==="grabReturn") {
