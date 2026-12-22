@@ -212,6 +212,7 @@
     const IMAGE_FILES = {
         "dio": window.getCharacterImage ? window.getCharacterImage("dio") : null,
         "dioOverHeavenModel": "Model/Без названия20_20261222192616.png",
+        "dioOverHeavenStandModel": "Model/Без названия21_20261222200946.png",
         "whitebeard": window.getCharacterImage ? window.getCharacterImage("whitebeard") : null,
         // Модели для боя с Роджером и Белоусом заранее загружаются на экране загрузки.
         "whitebeardBossModel": "Model/белоус.png",
