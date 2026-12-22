@@ -3916,7 +3916,8 @@
             state.antiSpiralPhysicsInitialized = false;
         }
 
-        // Lock the target until collection. This prevents aim-switching between nearby spheres.
+        // The pocket arena contracts while its spheres stay at their original coordinates.
+        // Select and approach the nearest reachable point, not the now-inaccessible sphere center.
         if (!mini.intro) {
             for (var i = 0; i < spheres.length; i++) {
                 if (spheres[i] && spheres[i].index === state.antiSpiralMiniTargetIndex) {
@@ -3929,7 +3930,9 @@
                 for (var si = 0; si < spheres.length; si++) {
                     var candidate = spheres[si];
                     if (!candidate) continue;
-                    var candidateDistance = Math.hypot(candidate.x - state.x, candidate.y - state.y);
+                    var candidateX = Math.max(left, Math.min(right, Number(candidate.x) || 0));
+                    var candidateY = Math.max(top, Math.min(bottom, Number(candidate.y) || 0));
+                    var candidateDistance = Math.hypot(candidateX - state.x, candidateY - state.y);
                     if (candidateDistance < nearestDistance) {
                         nearestDistance = candidateDistance;
                         target = candidate;
@@ -3939,8 +3942,12 @@
             }
         }
 
-        var goalX = target ? Number(target.x) : (Number(player.x) || 200);
-        var goalY = target ? Number(target.y) : (Number(player.y) || 260);
+        var rawGoalX = target ? Number(target.x) : (Number(player.x) || 200);
+        var rawGoalY = target ? Number(target.y) : (Number(player.y) || 260);
+        // Keep the waypoint inside the same radius-adjusted limits used by GER's movement.
+        // This lets him collect spheres that ended up just beyond the shrinking arena edge.
+        var goalX = target ? Math.max(left, Math.min(right, rawGoalX)) : rawGoalX;
+        var goalY = target ? Math.max(top, Math.min(bottom, rawGoalY)) : rawGoalY;
         var dx = goalX - state.x, dy = goalY - state.y;
         var distanceToGoal = Math.hypot(dx, dy);
         var mx = distanceToGoal > 1 ? Math.max(-1, Math.min(1, dx / Math.max(24, distanceToGoal))) : 0;
@@ -3968,8 +3975,9 @@
         if (state.y < top) { state.y = top; state.vy = Math.abs(state.vy) * 0.42; }
         if (state.y > bottom) { state.y = bottom; state.vy = -Math.abs(state.vy) * 0.42; }
 
-        // Check collection after movement, against the updated position.
-        if (target && Math.hypot(state.x - Number(target.x), state.y - Number(target.y)) <= 11 + radius &&
+        // Measure against the reachable waypoint. The original sphere can sit outside
+        // the contracted bounds, so testing its raw coordinates would leave GER stuck forever.
+        if (target && Math.hypot(state.x - goalX, state.y - goalY) <= 11 + radius &&
             typeof window.collectAntiSpiralMiniSphere === "function") {
             window.collectAntiSpiralMiniSphere(target.index);
             state.antiSpiralMiniTargetIndex = null;
