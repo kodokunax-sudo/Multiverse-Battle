@@ -484,6 +484,18 @@ function updateAttack(now,dt) {
   if(a.type==="vortexSlash") {
     var p=(now-a.start)/1000;a.angle=p*Math.PI*2*1.15;a.vortexAngle+=dt*9;
     S.boss.x=a.cx+Math.cos(a.angle)*43;S.boss.y=a.cy+Math.sin(a.angle)*30;S.boss.angle=a.angle+Math.PI/2;
+    // «Вихрь со слешами» имеет собственный неподвижный центр, не vortexHazard.
+    // Поэтому его снаряды нужно притягивать здесь, иначе общая зона обычного Вихря их не видит.
+    for(var pullIndex=0;pullIndex<S.attacks.length;pullIndex++){
+      var pulledSlash=S.attacks[pullIndex];
+      if(pulledSlash.kind!=="slash")continue;
+      var pullX=a.cx-pulledSlash.x,pullY=a.cy-pulledSlash.y,pullDistance=Math.hypot(pullX,pullY)||1;
+      if(pullDistance<VORTEX_PULL_RADIUS){
+        var pullStrength=clamp(1-pullDistance/VORTEX_PULL_RADIUS,0,1);
+        pulledSlash.vx+=pullX/pullDistance*1200*pullStrength*dt;
+        pulledSlash.vy+=pullY/pullDistance*1200*pullStrength*dt;
+      }
+    }
     if(now<a.end&&Math.floor((now-a.start)/1000)>Math.floor((now-a.start-dt*1000)/1000)) {
       for(var i=0;i<18;i++)addSlash(a.cx,a.cy,(i*20)*Math.PI/180,145,14,"slash");
       startSlashSound(now);
