@@ -485,7 +485,7 @@ function renderChallenges() {
     function number(value) { return Math.max(0,Math.floor(Number(value)||0)).toLocaleString("ru-RU"); }
     function rewardMarkup(ch) {
         var r = ch.rewards && typeof ch.rewards === "object" ? ch.rewards : {stars:Number(ch.reward)||0};
-        var stars = Math.floor((Number(r.stars)||0) * (typeof getStarMult === "function" ? Math.max(1,Number(getStarMult())||1) : 1));
+        var stars = Math.min(50000, Math.floor((Number(r.stars)||0) * (typeof getStarMult === "function" ? Math.max(1,Number(getStarMult())||1) : 1)));
         var tags = [];
         if (stars > 0) tags.push('<span class="mb-challenge-reward">⭐ ' + number(stars) + '</span>');
         if (r.freeSpins > 0) tags.push('<span class="mb-challenge-reward">🎰 ×' + number(r.freeSpins) + '</span>');
