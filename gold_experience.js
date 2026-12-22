@@ -1935,6 +1935,14 @@
                     var localHardHits = 0;
                     var routeStartGoalDistance = nodeGoalDistance;
                     var routeStartBossDistance = Math.hypot(node.x - boss.x, node.y - boss.y);
+                    var ringEscapeCenterX = incoming && incoming.ringEscape
+                        ? Number(incoming.attack && incoming.attack.x) : NaN;
+                    var ringEscapeCenterY = incoming && incoming.ringEscape
+                        ? Number(incoming.attack && incoming.attack.y) : NaN;
+                    var routeStartRingDistance = Number.isFinite(ringEscapeCenterX) &&
+                        Number.isFinite(ringEscapeCenterY)
+                        ? Math.hypot(node.x - ringEscapeCenterX, node.y - ringEscapeCenterY)
+                        : routeStartBossDistance;
                     var routeStepDistance = 0;
 
                     for (var frame = 1; frame <= framesPerLayer; frame++) {
@@ -2020,7 +2028,11 @@
                     // Attack positioning is suspended while escaping an expanding ring.
                     // Otherwise the normal boss-range bonus cancels the survival route.
                     if (incoming && incoming.ringEscape) {
-                        localScore += (newBossDistance - routeStartBossDistance) * 0.32;
+                        var newRingDistance = Number.isFinite(ringEscapeCenterX) &&
+                            Number.isFinite(ringEscapeCenterY)
+                            ? Math.hypot(x - ringEscapeCenterX, y - ringEscapeCenterY)
+                            : newBossDistance;
+                        localScore += (newRingDistance - routeStartRingDistance) * 0.32;
                     } else if (livingStoneDodge) {
                         localScore += (routeStartBossDistance - newBossDistance) * 0.24;
                         localScore -= Math.min(88, Math.abs(newBossDistance - preferredBossRange)) * 0.10;
