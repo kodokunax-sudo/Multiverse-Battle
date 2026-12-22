@@ -1290,24 +1290,40 @@
                         vy = vy / acceleratedSpeed * maxProjectileSpeed;
                     }
                 }
-            } else if (attack.bouncesLeft !== undefined &&
-                (Number(attack.bouncesLeft) > 0 || attack.bouncesLeft === Infinity)) {
+            } else {
                 var bounceSize = Math.max(4, Number(attack.size) ||
                     (Number(attack.radius) > 0 ? Number(attack.radius) * 2 : 20));
                 var bounceBudget = Number(attack.bouncesLeft);
-                if (!Number.isFinite(bounceBudget)) bounceBudget = Infinity;
-                var bouncedX = companionPredictBounceAxis(baseAx, vx, motionFrames,
-                    4, 396 - bounceSize, bounceBudget);
-                var remainingBounces = Math.max(0, bounceBudget - bouncedX.bounces);
-                var bouncedY = companionPredictBounceAxis(baseAy, vy, motionFrames,
-                    4, 496 - bounceSize, remainingBounces);
-                if (!bouncedX.active || !bouncedY.active ||
-                    bouncedX.bounces + bouncedY.bounces > bounceBudget) return null;
-                shiftX = bouncedX.position - baseAx;
-                shiftY = bouncedY.position - baseAy;
-            } else {
-                shiftX = vx * motionFrames + accelX * motionFrames * (motionFrames + 1) * 0.5;
-                shiftY = vy * motionFrames + accelY * motionFrames * (motionFrames + 1) * 0.5;
+                if (!Number.isFinite(bounceBudget)) {
+                    var bounceCount = Math.max(0, Number(attack.bounces) || 0);
+                    if (type === "plate") bounceBudget = 3 - bounceCount;
+                    else if (type === "boulder") bounceBudget = 2 - bounceCount;
+                    else if (type === "greenstrike" && attack.greenStyle === "ricochet") bounceBudget = 1 - bounceCount;
+                    else if (type === "greenstrike" && attack.greenStyle === "verticalricochet") bounceBudget = 3 - bounceCount;
+                    else bounceBudget = attack.bouncesLeft === Infinity ? Infinity : 0;
+                }
+                if (bounceBudget > 0 || attack.bouncesLeft === Infinity) {
+                    var bounceMinX = Number.isFinite(Number(attack._mbGEBounceMinX))
+                        ? Number(attack._mbGEBounceMinX) : (type === "plate" || type === "boulder" ? 15 : 4);
+                    var bounceMaxX = Number.isFinite(Number(attack._mbGEBounceMaxX))
+                        ? Number(attack._mbGEBounceMaxX) : (type === "plate" || type === "boulder" ? 385 : 396 - bounceSize);
+                    var bounceMinY = Number.isFinite(Number(attack._mbGEBounceMinY))
+                        ? Number(attack._mbGEBounceMinY) : (type === "plate" ? 75 : (type === "boulder" ? 70 : 4));
+                    var bounceMaxY = Number.isFinite(Number(attack._mbGEBounceMaxY))
+                        ? Number(attack._mbGEBounceMaxY) : (type === "plate" ? 475 : (type === "boulder" ? 478 : 496 - bounceSize));
+                    var bouncedX = companionPredictBounceAxis(baseAx, vx, motionFrames,
+                        bounceMinX, bounceMaxX, bounceBudget);
+                    var remainingBounces = Math.max(0, bounceBudget - bouncedX.bounces);
+                    var bouncedY = companionPredictBounceAxis(baseAy, vy, motionFrames,
+                        bounceMinY, bounceMaxY, remainingBounces);
+                    if (!bouncedX.active || !bouncedY.active ||
+                        bouncedX.bounces + bouncedY.bounces > bounceBudget) return null;
+                    shiftX = bouncedX.position - baseAx;
+                    shiftY = bouncedY.position - baseAy;
+                } else {
+                    shiftX = vx * motionFrames + accelX * motionFrames * (motionFrames + 1) * 0.5;
+                    shiftY = vy * motionFrames + accelY * motionFrames * (motionFrames + 1) * 0.5;
+                }
             }
             ax = baseAx + shiftX;
             ay = baseAy + shiftY;
