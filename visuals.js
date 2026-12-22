@@ -98,23 +98,22 @@
     let lastComboShown = 0;
     
     function updateClickAreaCombo() {
+        // The attack button is covered during boss fights. Avoid needless DOM/style work.
+        if (document.body && document.body.classList.contains('battle-active')) return;
         let area = document.getElementById('clickArea');
         if (!area) return;
         
-        // Читаем comboMultiplier из game.js (глобальная переменная)
         let combo = (typeof comboMultiplier !== 'undefined') ? comboMultiplier : 1;
-        
-        // Убираем старые классы
+        let badge = area.querySelector('.combo-badge');
+        // Do not remove and re-add the same classes 10 times per second.
+        if (lastComboShown === combo && badge) return;
         area.classList.remove('combo-1', 'combo-2', 'combo-3', 'combo-5');
-        
-        // Ставим новый по комбо
         if (combo >= 5) area.classList.add('combo-5');
         else if (combo >= 3) area.classList.add('combo-3');
         else if (combo >= 2) area.classList.add('combo-2');
         else area.classList.add('combo-1');
         
         // Badge с цифрой комбо
-        let badge = area.querySelector('.combo-badge');
         if (!badge) {
             badge = document.createElement('div');
             badge.className = 'combo-badge';
@@ -156,31 +155,38 @@
                 }
             };
             window._sfxCritPatched = true;
+            return true;
         }
+        return !!window._sfxCritPatched;
     }
     
-    // Проверяем каждые 200мс что sfxCrit появился (game.js может загружаться дольше)
-    setInterval(patchCritSound, 200);
+    // visuals.js loads after game.js, so patch once immediately and only retry
+    // briefly if the audio function has not been initialized yet.
+    if (!patchCritSound()) {
+        let critPatchAttempts = 0;
+        const critPatchTimer = setInterval(function() {
+            critPatchAttempts++;
+            if (patchCritSound() || critPatchAttempts >= 20) clearInterval(critPatchTimer);
+        }, 200);
+    }
     
     // ============================================================
     // ★★★ ПОДСВЕТКА КНОПКИ КОГДА ВРАГ НА ДОБИВАНИЕ ★★★
     // ============================================================
+    let lastFinisherState = null;
     function checkFinisher() {
+        if (document.body && document.body.classList.contains('battle-active')) return;
         let area = document.getElementById('clickArea');
         let enemyHp = document.getElementById('enemyContainer');
         if (!area || !enemyHp) return;
-        
-        // Ищем полоску HP врага
         let hpBar = enemyHp.querySelector('div[style*="width"]');
-        if (hpBar) {
-            let widthStr = hpBar.style.width;
-            let percent = parseFloat(widthStr);
-            if (!isNaN(percent) && percent < 15 && percent > 0) {
-                area.classList.add('finisher');
-            } else {
-                area.classList.remove('finisher');
-            }
-        }
+        if (!hpBar) return;
+        let percent = parseFloat(hpBar.style.width);
+        if (isNaN(percent)) return;
+        let shouldHighlight = percent < 15 && percent > 0;
+        if (lastFinisherState === shouldHighlight) return;
+        lastFinisherState = shouldHighlight;
+        area.classList.toggle('finisher', shouldHighlight);
     }
     
     setInterval(checkFinisher, 300);
@@ -191,6 +197,7 @@
     // Пульсируем звёзды когда points меняется
     let lastPoints = -1;
     function checkPointsChange() {
+        if (document.body && document.body.classList.contains('battle-active')) return;
         if (typeof points === 'undefined') return;
         if (lastPoints !== -1 && points !== lastPoints) {
             let el = document.getElementById('pointsAmount2');
