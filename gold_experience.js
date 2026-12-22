@@ -999,14 +999,12 @@
             attack._mbGEIgnored || attack.state === "done") return null;
 
         var type = String(attack.type || attack.kind || "").toLowerCase();
-        var hasWarningClock =
-            (attack.warningTimer !== undefined && attack.warningTimer !== null && Number.isFinite(Number(attack.warningTimer))) ||
-            (attack.warning !== undefined && attack.warning !== null && Number.isFinite(Number(attack.warning))) ||
-            (attack.timer !== undefined && attack.timer !== null && Number.isFinite(Number(attack.timer)));
         var namedWarning = type.indexOf("warning") !== -1 || type.indexOf("telegraph") !== -1;
+        // A generic "timer" is often the warning countdown itself (for example
+        // Living Stone's laser_warning). It must not turn a telegraph into a live hit.
         var telegraph = attack.state === "warning" || attack.state === "windup" ||
             Number(attack.warningTimer) > 0 || Number(attack.warning) > 0 ||
-            (namedWarning && !hasWarningClock && attack.state !== "active");
+            (namedWarning && attack.state !== "active" && attack.state !== "done");
         if (telegraph && !alert) return null;
 
         var t = Math.max(0, Number(frames) || 0);
@@ -1050,7 +1048,8 @@
             var hasHomingTarget = Number.isFinite(Number(attack.targetX)) &&
                 Number.isFinite(Number(attack.targetY));
             var isPlayerHoming = attack.homingTarget === "player" ||
-                attack.homingTarget === "heart" || attack.targetType === "player";
+                attack.homingTarget === "heart" || attack.targetType === "player" ||
+                (type.indexOf("homing") !== -1 && !hasHomingTarget);
             if (isPlayerHoming && ctx && typeof ctx.getHeartX === "function" &&
                 typeof ctx.getHeartY === "function") {
                 var trackedX = Number(ctx.getHeartX());
@@ -1592,9 +1591,12 @@
             Number(state.x) || 200, Number(state.y) || 360, horizon, 32);
         if (!attacks.length && !waves.length) return null;
 
-        var times = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-            14, 16, 18, 22, 26, 30, 36, 44, 54, 66, 80, 98, 120,
-            146, 176, 210, Math.min(228, horizon)];
+        // Dense near-term samples catch fast projectiles and crossing trajectories;
+        // wider intervals farther out keep the scan cheap in projectile-heavy fights.
+        var times = [0];
+        for (var nearFrame = 1; nearFrame <= 18; nearFrame++) times.push(nearFrame);
+        for (var midFrame = 20; midFrame <= 60; midFrame += 2) times.push(midFrame);
+        for (var farFrame = 66; farFrame <= horizon; farFrame += 6) times.push(farFrame);
         if (times[times.length - 1] !== horizon) times.push(horizon);
         var goalX = Number.isFinite(Number(state.moveTargetX)) ? Number(state.moveTargetX) : state.x;
         var goalY = Number.isFinite(Number(state.moveTargetY)) ? Number(state.moveTargetY) : state.y;
@@ -1692,7 +1694,7 @@
     // High-frequency movement stays smooth while the expensive full threat scan
     // runs at an adaptive rate. Near impacts, reaction checks become much faster.
     function getScheduledIncomingThreat(ctx, current, disabled) {
-        var bossType = String(ctx && ctx.type || "unknown");
+        var bossType = String(ctx && ctx.type || "unknown").toLowerCase();
         if (bossType !== gerAICachedBossType) {
             gerAICachedBossType = bossType;
             gerAICachedIncoming = null;
@@ -1712,11 +1714,11 @@
             gerAICachedIncomingAt = current;
             var impactFrames = gerAICachedIncoming
                 ? Math.max(0, Number(gerAICachedIncoming.time) || 0) : Infinity;
-            var scanInterval = gerAICachedIncoming && gerAICachedIncoming.ringEscape ? 24
-                : impactFrames <= 14 ? 22
-                    : impactFrames <= 36 ? 32
-                    : impactFrames <= 75 ? 44
-                    : (bossType === "antispiral" || bossType === "stonesuper" ? 54 : 68);
+            var scanInterval = gerAICachedIncoming && gerAICachedIncoming.ringEscape ? 20
+                : impactFrames <= 14 ? 18
+                    : impactFrames <= 36 ? 24
+                    : impactFrames <= 75 ? 34
+                    : (bossType === "antispiral" || bossType === "stonesuper" ? 50 : 64);
             gerAINextThreatScanAt = current + scanInterval;
         }
         if (gerAICachedIncoming && gerAICachedIncoming.attack) {
@@ -1804,38 +1806,53 @@
         };
     }
 
-    function companionRouteRiskAt(ctx, attacks, waves, x, y, frames) {
+    function companionRouteRiskAt(ctx, attacks, waves, x, y, frames, previousX, previousY) {
         var risk = 0;
         var hardHits = 0;
         var ringHardHits = 0;
+        var hasPrevious = Number.isFinite(Number(previousX)) &&
+            Number.isFinite(Number(previousY));
+        var middleX = hasPrevious ? (Number(previousX) + x) * 0.5 : x;
+        var middleY = hasPrevious ? (Number(previousY) + y) * 0.5 : y;
+        var middleFrame = Math.max(0, (Number(frames) || 0) - 0.5);
         for (var a = attacks.length - 1; a >= 0; a--) {
             var attack = attacks[a];
             var warningRisk = companionThreatAt(attack, x, y, frames, true, ctx);
-            if (!warningRisk) continue;
+            var middleWarningRisk = hasPrevious
+                ? companionThreatAt(attack, middleX, middleY, middleFrame, true, ctx) : null;
+            if (!warningRisk && !middleWarningRisk) continue;
             var hardRisk = companionThreatAt(attack, x, y, frames, false, ctx);
+            var middleHardRisk = hasPrevious
+                ? companionThreatAt(attack, middleX, middleY, middleFrame, false, ctx) : null;
+            var hitRisk = !!(hardRisk || middleHardRisk);
             var type = String(attack && (attack.type || attack.kind) || "").toLowerCase();
             var expandingRing = type === "ring" || type.indexOf("shockwave") !== -1;
-            // A ring is a moving, one-time crossing hazard, not a wall that seals
-            // the whole arena. GER should dodge it without abandoning the fight.
-            var basePenalty = hardRisk
-                ? (expandingRing ? 72 : 220)
-                : (expandingRing ? 18 : 48);
+            // Test the half-frame too: fast projectiles can cross GER between two
+            // otherwise safe sampled positions.
+            var basePenalty = hitRisk
+                ? (expandingRing ? 100 : 300)
+                : (expandingRing ? 22 : 62);
             var damage = Math.max(0, Number(attack.damage) || 0);
             var damageScale = damage > 0 ? Math.max(0.8, Math.min(1.65, Math.sqrt(damage / 18))) : 1;
             risk += basePenalty * damageScale;
-            if (hardRisk) {
+            if (hitRisk) {
                 hardHits++;
                 if (expandingRing) ringHardHits++;
             }
         }
         for (var w = waves.length - 1; w >= 0; w--) {
             var waveWarning = companionShockwaveThreat(waves[w], x, y, frames, true, ctx);
-            if (!waveWarning) continue;
+            var middleWaveWarning = hasPrevious
+                ? companionShockwaveThreat(waves[w], middleX, middleY, middleFrame, true, ctx) : null;
+            if (!waveWarning && !middleWaveWarning) continue;
             var waveHard = companionShockwaveThreat(waves[w], x, y, frames, false, ctx);
-            risk += waveHard ? 205 : 42;
-            if (waveHard) hardHits++;
+            var middleWaveHard = hasPrevious
+                ? companionShockwaveThreat(waves[w], middleX, middleY, middleFrame, false, ctx) : null;
+            var waveHit = !!(waveHard || middleWaveHard);
+            risk += waveHit ? 300 : 62;
+            if (waveHit) hardHits++;
         }
-        return { risk: Math.min(520, risk), hardHits: hardHits, ringHardHits: ringHardHits };
+        return { risk: Math.min(760, risk), hardHits: hardHits, ringHardHits: ringHardHits };
     }
 
     function chooseRingEscapeGoal(attack, startX, startY, left, right, top, bottom, bodyRadius) {
@@ -1913,8 +1930,8 @@
         var startBossDistance = Math.hypot(startX - boss.x, startY - boss.y);
         var currentSpeed = Math.hypot(Number(state.vx) || 0, Number(state.vy) || 0);
         var maxSpeed = getCompanionMovementSpeed(ctx);
-        var urgent = !!incoming && Number(incoming.time) <= 13;
-        var steering = urgent ? 0.52 : 0.24 + Math.max(0.14, Math.min(1,
+        var urgent = !!incoming && Number(incoming.time) <= 20;
+        var steering = urgent ? 0.66 : 0.24 + Math.max(0.14, Math.min(1,
             Number(state.aiSkill) || GER_AI_SKILL)) * 0.16;
         var reducedMode = false;
         try {
@@ -1995,6 +2012,7 @@
                             vx = vx / velocity * maxSpeed;
                             vy = vy / velocity * maxSpeed;
                         }
+                        var previousRouteX = x, previousRouteY = y;
                         var nextX = x + vx;
                         var nextY = y + vy;
                         x = Math.max(left, Math.min(right, nextX));
@@ -2004,9 +2022,11 @@
 
                         var absoluteFrame = elapsedBeforeLayer + frame;
                         var denseSampling = elapsedBeforeLayer < 18 ||
-                            (fastestProjectile >= 7 && elapsedBeforeLayer < 36);
+                            (fastestProjectile >= 6 && elapsedBeforeLayer < 48) ||
+                            (incoming && Number(incoming.time) <= 24);
                         if ((denseSampling || frame % 2 === 0) && frame <= framesPerLayer) {
-                            var danger = companionRouteRiskAt(ctx, attacks, waves, x, y, absoluteFrame);
+                            var danger = companionRouteRiskAt(ctx, attacks, waves, x, y,
+                                absoluteFrame, previousRouteX, previousRouteY);
                             var timeWeight = 1.24 - Math.min(1, absoluteFrame / maxHorizon) * 0.38;
                             localScore -= danger.risk * timeWeight * 0.11;
                             var ringHardHits = Number(danger.ringHardHits) || 0;
@@ -2014,8 +2034,8 @@
                             // A ring crossing is less costly than abandoning the arena:
                             // keep full caution for bullets, lasers, walls and other hazards.
                             localHardHits += ordinaryHardHits + ringHardHits * 0.7;
-                            if (ordinaryHardHits > 0) localScore -= ordinaryHardHits * 32 * timeWeight;
-                            if (ringHardHits > 0) localScore -= ringHardHits * 22 * timeWeight;
+                            if (ordinaryHardHits > 0) localScore -= ordinaryHardHits * 110 * timeWeight;
+                            if (ringHardHits > 0) localScore -= ringHardHits * 75 * timeWeight;
                         }
 
                         if (incoming && incoming.ringEscape && incoming.attack) {
@@ -2150,7 +2170,12 @@
                 }
             }
 
-            expanded.sort(function (a, b) { return b.score - a.score; });
+            // Safety is the primary objective. Only compare route score after
+            // retaining candidates with fewer predicted collisions.
+            expanded.sort(function (a, b) {
+                var hitDelta = Number(a.hardHits) - Number(b.hardHits);
+                return Math.abs(hitDelta) > 0.0001 ? hitDelta : b.score - a.score;
+            });
             var nextBeam = [];
             for (var ei = 0; ei < expanded.length && nextBeam.length < beamWidth; ei++) {
                 var candidate = expanded[ei];
@@ -2182,11 +2207,12 @@
             var finalNode = beam[finalIndex];
             var remainingGoalDistance = Math.hypot(goalX - finalNode.x, goalY - finalNode.y);
             var finalScore = finalNode.score - remainingGoalDistance * 0.19 -
-                finalNode.hardHits * 12;
+                finalNode.hardHits * 80;
             var direction = companionTrainingDirection(startX, startY,
                 finalNode.firstX, finalNode.firstY);
             finalScore += Math.sin(direction * 12.9898 + finalIndex * 78.233) * 0.03;
-            if (finalScore > bestScore) {
+            if (!best || finalNode.hardHits < best.hardHits - 0.0001 ||
+                (Math.abs(finalNode.hardHits - best.hardHits) <= 0.0001 && finalScore > bestScore)) {
                 bestScore = finalScore;
                 best = finalNode;
             }
@@ -3852,10 +3878,12 @@
             state.moveTargetX = safeTarget.x;
             state.moveTargetY = safeTarget.y;
             state.wanderTimer = 28 + Math.floor((1 - state.aiSkill) * 12);
-            state.dodgePlanTimer = incoming.ringEscape ? 3
-                : Math.max(5, Math.round(8 - state.aiSkill * 2));
-            gerAINextDodgeReplanAt = incoming.ringEscape ? current + 50
-                : (urgentThreat ? current + 38 : current + 82);
+            state.dodgePlanTimer = incoming.ringEscape ? 2
+                : Math.max(3, Math.round(incoming.time <= 18 ? 4 : 7 - state.aiSkill * 2));
+            gerAINextDodgeReplanAt = incoming.ringEscape ? current + 28
+                : (incoming.time <= 8 ? current + 14
+                    : incoming.time <= 20 ? current + 18
+                        : incoming.time <= 42 ? current + 28 : current + 46);
             state.lastThreatAttack = incoming.attack || null;
             if (newThreat && incoming.attack && Array.isArray(state.trainingPendingDecisions)) {
                 var trainingAlreadyPending = state.trainingPendingDecisions.some(function (entry) {
@@ -3911,9 +3939,9 @@
                     });
                 }
             }
-            state.dodgeCooldown = incoming.ringEscape ? 2 : (incoming.time <= 12
-                ? Math.max(2, Math.round(6 - state.aiSkill * 2))
-                : Math.max(3, Math.round(9 - state.aiSkill * 3)));
+            state.dodgeCooldown = incoming.ringEscape ? 1 : (incoming.time <= 12
+                ? Math.max(1, Math.round(4 - state.aiSkill * 2))
+                : Math.max(2, Math.round(7 - state.aiSkill * 3)));
             state.dodgeFlashTimer = 17;
             dodging = true;
             spawnHitEffect(state.x, state.y, "#ffe29a");
@@ -3955,8 +3983,8 @@
                 ? 0 : Math.min(maxSpeed, Math.max(0.45, distanceToGoal * 0.22));
             var desiredVx = toX / distanceToGoal * desiredSpeed;
             var desiredVy = toY / distanceToGoal * desiredSpeed;
-            var steering = urgentThreat ? 0.52 :
-                (dodging ? 0.40 : (0.14 + state.aiSkill * 0.12));
+            var steering = urgentThreat ? 0.68 :
+                (dodging ? 0.46 : (0.14 + state.aiSkill * 0.12));
             state.vx += (desiredVx - state.vx) * steering;
             state.vy += (desiredVy - state.vy) * steering;
             var currentSpeed = Math.hypot(state.vx, state.vy);
