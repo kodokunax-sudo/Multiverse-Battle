@@ -5,9 +5,9 @@ var S = null, images = {}, sounds = {}, originalWin = null, frameId = null;
 var touchId = null, touchPoint = null, controlsLocked = null;
 var canvas = null, ctx = null, gifNodes = {}, gifLayer = null;
 var ASSET = "kaido/";
-var ATTACK_PAUSE=1500, VORTEX_PAUSE=1500, GRAB_DELAY=300, GRAB_DASH_MS=350, GRAB_SPEED=1000;
+var ATTACK_PAUSE=1500, VORTEX_PAUSE=500, GRAB_DELAY=300, GRAB_DASH_MS=350, GRAB_SPEED=1000;
 var VORTEX_ROTATION_OFFSET=-Math.PI/2;
-var VORTEX_SPEED=84, VORTEX_RENDER_SIZE=72, VORTEX_HIT_RADIUS=33, VORTEX_PULL_RADIUS=81;
+var VORTEX_SPEED=84, VORTEX_RENDER_SIZE=72, VORTEX_HIT_RADIUS=33, VORTEX_PULL_RADIUS=182.25;
 var RUMBLE_MAX_RADIUS=100, RUMBLE_HIT_RADIUS=20;
 var imageNames = {
   base:"Кайдо база.PNG", dragon:"Дракон .PNG", crack:"Треск.PNG", vortex:"Вихрь.PNG",
@@ -497,7 +497,10 @@ function updateAttack(now,dt) {
       }
     }
     if(now<a.end&&Math.floor((now-a.start)/1000)>Math.floor((now-a.start-dt*1000)/1000)) {
-      for(var i=0;i<18;i++)addSlash(a.cx,a.cy,(i*20)*Math.PI/180,145,14,"slash");
+      var rowSpacing=Math.random()<.5?20:30;
+      var rowCount=Math.round(360/rowSpacing);
+      var rowOffset=Math.random()*rowSpacing;
+      for(var i=0;i<rowCount;i++)addSlash(a.cx,a.cy,(rowOffset+i*rowSpacing)*Math.PI/180,145,14,"slash");
       startSlashSound(now);
     }
     if(hitCheck(S.boss.x,S.boss.y,bossRadius())){var dx=player().x-S.boss.x,dy=player().y-S.boss.y,len=Math.hypot(dx,dy)||1;player().vx+=dx/len*2;player().vy+=dy/len*2;}
@@ -611,8 +614,8 @@ function updateVortexHazards(now,dt){
       if(qd<VORTEX_PULL_RADIUS){
         var strength=clamp(1-qd/VORTEX_PULL_RADIUS,0,1);
         // Слеши стягиваются существенно сильнее игрока.
-        q.vx+=qdx/qd*220*strength*dt;
-        q.vy+=qdy/qd*220*strength*dt;
+        q.vx+=qdx/qd*1200*strength*dt;
+        q.vy+=qdy/qd*1200*strength*dt;
       }
     });
     if(!v.latched&&hitCheck(v.x,v.y,v.hitRadius||VORTEX_HIT_RADIUS)){
@@ -760,6 +763,10 @@ function render(timestamp) {
   if(S.phase==="won"){finishBoss();return;}
   if(S.phase==="lost"){finishLoss();return;}
 
+  if(S.phase==="combat"&&S.restoreAfterAppear&&now-S.restoreAt>=45){
+    S.hp=Math.min(S.maxHp,S.hp+10000);S.restoreAt=now;
+    if(S.hp>=S.maxHp){S.hp=S.maxHp;S.restoreAfterAppear=false;S.invulnerable=false;S.nextAttackAt=now+ATTACK_PAUSE;setSkillControlsLocked(false);}
+  }
   if(S.phase==="fakehp") {
     S.fakeHp=Math.max(0,S.fakeHp-dt*.9);
     if(S.fakeHp<=0){S.shake=12;if(typeof playArenaSound==="function")playArenaSound(58,"sawtooth",.22,.13);S.phase="kingLine";say("Король зверей: кто тут расшумелся. Ты?!",now);S.transitionAt=now+5000;}
@@ -767,16 +774,15 @@ function render(timestamp) {
     S.phase="reviveLine";say("Хотел меня так легко убить?",now);S.transitionAt=now+5000;
   } else if(S.phase==="reviveLine"&&now>=S.transitionAt) {
     S.phase="restoring";S.hp=0;S.restoreAt=now;
-  } else if(S.phase==="restoring"&&now-S.restoreAt>=45) {
-    S.hp=Math.min(S.maxHp,S.hp+10000);S.restoreAt=now;
-    if(S.hp>=S.maxHp){S.phase="fall";S.dialogue="";S.fallStartAt=now+1000;S.fallImpactPlayed=false;S.transitionAt=now+1500;S.crackAt=0;S.boss.y=20;play("phaseStart",true);}
+  } else if(S.phase==="restoring"&&now-S.restoreAt>=900) {
+    S.phase="fall";S.hp=0;S.dialogue="";S.fallStartAt=now+1000;S.fallImpactPlayed=false;S.transitionAt=now+1500;S.crackAt=0;S.boss.y=20;play("phaseStart",true);
   } else if(S.phase==="fall") {
     if(now>=S.fallStartAt&&S.boss.y<140){S.boss.y=Math.min(140,S.boss.y+dt*550);if(S.boss.y>=140&&!S.fallImpactPlayed){S.fallImpactPlayed=true;S.crackAt=now;play("impact",true);}}
     if(now>=S.transitionAt){S.phase="lastWords";say("Король зверей: Последние слова?",now);S.transitionAt=now+5000;}
   } else if(S.phase==="lastWords"&&now>=S.transitionAt) {
     S.phase="transform";S.transitionAt=now+1800;S.dragon=false;
   } else if(S.phase==="transform"&&now>=S.transitionAt) {
-    S.phase="combat";S.dragon=true;S.boss.scale=1.6;S.boss.x=Math.random()<.5?95:305;S.boss.y=125;S.nextAttackAt=now+900;S.nextShotAt=now+240;S.phraseUntil=now+1000;setSkillControlsLocked(false);
+    S.phase="combat";S.hp=0;S.restoreAfterAppear=true;S.restoreAt=now;S.invulnerable=true;S.dragon=true;S.boss.scale=1.6;S.boss.x=Math.random()<.5?95:305;S.boss.y=125;S.nextAttackAt=now+5000;S.nextShotAt=now+240;S.phraseUntil=now+1000;
   }
   if(!S.attack&&!S.dodge)S.boss.y=clamp(S.boss.y,48,235);
   if(!frozen&&S.boss.moveUntil&&now>=S.boss.moveUntil)S.boss.moveUntil=0;

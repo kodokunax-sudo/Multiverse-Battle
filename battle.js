@@ -1431,7 +1431,7 @@ function arenaExtDrawSegment(x1, y1, x2, y2, width, color, alpha, dashed) {
     ctx.lineWidth = width;
     ctx.lineCap = "round";
     ctx.shadowColor = color;
-    ctx.shadowBlur = width > 9 ? 9 : 4;
+    ctx.shadowBlur = mbArenaScaledShadowBlur(width > 9 ? 9 : 4);
     if (dashed) ctx.setLineDash([8, 7]);
     ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
     ctx.setLineDash([]);
@@ -1765,7 +1765,7 @@ function arenaExtHitSegment(x1, y1, x2, y2, width, damage, label) {
 
 function arenaExtDrawGear(x, y, radius, rotation, color, alpha) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(rotation); ctx.globalAlpha = alpha === undefined ? 1 : alpha;
-    ctx.fillStyle = color; ctx.strokeStyle = "#fff0cf"; ctx.lineWidth = 2; ctx.shadowColor = color; ctx.shadowBlur = 10;
+    ctx.fillStyle = color; ctx.strokeStyle = "#fff0cf"; ctx.lineWidth = 2; ctx.shadowColor = color; ctx.shadowBlur = mbArenaScaledShadowBlur(10);
     ctx.beginPath();
     for (var i = 0; i < 16; i++) {
         var a = i * Math.PI / 8;
@@ -1774,7 +1774,7 @@ function arenaExtDrawGear(x, y, radius, rotation, color, alpha) {
         if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
     ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.shadowBlur = 0; ctx.fillStyle = "#31251c"; ctx.beginPath(); ctx.arc(0, 0, radius * 0.46, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = mbArenaScaledShadowBlur(0); ctx.fillStyle = "#31251c"; ctx.beginPath(); ctx.arc(0, 0, radius * 0.46, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = "#fff0cf"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(-radius * 0.3, 0); ctx.lineTo(radius * 0.3, 0); ctx.moveTo(0, -radius * 0.3); ctx.lineTo(0, radius * 0.3); ctx.stroke();
     ctx.restore();
@@ -1925,7 +1925,7 @@ function updateExtendedArenaAttack(now) {
                 ctx.strokeStyle = "rgba(255,135,75,0.65)";
                 ctx.lineWidth = 7;
                 ctx.beginPath(); ctx.moveTo(shell.x - shell.vx * 4, shell.y - shell.vy * 4); ctx.lineTo(shell.x, shell.y); ctx.stroke();
-                ctx.shadowColor = "#ff7138"; ctx.shadowBlur = 18;
+                ctx.shadowColor = "#ff7138"; ctx.shadowBlur = mbArenaScaledShadowBlur(18);
                 ctx.fillStyle = "#ff9a54"; ctx.beginPath(); ctx.arc(shell.x, shell.y, shell.radius, 0, Math.PI * 2); ctx.fill();
                 ctx.fillStyle = "#fff0c7"; ctx.beginPath(); ctx.arc(shell.x - 3, shell.y - 3, 4, 0, Math.PI * 2); ctx.fill();
                 if (shell.bounced) {
@@ -1952,7 +1952,7 @@ function updateExtendedArenaAttack(now) {
                 ctx.save();
                 ctx.globalCompositeOperation = "lighter";
                 ctx.globalAlpha = Math.max(0, 1 - explosionProgress * 0.6);
-                ctx.shadowColor = "#ff5b25"; ctx.shadowBlur = 24;
+                ctx.shadowColor = "#ff5b25"; ctx.shadowBlur = mbArenaScaledShadowBlur(24);
                 var artilleryGrad = ctx.createRadialGradient(shell.x, shell.y, 1, shell.x, shell.y, explosionRadius);
                 artilleryGrad.addColorStop(0, "#fffbd4");
                 artilleryGrad.addColorStop(0.28, "#ffd15a");
@@ -2026,13 +2026,13 @@ function updateExtendedArenaAttack(now) {
                 ctx.restore();
             } else {
                 ctx.save();
-                ctx.shadowColor = "#dceeff"; ctx.shadowBlur = 12;
+                ctx.shadowColor = "#dceeff"; ctx.shadowBlur = mbArenaScaledShadowBlur(12);
                 ctx.fillStyle = "#f4f8ff"; ctx.strokeStyle = "#aab9cb"; ctx.lineWidth = 2;
                 ctx.fillRect(movingWall.x - 13, 55, 26, Math.max(0, movingGapTop - 55));
                 ctx.strokeRect(movingWall.x - 13, 55, 26, Math.max(0, movingGapTop - 55));
                 ctx.fillRect(movingWall.x - 13, movingGapBottom, 26, Math.max(0, 500 - movingGapBottom));
                 ctx.strokeRect(movingWall.x - 13, movingGapBottom, 26, Math.max(0, 500 - movingGapBottom));
-                ctx.shadowBlur = 0;
+                ctx.shadowBlur = mbArenaScaledShadowBlur(0);
                 ctx.strokeStyle = "rgba(90,115,145,0.65)"; ctx.lineWidth = 1;
                 for (var seamY = 70; seamY < 490; seamY += 18) {
                     if (seamY > movingGapTop - 4 && seamY < movingGapBottom + 4) continue;
@@ -2122,11 +2122,11 @@ function updateExtendedArenaAttack(now) {
                 var streamMidY = (pool.sourceY + pool.y) * 0.5 + Math.cos(sec * 2.7 + pool.phase) * 12;
                 ctx.lineCap = "round";
                 ctx.beginPath(); ctx.moveTo(pool.sourceX, pool.sourceY); ctx.quadraticCurveTo(streamMidX, streamMidY, pool.x, pool.y);
-                ctx.strokeStyle = "#194617"; ctx.lineWidth = 11; ctx.shadowColor = "#65ff35"; ctx.shadowBlur = 12; ctx.stroke();
+                ctx.strokeStyle = "#194617"; ctx.lineWidth = 11; ctx.shadowColor = "#65ff35"; ctx.shadowBlur = mbArenaScaledShadowBlur(12); ctx.stroke();
                 ctx.beginPath(); ctx.moveTo(pool.sourceX, pool.sourceY); ctx.quadraticCurveTo(streamMidX, streamMidY, pool.x, pool.y);
-                ctx.strokeStyle = "#72dc32"; ctx.lineWidth = 6; ctx.shadowBlur = 4; ctx.stroke();
+                ctx.strokeStyle = "#72dc32"; ctx.lineWidth = 6; ctx.shadowBlur = mbArenaScaledShadowBlur(4); ctx.stroke();
                 ctx.beginPath(); ctx.moveTo(pool.sourceX, pool.sourceY); ctx.quadraticCurveTo(streamMidX, streamMidY, pool.x, pool.y);
-                ctx.strokeStyle = "rgba(224,255,150,0.8)"; ctx.lineWidth = 1.7; ctx.shadowBlur = 0; ctx.stroke();
+                ctx.strokeStyle = "rgba(224,255,150,0.8)"; ctx.lineWidth = 1.7; ctx.shadowBlur = mbArenaScaledShadowBlur(0); ctx.stroke();
                 for (var dropA = 0; dropA < 7; dropA++) {
                     var dropU = (age * 0.00125 + dropA * 0.143) % 1;
                     var dropV = 1 - dropU;
@@ -2157,8 +2157,8 @@ function updateExtendedArenaAttack(now) {
             acidGradient.addColorStop(0.88, "#255b1b");
             acidGradient.addColorStop(1, "#183a12");
             ctx.fillStyle = acidGradient; ctx.strokeStyle = "#9af34d"; ctx.lineWidth = 2;
-            ctx.shadowColor = "#70ff2b"; ctx.shadowBlur = 9; ctx.fill(); ctx.stroke();
-            ctx.shadowBlur = 0; ctx.globalAlpha *= 0.55;
+            ctx.shadowColor = "#70ff2b"; ctx.shadowBlur = mbArenaScaledShadowBlur(9); ctx.fill(); ctx.stroke();
+            ctx.shadowBlur = mbArenaScaledShadowBlur(0); ctx.globalAlpha *= 0.55;
             for (var ripple = 0; ripple < 3; ripple++) {
                 var rippleR = pool.r * (0.18 + ripple * 0.21) + ((sec * (9 + ripple * 2) + ripple * 13 + pool.phase) % Math.max(8, pool.r * 0.16));
                 ctx.beginPath();
@@ -2267,7 +2267,7 @@ function updateExtendedArenaAttack(now) {
                     ctx.translate(debris.x, debris.y);
                     ctx.rotate(debris.rot);
                     ctx.lineWidth = 2;
-                    ctx.shadowBlur = 7;
+                    ctx.shadowBlur = mbArenaScaledShadowBlur(7);
 
                     if (debris.kind === "building") {
                         ctx.shadowColor = "#d7ad83";
@@ -2340,7 +2340,7 @@ function updateExtendedArenaAttack(now) {
                 ctx.save();
                 ctx.globalCompositeOperation = "lighter";
                 ctx.globalAlpha = Math.max(0, 1 - explosionProgress * 0.65);
-                ctx.shadowColor = "#ff5b25"; ctx.shadowBlur = 20;
+                ctx.shadowColor = "#ff5b25"; ctx.shadowBlur = mbArenaScaledShadowBlur(20);
                 var explosionGrad = ctx.createRadialGradient(debris.x, debris.y, 1, debris.x, debris.y, explosionRadius);
                 explosionGrad.addColorStop(0, "#fff6c9");
                 explosionGrad.addColorStop(0.35, "#ffad36");
@@ -2437,7 +2437,7 @@ function updateExtendedArenaAttack(now) {
                 ctx.globalAlpha = (1 - trailI / blade.trail.length) * 0.46;
                 ctx.strokeStyle = trailI % 2 ? "#ff8d32" : "#fff0a0";
                 ctx.lineWidth = Math.max(1, 13 - trailI * 0.72);
-                ctx.shadowColor = "#ff7b22"; ctx.shadowBlur = 17;
+                ctx.shadowColor = "#ff7b22"; ctx.shadowBlur = mbArenaScaledShadowBlur(17);
                 ctx.beginPath();
                 ctx.moveTo(blade.trail[trailI].x, blade.trail[trailI].y);
                 ctx.lineTo(blade.trail[trailI - 1].x, blade.trail[trailI - 1].y);
@@ -2455,7 +2455,7 @@ function updateExtendedArenaAttack(now) {
                 ctx.translate(blade.x, blade.y);
                 ctx.rotate(blade.rot + bladeAge * 0.014 * blade.spin);
                 ctx.scale(1.62, 1.62);
-                ctx.shadowColor = "#ff8c28"; ctx.shadowBlur = 25;
+                ctx.shadowColor = "#ff8c28"; ctx.shadowBlur = mbArenaScaledShadowBlur(25);
                 var bladeGrad = ctx.createLinearGradient(-28, -22, 30, 22);
                 bladeGrad.addColorStop(0, "#fff4bd");
                 bladeGrad.addColorStop(0.32, "#ffc14e");
@@ -2469,7 +2469,7 @@ function updateExtendedArenaAttack(now) {
                 ctx.lineTo(-27,-3); ctx.closePath();
                 ctx.fillStyle = bladeGrad; ctx.strokeStyle = "#fff3bd"; ctx.lineWidth = 2.2;
                 ctx.fill(); ctx.stroke();
-                ctx.shadowBlur = 0;
+                ctx.shadowBlur = mbArenaScaledShadowBlur(0);
                 ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 1.5;
                 ctx.beginPath(); ctx.moveTo(-19,-12); ctx.quadraticCurveTo(0,2,17,-13); ctx.stroke();
                 ctx.restore();
@@ -2535,7 +2535,7 @@ function updateExtendedArenaAttack(now) {
             if (lavaAge >= 470 && lavaAge < 1150) {
                 var lavaShockR = (lavaAge - 470) * 0.25 * Math.min(1.3, extWaveDanger);
                 ctx.save(); ctx.globalAlpha = Math.max(0.18, 0.78 - (lavaAge - 470) / 1050);
-                ctx.strokeStyle = "#ff7a28"; ctx.lineWidth = 4 + pulse * 3; ctx.shadowColor = "#ff3b0d"; ctx.shadowBlur = 20;
+                ctx.strokeStyle = "#ff7a28"; ctx.lineWidth = 4 + pulse * 3; ctx.shadowColor = "#ff3b0d"; ctx.shadowBlur = mbArenaScaledShadowBlur(20);
                 ctx.beginPath(); ctx.arc(lavaCrack.x, lavaCrack.y, lavaShockR, 0, Math.PI * 2); ctx.stroke();
                 ctx.strokeStyle = "rgba(255,225,108,0.85)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(lavaCrack.x, lavaCrack.y, Math.max(0, lavaShockR - 6), 0, Math.PI * 2); ctx.stroke(); ctx.restore();
                 if (!frozen && arenaPlayerTouchesRing(lavaCrack.x,lavaCrack.y,lavaShockR,8) &&
@@ -2582,7 +2582,7 @@ function updateExtendedArenaAttack(now) {
                         var lavaJetHeight = Math.sin(lavaFountainT * Math.PI) * (34 + 10 * Math.min(1.4, extWaveDanger));
                         var lavaJetDrift = Math.sin(sec * 6 + lavaBi * 1.7 + lavaPi) * 13;
                         var lavaJetX = lavaPoint.x + lavaJetDrift, lavaJetY = lavaPoint.y - lavaJetHeight;
-                        ctx.save(); ctx.lineCap = "round"; ctx.shadowColor = "#ff3c0c"; ctx.shadowBlur = 17;
+                        ctx.save(); ctx.lineCap = "round"; ctx.shadowColor = "#ff3c0c"; ctx.shadowBlur = mbArenaScaledShadowBlur(17);
                         ctx.strokeStyle = "#b6200b"; ctx.lineWidth = 12;
                         ctx.beginPath(); ctx.moveTo(lavaPoint.x,lavaPoint.y); ctx.quadraticCurveTo(lavaPoint.x+lavaJetDrift*0.35,lavaPoint.y-lavaJetHeight*0.65,lavaJetX,lavaJetY); ctx.stroke();
                         ctx.strokeStyle = "#ff5515"; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(lavaPoint.x,lavaPoint.y); ctx.quadraticCurveTo(lavaPoint.x+lavaJetDrift*0.35,lavaPoint.y-lavaJetHeight*0.65,lavaJetX,lavaJetY); ctx.stroke();
@@ -2604,7 +2604,7 @@ function updateExtendedArenaAttack(now) {
                     // Cooling spots keep a red glow for a moment after the jet collapses.
                     if (lavaAge > lavaFountainStart + 150 && lavaAge < 2050) {
                         var lavaGlow = Math.max(0.12, 0.72 - Math.max(0,lavaAge-lavaFountainStart-400)/1900);
-                        ctx.save(); ctx.globalAlpha = lavaGlow; ctx.shadowColor = "#ff3109"; ctx.shadowBlur = 15;
+                        ctx.save(); ctx.globalAlpha = lavaGlow; ctx.shadowColor = "#ff3109"; ctx.shadowBlur = mbArenaScaledShadowBlur(15);
                         ctx.fillStyle = "#ff4e13"; ctx.beginPath(); ctx.ellipse(lavaPoint.x,lavaPoint.y,9+Math.sin(sec*8+lavaPi)*2,5+Math.cos(sec*7+lavaBi)*1.5,sec*0.25+lavaPi,0,Math.PI*2); ctx.fill();
                         ctx.fillStyle = "#ffd76d"; ctx.beginPath(); ctx.ellipse(lavaPoint.x,lavaPoint.y,4,2.5,0,0,Math.PI*2); ctx.fill(); ctx.restore();
                         // Остывшая точка остаётся только визуальным следом. Урон здесь не наносится.
@@ -2612,7 +2612,7 @@ function updateExtendedArenaAttack(now) {
                 }
             }
             ctx.save(); ctx.globalAlpha = Math.max(0, 1 - lavaAge / 1800);
-            ctx.shadowColor = "#ff3e0b"; ctx.shadowBlur = 18;
+            ctx.shadowColor = "#ff3e0b"; ctx.shadowBlur = mbArenaScaledShadowBlur(18);
             ctx.fillStyle = "#e7350c"; ctx.beginPath(); ctx.arc(lavaCrack.x,lavaCrack.y,15+pulse*5,0,Math.PI*2); ctx.fill();
             ctx.fillStyle = "#ffd86d"; ctx.beginPath(); ctx.arc(lavaCrack.x,lavaCrack.y,6+pulse*2,0,Math.PI*2); ctx.fill(); ctx.restore();
         }
@@ -2730,11 +2730,11 @@ function updateExtendedArenaAttack(now) {
             for (var gt = gear.trail.length - 1; gt > 0; gt--) {
                 ctx.save(); ctx.globalAlpha = (1 - gt / gear.trail.length) * 0.32;
                 ctx.strokeStyle = "#ffb84e"; ctx.lineWidth = Math.max(1, 7 - gt * 0.62);
-                ctx.shadowColor = "#ff9928"; ctx.shadowBlur = 9;
+                ctx.shadowColor = "#ff9928"; ctx.shadowBlur = mbArenaScaledShadowBlur(9);
                 ctx.beginPath(); ctx.moveTo(gear.trail[gt].x, gear.trail[gt].y); ctx.lineTo(gear.trail[gt-1].x, gear.trail[gt-1].y); ctx.stroke(); ctx.restore();
             }
             ctx.save(); ctx.globalAlpha = 0.26 + pulse * 0.27; ctx.strokeStyle = "#ffc875"; ctx.lineWidth = 2.5;
-            ctx.shadowColor = "#ff9b26"; ctx.shadowBlur = 13;
+            ctx.shadowColor = "#ff9b26"; ctx.shadowBlur = mbArenaScaledShadowBlur(13);
             ctx.beginPath(); ctx.arc(gear.x, gear.y, gear.r + 8 + pulse * 4, gear.rot, gear.rot + Math.PI * 1.55); ctx.stroke(); ctx.restore();
             arenaExtDrawGear(gear.x, gear.y, gear.r, gear.rot, "#b78a53", 0.99);
             ctx.save(); ctx.translate(gear.x, gear.y); ctx.rotate(gear.roll);
@@ -2791,7 +2791,7 @@ function updateExtendedArenaAttack(now) {
                 var eyV = vine.points[vs].y + (vine.points[vs+1].y - vine.points[vs].y) * ratioV;
                 arenaExtDrawSegment(vine.points[vs].x, vine.points[vs].y, exV, eyV, 19, ageV > 1400 ? "#7d9e4c" : "#b0dc69", 0.95, false);
                 var dxV = exV - vine.points[vs].x, dyV = eyV - vine.points[vs].y, lenV = Math.max(1, Math.hypot(dxV,dyV)), nxV = -dyV / lenV, nyV = dxV / lenV;
-                for (var th = 0; th < 3; th++) { var tu = 0.24 + th * 0.25; if (tu > ratioV) continue; var txV = vine.points[vs].x + dxV * tu, tyV = vine.points[vs].y + dyV * tu; ctx.save(); ctx.fillStyle = "#e7ff9d"; ctx.strokeStyle = "#547c35"; ctx.lineWidth = 1; ctx.shadowColor = "#caff6f"; ctx.shadowBlur = 7; ctx.beginPath(); ctx.moveTo(txV + nxV * 2, tyV + nyV * 2); ctx.lineTo(txV + nxV * 12 - dxV / lenV * 3, tyV + nyV * 12 - dyV / lenV * 3); ctx.lineTo(txV - nxV * 4, tyV - nyV * 4); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
+                for (var th = 0; th < 3; th++) { var tu = 0.24 + th * 0.25; if (tu > ratioV) continue; var txV = vine.points[vs].x + dxV * tu, tyV = vine.points[vs].y + dyV * tu; ctx.save(); ctx.fillStyle = "#e7ff9d"; ctx.strokeStyle = "#547c35"; ctx.lineWidth = 1; ctx.shadowColor = "#caff6f"; ctx.shadowBlur = mbArenaScaledShadowBlur(7); ctx.beginPath(); ctx.moveTo(txV + nxV * 2, tyV + nyV * 2); ctx.lineTo(txV + nxV * 12 - dxV / lenV * 3, tyV + nyV * 12 - dyV / lenV * 3); ctx.lineTo(txV - nxV * 4, tyV - nyV * 4); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
                 if(ageV>610&&ratioV>.4&&ageV<vineDuration-180&&arenaExtLineTouchesHeart(vine.points[vs].x,vine.points[vs].y,exV,eyV,19)){st.vineSlowUntil=now+460;st.vineSnare={x:vine.points[0].x,y:vine.points[0].y,until:now+680};heart.vx*=.78;heart.vy*=.78;if(arenaExtTouchCooldown(st,"vine_"+vi2+"_"+vs,now,180)){st._multiHitActive=true;applyHit(extImpactDamage,"САД ШИПОВ: ПРОКОЛ!",false,true,arenaExtDamageAction("vine:"+vi2+":"+vs,{type:"segment",x1:vine.points[vs].x,y1:vine.points[vs].y,x2:exV,y2:eyV,width:19,damage:extImpactDamage}));spawnFloatingText(heart.x,heart.y-18,"КОРНИ СХВАТИЛИ!","#d7f3a5");}}
             }
             ctx.save(); ctx.fillStyle = warningV ? "#eaffbd" : "#7d9e4c"; ctx.beginPath(); ctx.arc(vine.points[0].x, vine.points[0].y, warningV ? 7 : 5, 0, Math.PI*2); ctx.fill(); ctx.restore();
@@ -2960,7 +2960,7 @@ function updateExtendedArenaAttack(now) {
                 ctx.strokeStyle = "#fff0d4";
                 ctx.lineWidth = 2.5;
                 ctx.shadowColor = "#ffc66f";
-                ctx.shadowBlur = 14;
+                ctx.shadowBlur = mbArenaScaledShadowBlur(14);
                 ctx.fillRect(-66, -42, 132, 84);
                 ctx.strokeRect(-66, -42, 132, 84);
                 ctx.fillStyle = "#4c5966";
@@ -3533,9 +3533,9 @@ function drawTakabaJoke() {
     ctx.strokeStyle = "#ff66ff";
     ctx.lineWidth = 3;
     ctx.shadowColor = "#ff66ff";
-    ctx.shadowBlur = 20;
+    ctx.shadowBlur = mbArenaScaledShadowBlur(20);
     ctx.strokeRect(30, 200, 340, 100);
-    ctx.shadowBlur = 0;
+    ctx.shadowBlur = mbArenaScaledShadowBlur(0);
     
     ctx.font = "bold 12px monospace";
     ctx.textAlign = "center";
@@ -3809,7 +3809,7 @@ function updateGERUniqueTrainingAttacks(nowTime) {
             ctx.fillStyle = a.color || "#9cffb4";
             ctx.strokeStyle = "rgba(240,255,245,.9)";
             ctx.shadowColor = a.color || "#9cffb4";
-            ctx.shadowBlur = isWarning ? 4 : 14;
+            ctx.shadowBlur = mbArenaScaledShadowBlur(isWarning ? 4 : 14);
             ctx.beginPath();
             ctx.moveTo(sx - spikeWidth / 2, 500);
             ctx.lineTo(sx, 500 - spikeHeight);
@@ -3823,7 +3823,7 @@ function updateGERUniqueTrainingAttacks(nowTime) {
             ctx.lineWidth = isWarning ? Math.max(3, Number(a.width) * 0.3) : Math.max(7, Number(a.width) || 24);
             ctx.strokeStyle = a.color || "#ffffff";
             ctx.shadowColor = a.color || "#ffffff";
-            ctx.shadowBlur = isWarning ? 5 : 18;
+            ctx.shadowBlur = mbArenaScaledShadowBlur(isWarning ? 5 : 18);
             ctx.setLineDash(isWarning ? [9, 7] : []);
             ctx.beginPath();
             if (horizontal) {
@@ -3845,7 +3845,7 @@ function updateGERUniqueTrainingAttacks(nowTime) {
             ctx.strokeStyle = a.color || "#9beaff";
             ctx.lineWidth = Math.max(3, Number(a.thickness) || 16);
             ctx.shadowColor = a.color || "#9beaff";
-            ctx.shadowBlur = 14;
+            ctx.shadowBlur = mbArenaScaledShadowBlur(14);
             ctx.beginPath();
             ctx.arc(a.x, a.y, Math.max(1, a.radius), 0, Math.PI * 2);
             ctx.stroke();
@@ -3858,7 +3858,7 @@ function updateGERUniqueTrainingAttacks(nowTime) {
                 ctx.fillStyle = a.color || "#aaffc8";
                 ctx.strokeStyle = "rgba(255,255,255,.9)";
                 ctx.shadowColor = a.color || "#aaffc8";
-                ctx.shadowBlur = 10;
+                ctx.shadowBlur = mbArenaScaledShadowBlur(10);
                 ctx.beginPath();
                 if (a.shape === "spear") {
                     ctx.moveTo(radius * 1.8, 0); ctx.lineTo(-radius, -radius * 0.55);
@@ -3875,7 +3875,7 @@ function updateGERUniqueTrainingAttacks(nowTime) {
                 ctx.fillStyle = a.color || "#ffffff";
                 ctx.strokeStyle = "rgba(255,255,255,.78)";
                 ctx.shadowColor = a.color || "#ffffff";
-                ctx.shadowBlur = a.shape === "meteor" ? 16 : 9;
+                ctx.shadowBlur = mbArenaScaledShadowBlur(a.shape === "meteor" ? 16 : 9);
                 ctx.beginPath();
                 ctx.arc(0, 0, radius, 0, Math.PI * 2);
                 ctx.fill(); ctx.stroke();
@@ -3893,12 +3893,12 @@ function updateGERUniqueTrainingAttacks(nowTime) {
     var pulse = 0.86 + Math.sin(nowTime / 260) * 0.08;
     ctx.globalAlpha = pulse;
     ctx.shadowColor = "#f2d477";
-    ctx.shadowBlur = 16;
+    ctx.shadowBlur = mbArenaScaledShadowBlur(16);
     ctx.fillStyle = "#29313b";
     ctx.strokeStyle = "#d8c27b";
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(200, 128, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.shadowBlur = 0;
+    ctx.shadowBlur = mbArenaScaledShadowBlur(0);
     ctx.fillStyle = "#f3d77e";
     ctx.beginPath(); ctx.arc(200, 128, 7, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = "rgba(255,239,179,.8)";
@@ -3915,6 +3915,12 @@ function updateGERUniqueTrainingAttacks(nowTime) {
     if (arenaBossMaxHP <= 0) winArena();
 }
 
+function mbArenaScaledShadowBlur(value) {
+    var scale = Number(window.__mbArenaShadowBlurScale);
+    if (!Number.isFinite(scale)) scale = 1;
+    return Math.max(0, Number(value) || 0) * scale;
+}
+
 function renderArena() {
     if (!arenaActive || !ctx) return;
     var hybridLoopActive = arenaUsesHybridFPS &&
@@ -3925,6 +3931,7 @@ function renderArena() {
     var interpolationAlpha = hybridLoopActive && typeof window.MBGetHybridInterpolationAlpha === "function"
         ? window.MBGetHybridInterpolationAlpha() : 1;
     var reduceBossEffects = !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
+    window.__mbArenaShadowBlurScale = reduceBossEffects ? 0 : ((window.MBIsMediumGraphics && window.MBIsMediumGraphics()) ? 0.68 : 1);
     var now = Date.now();
     var takabaFreeze = (typeof _superState !== 'undefined' && _superState.takabaTimeStop);
 
@@ -4070,7 +4077,7 @@ function renderArena() {
     var bc = arenaPhase === "attack" ? "#ffdd00" : (["#fff", "#4499ff", "#ffdd00", "#ff3333", "#ff69b4", "#44ff44", "rainbow", "#ffaa00", "#ff3333", "#ff3333", "#fff", "#b4c3d5", "#cad7e4", "#92ef64", "#8edcff", "#f0d18a", "#ff7047", "#bc7959", "#c49a60", "#9fce63", "#d6dbe0"][arenaAttackType] || "#fff");
     if (bc === "rainbow" || arenaAttackType === 6) bc = "hsl(" + ((now / 5) % 360) + ",100%,50%)"; if (arenaHitFlash > 0) bc = "#ff3333";
     ctx.save();
-    ctx.strokeStyle = bc; ctx.lineWidth = 3; ctx.shadowColor = bc; ctx.shadowBlur = arenaHitFlash > 0 ? 18 : 8;
+    ctx.strokeStyle = bc; ctx.lineWidth = 3; ctx.shadowColor = bc; ctx.shadowBlur = mbArenaScaledShadowBlur(arenaHitFlash > 0 ? 18 : 8);
     if (arenaCurrentWave === 1500) {
         var boxW = antiSpiralArenaWidth;
         var boxH = antiSpiralArenaHeight;
@@ -4088,7 +4095,7 @@ function renderArena() {
         ctx.font = "bold 10px monospace";
         ctx.textAlign = "center";
         ctx.fillStyle = "#8edfff";
-        ctx.shadowColor = "#168bff"; ctx.shadowBlur = 8;
+        ctx.shadowColor = "#168bff"; ctx.shadowBlur = mbArenaScaledShadowBlur(8);
         ctx.fillText("↑ / W / SPACE — ПРЫЖОК", boxX + boxW / 2, boxY + 17);
         ctx.restore();
     } else {
@@ -4096,14 +4103,14 @@ function renderArena() {
     }
     ctx.restore();
     if (typeof window.MBDrawAntiSpiralVoidField === "function") window.MBDrawAntiSpiralVoidField(ctx, now);
-    if (arenaAttackType === 4 && arenaPhase === "dodge") { ctx.save(); var spikeGlow = Math.sin(now / 200) * 0.3 + 0.7; ctx.fillStyle = "#ff3333"; ctx.shadowColor = "#ff0000"; ctx.shadowBlur = 10 * spikeGlow; for (var x = 0; x < 400; x += 15) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 7, 18); ctx.lineTo(x + 15, 0); ctx.fill(); } for (var x = 0; x < 400; x += 15) { ctx.beginPath(); ctx.moveTo(x, 500); ctx.lineTo(x + 7, 482); ctx.lineTo(x + 15, 500); ctx.fill(); } for (var y = 0; y < 500; y += 15) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(18, y + 7); ctx.lineTo(0, y + 15); ctx.fill(); } for (var y = 0; y < 500; y += 15) { ctx.beginPath(); ctx.moveTo(400, y); ctx.lineTo(382, y + 7); ctx.lineTo(400, y + 15); ctx.fill(); } ctx.restore(); }
+    if (arenaAttackType === 4 && arenaPhase === "dodge") { ctx.save(); var spikeGlow = Math.sin(now / 200) * 0.3 + 0.7; ctx.fillStyle = "#ff3333"; ctx.shadowColor = "#ff0000"; ctx.shadowBlur = mbArenaScaledShadowBlur(10 * spikeGlow); for (var x = 0; x < 400; x += 15) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 7, 18); ctx.lineTo(x + 15, 0); ctx.fill(); } for (var x = 0; x < 400; x += 15) { ctx.beginPath(); ctx.moveTo(x, 500); ctx.lineTo(x + 7, 482); ctx.lineTo(x + 15, 500); ctx.fill(); } for (var y = 0; y < 500; y += 15) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(18, y + 7); ctx.lineTo(0, y + 15); ctx.fill(); } for (var y = 0; y < 500; y += 15) { ctx.beginPath(); ctx.moveTo(400, y); ctx.lineTo(382, y + 7); ctx.lineTo(400, y + 15); ctx.fill(); } ctx.restore(); }
     ctx.fillStyle = "rgba(10,10,20,0.9)"; ctx.fillRect(8, 6, 384, 22);
     var totalWidth = 372 * Math.max(0, arenaHP / arenaMaxHP), yellowWidth = 372 * Math.max(0, arenaKarma / arenaMaxHP);
     if (yellowWidth > totalWidth) yellowWidth = totalWidth; var greenWidth = totalWidth - yellowWidth;
     ctx.fillStyle = "#301010"; ctx.fillRect(14, 14, 372, 6);
     if (greenWidth > 0) { ctx.fillStyle = arenaHitFlash > 0 ? "#fff" : "#00ff66"; ctx.fillRect(14, 14, greenWidth, 6); }
     if (yellowWidth > 0) { var karmaGlow = Math.sin(now / 120) * 0.2 + 0.8; ctx.fillStyle = "#ffaa00"; ctx.globalAlpha = karmaGlow; ctx.fillRect(14 + greenWidth, 14, yellowWidth, 6); ctx.globalAlpha = 1; }
-    ctx.fillStyle = "#fff"; ctx.font = "bold 10px monospace"; ctx.shadowColor = "#000"; ctx.shadowBlur = 2; ctx.fillText("❤️ HP: " + Math.max(0, Math.ceil(arenaHP)) + " / " + arenaMaxHP, 16, 24); ctx.shadowBlur = 0;
+    ctx.fillStyle = "#fff"; ctx.font = "bold 10px monospace"; ctx.shadowColor = "#000"; ctx.shadowBlur = mbArenaScaledShadowBlur(2); ctx.fillText("❤️ HP: " + Math.max(0, Math.ceil(arenaHP)) + " / " + arenaMaxHP, 16, 24); ctx.shadowBlur = mbArenaScaledShadowBlur(0);
     drawMarkResurrections();
     ctx.fillStyle = "rgba(10,10,20,0.9)"; ctx.fillRect(8, 32, 384, 14);
     var fakeKaidoFirstPhase = arenaCurrentWave === 750 && !window.__mbBossTestMode;
@@ -4112,12 +4119,12 @@ function renderArena() {
         : ((isJoystickTrainingMode() || isGERUniqueMixTraining())
             ? Math.max(1, Number(arenaBossOriginalMaxHP) || Number(arenaBossMaxHP) || 1)
             : ((typeof currentEnemy !== 'undefined' && currentEnemy) ? currentEnemy.maxHp : 1000));
-    ctx.fillStyle = "#202020"; ctx.fillRect(14, 37, 372, 4); ctx.fillStyle = "#ff3333"; ctx.fillRect(14, 37, 372 * Math.max(0, ghostBossHP / maxHp), 4);
-    var bossGlow = Math.sin(now / 250) * 0.15 + 0.85; ctx.fillStyle = "#ffdd00"; ctx.globalAlpha = bossGlow; ctx.fillRect(14, 37, 372 * Math.max(0, arenaBossMaxHP / maxHp), 4); ctx.globalAlpha = 1;
+    ctx.fillStyle = "#202020"; ctx.fillRect(14, 37, 372, 4); ctx.fillStyle = "#ff3333"; ctx.fillRect(14, 37, 372 * (fakeKaidoFirstPhase ? 1 : Math.max(0, ghostBossHP / maxHp)), 4);
+    var bossGlow = Math.sin(now / 250) * 0.15 + 0.85; ctx.fillStyle = "#ffdd00"; ctx.globalAlpha = bossGlow; ctx.fillRect(14, 37, 372 * (fakeKaidoFirstPhase ? 1 : Math.max(0, arenaBossMaxHP / maxHp)), 4); ctx.globalAlpha = 1;
     ctx.fillStyle = "#ccc"; ctx.font = "bold 9px monospace"; ctx.textAlign = "left"; ctx.fillText("👾 " + arenaBoss, 16, 43);
-    if (fakeKaidoFirstPhase) { ctx.textAlign = "right"; ctx.fillStyle = "#ffdd00"; ctx.fillText(Math.max(0, Math.ceil(arenaBossMaxHP)) + " / 1", 384, 43); ctx.textAlign = "left"; }
+    if (fakeKaidoFirstPhase) { ctx.textAlign = "right"; ctx.fillStyle = "#ffdd00"; ctx.fillText(Math.max(0, Math.ceil(arenaBossOriginalMaxHP)) + " / " + Math.max(0, Math.ceil(arenaBossOriginalMaxHP)), 384, 43); ctx.textAlign = "left"; }
     drawActiveBuffs();
-    if (arenaComboTimer > 0 && arenaComboText) { ctx.save(); var comboAlpha = Math.min(1, arenaComboTimer / 20); ctx.fillStyle = "rgba(255,255,255," + comboAlpha + ")"; ctx.font = "bold 22px sans-serif"; ctx.textAlign = "center"; ctx.shadowColor = "#ffdd00"; ctx.shadowBlur = 15; ctx.fillText(arenaComboText, 200, 260); ctx.restore(); }
+    if (arenaComboTimer > 0 && arenaComboText) { ctx.save(); var comboAlpha = Math.min(1, arenaComboTimer / 20); ctx.fillStyle = "rgba(255,255,255," + comboAlpha + ")"; ctx.font = "bold 22px sans-serif"; ctx.textAlign = "center"; ctx.shadowColor = "#ffdd00"; ctx.shadowBlur = mbArenaScaledShadowBlur(15); ctx.fillText(arenaComboText, 200, 260); ctx.restore(); }
 
     if (wallGapIndicator && wallGapIndicator.life > 0) {
         ctx.save();
@@ -4158,7 +4165,7 @@ function renderArena() {
             ctx.strokeStyle = "rgba(46,255,113," + (0.9 * alpha) + ")";
             ctx.lineWidth = 3;
             ctx.shadowColor = "#2ecc71";
-            ctx.shadowBlur = 12;
+            ctx.shadowBlur = mbArenaScaledShadowBlur(12);
             ctx.lineCap = "round";
             ctx.lineJoin = "round";
             ctx.beginPath();
@@ -4189,7 +4196,7 @@ function renderArena() {
                 ctx.arc(cleanPoints[p].x, cleanPoints[p].y, 4, 0, Math.PI * 2);
                 ctx.fill();
             }
-            ctx.shadowBlur = 0;
+            ctx.shadowBlur = mbArenaScaledShadowBlur(0);
         }
         ctx.restore();
     }
@@ -4200,7 +4207,7 @@ function renderArena() {
         ctx.save();
         var pulse = 0.82 + Math.sin(now / 90) * 0.18;
         ctx.globalCompositeOperation = "lighter";
-        ctx.shadowColor = "#00ccff"; ctx.shadowBlur = 24;
+        ctx.shadowColor = "#00ccff"; ctx.shadowBlur = mbArenaScaledShadowBlur(24);
         ctx.strokeStyle = "rgba(0,220,255," + pulse + ")"; ctx.lineWidth = 18;
         ctx.beginPath();
         for (var wx = -40; wx <= 440; wx += 8) {
@@ -4208,7 +4215,7 @@ function renderArena() {
             if (wx === -40) ctx.moveTo(wx, waveY); else ctx.lineTo(wx, waveY);
         }
         ctx.stroke();
-        ctx.shadowBlur = 8; ctx.strokeStyle = "#fff"; ctx.lineWidth = 5; ctx.beginPath();
+        ctx.shadowBlur = mbArenaScaledShadowBlur(8); ctx.strokeStyle = "#fff"; ctx.lineWidth = 5; ctx.beginPath();
         for (var wx2 = -40; wx2 <= 440; wx2 += 8) {
             var waveY2 = wy + Math.sin(wx2 / 28 + now / 110) * 18 + Math.sin(wx2 / 11 + now / 70) * 5 - 3;
             if (wx2 === -40) ctx.moveTo(wx2, waveY2); else ctx.lineTo(wx2, waveY2);
@@ -4300,7 +4307,7 @@ function renderArena() {
             }
             if (simulationStep && !gurrenBurrowedNow && a.type !== "rainbow" && !attackTimeStopped && typeof _superState !== 'undefined' && _superState.dandyAura > 0) { var ax = a.x + (a.size || a.radius || 20) / 2, ay = a.y + (a.size || a.radius || 20) / 2; if (Math.hypot(ax - heart.x, ay - heart.y) < 60) { attacks.splice(i, 1); arenaParticles.push({ x: ax, y: ay, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 6, life: 15, maxLife: 15, color: "#ff3300", size: 3 }); continue; } }
             if (simulationStep && !gurrenBurrowedNow && mbGurrenTryBlockArenaAttack(a)) { attacks.splice(i, 1); continue; }
-            if (a.type === "bomb") { if (simulationStep && !frozen && !attackTimeStopped) a.timer--; if (attackTimeStopped && a.timer <= 0) { ctx.save(); ctx.globalAlpha = 0.55; ctx.fillStyle = "#ff8800"; ctx.beginPath(); ctx.arc(a.x, a.y, Math.max(1, Math.min(a.maxRadius || 40, 18)), 0, Math.PI * 2); ctx.fill(); ctx.restore(); continue; } if (a.timer > 0) { ctx.save(); var isFlashing = Math.floor(a.timer / 6) % 2 === 0, bombX = a.x, bombY = a.y; var bombRadius = Math.max(1, 11 + Math.abs(Math.sin(a.timer * 0.45)) * 4); ctx.shadowColor = "#ff3333"; ctx.shadowBlur = isFlashing ? 25 : 10; var gradient = ctx.createRadialGradient(bombX, bombY, Math.max(0.1, bombRadius * 0.2), bombX, bombY, bombRadius); gradient.addColorStop(0, '#ffffff'); gradient.addColorStop(0.3, '#ff6600'); gradient.addColorStop(0.7, '#ff0000'); gradient.addColorStop(1, '#990000'); ctx.fillStyle = gradient; ctx.beginPath(); ctx.arc(bombX, bombY, bombRadius, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#8B4513"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(bombX, bombY - bombRadius - 2); ctx.quadraticCurveTo(bombX + 5, bombY - bombRadius - 16, bombX + 3, bombY - bombRadius - 20); ctx.stroke(); ctx.fillStyle = isFlashing ? "#ffff00" : "#ff8800"; ctx.shadowColor = isFlashing ? "#ffff00" : "#ff6600"; ctx.shadowBlur = isFlashing ? 12 : 6; ctx.beginPath(); ctx.arc(bombX + 3, bombY - bombRadius - 20, Math.max(1, isFlashing ? 5 : 4), 0, Math.PI * 2); ctx.fill(); ctx.restore(); } else if (a.timer > -35) { var progress = Math.abs(a.timer) / 35, cr = Math.max(1, a.maxRadius * progress); if (simulationStep && !a.particlesSpawned && progress > 0.05) { a.particlesSpawned = true; sfxArenaBombExplosion(); a.shakeTime = 25; } if (a.shakeTime > 0) { arenaShake = Math.max(arenaShake, 20); if (simulationStep) a.shakeTime--; } ctx.save(); ctx.globalCompositeOperation = 'lighter'; var grad = ctx.createRadialGradient(a.x, a.y, Math.max(0.1, cr * 0.1), a.x, a.y, cr); grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.15, '#ffff00'); grad.addColorStop(0.4, '#ff8800'); grad.addColorStop(0.7, '#ff0000'); grad.addColorStop(1, 'rgba(139,0,0,0)'); ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(a.x, a.y, cr, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = Math.max(0.1, 3 * (1 - progress)); for (var r = 0; r < 12; r++) { var angle = (r / 12) * Math.PI * 2; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(a.x + Math.cos(angle) * cr * 0.8, a.y + Math.sin(angle) * cr * 0.8); ctx.stroke(); } ctx.fillStyle = "#ffffff"; for (var ep = 0; ep < 50; ep++) { var eAngle = Math.random() * Math.PI * 2; ctx.beginPath(); ctx.arc(a.x + Math.cos(eAngle) * Math.random() * cr, a.y + Math.sin(eAngle) * Math.random() * cr, Math.max(0.1, 1 + Math.random() * 3), 0, Math.PI * 2); ctx.fill(); } ctx.restore(); if (simulationStep && !a.hit && invulnTimer <= 0 && !attackTimeStopped && !gurrenBurrowedNow) { var dioBombStandHit=false;var dioBombCtx=(typeof getBossContext==="function")?getBossContext():null;if(typeof window.dioAttackTouchesStand==="function"&&dioBombCtx)dioBombStandHit=window.dioAttackTouchesStand(dioBombCtx,{type:"bomb",x:a.x,y:a.y,radius:cr,timer:-1});var dx=heart.x-a.x,dy=arenaGetPlayerCollisionY()-a.y;if(dioBombStandHit){a.dioStandHitOnce=true;var geBombDamage=(typeof window.MBIsGoldExperienceNpcActive==="function"&&window.MBIsGoldExperienceNpcActive()&&typeof window.scaleStandBlockedDamage==="function")?window.scaleStandBlockedDamage(a.damage||30):Math.max(1,Math.floor((a.damage||30)*.4));applyHit(geBombDamage,"удар по стенду. Джорно получает " + (typeof window.MBGoldExperienceGetRedirectedDamagePercent === "function" ? window.MBGoldExperienceGetRedirectedDamagePercent(dioBombCtx) : 30) + "% урона",false,false,a);}else if(arenaPlayerTouchesCircle(a.x,a.y,cr)){applyHit(a.damage||30,"ВЗРЫВ!",false,false,a);a.hit=true;} } } else { if (simulationStep) attacks.splice(i, 1); } continue; }
+            if (a.type === "bomb") { if (simulationStep && !frozen && !attackTimeStopped) a.timer--; if (attackTimeStopped && a.timer <= 0) { ctx.save(); ctx.globalAlpha = 0.55; ctx.fillStyle = "#ff8800"; ctx.beginPath(); ctx.arc(a.x, a.y, Math.max(1, Math.min(a.maxRadius || 40, 18)), 0, Math.PI * 2); ctx.fill(); ctx.restore(); continue; } if (a.timer > 0) { ctx.save(); var isFlashing = Math.floor(a.timer / 6) % 2 === 0, bombX = a.x, bombY = a.y; var bombRadius = Math.max(1, 11 + Math.abs(Math.sin(a.timer * 0.45)) * 4); ctx.shadowColor = "#ff3333"; ctx.shadowBlur = mbArenaScaledShadowBlur(isFlashing ? 25 : 10); var gradient = ctx.createRadialGradient(bombX, bombY, Math.max(0.1, bombRadius * 0.2), bombX, bombY, bombRadius); gradient.addColorStop(0, '#ffffff'); gradient.addColorStop(0.3, '#ff6600'); gradient.addColorStop(0.7, '#ff0000'); gradient.addColorStop(1, '#990000'); ctx.fillStyle = gradient; ctx.beginPath(); ctx.arc(bombX, bombY, bombRadius, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#8B4513"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(bombX, bombY - bombRadius - 2); ctx.quadraticCurveTo(bombX + 5, bombY - bombRadius - 16, bombX + 3, bombY - bombRadius - 20); ctx.stroke(); ctx.fillStyle = isFlashing ? "#ffff00" : "#ff8800"; ctx.shadowColor = isFlashing ? "#ffff00" : "#ff6600"; ctx.shadowBlur = mbArenaScaledShadowBlur(isFlashing ? 12 : 6); ctx.beginPath(); ctx.arc(bombX + 3, bombY - bombRadius - 20, Math.max(1, isFlashing ? 5 : 4), 0, Math.PI * 2); ctx.fill(); ctx.restore(); } else if (a.timer > -35) { var progress = Math.abs(a.timer) / 35, cr = Math.max(1, a.maxRadius * progress); if (simulationStep && !a.particlesSpawned && progress > 0.05) { a.particlesSpawned = true; sfxArenaBombExplosion(); a.shakeTime = 25; } if (a.shakeTime > 0) { arenaShake = Math.max(arenaShake, 20); if (simulationStep) a.shakeTime--; } ctx.save(); ctx.globalCompositeOperation = 'lighter'; var grad = ctx.createRadialGradient(a.x, a.y, Math.max(0.1, cr * 0.1), a.x, a.y, cr); grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.15, '#ffff00'); grad.addColorStop(0.4, '#ff8800'); grad.addColorStop(0.7, '#ff0000'); grad.addColorStop(1, 'rgba(139,0,0,0)'); ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(a.x, a.y, cr, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = Math.max(0.1, 3 * (1 - progress)); for (var r = 0; r < 12; r++) { var angle = (r / 12) * Math.PI * 2; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(a.x + Math.cos(angle) * cr * 0.8, a.y + Math.sin(angle) * cr * 0.8); ctx.stroke(); } ctx.fillStyle = "#ffffff"; for (var ep = 0; ep < 50; ep++) { var eAngle = Math.random() * Math.PI * 2; ctx.beginPath(); ctx.arc(a.x + Math.cos(eAngle) * Math.random() * cr, a.y + Math.sin(eAngle) * Math.random() * cr, Math.max(0.1, 1 + Math.random() * 3), 0, Math.PI * 2); ctx.fill(); } ctx.restore(); if (simulationStep && !a.hit && invulnTimer <= 0 && !attackTimeStopped && !gurrenBurrowedNow) { var dioBombStandHit=false;var dioBombCtx=(typeof getBossContext==="function")?getBossContext():null;if(typeof window.dioAttackTouchesStand==="function"&&dioBombCtx)dioBombStandHit=window.dioAttackTouchesStand(dioBombCtx,{type:"bomb",x:a.x,y:a.y,radius:cr,timer:-1});var dx=heart.x-a.x,dy=arenaGetPlayerCollisionY()-a.y;if(dioBombStandHit){a.dioStandHitOnce=true;var geBombDamage=(typeof window.MBIsGoldExperienceNpcActive==="function"&&window.MBIsGoldExperienceNpcActive()&&typeof window.scaleStandBlockedDamage==="function")?window.scaleStandBlockedDamage(a.damage||30):Math.max(1,Math.floor((a.damage||30)*.4));applyHit(geBombDamage,"удар по стенду. Джорно получает " + (typeof window.MBGoldExperienceGetRedirectedDamagePercent === "function" ? window.MBGoldExperienceGetRedirectedDamagePercent(dioBombCtx) : 30) + "% урона",false,false,a);}else if(arenaPlayerTouchesCircle(a.x,a.y,cr)){applyHit(a.damage||30,"ВЗРЫВ!",false,false,a);a.hit=true;} } } else { if (simulationStep) attacks.splice(i, 1); } continue; }
             if (simulationStep && a.type !== "wall" && a.type !== "rainbow" && a.bouncesLeft !== undefined && a.bouncesLeft > 0 && !frozen && !attackTimeStopped) { var sz = a.size || (a.radius ? a.radius * 2 : 20); if (a.x < 4 && a.spd < 0) { a.spd = -a.spd; if (a.bouncesLeft !== Infinity) a.bouncesLeft--; sfxBounce(); } else if (a.x + sz > 396 && a.spd > 0) { a.spd = -a.spd; if (a.bouncesLeft !== Infinity) a.bouncesLeft--; sfxBounce(); } if (a.y < 4 && a.spdY < 0) { a.spdY = -a.spdY; if (a.bouncesLeft !== Infinity) a.bouncesLeft--; sfxBounce(); } else if (a.y + sz > 496 && a.spdY > 0) { a.spdY = -a.spdY; if (a.bouncesLeft !== Infinity) a.bouncesLeft--; sfxBounce(); } }
             var hit = false;
             var dioArenaCtx=(typeof getBossContext==="function")?getBossContext():null;
@@ -4366,12 +4373,12 @@ function renderArena() {
                 ctx.font="14px sans-serif"; ctx.textAlign="center"; ctx.fillText("🎈", drawAttackX, drawAttackY+5);
              } else if (a.type === "square" || a.type === "danger") { var sz = a.size || 20; ctx.translate(drawAttackX + sz / 2, drawAttackY + sz / 2); if (a.color === "#ff3333") { ctx.beginPath(); ctx.moveTo(0, -sz / 2); ctx.lineTo(sz / 2, sz / 2); ctx.lineTo(-sz / 2, sz / 2); ctx.closePath(); ctx.fill(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(0, -sz / 5); ctx.lineTo(sz / 5, sz / 3); ctx.lineTo(-sz / 5, sz / 3); ctx.closePath(); ctx.fill(); } else if (a.color === "#ff69b4") { ctx.fillRect(-sz / 2, -sz / 2, sz, sz); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.strokeRect(-sz / 4, -sz / 4, sz / 2, sz / 2); } else if (a.color === "#4499ff") { ctx.fillRect(-sz / 2, -sz / 2, sz, sz); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.strokeRect(-sz / 2 + 2, -sz / 2 + 2, sz - 4, sz - 4); ctx.fillStyle = "#fff"; ctx.fillRect(-sz / 4, -sz / 4, sz / 2, sz / 2); } else { ctx.fillRect(-sz / 2, -sz / 2, sz, sz); ctx.strokeStyle = "rgba(0,0,0,0.25)"; ctx.lineWidth = 1.5; ctx.strokeRect(-sz / 2 + 2, -sz / 2 + 2, sz - 4, sz - 4); ctx.fillStyle = "#fff"; ctx.fillRect(-sz / 4, -sz / 4, sz / 2, sz / 2); } }
             else if (a.type === "sword") { ctx.translate(drawAttackX, drawAttackY); ctx.rotate(a.angle || 0); ctx.globalAlpha = 0.4; ctx.beginPath(); ctx.moveTo(a.size + 3, 0); ctx.lineTo(0, a.width / 2 + 2); ctx.lineTo(-a.size - 3, 0); ctx.lineTo(0, -a.width / 2 - 2); ctx.fill(); ctx.globalAlpha = 1.0; ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(a.size, 0); ctx.lineTo(0, a.width / 4); ctx.lineTo(-a.size, 0); ctx.lineTo(0, -a.width / 4); ctx.fill(); }
-            else if (a.type === "circle" || a.type === "healCircle") { var circleR = Math.max(0.1, a.radius || 10); ctx.shadowColor = "#44ff44"; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(drawAttackX, drawAttackY, circleR, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "rgba(0,0,0,0.2)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(drawAttackX, drawAttackY, Math.max(0.1, circleR * 0.7), 0, Math.PI * 2); ctx.stroke(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(drawAttackX, drawAttackY, Math.max(0.1, circleR * 0.4), 0, Math.PI * 2); ctx.fill(); }
+            else if (a.type === "circle" || a.type === "healCircle") { var circleR = Math.max(0.1, a.radius || 10); ctx.shadowColor = "#44ff44"; ctx.shadowBlur = mbArenaScaledShadowBlur(12); ctx.beginPath(); ctx.arc(drawAttackX, drawAttackY, circleR, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "rgba(0,0,0,0.2)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(drawAttackX, drawAttackY, Math.max(0.1, circleR * 0.7), 0, Math.PI * 2); ctx.stroke(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(drawAttackX, drawAttackY, Math.max(0.1, circleR * 0.4), 0, Math.PI * 2); ctx.fill(); }
             else if (a.type === "rainbow") { var rainbowR = Math.max(0.1, a.radius || 10); ctx.beginPath(); ctx.arc(drawAttackX, drawAttackY, rainbowR, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "rgba(0,0,0,0.2)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(drawAttackX, drawAttackY, Math.max(0.1, rainbowR * 0.7), 0, Math.PI * 2); ctx.stroke(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(drawAttackX, drawAttackY, Math.max(0.1, rainbowR * 0.4), 0, Math.PI * 2); ctx.fill(); }
             ctx.restore();
         }
         if (typeof renderSuperVisuals === 'function') { ctx.save(); renderSuperVisuals(ctx); ctx.restore(); }
-        for (var i = arenaBlasters.length - 1; i >= 0; i--) { var b = arenaBlasters[i]; var blasterTimeStopped = timeStopped || (typeof dioShouldFreezeEntity === 'function' && dioShouldFreezeEntity(b)); var ac = b.color === "rainbow" ? "hsl(" + ((now / 2) % 360) + ",100%,60%)" : b.color; if (simulationStep && !frozen && !blasterTimeStopped) { if (b.state === "aiming") { b.timer--; if (b.timer <= 0) { b.state = "firing"; b.timer = 15; arenaShake = 18; sfxArenaBlasterFire(); } } else if (b.state === "firing") { b.timer--; if (b.timer <= 0) { b.state = "fading"; b.timer = 20; } } else if (b.state === "fading") { b.timer--; if (b.timer <= 0) arenaBlasters.splice(i, 1); } } if (b.state === "aiming") { if (simulationStep && !blasterTimeStopped && b.timer > 30) b.angle = Math.atan2(heart.y - b.y, heart.x - b.x); ctx.save(); ctx.globalAlpha = 0.2 + Math.abs(Math.sin(b.timer * 0.25)) * 0.2; ctx.strokeStyle = ac; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.lineDashOffset = -now / 40; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x + Math.cos(b.angle) * 800, b.y + Math.sin(b.angle) * 800); ctx.stroke(); ctx.setLineDash([]); ctx.restore(); } else if (b.state === "firing" || b.state === "fading") { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.shadowColor = ac; ctx.shadowBlur = 15; var bWidth = Math.max(1, b.width + 16 + Math.random() * 10); ctx.strokeStyle = ac; ctx.lineWidth = bWidth; ctx.globalAlpha = 0.3; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x + Math.cos(b.angle) * 800, b.y + Math.sin(b.angle) * 800); ctx.stroke(); ctx.lineWidth = Math.max(1, b.width); ctx.globalAlpha = 0.9; ctx.stroke(); ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(0.5, b.width * 0.4); ctx.globalAlpha = 1.0; ctx.stroke(); ctx.restore(); if (simulationStep && !b.hasHit && invulnTimer <= 0 && !frozen && !blasterTimeStopped) { var dx = heart.x - b.x, dy = arenaGetPlayerCollisionY() - b.y, dist = Math.abs(dx * Math.sin(b.angle) - dy * Math.cos(b.angle)); var dioBlastStand=null,dioBlastCtx=(typeof getBossContext==="function")?getBossContext():null;if(typeof window.getDioStandPosition==="function"&&dioBlastCtx)dioBlastStand=window.getDioStandPosition(dioBlastCtx);var dioStandDist=Infinity;if(dioBlastStand)dioStandDist=Math.abs((dioBlastStand.x-b.x)*Math.sin(b.angle)-(dioBlastStand.y-b.y)*Math.cos(b.angle));var dioBlastStandHit=typeof isDioOverHeavenMain==="function"&&isDioOverHeavenMain()&&dioStandDist<Math.max(1,b.width/2)+((dioBlastStand&&dioBlastStand.radius)||7);if(dioBlastStandHit){var sd=b.color==="rainbow"?Math.max(1,Math.floor(arenaMaxHP*.4)):(b.color==="#fff"?Math.floor(arenaBaseDmg*.8):((b.color==="#ffdd00"||b.color==="#ff3333")?Math.max(1,Math.floor(arenaBaseDmg*1.2)):Math.max(1,Math.floor(arenaBaseDmg*.4))));applyHit(sd,"удар по стенду. меньше урона");b.hasHit=true;}else if (arenaPlayerTouchesSegment(b.x,b.y,b.x+Math.cos(b.angle)*800,b.y+Math.sin(b.angle)*800,Math.max(1,b.width/2))) { var bdmg = 0, msg = ""; if (b.color === "rainbow") applyHit(arenaMaxHP, "ФАТАЛЬНО!", true, false, b); else if (b.color === "#fff") { bdmg = Math.floor(arenaBaseDmg * 2); msg = "ЛУЧ!"; } else if (b.color === "#ffdd00") { if (!heartWasMoving) { bdmg = Math.max(1, Math.floor(arenaBaseDmg * 3 / 4)); msg = "ЗАЩИТА!"; } else { bdmg = Math.floor(arenaBaseDmg * 3); msg = "ДВИЖЕНИЕ!"; } } else if (b.color === "#ff3333") { if (heartWasMoving) { bdmg = Math.max(1, Math.floor(arenaBaseDmg * 3 / 4)); msg = "ЗАЩИТА!"; } else { bdmg = Math.floor(arenaBaseDmg * 3); msg = "ЗАМЕР!"; } } if (bdmg > 0) applyHit(bdmg, msg, false, false, b); b.hasHit = true; } } } }
+        for (var i = arenaBlasters.length - 1; i >= 0; i--) { var b = arenaBlasters[i]; var blasterTimeStopped = timeStopped || (typeof dioShouldFreezeEntity === 'function' && dioShouldFreezeEntity(b)); var ac = b.color === "rainbow" ? "hsl(" + ((now / 2) % 360) + ",100%,60%)" : b.color; if (simulationStep && !frozen && !blasterTimeStopped) { if (b.state === "aiming") { b.timer--; if (b.timer <= 0) { b.state = "firing"; b.timer = 15; arenaShake = 18; sfxArenaBlasterFire(); } } else if (b.state === "firing") { b.timer--; if (b.timer <= 0) { b.state = "fading"; b.timer = 20; } } else if (b.state === "fading") { b.timer--; if (b.timer <= 0) arenaBlasters.splice(i, 1); } } if (b.state === "aiming") { if (simulationStep && !blasterTimeStopped && b.timer > 30) b.angle = Math.atan2(heart.y - b.y, heart.x - b.x); ctx.save(); ctx.globalAlpha = 0.2 + Math.abs(Math.sin(b.timer * 0.25)) * 0.2; ctx.strokeStyle = ac; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.lineDashOffset = -now / 40; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x + Math.cos(b.angle) * 800, b.y + Math.sin(b.angle) * 800); ctx.stroke(); ctx.setLineDash([]); ctx.restore(); } else if (b.state === "firing" || b.state === "fading") { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.shadowColor = ac; ctx.shadowBlur = mbArenaScaledShadowBlur(15); var bWidth = Math.max(1, b.width + 16 + Math.random() * 10); ctx.strokeStyle = ac; ctx.lineWidth = bWidth; ctx.globalAlpha = 0.3; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x + Math.cos(b.angle) * 800, b.y + Math.sin(b.angle) * 800); ctx.stroke(); ctx.lineWidth = Math.max(1, b.width); ctx.globalAlpha = 0.9; ctx.stroke(); ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(0.5, b.width * 0.4); ctx.globalAlpha = 1.0; ctx.stroke(); ctx.restore(); if (simulationStep && !b.hasHit && invulnTimer <= 0 && !frozen && !blasterTimeStopped) { var dx = heart.x - b.x, dy = arenaGetPlayerCollisionY() - b.y, dist = Math.abs(dx * Math.sin(b.angle) - dy * Math.cos(b.angle)); var dioBlastStand=null,dioBlastCtx=(typeof getBossContext==="function")?getBossContext():null;if(typeof window.getDioStandPosition==="function"&&dioBlastCtx)dioBlastStand=window.getDioStandPosition(dioBlastCtx);var dioStandDist=Infinity;if(dioBlastStand)dioStandDist=Math.abs((dioBlastStand.x-b.x)*Math.sin(b.angle)-(dioBlastStand.y-b.y)*Math.cos(b.angle));var dioBlastStandHit=typeof isDioOverHeavenMain==="function"&&isDioOverHeavenMain()&&dioStandDist<Math.max(1,b.width/2)+((dioBlastStand&&dioBlastStand.radius)||7);if(dioBlastStandHit){var sd=b.color==="rainbow"?Math.max(1,Math.floor(arenaMaxHP*.4)):(b.color==="#fff"?Math.floor(arenaBaseDmg*.8):((b.color==="#ffdd00"||b.color==="#ff3333")?Math.max(1,Math.floor(arenaBaseDmg*1.2)):Math.max(1,Math.floor(arenaBaseDmg*.4))));applyHit(sd,"удар по стенду. меньше урона");b.hasHit=true;}else if (arenaPlayerTouchesSegment(b.x,b.y,b.x+Math.cos(b.angle)*800,b.y+Math.sin(b.angle)*800,Math.max(1,b.width/2))) { var bdmg = 0, msg = ""; if (b.color === "rainbow") applyHit(arenaMaxHP, "ФАТАЛЬНО!", true, false, b); else if (b.color === "#fff") { bdmg = Math.floor(arenaBaseDmg * 2); msg = "ЛУЧ!"; } else if (b.color === "#ffdd00") { if (!heartWasMoving) { bdmg = Math.max(1, Math.floor(arenaBaseDmg * 3 / 4)); msg = "ЗАЩИТА!"; } else { bdmg = Math.floor(arenaBaseDmg * 3); msg = "ДВИЖЕНИЕ!"; } } else if (b.color === "#ff3333") { if (heartWasMoving) { bdmg = Math.max(1, Math.floor(arenaBaseDmg * 3 / 4)); msg = "ЗАЩИТА!"; } else { bdmg = Math.floor(arenaBaseDmg * 3); msg = "ЗАМЕР!"; } } if (bdmg > 0) applyHit(bdmg, msg, false, false, b); b.hasHit = true; } } } }
     // ★ DIO: визуал остановки должен рисоваться даже тогда, когда основной цикл атак заморожен.
     // Раньше renderSuperVisuals находился внутри dodge-блока и при time stop вообще не вызывался.
     if (typeof _superState !== 'undefined' &&
@@ -4399,7 +4406,7 @@ function renderArena() {
             ctx.save();
             var digPulse = 1 + Math.sin(now/42)*0.07;
             ctx.globalAlpha = 0.88;
-            ctx.shadowColor = "#b98b5b"; ctx.shadowBlur = 16;
+            ctx.shadowColor = "#b98b5b"; ctx.shadowBlur = mbArenaScaledShadowBlur(16);
             var dirtGrad = ctx.createRadialGradient(0,2,2,0,3,28);
             dirtGrad.addColorStop(0,"#bd8a55"); dirtGrad.addColorStop(0.58,"#69452d"); dirtGrad.addColorStop(1,"#382719");
             ctx.fillStyle = dirtGrad;
@@ -4431,7 +4438,7 @@ function renderArena() {
                 window.MBDrawGurrenForm1Model(ctx,0,0,gurrenBaseSize,gurrenScale,0))) {
                 ctx.save();
                 ctx.scale(gurrenScale, gurrenScale);
-                ctx.shadowColor = "#ff672d"; ctx.shadowBlur = 13;
+                ctx.shadowColor = "#ff672d"; ctx.shadowBlur = mbArenaScaledShadowBlur(13);
                 var gurrenHeartGrad = ctx.createLinearGradient(-9, -11, 12, 10);
                 gurrenHeartGrad.addColorStop(0, "#ffb15c");
                 gurrenHeartGrad.addColorStop(0.48, "#e33c28");
@@ -4447,7 +4454,7 @@ function renderArena() {
                 ctx.strokeStyle = "#ffe0a6"; ctx.lineWidth = 1.2; ctx.stroke();
                 ctx.save(); ctx.translate(0,-8);
                 var gurrenDrillHeight = gurrenLevel >= 2 ? 11 : 18;
-                ctx.shadowColor = "#e7d4b7"; ctx.shadowBlur = 9;
+                ctx.shadowColor = "#e7d4b7"; ctx.shadowBlur = mbArenaScaledShadowBlur(9);
                 var gurrenDrillGrad = ctx.createLinearGradient(-3,0,3,-gurrenDrillHeight);
                 gurrenDrillGrad.addColorStop(0,"#6b7079"); gurrenDrillGrad.addColorStop(0.48,"#e8edf0"); gurrenDrillGrad.addColorStop(1,"#ffffff");
                 ctx.fillStyle = gurrenDrillGrad; ctx.strokeStyle = "#6b392c"; ctx.lineWidth = 1.1;
@@ -4483,7 +4490,7 @@ function renderArena() {
             antiSpiralHeartGrad.addColorStop(0, "#b9f3ff");
             antiSpiralHeartGrad.addColorStop(0.45, "#20b8ff");
             antiSpiralHeartGrad.addColorStop(1, "#0645d8");
-            ctx.shadowColor = "#26bfff"; ctx.shadowBlur = 16;
+            ctx.shadowColor = "#26bfff"; ctx.shadowBlur = mbArenaScaledShadowBlur(16);
             ctx.fillStyle = antiSpiralHeartGrad;
             ctx.beginPath();
             ctx.moveTo(0, 7);
@@ -4492,7 +4499,7 @@ function renderArena() {
             ctx.bezierCurveTo(3, -12, 9, -11, 9, -5);
             ctx.bezierCurveTo(9, -1, 3, 4, 0, 7);
             ctx.closePath(); ctx.fill();
-            ctx.shadowBlur = 0; ctx.strokeStyle = "#d9f8ff"; ctx.lineWidth = 1.2; ctx.stroke();
+            ctx.shadowBlur = mbArenaScaledShadowBlur(0); ctx.strokeStyle = "#d9f8ff"; ctx.lineWidth = 1.2; ctx.stroke();
         } else if (!drawSecretHeartTexture(ctx, 0, 0, heart.size, getSecretHeartMainCardName(), {rotation: 0, movementRotation: heartRotation, moving: heartWasMoving, facingRight: heartFacingRight, damaged: invulnTimer > 0})) {
             var heartGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 8);
             heartGrad.addColorStop(0, '#ff4444'); heartGrad.addColorStop(1, '#990000');
@@ -4510,10 +4517,10 @@ function renderArena() {
             ctx.restore();
         }
     }
-    } else if (arenaPhase === "attack") { for (var i = 0; i < arenaClickTargets.length; i++) { var t = arenaClickTargets[i]; if (t.hit) continue; t.pulse += 0.12 * renderDeltaScale; var r = Math.max(0.1, t.radius + Math.sin(t.pulse) * 3); ctx.save(); var glowPulse = Math.sin(now / 300 + i) * 0.3 + 0.7; var grad = ctx.createRadialGradient(t.x, t.y, 2, t.x, t.y, r); grad.addColorStop(0, "rgba(255,255,255,0.4)"); grad.addColorStop(0.7, "rgba(255,221,0,0.15)"); grad.addColorStop(1, "rgba(255,221,0,0)"); ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(t.x, t.y, r, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#ffdd00"; ctx.lineWidth = 2; ctx.shadowColor = "#ffdd00"; ctx.shadowBlur = 8 * glowPulse; ctx.beginPath(); ctx.arc(t.x, t.y, Math.max(0.1, t.radius), 0, Math.PI * 2); ctx.stroke(); ctx.restore(); } }
+    } else if (arenaPhase === "attack") { for (var i = 0; i < arenaClickTargets.length; i++) { var t = arenaClickTargets[i]; if (t.hit) continue; t.pulse += 0.12 * renderDeltaScale; var r = Math.max(0.1, t.radius + Math.sin(t.pulse) * 3); ctx.save(); var glowPulse = Math.sin(now / 300 + i) * 0.3 + 0.7; var grad = ctx.createRadialGradient(t.x, t.y, 2, t.x, t.y, r); grad.addColorStop(0, "rgba(255,255,255,0.4)"); grad.addColorStop(0.7, "rgba(255,221,0,0.15)"); grad.addColorStop(1, "rgba(255,221,0,0)"); ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(t.x, t.y, r, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#ffdd00"; ctx.lineWidth = 2; ctx.shadowColor = "#ffdd00"; ctx.shadowBlur = mbArenaScaledShadowBlur(8 * glowPulse); ctx.beginPath(); ctx.arc(t.x, t.y, Math.max(0.1, t.radius), 0, Math.PI * 2); ctx.stroke(); ctx.restore(); } }
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (var i = arenaParticles.length - 1; i >= 0; i--) { var p = arenaParticles[i]; p.x += p.vx * renderDeltaScale; p.y += p.vy * renderDeltaScale; p.vx *= Math.pow(0.95, renderDeltaScale); p.vy *= Math.pow(0.95, renderDeltaScale); p.life -= renderDeltaScale; var ratio = Math.max(0, p.life / p.maxLife); if (!p.isLightning) { var pSize = Math.max(0.1, p.size * ratio); ctx.fillStyle = p.color; ctx.globalAlpha = Math.max(0, ratio); ctx.beginPath(); ctx.arc(p.x, p.y, pSize, 0, Math.PI * 2); ctx.fill(); } if (p.life <= 0 && simulationStep) arenaParticles.splice(i, 1); } ctx.restore();
     ctx.save(); for (var i = arenaShockwaves.length - 1; i >= 0; i--) { var sw = arenaShockwaves[i]; sw.r += sw.v * renderDeltaScale; sw.life -= renderDeltaScale; var ratio = Math.max(0, sw.life / sw.maxLife); var swR = Math.max(0.1, sw.r); ctx.strokeStyle = sw.color; ctx.lineWidth = Math.max(0.1, 2.5 * ratio); ctx.globalAlpha = ratio; ctx.beginPath(); ctx.arc(sw.x, sw.y, swR, 0, Math.PI * 2); ctx.stroke(); if (sw.life <= 0 && simulationStep) arenaShockwaves.splice(i, 1); } ctx.restore();
-    ctx.save(); for (var i = floatingTexts.length - 1; i >= 0; i--) { var ft = floatingTexts[i]; ft.y += ft.vy * renderDeltaScale; ft.x += (ft.vx || 0) * renderDeltaScale; ft.life -= renderDeltaScale; ctx.fillStyle = ft.color; if (typeof _superState !== 'undefined' && _superState.takabaLaughText) ft.text = "ХА-ХА-ХА"; ctx.globalAlpha = Math.max(0, ft.life / 50); ctx.font = "bold 14px monospace"; ctx.shadowColor = ft.color; ctx.shadowBlur = 4; ctx.textAlign = "center"; ctx.fillText(ft.text, ft.x, ft.y); if (ft.life <= 0 && simulationStep) floatingTexts.splice(i, 1); } ctx.restore();
+    ctx.save(); for (var i = floatingTexts.length - 1; i >= 0; i--) { var ft = floatingTexts[i]; ft.y += ft.vy * renderDeltaScale; ft.x += (ft.vx || 0) * renderDeltaScale; ft.life -= renderDeltaScale; ctx.fillStyle = ft.color; if (typeof _superState !== 'undefined' && _superState.takabaLaughText) ft.text = "ХА-ХА-ХА"; ctx.globalAlpha = Math.max(0, ft.life / 50); ctx.font = "bold 14px monospace"; ctx.shadowColor = ft.color; ctx.shadowBlur = mbArenaScaledShadowBlur(4); ctx.textAlign = "center"; ctx.fillText(ft.text, ft.x, ft.y); if (ft.life <= 0 && simulationStep) floatingTexts.splice(i, 1); } ctx.restore();
     if (typeof _superState !== 'undefined' && _superState.dandyLava > 0) { ctx.save(); for (var i = 0; i < 60; i++) { var lx = Math.random() * 400, ly = 460 + Math.random() * 40; ctx.fillStyle = "#ff4400"; ctx.globalAlpha = 0.6 + Math.random() * 0.4; ctx.beginPath(); ctx.arc(lx, ly, 2 + Math.random() * 4, 0, Math.PI * 2); ctx.fill(); } ctx.restore(); if (simulationStep && heart.y > 420) { applyHit(3, "ЛАВА!"); } }
 
     if (simulationStep && isGERUniqueMixTraining()) updateGERUniqueTrainingAttacks(now);
