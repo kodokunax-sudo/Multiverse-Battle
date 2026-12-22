@@ -1614,7 +1614,10 @@ window.MBArenaGetCompanionThreats = function () {
             add(blade, "blade", {
                 type: "circle", x: blade.x, y: blade.y,
                 vx: bladeVx, vy: bladeVy, size: 68, radius: 34, hitRadius: 34,
-                _mbGEProjectile: true,
+                _mbGEProjectile: true, _mbGEPathModel: "arenaReturningBlade",
+                _mbGEAgeMs: Math.max(0, bladeAge),
+                ox: blade.ox, oy: blade.oy, tx: blade.tx, ty: blade.ty,
+                curveX: blade.curveX, curveY: blade.curveY,
                 warningTimer: Math.max(0, -bladeAge / 16.667),
                 life: Math.max(1, (2050 - Math.max(0, bladeAge)) / 16.667),
                 _mbGELifeFrames: Math.max(1, (2050 - Math.max(0, bladeAge)) / 16.667),
@@ -1668,7 +1671,8 @@ window.MBArenaGetCompanionThreats = function () {
                 vx: Number(gear.vx) || 0, vy: Number(gear.vy) || 0,
                 size: (Number(gear.r) || 22) * 2,
                 radius: Number(gear.r) || 22, hitRadius: (Number(gear.r) || 22) + 2,
-                _mbGEProjectile: true, damage: damage, state: "active"
+                _mbGEProjectile: true, bouncesLeft: Infinity,
+                damage: damage, state: "active"
             });
         }
     } else if (st.type === 19) {
