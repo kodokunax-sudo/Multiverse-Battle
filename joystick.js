@@ -105,7 +105,9 @@
         }
     }, { passive: false });
 
-    // Следим за состоянием боя и ставим класс на body
+    // Detect boss-fight transitions once and notify non-combat UI systems.
+    // Those systems suspend their recurring timers during combat and refresh on exit.
+    var mbBossCombatUiActive = false;
     setInterval(function() {
         var inBattle = false;
         try {
@@ -118,11 +120,19 @@
                 (typeof window.getAntiSpiralBossActive === 'function' && window.getAntiSpiralBossActive())
             );
         } catch(err) {}
-        
-        if (inBattle && !document.body.classList.contains('battle-active')) {
-            document.body.classList.add('battle-active');
-        } else if (!inBattle && document.body.classList.contains('battle-active')) {
-            document.body.classList.remove('battle-active');
+
+        if (inBattle) {
+            if (!document.body.classList.contains('battle-active')) document.body.classList.add('battle-active');
+            if (!mbBossCombatUiActive) {
+                mbBossCombatUiActive = true;
+                window.dispatchEvent(new Event('mb:boss-combat-start'));
+            }
+        } else {
+            if (document.body.classList.contains('battle-active')) document.body.classList.remove('battle-active');
+            if (mbBossCombatUiActive) {
+                mbBossCombatUiActive = false;
+                window.dispatchEvent(new Event('mb:boss-combat-end'));
+            }
         }
     }, 150);
 
@@ -1106,9 +1116,26 @@
         patchRWBPlayer();
     }
 
-    setTimeout(tryPatches, 800);
-    setTimeout(tryPatches, 2000);
-    setInterval(tryPatches, 3000);
+    var joystickPatchRetryInterval = null;
+    function stopJoystickPatchPolling() {
+        if (joystickPatchRetryInterval !== null) {
+            clearInterval(joystickPatchRetryInterval);
+            joystickPatchRetryInterval = null;
+        }
+    }
+    function startJoystickPatchPolling() {
+        if (document.body && document.body.classList.contains('battle-active')) return;
+        tryPatches();
+        if (joystickPatchRetryInterval === null) {
+            joystickPatchRetryInterval = setInterval(tryPatches, 3000);
+        }
+    }
+    window.addEventListener('mb:boss-combat-start', stopJoystickPatchPolling);
+    window.addEventListener('mb:boss-combat-end', startJoystickPatchPolling);
+
+    setTimeout(function() { if (!(document.body && document.body.classList.contains('battle-active'))) tryPatches(); }, 800);
+    setTimeout(function() { if (!(document.body && document.body.classList.contains('battle-active'))) tryPatches(); }, 2000);
+    startJoystickPatchPolling();
 
     // ============================================================
     // ЭКСПОРТ
