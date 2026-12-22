@@ -10,6 +10,7 @@ function isTakabaInActiveTeam() {
     } catch(e) { return false; }
 }
 
+var mbTakabaDisplayCache = { visible: null, confidenceText: null, levelText: null, width: null, background: null };
 function updateTakabaConfidenceDisplay() {
     var el = document.getElementById("takabaConfidenceGlobal");
     if (!el) return;
@@ -23,7 +24,8 @@ function updateTakabaConfidenceDisplay() {
     );
 
     if (!visible) {
-        el.style.display = "none";
+        if (mbTakabaDisplayCache.visible !== false && el.style.display !== "none") el.style.display = "none";
+        mbTakabaDisplayCache.visible = false;
         return;
     }
 
@@ -39,13 +41,30 @@ function updateTakabaConfidenceDisplay() {
     var bar = el.querySelector(".takaba-confidence-fill");
     var text = el.querySelector(".takaba-confidence-value");
     var lvl = el.querySelector(".takaba-confidence-level");
+    var confidenceText = Math.floor(confidence) + "%";
+    var levelText = "УР. " + level;
+    var width = confidence + "%";
+    var background = "linear-gradient(90deg, #9b59b6, " + color + ")";
 
-    if (text) text.innerText = Math.floor(confidence) + "%";
-    if (lvl) lvl.innerText = "УР. " + level;
-    if (bar) {
-        bar.style.width = confidence + "%";
-        bar.style.background = "linear-gradient(90deg, #9b59b6, " + color + ")";
+    // The boss renderer calls this every frame. Avoid touching the DOM unless
+    // the displayed value really changed, reducing style/layout churn.
+    if (text && (mbTakabaDisplayCache.confidenceText !== confidenceText || text.textContent !== confidenceText)) {
+        text.textContent = confidenceText;
     }
+    if (lvl && (mbTakabaDisplayCache.levelText !== levelText || lvl.textContent !== levelText)) {
+        lvl.textContent = levelText;
+    }
+    if (bar && (mbTakabaDisplayCache.width !== width || bar.style.width !== width)) {
+        bar.style.width = width;
+    }
+    if (bar && (mbTakabaDisplayCache.background !== background || bar.style.background !== background)) {
+        bar.style.background = background;
+    }
+    mbTakabaDisplayCache.visible = true;
+    mbTakabaDisplayCache.confidenceText = confidenceText;
+    mbTakabaDisplayCache.levelText = levelText;
+    mbTakabaDisplayCache.width = width;
+    mbTakabaDisplayCache.background = background;
 }
 
 function ensureTakabaConfidenceDisplay() {
