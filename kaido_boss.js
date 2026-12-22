@@ -563,10 +563,10 @@ function updateAttack(now,dt) {
       aimBossAt(a.orbitStartX,a.orbitStartY,dt);
     }else{
       var elapsed=clamp(now-a.rotateStart,0,5000),rotationT=elapsed/5000;
-      a.angle=KAIDO_ORBIT_START_ANGLE+rotationT*Math.PI*2*1.15;
+      a.angle=KAIDO_ORBIT_START_ANGLE+rotationT*Math.PI*3;
       setBossOnOrbit(a.angle,dt);
       while(now<a.end&&now>=a.nextSlashAt) {
-        var boostedRow=(a.rowIndex%2)===1,rowSpeed=145*(boostedRow?1.5:1),rowSize=boostedRow?42:28;
+        var boostedRow=(a.rowIndex%2)===1,rowSpeed=145*(boostedRow?1.5:1),rowSize=boostedRow?28:28;
         for(var i=0;i<9;i++)addSlash(S.boss.x,S.boss.y,i*40*Math.PI/180,rowSpeed,rowSize,"slash");
         a.rowIndex++;a.nextSlashAt+=1000;
         startSlashSound(now);
@@ -673,7 +673,7 @@ function updateAttack(now,dt) {
       var orbitStartX=a.cx+Math.cos(KAIDO_ORBIT_START_ANGLE)*KAIDO_ORBIT_RADIUS,orbitStartY=a.cy+Math.sin(KAIDO_ORBIT_START_ANGLE)*KAIDO_ORBIT_RADIUS;
       S.boss.x=a.originX+(orbitStartX-a.originX)*vortexApproachEase;S.boss.y=a.originY+(orbitStartY-a.originY)*vortexApproachEase;
       aimBossAt(orbitStartX,orbitStartY,dt);
-    }else if(now<a.spinEnd){var vortexSpinT=(now-a.spinStart)/2000;setBossOnOrbit(KAIDO_ORBIT_START_ANGLE+vortexSpinT*Math.PI*2,dt);}
+    }else if(now<a.spinEnd){var vortexSpinT=(now-a.spinStart)/1000;setBossOnOrbit(KAIDO_ORBIT_START_ANGLE+vortexSpinT*Math.PI*3,dt);}
     else if(!a.launched){a.launched=true;var launchDx=player().x-a.cx,launchDy=player().y-a.cy,launchLen=Math.hypot(launchDx,launchDy)||1;S.vortexHazards.push({x:a.cx,y:a.cy,vx:launchDx/launchLen*VORTEX_SPEED,vy:launchDy/launchLen*VORTEX_SPEED,angle:0,end:now+5000,nextDamageAt:0,seeking:true,latched:false,hitRadius:VORTEX_HIT_RADIUS,pullRadius:VORTEX_PULL_RADIUS,pulledSlashes:[]});var roarReadyAt=Number(S.cooldowns.roar)||now;S.cooldowns.roar=Math.max(now,roarReadyAt-2000);S.roarBoostUntil=now+3000;S.attack=null;S.nextAttackAt=now+VORTEX_PAUSE;}
   } else if(a.type==="grabWarning") {
     if(now<a.end)aimGrabLine(a);
@@ -909,7 +909,7 @@ function drawBeastFireGifs(now){
 }
 function drawAttackEffects(now) {
   var a=S.attack;
-  if(a&&a.type==="vortexSlash"){image("vortex",a.cx-24,a.cy-24,48,48,1,(a.vortexAngle||0)+VORTEX_ROTATION_OFFSET);} else if(a&&a.type==="vortex"&&!a.launched){image("vortex",a.cx-24,a.cy-24,48,48,1,(S.now-a.start)*.012+VORTEX_ROTATION_OFFSET);}
+  if(a&&a.type==="vortexSlash"){image("vortex",a.cx-36,a.cy-36,72,72,1,(a.vortexAngle||0)+VORTEX_ROTATION_OFFSET);} else if(a&&a.type==="vortex"&&!a.launched){image("vortex",a.cx-24,a.cy-24,48,48,1,(S.now-a.start)*.012+VORTEX_ROTATION_OFFSET);}
   S.vortexHazards.forEach(function(v){var z=VORTEX_RENDER_SIZE;image("vortex",v.x-z/2,v.y-z/2,z,z,1,v.angle+VORTEX_ROTATION_OFFSET);});
   if(a&&a.type==="beastWill")drawBeastWillEffects(now);
   if(a&&a.type==="rumble")a.waves.forEach(function(w){
