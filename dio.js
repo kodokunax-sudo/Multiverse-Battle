@@ -422,14 +422,17 @@ function drawDioStandVisual(c,x,y,size){
  if(!c)return false;
  var img=dioGetStandModelImage();
  if(img){
-  // Исходное сердце THE WORLD занимало контур 18×18 при scale 0.84.
-  // PNG вписывается именно в эту рамку и рисуется в том же центре.
-  var maxDimension=18*0.84;
-  var fit=Math.min(maxDimension/img.naturalWidth,maxDimension/img.naturalHeight);
+  // Используем тот же fit, что у боевых спрайтов Роджера: 2.65×3.2 от size.
+  // Сам PNG рисуется без glow, чтобы тонкие контуры не размывались.
+  var spriteSize=Math.max(8,Number(size)||10);
+  var maxW=Math.max(16,spriteSize*2.65);
+  var maxH=Math.max(24,spriteSize*3.2);
+  var fit=Math.min(maxW/img.naturalWidth,maxH/img.naturalHeight);
   var w=img.naturalWidth*fit,h=img.naturalHeight*fit;
   c.save();
-  c.shadowColor="#ffffff";
-  c.shadowBlur=13;
+  c.imageSmoothingEnabled=true;
+  c.imageSmoothingQuality="high";
+  c.shadowBlur=0;
   c.drawImage(img,(Number(x)||0)-w/2,(Number(y)||0)-h/2,w,h);
   c.restore();
   return true;
@@ -443,12 +446,11 @@ window.drawDioStandVisual=drawDioStandVisual;
 function dioGetStandPosition(ctxB){
  ctxB=ctxB||((typeof getBossContext==="function")?getBossContext():null);if(!ctxB||typeof ctxB.getHeartX!=="function"||typeof ctxB.getHeartY!=="function")return null;
  var px=Number(ctxB.getHeartX())||0,py=Number(ctxB.getHeartY())||0;
- if(typeof _superState!=="undefined"&&_superState.dioMudaActive&&_superState.dioMudaMode==="melee"&&isFinite(Number(_superState.dioMudaStandX))&&isFinite(Number(_superState.dioMudaStandY)))return{x:Number(_superState.dioMudaStandX),y:Number(_superState.dioMudaStandY),radius:7};
- // Совпадает с прежним положением декоративного сердца в battle.js:
- // translate(size * 0.95, -size * 0.35) относительно центра игрока.
+ if(typeof _superState!=="undefined"&&_superState.dioMudaActive&&_superState.dioMudaMode==="melee"&&isFinite(Number(_superState.dioMudaStandX))&&isFinite(Number(_superState.dioMudaStandY)))return{x:Number(_superState.dioMudaStandX),y:Number(_superState.dioMudaStandY),radius:13};
+ // Центр PNG вынесен вправо, чтобы крупный спрайт не перекрывал модель ДИО.
  var playerSize=ctxB.getHeartSize?Number(ctxB.getHeartSize()):14;
  if(!isFinite(playerSize)||playerSize<=0)playerSize=14;
- return{x:px+playerSize*0.95,y:py-2-playerSize*0.35,radius:7};
+ return{x:px+playerSize*1.65,y:py-2-playerSize*0.35,radius:Math.max(7,playerSize*1.05)};
 }
 window.getDioStandPosition=dioGetStandPosition;
 function dioIsKnifeWindupActive(){return typeof _superState!=="undefined"&&!!_superState.dioMudaActive&&_superState.dioMudaMode==="knives"&&performance.now()-(_superState.dioMudaStartedAt||0)<2000;}
