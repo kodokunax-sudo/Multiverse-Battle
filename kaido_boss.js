@@ -327,20 +327,20 @@ function attackRoar(now) {
 function attackBeastWill(now){
   var count=5+Math.floor(Math.random()*6),marks=[],MARK_RADIUS=52.5,MARK_SPACING=105;
   function canPlace(x,y){
-    x=clamp(x,MARK_RADIUS,400-MARK_RADIUS);y=clamp(y,250+MARK_RADIUS,500-MARK_RADIUS-15);
+    x=clamp(x,MARK_RADIUS,400-MARK_RADIUS);y=clamp(y,350+MARK_RADIUS,500-MARK_RADIUS-15);
     for(var i=0;i<marks.length;i++)if(Math.hypot(x-marks[i].x,y-marks[i].y)<MARK_SPACING)return null;
     return {x:x,y:y,radius:MARK_RADIUS,struck:false,lightningAt:0,trajectory:false};
   }
   function placeRandom(){
     for(var attempt=0;attempt<1200;attempt++){
-      var placed=canPlace(35+Math.random()*330,250+Math.random()*183);
+      var placed=canPlace(35+Math.random()*330,350+Math.random()*80);
       if(placed){marks.push(placed);return true;}
     }
     return false;
   }
   // Три первые отметки нацелены на текущее положение игрока в нижней части арены.
   // Положение фиксируется один раз при начале атаки, без отслеживания движения.
-  var p=player(),targetX=clamp(p.x,MARK_RADIUS,400-MARK_RADIUS),targetY=clamp(p.y,250+MARK_RADIUS,500-MARK_RADIUS-15);
+  var p=player(),targetX=clamp(p.x,MARK_RADIUS,400-MARK_RADIUS),targetY=clamp(p.y,350+MARK_RADIUS,500-MARK_RADIUS-15);
   var targetedOffsets=[0,-112,112];
   for(var ti=0;ti<3;ti++){
     var placed=canPlace(targetX+targetedOffsets[ti],targetY);
@@ -355,7 +355,7 @@ function attackBeastWill(now){
   }
   var attempts=0;
   while(marks.length<count&&attempts<15000){attempts++;placeRandom();}
-  S.attack={type:"beastWill",start:now,end:now+count*250+500,marks:marks,warningUntil:now+250,nextStrikeAt:now+250,nextWaveAt:now,strikeCount:0,lightning:null};
+  S.attack={type:"beastWill",start:now,end:now+count*250+500,marks:marks,warningUntil:now+250,nextStrikeAt:now+250,nextWaveAt:now,strikeCount:0,lightning:null,lastLightningAt:0,rowIndex:0};
   S.cooldowns.beastWill=now+BEAST_WILL_COOLDOWN;S.boss.shakeUntil=S.attack.end;play("rumble",true);
 }
 function attackRumble(now){
@@ -555,12 +555,14 @@ function updateAttack(now,dt) {
       aimBossAt(a.cx,a.cy,dt);
     }else{
       var elapsed=clamp(now-a.rotateStart,0,5000),rotationT=elapsed/5000;
-      a.angle=elapsed/1000*Math.PI*2*1.15;
+      a.angle=elapsed/1000*Math.PI*2*1.15;a.cx=S.boss.x;a.cy=S.boss.y;
       // Непрерывный маршрут без пауз: центр -> правый край -> левый край -> центр.
       var travelX=rotationT<.25?200+125*(rotationT/.25):rotationT<.75?325-250*((rotationT-.25)/.5):75+125*((rotationT-.75)/.25);
       S.boss.x=travelX+Math.cos(a.angle)*12;S.boss.y=a.cy+Math.sin(a.angle)*18;S.boss.angle=a.angle+Math.PI/2;
       if(now<a.end&&Math.floor(elapsed/1000)>Math.floor((elapsed-dt*1000)/1000)) {
-        for(var i=0;i<18;i++)addSlash(a.cx,a.cy,i*20*Math.PI/180,145,14,"slash");
+        var boostedRow=(a.rowIndex%2)===1,rowSpeed=145*(boostedRow?1.5:1),rowSize=14*(boostedRow?1.25:1);
+        for(var i=0;i<9;i++)addSlash(S.boss.x,S.boss.y,i*40*Math.PI/180,rowSpeed,rowSize,"slash");
+        a.rowIndex++;
         startSlashSound(now);
       }
     }
@@ -597,7 +599,7 @@ function updateAttack(now,dt) {
           player().vx+=kx/kl*1.55;player().vy+=ky/kl*1.55;
         }
         mark.fireAt=now+300;mark.fireDuration=(2+Math.floor(Math.random()*4))*1000;
-        a.lightning={x:mark.x,y:mark.y,at:now,seed:Math.random()};play("beastLightning",true);
+        a.lightning={x:mark.x,y:mark.y,at:now,seed:Math.random()};a.lastLightningAt=now;play("beastLightning",true);
         a.strikeCount++;a.nextStrikeAt=now+250;
       }
     }
@@ -608,7 +610,7 @@ function updateAttack(now,dt) {
         S.beastFires.push({x:fm.x,y:fm.y,radius:fm.radius,spawnAt:fm.fireAt,endAt:fm.fireAt+fm.fireDuration,spawned:false,nextDamageAt:fm.fireAt});
       }
     }
-    if(a.strikeCount>=a.marks.length){S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
+    if(a.strikeCount>=a.marks.length&&now>=(a.lastLightningAt||0)+320){S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
   } else if(a.type==="roar") {
     S.boss.shakeUntil=a.end;
     aimBossAt(player().x,player().y,dt);
