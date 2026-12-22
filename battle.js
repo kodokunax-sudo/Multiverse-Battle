@@ -405,14 +405,18 @@ function playArenaSound(frequency, type, duration, volume, detune) {
 }
 
 function startArenaAmbient() {
-    if (arenaAmbientSoundInterval) return;
-    arenaAmbientSoundInterval = setInterval(function() {
-        if (!arenaActive) { clearInterval(arenaAmbientSoundInterval); arenaAmbientSoundInterval = null; return; }
-        playArenaSound(30 + Math.random() * 15, 'sine', 2.0, 0.03);
-    }, 3000);
+    // The old 3-second ambient timer created a fresh oscillator and GainNode
+    // during every ordinary boss fight. Avoid periodic audio-node allocation
+    // on the render thread; boss music and attack SFX remain unchanged.
+    stopArenaAmbient();
 }
 
-function stopArenaAmbient() { if (arenaAmbientSoundInterval) { clearInterval(arenaAmbientSoundInterval); arenaAmbientSoundInterval = null; } }
+function stopArenaAmbient() {
+    if (arenaAmbientSoundInterval) {
+        clearInterval(arenaAmbientSoundInterval);
+        arenaAmbientSoundInterval = null;
+    }
+}
 
 // ====== ЗВУКИ ======
 function sfxWhiteWalls() { playArenaSound(80, 'sawtooth', 0.5, 0.08); setTimeout(function() { playArenaSound(60, 'sawtooth', 0.4, 0.06); }, 150); setTimeout(function() { playArenaSound(100, 'triangle', 0.3, 0.05); }, 300); }
