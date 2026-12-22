@@ -2402,12 +2402,16 @@
         var shotgunFlankMode = !!(livingStoneDodge && activeLivingStoneMod && activeLivingStoneMod.type === 1);
         var preferredBossRange = shotgunFlankMode ? 54 : 86;
         var fightSnapshot = getGERAIFightSnapshot(ctx);
-        // Keep the most relevant hazards for route evaluation. The full threat scan
-        // still considers a wider set, while the beam search gets a strict workload cap.
+        var rawThreatLoad = fightSnapshot.attacks.length + fightSnapshot.waves.length;
+        gerAICachedThreatLoad = rawThreatLoad;
+        var threatBudget = getGERAIThreatBudget(rawThreatLoad);
+        // Hard cap both projectile and shockwave work before entering route search.
         var attacks = prioritizeCompanionAttacks(
-            fightSnapshot.attacks, state.x, state.y, 72, 24
+            fightSnapshot.attacks, state.x, state.y, 72, threatBudget.planAttacks
         );
-        var waves = fightSnapshot.waves;
+        var waves = prioritizeCompanionAttacks(
+            fightSnapshot.waves, state.x, state.y, 72, threatBudget.planWaves
+        );
         var boss = getBossPosition(ctx, state.x, state.y);
         var goalX = Number.isFinite(Number(state.moveTargetX)) ? Number(state.moveTargetX) : boss.x;
         var goalY = Number.isFinite(Number(state.moveTargetY)) ? Number(state.moveTargetY) : boss.y;
@@ -2432,10 +2436,14 @@
                 window.MBShouldReduceBossEffects() === true;
         } catch (e) {}
         var quality = Math.max(0.58, Math.min(1, Number(gerAIPlannerQuality) || 1));
-        var crowdedFight = attacks.length > 20;
-        var beamWidth = reducedMode ? 4 : Math.max(4, Math.round((crowdedFight ? 5 : 6) * quality));
-        var layers = reducedMode ? 7 : Math.max(7, Math.round((crowdedFight ? 8 : 10) * quality));
-        var framesPerLayer = 6;
+        var crowdedFight = rawThreatLoad >= 24;
+        var beamWidth = Math.min(threatBudget.beamWidth,
+            reducedMode ? 3 : Math.max(2, Math.round(threatBudget.beamWidth * quality)));
+        var layers = Math.min(threatBudget.layers,
+            reducedMode ? Math.max(4, threatBudget.layers - 1) :
+                Math.max(4, Math.round(threatBudget.layers * quality)));
+        var framesPerLayer = threatBudget.framesPerLayer;
+        var plannerBudgetExceeded = false;
         var maxHorizon = layers * framesPerLayer;
         var fastestProjectile = 0;
         for (var speedIndex = 0; speedIndex < attacks.length; speedIndex++) {
@@ -2451,14 +2459,12 @@
             }
             fastestProjectile = Math.max(fastestProjectile, trackedSpeed);
         }
-        var branchOffsets = reducedMode || quality < 0.82 || crowdedFight
-            ? [-2.15, -1.42, -0.72, 0, 0.72, 1.42, 2.15]
-            : [-2.2, -1.6, -1.0, -0.46, 0, 0.46, 1.0, 1.6, 2.2];
+        var branchOffsets = threatBudget.branchOffsets;
         var trainingBossKey = companionTrainingBossKey(ctx);
         var trainingAttackKey = incoming
             ? companionTrainingAttackKey(incoming.attack, incoming.attackType) : "unknown";
-        var trainingApi = window.MBGERTraining;
-        var trainingContext = companionTrainingContext(ctx);
+        var trainingApi = threatBudget.allowLearning ? window.MBGERTraining : null;
+        var trainingContext = trainingApi && incoming ? companionTrainingContext(ctx) : null;
         var beam = [{
             x: startX, y: startY,
             vx: Number(state.vx) || 0, vy: Number(state.vy) || 0,
@@ -2470,13 +2476,18 @@
         for (var layer = 0; layer < layers; layer++) {
             var expanded = [];
             var elapsedBeforeLayer = layer * framesPerLayer;
-            for (var ni = 0; ni < beam.length; ni++) {
+            for (var ni = 0; ni < beam.length && !plannerBudgetExceeded; ni++) {
                 var node = beam[ni];
                 var goalAngle = Math.atan2(goalY - node.y, goalX - node.x);
                 var nodeGoalDistance = Math.hypot(goalX - node.x, goalY - node.y);
                 if (nodeGoalDistance < 8) goalAngle = node.lastAngle;
 
                 for (var bi = 0; bi < branchOffsets.length; bi++) {
+                    if (expanded.length > 0 &&
+                        now() - plannerStartedAt >= threatBudget.cpuBudgetMs) {
+                        plannerBudgetExceeded = true;
+                        break;
+                    }
                     var routeAngle = goalAngle + branchOffsets[bi];
                     var waypointDistance = 76;
                     var waypointX = Math.max(left, Math.min(right,
@@ -2521,10 +2532,15 @@
                         if (y !== nextY) vy *= -0.18;
 
                         var absoluteFrame = elapsedBeforeLayer + frame;
-                        var denseSampling = elapsedBeforeLayer < 18 ||
-                            (fastestProjectile >= 6 && elapsedBeforeLayer < 36) ||
-                            (incoming && Number(incoming.time) <= 24);
-                        if ((denseSampling || frame % 2 === 0) && frame <= framesPerLayer) {
+                        var denseSampling = elapsedBeforeLayer < threatBudget.denseWindow ||
+                            (fastestProjectile >= 6 && elapsedBeforeLayer < threatBudget.denseWindow * 2) ||
+                            (incoming && Number(incoming.time) <= 18);
+                        var checkRouteRisk = denseSampling
+                            ? (threatBudget.riskSampleStep <= 1 ||
+                                frame % threatBudget.riskSampleStep === 0 ||
+                                frame === framesPerLayer)
+                            : frame % 2 === 0;
+                        if (checkRouteRisk && frame <= framesPerLayer) {
                             var danger = companionRouteRiskAt(ctx, attacks, waves, x, y,
                                 absoluteFrame, previousRouteX, previousRouteY);
                             var timeWeight = 1.24 - Math.min(1, absoluteFrame / maxHorizon) * 0.38;
@@ -2691,15 +2707,16 @@
             }
             if (!nextBeam.length) break;
             beam = nextBeam;
+            if (plannerBudgetExceeded) break;
         }
 
         var planningDuration = Math.max(0, now() - plannerStartedAt);
         // Self-tuning CPU budget: if a barrage makes route search expensive, reduce
         // search breadth/depth temporarily; recover toward full intelligence when cheap.
-        if (planningDuration > 5.5) {
-            gerAIPlannerQuality = Math.max(0.58, gerAIPlannerQuality * 0.78);
-        } else if (planningDuration < 2.8) {
-            gerAIPlannerQuality = Math.min(1, gerAIPlannerQuality + 0.04);
+        if (planningDuration > threatBudget.cpuBudgetMs) {
+            gerAIPlannerQuality = Math.max(0.46, gerAIPlannerQuality * 0.68);
+        } else if (planningDuration < threatBudget.cpuBudgetMs * 0.58) {
+            gerAIPlannerQuality = Math.min(1, gerAIPlannerQuality + 0.025);
         }
 
         var best = null, bestScore = -Infinity;
