@@ -134,10 +134,29 @@
     var mudaAudioStopTimer = 0;
     var mudaAudioToken = 0;
     var nulledActions = typeof WeakSet === "function" ? new WeakSet() : null;
+    // GER's planner works on one immutable combat snapshot per animation frame.
+    // Threat scans and route searches share it instead of repeatedly querying bosses.
+    var gerAIFightSnapshot = null;
+    var gerAICachedIncoming = null;
+    var gerAICachedIncomingAt = 0;
+    var gerAINextThreatScanAt = 0;
+    var gerAINextDodgeReplanAt = 0;
+    var gerAICachedBossType = null;
+    var gerAIPlannerQuality = 1;
 
     function now() {
         return (window.performance && typeof window.performance.now === "function")
             ? window.performance.now() : Date.now();
+    }
+
+    function resetGERAIPlanner() {
+        gerAIFightSnapshot = null;
+        gerAICachedIncoming = null;
+        gerAICachedIncomingAt = 0;
+        gerAINextThreatScanAt = 0;
+        gerAINextDodgeReplanAt = 0;
+        gerAICachedBossType = null;
+        gerAIPlannerQuality = 1;
     }
 
     // Clean the dark JPG backdrop, crop to the actual emblem, and cache it as a transparent sprite.
@@ -502,8 +521,13 @@
                 }
             }
         } catch (e) {}
+        var seenAttacks = typeof Set === "function" ? new Set() : null;
         return list.filter(function (attack, index) {
-            return attack && list.indexOf(attack) === index;
+            if (!attack) return false;
+            if (!seenAttacks) return list.indexOf(attack) === index;
+            if (seenAttacks.has(attack)) return false;
+            seenAttacks.add(attack);
+            return true;
         });
     }
 
@@ -515,6 +539,16 @@
             }
         } catch (e) {}
         return [];
+    }
+
+    function getGERAIFightSnapshot(ctx) {
+        if (gerAIFightSnapshot && gerAIFightSnapshot.ctx === ctx) return gerAIFightSnapshot;
+        gerAIFightSnapshot = {
+            ctx: ctx,
+            attacks: getAttackList(ctx),
+            waves: getCompanionShockwaves(ctx)
+        };
+        return gerAIFightSnapshot;
     }
 
     // Shared geometry lets the 100 lightweight training agents evaluate the exact
@@ -1520,8 +1554,9 @@
     function findIncomingCompanionThreat(ctx) {
         var skill = Math.max(0.14, Math.min(1, Number(state.aiSkill) || 0.94));
         var horizon = Math.round(190 + skill * 92);
-        var attacks = getAttackList(ctx);
-        var waves = getCompanionShockwaves(ctx);
+        var fightSnapshot = getGERAIFightSnapshot(ctx);
+        var attacks = fightSnapshot.attacks;
+        var waves = fightSnapshot.waves;
         if (attacks.length > 32) attacks = prioritizeCompanionAttacks(attacks,
             Number(state.x) || 200, Number(state.y) || 360, horizon, 32);
         if (!attacks.length && !waves.length) return null;
@@ -1623,6 +1658,43 @@
         return earliest;
     }
 
+    // High-frequency movement stays smooth while the expensive full threat scan
+    // runs at an adaptive rate. Near impacts, reaction checks become much faster.
+    function getScheduledIncomingThreat(ctx, current, disabled) {
+        var bossType = String(ctx && ctx.type || "unknown");
+        if (bossType !== gerAICachedBossType) {
+            gerAICachedBossType = bossType;
+            gerAICachedIncoming = null;
+            gerAICachedIncomingAt = 0;
+            gerAINextThreatScanAt = 0;
+            gerAINextDodgeReplanAt = 0;
+            gerAIPlannerQuality = 1;
+        }
+        if (disabled) {
+            gerAICachedIncoming = null;
+            gerAICachedIncomingAt = current;
+            gerAINextThreatScanAt = current + 48;
+            return null;
+        }
+        if (current >= gerAINextThreatScanAt) {
+            gerAICachedIncoming = findIncomingCompanionThreat(ctx);
+            gerAICachedIncomingAt = current;
+            var impactFrames = gerAICachedIncoming
+                ? Math.max(0, Number(gerAICachedIncoming.time) || 0) : Infinity;
+            var scanInterval = impactFrames <= 14 ? 22
+                : impactFrames <= 36 ? 32
+                : impactFrames <= 75 ? 44
+                : (bossType === "antispiral" || bossType === "stonesuper" ? 54 : 68);
+            gerAINextThreatScanAt = current + scanInterval;
+        }
+        if (gerAICachedIncoming && gerAICachedIncoming.attack &&
+            (gerAICachedIncoming.attack.state === "done" ||
+             gerAICachedIncoming.attack._mbGEIgnored)) {
+            gerAICachedIncoming = null;
+        }
+        return gerAICachedIncoming;
+    }
+
     function companionTrainingHazardDistance(attack, x, y) {
         if (!attack || attack.state === "done") return Infinity;
         var ax = Number(attack.x);
@@ -1649,8 +1721,9 @@
             state.x - 24, 376 - state.x, state.y - 18, 474 - state.y
         ));
         var wallBucket = wallDistance < 42 ? "edge" : (wallDistance < 92 ? "near" : "open");
-        var attacks = getAttackList(ctx);
-        var waves = getCompanionShockwaves(ctx);
+        var fightSnapshot = getGERAIFightSnapshot(ctx);
+        var attacks = fightSnapshot.attacks;
+        var waves = fightSnapshot.waves;
         var nearestHazard = Infinity;
         var nearbyHazards = 0;
         for (var i = 0; i < attacks.length; i++) {
@@ -1719,15 +1792,19 @@
     }
 
     function chooseSafeCompanionDodge(ctx, incoming) {
+        var plannerStartedAt = now();
         var left = 20, right = 380, top = 12, bottom = 480;
         var livingStoneDodge = isLivingStoneContext(ctx);
         var activeLivingStoneMod = getLivingStoneGERMod(ctx);
         var shotgunFlankMode = !!(livingStoneDodge && activeLivingStoneMod && activeLivingStoneMod.type === 1);
         var preferredBossRange = shotgunFlankMode ? 54 : 86;
+        var fightSnapshot = getGERAIFightSnapshot(ctx);
+        // Keep the most relevant hazards for route evaluation. The full threat scan
+        // still considers a wider set, while the beam search gets a strict workload cap.
         var attacks = prioritizeCompanionAttacks(
-            getAttackList(ctx), state.x, state.y, 72, 32
+            fightSnapshot.attacks, state.x, state.y, 72, 24
         );
-        var waves = getCompanionShockwaves(ctx);
+        var waves = fightSnapshot.waves;
         var boss = getBossPosition(ctx, state.x, state.y);
         var goalX = Number.isFinite(Number(state.moveTargetX)) ? Number(state.moveTargetX) : boss.x;
         var goalY = Number.isFinite(Number(state.moveTargetY)) ? Number(state.moveTargetY) : boss.y;
@@ -1743,8 +1820,10 @@
             reducedMode = typeof window.MBShouldReduceBossEffects === "function" &&
                 window.MBShouldReduceBossEffects() === true;
         } catch (e) {}
-        var beamWidth = reducedMode ? 4 : 6;
-        var layers = reducedMode ? 7 : 10;
+        var quality = Math.max(0.58, Math.min(1, Number(gerAIPlannerQuality) || 1));
+        var crowdedFight = attacks.length > 20;
+        var beamWidth = reducedMode ? 4 : Math.max(4, Math.round((crowdedFight ? 5 : 6) * quality));
+        var layers = reducedMode ? 7 : Math.max(7, Math.round((crowdedFight ? 8 : 10) * quality));
         var framesPerLayer = 6;
         var maxHorizon = layers * framesPerLayer;
         var fastestProjectile = 0;
@@ -1754,7 +1833,7 @@
                 Math.hypot(Number(trackedAttack && trackedAttack.vx) || 0,
                     Number(trackedAttack && trackedAttack.vy) || 0));
         }
-        var branchOffsets = reducedMode
+        var branchOffsets = reducedMode || quality < 0.82 || crowdedFight
             ? [-2.15, -1.42, -0.72, 0, 0.72, 1.42, 2.15]
             : [-2.2, -1.6, -1.0, -0.46, 0, 0.46, 1.0, 1.6, 2.2];
         var trainingBossKey = companionTrainingBossKey(ctx);
@@ -1971,6 +2050,15 @@
             }
             if (!nextBeam.length) break;
             beam = nextBeam;
+        }
+
+        var planningDuration = Math.max(0, now() - plannerStartedAt);
+        // Self-tuning CPU budget: if a barrage makes route search expensive, reduce
+        // search breadth/depth temporarily; recover toward full intelligence when cheap.
+        if (planningDuration > 5.5) {
+            gerAIPlannerQuality = Math.max(0.58, gerAIPlannerQuality * 0.78);
+        } else if (planningDuration < 2.8) {
+            gerAIPlannerQuality = Math.min(1, gerAIPlannerQuality + 0.04);
         }
 
         var best = null, bestScore = -Infinity;
@@ -2239,8 +2327,9 @@
             state.trainingLastPlayerHp = currentHp;
         }
         if (!pending.length) return;
-        var attacks = getAttackList(ctx) || [];
-        var waves = getCompanionShockwaves(ctx) || [];
+        var fightSnapshot = getGERAIFightSnapshot(ctx);
+        var attacks = fightSnapshot.attacks || [];
+        var waves = fightSnapshot.waves || [];
         for (var i = pending.length - 1; i >= 0; i--) {
             var entry = pending[i];
             if (!entry || !entry.attack) {
@@ -3193,6 +3282,8 @@
         if (!state.active || !isGERMain()) return;
         var current = now(), ctx = getContext();
         if (!ctx || typeof ctx.getHeartX !== "function" || typeof ctx.getHeartY !== "function") return;
+        // New frame, same combat snapshot for scanning, route planning and learning.
+        gerAIFightSnapshot = null;
         if (!isLivingStoneContext(ctx) && state.livingStoneMod) state.livingStoneMod = null;
         requestCompanionTrainingStart(ctx, current);
         var frameScale = Math.max(0.35, Math.min(2.2, (Number(dt) || 16.667) / 16.667));
@@ -3591,12 +3682,14 @@
         }
         state.moveTargetX = goal.x;
         state.moveTargetY = goal.y;
-        var incoming = state.stunTimer > 0 || cloneMode ? null : findIncomingCompanionThreat(ctx);
+        var incoming = getScheduledIncomingThreat(ctx, current, state.stunTimer > 0 || cloneMode);
         var urgentThreat = !!incoming && incoming.time <= 13;
         var newThreat = !!incoming && incoming.attack !== state.lastThreatAttack;
+        var canReplanDodge = current >= gerAINextDodgeReplanAt || newThreat;
         var dodging = false;
 
         if (incoming && incoming.time <= Math.round(190 + state.aiSkill * 92) &&
+            canReplanDodge &&
             (state.dodgeCooldown <= 0 || urgentThreat || state.healState !== "idle") &&
             (state.dodgePlanTimer <= 0 || urgentThreat || state.healState !== "idle" ||
                 (newThreat && incoming.time <= 58))) {
@@ -3605,6 +3698,7 @@
             state.moveTargetY = safeTarget.y;
             state.wanderTimer = 28 + Math.floor((1 - state.aiSkill) * 12);
             state.dodgePlanTimer = Math.max(5, Math.round(8 - state.aiSkill * 2));
+            gerAINextDodgeReplanAt = current + (urgentThreat ? 38 : 82);
             state.lastThreatAttack = incoming.attack || null;
             if (newThreat && incoming.attack && Array.isArray(state.trainingPendingDecisions)) {
                 var trainingAlreadyPending = state.trainingPendingDecisions.some(function (entry) {
@@ -3666,7 +3760,8 @@
             state.dodgeFlashTimer = 17;
             dodging = true;
             spawnHitEffect(state.x, state.y, "#ffe29a");
-        } else if (incoming && state.dodgePlanTimer > 0) {
+        } else if (incoming && (state.dodgePlanTimer > 0 || current < gerAINextDodgeReplanAt)) {
+            // Keep following the last safe route between planner updates.
             dodging = true;
         } else if (!incoming && state.predictedNextAttackKey &&
             current < state.predictedNextAttackUntil && state.dodgePlanTimer <= 0) {
@@ -3676,6 +3771,7 @@
             state.moveTargetX = preparationTarget.x;
             state.moveTargetY = preparationTarget.y;
             state.dodgePlanTimer = 30;
+            gerAINextDodgeReplanAt = current + 120;
             state.lastThreatAttack = null;
         } else if (!incoming && state.dodgePlanTimer <= 0) {
             state.lastThreatAttack = null;
@@ -4500,6 +4596,7 @@
         state.trainingRetryAt = 0;
         state.trainingStartInFlight = false;
         state.trainingSessionStarted = false;
+        resetGERAIPlanner();
         state.trainingBossKey = companionTrainingBossKey(ctx);
         requestCompanionTrainingStart(ctx, current);
         state.activeUntil = Infinity;
@@ -4568,6 +4665,7 @@
 
     function clearRequiemCompanion() {
         if (!state.active) return;
+        resetGERAIPlanner();
         state.livingStoneMod = null;
         state.livingStoneQteAssistAccumulatorMs = 0;
         finishCompanionTrainingSession("aborted");
