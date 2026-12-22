@@ -2199,7 +2199,7 @@ const bossTemplates = {
     600: { name: "Мадара Учиха", hpMult: 16, dmgMult: 3.2, dialogue: "Реальность — лишь иллюзия. Моя иллюзия.", enemyStatus: { type: "blind", value: 3 }, arenaTypes: [0,1,2,3,8] },
     650: { name: "Король Смерти", hpMult: 18.7, dmgMult: 2.0, dialogue: "Твоя душа... такая вкусная.", enemyStatus: { type: "poison", damage: 5 }, arenaTypes: [5,6,7] },
     700: { name: "Гоку (SSJ Blue)", hpMult: 17.3, dmgMult: 3.6, dialogue: "Я покажу тебе настоящую силу саяна!", enemyStatus: { type: "shock", chance: 0.3 }, arenaTypes: [2,3,7] },
-    750: { name: "Молодой Кайдо", hpMult: 14.7, dmgMult: 2.8, dialogue: "Хочешь умереть? Я дам тебе эту честь!", enemyStatus: { type: "fire", damage: 8, duration: 5000 }, arenaTypes: [2,3,7] },
+    750: { name: "Молодой Кайдо", hpMult: 14.7, dmgMult: 2.8, dialogue: "Остерегайтесь зубов дракона", enemyStatus: { type: "fire", damage: 1, duration: 5000 }, arenaTypes: [2,3,7] },
     800: { name: "Астарот", hpMult: 20, dmgMult: 3.3, dialogue: "Ад ждёт тебя с распростёртыми объятиями.", enemyStatus: { type: "fire", damage: 10, duration: 4000 }, arenaTypes: [0,1,8,10] },
     850: { name: "Левиафан (Пробуждённый)", hpMult: 24, dmgMult: 2.7, dialogue: "Океан поглотит всё.", enemyStatus: { type: "bleed", value: 0.3 }, arenaTypes: [2,3,5,7] },
     900: { name: "Властелин Молний", hpMult: 18.7, dmgMult: 3.9, dialogue: "Быстрее молнии? Не в этой жизни.", enemyStatus: { type: "shock", chance: 0.6 }, arenaTypes: [1,3,9,10] },
