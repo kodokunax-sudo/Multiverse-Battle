@@ -5083,6 +5083,7 @@
             const attackLayerStartedAt = performance.now();
             for(let i=asAttacks.length-1;i>=0;i--){
                 const a=asAttacks[i];
+                if (a && a.kind === "fateTrace") a._mbGECurrentFrame = asFrame;
                 if (!a.dioStandHitOnce && typeof window.dioAttackTouchesStand === "function" &&
                     typeof window.isStandUserStandActive === "function" && window.isStandUserStandActive()) {
                     var asStandCtx=typeof getBossContext==="function"?getBossContext():null;
