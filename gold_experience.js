@@ -1681,10 +1681,11 @@
             gerAICachedIncomingAt = current;
             var impactFrames = gerAICachedIncoming
                 ? Math.max(0, Number(gerAICachedIncoming.time) || 0) : Infinity;
-            var scanInterval = impactFrames <= 14 ? 22
-                : impactFrames <= 36 ? 32
-                : impactFrames <= 75 ? 44
-                : (bossType === "antispiral" || bossType === "stonesuper" ? 54 : 68);
+            var scanInterval = gerAICachedIncoming && gerAICachedIncoming.ringEscape ? 16
+                : impactFrames <= 14 ? 22
+                    : impactFrames <= 36 ? 32
+                    : impactFrames <= 75 ? 44
+                    : (bossType === "antispiral" || bossType === "stonesuper" ? 54 : 68);
             gerAINextThreatScanAt = current + scanInterval;
         }
         if (gerAICachedIncoming && gerAICachedIncoming.attack &&
@@ -1692,7 +1693,13 @@
              gerAICachedIncoming.attack._mbGEIgnored)) {
             gerAICachedIncoming = null;
         }
-        return gerAICachedIncoming;
+        if (!gerAICachedIncoming) return null;
+        // Cached predictions must count down between scans; otherwise GER reacts
+        // to an impact using a stale time-to-collision value.
+        var elapsedFrames = Math.max(0, (current - gerAICachedIncomingAt) / 16.667);
+        var liveIncoming = Object.assign({}, gerAICachedIncoming);
+        liveIncoming.time = Math.max(0, (Number(gerAICachedIncoming.time) || 0) - elapsedFrames);
+        return liveIncoming;
     }
 
     function companionTrainingHazardDistance(attack, x, y) {
@@ -1791,6 +1798,52 @@
         return { risk: Math.min(520, risk), hardHits: hardHits, ringHardHits: ringHardHits };
     }
 
+    function chooseRingEscapeGoal(attack, startX, startY, left, right, top, bottom, bodyRadius) {
+        if (!attack) return null;
+        var centerX = Number(attack.x), centerY = Number(attack.y);
+        if (!Number.isFinite(centerX) || !Number.isFinite(centerY)) return null;
+        var dx = startX - centerX, dy = startY - centerY;
+        var startRadius = Math.hypot(dx, dy);
+        var baseAngle = startRadius > 0.5 ? Math.atan2(dy, dx) : 0;
+        var ringRadius = Math.max(0, Number(attack.radius) || 0);
+        var growth = Math.max(0, Number(attack.growth) ||
+            Number(attack.expansionSpeed) || Number(attack.speed) || 0);
+        var maxRadius = Number(attack.maxRadius);
+        if (!Number.isFinite(maxRadius) || maxRadius <= 0) {
+            maxRadius = ringRadius + growth * 90;
+        }
+        var safety = Math.max(20,
+            (Number(attack.thickness) || 18) * 0.5 + Math.max(8, bodyRadius || 12) + 12);
+        // Keep GER ahead of the expanding edge until the ring reaches its lifetime limit.
+        var desiredRadius = maxRadius + safety + 14;
+        var offsets = [0, -0.22, 0.22, -0.45, 0.45, -0.72, 0.72, -1.0, 1.0];
+        var best = null, bestScore = -Infinity;
+        for (var i = 0; i < offsets.length; i++) {
+            var angle = baseAngle + offsets[i];
+            var ux = Math.cos(angle), uy = Math.sin(angle);
+            var rayLimit = Infinity;
+            if (ux > 0.0001) rayLimit = Math.min(rayLimit, (right - centerX) / ux);
+            else if (ux < -0.0001) rayLimit = Math.min(rayLimit, (left - centerX) / ux);
+            if (uy > 0.0001) rayLimit = Math.min(rayLimit, (bottom - centerY) / uy);
+            else if (uy < -0.0001) rayLimit = Math.min(rayLimit, (top - centerY) / uy);
+            if (!Number.isFinite(rayLimit) || rayLimit <= 8) continue;
+            var targetRadius = Math.max(0, Math.min(desiredRadius, rayLimit - 8));
+            var targetX = Math.max(left, Math.min(right, centerX + ux * targetRadius));
+            var targetY = Math.max(top, Math.min(bottom, centerY + uy * targetRadius));
+            var edgeMargin = Math.min(targetX - left, right - targetX,
+                targetY - top, bottom - targetY);
+            var score = targetRadius - Math.abs(offsets[i]) * 24 +
+                Math.min(24, Math.max(0, edgeMargin)) * 0.2;
+            if (targetRadius >= maxRadius + safety) score += 12;
+            if (score > bestScore) {
+                bestScore = score;
+                best = { x: targetX, y: targetY, radius: targetRadius,
+                    centerX: centerX, centerY: centerY, safety: safety };
+            }
+        }
+        return best;
+    }
+
     function chooseSafeCompanionDodge(ctx, incoming) {
         var plannerStartedAt = now();
         var left = 20, right = 380, top = 12, bottom = 480;
@@ -1809,6 +1862,14 @@
         var goalX = Number.isFinite(Number(state.moveTargetX)) ? Number(state.moveTargetX) : boss.x;
         var goalY = Number.isFinite(Number(state.moveTargetY)) ? Number(state.moveTargetY) : boss.y;
         var startX = Number(state.x) || 200, startY = Number(state.y) || 360;
+        var ringEscapeGoal = incoming && incoming.ringEscape
+            ? chooseRingEscapeGoal(incoming.attack, startX, startY, left, right, top, bottom,
+                getCompanionHitboxRadius(ctx))
+            : null;
+        if (ringEscapeGoal) {
+            goalX = ringEscapeGoal.x;
+            goalY = ringEscapeGoal.y;
+        }
         var startBossDistance = Math.hypot(startX - boss.x, startY - boss.y);
         var currentSpeed = Math.hypot(Number(state.vx) || 0, Number(state.vy) || 0);
         var maxSpeed = getCompanionMovementSpeed(ctx);
@@ -1904,9 +1965,9 @@
                             var ordinaryHardHits = Math.max(0, danger.hardHits - ringHardHits);
                             // A ring crossing is less costly than abandoning the arena:
                             // keep full caution for bullets, lasers, walls and other hazards.
-                            localHardHits += ordinaryHardHits + ringHardHits * 0.2;
+                            localHardHits += ordinaryHardHits + ringHardHits * 0.7;
                             if (ordinaryHardHits > 0) localScore -= ordinaryHardHits * 32 * timeWeight;
-                            if (ringHardHits > 0) localScore -= ringHardHits * 7 * timeWeight;
+                            if (ringHardHits > 0) localScore -= ringHardHits * 22 * timeWeight;
                         }
 
                         if (incoming && incoming.ringEscape && incoming.attack) {
@@ -1926,16 +1987,18 @@
                             var distanceFromRingCenter = Math.hypot(
                                 x - escapeCenterX, y - escapeCenterY
                             );
-                            var innerSafeRadius = Math.max(0, predictedEscapeRadius -
-                                Math.max(18, (Number(escapeRing.thickness) || 18) * 0.5 +
-                                    getCompanionHitboxRadius(ctx) + 10));
-                            // The expanding edge sweeps outward. GER must cut inward
-                            // toward the center before it reaches his current radius.
-                            var outsideInnerSafeArea = Math.max(0,
-                                distanceFromRingCenter - innerSafeRadius);
-                            localScore -= outsideInnerSafeArea * 1.35;
-                            localScore += Math.max(0, innerSafeRadius -
-                                distanceFromRingCenter) * 0.12;
+                            var ringEscapeSafety = Math.max(20,
+                                (Number(escapeRing.thickness) || 18) * 0.5 +
+                                getCompanionHitboxRadius(ctx) + 12);
+                            var outerSafeRadius = predictedEscapeRadius + ringEscapeSafety;
+                            // The ring expands from its center. GER must outrun its edge
+                            // radially outward, not dive toward the center and cross it.
+                            var behindExpandingEdge = Math.max(0,
+                                outerSafeRadius - distanceFromRingCenter);
+                            var clearOfExpandingEdge = Math.max(0,
+                                distanceFromRingCenter - outerSafeRadius);
+                            localScore -= behindExpandingEdge * 1.9;
+                            localScore += Math.min(110, clearOfExpandingEdge) * 0.16;
                         }
                     }
 
@@ -1965,11 +2028,9 @@
                         var incomingType = String(incoming.attackType ||
                             (incoming.attack && (incoming.attack.type || incoming.attack.kind)) || "").toLowerCase();
                         if (incoming.ringEscape) {
-                            // The ring-specific inward route score above owns this decision.
-                            // Do not reward standing outside the expanding circumference.
+                            // The radial escape score above owns this decision.
                         } else if (incomingType === "ring" || incomingType.indexOf("shockwave") !== -1) {
-                            // Measure clearance from the expanding circumference, not from
-                            // its center. Rewarding distance from the center sent GER to corners.
+                            // Non-primary ring hazards are evaluated by clearance from their circumference.
                             var ringAttack = incoming.attack || {};
                             var ringCenterX = Number(ringAttack.x) || 0;
                             var ringCenterY = Number(ringAttack.y) || 0;
@@ -3698,7 +3759,8 @@
             state.moveTargetY = safeTarget.y;
             state.wanderTimer = 28 + Math.floor((1 - state.aiSkill) * 12);
             state.dodgePlanTimer = Math.max(5, Math.round(8 - state.aiSkill * 2));
-            gerAINextDodgeReplanAt = current + (urgentThreat ? 38 : 82);
+            gerAINextDodgeReplanAt = incoming.ringEscape ? current + 32
+                : (urgentThreat ? current + 38 : current + 82);
             state.lastThreatAttack = incoming.attack || null;
             if (newThreat && incoming.attack && Array.isArray(state.trainingPendingDecisions)) {
                 var trainingAlreadyPending = state.trainingPendingDecisions.some(function (entry) {
@@ -3754,9 +3816,9 @@
                     });
                 }
             }
-            state.dodgeCooldown = incoming.time <= 12
+            state.dodgeCooldown = incoming.ringEscape ? 2 : (incoming.time <= 12
                 ? Math.max(2, Math.round(6 - state.aiSkill * 2))
-                : Math.max(3, Math.round(9 - state.aiSkill * 3));
+                : Math.max(3, Math.round(9 - state.aiSkill * 3)));
             state.dodgeFlashTimer = 17;
             dodging = true;
             spawnHitEffect(state.x, state.y, "#ffe29a");
