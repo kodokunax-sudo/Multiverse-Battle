@@ -4200,7 +4200,8 @@ n        }
                     x: Number(ls2BossDash.fromX) || (livingStoneBoss && livingStoneBoss.x) || 200,
                     y: Number(ls2BossDash.fromY) || (livingStoneBoss && livingStoneBoss.y) || 110,
                     targetX: Number(target.x), targetY: Number(target.y),
-                    size: 42, damage: 20, state: "active"
+                    size: 42, damage: 20, state: "active",
+                    _mbGESourceAction: ls2BossDash
                 });
             }
         }
