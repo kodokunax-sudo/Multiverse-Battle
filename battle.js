@@ -1452,6 +1452,295 @@ function arenaExtDamageAction(key, shape) {
     return action;
 }
 
+// Stable live hazard feed for GER. The normal arena attack array does not
+// include the environmental patterns in arenaExtendedState, so expose their
+// current collision geometry without changing the combat or damage systems.
+window.MBArenaGetCompanionThreats = function () {
+    var st = typeof arenaExtendedState !== "undefined" ? arenaExtendedState : null;
+    if (!st || !arenaActive || arenaPhase !== "dodge" || st.type < 11 || st.type > 20) return [];
+    var t = Math.max(0, Number(st.elapsed) || 0);
+    var out = [];
+    var wave = Math.max(1, Number(arenaCurrentWave) || 1);
+    var danger = 1 + Math.min(1.25, Math.max(0, wave - 1) * 0.0125);
+    var damage = 2 * Math.max(1, 2 + Math.floor(Math.max(0, wave - 1) / 20));
+
+    function add(source, part, fields) {
+        if (!source) return;
+        var store = source._mbGERThreatDescriptors;
+        if (!store || typeof store !== "object") {
+            store = Object.create(null);
+            source._mbGERThreatDescriptors = store;
+        }
+        var key = String(part);
+        var descriptor = store[key];
+        if (!descriptor) {
+            descriptor = { _mbGESourceAction: source, _mbGEThreatPart: key };
+            store[key] = descriptor;
+        }
+        Object.keys(descriptor).forEach(function (name) {
+            if (name !== "_mbGESourceAction" && name !== "_mbGEThreatPart") delete descriptor[name];
+        });
+        Object.keys(fields || {}).forEach(function (name) { descriptor[name] = fields[name]; });
+        descriptor._mbGESourceAction = source;
+        descriptor._mbGEThreatPart = key;
+        out.push(descriptor);
+    }
+
+    var hazards = Array.isArray(st.hazards) ? st.hazards : [];
+    if (st.type === 11) {
+        for (var i = 0; i < hazards.length; i++) {
+            var shell = hazards[i];
+            if (!shell || shell.blastHit) continue;
+            if (shell.phase === "aim") {
+                var remainingAim = Math.max(0, 720 - (Number(shell.age) || 0));
+                var endX = shell.x + Math.cos(Number(shell.angle) || 0) * 760;
+                var endY = shell.y + Math.sin(Number(shell.angle) || 0) * 760;
+                add(shell, "aim", {
+                    type: "segment", x1: shell.x, y1: shell.y, x2: endX, y2: endY,
+                    width: 18, damage: damage, state: "warning",
+                    warningTimer: remainingAim / 16.667
+                });
+            } else if (shell.phase === "flight") {
+                add(shell, "flight", {
+                    type: "circle", x: shell.x, y: shell.y,
+                    vx: Number(shell.vx) || 0, vy: Number(shell.vy) || 0,
+                    size: 32, radius: 16, hitRadius: 16, _mbGEProjectile: true,
+                    damage: damage, state: "active"
+                });
+            } else if (shell.phase === "explode") {
+                var shellExplosionAge = Math.max(0, t - (Number(shell.explodedAt) || t));
+                if (shellExplosionAge < 430) {
+                    add(shell, "blast", {
+                        type: "expandingcircle", x: shell.x, y: shell.y,
+                        radius: 18 + Math.min(1, shellExplosionAge / 430) * 86,
+                        maxRadius: 104, growth: 86 / (430 / 16.667),
+                        life: (430 - shellExplosionAge) / 16.667,
+                        damage: damage, state: "active"
+                    });
+                }
+            }
+        }
+    } else if (st.type === 12) {
+        for (var wi = 0; wi < hazards.length; wi++) {
+            var wall = hazards[wi];
+            if (!wall) continue;
+            var wallAge = Math.max(0, t - (Number(wall.born) || 0));
+            var gapCenter = 250 + Math.sin(wallAge / 1050 + (Number(wall.phase) || 0)) * 105;
+            var gapTop = gapCenter - (Number(wall.gapSize) || 132) * 0.5;
+            var gapBottom = gapCenter + (Number(wall.gapSize) || 132) * 0.5;
+            var warningFrames = Math.max(0, (Number(wall.warningUntil) - t) / 16.667);
+            var vx = warningFrames > 0 ? 0 : (Number(wall.dir) || 0) * (Number(wall.speed) || 0);
+            if (gapTop > 55) {
+                add(wall, "upper", {
+                    type: "wall", x: Number(wall.x) || 0, y: (55 + gapTop) * 0.5,
+                    width: 26, height: gapTop - 55, vx: vx, vy: 0,
+                    warningTimer: warningFrames, damage: damage, state: "active"
+                });
+            }
+            if (gapBottom < 500) {
+                add(wall, "lower", {
+                    type: "wall", x: Number(wall.x) || 0, y: (gapBottom + 500) * 0.5,
+                    width: 26, height: 500 - gapBottom, vx: vx, vy: 0,
+                    warningTimer: warningFrames, damage: damage, state: "active"
+                });
+            }
+        }
+    } else if (st.type === 13) {
+        for (var ai = 0; ai < hazards.length; ai++) {
+            var pool = hazards[ai];
+            if (!pool) continue;
+            var acidAge = Math.max(0, t - (Number(pool.born) || 0));
+            if (acidAge > 16000 || Number(pool.r) <= 10) continue;
+            var acidDelayFrames = Math.max(0, (760 - acidAge) / 16.667);
+            var acidPourGrowth = 0.052 * 16.667;
+            var acidSpreadGrowth = 0.025 * 16.667;
+            var radiusAtDamageStart = Math.max(0, Number(pool.r) || 0);
+            if (acidAge < 760) {
+                radiusAtDamageStart = Math.min(Number(pool.targetR) || 60,
+                    radiusAtDamageStart + acidPourGrowth * acidDelayFrames);
+            }
+            var acidGrowth = acidAge < 1600 ? acidSpreadGrowth : 0;
+            var acidVx = acidAge > 900
+                ? Math.cos(Number(pool.flowAngle) || 0) * 0.0022 * 16.667 : 0;
+            var acidVy = acidAge > 900
+                ? Math.sin(Number(pool.flowAngle) || 0) * 0.0018 * 16.667 : 0;
+            add(pool, "pool", {
+                type: "expandingcircle", x: pool.x, y: pool.y,
+                radius: radiusAtDamageStart, maxRadius: Number(pool.targetR) || 60,
+                warningRadius: Number(pool.targetR) || 60,
+                warningTimer: acidDelayFrames, growth: acidGrowth,
+                vx: acidVx, vy: acidVy, life: Math.max(1, (16000 - acidAge) / 16.667),
+                damage: damage, state: "active"
+            });
+        }
+    } else if (st.type === 14) {
+        for (var di = 0; di < hazards.length; di++) {
+            var debris = hazards[di];
+            if (!debris || debris.hit) continue;
+            if (debris.phase === "explode") {
+                var blastAge = Math.max(0, t - (Number(debris.explodedAt) || t));
+                if (blastAge < 470) {
+                    add(debris, "blast", {
+                        type: "expandingcircle", x: debris.x, y: debris.y,
+                        radius: 20 + Math.min(1, blastAge / 420) * 82,
+                        maxRadius: 102, growth: 82 / (420 / 16.667),
+                        life: (470 - blastAge) / 16.667, damage: damage, state: "active"
+                    });
+                }
+            } else {
+                add(debris, "flight", {
+                    type: "circle", x: debris.x, y: debris.y,
+                    vx: Number(debris.vx) || 0, vy: Number(debris.vy) || 0,
+                    size: (Number(debris.radius) || Number(debris.size) || 16) * 2,
+                    radius: Number(debris.radius) || Number(debris.size) || 16,
+                    hitRadius: Number(debris.radius) || Number(debris.size) || 16,
+                    _mbGEProjectile: true, damage: damage, state: "active"
+                });
+            }
+        }
+    } else if (st.type === 15) {
+        for (var bi = 0; bi < hazards.length; bi++) {
+            var blade = hazards[bi];
+            if (!blade || blade.hit) continue;
+            var bladeAge = t - (Number(blade.born) || 0) - (Number(blade.delay) || 0);
+            if (bladeAge > 2050) continue;
+            var trail = Array.isArray(blade.trail) ? blade.trail : [];
+            var bladeVx = trail.length > 1 ? Number(trail[0].x) - Number(trail[1].x) : 0;
+            var bladeVy = trail.length > 1 ? Number(trail[0].y) - Number(trail[1].y) : 0;
+            add(blade, "blade", {
+                type: "circle", x: blade.x, y: blade.y,
+                vx: bladeVx, vy: bladeVy, size: 68, radius: 34, hitRadius: 34,
+                _mbGEProjectile: true,
+                warningTimer: Math.max(0, -bladeAge / 16.667),
+                life: Math.max(1, (2050 - Math.max(0, bladeAge)) / 16.667),
+                damage: damage, state: "active"
+            });
+        }
+    } else if (st.type === 16) {
+        for (var li = 0; li < hazards.length; li++) {
+            var lava = hazards[li];
+            if (!lava || !Array.isArray(lava.branches)) continue;
+            var lavaAge = t - (Number(lava.born) || 0);
+            if (lavaAge > 2250) continue;
+            var lavaWarningFrames = Math.max(0, (470 - lavaAge) / 16.667);
+            for (var branchIndex = 0; branchIndex < lava.branches.length; branchIndex++) {
+                add(lava, "branch:" + branchIndex, {
+                    type: "segment", path: lava.branches[branchIndex], x: lava.x, y: lava.y,
+                    width: 12, warningTimer: lavaWarningFrames,
+                    life: Math.max(1, (2250 - lavaAge) / 16.667),
+                    damage: damage, state: "active"
+                });
+            }
+        }
+    } else if (st.type === 17) {
+        for (var ti = 0; ti < hazards.length; ti++) {
+            var tentacle = hazards[ti];
+            if (!tentacle) continue;
+            var tentacleAge = t - (Number(tentacle.born) || 0);
+            if (tentacleAge > 1900) continue;
+            var tentacleAngle = Number(tentacle.angle) || 0;
+            var tentacleProgress = tentacleAge < 500 ? 0 : Math.min(1, (tentacleAge - 500) / 350);
+            var tentacleLength = tentacleAge < 500 ? 275 :
+                Math.min(390, 310 * danger) * tentacleProgress;
+            var tentacleX = Number(tentacle.x) + Math.cos(tentacleAngle) * tentacleLength;
+            var tentacleY = Number(tentacle.y) + Math.sin(tentacleAngle) * tentacleLength;
+            add(tentacle, "lunge", {
+                type: "segment", x: tentacle.x, y: tentacle.y,
+                segments: [{ x1: tentacle.x, y1: tentacle.y, x2: tentacleX, y2: tentacleY, width: 27 }],
+                width: 27, warningTimer: Math.max(0, (535 - tentacleAge) / 16.667),
+                life: Math.max(1, (1900 - tentacleAge) / 16.667),
+                damage: damage, state: "active"
+            });
+        }
+    } else if (st.type === 18) {
+        for (var gi = 0; gi < hazards.length; gi++) {
+            var gear = hazards[gi];
+            if (!gear) continue;
+            add(gear, "gear", {
+                type: "circle", x: gear.x, y: gear.y,
+                vx: Number(gear.vx) || 0, vy: Number(gear.vy) || 0,
+                size: (Number(gear.r) || 22) * 2,
+                radius: Number(gear.r) || 22, hitRadius: (Number(gear.r) || 22) + 2,
+                _mbGEProjectile: true, damage: damage, state: "active"
+            });
+        }
+    } else if (st.type === 19) {
+        for (var vi = 0; vi < hazards.length; vi++) {
+            var vine = hazards[vi];
+            if (!vine || !Array.isArray(vine.points)) continue;
+            var vineAge = t - (Number(vine.born) || 0);
+            var vineDuration = Number(vine.duration) || 3500;
+            if (vineAge > vineDuration) continue;
+            var vineWarning = Math.min(660, 440 * (1 + (Number(vine.gardenWave) || 0) * 0.5));
+            var vineStep = Math.max(110, 220 / (1 + (Number(vine.gardenWave) || 0) * 0.5));
+            for (var vs = 0; vs < vine.points.length - 1; vs++) {
+                var p0 = vine.points[vs], p1 = vine.points[vs + 1];
+                var segmentAge = vineAge - vineWarning - vs * vineStep;
+                var ratio = Math.max(0, Math.min(1, segmentAge / 280));
+                var endX = p0.x + (p1.x - p0.x) * ratio;
+                var endY = p0.y + (p1.y - p0.y) * ratio;
+                var becomesActiveAt = Math.max(610, vineWarning + vs * vineStep + 112);
+                add(vine, "segment:" + vs, {
+                    type: "segment", x: p0.x, y: p0.y,
+                    x1: p0.x, y1: p0.y,
+                    x2: segmentAge <= 0 ? p1.x : endX,
+                    y2: segmentAge <= 0 ? p1.y : endY,
+                    width: 19, warningTimer: Math.max(0, (becomesActiveAt - vineAge) / 16.667),
+                    life: Math.max(1, (vineDuration - vineAge) / 16.667),
+                    damage: damage, state: "active"
+                });
+            }
+        }
+    } else if (st.type === 20) {
+        var pair = st.clawPair;
+        if (pair) {
+            var horizontal = pair.horizontal === true;
+            var lane = Number(pair.lane) || 250;
+            if (pair.phase === "warning") {
+                add(pair, "warning", {
+                    type: "wall",
+                    x: 200, y: lane, width: horizontal ? 390 : 84,
+                    height: horizontal ? 84 : 430,
+                    warningTimer: Math.max(0, (Number(pair.warningUntil) - t) / 16.667),
+                    damage: damage, state: "active"
+                });
+            } else if (pair.phase === "approach" || pair.phase === "caught") {
+                var stepSpeed = 0.32 * danger * 16.667 * (pair.phase === "caught" ? 0.72 : 1);
+                add(pair, "first", {
+                    type: "wall",
+                    x: horizontal ? Number(pair.x1) : lane,
+                    y: horizontal ? lane : Number(pair.y1),
+                    width: horizontal ? 156 : 124,
+                    height: horizontal ? 124 : 156,
+                    vx: horizontal ? stepSpeed : 0,
+                    vy: horizontal ? 0 : stepSpeed,
+                    damage: damage, state: "active"
+                });
+                add(pair, "second", {
+                    type: "wall",
+                    x: horizontal ? Number(pair.x2) : lane,
+                    y: horizontal ? lane : Number(pair.y2),
+                    width: horizontal ? 156 : 124,
+                    height: horizontal ? 124 : 156,
+                    vx: horizontal ? -stepSpeed : 0,
+                    vy: horizontal ? 0 : -stepSpeed,
+                    damage: damage, state: "active"
+                });
+            } else if (pair.phase === "slam") {
+                add(pair, "slam", {
+                    type: "wall",
+                    x: horizontal ? Number(pair.meet) : lane,
+                    y: horizontal ? lane : Number(pair.meet),
+                    width: horizontal ? 250 : 220,
+                    height: horizontal ? 220 : 250,
+                    life: 1, damage: damage, state: "active"
+                });
+            }
+        }
+    }
+    return out;
+};
+
 function arenaExtHitSegment(x1, y1, x2, y2, width, damage, label) {
     if (invulnTimer > 0 || (typeof _superState !== "undefined" && (
         _superState.takabaTimeStop || _superState.garouTimeStop ||
