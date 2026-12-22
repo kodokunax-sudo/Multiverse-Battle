@@ -300,9 +300,9 @@ function attackRoar(now) {
   S.cooldowns.roar=now+2000; S.boss.shakeUntil=now+5000;
 }
 function attackRumble(now){
-  S.attack={type:"rumble",start:now,end:now+3000,nextWave:now,waves:[]};
+  S.attack={type:"rumble",start:now,end:now+3000,waveIndex:0,waves:[]};
   S.boss.shakeUntil=now+3000;
-  S.cooldowns.rumble=now+9000;
+  S.cooldowns.rumble=now+20000;
 }
 function attackBreath(now, special) {
   var targetX=clamp(player().x,35,365);
@@ -353,12 +353,16 @@ function chooseAttack(now) {
   var noDamage=now-(S.lastPlayerHitAt||S.started)>10000;
   if(S.attackCount===0){if(Math.random()<.5)attackVortexSlash(now);else attackRoar(now);S.attackCount++;return;}
   if(now>=(S.cooldowns.grab||0)&&Math.random()<(noDamage?.30:.10)){attackGrab(now);return;}
+  // Рев выбирается с отдельным шансом 50%, только пока игрок находится сверху.
+  if(player().y<250&&now>=(S.cooldowns.rumble||0)&&now>=(S.rumbleRollAfter||0)){
+    if(Math.random()<.5){attackRumble(now);S.attackCount++;return;}
+    S.rumbleRollAfter=now+1000;
+  }
   var options=[];
   if(now>=(S.cooldowns.vortexSlash||0))options.push({w:20,fn:attackVortexSlash});
   if(now>=(S.cooldowns.roar||0))options.push({w:35*(now<(S.roarBoostUntil||0)?2:1),fn:attackRoar});
   if(now>=(S.cooldowns.breath||0))options.push({w:close?50:10,fn:attackBreath});
   if(now>=(S.cooldowns.vortex||0))options.push({w:30,fn:attackVortex});
-  if(player().y>=250&&now>=(S.cooldowns.rumble||0))options.push({w:28,fn:attackRumble});
   if(now>=(S.cooldowns.grab||0))options.push({w:noDamage?30:10,fn:attackGrab});
   if(!options.length){S.nextAttackAt=now+300;return;}
   var total=options.reduce(function(a,b){return a+b.w;},0),roll=Math.random()*total;
@@ -492,21 +496,26 @@ function updateAttack(now,dt) {
     if(now>=a.end){S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
   } else if(a.type==="rumble") {
     S.boss.shakeUntil=a.end;
-    if(player().y>=250&&now>=a.nextWave&&now<a.end){
-      a.waves.push({x:S.boss.x,y:S.boss.y,r:0,previous:0,hit:false});
-      a.nextWave+=1000;
+    while(a.waveIndex<3&&now>=a.start+a.waveIndex*1000){
+      a.waves.push({x:S.boss.x,y:S.boss.y,r:0,previous:0,hit:false,index:a.waveIndex});
+      a.waveIndex++;
     }
     for(var ri=a.waves.length-1;ri>=0;ri--){
       var wave=a.waves[ri],distance=Math.hypot(player().x-wave.x,player().y-wave.y);
-      wave.previous=wave.r;wave.r+=260*dt;
-      if(!wave.hit&&distance>=wave.previous-12&&distance<=wave.r+12&&distance<=120){
+      wave.previous=wave.r;wave.r=Math.min(560,wave.r+550*dt);
+      // Толщина активной полосы кольца равна 30% ширины поля.
+      var halfHitbox=60;
+      if(!wave.hit&&distance>=Math.max(0,wave.previous-halfHitbox)&&distance<=wave.r+halfHitbox){
         wave.hit=true;
-        player().x=clamp(player().x,18,382);player().y=438;
-        player().vx=0;player().vy=0;
+        damagePlayer(player().maxHp*.05,false,true);
         S.stunUntil=now+1000;
-        touchPoint=null;
+        if(wave.index>=1){
+          player().x=clamp(player().x,18,382);player().y=438;
+          player().vx=0;player().vy=0;
+          touchPoint=null;
+        }
       }
-      if(wave.r>145)a.waves.splice(ri,1);
+      if(wave.r>=560&&distance>wave.r+halfHitbox)a.waves.splice(ri,1);
     }
     if(now>=a.end){S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
   } else if(a.type==="breath") {
@@ -689,7 +698,7 @@ function drawAttackEffects(now) {
   if(a&&a.type==="vortexSlash"){image("vortex",a.cx-24,a.cy-24,48,48,1,(a.vortexAngle||0)+VORTEX_ROTATION_OFFSET);} else if(a&&a.type==="vortex"&&!a.launched){image("vortex",a.cx-24,a.cy-24,48,48,1,(S.now-a.start)*.012+VORTEX_ROTATION_OFFSET);}
   S.vortexHazards.forEach(function(v){var z=VORTEX_RENDER_SIZE;image("vortex",v.x-z/2,v.y-z/2,z,z,1,v.angle+VORTEX_ROTATION_OFFSET);});
   if(a&&a.type==="rumble")a.waves.forEach(function(w){
-    var alpha=clamp(1-w.r/145,.12,.55);
+    var alpha=clamp(1-w.r/560,.12,.55);
     ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle="#fff";ctx.fillStyle="rgba(255,255,255,.035)";
     ctx.lineWidth=7;ctx.beginPath();ctx.arc(w.x,w.y,w.r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
   });
