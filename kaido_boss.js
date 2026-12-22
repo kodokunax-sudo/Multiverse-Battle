@@ -12,7 +12,7 @@ var imageNames = {
   base:"Кайдо база.PNG", dragon:"Дракон .PNG", crack:"Треск.PNG", vortex:"Вихрь.PNG",
   slash:"Слеш .PNG", transform:"Пердеж.GIF", breath:"Бум.GIF", bite:"Укус.GIF"
 };
-var soundNames = { danger:"Опасность.mp3", boom:"Бум 1.mp3", slash:"Слеш 1.mp3", phaseStart:"Начинается в начале второй фазы.mp3", impact:"Удар.mp3" };
+var soundNames = { danger:"Опасность.mp3", boom:"Бум 1.mp3", slash:"Слеш 1.mp3", rumble:"Рев.mp3", phaseStart:"Начинается в начале второй фазы.mp3", impact:"Удар.mp3" };
 function ensureGifNodes(){
   if(!canvas||!canvas.parentElement)return;
   if(!gifLayer){
@@ -152,7 +152,7 @@ function setPhaseHp(v,source) {
   if(requested>=old)return 0;
   var raw=old-requested;
   if(S.attack){
-    var reducedDuringAttack=S.attack.type==="vortex"||S.attack.type==="vortexSlash"||
+    var reducedDuringAttack=S.attack.type==="rumble"||S.attack.type==="vortex"||S.attack.type==="vortexSlash"||
       (S.attack.type==="bite"||S.attack.type==="grabSpin"||S.attack.type==="grabBreath");
     if(reducedDuringAttack)raw*=.90;
   }
@@ -303,6 +303,7 @@ function attackRumble(now){
   S.attack={type:"rumble",start:now,end:now+3000,waveIndex:0,waves:[]};
   S.boss.shakeUntil=now+3000;
   S.cooldowns.rumble=now+20000;
+  play("rumble",true);
 }
 function attackBreath(now, special) {
   var targetX=clamp(player().x,35,365);
