@@ -1068,6 +1068,7 @@ function startArena(bossWave) {
     arenaBossDmgMult = (bt && bt.dmgMult) ? bt.dmgMult * strengthFactor / identityFactor : strengthFactor;
     arenaBaseDmg = Math.max(2, Math.floor((5 + bossStrengthWave * 1.5) * arenaBossDmgMult / 3));
     arenaBaseDmg = Math.max(1, Math.floor(arenaBaseDmg * earlyArenaStrength));
+    if (arenaCurrentWave === 750 && !trainingMode && !bossTestMode) arenaBaseDmg = 1;
     if (trainingMode) {
         // Normal drills use a practically unlimited target; unique-mix has configurable real HP.
         var configuredGERHp = Number(gerTrainingOptions.bossHp);
@@ -1082,6 +1083,7 @@ function startArena(bossWave) {
         arenaBossMaxHP = Math.max(1, Math.floor(arenaBossMaxHP * earlyArenaStrength));
     }
     arenaBossOriginalMaxHP = arenaBossMaxHP;
+    if (arenaCurrentWave === 750 && !trainingMode && !bossTestMode) arenaBossMaxHP = 1;
     ghostBossHP = arenaBossMaxHP;
 
     document.getElementById("arenaOverlay").style.display = "flex";
@@ -3003,6 +3005,9 @@ function applyHit(dmg, textMsg, isTrueOneshot, ignoreInvulnerability, sourceActi
         try { dmg = window.MBBossTestModifyIncomingDamage(dmg, "arena"); } catch(e) {}
         if (dmg <= 0) return;
     }
+    // В первой, сюжетно-фальшивой фазе Кайдо урон всех атак сильно снижен;
+    // даже атаки с флагом true one-shot не должны прерывать запланированный переход.
+    if (arenaCurrentWave === 750 && !window.__mbBossTestMode) { dmg = 1; isTrueOneshot = false; }
     // На палубе Арка попадание сначала принимает корабль, а не игрока.
     if (typeof window !== "undefined" && typeof window.MBGurrenArkCoverDamage === "function" &&
         window.MBGurrenArkCoverDamage(dmg)) return;
