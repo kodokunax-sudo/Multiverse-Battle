@@ -399,8 +399,8 @@ function aimGrabLine(a){
   a.range=Math.max(0,range);
   a.ex=a.ox+a.dx*a.range;a.ey=a.oy+a.dy*a.range;
 }
-function setBossOnOrbit(angle,dt){
-  var b=S.boss,r=KAIDO_ORBIT_RADIUS;
+function setBossOnOrbit(angle,dt,radiusScale){
+  var b=S.boss,r=KAIDO_ORBIT_RADIUS*(radiusScale===undefined?1:radiusScale);
   b.x=KAIDO_ORBIT_CENTER_X+Math.cos(angle)*r;
   b.y=KAIDO_ORBIT_CENTER_Y+Math.sin(angle)*r;
   // Разворачиваем модель по касательной, а не вращаем её вокруг собственной оси.
@@ -696,10 +696,11 @@ function updateAttack(now,dt) {
     S.boss.y=a.returnFromY+(a.oy-a.returnFromY)*returnEase;
     if(now>=a.end){S.boss.x=a.ox;S.boss.y=a.oy;S.boss.moveUntil=0;S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
   } else if(a.type==="bite") {
-    if(now>=a.end){S.phase="grabSpin";a.type="grabSpin";a.start=now;a.end=now+3000;S.boss.x=200;S.boss.y=145;}
+    if(now>=a.end){S.phase="grabSpin";a.type="grabSpin";a.start=now;a.end=now+3000;S.boss.x=KAIDO_ORBIT_CENTER_X;S.boss.y=KAIDO_ORBIT_CENTER_Y-KAIDO_ORBIT_RADIUS;}
   } else if(a.type==="grabSpin") {
     var spinElapsed=(now-a.start)/1000,grabOrbitAngle=KAIDO_ORBIT_START_ANGLE+spinElapsed*Math.PI*3;
-    setBossOnOrbit(grabOrbitAngle,dt);
+    var orbitReturnT=clamp((spinElapsed-2.65)/.35,0,1),orbitReturnEase=orbitReturnT*orbitReturnT*(3-2*orbitReturnT);
+    setBossOnOrbit(grabOrbitAngle,dt,1-orbitReturnEase);
     if(now>=a.end){S.boss.x=KAIDO_ORBIT_CENTER_X;S.boss.y=KAIDO_ORBIT_CENTER_Y;S.boss.angle=0;S.phase="grabBreath";a.type="grabBreath";a.start=now;a.end=now+1600;player().x=200;player().y=420;play("boom",true);}
   } else if(a.type==="grabBreath") {
     aimBossAt(200,breathLine(a).ey,dt);
