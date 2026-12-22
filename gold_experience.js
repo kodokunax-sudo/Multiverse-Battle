@@ -986,6 +986,34 @@
         return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
     }
 
+    function companionPredictBounceAxis(position, velocity, frames, minimum, maximum, bounceBudget) {
+        var p = Number(position) || 0;
+        var v = Number(velocity) || 0;
+        var remaining = Math.max(0, Number(frames) || 0);
+        var hits = 0;
+        if (!(remaining > 0) || Math.abs(v) < 0.0001 || maximum <= minimum) {
+            return { position: p + v * remaining, active: true, bounces: 0 };
+        }
+        var budget = Number(bounceBudget);
+        if (!Number.isFinite(budget)) budget = Infinity;
+        for (var iteration = 0; iteration < 32 && remaining > 0.0001; iteration++) {
+            var boundary = v > 0 ? maximum : minimum;
+            var untilBoundary = (boundary - p) / v;
+            if (untilBoundary < 0) untilBoundary = 0;
+            if (untilBoundary >= remaining) {
+                p += v * remaining;
+                remaining = 0;
+                break;
+            }
+            p = boundary;
+            remaining -= untilBoundary;
+            hits++;
+            if (hits > budget) return { position: p, active: false, bounces: hits };
+            v = -v;
+        }
+        return { position: p, active: true, bounces: hits };
+    }
+
     // Oden-style threat recognition, expanded for the actual attacks of every boss.
     function trainingPlayerHitbox(ctx) {
         var fight = ctx || null;
@@ -1035,6 +1063,41 @@
         var body = window.__mbGERTrainingSwarmActive
             ? Math.max(20, getCompanionSize(null) * 1.3)
             : getCompanionHitboxRadius(ctx || getContext());
+        // The returning arena blade follows a two-pass quadratic Bezier curve.
+        // Extrapolating its last velocity as a straight line misses the return pass.
+        if (attack._mbGEPathModel === "arenaReturningBlade") {
+            var bladeFutureAge = (Number(attack._mbGEAgeMs) || 0) + t * 16.667;
+            if (bladeFutureAge < 0 || bladeFutureAge >= 2050) return null;
+            var bladeOx = Number(attack.ox) || 0, bladeOy = Number(attack.oy) || 0;
+            var bladeTx = Number(attack.tx) || 0, bladeTy = Number(attack.ty) || 0;
+            var bladeCurveX = Number(attack.curveX) || 0, bladeCurveY = Number(attack.curveY) || 0;
+            var bladeU, bladeOne, bladeX, bladeY;
+            if (bladeFutureAge <= 900) {
+                bladeU = Math.max(0, Math.min(1, bladeFutureAge / 900));
+                bladeOne = 1 - bladeU;
+                bladeX = bladeOne * bladeOne * bladeOx +
+                    2 * bladeOne * bladeU * (bladeOx + (bladeTx - bladeOx) * 0.5 + bladeCurveX) +
+                    bladeU * bladeU * bladeTx;
+                bladeY = bladeOne * bladeOne * bladeOy +
+                    2 * bladeOne * bladeU * (bladeOy + (bladeTy - bladeOy) * 0.5 + bladeCurveY) +
+                    bladeU * bladeU * bladeTy;
+            } else {
+                bladeU = Math.max(0, Math.min(1, (bladeFutureAge - 900) / 1150));
+                bladeOne = 1 - bladeU;
+                bladeX = bladeOne * bladeOne * bladeTx +
+                    2 * bladeOne * bladeU * (bladeOx + (bladeTx - bladeOx) * 0.5 - bladeCurveX * 1.35) +
+                    bladeU * bladeU * bladeOx;
+                bladeY = bladeOne * bladeOne * bladeTy +
+                    2 * bladeOne * bladeU * (bladeOy + (bladeTy - bladeOy) * 0.5 - bladeCurveY * 1.35) +
+                    bladeU * bladeU * bladeOy;
+            }
+            var bladeDistance = Math.hypot(x - bladeX, y - bladeY);
+            var bladeLimit = 34 + body + (alert ? 38 : 0);
+            return bladeDistance < bladeLimit
+                ? { x: bladeX, y: bladeY, axis: "point", distance: bladeDistance,
+                    limit: bladeLimit, attack: attack }
+                : null;
+        }
         var livingStoneThreatMode = isLivingStoneContext(ctx || getContext());
         var padding = alert ? (livingStoneThreatMode ? 10 : 38) : 0;
         var ax = Number.isFinite(Number(attack.x)) ? Number(attack.x) : Number(attack.targetX);
@@ -1118,6 +1181,21 @@
                         vy = vy / acceleratedSpeed * maxProjectileSpeed;
                     }
                 }
+            } else if (attack.bouncesLeft !== undefined &&
+                (Number(attack.bouncesLeft) > 0 || attack.bouncesLeft === Infinity)) {
+                var bounceSize = Math.max(4, Number(attack.size) ||
+                    (Number(attack.radius) > 0 ? Number(attack.radius) * 2 : 20));
+                var bounceBudget = Number(attack.bouncesLeft);
+                if (!Number.isFinite(bounceBudget)) bounceBudget = Infinity;
+                var bouncedX = companionPredictBounceAxis(baseAx, vx, motionFrames,
+                    4, 396 - bounceSize, bounceBudget);
+                var remainingBounces = Math.max(0, bounceBudget - bouncedX.bounces);
+                var bouncedY = companionPredictBounceAxis(baseAy, vy, motionFrames,
+                    4, 496 - bounceSize, remainingBounces);
+                if (!bouncedX.active || !bouncedY.active ||
+                    bouncedX.bounces + bouncedY.bounces > bounceBudget) return null;
+                shiftX = bouncedX.position - baseAx;
+                shiftY = bouncedY.position - baseAy;
             } else {
                 shiftX = vx * motionFrames + accelX * motionFrames * (motionFrames + 1) * 0.5;
                 shiftY = vy * motionFrames + accelY * motionFrames * (motionFrames + 1) * 0.5;
