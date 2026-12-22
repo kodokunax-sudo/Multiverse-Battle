@@ -159,10 +159,20 @@
         return { style: style, position: position, x: x, y: y, size: size, opacity: opacity, mode: mode };
     }
 
-    function applyControlSettings() {
-        var cfg = readControlSettings();
+    function applyControlSettings(settings) {
+        var cfg = settings || readControlSettings();
         if (!controls) controls = document.getElementById('mobileBattleControls');
         if (!controls) return;
+        // Settings are polled for changes, but applying identical CSS/ARIA values
+        // every 120 ms causes needless style recalculation during boss fights.
+        if (lastAppliedSettings &&
+            lastAppliedSettings.style === cfg.style &&
+            lastAppliedSettings.position === cfg.position &&
+            lastAppliedSettings.x === cfg.x &&
+            lastAppliedSettings.y === cfg.y &&
+            lastAppliedSettings.size === cfg.size &&
+            lastAppliedSettings.opacity === cfg.opacity &&
+            lastAppliedSettings.mode === cfg.mode) return;
         controls.classList.remove('mb-layout-dpad8', 'mb-layout-dpad4', 'mb-layout-arcade');
         controls.classList.add('mb-layout-' + (cfg.style === 'dpad4' || cfg.style === 'arcade' ? cfg.style : 'dpad8'));
         controls.style.opacity = String(cfg.opacity / 100);
@@ -328,8 +338,9 @@
         // Explicit touch/keyboard/analog modes must not stack with the button pad.
         if (cfg.mode === 'touch' || cfg.mode === 'keyboard' || cfg.mode === 'joystick') buttonLayout = false;
         var show = mobileLike() && isBattleActive() && buttonLayout;
-        controls.style.display = show ? 'block' : 'none';
-        applyControlSettings();
+        var nextDisplay = show ? 'block' : 'none';
+        if (controls.style.display !== nextDisplay) controls.style.display = nextDisplay;
+        applyControlSettings(cfg);
         if (!show && Object.keys(directionsHeld).length) clearHeldDirections();
     }
 
