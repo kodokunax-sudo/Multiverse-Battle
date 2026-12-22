@@ -570,6 +570,9 @@
 
     function hideJoystickScreenCanvas() {
         if (!joystickScreenCanvas) return;
+        // The vector loop runs at 60 Hz. A hidden full-viewport canvas must not
+        // be cleared every frame: on a phone this repeatedly wipes millions of pixels.
+        if (joystickScreenCanvas.style.display === "none") return;
         if (joystickScreenContext) {
             try {
                 joystickScreenContext.setTransform(1, 0, 0, 1, 0, 0);
