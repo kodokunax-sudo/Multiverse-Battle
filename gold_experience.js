@@ -2554,9 +2554,34 @@
     function getUniqueBossTarget(ctx, targetId) {
         try {
             if (ctx && ctx.type !== "arena" && typeof window.getDioUniqueBossTarget === "function") {
-                return window.getDioUniqueBossTarget(ctx, targetId) || null;
+                var sharedTarget = window.getDioUniqueBossTarget(ctx, targetId);
+                if (sharedTarget) return sharedTarget;
             }
         } catch (e) {}
+        // Kaido is not in DIO's shared target registry. His own context already
+        // exposes the real boss position and HP, so GER must build its local target.
+        if (ctx && ctx.type === "kaido" && typeof ctx.getBossPosition === "function") {
+            try {
+                var kaidoBoss = ctx.getBossPosition();
+                if (kaidoBoss && Number.isFinite(Number(kaidoBoss.x)) &&
+                    Number.isFinite(Number(kaidoBoss.y))) {
+                    var kaidoMaxHp = Math.max(1,
+                        Number(ctx.getBossMaxHp && ctx.getBossMaxHp()) || 1);
+                    var kaidoHp = Math.max(0,
+                        Number(ctx.getBossHp && ctx.getBossHp()) || 0);
+                    return {
+                        type: "kaido",
+                        id: String(kaidoBoss.id || "kaido"),
+                        x: Number(kaidoBoss.x),
+                        y: Number(kaidoBoss.y),
+                        size: Math.max(12, Number(kaidoBoss.radius) || 44),
+                        hp: kaidoHp,
+                        maxHp: kaidoMaxHp,
+                        ref: kaidoBoss
+                    };
+                }
+            } catch (e) {}
+        }
         return null;
     }
 
@@ -2626,6 +2651,8 @@
         function applyCompanionBossDamage(ctx, target, amount) {
         if (!ctx) return false;
         var damage = Math.max(1, Math.ceil(Number(amount) || 1));
+        var kaidoHpBefore = ctx.type === "kaido" && typeof ctx.getBossHp === "function"
+            ? Number(ctx.getBossHp()) : NaN;
 
         if (target && typeof window.MBDioApplyBossDamage === "function") {
             var beforeTarget = getUniqueBossTarget(ctx, target.id) || target;
@@ -2654,6 +2681,18 @@
             } catch (e) { window.__mbGERTrainingSwarmDamageInFlight = false; }
         }
 
+        if (ctx.type === "kaido" && typeof ctx.damageBoss === "function") {
+            var currentKaidoHp = Number(ctx.getBossHp && ctx.getBossHp());
+            if (Number.isFinite(kaidoHpBefore) && Number.isFinite(currentKaidoHp) &&
+                currentKaidoHp < kaidoHpBefore) return true;
+            if (Number.isFinite(currentKaidoHp) && currentKaidoHp > 0) {
+                try {
+                    ctx.damageBoss(damage);
+                    return Number(ctx.getBossHp()) < currentKaidoHp;
+                } catch (e) {}
+            }
+            return false;
+        }
         if (ctx.type === "arena") {
             var before = Number(ctx.getBossHp && ctx.getBossHp()) || 0;
             if (!(before > 0) || typeof ctx.setBossMaxHp !== "function") return false;
