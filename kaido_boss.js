@@ -329,9 +329,9 @@ function attackBeastWill(now){
   function canPlace(x,y){
     x=clamp(x,35,365);y=clamp(y,67,433);
     for(var i=0;i<marks.length;i++)if(Math.hypot(x-marks[i].x,y-marks[i].y)<70)return null;
-    return {x:x,y:y,radius:35,struck:false,lightningAt:0};
+    return {x:x,y:y,radius:35,struck:false,lightningAt:0,trajectory:false};
   }
-  function placeNear(x,y){
+  function placeNear(x,y,trajectory){
     var offsets=[];
     for(var radius=0;radius<=210;radius+=35){
       for(var angle=0;angle<Math.PI*2;angle+=Math.PI/4)offsets.push({x:Math.cos(angle)*radius,y:Math.sin(angle)*radius,r:radius});
@@ -339,24 +339,26 @@ function attackBeastWill(now){
     offsets.sort(function(a,b){return a.r-b.r;});
     for(var oi=0;oi<offsets.length;oi++){
       var placed=canPlace(x+offsets[oi].x,y+offsets[oi].y);
-      if(placed){marks.push(placed);return true;}
+      if(placed){placed.trajectory=!!trajectory;marks.push(placed);return true;}
     }
     return false;
   }
-  // Первые отметки распределяются по всей арене.
-  var attempts=0;
-  while(marks.length<baseCount&&attempts<5000){
-    attempts++;var candidate=canPlace(35+Math.random()*330,67+Math.random()*366);
-    if(candidate)marks.push(candidate);
-  }
-  // Последние три отметки прогнозируют движение сердца на ближайшие полсекунды, секунду и полторы.
+  // Три прицельные отметки сначала резервируют будущую траекторию сердца.
   var p=player(),vx=Number(S.motionVX)||p.vx*60||0,vy=Number(S.motionVY)||p.vy*60||0;
   var speed=Math.hypot(vx,vy);if(speed>360){vx*=360/speed;vy*=360/speed;}
   for(var futureIndex=1;futureIndex<=3;futureIndex++){
     var futureTime=futureIndex*.5;
     var targetX=clamp(p.x+vx*futureTime,35,365),targetY=clamp(p.y+vy*futureTime,67,433);
-    if(!placeNear(targetX,targetY))placeNear(200+(futureIndex-2)*90,250);
+    if(!placeNear(targetX,targetY,true))placeNear(200+(futureIndex-2)*90,250,true);
   }
+  // Остальные отметки распределяются по всей арене, не перекрывая три прицельные.
+  var attempts=0;
+  while(marks.length<count&&attempts<5000){
+    attempts++;var candidate=canPlace(35+Math.random()*330,67+Math.random()*366);
+    if(candidate)marks.push(candidate);
+  }
+  // Прицельные отметки остаются последними в массиве и на траектории движения.
+  marks.sort(function(a,b){return Number(a.trajectory)-Number(b.trajectory);});
   S.attack={type:"beastWill",start:now,end:now+count*250+500,marks:marks,warningUntil:now+250,nextStrikeAt:now+250,nextWaveAt:now,strikeCount:0,lightning:null};
   S.cooldowns.beastWill=now+BEAST_WILL_COOLDOWN;S.boss.shakeUntil=S.attack.end;play("rumble",true);
 }
