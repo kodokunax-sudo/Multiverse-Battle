@@ -576,7 +576,7 @@
         var alertMargin = alert ? (livingStoneShockwaveMode ? 10 : 34) : 0;
         var limit = (Number(wave.width) || 5) * 0.7 + bodyRadius + alertMargin;
         var maximumRadius = Number(wave.maxRadius);
-        if (Number.isFinite(maximumRadius) && radius > maximumRadius + limit) return null;
+        if (Number.isFinite(maximumRadius) && radius > maximumRadius) return null;
         return Math.abs(distance - radius) < limit
             ? { x: Number(wave.x) || 0, y: Number(wave.y) || 0, axis: "point",
                 distance: Math.abs(distance - radius), attack: wave }
@@ -1574,7 +1574,7 @@
         var alertMargin = alert ? (livingStoneShockwaveMode ? 10 : 34) : 0;
         var limit = (Number(wave.width) || 5) * 0.7 + bodyRadius + alertMargin;
         var maximumRadius = Number(wave.maxRadius);
-        if (Number.isFinite(maximumRadius) && radius > maximumRadius + limit) return null;
+        if (Number.isFinite(maximumRadius) && radius > maximumRadius) return null;
         return Math.abs(distance - radius) < limit
             ? { x: Number(wave.x) || 0, y: Number(wave.y) || 0, axis: "point",
                 distance: Math.abs(distance - radius), attack: wave }
@@ -1827,15 +1827,23 @@
             var activeSnapshot = getGERAIFightSnapshot(ctx);
             var cachedAttack = gerAICachedIncoming.attack;
             var cachedSource = cachedAttack._mbGESourceAction || null;
-            var cachedStillActive = activeSnapshot.attacks.indexOf(cachedAttack) >= 0;
-            if (!cachedStillActive && cachedSource) {
-                for (var activeIndex = 0; activeIndex < activeSnapshot.attacks.length; activeIndex++) {
-                    var activeAttack = activeSnapshot.attacks[activeIndex];
+            var activeHazardLists = [activeSnapshot.attacks, activeSnapshot.waves];
+            var cachedStillActive = false;
+            for (var activeListIndex = 0; activeListIndex < activeHazardLists.length; activeListIndex++) {
+                var activeList = activeHazardLists[activeListIndex] || [];
+                if (activeList.indexOf(cachedAttack) >= 0) {
+                    cachedStillActive = true;
+                    break;
+                }
+                if (!cachedSource) continue;
+                for (var activeIndex = 0; activeIndex < activeList.length; activeIndex++) {
+                    var activeAttack = activeList[activeIndex];
                     if (activeAttack === cachedSource || activeAttack._mbGESourceAction === cachedSource) {
                         cachedStillActive = true;
                         break;
                     }
                 }
+                if (cachedStillActive) break;
             }
             var cachedLife = Number(cachedAttack.life);
             if (!cachedStillActive || cachedAttack.state === "done" ||
@@ -3972,7 +3980,7 @@
         state.moveTargetX = goal.x;
         state.moveTargetY = goal.y;
         var incoming = getScheduledIncomingThreat(ctx, current, state.stunTimer > 0 || cloneMode);
-        var urgentThreat = !!incoming && incoming.time <= 13;
+        var urgentThreat = !!incoming && incoming.time <= 20;
         var newThreat = !!incoming && incoming.attack !== state.lastThreatAttack;
         var canReplanDodge = current >= gerAINextDodgeReplanAt || newThreat;
         var dodging = false;
