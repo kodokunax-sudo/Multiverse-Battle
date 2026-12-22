@@ -325,12 +325,12 @@ function attackRoar(now) {
   S.cooldowns.roar=now+6000; S.boss.shakeUntil=now+5000;
 }
 function attackBeastWill(now){
-  // Лёгкая исходная версия: 5–7 небольших отметок в нижней части арены.
-  // Ограниченное число попыток не допускает длинной блокировки игрового кадра.
-  var count=5+Math.floor(Math.random()*3),marks=[],MARK_RADIUS=35,MARK_SPACING=70;
+  // 5–10 отметок появляются в нижней полосе арены (последние 15%).
+  // Ограниченный поиск сохраняет стабильную длительность игрового кадра.
+  var count=5+Math.floor(Math.random()*6),marks=[],MARK_RADIUS=35,MARK_SPACING=50;
   function canPlace(x,y){
     x=clamp(x,MARK_RADIUS,400-MARK_RADIUS);
-    y=clamp(y,285+MARK_RADIUS,500-MARK_RADIUS-15);
+    y=clamp(y,425,500-MARK_RADIUS);
     for(var i=0;i<marks.length;i++){
       var dx=x-marks[i].x,dy=y-marks[i].y;
       if(dx*dx+dy*dy<MARK_SPACING*MARK_SPACING)return null;
@@ -339,11 +339,12 @@ function attackBeastWill(now){
   }
   for(var mi=0;mi<count;mi++){
     var placed=null;
-    for(var attempt=0;attempt<100&&!placed;attempt++)placed=canPlace(35+Math.random()*330,320+Math.random()*110);
-    // Резервная сетка: гарантирует позицию без неограниченного перебора.
+    for(var attempt=0;attempt<300&&!placed;attempt++)placed=canPlace(35+Math.random()*330,425+Math.random()*40);
+    // Резервная шахматная сетка внутри нижних 15% арены.
     if(!placed){
-      for(var gy=320;gy<=425&&!placed;gy+=35){
-        for(var gx=35;gx<=365&&!placed;gx+=35)placed=canPlace(gx,gy);
+      for(var gy=425;gy<=465&&!placed;gy+=40){
+        var rowOffset=(Math.round((gy-425)/40)%2)*25;
+        for(var gx=35+rowOffset;gx<=365&&!placed;gx+=50)placed=canPlace(gx,gy);
       }
     }
     if(placed)marks.push(placed);
@@ -556,7 +557,7 @@ function updateAttack(now,dt) {
       var travelX=rotationT<.25?200+125*(rotationT/.25):rotationT<.75?325-250*((rotationT-.25)/.5):75+125*((rotationT-.75)/.25);
       S.boss.x=travelX+Math.cos(a.angle)*12;S.boss.y=a.cy+Math.sin(a.angle)*18;S.boss.angle=a.angle+Math.PI/2;
       while(now<a.end&&now>=a.nextSlashAt) {
-        var boostedRow=(a.rowIndex%2)===1,rowSpeed=145*(boostedRow?1.5:1),rowSize=14*(boostedRow?1.25:1);
+        var boostedRow=(a.rowIndex%2)===1,rowSpeed=145*(boostedRow?1.5:1),rowSize=14*(boostedRow?1.875:2);
         for(var i=0;i<9;i++)addSlash(S.boss.x,S.boss.y,i*40*Math.PI/180,rowSpeed,rowSize,"slash");
         a.rowIndex++;a.nextSlashAt+=1000;
         startSlashSound(now);
@@ -585,14 +586,10 @@ function updateAttack(now,dt) {
       if(mark){
         mark.struck=true;mark.lightningAt=now;
         if(Math.hypot(player().x-mark.x,player().y-mark.y)<=mark.radius+Math.max(4,player().hitbox)){
-          damagePlayer(player().maxHp*.03,false,true,mark);S.stunUntil=now+200;
-          var otherMark=null,otherDistance=Infinity;
-          for(var oi=0;oi<a.marks.length;oi++)if(a.marks[oi]!==mark){
-            var od=Math.hypot(a.marks[oi].x-player().x,a.marks[oi].y-player().y);
-            if(od<otherDistance){otherDistance=od;otherMark=a.marks[oi];}
-          }
-          var kx=(otherMark?otherMark.x:200)-player().x,ky=(otherMark?otherMark.y:250)-player().y,kl=Math.hypot(kx,ky)||1;
-          player().vx+=kx/kl*1.55;player().vy+=ky/kl*1.55;
+          damagePlayer(player().maxHp*.03,false,true,mark);S.stunUntil=Math.max(S.stunUntil||0,now+200);
+          // Молния резко отбрасывает сердце в случайную сторону по горизонтали.
+          player().vx+=(Math.random()<.5?-1:1)*8;
+          player().vy*=.35;
         }
         mark.fireAt=now+300;mark.fireDuration=(2+Math.floor(Math.random()*4))*1000;
         a.lightning={x:mark.x,y:mark.y,at:now,seed:Math.random()};a.lastLightningAt=now;play("beastLightning",true);
