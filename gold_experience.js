@@ -1014,12 +1014,19 @@
             ? Number(attack.warningTimer)
             : (attack.warning !== undefined && attack.warning !== null
                 ? Number(attack.warning) : (namedWarning ? Number(attack.timer) : NaN));
+        var hasWarningClockProperty =
+            (attack.warningTimer !== undefined && attack.warningTimer !== null &&
+                Number.isFinite(Number(attack.warningTimer))) ||
+            (attack.warning !== undefined && attack.warning !== null &&
+                Number.isFinite(Number(attack.warning))) ||
+            (namedWarning && attack.timer !== undefined && attack.timer !== null &&
+                Number.isFinite(Number(attack.timer)));
         var hasTimedWarning = Number.isFinite(warningValue) && warningValue > 0;
         var warningFrames = hasTimedWarning ? warningValue : 0;
         var telegraph = attack.state === "windup" ||
-            ((attack.state === "warning" || hasTimedWarning) &&
-                (!hasTimedWarning || t < warningFrames)) ||
-            (namedWarning && !hasTimedWarning && attack.state !== "active" && attack.state !== "done");
+            (attack.state === "warning" && (!hasWarningClockProperty || (hasTimedWarning && t < warningFrames))) ||
+            (hasTimedWarning && t < warningFrames) ||
+            (namedWarning && !hasWarningClockProperty && attack.state !== "active" && attack.state !== "done");
         if (telegraph && !alert) return null;
         var body = window.__mbGERTrainingSwarmActive
             ? Math.max(20, getCompanionSize(null) * 1.3)
@@ -1923,7 +1930,12 @@
                 if (!cachedSource) continue;
                 for (var activeIndex = 0; activeIndex < activeList.length; activeIndex++) {
                     var activeAttack = activeList[activeIndex];
-                    if (activeAttack === cachedSource || activeAttack._mbGESourceAction === cachedSource) {
+                    var cachedPart = cachedAttack._mbGEThreatPart;
+                    var sameSource = activeAttack === cachedSource ||
+                        activeAttack._mbGESourceAction === cachedSource;
+                    var samePart = !cachedPart ||
+                        activeAttack._mbGEThreatPart === cachedPart;
+                    if (sameSource && samePart) {
                         cachedStillActive = true;
                         break;
                     }
