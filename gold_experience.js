@@ -5668,21 +5668,27 @@
     };
 
     if (typeof window.setInterval === "function" && !window.__mbGoldExperienceUiTimer) {
+        var lastRelevantUiCard = null;
         window.__mbGoldExperienceUiTimer = window.setInterval(function () {
             var card = currentCard();
-            if (card && (card.name === GE_CARD || card.name === GER_CARD)) {
-                updateLifeBurst();
-                if (card.name === GER_CARD && getCombat().active) {
-                    ensureRequiemCompanion();
-                    startLoop();
-                } else if (state.active && card.name !== GER_CARD) {
-                    clearRequiemCompanion();
-                }
-                updateSuperButton();
-            } else {
+            var isRelevantCard = !!(card && (card.name === GE_CARD || card.name === GER_CARD));
+            if (!isRelevantCard) {
                 if (state.active) clearRequiemCompanion();
-                updateHUD();
+                // Hide the HUD once when leaving GE/GER instead of querying and
+                // rewriting the same hidden DOM every 160 ms for every other card.
+                if (lastRelevantUiCard !== false) updateHUD();
+                lastRelevantUiCard = false;
+                return;
             }
+            lastRelevantUiCard = true;
+            updateLifeBurst();
+            if (card.name === GER_CARD && getCombat().active) {
+                ensureRequiemCompanion();
+                startLoop();
+            } else if (state.active && card.name !== GER_CARD) {
+                clearRequiemCompanion();
+            }
+            updateSuperButton();
         }, 160);
     }
 
