@@ -87,7 +87,7 @@ function makeState() {
     active:false, phase:"", started:0, last:0, now:0, player:{x:200,y:410,size:14,hitbox:4,vx:0,vy:0,hp:1,maxHp:1,speed:1.2,invulnUntil:0}, bullets:[], nextShotAt:0, particles:[], texts:[], rings:[], shake:0, flash:0, flashColor:"#fff", boss:{x:200,y:112,angle:0,scale:1,alpha:1,moveUntil:0,moveTarget:200},
     hp:0,maxHp:0, fakeHp:1, dialogue:"", dialogueAt:0, dialogueIndex:0, transitionAt:0, fallStartAt:0, fallImpactPlayed:false, autoAttackUnlocked:false, vortexHazards:[],
     attack:null, attacks:[], nextAttackAt:0, cooldowns:{}, roarBoostUntil:0, antiHealUntil:0, stunUntil:0,
-    dodge:null, dodgeRollReadyAt:0, dodgeTrails:[],
+    dodge:null, dodgeCooldownUntil:0, dodgeTrails:[],
     playerHpLast:0, slashAudioAt:0, dragon:false, invulnerable:false, biteAt:0, breathAt:0,
     lastDamageAt:0, attackCount:0, deathDone:false, clickCount:0, movePhase:0
   };
@@ -148,13 +148,14 @@ function stopFight() {
 function setPhaseHp(v,source) {
   if(!combat())return 0;
   if(S.invulnerable||S.dodge)return 0;
-  if(source==="cardSkill"&&window.__mbGERTrainingSwarmActive!==true&&S.now>=(S.dodgeRollReadyAt||0)){
-    S.dodgeRollReadyAt=S.now+1800;
-    if(Math.random()<.30){startBossDodge(S.now);return 0;}
-  }
   var old=S.hp, requested=Math.max(0,Number(v)||0);
   if(requested>=old)return 0;
   var raw=old-requested;
+  if(S.attack){
+    var reducedDuringAttack=S.attack.type==="vortex"||S.attack.type==="vortexSlash"||
+      (S.attack.type==="bite"||S.attack.type==="grabSpin"||S.attack.type==="grabBreath");
+    if(reducedDuringAttack)raw*=.90;
+  }
   var allowed=Math.min(Math.max(1,Math.floor(raw*.30)),Math.max(1,Math.floor((old-1)*.25)),Math.max(1,Math.floor(S.maxHp*.13)));
   S.hp=Math.max(0,old-allowed);
   S.lastDamageAt=S.now;
@@ -298,6 +299,11 @@ function attackRoar(now) {
   S.attack={type:"roar",start:now,end:now+5000,nextShot:now};
   S.cooldowns.roar=now+2000; S.boss.shakeUntil=now+5000;
 }
+function attackRumble(now){
+  S.attack={type:"rumble",start:now,end:now+3000,nextWave:now,waves:[]};
+  S.boss.shakeUntil=now+3000;
+  S.cooldowns.rumble=now+9000;
+}
 function attackBreath(now, special) {
   var targetX=clamp(player().x,35,365);
   S.attack={type:"breath",start:now,end:now+(special?1100:1000),targetX:targetX,special:!!special,hit:false};
@@ -352,6 +358,7 @@ function chooseAttack(now) {
   if(now>=(S.cooldowns.roar||0))options.push({w:35*(now<(S.roarBoostUntil||0)?2:1),fn:attackRoar});
   if(now>=(S.cooldowns.breath||0))options.push({w:close?50:10,fn:attackBreath});
   if(now>=(S.cooldowns.vortex||0))options.push({w:30,fn:attackVortex});
+  if(player().y>=250&&now>=(S.cooldowns.rumble||0))options.push({w:28,fn:attackRumble});
   if(now>=(S.cooldowns.grab||0))options.push({w:noDamage?30:10,fn:attackGrab});
   if(!options.length){S.nextAttackAt=now+300;return;}
   var total=options.reduce(function(a,b){return a+b.w;},0),roll=Math.random()*total;
@@ -405,6 +412,17 @@ function chooseBossDodgeSegment(d,now){
   var target=clamp(x+dir*distance,48,352);
   if(Math.abs(target-x)<10)target=clamp(x-dir*distance,48,352);
   d.fromX=x;d.toX=target;d.fromY=S.boss.y;d.toY=S.boss.y;d.start=now;
+}
+function canBossDodgeNow(){
+  if(!combat()||!S.attack||S.dodge||S.now<(S.dodgeCooldownUntil||0))return false;
+  return ["grabWarning","grabDelay","grabDash","grabReturn","bite","grabSpin","grabBreath","vortexSlash"].indexOf(S.attack.type)<0;
+}
+function tryBossDodge(now){
+  if(!canBossDodgeNow())return false;
+  if(Math.random()>=.30)return false;
+  S.dodgeCooldownUntil=now+7000;
+  startBossDodge(now);
+  return true;
 }
 function startBossDodge(now){
   var count=1+Math.floor(Math.random()*3);
@@ -466,10 +484,29 @@ function updateAttack(now,dt) {
     S.boss.shakeUntil=a.end;
     aimBossAt(player().x,player().y,dt);
     if(now<a.end&&now>=a.nextShot){
-      var spread=[10,30,45][Math.floor(Math.random()*3)]*Math.PI/180;
+      var spread=[15,30][Math.floor(Math.random()*2)]*Math.PI/180;
       var centerAngle=Math.atan2(player().y-S.boss.y,player().x-S.boss.x);
       for(var j=-1;j<=1;j++)addSlash(S.boss.x,S.boss.y,centerAngle+j*spread,185,21,"roar");
       a.nextShot+=1000;startSlashSound(now);
+    }
+    if(now>=a.end){S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
+  } else if(a.type==="rumble") {
+    S.boss.shakeUntil=a.end;
+    if(player().y>=250&&now>=a.nextWave&&now<a.end){
+      a.waves.push({x:S.boss.x,y:S.boss.y,r:0,previous:0,hit:false});
+      a.nextWave+=1000;
+    }
+    for(var ri=a.waves.length-1;ri>=0;ri--){
+      var wave=a.waves[ri],distance=Math.hypot(player().x-wave.x,player().y-wave.y);
+      wave.previous=wave.r;wave.r+=260*dt;
+      if(!wave.hit&&distance>=wave.previous-12&&distance<=wave.r+12&&distance<=120){
+        wave.hit=true;
+        player().x=clamp(player().x,18,382);player().y=438;
+        player().vx=0;player().vy=0;
+        S.stunUntil=now+1000;
+        touchPoint=null;
+      }
+      if(wave.r>145)a.waves.splice(ri,1);
     }
     if(now>=a.end){S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
   } else if(a.type==="breath") {
@@ -633,7 +670,8 @@ function shootPlayer(now,dt){
   for(var i=S.bullets.length-1;i>=0;i--){
     var b=S.bullets[i],oldY=b.y;b.y-=480*dt;b.life+=dt;
     if(combat()&&Math.abs(b.x-S.boss.x)<=bossRadius()&&oldY>=S.boss.y-bossRadius()&&b.y<=S.boss.y+bossRadius()){
-      setPhaseHp(S.hp-b.damage);S.bullets.splice(i,1);
+      if(!tryBossDodge(now))setPhaseHp(S.hp-b.damage);
+      S.bullets.splice(i,1);
     }else if(b.y<0||b.life>2)S.bullets.splice(i,1);
   }
 }
@@ -650,6 +688,11 @@ function drawAttackEffects(now) {
   var a=S.attack;
   if(a&&a.type==="vortexSlash"){image("vortex",a.cx-24,a.cy-24,48,48,1,(a.vortexAngle||0)+VORTEX_ROTATION_OFFSET);} else if(a&&a.type==="vortex"&&!a.launched){image("vortex",a.cx-24,a.cy-24,48,48,1,(S.now-a.start)*.012+VORTEX_ROTATION_OFFSET);}
   S.vortexHazards.forEach(function(v){var z=VORTEX_RENDER_SIZE;image("vortex",v.x-z/2,v.y-z/2,z,z,1,v.angle+VORTEX_ROTATION_OFFSET);});
+  if(a&&a.type==="rumble")a.waves.forEach(function(w){
+    var alpha=clamp(1-w.r/145,.12,.55);
+    ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle="#fff";ctx.fillStyle="rgba(255,255,255,.035)";
+    ctx.lineWidth=7;ctx.beginPath();ctx.arc(w.x,w.y,w.r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
+  });
   if(a&&(a.type==="breath"||a.type==="grabBreath")){
     var line=breathLine(a),dx=line.ex-line.x,dy=line.ey-line.y;
     // Только пользовательская GIF-анимация, ориентированная вдоль прежнего луча.
@@ -707,6 +750,7 @@ function render(timestamp) {
   } else if(S.phase==="transform"&&now>=S.transitionAt) {
     S.phase="combat";S.dragon=true;S.boss.scale=1.6;S.boss.x=Math.random()<.5?95:305;S.boss.y=125;S.nextAttackAt=now+900;S.nextShotAt=now+240;S.phraseUntil=now+1000;setSkillControlsLocked(false);
   }
+  if(!S.attack&&!S.dodge)S.boss.y=clamp(S.boss.y,48,235);
   if(!frozen&&S.boss.moveUntil&&now>=S.boss.moveUntil)S.boss.moveUntil=0;
   updateDodgeTrails(dt);
   ctx.clearRect(0,0,400,500);ctx.fillStyle="#07090e";ctx.fillRect(0,0,400,500);
@@ -790,8 +834,16 @@ function install() {
   };
   if(oldStart)window.startArena=function(w){if(active())window.stopArena();var r=oldStart.apply(this,arguments);if(phaseOne()){setSkillControlsLocked(true);var n=document.getElementById("arenaBossName");if(n)n.innerText="МОЛОДОЙ КАЙДО · Избегайте зубов дракона";}return r;};
   if(oldToggle)window.toggleSuper=function(){if(phaseOne()||locked())return;return oldToggle.apply(this,arguments);};
-  document.addEventListener("click",function(e){var t=e.target&&e.target.closest?e.target.closest("[data-mb-skill-slot],.btn-super,#whitebeardSkillBtn,#antiSpiralVoidSkillBtn,#gurrenToggleBtn,#gurrenBackBtn,#gurrenDrillBtn"):null;if(!t)return;if(phaseOne()||locked()){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();}},true);
-  window.addEventListener("keydown",function(e){if(locked()){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();}},true);
+  document.addEventListener("click",function(e){
+    var t=e.target&&e.target.closest?e.target.closest("[data-mb-skill-slot],.btn-super,#whitebeardSkillBtn,#antiSpiralVoidSkillBtn,#gurrenToggleBtn,#gurrenBackBtn,#gurrenDrillBtn"):null;
+    if(!t)return;
+    if(phaseOne()||locked()){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();return;}
+    if(active()&&combat())tryBossDodge(S.now);
+  },true);
+  window.addEventListener("keydown",function(e){
+    if(locked()){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();return;}
+    if(active()&&combat()&&!e.repeat&&["1","2","3","4","5","e","r","f","g","c","q"].indexOf(mbGetPhysicalKey(e))>=0)tryBossDodge(S.now);
+  },true);
   console.info("[KAIDO] Independent arena loaded");
 }
 window.MBKaidoIsActive=active;
