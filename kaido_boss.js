@@ -123,7 +123,7 @@ function makeState() {
     motionVX:0,motionVY:0,motionSampleX:200,motionSampleY:410,
     dodge:null, dodgeCooldownUntil:0, dodgeTrails:[],
     playerHpLast:0, slashAudioAt:0, dragon:false, invulnerable:false, biteAt:0, breathAt:0,
-    lastDamageAt:0, attackCount:0, forceBeastWill:false, firstAttackTimerStarted:false, firstAttackTimerAt:0, firstAttackAt:0, artifactTriggered:false, artifactStage:null, artifactStageAt:0, artifactSpawnAt:0, artifactReadyAt:0, artifactAutoEquipAt:0, artifactEquipped:false, artifactSlashes:[], artifactNextSlashAt:0, artifactSlashIndex:0, artifactOdenUntil:0, artifactBurstAt:0, artifactMusicFadeOutAt:0, artifactMusicPaused:false, artifactMusicResumeAt:0, artifactMusicFadeInAt:0, kenDashes:0,kenRechargeAt:[],kenDashReadyAt:0,kenDash:null,kenTrail:[],lastKenTapAt:0,lastKenTapPoint:null,suppressKenClickUntil:0,parryCharges:0,parryRechargeAt:[],parryReadyAt:0,parryActive:false,parryActiveUntil:0,parryAnimUntil:0,parryFlashX:200,parryFlashY:410,swordSwing:null,lastAttackType:null, successfulGrab:false, deathDone:false, clickCount:0, movePhase:0
+    lastDamageAt:0, attackCount:0, forceBeastWill:false, firstAttackTimerStarted:false, firstAttackTimerAt:0, firstAttackAt:0, artifactTriggered:false, artifactStage:null, artifactStageAt:0, artifactSpawnAt:0, artifactReadyAt:0, artifactAutoEquipAt:0, artifactEquipped:false, artifactSlashes:[], artifactNextSlashAt:0, artifactSlashIndex:0, artifactOdenUntil:0, artifactBurstAt:0, artifactMusicFadeOutAt:0, artifactMusicPaused:false, artifactMusicResumeAt:0, artifactMusicFadeInAt:0, kenDashes:0,kenRechargeAt:[],kenDashReadyAt:0,kenDash:null,kenTrail:[],lastKenTapAt:0,lastKenTapPoint:null,suppressKenClickUntil:0,parryCharges:0,parryRechargeAt:[],parryReadyAt:0,superParryChargeMs:0,superParryUntil:0,parryActive:false,parryActiveUntil:0,parryAnimUntil:0,parryFlashX:200,parryFlashY:410,swordSwing:null,lastAttackType:null, successfulGrab:false, deathDone:false, clickCount:0, movePhase:0
   };
 }
 function active(){return !!(S&&S.active);}
@@ -231,7 +231,7 @@ function setPlayerHp(v){
   if(!active())return;
   var p=player();v=clamp(Number(v)||0,0,p.maxHp);
   if(v>p.hp&&S.now<S.antiHealUntil)return;
-  if(v<p.hp){S.lastPlayerHitAt=S.now;}
+  if(v<p.hp){S.lastPlayerHitAt=S.now;if(!(S.superParryUntil>S.now))S.superParryChargeMs=0;}
   p.hp=v;
 }
 function context(){
@@ -474,7 +474,7 @@ function equipArtifact(now){
   if((S.cooldowns.grab||0)>now)S.cooldowns.grab=Math.min(S.cooldowns.grab,now+6000);
   if((S.cooldowns.breath||0)>now)S.cooldowns.breath=Math.min(S.cooldowns.breath,now+4000);
   S.artifactOdenUntil=now+1000;S.artifactBurstAt=now;
-  S.artifactSlashIndex=0;S.artifactNextSlashAt=now+1500;S.kenDashes=2;S.kenRechargeAt=[];S.kenDashReadyAt=0;S.kenDash=null;S.kenTrail=[];S.lastKenTapAt=0;S.lastKenTapPoint=null;S.parryCharges=3;S.parryRechargeAt=[];S.parryReadyAt=0;S.parryActive=false;S.parryActiveUntil=0;S.swordSwing=null;
+  S.artifactSlashIndex=0;S.artifactNextSlashAt=now+1500;S.kenDashes=2;S.kenRechargeAt=[];S.kenDashReadyAt=0;S.kenDash=null;S.kenTrail=[];S.lastKenTapAt=0;S.lastKenTapPoint=null;S.parryCharges=3;S.parryRechargeAt=[];S.parryReadyAt=0;S.superParryChargeMs=0;S.superParryUntil=0;S.parryActive=false;S.parryActiveUntil=0;S.swordSwing=null;
   S.nextAttackAt=now+1000;S.nextShotAt=now+1240;
   S.artifactMusicResumeAt=performance.now()+5000;play("loot",true);
 }
@@ -557,11 +557,21 @@ function tryArtifactParry(x,y,source,kind,now){
   var p=S.player,reach=p.size*1.5+(kind==="vortex"?VORTEX_HIT_RADIUS:(source.hitRadius||source.size*.5));
   if(Math.hypot(x-p.x,y-p.y)>reach||source.parryChecked)return false;
   source.parryChecked=true;
-  // Один бонусный интервал за каждый период без полученного урона: 6 секунд ожидания + 3.5 секунды с шансом 50%.
-  var noDamageFor=now-(Number(S.lastPlayerHitAt)||S.started);
-  var parryChance=noDamageFor>=6000&&noDamageFor<9500?.50:.15;
+  // Суперпэрри: фиксированное окно повышенного шанса; успешные парирования продлевают его.
+  var superParry=S.superParryUntil>now;
+  var parryChance=superParry?.50:.15;
   if(Math.random()>=parryChance)return false;
-  S.parryCharges--;S.parryRechargeAt.push(now+7000);S.parryReadyAt=now+400;S.parryActive=true;S.parryActiveUntil=now+400;
+  S.parryCharges--;
+  // Каждый успешный парри начинает восстановление потраченного заряда.
+  S.parryRechargeAt.push(now+7000);
+  if(superParry){
+    S.superParryUntil+=1500;
+    // Ускоряем ближайший по времени восстанавливающийся заряд на 2 секунды.
+    var rechargeIndex=-1,rechargeAt=Infinity;
+    for(var r=0;r<S.parryRechargeAt.length;r++)if(S.parryRechargeAt[r]<rechargeAt){rechargeAt=S.parryRechargeAt[r];rechargeIndex=r;}
+    if(rechargeIndex>=0)S.parryRechargeAt[rechargeIndex]=Math.max(now,S.parryRechargeAt[rechargeIndex]-2000);
+  }
+  S.parryReadyAt=now+400;S.parryActive=true;S.parryActiveUntil=now+400;
   S.parryAnimUntil=now+400;
   var frontDx=x-p.x,frontDy=y-p.y,frontLen=Math.hypot(frontDx,frontDy)||1;
   S.parryFlashX=p.x+frontDx/frontLen*p.size*1.35;S.parryFlashY=p.y+frontDy/frontLen*p.size*1.35;
@@ -576,7 +586,7 @@ function drawKenTrail(){
 function drawArtifactSkillDots(){
   if(!S.artifactEquipped)return;var p=S.player,x=p.x,y=p.y+p.size+8;
   function dots(count,max,color,yy){for(var i=0;i<max;i++){ctx.save();ctx.fillStyle=i<count?color:"rgba(80,80,90,.32)";ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=.7;ctx.beginPath();ctx.arc(x+(i-(max-1)/2)*7,yy,2.4,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}}
-  dots(S.parryCharges,3,"#35aaff",y);dots(S.kenDashes,2,"#ff394b",y+7);
+  dots(S.parryCharges,3,S.superParryUntil>S.now?"#a855f7":"#35aaff",y);dots(S.kenDashes,2,"#ff394b",y+7);
 }
 
 function drawArtifactSwords(p){
@@ -684,7 +694,7 @@ function damagePlayer(amount, antiHeal, ignoreStun, source) {
   if(!(dmg>0))return false;
   dmg=Math.max(1,Math.floor(dmg));p.hp=Math.max(0,p.hp-dmg);p.invulnUntil=S.now+750;
   if(antiHeal)S.antiHealUntil=S.now+5000;
-  S.lastPlayerHitAt=S.now;S.shake=8;S.flash=6;S.flashColor="#ff4444";
+  S.lastPlayerHitAt=S.now;if(!(S.superParryUntil>S.now))S.superParryChargeMs=0;S.shake=8;S.flash=6;S.flashColor="#ff4444";
   if(typeof onTakabaDamageTaken==="function")onTakabaDamageTaken(dmg);
   context().spawnFloatingText(p.x,p.y-20,"-"+dmg,"#ff6666");
   if(typeof sfxArenaHit==="function")sfxArenaHit();
@@ -1203,7 +1213,7 @@ function render(timestamp) {
   if(combat()&&!S.artifactStage){if(player().y>=BEAST_WILL_TRIGGER_Y)S.bottomPresenceMs=Math.min(5000,(S.bottomPresenceMs||0)+dt*1000);else S.bottomPresenceMs=Math.max(0,(S.bottomPresenceMs||0)-dt*1800);}
   var frozen=fighting&&freezeBoss();
   if(!frozen)S.now+=dt*1000;
-  var now=S.now;if(S.parryActive&&now>=S.parryActiveUntil)S.parryActive=false;if(now<S.stunUntil){touchPoint=null;player().vx=0;player().vy=0;}updateKenCharges(now);updatePhaseMusic(timestamp);updateBeastFires(now);updateVortexHazards(now,dt);
+  var now=S.now;if(S.parryActive&&now>=S.parryActiveUntil)S.parryActive=false;if(!frozen&&combat()&&!S.artifactStage&&S.artifactEquipped&&!(S.superParryUntil>now)){S.superParryChargeMs=(S.superParryChargeMs||0)+dt*1000;if(S.superParryChargeMs>=6000){S.superParryChargeMs=0;S.superParryUntil=now+3500;}}if(now<S.stunUntil){touchPoint=null;player().vx=0;player().vy=0;}updateKenCharges(now);updatePhaseMusic(timestamp);updateBeastFires(now);updateVortexHazards(now,dt);
   if(combat()&&!S.artifactStage&&!S.artifactTriggered&&S.firstAttackAt&&(now-S.firstAttackAt>=90000||player().hp<player().maxHp*.5||S.hp<S.maxHp*.75))beginArtifactSequence(now,timestamp);
   if(S.artifactStage)updateArtifactSequence(now,dt);
   if(fighting){
