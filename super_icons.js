@@ -75,6 +75,8 @@
     var EMPTY_CLASS = "mb-super-icon-empty";
     var PRELOADED_IMAGES = Object.create(null);
 
+    var ANTI_SPIRAL_ICON_CLASS = "mb-anti-spiral-icon";
+
     // Общий шаблон для всех персонажей. Отличается только --mb-super-icon-image.
     var style = document.createElement("style");
     style.id = "mbSuperIconTemplate";
@@ -118,6 +120,25 @@
         "}"
     ].join("\n");
     (document.head || document.documentElement).appendChild(style);
+
+    // У Антиспиральщика иконки не пульсируют и не подсвечиваются при наведении.
+    var antiSpiralStyle = document.createElement("style");
+    antiSpiralStyle.id = "mbAntiSpiralIconNoHighlight";
+    antiSpiralStyle.textContent = [
+        "#superBtn." + ANTI_SPIRAL_ICON_CLASS + ",",
+        "#antiSpiralVoidSkillBtn." + ANTI_SPIRAL_ICON_CLASS + " {",
+        "  animation:none!important;box-shadow:none!important;",
+        "}",
+        "#superBtn." + ANTI_SPIRAL_ICON_CLASS + ":hover,",
+        "#antiSpiralVoidSkillBtn." + ANTI_SPIRAL_ICON_CLASS + ":hover {",
+        "  animation:none!important;box-shadow:none!important;filter:none!important;transform:none!important;",
+        "}",
+        "#superBtn." + ANTI_SPIRAL_ICON_CLASS + ":active,",
+        "#antiSpiralVoidSkillBtn." + ANTI_SPIRAL_ICON_CLASS + ":active {",
+        "  box-shadow:none!important;filter:none!important;",
+        "}"
+    ].join("\\n");
+    (document.head || document.documentElement).appendChild(antiSpiralStyle);
 
     function getConfigButtons(config) {
         return config && Array.isArray(config.buttons) ? config.buttons : (config ? [config] : []);
@@ -242,6 +263,8 @@
             if (!button || !buttonConfig.image) return;
 
             button.classList.add(ICON_CLASS);
+            var isAntiSpiral = characterName === "Антиспиральщик" || characterName === "Анти-спираль";
+            button.classList.toggle(ANTI_SPIRAL_ICON_CLASS, isAntiSpiral);
             button.style.setProperty("--mb-super-icon-image", 'url("' + buttonConfig.image.replace(/"/g, "") + '")');
 
             var state = getRuntimeState(characterName, buttonConfig);
