@@ -1506,10 +1506,12 @@ function applyArenaSettings() {
     if (phoneQualitySelect) phoneQualitySelect.value = arenaSettings.phoneGraphicsQuality || "high";
     if (phoneQualityRow) phoneQualityRow.style.display = arenaSettings.graphics === "phone" ? "flex" : "none";
     let fpsLimitSelect = document.getElementById("fpsLimitSelect");
+    if (typeof window.MBSetFPSLimit === "function") {
+        arenaSettings.fpsLimit = window.MBSetFPSLimit(arenaSettings.fpsLimit || 60);
+    }
     if (fpsLimitSelect) fpsLimitSelect.value = String(arenaSettings.fpsLimit || 60);
     let showFPSCheckbox = document.getElementById("showFPSCheckbox");
     if (showFPSCheckbox) showFPSCheckbox.checked = !!arenaSettings.showFPS;
-    if (typeof window.MBSetFPSLimit === "function") window.MBSetFPSLimit(arenaSettings.fpsLimit || 60);
     if (typeof window.MBSetFPSCounterVisible === "function") window.MBSetFPSCounterVisible(!!arenaSettings.showFPS);
     let musicSlider = document.getElementById("musicVolumeSlider");
     let musicValue = document.getElementById("musicVolumeValue");
@@ -1583,8 +1585,12 @@ function applyArenaSettings() {
 
 function changeFPSLimit(val) {
     var limit = Number(val);
-    arenaSettings.fpsLimit = [30, 60, 120].indexOf(limit) !== -1 ? limit : 60;
-    if (typeof window.MBSetFPSLimit === "function") window.MBSetFPSLimit(arenaSettings.fpsLimit);
+    limit = [30, 60, 120].indexOf(limit) !== -1 ? limit : 60;
+    arenaSettings.fpsLimit = typeof window.MBSetFPSLimit === "function"
+        ? window.MBSetFPSLimit(limit)
+        : limit;
+    var fpsLimitSelect = document.getElementById("fpsLimitSelect");
+    if (fpsLimitSelect) fpsLimitSelect.value = String(arenaSettings.fpsLimit);
     saveArenaSettings();
     if (typeof showFloatingText === "function") {
         showFloatingText("Ограничение FPS: " + arenaSettings.fpsLimit, "#73dcff");
