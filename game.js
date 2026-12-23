@@ -6415,31 +6415,19 @@ function mbGrantChallengeMainCardExp(amount) {
     return exp;
 }
 function showChallengeCompletionNotification(ch, rewardText) {
-    try {
-        if (!document.body) return;
-        var host = document.getElementById("mbChallengeToastHost");
-        if (!host) {
-            host = document.createElement("div");
-            host.id = "mbChallengeToastHost";
-            host.style.cssText = "position:fixed;right:14px;bottom:16px;z-index:100500;display:flex;flex-direction:column;gap:9px;width:min(390px,calc(100vw - 28px));pointer-events:none;";
-            document.body.appendChild(host);
+    // Используем тот же игровой floating-text, что и уведомления о титулах и эволюциях.
+    if (typeof showFloatingText === "function") {
+        var questName = ch && ch.name ? ch.name : "Ежедневный квест";
+        showFloatingText("🏆 КВЕСТ ВЫПОЛНЕН: " + questName, "#ffd66e");
+        if (rewardText) {
+            setTimeout(function () {
+                showFloatingText("🎁 НАГРАДА: " + rewardText, "#9ff0b0");
+            }, 650);
         }
-        var toast = document.createElement("div");
-        toast.style.cssText = "padding:13px 15px;border-radius:15px;border:1px solid rgba(255,215,110,.65);background:linear-gradient(135deg,rgba(49,35,18,.97),rgba(22,20,37,.97));box-shadow:0 10px 34px rgba(0,0,0,.5);color:#fff;font-family:Nunito,Arial,sans-serif;opacity:0;transform:translateY(12px);transition:opacity .22s ease,transform .22s ease;";
-        var title = document.createElement("div"); title.textContent = "🏆 ИСПЫТАНИЕ ПРОЙДЕНО!";
-        title.style.cssText = "font-size:13px;font-weight:1000;color:#ffe08a;margin-bottom:4px;";
-        var name = document.createElement("div"); name.textContent = ch.name || "Ежедневный квест";
-        name.style.cssText = "font-size:14px;font-weight:900;margin-bottom:7px;";
-        var rewards = document.createElement("div"); rewards.textContent = rewardText || "Награда получена";
-        rewards.style.cssText = "font-size:11px;line-height:1.55;color:#d8f6df;font-weight:800;overflow-wrap:anywhere;";
-        toast.append(title,name,rewards); host.appendChild(toast);
-        while (host.children.length > 3) host.removeChild(host.firstChild);
-        if (typeof requestAnimationFrame === "function") requestAnimationFrame(function(){toast.style.opacity="1";toast.style.transform="translateY(0)";});
-        else { toast.style.opacity="1"; toast.style.transform="translateY(0)"; }
-        setTimeout(function(){if(!toast.parentNode)return;toast.style.opacity="0";toast.style.transform="translateY(8px)";setTimeout(function(){if(toast.parentNode)toast.remove();},260);},5200);
-    } catch (e) { console.warn("[MB QUEST] Уведомление:",e); }
-    if(typeof showFloatingText==="function")showFloatingText("🏆 ИСПЫТАНИЕ ПРОЙДЕНО!","#ffd66e");
-    if(typeof sfxUINotification==="function"){try{sfxUINotification();}catch(e){}}
+    }
+    if (typeof sfxUINotification === "function") {
+        try { sfxUINotification(); } catch (e) {}
+    }
 }
 function mbGrantChallengeReward(ch) {
     var raw=ch.rewards&&typeof ch.rewards==="object"?ch.rewards:{stars:Number(ch.reward)||0};
