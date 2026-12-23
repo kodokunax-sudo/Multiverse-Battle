@@ -123,7 +123,7 @@ function makeState() {
     motionVX:0,motionVY:0,motionSampleX:200,motionSampleY:410,
     dodge:null, dodgeCooldownUntil:0, dodgeTrails:[],
     playerHpLast:0, slashAudioAt:0, dragon:false, invulnerable:false, biteAt:0, breathAt:0,
-    lastDamageAt:0, attackCount:0, forceBeastWill:false, firstAttackTimerStarted:false, firstAttackTimerAt:0, firstAttackAt:0, artifactTriggered:false, artifactStage:null, artifactStageAt:0, artifactSpawnAt:0, artifactReadyAt:0, artifactAutoEquipAt:0, artifactEquipped:false, artifactSlashes:[], artifactNextSlashAt:0, artifactSlashIndex:0, artifactOdenUntil:0, artifactBurstAt:0, artifactMusicFadeOutAt:0, artifactMusicPaused:false, artifactMusicResumeAt:0, artifactMusicFadeInAt:0, kenDashes:0,kenRechargeAt:[],kenDashReadyAt:0,kenDash:null,kenTrail:[],lastKenTapAt:0,lastKenTapPoint:null,suppressKenClickUntil:0,parryCharges:0,parryRechargeAt:[],parryReadyAt:0,superParryChargeMs:0,superParryUntil:0,parryActive:false,parryActiveUntil:0,parryAnimUntil:0,parryFlashX:200,parryFlashY:410,swordSwing:null,lastAttackType:null, successfulGrab:false, deathDone:false, clickCount:0, movePhase:0
+    lastDamageAt:0, attackCount:0, forceBeastWill:false, firstAttackTimerStarted:false, firstAttackTimerAt:0, firstAttackAt:0, artifactTriggered:false, artifactStage:null, artifactStageAt:0, artifactSpawnAt:0, artifactReadyAt:0, artifactAutoEquipAt:0, artifactEquipped:false, artifactSlashes:[], artifactNextSlashAt:0, artifactSlashIndex:0, artifactOdenUntil:0, artifactBurstAt:0, artifactMusicFadeOutAt:0, artifactMusicPaused:false, artifactMusicResumeAt:0, artifactMusicFadeInAt:0, kenDashes:0,kenRechargeAt:[],kenDashReadyAt:0,kenDash:null,kenTrail:[],lastKenTapAt:0,lastKenTapPoint:null,suppressKenClickUntil:0,parryCharges:0,parryRechargeAt:[],parryReadyAt:0,superParryChargeMs:0,superParryUntil:0,superParryNextSlash:null,parryActive:false,parryActiveUntil:0,parryAnimUntil:0,parryFlashX:200,parryFlashY:410,swordSwing:null,lastAttackType:null, successfulGrab:false, deathDone:false, clickCount:0, movePhase:0
   };
 }
 function active(){return !!(S&&S.active);}
@@ -473,8 +473,8 @@ function equipArtifact(now){
   if((S.cooldowns.beastWill||0)>now)S.cooldowns.beastWill=Math.min(S.cooldowns.beastWill,now+4000);
   if((S.cooldowns.grab||0)>now)S.cooldowns.grab=Math.min(S.cooldowns.grab,now+6000);
   if((S.cooldowns.breath||0)>now)S.cooldowns.breath=Math.min(S.cooldowns.breath,now+4000);
-  S.artifactOdenUntil=now+1000;S.artifactBurstAt=now;
-  S.artifactSlashIndex=0;S.artifactNextSlashAt=now+1500;S.kenDashes=2;S.kenRechargeAt=[];S.kenDashReadyAt=0;S.kenDash=null;S.kenTrail=[];S.lastKenTapAt=0;S.lastKenTapPoint=null;S.parryCharges=3;S.parryRechargeAt=[];S.parryReadyAt=0;S.superParryChargeMs=0;S.superParryUntil=0;S.parryActive=false;S.parryActiveUntil=0;S.swordSwing=null;
+  S.artifactOdenUntil=now+1500;S.artifactBurstAt=now;
+  S.artifactSlashIndex=0;S.artifactNextSlashAt=now+1500;S.kenDashes=2;S.kenRechargeAt=[];S.kenDashReadyAt=0;S.kenDash=null;S.kenTrail=[];S.lastKenTapAt=0;S.lastKenTapPoint=null;S.parryCharges=3;S.parryRechargeAt=[];S.parryReadyAt=0;S.superParryChargeMs=0;S.superParryUntil=0;S.superParryNextSlash=null;S.parryActive=false;S.parryActiveUntil=0;S.swordSwing=null;
   S.nextAttackAt=now+1000;S.nextShotAt=now+1240;
   S.artifactMusicResumeAt=performance.now()+5000;play("loot",true);
 }
@@ -601,16 +601,18 @@ function drawArtifactSwords(p){
 function drawArtifactOden(p){
   var remaining=S.artifactOdenUntil-S.now;
   if(remaining<=0)return;
-  var t=clamp(1-remaining/1000,0,1),ease=t*t*(3-2*t);
-  // За 1 секунду оверлей Одэна уменьшается с 3 размеров игрока до обычного размера и плавно исчезает.
+  var t=clamp(1-remaining/1500,0,1),ease=t*t*(3-2*t);
+  // За 1.5 секунды оверлей Одэна уменьшается с 3 размеров игрока и плавно исчезает.
   var scale=3-2*ease,alpha=1-ease,z=p.size*2*scale;
   image("oden",-z/2,-z/2,z,z,alpha);
 }
 function spawnArtifactSlash(type){
   var p=S.player,b=S.boss,angle=Math.atan2(b.y-p.y,b.x-p.x),speed=type===3?300:270;
+  var boosted=!!S.superParryNextSlash,damage=(type===3?1250:800)*(boosted?1.25:1);
+  S.superParryNextSlash=null;
   S.swordSwing={type:type===1?"left":(type===2?"right":"both"),start:S.now,duration:480};
   S.artifactSlashes.push({type:type,x:p.x,y:p.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,speed:speed,baseSpeed:speed,
-    turnRate:type===3?.07:0,damage:type===3?1250:800,radius:type===3?18:11,size:type===3?p.size*4.4:p.size*2.2,life:0,delay:.14,hitBoss:false,passedThrough:[]});
+    turnRate:type===3?.07:0,damage:damage,boosted:boosted,shakeSeed:Math.random()*Math.PI*2,radius:type===3?18:11,size:type===3?p.size*4.4:p.size*2.2,life:0,delay:.14,hitBoss:false,passedThrough:[]});
 }
 function applyArtifactDamage(amount){
   if(!S.artifactEquipped||S.dodge||S.invulnerable||S.phase!=="combat"||S.parryActive||S.kenDash)return false;
@@ -640,8 +642,12 @@ function updateArtifactSlashes(now,dt){
 function drawArtifactSlashes(){
   if(!S.artifactSlashes||!S.artifactSlashes.length)return;
   S.artifactSlashes.forEach(function(q){var angle=Math.atan2(q.vy,q.vx);
-    if(q.type===3){image("playerSlash",q.x-q.size/2,q.y-q.size/2,q.size,q.size,1,angle+Math.PI/2);return;}
-    ctx.save();ctx.translate(q.x,q.y);ctx.rotate(angle+Math.PI);ctx.strokeStyle="#D5F9FF";ctx.shadowColor="#D5F9FF";ctx.shadowBlur=13;ctx.lineWidth=3.2;ctx.lineCap="round";
+    if(q.type===3){
+      var jitter=q.boosted?Math.sin(S.now*.075+(q.shakeSeed||0))*2.5:0;
+      image("playerSlash",q.x-q.size/2+jitter,q.y-q.size/2-jitter,q.size,q.size,1,angle+Math.PI/2);
+      return;
+    }
+    ctx.save();ctx.translate(q.x,q.y);ctx.rotate(angle+Math.PI);ctx.strokeStyle=q.boosted?"#FFA500":"#D5F9FF";ctx.shadowColor=q.boosted?"#FFA500":"#D5F9FF";ctx.shadowBlur=13;ctx.lineWidth=3.2;ctx.lineCap="round";
     ctx.beginPath();ctx.moveTo(-8,-16);ctx.quadraticCurveTo(-22,0,-8,16);ctx.stroke();ctx.strokeStyle="rgba(255,255,255,.9)";ctx.shadowBlur=4;ctx.lineWidth=1.2;
     ctx.beginPath();ctx.moveTo(-8,-16);ctx.quadraticCurveTo(-22,0,-8,16);ctx.stroke();ctx.restore();
   });
@@ -829,7 +835,12 @@ function updateAttack(now,dt) {
       else if(trajectoryMarks.length)mark=trajectoryMarks[0];
       if(mark){
         mark.struck=true;mark.lightningAt=now;
-        if(Math.hypot(player().x-mark.x,player().y-mark.y)<=mark.radius+Math.max(4,player().hitbox)){
+        if(S.artifactEquipped&&tryArtifactParry(mark.x,mark.y,mark,"lightning",now)){
+          if(S.superParryUntil>now){
+            S.superParryUntil+=2000;
+            S.superParryNextSlash={source:"purple-lightning",at:now};
+          }
+        }else if(Math.hypot(player().x-mark.x,player().y-mark.y)<=mark.radius+Math.max(4,player().hitbox)){
           damagePlayer(player().maxHp*(mark.damage||.03),false,true,mark);S.stunUntil=Math.max(S.stunUntil||0,now+200);
           // Молния резко отбрасывает сердце в случайную сторону по горизонтали.
           player().vx+=(Math.random()<.5?-1:1)*8;
@@ -1021,6 +1032,9 @@ function updateProjectiles(now,dt) {
   for(var i=S.attacks.length-1;i>=0;i--){
     var a=S.attacks[i];a.x+=(Number(a.vx)||0)*dt;a.y+=(Number(a.vy)||0)*dt;a.life+=dt;
     if(S.artifactEquipped&&!a.parried&&tryArtifactParry(a.x,a.y,a,"slash",now)){a.vx=-a.vx;a.vy=-a.vy;a.parried=true;a.hit=false;continue;}
+    if(a.parried&&!a.hit&&Math.hypot(a.x-S.boss.x,a.y-S.boss.y)<=(a.hitRadius||a.size*.5)+bossRadius()){
+      setPhaseHp(S.hp-Math.max(1,Math.floor(S.maxHp*.01)),"reflected-parry");a.hit=true;S.attacks.splice(i,1);continue;
+    }
     if(hitCheck(a.x,a.y,a.hitRadius||a.size*.5)&&!a.hit&&!a.parried){
       a.hit=true;var slashDamageRate=a.kind==="roar"?.007:(a.kind==="vortexSlash"?.01:.005);damagePlayer(player().maxHp*slashDamageRate,true,false,a);
     }
