@@ -502,7 +502,7 @@ function drawArtifactScene(now){
     var ready=S.artifactStage==="ready",bob=ready?Math.sin((now-S.artifactReadyAt)*.004)*4:0;
     if(ready){var glow=ctx.createRadialGradient(200,265,2,200,265,35);glow.addColorStop(0,"rgba(255,230,110,.65)");glow.addColorStop(.55,"rgba(255,190,35,.25)");glow.addColorStop(1,"rgba(255,170,0,0)");
       ctx.save();ctx.fillStyle=glow;ctx.beginPath();ctx.ellipse(200,265,35,13,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle="rgba(255,224,112,.7)";ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(200,265,22,7,0,0,Math.PI*2);ctx.stroke();ctx.restore();}
-    var z=Math.max(18,S.player.size*2);image("artifact",200-z/2,250+bob-z/2,z,z,1);
+    var z=Math.max(27,S.player.size*3);ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";image("artifact",200-z/2,250+bob-z/2,z,z,1);ctx.restore();
   }
   drawArtifactBurst(now);
 }
@@ -512,9 +512,9 @@ function drawArtifactSwords(p){
 }
 function drawArtifactOden(p){if(S.artifactOdenUntil>S.now)image("oden",-p.size*2.3,-p.size*2.5,p.size*4.6,p.size*5,.48);}
 function spawnArtifactSlash(type){
-  var p=S.player,b=S.boss,angle=Math.atan2(b.y-p.y,b.x-p.x)+(Math.random()-.5)*.07,speed=type===3?300:270;
+  var p=S.player,b=S.boss,angle=Math.atan2(b.y-p.y,b.x-p.x),speed=type===3?300:270;
   S.artifactSlashes.push({type:type,x:p.x,y:p.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,speed:speed,baseSpeed:speed,
-    turnRate:type===3?1.35:.8,damage:type===3?500:350,radius:type===3?18:11,size:type===3?p.size*4.4:p.size*2.2,life:0,hitBoss:false});
+    turnRate:type===3?.22:0,damage:type===3?1050:700,radius:type===3?18:11,size:type===3?p.size*4.4:p.size*2.2,life:0,hitBoss:false,passedThrough:[]});
 }
 function applyArtifactDamage(amount){
   if(!S.artifactEquipped||S.dodge||S.invulnerable||S.phase!=="combat")return false;
@@ -523,18 +523,22 @@ function applyArtifactDamage(amount){
 }
 function updateArtifactSlashes(now,dt){
   if(!S.artifactEquipped||S.artifactStage)return;
-  while(now>=S.artifactNextSlashAt){var type=(S.artifactSlashIndex%3)+1;spawnArtifactSlash(type);S.artifactSlashIndex++;S.artifactNextSlashAt+=type===3?2000:1500;}
+  if(now<S.stunUntil){S.artifactNextSlashAt=Math.max(S.artifactNextSlashAt,S.stunUntil);}
+  else while(now>=S.artifactNextSlashAt){var type=(S.artifactSlashIndex%3)+1;spawnArtifactSlash(type);S.artifactSlashIndex++;S.artifactNextSlashAt+=type===3?2000:1500;}
   for(var i=S.artifactSlashes.length-1;i>=0;i--){
-    var q=S.artifactSlashes[i],desired=Math.atan2(S.boss.y-q.y,S.boss.x-q.x),angle=Math.atan2(q.vy,q.vx),delta=Math.atan2(Math.sin(desired-angle),Math.cos(desired-angle));
-    angle+=clamp(delta,-q.turnRate*dt,q.turnRate*dt);q.vx=Math.cos(angle)*q.speed;q.vy=Math.sin(angle)*q.speed;
+    var q=S.artifactSlashes[i];
+    if(q.type===3){var desired=Math.atan2(S.boss.y-q.y,S.boss.x-q.x),angle=Math.atan2(q.vy,q.vx),delta=Math.atan2(Math.sin(desired-angle),Math.cos(desired-angle));angle+=clamp(delta,-q.turnRate*dt,q.turnRate*dt);q.vx=Math.cos(angle)*q.speed;q.vy=Math.sin(angle)*q.speed;}
     q.x+=q.vx*dt;q.y+=q.vy*dt;q.life+=dt;var removed=false;
     for(var j=S.attacks.length-1;j>=0;j--){var enemy=S.attacks[j],rr=q.radius+(enemy.hitRadius||enemy.size*.5);
-      if(Math.hypot(q.x-enemy.x,q.y-enemy.y)<=rr){S.attacks.splice(j,1);if(q.type===3)q.speed=Math.max(q.baseSpeed*.5,q.speed*.92);else{S.artifactSlashes.splice(i,1);removed=true;}break;}}
+      if(q.passedThrough.indexOf(enemy)>=0||Math.hypot(q.x-enemy.x,q.y-enemy.y)>rr)continue;
+      if(q.type===3||Math.random()<.5){S.attacks.splice(j,1);if(q.type===3)q.speed=Math.max(q.baseSpeed*.5,q.speed*.92);else{S.artifactSlashes.splice(i,1);removed=true;}break;}
+      q.passedThrough.push(enemy);
+    }
     if(removed)continue;
     if(!q.hitBoss&&!S.dodge&&!S.invulnerable&&Math.hypot(q.x-S.boss.x,q.y-S.boss.y)<=q.radius+bossRadius()){
       if(!tryBossDodge(now)){applyArtifactDamage(q.damage);q.hitBoss=true;if(q.type!==3){S.artifactSlashes.splice(i,1);continue;}}
     }
-    if(q.life>5||q.x<-50||q.x>450||q.y<-50||q.y>550)S.artifactSlashes.splice(i,1);
+    if(q.life>5||q.x<-q.radius||q.x>400+q.radius||q.y<-q.radius||q.y>500+q.radius)S.artifactSlashes.splice(i,1);
   }
 }
 function drawArtifactSlashes(){
@@ -646,20 +650,20 @@ function startBossDodge(now){
   S.invulnerable=true;
   S.dodge={count:count,step:0,fromX:S.boss.x,toX:S.boss.x,fromY:S.boss.y,toY:S.boss.y,start:now};
   chooseBossDodgeSegment(S.dodge,now);
-  S.nextAttackAt=now+count*400+ATTACK_PAUSE;
+  S.nextAttackAt=now+count*600+ATTACK_PAUSE;
 }
 function updateBossDodge(now){
   var d=S.dodge;if(!d)return;
-  while(d&&now>=d.start+400){
+  while(d&&now>=d.start+600){
     S.boss.x=d.toX;S.boss.y=d.toY;d.step++;
     if(d.step>=d.count){
       S.dodge=null;S.invulnerable=false;S.boss.moveUntil=0;
       S.nextAttackAt=now+ATTACK_PAUSE;
       return;
     }
-    chooseBossDodgeSegment(d,d.start+400);
+    chooseBossDodgeSegment(d,d.start+600);
   }
-  var t=clamp((now-d.start)/400,0,1),e=t*t*(3-2*t);
+  var t=clamp((now-d.start)/600,0,1),e=t*t*(3-2*t);
   S.boss.x=d.fromX+(d.toX-d.fromX)*e;
   S.boss.y=d.fromY+(d.toY-d.fromY)*e;
   S.dodgeTrails.push({x:S.boss.x,y:S.boss.y,life:360});
@@ -698,7 +702,7 @@ function updateAttack(now,dt) {
       setBossOnOrbit(a.angle,dt);
       while(now<a.end&&now>=a.nextSlashAt) {
         var boostedRow=(a.rowIndex%2)===1,rowSpeed=145*(boostedRow?1.5:1),rowSize=boostedRow?(28/1.5):28;
-        for(var i=0;i<9;i++)addSlash(S.boss.x,S.boss.y,i*40*Math.PI/180,rowSpeed,rowSize,"slash");
+        for(var i=0;i<9;i++)addSlash(S.boss.x,S.boss.y,i*40*Math.PI/180,rowSpeed,rowSize,"vortexSlash");
         a.rowIndex++;a.nextSlashAt+=1000;
         startSlashSound(now);
       }
@@ -908,7 +912,7 @@ function updateProjectiles(now,dt) {
   for(var i=S.attacks.length-1;i>=0;i--){
     var a=S.attacks[i];a.x+=(Number(a.vx)||0)*dt;a.y+=(Number(a.vy)||0)*dt;a.life+=dt;
     if(hitCheck(a.x,a.y,a.hitRadius||a.size*.5)&&!a.hit){
-      a.hit=true;damagePlayer(player().maxHp*.005,true,false,a);
+      a.hit=true;var slashDamageRate=a.kind==="roar"?.007:(a.kind==="vortexSlash"?.01:.005);damagePlayer(player().maxHp*slashDamageRate,true,false,a);
     }
     if(a.hit||a.life>12||a.x<-30||a.x>430||a.y<-30||a.y>530)S.attacks.splice(i,1);
   }
@@ -1086,7 +1090,7 @@ function render(timestamp) {
   if(combat()&&!S.artifactStage){if(player().y>=BEAST_WILL_TRIGGER_Y)S.bottomPresenceMs=Math.min(5000,(S.bottomPresenceMs||0)+dt*1000);else S.bottomPresenceMs=Math.max(0,(S.bottomPresenceMs||0)-dt*1800);}
   var frozen=fighting&&freezeBoss();
   if(!frozen)S.now+=dt*1000;
-  var now=S.now;updatePhaseMusic(timestamp);updateBeastFires(now);updateVortexHazards(now,dt);
+  var now=S.now;if(now<S.stunUntil){touchPoint=null;player().vx=0;player().vy=0;}updatePhaseMusic(timestamp);updateBeastFires(now);updateVortexHazards(now,dt);
   if(combat()&&!S.artifactStage&&!S.artifactTriggered&&S.firstAttackAt&&(now-S.firstAttackAt>=90000||player().hp<player().maxHp*.5||S.hp<S.maxHp*.75))beginArtifactSequence(now,timestamp);
   if(S.artifactStage)updateArtifactSequence(now,dt);
   if(fighting){
@@ -1194,7 +1198,7 @@ function touchStart(e){
   if(touchId===null&&e.changedTouches.length){var t=e.changedTouches[0];touchId=t.identifier;touchPoint=point(t);if(e.cancelable)e.preventDefault();}
 }
 function touchMove(e){
-  if(touchId===null)return;
+  if(touchId===null||locked())return;
   for(var i=0;i<e.touches.length;i++){if(e.touches[i].identifier===touchId){touchPoint=point(e.touches[i]);if(e.cancelable)e.preventDefault();break;}}
 }
 function touchEnd(e){
