@@ -231,6 +231,7 @@ function setPlayerHp(v){
   if(!active())return;
   var p=player();v=clamp(Number(v)||0,0,p.maxHp);
   if(v>p.hp&&S.now<S.antiHealUntil)return;
+  if(v<p.hp){S.lastPlayerHitAt=S.now;}
   p.hp=v;
 }
 function context(){
@@ -461,6 +462,8 @@ function beginArtifactSequence(now,timestamp){
 function equipArtifact(now){
   if(!S.artifactStage||S.artifactEquipped)return;
   S.artifactEquipped=true;S.artifactStage=null;S.dialogue="";
+  // Отсчёт бонуса парирования начинается с момента получения пассивки.
+  S.lastPlayerHitAt=now;
   S.player.vx=0;S.player.vy=0;touchPoint=null;
   S.player.hp=Math.min(S.player.maxHp,S.player.hp+S.player.maxHp*.25);
   S.hp=S.maxHp;S.lastDamageAt=0;S.invulnerable=false;S.dodge=null;S.attack=null;
@@ -553,7 +556,11 @@ function tryArtifactParry(x,y,source,kind,now){
   if(!S.artifactEquipped||S.artifactStage||S.parryCharges<=0||now<S.parryReadyAt||S.parryActive||S.kenDash)return false;
   var p=S.player,reach=p.size*1.5+(kind==="vortex"?VORTEX_HIT_RADIUS:(source.hitRadius||source.size*.5));
   if(Math.hypot(x-p.x,y-p.y)>reach||source.parryChecked)return false;
-  source.parryChecked=true;if(Math.random()>=.15)return false;
+  source.parryChecked=true;
+  // Один бонусный интервал за каждый период без полученного урона: 6 секунд ожидания + 3.5 секунды с шансом 50%.
+  var noDamageFor=now-(Number(S.lastPlayerHitAt)||S.started);
+  var parryChance=noDamageFor>=6000&&noDamageFor<9500?.50:.15;
+  if(Math.random()>=parryChance)return false;
   S.parryCharges--;S.parryRechargeAt.push(now+7000);S.parryReadyAt=now+400;S.parryActive=true;S.parryActiveUntil=now+400;
   S.parryAnimUntil=now+400;
   var frontDx=x-p.x,frontDy=y-p.y,frontLen=Math.hypot(frontDx,frontDy)||1;
@@ -807,7 +814,12 @@ function updateAttack(now,dt) {
           player().vx+=(Math.random()<.5?-1:1)*8;
           player().vy*=.35;
         }
-        mark.fireAt=now+300;mark.fireDuration=(2+Math.floor(Math.random()*4))*1000;
+        // После артефакта огонь появляется только в половине попаданий; до него поведение прежнее.
+        if(!S.artifactEquipped||Math.random()<.5){
+          mark.fireAt=now+300;mark.fireDuration=(2+Math.floor(Math.random()*4))*1000;
+        }else{
+          mark.fireAt=0;mark.fireDuration=0;
+        }
         a.lightning={x:mark.x,y:mark.y,at:now,seed:Math.random()};a.lastLightningAt=now;play("beastLightning",true);
         a.strikeCount++;a.nextStrikeAt=now+250;
       }
