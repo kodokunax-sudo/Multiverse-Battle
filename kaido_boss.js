@@ -2,12 +2,13 @@
 (function () {
 "use strict";
 var S = null, images = {}, sounds = {}, originalWin = null, frameId = null, frameUsesHybridFPS = false;
-var touchId = null, touchPoint = null, controlsLocked = null;
+var touchId = null, touchPoint = null, touchStartPoint = null, touchStartedAt = 0, touchDragged = false, controlsLocked = null;
 var canvas = null, ctx = null, gifNodes = {}, gifLayer = null, fireGifNodes = [];
 var ASSET = "kaido/";
 var ATTACK_PAUSE=1500, VORTEX_PAUSE=500, GRAB_DELAY=300, GRAB_DASH_MS=350, GRAB_SPEED=1000;
 var KAIDO_BASE_PLAYER_SPEED=2.4, BEAST_WILL_COOLDOWN=7000, BEAST_WILL_TRIGGER_Y=500*(1-.20), BEAST_WILL_BASE_CHANCE=.10;
 var VORTEX_ROTATION_OFFSET=-Math.PI/2;
+var VORTEX_SLASH_CENTER_X=200,VORTEX_SLASH_CENTER_Y=125,VORTEX_SLASH_TRAVEL=115;
 var KAIDO_ORBIT_CENTER_X=200,KAIDO_ORBIT_CENTER_Y=125,KAIDO_ORBIT_RADIUS=58,KAIDO_ORBIT_START_ANGLE=-Math.PI/2;
 var VORTEX_SPEED=78, VORTEX_RENDER_SIZE=72, VORTEX_HIT_RADIUS=33, VORTEX_PULL_RADIUS=150;
 var VORTEX_TURN_RATE=1.05, VORTEX_PLAYER_PULL_FORCE=9.1, VORTEX_MAX_PULLED_SLASHES=5;
@@ -336,7 +337,7 @@ function addSlash(x,y,angle,speed,size,kind) {
     _mbGEProjectile:true,_mbGEVelocityScale:1/60,life:0,hit:false});
 }
 function attackVortexSlash(now) {
-  var b=S.boss,cx=200,cy=135,approachMs=450,rotationMs=5000;
+  var b=S.boss,cx=VORTEX_SLASH_CENTER_X,cy=VORTEX_SLASH_CENTER_Y,approachMs=450,rotationMs=5000;
   var startX=cx+Math.cos(KAIDO_ORBIT_START_ANGLE)*KAIDO_ORBIT_RADIUS;
   var startY=cy+Math.sin(KAIDO_ORBIT_START_ANGLE)*KAIDO_ORBIT_RADIUS;
   S.attack={type:"vortexSlash",start:now,approachEnd:now+approachMs,rotateStart:now+approachMs,end:now+approachMs+rotationMs,
@@ -431,17 +432,10 @@ function setBossOnOrbit(angle,dt,radiusScale,centerX,centerY){
   var tangentX=-Math.sin(angle),tangentY=Math.cos(angle);
   turnBossTo(Math.atan2(tangentY,tangentX)-Math.PI/2,dt);
 }
-function getVortexPerimeterCenter(progress){
-  // Центр конструкции проходит полный прямоугольный маршрут по периметру арены.
-  var points=[{x:200,y:135},{x:315,y:135},{x:315,y:365},{x:85,y:365},{x:85,y:135},{x:200,y:135}];
-  var lengths=[],total=0;
-  for(var i=1;i<points.length;i++){var length=Math.hypot(points[i].x-points[i-1].x,points[i].y-points[i-1].y);lengths.push(length);total+=length;}
-  var distance=clamp(progress,0,1)*total;
-  for(var j=0;j<lengths.length;j++){
-    if(distance<=lengths[j]||j===lengths.length-1){var t=lengths[j]?distance/lengths[j]:0;return {x:points[j].x+(points[j+1].x-points[j].x)*t,y:points[j].y+(points[j+1].y-points[j].y)*t};}
-    distance-=lengths[j];
-  }
-  return points[points.length-1];
+function getVortexSlashCenter(progress){
+  // Только горизонтальное движение центра в верхней половине поля.
+  // Центр: середина -> справа -> слева -> середина, с плавным разворотом.
+  return {x:VORTEX_SLASH_CENTER_X+Math.sin(clamp(progress,0,1)*Math.PI*2)*VORTEX_SLASH_TRAVEL,y:VORTEX_SLASH_CENTER_Y};
 }
 function turnBossTo(angle,dt){
   var b=S.boss,delta=Math.atan2(Math.sin(angle-b.angle),Math.cos(angle-b.angle));
@@ -473,6 +467,7 @@ function beginArtifactSequence(now,timestamp){
 function equipArtifact(now){
   if(!S.artifactStage||S.artifactEquipped)return;
   S.artifactEquipped=true;S.artifactStage=null;S.dialogue="";
+  S.player.vx=0;S.player.vy=0;touchPoint=null;
   S.player.hp=Math.min(S.player.maxHp,S.player.hp+S.player.maxHp*.25);
   S.hp=S.maxHp;S.lastDamageAt=0;S.invulnerable=false;S.dodge=null;S.attack=null;
   S.boss.moveUntil=0;S.boss.x=200;S.boss.y=78;
@@ -768,7 +763,7 @@ function updateAttack(now,dt) {
     }else{
       var elapsed=clamp(now-a.rotateStart,0,5000),rotationT=elapsed/5000;
       a.angle=KAIDO_ORBIT_START_ANGLE+rotationT*Math.PI*3;
-      var movingCenter=getVortexPerimeterCenter(rotationT);a.cx=movingCenter.x;a.cy=movingCenter.y;
+      var movingCenter=getVortexSlashCenter(rotationT);a.cx=movingCenter.x;a.cy=movingCenter.y;
       setBossOnOrbit(a.angle,dt,1,a.cx,a.cy);
       while(now<a.end&&now>=a.nextSlashAt) {
         var boostedRow=(a.rowIndex%2)===1,rowSpeed=145*(boostedRow?1.5:1),rowSize=boostedRow?(28/1.5):28;
@@ -990,19 +985,32 @@ function updateProjectiles(now,dt) {
   }
 }
 function movePlayer(dt) {
-  var p=player(),mx=0,my=0,j=window._joystick;
-  if(j&&j.enabled&&j.active){mx=Number(j.vectorX)||0;my=Number(j.vectorY)||0;}
+  var p=player(),mx=0,my=0,j=window._joystick,kx=0,ky=0;
+  if(typeof keys!=="undefined"){kx=(keys.d||keys.right?1:0)-(keys.a||keys.left?1:0);ky=(keys.s||keys.down?1:0)-(keys.w||keys.up?1:0);}
+  if(j&&j.enabled&&j.active){mx=Number(j.vectorX)||0;my=Number(j.vectorY)||0;if(S.artifactEquipped)touchPoint=null;}
   else if(touchPoint){
-    var targetDx=touchPoint.x-p.x,targetDy=touchPoint.y-p.y,targetDistance=Math.hypot(targetDx,targetDy);
-    if(S.artifactEquipped){if(targetDistance>6){mx=targetDx;my=targetDy;}else{touchPoint=null;}}
-    else{mx=targetDx/15;my=targetDy/15;}
+    // После артефакта управление пальцем остаётся таким же, как до него.
+    // Клавиатура отменяет оставшуюся цель обычного клика мышью.
+    if(S.artifactEquipped&&touchId===null&&(kx||ky||(j&&j.enabled))){touchPoint=null;}
+    else{
+      var targetDx=touchPoint.x-p.x,targetDy=touchPoint.y-p.y;
+      if(S.artifactEquipped&&touchId===null&&Math.hypot(targetDx,targetDy)<=1){touchPoint=null;}
+      else{mx=targetDx/15;my=targetDy/15;}
+    }
   }
-  if(typeof keys!=="undefined"){mx+=(keys.d||keys.right?1:0)-(keys.a||keys.left?1:0);my+=(keys.s||keys.down?1:0)-(keys.w||keys.up?1:0);}
+  mx+=kx;my+=ky;
   if(typeof _superState!=="undefined"&&_superState.invertControls){mx=-mx;my=-my;}
   var len=Math.max(1,Math.hypot(mx,my)),slow=S.now<S.vortexSlowUntil?.6:1;
+  // Ограничиваем и быстро гасим именно внешние импульсы, не скорость управления.
+  if(S.artifactEquipped){
+    var impulse=Math.hypot(p.vx,p.vy),maxImpulse=2;
+    if(impulse>maxImpulse){p.vx*=maxImpulse/impulse;p.vy*=maxImpulse/impulse;}
+  }
   p.x+=mx/len*p.speed*60*dt*slow+p.vx*60*dt;p.y+=my/len*p.speed*60*dt*slow+p.vy*60*dt;
-  var inertiaDamping=S.artifactEquipped?.55:.92;
-  p.vx*=Math.pow(inertiaDamping,60*dt);p.vy*=Math.pow(inertiaDamping,60*dt);clampPlayer();
+  var inertiaDamping=S.artifactEquipped?.15:.92;
+  p.vx*=Math.pow(inertiaDamping,60*dt);p.vy*=Math.pow(inertiaDamping,60*dt);
+  if(S.artifactEquipped){if(Math.abs(p.vx)<.02)p.vx=0;if(Math.abs(p.vy)<.02)p.vy=0;}
+  clampPlayer();
 }
 function drawPlayer() {
   var p=player();
@@ -1272,7 +1280,12 @@ function render(timestamp) {
 function click(ev) {
   if(!active())return;
   if(S.artifactStage==="ready"&&ev&&ev.clientX!==undefined){touchPoint=point(ev);return;}
-  if(S.artifactEquipped&&ev&&ev.clientX!==undefined){var target=point(ev);touchPoint=target;if(S.now>=S.suppressKenClickUntil)handleKenTap(target,S.now);return;}
+  if(S.artifactEquipped&&ev&&ev.clientX!==undefined){
+    // Синтетический click после touchend не должен снова задавать цель движения или считаться вторым тапом.
+    if(locked()||performance.now()<S.suppressKenClickUntil||(ev.sourceCapabilities&&ev.sourceCapabilities.firesTouchEvents))return;
+    var target=point(ev);if(!(window._joystick&&window._joystick.enabled))touchPoint=target;
+    handleKenTap(target,S.now);return;
+  }
   if(S.phase==="fakehp"||S.phase==="kingLine"||S.phase==="reviveLine"||S.phase==="fall"||S.phase==="lastWords") {
     if(S.phase==="fakehp"){S.fakeHp=0;S.fakeHpDropAt=S.now-S.fakeHpDropDuration;return;}
     if(S.phase==="kingLine"||S.phase==="reviveLine"||S.phase==="lastWords"){S.transitionAt=S.now;return;}
@@ -1282,19 +1295,36 @@ function point(t){var r=canvas.getBoundingClientRect();return {x:(t.clientX-r.le
 function touchStart(e){
   if(!active())return;
   if(locked()){if(e.cancelable)e.preventDefault();return;}
-  if(window._joystick&&window._joystick.enabled)return;
-  if(touchId===null&&e.changedTouches.length){var t=e.changedTouches[0];touchId=t.identifier;touchPoint=point(t);if(e.cancelable)e.preventDefault();}
+  if(!S.artifactEquipped&&window._joystick&&window._joystick.enabled)return;
+  if(touchId===null&&e.changedTouches.length){
+    var t=e.changedTouches[0];touchId=t.identifier;touchStartPoint=point(t);touchStartedAt=performance.now();touchDragged=false;
+    if(!(window._joystick&&window._joystick.enabled)){touchPoint=touchStartPoint;if(e.cancelable)e.preventDefault();}
+    else touchPoint=null;
+  }
 }
 function touchMove(e){
   if(touchId===null||locked())return;
-  for(var i=0;i<e.touches.length;i++){if(e.touches[i].identifier===touchId){touchPoint=point(e.touches[i]);if(e.cancelable)e.preventDefault();break;}}
+  for(var i=0;i<e.touches.length;i++){if(e.touches[i].identifier===touchId){
+    var target=point(e.touches[i]);
+    if(touchStartPoint&&Math.hypot(target.x-touchStartPoint.x,target.y-touchStartPoint.y)>8)touchDragged=true;
+    if(!(window._joystick&&window._joystick.enabled)){touchPoint=target;if(e.cancelable)e.preventDefault();}
+    break;
+  }}
 }
 function touchEnd(e){
   if(!active())return;
   if(locked()&&e.type!=="touchcancel")click(e);
-  if(S.artifactEquipped&&e.type!=="touchcancel"&&e.changedTouches.length){handleKenTap(point(e.changedTouches[0]),S.now);S.suppressKenClickUntil=S.now+450;}
-  if(e.type==="touchcancel")touchPoint=null;
-  for(var i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===touchId){touchId=null;if(!S.artifactEquipped)touchPoint=null;break;}}
+  if(S.artifactEquipped)S.suppressKenClickUntil=performance.now()+450;
+  for(var i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===touchId){
+    var target=point(e.changedTouches[i]),isTap=e.type!=="touchcancel"&&!locked()&&!touchDragged&&touchStartPoint&&performance.now()-touchStartedAt<=250&&Math.hypot(target.x-touchStartPoint.x,target.y-touchStartPoint.y)<=8;
+    // Отпускание пальца всегда прекращает движение, включая экипированный артефакт.
+    touchId=null;touchPoint=null;touchStartPoint=null;touchStartedAt=0;touchDragged=false;
+    if(S.artifactEquipped){
+      if(isTap)handleKenTap(target,S.now);
+      else{S.lastKenTapAt=0;S.lastKenTapPoint=null;}
+    }
+    break;
+  }}
 }
 function bindInput(){
   canvas.addEventListener("click",click);canvas.addEventListener("touchstart",touchStart,{passive:false});
@@ -1302,7 +1332,7 @@ function bindInput(){
   canvas.addEventListener("touchcancel",touchEnd);
 }
 function unbindInput(){
-  touchId=null;touchPoint=null;if(!canvas)return;
+  touchId=null;touchPoint=null;touchStartPoint=null;touchStartedAt=0;touchDragged=false;if(!canvas)return;
   canvas.removeEventListener("click",click);canvas.removeEventListener("touchstart",touchStart);
   canvas.removeEventListener("touchmove",touchMove);canvas.removeEventListener("touchend",touchEnd);
   canvas.removeEventListener("touchcancel",touchEnd);
