@@ -248,31 +248,34 @@
         return true;
     }
 
-    // ========== ОДНОРАЗОВОЕ УВЕДОМЛЕНИЕ ОБ ОТКРЫТИИ ВКЛАДКИ ==========
-    function showEvolutionUnlockToast() {
-        if (typeof document === "undefined" || !document.body) return;
-        if (document.getElementById("mbEvolutionUnlockToast")) return;
+    // ========== ЕДИНЫЙ TOAST-ШАБЛОН ИГРОВЫХ УВЕДОМЛЕНИЙ ==========
+    // Один и тот же визуальный шаблон используют разблокировка эволюции и выполнение квестов.
+    function showStyledGameNotification(toastId, iconText, kickerText, headingText, detailText) {
+        if (typeof document === "undefined" || !document.body) return false;
+
+        var previous = document.getElementById(toastId);
+        if (previous && previous.parentNode) previous.parentNode.removeChild(previous);
 
         var toast = document.createElement("div");
-        toast.id = "mbEvolutionUnlockToast";
+        toast.id = toastId;
         toast.setAttribute("role", "status");
         toast.setAttribute("aria-live", "polite");
         toast.style.cssText = "position:fixed;top:16px;left:50%;transform:translate(-50%,-24px);opacity:0;z-index:999999;width:min(480px,calc(100vw - 24px));box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:13px 42px 13px 14px;border:1px solid rgba(184,153,255,.48);border-radius:17px;background:linear-gradient(120deg,rgba(30,23,48,.98),rgba(16,19,32,.98));box-shadow:0 16px 48px rgba(0,0,0,.48),0 0 28px rgba(151,105,255,.18);backdrop-filter:blur(14px);color:#f5f0ff;transition:opacity .24s ease,transform .24s ease;font-family:inherit;";
 
         var icon = document.createElement("div");
-        icon.textContent = "🧬";
+        icon.textContent = iconText || "✨";
         icon.style.cssText = "flex:0 0 42px;width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:rgba(160,125,255,.17);font-size:24px;";
 
         var content = document.createElement("div");
         content.style.cssText = "min-width:0;display:flex;flex-direction:column;gap:3px;";
         var kicker = document.createElement("div");
-        kicker.textContent = "🧬 ДОСТУП К РАЗДЕЛУ ОТКРЫТ";
+        kicker.textContent = kickerText || "УВЕДОМЛЕНИЕ";
         kicker.style.cssText = "font-size:10px;letter-spacing:1.2px;font-weight:950;color:#bda7ff;";
         var heading = document.createElement("div");
-        heading.textContent = "Вкладка «Эволюция»";
-        heading.style.cssText = "font-size:15px;font-weight:950;line-height:1.25;color:#fff;";
+        heading.textContent = headingText || "Событие";
+        heading.style.cssText = "font-size:15px;font-weight:950;line-height:1.25;color:#fff;overflow-wrap:anywhere;";
         var detail = document.createElement("div");
-        detail.textContent = "Теперь видны условия получения эволюционных карт. Сами карты нужно открыть отдельно.";
+        detail.textContent = detailText || "";
         detail.style.cssText = "font-size:11px;line-height:1.35;color:#c9c1da;overflow-wrap:anywhere;";
         content.appendChild(kicker);
         content.appendChild(heading);
@@ -295,7 +298,9 @@
             toast.style.opacity = "1";
             toast.style.transform = "translate(-50%,0)";
         });
-        if (typeof window.sfxUINotification === "function") window.sfxUINotification();
+        if (typeof window.sfxUINotification === "function") {
+            try { window.sfxUINotification(); } catch (e) {}
+        }
         window.setTimeout(function () {
             if (!toast.parentNode) return;
             toast.style.opacity = "0";
@@ -304,7 +309,28 @@
                 if (toast.parentNode) toast.parentNode.removeChild(toast);
             }, 280);
         }, 6200);
+        return true;
     }
+
+    function showEvolutionUnlockToast() {
+        showStyledGameNotification(
+            "mbEvolutionUnlockToast",
+            "🧬",
+            "🧬 ДОСТУП К РАЗДЕЛУ ОТКРЫТ",
+            "Вкладка «Эволюция»",
+            "Теперь видны условия получения эволюционных карт. Сами карты нужно открыть отдельно."
+        );
+    }
+
+    window.MBShowGameNotification = function(kickerText, headingText, detailText, iconText) {
+        return showStyledGameNotification(
+            "mbGameNotificationToast",
+            iconText || "✨",
+            kickerText,
+            headingText,
+            detailText
+        );
+    };
 
     function notifyEvolutionTabUnlocked() {
         if (!isEvolutionUnlocked()) return false;
