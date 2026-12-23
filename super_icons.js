@@ -86,6 +86,7 @@
         "  flex:0 0 64px!important;padding:0!important;box-sizing:border-box;",
         "  border:0!important;border-radius:0!important;outline:0!important;",
         "  clip-path:none!important;",
+        "  background:transparent!important;",
         "  background-color:transparent!important;",
         "  background-image:var(--mb-super-icon-image)!important;",
         "  background-position:center!important;background-size:contain!important;",
@@ -144,23 +145,161 @@
         return config && Array.isArray(config.buttons) ? config.buttons : (config ? [config] : []);
     }
 
+    // Проверяем всю папку SUPER. Прозрачные PNG не меняются.
+    var SUPER_ICON_ASSETS = [
+        "SUPER/лол.png",
+        "SUPER/сакэ.png",
+        "SUPER/сжатие.png",
+        "SUPER/спираль.png",
+        "SUPER/хилка.png",
+        "SUPER/часы.png",
+        "SUPER/часы1.png"
+    ];
+    var PRELOADED_IMAGE_URLS = Object.create(null);
+
+    function removeCheckerboardBackground(image) {
+        try {
+            var width = image.naturalWidth || image.width;
+            var height = image.naturalHeight || image.height;
+            if (!width || !height || width > 512 || height > 512) return image.src;
+            var canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            var context = canvas.getContext("2d", { willReadFrequently: true });
+            if (!context) return image.src;
+            context.drawImage(image, 0, 0);
+            var imageData = context.getImageData(0, 0, width, height);
+            var pixels = imageData.data;
+            var edge = Math.max(12, Math.floor(Math.min(width, height) * 0.16));
+            var colorCounts = Object.create(null);
+            var samples = [];
+
+            function colorKey(r, g, b) {
+                return [
+                    Math.min(255, Math.round(r / 8) * 8),
+                    Math.min(255, Math.round(g / 8) * 8),
+                    Math.min(255, Math.round(b / 8) * 8)
+                ].join(",");
+            }
+
+            for (var y = 0; y < height; y++) {
+                for (var x = 0; x < width; x++) {
+                    if (x >= edge && x < width - edge && y >= edge && y < height - edge) continue;
+                    var index = (y * width + x) * 4;
+                    var r = pixels[index], g = pixels[index + 1], b = pixels[index + 2], a = pixels[index + 3];
+                    if (a < 235) continue;
+                    var max = Math.max(r, g, b), min = Math.min(r, g, b);
+                    if (max - min > 20 || max < 35) continue;
+                    var key = colorKey(r, g, b);
+                    colorCounts[key] = (colorCounts[key] || 0) + 1;
+                    samples.push({ x: x, y: y, key: key });
+                }
+            }
+
+            var colors = Object.keys(colorCounts).map(function (key) {
+                return { key: key, count: colorCounts[key], rgb: key.split(",").map(Number) };
+            }).sort(function (a, b) { return b.count - a.count; }).slice(0, 8);
+            if (colors.length < 2 || samples.length < 80) return image.src;
+
+            var best = null;
+            for (var c1 = 0; c1 < colors.length; c1++) {
+                for (var c2 = c1 + 1; c2 < colors.length; c2++) {
+                    var first = colors[c1], second = colors[c2];
+                    var colorDistance = Math.abs(first.rgb[0] - second.rgb[0]) +
+                        Math.abs(first.rgb[1] - second.rgb[1]) +
+                        Math.abs(first.rgb[2] - second.rgb[2]);
+                    if (colorDistance < 36 || first.count < 8 || second.count < 8) continue;
+                    for (var tile = 2; tile <= 24; tile++) {
+                        for (var swap = 0; swap < 2; swap++) {
+                            var matched = 0, correct = 0;
+                            samples.forEach(function (sample) {
+                                if (sample.key !== first.key && sample.key !== second.key) return;
+                                matched++;
+                                var parity = (Math.floor(sample.x / tile) + Math.floor(sample.y / tile)) % 2;
+                                var expected = (parity ^ swap) ? second.key : first.key;
+                                if (sample.key === expected) correct++;
+                            });
+                            if (!matched) continue;
+                            var score = correct / matched;
+                            if (!best || score > best.score) best = {
+                                first: first.rgb, second: second.rgb, score: score, matched: matched
+                            };
+                        }
+                    }
+                }
+            }
+            if (!best || best.score < 0.88 || best.matched < 60) return image.src;
+
+            function matchesBackground(index) {
+                if (pixels[index + 3] < 235) return false;
+                var r = pixels[index], g = pixels[index + 1], b = pixels[index + 2];
+                var colorsToCheck = [best.first, best.second];
+                for (var i = 0; i < colorsToCheck.length; i++) {
+                    var color = colorsToCheck[i];
+                    if (Math.abs(r - color[0]) <= 18 &&
+                        Math.abs(g - color[1]) <= 18 &&
+                        Math.abs(b - color[2]) <= 18) return true;
+                }
+                return false;
+            }
+
+            var visited = new Uint8Array(width * height);
+            var queue = [];
+            function enqueue(x, y) {
+                if (x < 0 || y < 0 || x >= width || y >= height) return;
+                var point = y * width + x;
+                if (visited[point] || !matchesBackground(point * 4)) return;
+                visited[point] = 1;
+                queue.push(point);
+            }
+            for (var x = 0; x < width; x++) {
+                enqueue(x, 0);
+                enqueue(x, height - 1);
+            }
+            for (var y = 0; y < height; y++) {
+                enqueue(0, y);
+                enqueue(width - 1, y);
+            }
+            for (var head = 0; head < queue.length; head++) {
+                var point = queue[head];
+                var px = point % width, py = Math.floor(point / width);
+                pixels[point * 4 + 3] = 0;
+                enqueue(px - 1, py);
+                enqueue(px + 1, py);
+                enqueue(px, py - 1);
+                enqueue(px, py + 1);
+            }
+            if (!queue.length) return image.src;
+            context.putImageData(imageData, 0, 0);
+            console.log("[SUPER ICON] Checkerboard removed:", image.src);
+            return canvas.toDataURL("image/png");
+        } catch (error) {
+            console.warn("[SUPER ICON] Background check failed:", error);
+            return image.src;
+        }
+    }
+
     function preloadImages() {
+        var imagePaths = SUPER_ICON_ASSETS.slice();
         Object.keys(SUPER_ICON_CONFIG).forEach(function (characterName) {
             getConfigButtons(SUPER_ICON_CONFIG[characterName]).forEach(function (buttonConfig) {
-                var imagePath = buttonConfig.image;
-                if (!imagePath || PRELOADED_IMAGES[imagePath]) return;
-
-                var image = new Image();
-                image.decoding = "async";
-                image.onload = function () {
-                    console.log("[SUPER ICON] Загружена иконка: " + characterName + " → " + imagePath);
-                };
-                image.onerror = function () {
-                    console.error("[SUPER ICON] Не удалось загрузить файл: " + imagePath);
-                };
-                image.src = imagePath;
-                PRELOADED_IMAGES[imagePath] = image;
+                if (buttonConfig.image && imagePaths.indexOf(buttonConfig.image) < 0) imagePaths.push(buttonConfig.image);
             });
+        });
+        imagePaths.forEach(function (imagePath) {
+            if (!imagePath || PRELOADED_IMAGES[imagePath]) return;
+            var image = new Image();
+            image.decoding = "async";
+            image.onload = function () {
+                PRELOADED_IMAGE_URLS[imagePath] = removeCheckerboardBackground(image);
+                applySuperIcon();
+                console.log("[SUPER ICON] Transparency checked:", imagePath);
+            };
+            image.onerror = function () {
+                console.error("[SUPER ICON] Failed to load:", imagePath);
+            };
+            image.src = imagePath;
+            PRELOADED_IMAGES[imagePath] = image;
         });
     }
 
@@ -265,7 +404,8 @@
             button.classList.add(ICON_CLASS);
             var isAntiSpiral = characterName === "Антиспиральщик" || characterName === "Анти-спираль";
             button.classList.toggle(ANTI_SPIRAL_ICON_CLASS, isAntiSpiral);
-            button.style.setProperty("--mb-super-icon-image", 'url("' + buttonConfig.image.replace(/"/g, "") + '")');
+            var imageUrl = PRELOADED_IMAGE_URLS[buttonConfig.image] || buttonConfig.image;
+            button.style.setProperty("--mb-super-icon-image", 'url("' + imageUrl.replace(/"/g, "") + '")');
 
             var state = getRuntimeState(characterName, buttonConfig);
             var cooldownSeconds = Math.max(0, Math.ceil(Number(state.cooldownSeconds) || 0));
