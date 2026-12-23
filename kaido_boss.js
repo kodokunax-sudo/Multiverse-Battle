@@ -6,7 +6,7 @@ var touchId = null, touchPoint = null, touchStartPoint = null, touchStartedAt = 
 var canvas = null, ctx = null, gifNodes = {}, gifLayer = null, fireGifNodes = [];
 var ASSET = "kaido/";
 var ATTACK_PAUSE=1500, VORTEX_PAUSE=500, GRAB_DELAY=300, GRAB_DASH_MS=350, GRAB_SPEED=1000;
-var KAIDO_BASE_PLAYER_SPEED=2.4, BEAST_WILL_COOLDOWN=7000, BEAST_WILL_TRIGGER_Y=500*(1-.20), BEAST_WILL_BASE_CHANCE=.25;
+var KAIDO_BASE_PLAYER_SPEED=2.4, BEAST_WILL_COOLDOWN=7000, BEAST_WILL_TRIGGER_Y=500*(1-.20), BEAST_WILL_BASE_CHANCE=.25, BEAST_WILL_BASE_CHANCE_BEFORE_ARTIFACT=.10;
 var VORTEX_ROTATION_OFFSET=-Math.PI/2;
 var VORTEX_SLASH_CENTER_X=200,VORTEX_SLASH_CENTER_Y=125,VORTEX_SLASH_TRAVEL=115;
 var KAIDO_ORBIT_CENTER_X=200,KAIDO_ORBIT_CENTER_Y=125,KAIDO_ORBIT_RADIUS=58,KAIDO_ORBIT_START_ANGLE=-Math.PI/2;
@@ -367,7 +367,7 @@ function attackBeastWill(now){
     }
   }
   fillMarkRow(5+Math.floor(Math.random()*6),425,465,.03);
-  fillMarkRow(3+Math.floor(Math.random()*3),285,340,.02);
+  if(S.artifactEquipped)fillMarkRow(3+Math.floor(Math.random()*3),285,340,.02);
   S.attack={type:"beastWill",start:now,end:now+marks.length*250+500,marks:marks,
     warningUntil:now+250,nextStrikeAt:now+250,nextWaveAt:now,strikeCount:0,
     lightning:null,lastLightningAt:0};
@@ -382,11 +382,12 @@ function attackRumble(now){
 function attackBreath(now, special) {
   var targetX=clamp(player().x,35,365);
   S.attack={type:"breath",start:now,end:now+(special?1100:1000),targetX:targetX,special:!!special,hit:false};
-  // Dragon Breath trims two seconds from the remaining Beast Will cooldown,
-  // then raises its chance to at least 5x base for the next three seconds.
+  // До артефакта Дыхание сокращает КД Воли зверя на 2 секунды и даёт старое усиление x5.
+  // После артефакта сбрасывает КД полностью и гарантирует Волю зверя на 3 секунды.
   var beastWillReadyAt=Number(S.cooldowns.beastWill)||now;
-  S.cooldowns.beastWill=now;
-  S.beastWillChanceBoostUntil=now+3000;S.beastWillChanceBoostMultiplier=4;
+  if(S.artifactEquipped){S.cooldowns.beastWill=now;S.beastWillChanceBoostMultiplier=4;}
+  else{S.cooldowns.beastWill=Math.max(now,beastWillReadyAt-2000);S.beastWillChanceBoostMultiplier=5;}
+  S.beastWillChanceBoostUntil=now+3000;
   S.boss.shakeUntil=now+1000; S.breathAt=now; play("boom",true);
 }
 function attackVortex(now) {
@@ -398,7 +399,7 @@ function attackVortex(now) {
   return true;
 }
 function attackGrab(now) {
-  S.attack={type:"grabWarning",start:now,end:now+350,tx:player().x,ty:player().y};
+  S.attack={type:"grabWarning",start:now,end:now+(S.artifactEquipped?350:500),tx:player().x,ty:player().y};
   aimGrabLine(S.attack);
   S.cooldowns.grab=now+(S.artifactEquipped?6000:10000); play("danger",true);
 }
@@ -627,9 +628,10 @@ function chooseAttack(now) {
     start(firstType,firstType==="roar"?attackRoar:attackVortexSlash);return;
   }
   var inBottomTriggerZone=(S.bottomPresenceMs||0)>=1500;
-  var bottomBoost=inBottomTriggerZone?2:1;
-  var beastWillChance=BEAST_WILL_BASE_CHANCE*bottomBoost;
-  if(now<(S.beastWillChanceBoostUntil||0))beastWillChance=Math.max(beastWillChance,BEAST_WILL_BASE_CHANCE*(S.beastWillChanceBoostMultiplier||1));
+  var baseBeastWillChance=S.artifactEquipped?BEAST_WILL_BASE_CHANCE:BEAST_WILL_BASE_CHANCE_BEFORE_ARTIFACT;
+  var bottomBoost=inBottomTriggerZone?(S.artifactEquipped?2:3):1;
+  var beastWillChance=baseBeastWillChance*bottomBoost;
+  if(now<(S.beastWillChanceBoostUntil||0))beastWillChance=Math.max(beastWillChance,baseBeastWillChance*(S.beastWillChanceBoostMultiplier||1));
   if(S.forceBeastWill&&canUse("beastWill")&&now>=(S.cooldowns.beastWill||0)){S.forceBeastWill=false;start("beastWill",attackBeastWill);return;}
   if(beastWillChance>=1&&canUse("beastWill")&&now>=(S.cooldowns.beastWill||0)){start("beastWill",attackBeastWill);return;}
   if(noDamage&&canUse("grab")&&now>=(S.cooldowns.grab||0)){start("grab",attackGrab);return;}
@@ -857,7 +859,7 @@ function updateAttack(now,dt) {
       var beastWillReadyAt=Number(S.cooldowns.beastWill)||now;
       S.cooldowns.beastWill=Math.max(now,beastWillReadyAt-3000);
       S.beastWillChanceBoostUntil=now+3000;
-      S.beastWillChanceBoostMultiplier=3;
+      S.beastWillChanceBoostMultiplier=S.artifactEquipped?3:5;
       S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;
     }
   } else if(a.type==="breath") {
@@ -889,7 +891,9 @@ function updateAttack(now,dt) {
     var traveled=Math.min(a.range,GRAB_SPEED*Math.max(0,now-a.start)/1000);
     S.boss.x=a.ox+a.dx*traveled;S.boss.y=a.oy+a.dy*traveled;
     if(Math.hypot(player().x-S.boss.x,player().y-S.boss.y)<bossRadius()){
-      S.successfulGrab=true;S.boss.x=200;S.boss.y=125;S.boss.moveUntil=0;S.stunUntil=now+6000;S.biteAt=now;restartGif("bite");S.phase="bite";a.type="bite";a.end=now+1200;
+      S.successfulGrab=true;S.boss.x=200;S.boss.y=125;S.boss.moveUntil=0;S.stunUntil=now+6000;
+      if(!S.artifactEquipped){var beastWillReadyAt=Number(S.cooldowns.beastWill)||now;S.cooldowns.beastWill=Math.max(now,beastWillReadyAt-1000);S.beastWillChanceBoostMultiplier=3;S.beastWillChanceBoostUntil=now+3000;}
+      S.biteAt=now;restartGif("bite");S.phase="bite";a.type="bite";a.end=now+1200;
       player().x=S.boss.x;player().y=S.boss.y;
     } else if(now>=a.end){a.type="grabReturn";a.start=now;a.end=now+300;a.returnFromX=S.boss.x;a.returnFromY=S.boss.y;}
   } else if(a.type==="grabReturn") {
@@ -908,7 +912,7 @@ function updateAttack(now,dt) {
     aimBossAt(200,breathLine(a).ey,dt);
     if(now>=a.end){
       if(!a.hit&&player().y>190){a.hit=true;damagePlayer(player().maxHp*.20,false,true);}
-      S.cooldowns.beastWill=now;S.beastWillChanceBoostUntil=now+3000;S.beastWillChanceBoostMultiplier=4;S.forceBeastWill=true;
+      if(S.artifactEquipped){S.cooldowns.beastWill=now;S.beastWillChanceBoostUntil=now+3000;S.beastWillChanceBoostMultiplier=4;S.forceBeastWill=true;}
       S.attack=null;if(S.phase!=="lost")S.phase="combat";S.nextAttackAt=now+ATTACK_PAUSE;
     }
   }
