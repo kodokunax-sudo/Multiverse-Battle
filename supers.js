@@ -5029,6 +5029,26 @@ function updateSuperButton() {
     var forceWaystarNikaSuper = isWaystarNikaSuperForced();
     var mainCard = getSuperMainCardForCurrentFight();
     var bossType = isUniqueBossActive();
+    var isBorosSuperIcon = !!(mainCard && mainCard.name === "Борос");
+    btn.classList.toggle("boros-super-icon", isBorosSuperIcon);
+    if (isBorosSuperIcon) {
+        var borosIconCooldown = _superCooldowns["Борос"];
+        var borosIconSeconds = borosIconCooldown && !borosIconCooldown.ready
+            ? Math.ceil(Math.max(0, Number(borosIconCooldown.remaining) || 0) / 1000) : 0;
+        btn.classList.toggle("boros-super-cooldown", borosIconSeconds > 0);
+        btn.classList.toggle("boros-super-empty",
+            isUnique && !isBossTestUltimate && getHeroCurrentCharges("Борос") !== null &&
+            getHeroCurrentCharges("Борос") <= 0);
+        btn.setAttribute("data-mb-cooldown", borosIconSeconds > 0 ? borosIconSeconds + "с" : "");
+        btn.title = borosIconSeconds > 0
+            ? "РЕГЕНЕРАЦИЯ · " + borosIconSeconds + "с" : "РЕГЕНЕРАЦИЯ";
+        btn.setAttribute("aria-label", "РЕГЕНЕРАЦИЯ");
+    } else {
+        btn.classList.remove("boros-super-cooldown", "boros-super-empty");
+        btn.removeAttribute("data-mb-cooldown");
+        btn.removeAttribute("aria-label");
+        btn.removeAttribute("title");
+    }
     var isUnique = bossType !== null && bossType !== "kaido";
     var isArena = bossType === "kaido" || (typeof arenaActive !== 'undefined' && arenaActive);
     var isBossTestUltimate = typeof window !== "undefined" && !!window.__mbBossTestMode &&

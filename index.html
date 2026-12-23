@@ -566,6 +566,66 @@
             box-shadow: none;
             cursor: not-allowed;
         }
+        .btn-super.boros-super-icon {
+            width:64px!important;
+            height:64px!important;
+            min-width:64px!important;
+            flex:0 0 64px;
+            padding:0!important;
+            box-sizing:border-box;
+            border-radius:50%!important;
+            border:2px solid rgba(151,255,158,.95)!important;
+            background:url("SUPER/boros-super.webp") center/cover no-repeat!important;
+            color:transparent!important;
+            font-size:0!important;
+            line-height:0!important;
+            text-shadow:none!important;
+            overflow:hidden;
+            position:relative;
+            animation:borosSkillPulse 2.2s ease-in-out infinite!important;
+            touch-action:manipulation;
+        }
+        .btn-super.boros-super-icon.boros-super-cooldown {
+            animation:none!important;
+            filter:grayscale(.45) brightness(.66);
+        }
+        .btn-super.boros-super-icon.boros-super-cooldown::after {
+            content:attr(data-mb-cooldown);
+            position:absolute;
+            inset:0;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            border-radius:50%;
+            background:rgba(0,0,0,.58);
+            color:#fff;
+            font-size:18px;
+            font-weight:900;
+            line-height:1;
+            text-shadow:0 1px 4px #000;
+        }
+        .btn-super.boros-super-icon.boros-super-empty {
+            animation:none!important;
+            filter:grayscale(1) brightness(.42);
+        }
+        .btn-super.boros-super-icon.boros-super-empty::after {
+            content:"×";
+            position:absolute;
+            inset:0;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            border-radius:50%;
+            background:rgba(0,0,0,.52);
+            color:#fff;
+            font-size:30px;
+            font-weight:900;
+            line-height:1;
+        }
+        @keyframes borosSkillPulse {
+            0%,100% { box-shadow:0 0 7px rgba(90,255,110,.48); }
+            50% { box-shadow:0 0 20px rgba(90,255,110,.95),0 0 34px rgba(90,255,110,.42); }
+        }
         .btn-void {
             background: linear-gradient(135deg, #162b52, #315c91, #087c9c);
             color: #f2f8ff;

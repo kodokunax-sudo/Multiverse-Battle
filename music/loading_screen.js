@@ -228,6 +228,7 @@
         "gurrenForm2Model": "Model/Lagann!.png",
         "gerCompanionModel": "Model/голден експириес рквием.jpg",
         "borosPlayerHeart": "Model/Без названия24_20261222234118.png",
+        "borosSuperIcon": "SUPER/boros-super.webp",
         // Все визуальные ресурсы папки Kaido входят в очередь скачивания.
         "kaidoArtifact": "kaido/Артефакт.PNG",
         "kaidoPlayerAttack": "kaido/Атака игрока.PNG",
