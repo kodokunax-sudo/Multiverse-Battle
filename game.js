@@ -857,25 +857,32 @@ function mbRememberCloudConflictDecline(key) {
 function mbClearCloudConflictDecline(key) {
     try { localStorage.removeItem(key); } catch (_error) {}
 }
-async function mbResolveCloudConflict(localSave, cloudRow, userId, localFingerprint, cloudFingerprint, targetSlot) {
-    var declineKey = mbCloudConflictDeclineStorageKey(userId, targetSlot);
-    if (mbIsCloudConflictDeclined(declineKey)) {
+function mbConfirmCloudSaveReplacement(userId, targetSlot, message) {
+    var key = mbCloudConflictDeclineStorageKey(userId, targetSlot);
+    if (mbIsCloudConflictDeclined(key)) {
         mbCloudSyncReadyForUser = null;
-        mbCloudStatus('Выбор версии сохранения отложен на 10 минут после предыдущего отказа. Локальные и облачные данные не изменены.', 'info');
-        return;
+        mbCloudStatus('Запрос замены сохранения отложен после предыдущего отказа. Повторный запрос появится через 10 минут.', 'info');
+        return null;
     }
-    var chooseCloud = window.confirm(
+    var accepted = window.confirm(message);
+    if (accepted) mbClearCloudConflictDecline(key);
+    else mbRememberCloudConflictDecline(key);
+    return accepted;
+}
+async function mbResolveCloudConflict(localSave, cloudRow, userId, localFingerprint, cloudFingerprint, targetSlot) {
+    var chooseCloud = mbConfirmCloudSaveReplacement(
+        userId,
+        targetSlot,
         'Сохранение аккаунта отличается от локального слота ' + (targetSlot + 1) + '.\\n\\n' +
         'ОК — загрузить облачную версию. Перед заменой локальная копия будет сохранена.\\n' +
         'Отмена — оставить локальный прогресс и остановить автоматическую синхронизацию.\\n\\n' +
         'Чтобы отправить локальную версию в облако, нажми «Сохранить в облако».'
     );
+    if (chooseCloud === null) return;
     if (chooseCloud) {
-        mbClearCloudConflictDecline(declineKey);
         mbPutCloudSaveInLocalSlot(cloudRow.save_data, userId, cloudRow, targetSlot, true);
         return;
     }
-    mbRememberCloudConflictDecline(declineKey);
     mbCloudSyncReadyForUser = null;
     mbCloudStatus('Синхронизация на паузе. Локальное и облачное сохранения не перезаписаны.', 'warning');
 }
@@ -973,7 +980,13 @@ async function mbSyncCloudSave(action) {
                 }
                 return;
             }
-            if (window.confirm('Загрузить облачное сохранение в слот ' + (targetSlot + 1) + '? Оно заменит локальные данные только этого слота.')) {
+            var confirmDownload = mbConfirmCloudSaveReplacement(
+                userId,
+                targetSlot,
+                'Загрузить облачное сохранение в слот ' + (targetSlot + 1) + '? Оно заменит локальные данные только этого слота.'
+            );
+            if (confirmDownload === null) return;
+            if (confirmDownload) {
                 mbPutCloudSaveInLocalSlot(cloudRow.save_data, userId, cloudRow, targetSlot, true);
             } else {
                 mbCloudStatus('Загрузка отменена. Локальный прогресс не изменён.', 'info');
@@ -987,10 +1000,17 @@ async function mbSyncCloudSave(action) {
                 mbCloudStatus('Перенос отменён. Локальный прогресс сохранён без изменений.', 'info');
                 return;
             }
-            if (cloudRow && cloudFingerprint !== localFingerprint &&
-                !window.confirm('Заменить облачное сохранение этого слота прогрессом из слота ' + (targetSlot + 1) + '?')) {
-                mbCloudStatus('Отправка отменена. Прогресс не изменён.', 'info');
-                return;
+            if (cloudRow && cloudFingerprint !== localFingerprint) {
+                var confirmUpload = mbConfirmCloudSaveReplacement(
+                    userId,
+                    targetSlot,
+                    'Заменить облачное сохранение этого слота прогрессом из слота ' + (targetSlot + 1) + '?'
+                );
+                if (confirmUpload === null) return;
+                if (!confirmUpload) {
+                    mbCloudStatus('Отправка отменена. Прогресс не изменён.', 'info');
+                    return;
+                }
             }
             await mbWriteCurrentSaveToCloud(localSave, userId, cloudRow ? cloudRow.updated_at : null, targetSlot);
             return;
