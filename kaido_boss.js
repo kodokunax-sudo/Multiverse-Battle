@@ -197,6 +197,7 @@ function setPhaseHp(v,source) {
   var allowed=Math.min(Math.max(1,Math.floor(raw*.30)),Math.max(1,Math.floor((old-1)*.25)),Math.max(1,Math.floor(S.maxHp*.13)));
   S.hp=Math.max(0,old-allowed);
   S.lastDamageAt=S.now;
+  S.shake=Math.max(S.shake||0,5);
   var dealt=old-S.hp;
   if(S.hp<=1){S.hp=0;S.phase="won";} // Завершение в цикле, не внутри callback SUPER.
   return dealt;
@@ -517,7 +518,7 @@ function spawnArtifactSlash(type){
 }
 function applyArtifactDamage(amount){
   if(!S.artifactEquipped||S.dodge||S.invulnerable||S.phase!=="combat")return false;
-  S.hp=Math.max(0,S.hp-Math.max(1,Math.floor(amount)));S.lastDamageAt=S.now;
+  S.hp=Math.max(0,S.hp-Math.max(1,Math.floor(amount)));S.lastDamageAt=S.now;S.shake=Math.max(S.shake||0,5);
   if(S.hp<=0){S.hp=0;S.phase="won";}return true;
 }
 function updateArtifactSlashes(now,dt){
@@ -539,8 +540,8 @@ function updateArtifactSlashes(now,dt){
 function drawArtifactSlashes(){
   if(!S.artifactSlashes||!S.artifactSlashes.length)return;
   S.artifactSlashes.forEach(function(q){var angle=Math.atan2(q.vy,q.vx);
-    if(q.type===3){image("playerSlash",q.x-q.size/2,q.y-q.size/2,q.size,q.size,1,angle);return;}
-    ctx.save();ctx.translate(q.x,q.y);ctx.rotate(angle+(q.type===2?Math.PI:0));ctx.strokeStyle="#D5F9FF";ctx.shadowColor="#D5F9FF";ctx.shadowBlur=13;ctx.lineWidth=3.2;ctx.lineCap="round";
+    if(q.type===3){image("playerSlash",q.x-q.size/2,q.y-q.size/2,q.size,q.size,1,angle+Math.PI/2);return;}
+    ctx.save();ctx.translate(q.x,q.y);ctx.rotate(angle+Math.PI);ctx.strokeStyle="#D5F9FF";ctx.shadowColor="#D5F9FF";ctx.shadowBlur=13;ctx.lineWidth=3.2;ctx.lineCap="round";
     ctx.beginPath();ctx.moveTo(-8,-16);ctx.quadraticCurveTo(-22,0,-8,16);ctx.stroke();ctx.strokeStyle="rgba(255,255,255,.9)";ctx.shadowBlur=4;ctx.lineWidth=1.2;
     ctx.beginPath();ctx.moveTo(-8,-16);ctx.quadraticCurveTo(-22,0,-8,16);ctx.stroke();ctx.restore();
   });
