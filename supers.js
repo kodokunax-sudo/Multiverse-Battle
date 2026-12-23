@@ -5033,22 +5033,26 @@ function updateSuperButton() {
     var isArena = bossType === "kaido" || (typeof arenaActive !== 'undefined' && arenaActive);
     var isBossTestUltimate = typeof window !== "undefined" && !!window.__mbBossTestMode &&
         window.__mbBossTestAbilityMode === "ultimate";
-    var isBorosSuperIcon = !!(mainCard && mainCard.name === "Борос");
+    var iconSkillName = mainCard && mainCard.name === "Борос" ? "Борос" :
+        (mainCard && mainCard.name === "Космический Гароу" ? "Космический Гароу" : null);
+    var isBorosSuperIcon = iconSkillName === "Борос";
+    var isGarouSuperIcon = iconSkillName === "Космический Гароу";
     btn.classList.toggle("boros-super-icon", isBorosSuperIcon);
-    if (isBorosSuperIcon) {
-        var borosIconCooldown = _superCooldowns["Борос"];
-        var borosIconSeconds = borosIconCooldown && !borosIconCooldown.ready
-            ? Math.ceil(Math.max(0, Number(borosIconCooldown.remaining) || 0) / 1000) : 0;
-        btn.classList.toggle("boros-super-cooldown", borosIconSeconds > 0);
-        btn.classList.toggle("boros-super-empty",
-            isUnique && !isBossTestUltimate && getHeroCurrentCharges("Борос") !== null &&
-            getHeroCurrentCharges("Борос") <= 0);
-        btn.setAttribute("data-mb-cooldown", borosIconSeconds > 0 ? borosIconSeconds + "с" : "");
-        btn.title = borosIconSeconds > 0
-            ? "РЕГЕНЕРАЦИЯ · " + borosIconSeconds + "с" : "РЕГЕНЕРАЦИЯ";
-        btn.setAttribute("aria-label", "РЕГЕНЕРАЦИЯ");
+    btn.classList.toggle("garou-super-icon", isGarouSuperIcon);
+    if (iconSkillName) {
+        var iconCooldown = _superCooldowns[iconSkillName];
+        var iconSeconds = iconCooldown && !iconCooldown.ready
+            ? Math.ceil(Math.max(0, Number(iconCooldown.remaining) || 0) / 1000) : 0;
+        var iconCharges = isUnique && !isBossTestUltimate
+            ? getHeroCurrentCharges(iconSkillName) : null;
+        btn.classList.toggle("super-icon-cooldown", iconSeconds > 0);
+        btn.classList.toggle("super-icon-empty", iconCharges !== null && iconCharges <= 0);
+        btn.setAttribute("data-mb-cooldown", iconSeconds > 0 ? iconSeconds + "с" : "");
+        var iconSkillLabel = isBorosSuperIcon ? "РЕГЕНЕРАЦИЯ" : "ПОТОК ВСЕЛЕННОЙ";
+        btn.title = iconSeconds > 0 ? iconSkillLabel + " · " + iconSeconds + "с" : iconSkillLabel;
+        btn.setAttribute("aria-label", iconSkillLabel);
     } else {
-        btn.classList.remove("boros-super-cooldown", "boros-super-empty");
+        btn.classList.remove("super-icon-cooldown", "super-icon-empty");
         btn.removeAttribute("data-mb-cooldown");
         btn.removeAttribute("aria-label");
         btn.removeAttribute("title");

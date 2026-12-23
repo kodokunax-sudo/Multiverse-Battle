@@ -566,7 +566,8 @@
             box-shadow: none;
             cursor: not-allowed;
         }
-        .btn-super.boros-super-icon {
+        .btn-super.boros-super-icon,
+        .btn-super.garou-super-icon {
             width:64px!important;
             height:64px!important;
             min-width:64px!important;
@@ -574,22 +575,34 @@
             padding:0!important;
             box-sizing:border-box;
             border-radius:50%!important;
-            border:2px solid rgba(151,255,158,.95)!important;
-            background:url("SUPER/boros-super.webp") center/cover no-repeat!important;
             color:transparent!important;
             font-size:0!important;
             line-height:0!important;
             text-shadow:none!important;
             overflow:hidden;
             position:relative;
-            animation:borosSkillPulse 2.2s ease-in-out infinite!important;
+            background-position:center!important;
+            background-size:contain!important;
+            background-repeat:no-repeat!important;
             touch-action:manipulation;
         }
-        .btn-super.boros-super-icon.boros-super-cooldown {
+        .btn-super.boros-super-icon {
+            border:2px solid rgba(151,255,158,.95)!important;
+            background:url("SUPER/хилка.png") center/contain no-repeat, radial-gradient(circle,#17331b,#050805)!important;
+            animation:borosSkillPulse 2.2s ease-in-out infinite!important;
+        }
+        .btn-super.garou-super-icon {
+            border:2px solid rgba(204,157,255,.95)!important;
+            background:url("SUPER/часы.png") center/contain no-repeat, radial-gradient(circle,#281b3d,#07050c)!important;
+            animation:garouSkillPulse 2.2s ease-in-out infinite!important;
+        }
+        .btn-super.boros-super-icon.super-icon-cooldown,
+        .btn-super.garou-super-icon.super-icon-cooldown {
             animation:none!important;
             filter:grayscale(.45) brightness(.66);
         }
-        .btn-super.boros-super-icon.boros-super-cooldown::after {
+        .btn-super.boros-super-icon.super-icon-cooldown::after,
+        .btn-super.garou-super-icon.super-icon-cooldown::after {
             content:attr(data-mb-cooldown);
             position:absolute;
             inset:0;
@@ -604,11 +617,13 @@
             line-height:1;
             text-shadow:0 1px 4px #000;
         }
-        .btn-super.boros-super-icon.boros-super-empty {
+        .btn-super.boros-super-icon.super-icon-empty,
+        .btn-super.garou-super-icon.super-icon-empty {
             animation:none!important;
             filter:grayscale(1) brightness(.42);
         }
-        .btn-super.boros-super-icon.boros-super-empty::after {
+        .btn-super.boros-super-icon.super-icon-empty::after,
+        .btn-super.garou-super-icon.super-icon-empty::after {
             content:"×";
             position:absolute;
             inset:0;
@@ -625,6 +640,10 @@
         @keyframes borosSkillPulse {
             0%,100% { box-shadow:0 0 7px rgba(90,255,110,.48); }
             50% { box-shadow:0 0 20px rgba(90,255,110,.95),0 0 34px rgba(90,255,110,.42); }
+        }
+        @keyframes garouSkillPulse {
+            0%,100% { box-shadow:0 0 7px rgba(186,85,211,.48); }
+            50% { box-shadow:0 0 20px rgba(186,85,211,.95),0 0 34px rgba(186,85,211,.42); }
         }
         .btn-void {
             background: linear-gradient(135deg, #162b52, #315c91, #087c9c);
