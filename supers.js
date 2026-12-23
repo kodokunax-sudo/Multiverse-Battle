@@ -5013,6 +5013,28 @@ function resetAllCooldowns() {
     updateSuperButton();
 }
 
+// Public bridge for the dedicated SUPER icon module.
+// Keep cooldown/charge data here because the underlying state is private to this file.
+window.MBGetSuperIconCurrentCard = function () {
+    try { return getSuperMainCardForCurrentFight() || null; }
+    catch (e) { return null; }
+};
+window.MBGetSuperIconRuntimeState = function (characterName) {
+    var bossType = isUniqueBossActive();
+    var isUnique = bossType !== null && bossType !== "kaido";
+    var isBossTestUltimate = typeof window !== "undefined" &&
+        !!window.__mbBossTestMode && window.__mbBossTestAbilityMode === "ultimate";
+    var cooldown = _superCooldowns[characterName];
+    var cooldownSeconds = cooldown && !cooldown.ready
+        ? Math.ceil(Math.max(0, Number(cooldown.remaining) || 0) / 1000) : 0;
+    var charges = isUnique && !isBossTestUltimate
+        ? getHeroCurrentCharges(characterName) : null;
+    return {
+        cooldownSeconds: cooldownSeconds,
+        charges: charges
+    };
+};
+
 function updateSuperButton() {
     updateWhitebeardSkillButton();
     if (typeof window !== "undefined" && window.__mbBossTestMode && window.__mbBossTestAbilityMode === "passive") {
@@ -5033,35 +5055,6 @@ function updateSuperButton() {
     var isArena = bossType === "kaido" || (typeof arenaActive !== 'undefined' && arenaActive);
     var isBossTestUltimate = typeof window !== "undefined" && !!window.__mbBossTestMode &&
         window.__mbBossTestAbilityMode === "ultimate";
-    var iconSkillName = mainCard && mainCard.name === "Борос" ? "Борос" :
-        (mainCard && mainCard.name === "Космический Гароу" ? "Космический Гароу" :
-        (mainCard && mainCard.name === "Такаба" ? "Такаба" : null));
-    var isBorosSuperIcon = iconSkillName === "Борос";
-    var isGarouSuperIcon = iconSkillName === "Космический Гароу";
-    var isTakabaSuperIcon = iconSkillName === "Такаба";
-    btn.classList.toggle("boros-super-icon", isBorosSuperIcon);
-    btn.classList.toggle("garou-super-icon", isGarouSuperIcon);
-    btn.classList.toggle("takaba-super-icon", isTakabaSuperIcon);
-    if (iconSkillName) {
-        var iconCooldown = _superCooldowns[iconSkillName];
-        var iconSeconds = iconCooldown && !iconCooldown.ready
-            ? Math.ceil(Math.max(0, Number(iconCooldown.remaining) || 0) / 1000) : 0;
-        var iconCharges = isUnique && !isBossTestUltimate
-            ? getHeroCurrentCharges(iconSkillName) : null;
-        btn.classList.toggle("super-icon-cooldown", iconSeconds > 0);
-        btn.classList.toggle("super-icon-empty", iconCharges !== null && iconCharges <= 0);
-        btn.setAttribute("data-mb-cooldown", iconSeconds > 0 ? iconSeconds + "с" : "");
-        var iconSkillLabel = isBorosSuperIcon ? "РЕГЕНЕРАЦИЯ" :
-            (isGarouSuperIcon ? "ПОТОК ВСЕЛЕННОЙ" : "ШУТКА ТАКАБЫ");
-        btn.title = iconSeconds > 0 ? iconSkillLabel + " · " + iconSeconds + "с" : iconSkillLabel;
-        btn.setAttribute("aria-label", iconSkillLabel);
-    } else {
-        btn.classList.remove("super-icon-cooldown", "super-icon-empty");
-        btn.removeAttribute("data-mb-cooldown");
-        btn.removeAttribute("aria-label");
-        btn.removeAttribute("title");
-    }
-
     // Whitebeard's SUPER is a dedicated two-stage attack, not a superAbilities registry entry.
     if (isBossTestUltimate && mainCard && mainCard.name === "Белоус") {
         var testWb = _superState;
