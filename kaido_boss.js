@@ -330,8 +330,10 @@ function addSlash(x,y,angle,speed,size,kind) {
 }
 function attackVortexSlash(now) {
   var b=S.boss,approachMs=450,rotationMs=5000;b.x=48;b.y=125;b.moveUntil=0;
-  S.attack={type:"vortexSlash",start:now,approachEnd:now+approachMs,rotateStart:now+approachMs,end:now+approachMs+rotationMs,originX:200,originY:125,rowIndex:0,nextSlashAt:now+approachMs+1000,direction:1};
-  b.moveTarget=cx;b.moveUntil=0;S.cooldowns.vortexSlash=now+10000;
+  S.attack={type:"vortexSlash",start:now,approachEnd:now+approachMs,rotateStart:now+approachMs,end:now+approachMs+rotationMs,
+    originX:KAIDO_ORBIT_CENTER_X,originY:KAIDO_ORBIT_CENTER_Y,cx:KAIDO_ORBIT_CENTER_X,cy:KAIDO_ORBIT_CENTER_Y,vortexAngle:0,
+    rowIndex:0,nextSlashAt:now+approachMs+1000,direction:1};
+  b.moveTarget=KAIDO_ORBIT_CENTER_X;b.moveUntil=0;S.cooldowns.vortexSlash=now+10000;
   startSlashSound(now);
 }
 function attackRoar(now) {
