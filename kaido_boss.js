@@ -6,7 +6,7 @@ var touchId = null, touchPoint = null, touchStartPoint = null, touchStartedAt = 
 var canvas = null, ctx = null, gifNodes = {}, gifLayer = null, fireGifNodes = [];
 var ASSET = "kaido/";
 var ATTACK_PAUSE=1500, VORTEX_PAUSE=500, GRAB_DELAY=300, GRAB_DASH_MS=350, GRAB_SPEED=1000;
-var KAIDO_BASE_PLAYER_SPEED=2.4, BEAST_WILL_COOLDOWN=7000, BEAST_WILL_TRIGGER_Y=500*(1-.20), BEAST_WILL_BASE_CHANCE=.10;
+var KAIDO_BASE_PLAYER_SPEED=2.4, BEAST_WILL_COOLDOWN=7000, BEAST_WILL_TRIGGER_Y=500*(1-.20), BEAST_WILL_BASE_CHANCE=.25;
 var VORTEX_ROTATION_OFFSET=-Math.PI/2;
 var VORTEX_SLASH_CENTER_X=200,VORTEX_SLASH_CENTER_Y=125,VORTEX_SLASH_TRAVEL=115;
 var KAIDO_ORBIT_CENTER_X=200,KAIDO_ORBIT_CENTER_Y=125,KAIDO_ORBIT_RADIUS=58,KAIDO_ORBIT_START_ANGLE=-Math.PI/2;
@@ -123,7 +123,7 @@ function makeState() {
     motionVX:0,motionVY:0,motionSampleX:200,motionSampleY:410,
     dodge:null, dodgeCooldownUntil:0, dodgeTrails:[],
     playerHpLast:0, slashAudioAt:0, dragon:false, invulnerable:false, biteAt:0, breathAt:0,
-    lastDamageAt:0, attackCount:0, firstAttackTimerStarted:false, firstAttackTimerAt:0, firstAttackAt:0, artifactTriggered:false, artifactStage:null, artifactStageAt:0, artifactSpawnAt:0, artifactReadyAt:0, artifactAutoEquipAt:0, artifactEquipped:false, artifactSlashes:[], artifactNextSlashAt:0, artifactSlashIndex:0, artifactOdenUntil:0, artifactBurstAt:0, artifactMusicFadeOutAt:0, artifactMusicPaused:false, artifactMusicResumeAt:0, artifactMusicFadeInAt:0, kenDashes:0,kenRechargeAt:[],kenDashReadyAt:0,kenDash:null,kenTrail:[],lastKenTapAt:0,lastKenTapPoint:null,suppressKenClickUntil:0,parryCharges:0,parryRechargeAt:[],parryReadyAt:0,parryActive:false,parryActiveUntil:0,parryAnimUntil:0,swordSwing:null,lastAttackType:null, successfulGrab:false, deathDone:false, clickCount:0, movePhase:0
+    lastDamageAt:0, attackCount:0, forceBeastWill:false, firstAttackTimerStarted:false, firstAttackTimerAt:0, firstAttackAt:0, artifactTriggered:false, artifactStage:null, artifactStageAt:0, artifactSpawnAt:0, artifactReadyAt:0, artifactAutoEquipAt:0, artifactEquipped:false, artifactSlashes:[], artifactNextSlashAt:0, artifactSlashIndex:0, artifactOdenUntil:0, artifactBurstAt:0, artifactMusicFadeOutAt:0, artifactMusicPaused:false, artifactMusicResumeAt:0, artifactMusicFadeInAt:0, kenDashes:0,kenRechargeAt:[],kenDashReadyAt:0,kenDash:null,kenTrail:[],lastKenTapAt:0,lastKenTapPoint:null,suppressKenClickUntil:0,parryCharges:0,parryRechargeAt:[],parryReadyAt:0,parryActive:false,parryActiveUntil:0,parryAnimUntil:0,parryFlashX:200,parryFlashY:410,swordSwing:null,lastAttackType:null, successfulGrab:false, deathDone:false, clickCount:0, movePhase:0
   };
 }
 function active(){return !!(S&&S.active);}
@@ -265,7 +265,7 @@ function context(){
           var line=breathLine(currentAttack);
           addThreat(currentAttack,{
             type:"beam",x1:line.x,y1:line.y,x2:line.ex,y2:line.ey,
-            width:44,state:"active",damage:Math.max(1,p.maxHp*.15)
+            width:44,state:"active",damage:Math.max(1,p.maxHp*.10)
           });
         }else if(currentAttack.type==="grabWarning"||currentAttack.type==="grabDelay"||
                  currentAttack.type==="grabDash"){
@@ -343,7 +343,7 @@ function attackVortexSlash(now) {
   S.attack={type:"vortexSlash",start:now,approachEnd:now+approachMs,rotateStart:now+approachMs,end:now+approachMs+rotationMs,
     cx:cx,cy:cy,angle:KAIDO_ORBIT_START_ANGLE,vortexAngle:0,originX:b.x,originY:b.y,
     orbitStartX:startX,orbitStartY:startY,rowIndex:0,nextSlashAt:now+approachMs+1000};
-  b.moveTarget=cx;b.moveUntil=0;S.cooldowns.vortexSlash=now+10000;
+  b.moveTarget=cx;b.moveUntil=0;S.cooldowns.vortexSlash=now+(S.artifactEquipped?7000:10000);
   startSlashSound(now);
 }
 function attackRoar(now) {
@@ -353,32 +353,25 @@ function attackRoar(now) {
 function attackBeastWill(now){
   // 5–10 отметок появляются в нижней полосе арены (последние 15%).
   // Ограниченный поиск сохраняет стабильную длительность игрового кадра.
-  var count=5+Math.floor(Math.random()*6),marks=[],MARK_RADIUS=35,MARK_SPACING=50;
-  function canPlace(x,y){
-    x=clamp(x,MARK_RADIUS,400-MARK_RADIUS);
-    y=clamp(y,425,500-MARK_RADIUS);
-    for(var i=0;i<marks.length;i++){
-      var dx=x-marks[i].x,dy=y-marks[i].y;
-      if(dx*dx+dy*dy<MARK_SPACING*MARK_SPACING)return null;
-    }
-    return {x:x,y:y,radius:MARK_RADIUS,struck:false,lightningAt:0};
+  var marks=[],MARK_RADIUS=35,MARK_SPACING=50;
+  function canPlace(x,y,minY,maxY,damage){
+    x=clamp(x,MARK_RADIUS,400-MARK_RADIUS);y=clamp(y,minY,maxY);
+    for(var i=0;i<marks.length;i++){var dx=x-marks[i].x,dy=y-marks[i].y;if(dx*dx+dy*dy<MARK_SPACING*MARK_SPACING)return null;}
+    return {x:x,y:y,radius:MARK_RADIUS,damage:damage,struck:false,lightningAt:0};
   }
-  for(var mi=0;mi<count;mi++){
-    var placed=null;
-    for(var attempt=0;attempt<300&&!placed;attempt++)placed=canPlace(35+Math.random()*330,425+Math.random()*40);
-    // Резервная шахматная сетка внутри нижних 15% арены.
-    if(!placed){
-      for(var gy=425;gy<=465&&!placed;gy+=40){
-        var rowOffset=(Math.round((gy-425)/40)%2)*25;
-        for(var gx=35+rowOffset;gx<=365&&!placed;gx+=50)placed=canPlace(gx,gy);
-      }
+  function fillMarkRow(count,minY,maxY,damage){
+    for(var mi=0;mi<count;mi++){var placed=null;
+      for(var attempt=0;attempt<300&&!placed;attempt++)placed=canPlace(35+Math.random()*330,minY+Math.random()*(maxY-minY),minY,maxY,damage);
+      if(!placed){for(var gy=minY;gy<=maxY&&!placed;gy+=Math.max(20,Math.floor((maxY-minY)/2))){var offset=(Math.round((gy-minY)/Math.max(1,(maxY-minY)/2))%2)*25;for(var gx=35+offset;gx<=365&&!placed;gx+=50)placed=canPlace(gx,gy,minY,maxY,damage);}}
+      if(placed)marks.push(placed);
     }
-    if(placed)marks.push(placed);
   }
+  fillMarkRow(5+Math.floor(Math.random()*6),425,465,.03);
+  fillMarkRow(3+Math.floor(Math.random()*3),285,340,.02);
   S.attack={type:"beastWill",start:now,end:now+marks.length*250+500,marks:marks,
     warningUntil:now+250,nextStrikeAt:now+250,nextWaveAt:now,strikeCount:0,
     lightning:null,lastLightningAt:0};
-  S.cooldowns.beastWill=now+BEAST_WILL_COOLDOWN;
+  S.cooldowns.beastWill=now+(S.artifactEquipped?4000:BEAST_WILL_COOLDOWN);
   S.boss.shakeUntil=S.attack.end;play("rumble",true);
 }
 function attackRumble(now){
@@ -392,8 +385,8 @@ function attackBreath(now, special) {
   // Dragon Breath trims two seconds from the remaining Beast Will cooldown,
   // then raises its chance to at least 5x base for the next three seconds.
   var beastWillReadyAt=Number(S.cooldowns.beastWill)||now;
-  S.cooldowns.beastWill=Math.max(now,beastWillReadyAt-2000);
-  S.beastWillChanceBoostUntil=now+3000;S.beastWillChanceBoostMultiplier=5;
+  S.cooldowns.beastWill=now;
+  S.beastWillChanceBoostUntil=now+3000;S.beastWillChanceBoostMultiplier=4;
   S.boss.shakeUntil=now+1000; S.breathAt=now; play("boom",true);
 }
 function attackVortex(now) {
@@ -405,9 +398,9 @@ function attackVortex(now) {
   return true;
 }
 function attackGrab(now) {
-  S.attack={type:"grabWarning",start:now,end:now+500,tx:player().x,ty:player().y};
+  S.attack={type:"grabWarning",start:now,end:now+350,tx:player().x,ty:player().y};
   aimGrabLine(S.attack);
-  S.cooldowns.grab=now+10000; play("danger",true);
+  S.cooldowns.grab=now+(S.artifactEquipped?6000:10000); play("danger",true);
 }
 function aimGrabLine(a){
   // Обновляется только при видимом предупреждении. После этого вектор неизменен.
@@ -470,8 +463,12 @@ function equipArtifact(now){
   S.player.vx=0;S.player.vy=0;touchPoint=null;
   S.player.hp=Math.min(S.player.maxHp,S.player.hp+S.player.maxHp*.25);
   S.hp=S.maxHp;S.lastDamageAt=0;S.invulnerable=false;S.dodge=null;S.attack=null;
-  S.boss.moveUntil=0;S.boss.x=200;S.boss.y=78;
+  S.boss.moveUntil=0;S.boss.x=70;S.boss.y=78;
   S.firstAttackAt=now;S.firstAttackTimerAt=now;S.firstAttackTimerStarted=true;
+  S.cooldowns.vortexSlash=Math.min(Number(S.cooldowns.vortexSlash)||Infinity,now+7000);
+  S.cooldowns.beastWill=Math.min(Number(S.cooldowns.beastWill)||Infinity,now+4000);
+  S.cooldowns.grab=Math.min(Number(S.cooldowns.grab)||Infinity,now+6000);
+  S.cooldowns.breath=Math.min(Number(S.cooldowns.breath)||Infinity,now+4000);
   S.artifactOdenUntil=now+1000;S.artifactBurstAt=now;
   S.artifactSlashIndex=0;S.artifactNextSlashAt=now+1500;S.kenDashes=2;S.kenRechargeAt=[];S.kenDashReadyAt=0;S.kenDash=null;S.kenTrail=[];S.lastKenTapAt=0;S.lastKenTapPoint=null;S.parryCharges=3;S.parryRechargeAt=[];S.parryReadyAt=0;S.parryActive=false;S.parryActiveUntil=0;S.swordSwing=null;
   S.nextAttackAt=now+1000;S.nextShotAt=now+1240;
@@ -481,7 +478,7 @@ function updateArtifactSequence(now,dt){
   if(!S.artifactStage)return;
   if(S.artifactStage==="approach"){
     var t=clamp((now-S.artifactStageAt)/650,0,1),e=t*t*(3-2*t);
-    S.boss.x=S.artifactBossFromX+(200-S.artifactBossFromX)*e;S.boss.y=S.artifactBossFromY+(78-S.artifactBossFromY)*e;
+    S.boss.x=S.artifactBossFromX+(70-S.artifactBossFromX)*e;S.boss.y=S.artifactBossFromY+(78-S.artifactBossFromY)*e;
     if(t>=1){S.artifactStage="lightning";S.artifactStageAt=now;}
   }else if(S.artifactStage==="lightning"){
     if(now-S.artifactStageAt>=1250){S.artifactStage="artifact";S.artifactSpawnAt=now;S.artifactStageAt=now;}
@@ -554,7 +551,10 @@ function tryArtifactParry(x,y,source,kind,now){
   if(Math.hypot(x-p.x,y-p.y)>reach||source.parryChecked)return false;
   source.parryChecked=true;if(Math.random()>=.15)return false;
   S.parryCharges--;S.parryRechargeAt.push(now+7000);S.parryReadyAt=now+400;S.parryActive=true;S.parryActiveUntil=now+400;
-  S.parryAnimUntil=now+400;S.swordSwing={type:"both",start:now,duration:480};
+  S.parryAnimUntil=now+400;
+  var frontDx=x-p.x,frontDy=y-p.y,frontLen=Math.hypot(frontDx,frontDy)||1;
+  S.parryFlashX=p.x+frontDx/frontLen*p.size*1.35;S.parryFlashY=p.y+frontDy/frontLen*p.size*1.35;
+  S.swordSwing={type:"both",start:now,duration:480};
   play(["parry1","parry2","parry3"][Math.floor(Math.random()*3)],true);return true;
 }
 function drawKenTrail(){
@@ -618,7 +618,7 @@ function drawArtifactSlashes(){
 function chooseAttack(now) {
   if(S.attack)return;
   var close=Math.hypot(player().x-S.boss.x,player().y-S.boss.y)<105;
-  var noDamage=now-(S.lastPlayerHitAt||S.started)>10000;
+  var noDamage=now-(S.lastPlayerHitAt||S.started)>4000;
   function canUse(type){return S.lastAttackType!==type;}
   function start(type,fn){fn(now);S.lastAttackType=type;S.attackCount++;if(!S.firstAttackAt)S.firstAttackAt=now;}
   if(S.attackCount===0){
@@ -627,11 +627,13 @@ function chooseAttack(now) {
     start(firstType,firstType==="roar"?attackRoar:attackVortexSlash);return;
   }
   var inBottomTriggerZone=(S.bottomPresenceMs||0)>=1500;
-  var bottomBoost=inBottomTriggerZone?3:1;
+  var bottomBoost=inBottomTriggerZone?2:1;
   var beastWillChance=BEAST_WILL_BASE_CHANCE*bottomBoost;
   if(now<(S.beastWillChanceBoostUntil||0))beastWillChance=Math.max(beastWillChance,BEAST_WILL_BASE_CHANCE*(S.beastWillChanceBoostMultiplier||1));
+  if(S.forceBeastWill&&canUse("beastWill")&&now>=(S.cooldowns.beastWill||0)){S.forceBeastWill=false;start("beastWill",attackBeastWill);return;}
+  if(beastWillChance>=1&&canUse("beastWill")&&now>=(S.cooldowns.beastWill||0)){start("beastWill",attackBeastWill);return;}
+  if(noDamage&&canUse("grab")&&now>=(S.cooldowns.grab||0)){start("grab",attackGrab);return;}
   if(canUse("beastWill")&&now>=(S.cooldowns.beastWill||0)&&Math.random()<beastWillChance){start("beastWill",attackBeastWill);return;}
-  if(canUse("grab")&&now>=(S.cooldowns.grab||0)&&Math.random()<(noDamage?.30:.10)){start("grab",attackGrab);return;}
   // Рев выбирается с отдельным шансом 50%, только пока игрок находится сверху.
   if(canUse("rumble")&&player().y<250&&now>=(S.cooldowns.rumble||0)&&now>=(S.rumbleRollAfter||0)){
     if(Math.random()<.5){start("rumble",attackRumble);return;}
@@ -640,12 +642,12 @@ function chooseAttack(now) {
   var options=[];
   if(canUse("vortexSlash")&&now>=(S.cooldowns.vortexSlash||0))options.push({w:20,type:"vortexSlash",fn:attackVortexSlash});
   if(canUse("roar")&&now>=(S.cooldowns.roar||0))options.push({w:35*(now<(S.roarBoostUntil||0)?2:1),type:"roar",fn:attackRoar});
-  if(canUse("breath")&&!S.successfulGrab&&now>=(S.cooldowns.breath||0))options.push({w:close?50:10,type:"breath",fn:attackBreath});
+  if(canUse("breath")&&S.lastAttackType!=="grab"&&now>=(S.cooldowns.breath||0))options.push({w:close?50:10,type:"breath",fn:attackBreath});
   if(canUse("vortex")&&now>=Math.max(S.cooldowns.vortex||0,S.vortexReadyAt||0))options.push({w:30,type:"vortex",fn:attackVortex});
   if(canUse("grab")&&now>=(S.cooldowns.grab||0))options.push({w:noDamage?30:10,type:"grab",fn:attackGrab});
   if(!options.length){S.nextAttackAt=now+300;return;}
   var total=options.reduce(function(a,b){return a+b.w;},0),roll=Math.random()*total;
-  for(var i=0;i<options.length;i++){roll-=options[i].w;if(roll<=0){start(options[i].type,options[i].fn);if(options[i].type==="breath")S.cooldowns.breath=now+7000;return;}}
+  for(var i=0;i<options.length;i++){roll-=options[i].w;if(roll<=0){start(options[i].type,options[i].fn);if(options[i].type==="breath")S.cooldowns.breath=now+(S.artifactEquipped?4000:7000);return;}}
 }
 function damagePlayer(amount, antiHeal, ignoreStun, source) {
   if(!active()||(!ignoreStun&&S.now<S.stunUntil)||S.now<player().invulnUntil)return false;
@@ -795,7 +797,7 @@ function updateAttack(now,dt) {
       if(mark){
         mark.struck=true;mark.lightningAt=now;
         if(Math.hypot(player().x-mark.x,player().y-mark.y)<=mark.radius+Math.max(4,player().hitbox)){
-          damagePlayer(player().maxHp*.03,false,true,mark);S.stunUntil=Math.max(S.stunUntil||0,now+200);
+          damagePlayer(player().maxHp*(mark.damage||.03),false,true,mark);S.stunUntil=Math.max(S.stunUntil||0,now+200);
           // Молния резко отбрасывает сердце в случайную сторону по горизонтали.
           player().vx+=(Math.random()<.5?-1:1)*8;
           player().vy*=.35;
@@ -855,7 +857,7 @@ function updateAttack(now,dt) {
       var beastWillReadyAt=Number(S.cooldowns.beastWill)||now;
       S.cooldowns.beastWill=Math.max(now,beastWillReadyAt-3000);
       S.beastWillChanceBoostUntil=now+3000;
-      S.beastWillChanceBoostMultiplier=5;
+      S.beastWillChanceBoostMultiplier=3;
       S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;
     }
   } else if(a.type==="breath") {
@@ -864,7 +866,7 @@ function updateAttack(now,dt) {
     aimBossAt(line.ex,line.ey,dt);
     var beamStartY=line.y;var beamT=clamp((player().y-beamStartY)/Math.max(1,line.ey-line.y),0,1);var beamXAt=line.x+(beamX-line.x)*beamT;
     if(!a.hit&&Math.abs(player().x-beamXAt)<22&&player().y>beamStartY&&player().y<S.boss.y+length&&now<a.end){
-      a.hit=true;damagePlayer(S.maxHp?player().maxHp*.15:15,false);S.stunUntil=now+2000;
+      a.hit=true;damagePlayer(player().maxHp*.10,false);S.stunUntil=now+2000;
       player().x=beamX;player().y=Math.min(480,S.boss.y+length-10);
     }
   } else if(a.type==="vortex") {
@@ -887,7 +889,7 @@ function updateAttack(now,dt) {
     var traveled=Math.min(a.range,GRAB_SPEED*Math.max(0,now-a.start)/1000);
     S.boss.x=a.ox+a.dx*traveled;S.boss.y=a.oy+a.dy*traveled;
     if(Math.hypot(player().x-S.boss.x,player().y-S.boss.y)<bossRadius()){
-      S.successfulGrab=true;S.boss.x=200;S.boss.y=125;S.boss.moveUntil=0;S.stunUntil=now+6000;S.cooldowns.beastWill=Math.max(now,(Number(S.cooldowns.beastWill)||now)-1000);S.beastWillChanceBoostMultiplier=now<(S.beastWillChanceBoostUntil||0)?Math.max(S.beastWillChanceBoostMultiplier||1,3):3;S.beastWillChanceBoostUntil=now+3000;S.biteAt=now;restartGif("bite");S.phase="bite";a.type="bite";a.end=now+1200;
+      S.successfulGrab=true;S.boss.x=200;S.boss.y=125;S.boss.moveUntil=0;S.stunUntil=now+6000;S.biteAt=now;restartGif("bite");S.phase="bite";a.type="bite";a.end=now+1200;
       player().x=S.boss.x;player().y=S.boss.y;
     } else if(now>=a.end){a.type="grabReturn";a.start=now;a.end=now+300;a.returnFromX=S.boss.x;a.returnFromY=S.boss.y;}
   } else if(a.type==="grabReturn") {
@@ -906,6 +908,7 @@ function updateAttack(now,dt) {
     aimBossAt(200,breathLine(a).ey,dt);
     if(now>=a.end){
       if(!a.hit&&player().y>190){a.hit=true;damagePlayer(player().maxHp*.20,false,true);}
+      S.cooldowns.beastWill=now;S.beastWillChanceBoostUntil=now+3000;S.beastWillChanceBoostMultiplier=4;S.forceBeastWill=true;
       S.attack=null;if(S.phase!=="lost")S.phase="combat";S.nextAttackAt=now+ATTACK_PAUSE;
     }
   }
@@ -1258,7 +1261,7 @@ function render(timestamp) {
   if(typeof renderSuperVisuals==="function"){ctx.save();try{renderSuperVisuals(ctx);}catch(e){console.error("[KAIDO] SUPER visuals",e);}finally{ctx.restore();}}
   if(typeof updateTakabaConfidenceDisplay==="function")updateTakabaConfidenceDisplay();
   if(S.phase!=="bite"&&S.phase!=="grabSpin"&&S.phase!=="grabBreath")drawPlayer();
-  if(S.artifactEquipped&&S.parryAnimUntil>now)image("parryFlash",S.player.x-S.player.size,S.player.y-S.player.size,S.player.size*2,S.player.size*2,1);
+  if(S.artifactEquipped&&S.parryAnimUntil>now){var parrySize=S.player.size*2.6;image("parryFlash",S.parryFlashX-parrySize/2,S.parryFlashY-parrySize/2,parrySize,parrySize,1);}
   drawArtifactScene(now);
 
   var preCombatBar=["fakehp","kingLine","reviveLine","restoring","fall","lastWords","transform"].indexOf(S.phase)>=0;
