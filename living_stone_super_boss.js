@@ -6,7 +6,7 @@
     "use strict";
 
     var ls2Active = false, ls2ChoicePending = false;
-    var ls2Canvas = null, ls2Ctx = null, ls2Frame = 0, ls2LastTime = 0;
+    var ls2Canvas = null, ls2Ctx = null, ls2Frame = 0, ls2LastTime = 0, ls2UsesHybridFPS = false;
     var ls2Elapsed = 0, ls2BossHp = 0, ls2BossMaxHp = 0, ls2Phase2MaxHp = 0;
     var ls2PlayerHp = 180, ls2PlayerMaxHp = 180, ls2PlayerBaseMaxHp = 180;
     var ls2MaxHpCutHits = 0;
@@ -800,11 +800,18 @@ n        }
 
     function ls2Render(now) {
         if (!ls2Active || !ls2Ctx) return;
-        var dt=ls2LastTime?Math.min(2.2,Math.max(.35,(now-ls2LastTime)/(1000/60))):1;
-        ls2LastTime=now;
-        if (typeof _superState !== "undefined" && _superState.takabaTimeStop === true) dt=0;
-        ls2Update(dt);
+        var hybridLoopActive = ls2UsesHybridFPS && typeof window.MBIsHybridSimulationStep === "function";
+        var simulationStep = !hybridLoopActive || window.MBIsHybridSimulationStep();
+        // ls2Update uses 60-Hz frame units. Rendering can run at the selected display cap.
+        if (simulationStep) {
+            ls2LastTime=now;
+            var dt=1;
+            if (typeof _superState !== "undefined" && _superState.takabaTimeStop === true) dt=0;
+            ls2Update(dt);
+        }
         if (!ls2Active || !ls2Ctx || ls2NativeMode) return;
+        if (hybridLoopActive && simulationStep &&
+            typeof window.MBIsLastFixedStep === "function" && !window.MBIsLastFixedStep()) return;
         if(typeof tickSupers==="function"){try{tickSupers();}catch(e){}}
         var c=ls2Ctx; c.save(); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,400,500);
         ls2DrawBackground(c,now);
@@ -841,13 +848,20 @@ n        }
         if (typeof window.MBHitboxDebugIsEnabled === "function" && window.MBHitboxDebugIsEnabled()) {
             window.MBDrawHitboxOverlay(c);
         }
-        ls2Frame=requestAnimationFrame(ls2Render);
+        if (!hybridLoopActive) ls2Frame=requestAnimationFrame(ls2Render);
+    }
+
+    function ls2StopRenderLoop() {
+        if (!ls2Frame) return;
+        if (ls2UsesHybridFPS && typeof window.MBStopHybridLoop === "function") window.MBStopHybridLoop(ls2Frame);
+        else cancelAnimationFrame(ls2Frame);
+        ls2Frame = 0;
+        ls2UsesHybridFPS = false;
     }
 
     function ls2StartNativeGameplay() {
         if (!ls2Active || ls2NativeMode) return;
-        if (ls2Frame) cancelAnimationFrame(ls2Frame);
-        ls2Frame = 0;
+        ls2StopRenderLoop();
         if (ls2Canvas && ls2PointerHandler) ls2Canvas.removeEventListener("pointerdown",ls2PointerHandler);
         ls2PointerHandler = null;
         if (ls2KeyHandler) window.removeEventListener("keydown",ls2KeyHandler,true);
@@ -4800,8 +4814,7 @@ n        }
             window.__mbLS2GreenPhase = "normal";
             window.__mbLS2PhaseFrames = 0;
             window.__mbLS2ShieldDir = 0;
-            if (ls2Frame) cancelAnimationFrame(ls2Frame);
-            ls2Frame = 0;
+            ls2StopRenderLoop();
             if (ls2Canvas && ls2PointerHandler) ls2Canvas.removeEventListener("pointerdown", ls2PointerHandler);
             ls2PointerHandler = null;
             if (ls2KeyHandler) window.removeEventListener("keydown", ls2KeyHandler, true);
@@ -4824,8 +4837,7 @@ n        }
             return;
         }
         ls2Active=false; ls2ChoicePending=false; window.livingStoneSuperActive=false;
-        if (ls2Frame) cancelAnimationFrame(ls2Frame);
-        ls2Frame=0;
+        ls2StopRenderLoop();
         if (ls2Canvas && ls2PointerHandler) ls2Canvas.removeEventListener("pointerdown",ls2PointerHandler);
         ls2PointerHandler=null;
         if (ls2KeyHandler) window.removeEventListener("keydown",ls2KeyHandler,true);
@@ -4955,7 +4967,9 @@ n        }
             var testSuperButton=document.getElementById("superBtn"); if(testSuperButton)testSuperButton.style.display="block";
         }
         ls2StartBossMusic();
-        ls2Render(performance.now());
+        ls2UsesHybridFPS = typeof window.MBStartHybridLoop === "function";
+        if (ls2UsesHybridFPS) ls2Frame = window.MBStartHybridLoop(ls2Render);
+        else ls2Render(performance.now());
     }
 
     // Exported now so the next stage's player-bullet system can damage this boss.
