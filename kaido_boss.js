@@ -465,10 +465,10 @@ function equipArtifact(now){
   S.hp=S.maxHp;S.lastDamageAt=0;S.invulnerable=false;S.dodge=null;S.attack=null;
   S.boss.moveUntil=0;S.boss.x=70;S.boss.y=78;
   S.firstAttackAt=now;S.firstAttackTimerAt=now;S.firstAttackTimerStarted=true;
-  S.cooldowns.vortexSlash=Math.min(Number(S.cooldowns.vortexSlash)||Infinity,now+7000);
-  S.cooldowns.beastWill=Math.min(Number(S.cooldowns.beastWill)||Infinity,now+4000);
-  S.cooldowns.grab=Math.min(Number(S.cooldowns.grab)||Infinity,now+6000);
-  S.cooldowns.breath=Math.min(Number(S.cooldowns.breath)||Infinity,now+4000);
+  if((S.cooldowns.vortexSlash||0)>now)S.cooldowns.vortexSlash=Math.min(S.cooldowns.vortexSlash,now+7000);
+  if((S.cooldowns.beastWill||0)>now)S.cooldowns.beastWill=Math.min(S.cooldowns.beastWill,now+4000);
+  if((S.cooldowns.grab||0)>now)S.cooldowns.grab=Math.min(S.cooldowns.grab,now+6000);
+  if((S.cooldowns.breath||0)>now)S.cooldowns.breath=Math.min(S.cooldowns.breath,now+4000);
   S.artifactOdenUntil=now+1000;S.artifactBurstAt=now;
   S.artifactSlashIndex=0;S.artifactNextSlashAt=now+1500;S.kenDashes=2;S.kenRechargeAt=[];S.kenDashReadyAt=0;S.kenDash=null;S.kenTrail=[];S.lastKenTapAt=0;S.lastKenTapPoint=null;S.parryCharges=3;S.parryRechargeAt=[];S.parryReadyAt=0;S.parryActive=false;S.parryActiveUntil=0;S.swordSwing=null;
   S.nextAttackAt=now+1000;S.nextShotAt=now+1240;
