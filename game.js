@@ -1475,7 +1475,7 @@ function loadArenaSettings() {
             arenaSettings.autoSuper = s.autoSuper ?? false;
             arenaSettings.autoSkipDefeatedBosses = s.autoSkipDefeatedBosses ?? false;
             arenaSettings.hideClickTexts = s.hideClickTexts === true;
-            arenaSettings.fpsLimit = [30, 60, 120].indexOf(Number(s.fpsLimit)) !== -1 ? Number(s.fpsLimit) : 60;
+            arenaSettings.fpsLimit = [30, 60].indexOf(Number(s.fpsLimit)) !== -1 ? Number(s.fpsLimit) : 60;
             arenaSettings.showFPS = s.showFPS === true;
             arenaSettings.mobileSuper = s.mobileSuper ?? "button";
             arenaSettings.arenaControl = s.arenaControl ?? "auto";
@@ -1648,7 +1648,7 @@ function applyArenaSettings() {
 
 function changeFPSLimit(val) {
     var limit = Number(val);
-    limit = [30, 60, 120].indexOf(limit) !== -1 ? limit : 60;
+    limit = [30, 60].indexOf(limit) !== -1 ? limit : 60;
     arenaSettings.fpsLimit = typeof window.MBSetFPSLimit === "function"
         ? window.MBSetFPSLimit(limit)
         : limit;
