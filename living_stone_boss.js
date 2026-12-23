@@ -33,6 +33,7 @@ let livingStoneScreenFlash = 0;
 let livingStoneScreenFlashColor = "#ffffff";
 let livingStoneBossFlash = 0;
 let livingStoneAnimFrame = null;
+let livingStoneUsesHybridFPS = false;
 let livingStoneBgParticles = [];
 let livingStoneSpaceStars = [];
 let livingStoneRestoreCount = 0;
@@ -363,8 +364,14 @@ function _startLivingStoneFightInternal() {
     canvas.addEventListener("touchend", handleLSTouchEnd);
     canvas.addEventListener("touchcancel", handleLSTouchEnd);
     
-    if (livingStoneAnimFrame) cancelAnimationFrame(livingStoneAnimFrame);
-    livingStoneAnimFrame = requestAnimationFrame(livingStoneRenderLoop);
+    if (livingStoneAnimFrame) {
+        if (livingStoneUsesHybridFPS && typeof window.MBStopHybridLoop === "function") window.MBStopHybridLoop(livingStoneAnimFrame);
+        else cancelAnimationFrame(livingStoneAnimFrame);
+    }
+    livingStoneUsesHybridFPS = typeof window.MBStartHybridLoop === "function";
+    livingStoneAnimFrame = livingStoneUsesHybridFPS
+        ? window.MBStartHybridLoop(livingStoneRenderLoop)
+        : requestAnimationFrame(livingStoneRenderLoop);
     
     if (typeof playArenaSound === 'function') {
         playArenaSound(60, 'sawtooth', 1.5, 0.2);
@@ -394,7 +401,12 @@ function stopLivingStoneFight() {
     // ★ ФИКС: сброс множителя скорости ★
     lsSpeedMult = 0.5;
     
-    if (livingStoneAnimFrame) { cancelAnimationFrame(livingStoneAnimFrame); livingStoneAnimFrame = null; }
+    if (livingStoneAnimFrame) {
+        if (livingStoneUsesHybridFPS && typeof window.MBStopHybridLoop === "function") window.MBStopHybridLoop(livingStoneAnimFrame);
+        else cancelAnimationFrame(livingStoneAnimFrame);
+        livingStoneAnimFrame = null;
+    }
+    livingStoneUsesHybridFPS = false;
     livingStoneAttacks = []; livingStoneBullets = []; livingStoneParticles = []; livingStoneTexts = [];
     qteBullets = []; qtePunches = []; qtePlayerTrail = []; qteCinematicTexts = [];
     qteShockwaves = []; qteLightningBolts = []; qteSlashMarks = []; qteSparks = []; qteFlashBursts = [];
@@ -2903,11 +2915,16 @@ function updateMegaEffects() {
 // ============================================================
 function livingStoneRenderLoop() {
     if (!livingStoneActive) return;
+    var hybridLoopActive = livingStoneUsesHybridFPS &&
+        typeof window.MBIsHybridSimulationStep === "function";
+    var simulationStep = !hybridLoopActive || window.MBIsHybridSimulationStep();
+    var reduceBossEffects = !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
+    if (typeof ctx === 'undefined' || !ctx || typeof canvas === 'undefined' || !canvas) return;
+    if (simulationStep) {
     if (typeof window !== "undefined" && window.livingStoneSuperActive &&
         typeof window.MBUpdateLivingStoneSuperPhase === "function") {
         try { window.MBUpdateLivingStoneSuperPhase(); } catch(e) {}
     }
-    var reduceBossEffects = !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
     if (reduceBossEffects) {
         lsMobileMode = true; lsPerfMult = 0.12;
         livingStoneShake = 0; livingStoneScreenFlash = 0; qteScreenDistort = 0;
@@ -2926,9 +2943,6 @@ function livingStoneRenderLoop() {
         if (qteSparks.length > 45) qteSparks.splice(0, qteSparks.length - 45);
     }
 
-    if (typeof ctx === 'undefined' || !ctx) return;
-    if (typeof canvas === 'undefined' || !canvas) return;
-    
     if (typeof tickSupers === 'function') {
         try { tickSupers(); } catch(e) { console.error("[LS] tickSupers error:", e); }
     }
@@ -3056,13 +3070,10 @@ function livingStoneRenderLoop() {
     if (qteCinematicShake > 0) qteCinematicShake *= 0.9;
     if (qtePunchImpact) { qtePunchImpact.life--; if (qtePunchImpact.life <= 0) qtePunchImpact = null; }
 
-    // FPS-FIX may run several fixed simulation steps before one browser paint.
-    // Keep every gameplay update above, but skip redundant paints for Prime phase two.
-    if (window.livingStoneSuperActive === true && window.__mbLS2AfterChase === true &&
-        typeof window.MBIsLastFixedStep === "function" && !window.MBIsLastFixedStep()) {
-        livingStoneAnimFrame = requestAnimationFrame(livingStoneRenderLoop);
-        return;
     }
+    // Draw once per selected display frame, but keep every gameplay update at 60 Hz.
+    if (hybridLoopActive && simulationStep &&
+        typeof window.MBIsLastFixedStep === "function" && !window.MBIsLastFixedStep()) return;
     
     var shakeTotal = livingStoneShake + qteCinematicShake;
     var sx = 0, sy = 0;
@@ -3113,7 +3124,7 @@ function livingStoneRenderLoop() {
     if (livingStoneState === "opening_intro") {
         drawLivingStoneOpeningIntro();
         ctx.restore();
-        livingStoneAnimFrame = requestAnimationFrame(livingStoneRenderLoop);
+        if (!hybridLoopActive) livingStoneAnimFrame = requestAnimationFrame(livingStoneRenderLoop);
         return;
     }
     
@@ -3897,7 +3908,7 @@ function livingStoneRenderLoop() {
         });
     }
     ctx.restore();
-    livingStoneAnimFrame = requestAnimationFrame(livingStoneRenderLoop);
+    if (!hybridLoopActive) livingStoneAnimFrame = requestAnimationFrame(livingStoneRenderLoop);
 }
 
 function drawLSActiveModUI() {
