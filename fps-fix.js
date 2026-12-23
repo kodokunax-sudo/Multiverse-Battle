@@ -43,6 +43,9 @@
     var mainLoopId = null;
     var isRunning = false;
     var lastTime = performance.now();
+    var simulationTime = lastTime;
+    var lastNativeRafTime = null;
+    var nativeFrameIntervalEMA = 1000 / 60;
     var accumulator = 0;
     var isLastFixedStep = true;
     var isHybridSimulationStep = false;
@@ -84,7 +87,10 @@
         if (stats.lastRenderedAt && performance.now() - stats.lastRenderedAt > 1000) {
             stats.lastFPS = 0;
         }
-        fpsCounterElement.textContent = "FPS: " + (stats.lastRenderedAt ? Math.round(stats.lastFPS) : 0);
+        var actualFPS = stats.lastRenderedAt ? Math.round(stats.lastFPS) : 0;
+        var browserFPS = nativeFrameIntervalEMA > 0 ? Math.round(1000 / nativeFrameIntervalEMA) : 0;
+        fpsCounterElement.textContent = "FPS: " + actualFPS + " / " + DISPLAY_FPS_LIMIT +
+            (browserFPS > 0 ? " · браузер " + browserFPS : "");
     }
 
     function ensureFpsCounter() {
@@ -180,6 +186,13 @@
     // ========== ГЛАВНЫЙ ЛУП ==========
     function mainLoop(currentTime) {
         if (!document.hidden) {
+            if (lastNativeRafTime !== null) {
+                var nativeElapsed = Math.max(0, currentTime - lastNativeRafTime);
+                if (nativeElapsed > 0 && nativeElapsed < 1000) {
+                    nativeFrameIntervalEMA = nativeFrameIntervalEMA * 0.8 + nativeElapsed * 0.2;
+                }
+            }
+            lastNativeRafTime = currentTime;
             if (lastDisplayRafTime === null) {
                 lastDisplayRafTime = currentTime;
                 displayFrameAccumulator = DISPLAY_FRAME_TIME;
@@ -223,10 +236,9 @@
             MAX_FRAMES_PER_LOOP,
             Math.floor((accumulator + 0.0001) / FRAME_TIME)
         );
-        hybridRenderDeltaScale = Math.max(
-            0.25,
-            Math.min(2, deltaTime / (FRAME_TIME * Math.max(1, totalStepsDueThisDisplayFrame)))
-        );
+        // Drawing-only effects advance by elapsed wall time between actual paints.
+        // At 30 FPS one paint must cover two 60 Hz ticks; at 120 FPS it covers half a tick.
+        hybridRenderDeltaScale = Math.max(0.25, Math.min(2, deltaTime / FRAME_TIME));
 
         while (accumulator + 0.0001 >= FRAME_TIME && framesProcessed < MAX_FRAMES_PER_LOOP) {
             isLastFixedStep = framesProcessed >= totalStepsDueThisDisplayFrame - 1;
@@ -235,6 +247,8 @@
             // Swap the queue and iterate its callbacks directly. The previous version
             // allocated a new array plus one {id, cb} object per callback every 60 Hz step,
             // creating steady garbage-collection pressure during every boss render loop.
+            simulationTime += FRAME_TIME;
+            var stepTimestamp = simulationTime;
             var callbacksToRun = rafCallbacks;
             rafCallbacks = {};
             rafCallbackCount = 0;
@@ -244,7 +258,7 @@
                 var callback = callbacksToRun[id];
                 if (typeof callback !== "function") continue;
                 try {
-                    callback(currentTime);
+                    callback(stepTimestamp);
                 } catch (error) {
                     console.error("[FPS-FIX] Ошибка в callback (id " + id + "):", error);
                 }
@@ -253,7 +267,7 @@
             hybridRenderAlpha = highRefreshDisplay
                 ? Math.max(0, Math.min(1, (accumulator - FRAME_TIME) / FRAME_TIME))
                 : 1;
-            if (hybridCallbackCount > 0) runHybridCallbacks(currentTime, true);
+            if (hybridCallbackCount > 0) runHybridCallbacks(stepTimestamp, true);
 
             accumulator = Math.max(0, accumulator - FRAME_TIME);
             framesProcessed++;
@@ -290,7 +304,9 @@
         if (hiddenTimer !== null) { clearTimeout(hiddenTimer); hiddenTimer = null; }
         if (mainLoopId !== null) { originalCAF(mainLoopId); mainLoopId = null; }
         lastTime = performance.now();
+        simulationTime = lastTime;
         accumulator = 0;
+        lastNativeRafTime = null;
         lastDisplayRafTime = null;
         lastAcceptedDisplayTime = null;
         displayIntervalEMA = FRAME_TIME;
@@ -316,6 +332,7 @@
         if (!isRunning) {
             isRunning = true;
             lastTime = performance.now();
+            simulationTime = lastTime;
             accumulator = 0;
             scheduleMainLoop();
         }
@@ -333,6 +350,7 @@
         if (!isRunning) {
             isRunning = true;
             lastTime = performance.now();
+            simulationTime = lastTime;
             accumulator = 0;
             scheduleMainLoop();
         }
@@ -368,6 +386,7 @@
             hybridRenderAlpha = 1;
             displayFrameAccumulator = DISPLAY_FRAME_TIME;
             lastTime = performance.now();
+            simulationTime = lastTime;
             accumulator = 0;
         }
         return DISPLAY_FPS_LIMIT;
@@ -410,7 +429,9 @@
             activeCallbacks: rafCallbackCount + hybridCallbackCount,
             isRunning: isRunning,
             targetFPS: DISPLAY_FPS_LIMIT,
-            simulationFPS: TARGET_FPS
+            simulationFPS: TARGET_FPS,
+            browserRefreshFPS: Math.round(1000 / nativeFrameIntervalEMA),
+            displayFPSLimit: DISPLAY_FPS_LIMIT
         };
     };
 
