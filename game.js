@@ -6474,15 +6474,18 @@ function mbGrantChallengeMainCardExp(amount) {
     return exp;
 }
 function showChallengeCompletionNotification(ch, rewardText) {
-    // Используем тот же игровой floating-text, что и уведомления о титулах и эволюциях.
+    var questName = ch && ch.name ? ch.name : "Ежедневный квест";
+    var rewardDetails = rewardText ? "🎁 НАГРАДА: " + rewardText : "🎁 Награда успешно получена.";
+
+    // Используем точный toast-шаблон разблокировки вкладки «Эволюция» после Путеводной Звезды.
+    if (typeof window !== "undefined" && typeof window.MBShowGameNotification === "function") {
+        window.MBShowGameNotification("🏆 КВЕСТ ВЫПОЛНЕН", questName, rewardDetails, "🏆");
+        return;
+    }
+
+    // Резервный вариант на случай, если модуль уведомлений не загрузился.
     if (typeof showFloatingText === "function") {
-        var questName = ch && ch.name ? ch.name : "Ежедневный квест";
-        showFloatingText("🏆 КВЕСТ ВЫПОЛНЕН: " + questName, "#ffd66e");
-        if (rewardText) {
-            setTimeout(function () {
-                showFloatingText("🎁 НАГРАДА: " + rewardText, "#9ff0b0");
-            }, 650);
-        }
+        showFloatingText("🏆 КВЕСТ ВЫПОЛНЕН: " + questName + (rewardText ? " · 🎁 " + rewardText : ""), "#ffd66e");
     }
     if (typeof sfxUINotification === "function") {
         try { sfxUINotification(); } catch (e) {}
