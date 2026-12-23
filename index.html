@@ -568,34 +568,18 @@
         }
         .btn-super.boros-super-icon,
         .btn-super.garou-super-icon {
-            --super-pixel-circle: polygon(
-                37.5% 0, 62.5% 0,
-                62.5% 6.25%, 75% 6.25%,
-                75% 12.5%, 87.5% 12.5%,
-                87.5% 25%, 93.75% 25%,
-                93.75% 37.5%, 100% 37.5%,
-                100% 62.5%, 93.75% 62.5%,
-                93.75% 75%, 87.5% 75%,
-                87.5% 87.5%, 75% 87.5%,
-                75% 93.75%, 62.5% 93.75%,
-                62.5% 100%, 37.5% 100%,
-                37.5% 93.75%, 25% 93.75%,
-                25% 87.5%, 12.5% 87.5%,
-                12.5% 75%, 6.25% 75%,
-                6.25% 62.5%, 0 62.5%,
-                0 37.5%, 6.25% 37.5%,
-                6.25% 25%, 12.5% 25%,
-                12.5% 12.5%, 25% 12.5%,
-                25% 6.25%, 37.5% 6.25%
-            );
             width:64px!important;
             height:64px!important;
             min-width:64px!important;
             flex:0 0 64px;
             padding:0!important;
             box-sizing:border-box;
+            border:0!important;
             border-radius:0!important;
-            clip-path:var(--super-pixel-circle);
+            outline:0!important;
+            clip-path:none!important;
+            box-shadow:none!important;
+            background-color:transparent!important;
             color:transparent!important;
             font-size:0!important;
             line-height:0!important;
@@ -605,21 +589,18 @@
             background-position:center!important;
             background-size:contain!important;
             background-repeat:no-repeat!important;
+            image-rendering:pixelated;
             touch-action:manipulation;
+            animation:none!important;
         }
         .btn-super.boros-super-icon {
-            border:2px solid rgba(151,255,158,.95)!important;
-            background:url("SUPER/хилка.png") center/contain no-repeat, radial-gradient(circle,#17331b,#050805)!important;
-            animation:borosSkillPulse 2.2s ease-in-out infinite!important;
+            background-image:url("SUPER/хилка.png")!important;
         }
         .btn-super.garou-super-icon {
-            border:2px solid rgba(204,157,255,.95)!important;
-            background:url("SUPER/часы.png") center/contain no-repeat, radial-gradient(circle,#281b3d,#07050c)!important;
-            animation:garouSkillPulse 2.2s ease-in-out infinite!important;
+            background-image:url("SUPER/часы.png")!important;
         }
         .btn-super.boros-super-icon.super-icon-cooldown,
         .btn-super.garou-super-icon.super-icon-cooldown {
-            animation:none!important;
             filter:grayscale(.45) brightness(.66);
         }
         .btn-super.boros-super-icon.super-icon-cooldown::after,
@@ -630,18 +611,16 @@
             display:flex;
             align-items:center;
             justify-content:center;
-            border-radius:0;
-            clip-path:var(--super-pixel-circle);
-            background:rgba(0,0,0,.58);
+            background:transparent;
             color:#fff;
             font-size:18px;
             font-weight:900;
             line-height:1;
-            text-shadow:0 1px 4px #000;
+            text-shadow:0 1px 3px #000,0 0 5px #000;
+            clip-path:none;
         }
         .btn-super.boros-super-icon.super-icon-empty,
         .btn-super.garou-super-icon.super-icon-empty {
-            animation:none!important;
             filter:grayscale(1) brightness(.42);
         }
         .btn-super.boros-super-icon.super-icon-empty::after,
@@ -652,21 +631,13 @@
             display:flex;
             align-items:center;
             justify-content:center;
-            border-radius:0;
-            clip-path:var(--super-pixel-circle);
-            background:rgba(0,0,0,.52);
+            background:transparent;
             color:#fff;
             font-size:30px;
             font-weight:900;
             line-height:1;
-        }
-        @keyframes borosSkillPulse {
-            0%,100% { box-shadow:0 0 7px rgba(90,255,110,.48); }
-            50% { box-shadow:0 0 20px rgba(90,255,110,.95),0 0 34px rgba(90,255,110,.42); }
-        }
-        @keyframes garouSkillPulse {
-            0%,100% { box-shadow:0 0 7px rgba(186,85,211,.48); }
-            50% { box-shadow:0 0 20px rgba(186,85,211,.95),0 0 34px rgba(186,85,211,.42); }
+            text-shadow:0 1px 3px #000,0 0 5px #000;
+            clip-path:none;
         }
         .btn-void {
             background: linear-gradient(135deg, #162b52, #315c91, #087c9c);
