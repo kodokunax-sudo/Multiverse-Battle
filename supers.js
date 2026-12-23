@@ -5029,6 +5029,10 @@ function updateSuperButton() {
     var forceWaystarNikaSuper = isWaystarNikaSuperForced();
     var mainCard = getSuperMainCardForCurrentFight();
     var bossType = isUniqueBossActive();
+    var isUnique = bossType !== null && bossType !== "kaido";
+    var isArena = bossType === "kaido" || (typeof arenaActive !== 'undefined' && arenaActive);
+    var isBossTestUltimate = typeof window !== "undefined" && !!window.__mbBossTestMode &&
+        window.__mbBossTestAbilityMode === "ultimate";
     var isBorosSuperIcon = !!(mainCard && mainCard.name === "Борос");
     btn.classList.toggle("boros-super-icon", isBorosSuperIcon);
     if (isBorosSuperIcon) {
@@ -5049,10 +5053,6 @@ function updateSuperButton() {
         btn.removeAttribute("aria-label");
         btn.removeAttribute("title");
     }
-    var isUnique = bossType !== null && bossType !== "kaido";
-    var isArena = bossType === "kaido" || (typeof arenaActive !== 'undefined' && arenaActive);
-    var isBossTestUltimate = typeof window !== "undefined" && !!window.__mbBossTestMode &&
-        window.__mbBossTestAbilityMode === "ultimate";
 
     // Whitebeard's SUPER is a dedicated two-stage attack, not a superAbilities registry entry.
     if (isBossTestUltimate && mainCard && mainCard.name === "Белоус") {
