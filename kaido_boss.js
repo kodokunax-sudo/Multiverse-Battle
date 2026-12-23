@@ -1,7 +1,7 @@
 /* Молодой Кайдо: фаза 2 — самостоятельная арена. Фаза 1 остаётся классической. */
 (function () {
 "use strict";
-var S = null, images = {}, sounds = {}, originalWin = null, frameId = null;
+var S = null, images = {}, sounds = {}, originalWin = null, frameId = null, frameUsesHybridFPS = false;
 var touchId = null, touchPoint = null, controlsLocked = null;
 var canvas = null, ctx = null, gifNodes = {}, gifLayer = null, fireGifNodes = [];
 var ASSET = "kaido/";
@@ -172,11 +172,18 @@ function beginPhase2() {
   S.boss.x=200;S.boss.y=115;
   bindInput();setSkillControlsLocked(true);
   if(typeof initSuperState==="function")initSuperState();
-  updateHud();frameId=requestAnimationFrame(render);
+  updateHud();
+  frameUsesHybridFPS=typeof window.MBStartHybridLoop==="function";
+  frameId=frameUsesHybridFPS?window.MBStartHybridLoop(render):requestAnimationFrame(render);
   console.info("[KAIDO] Самостоятельная фаза 2 началась");
 }
 function stopFight() {
-  if(frameId!==null){cancelAnimationFrame(frameId);frameId=null;}
+  if(frameId!==null){
+    if(frameUsesHybridFPS&&typeof window.MBStopHybridLoop==="function")window.MBStopHybridLoop(frameId);
+    else cancelAnimationFrame(frameId);
+    frameId=null;
+  }
+  frameUsesHybridFPS=false;
   unbindInput();hideGifs();fireGifNodes.forEach(function(n){if(n.parentNode)n.parentNode.removeChild(n);});fireGifNodes=[];Object.keys(sounds).forEach(stop);
   if(S)S.active=false;
   S=null;setSkillControlsLocked(false);
@@ -1150,8 +1157,14 @@ function drawAttackEffects(now) {
   if(a&&a.type==="bite")showGif("bite",0,0,400,500,1);else hideGif("bite");
 }
 function render(timestamp) {
-  frameId=null;if(!active())return;
-  var dt=Math.min(.05,Math.max(.001,(timestamp-S.last)/1000));S.last=timestamp;
+  var hybridLoopActive=frameUsesHybridFPS&&typeof window.MBIsHybridSimulationStep==="function";
+  var simulationStep=!hybridLoopActive||window.MBIsHybridSimulationStep();
+  if(!active()){if(!hybridLoopActive)frameId=null;return;}
+  // Keep the fight simulation at 60 Hz while allowing display-rate rendering.
+  var dt=simulationStep?1/60:0;
+  var now=S.now;
+  if(simulationStep){
+    S.last=timestamp;
   if(typeof tickSupers==="function"){try{tickSupers();}catch(e){console.error("[KAIDO] SUPER",e);}}
   if(!active())return;
   if(S.phase==="won"){finishBoss();return;}
@@ -1202,6 +1215,9 @@ function render(timestamp) {
   if(!S.attack&&!S.dodge&&!S.artifactStage)S.boss.y=clamp(S.boss.y,48,235);
   if(!frozen&&S.boss.moveUntil&&now>=S.boss.moveUntil)S.boss.moveUntil=0;
   updateDodgeTrails(dt);
+  }
+  if(hybridLoopActive&&simulationStep&&typeof window.MBIsLastFixedStep==="function"&&!window.MBIsLastFixedStep())return;
+  now=S.now;
   ctx.clearRect(0,0,400,500);ctx.fillStyle="#07090e";ctx.fillRect(0,0,400,500);
   ctx.strokeStyle="rgba(255,255,255,.07)";ctx.lineWidth=1;for(var x=0;x<400;x+=25){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,500);ctx.stroke();}for(var y=0;y<500;y+=25){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(400,y);ctx.stroke();}
   drawDodgeTrails();
@@ -1251,7 +1267,7 @@ function render(timestamp) {
   if(now<S.stunUntil)text("ОГЛУШЕНИЕ",200,400,12,"#ff7777");
   drawOwnEffects(dt);drawPlayerBar();
   setSkillControlsLocked(locked()||!!S.artifactStage);updateHud();
-  if(active())frameId=requestAnimationFrame(render);
+  if(!hybridLoopActive&&active())frameId=requestAnimationFrame(render);
 }
 function click(ev) {
   if(!active())return;
