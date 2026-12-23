@@ -323,8 +323,7 @@ function attackVortexSlash(now) {
   startSlashSound(now);
 }
 function attackRoar(now) {
-  S.boss.x=200;S.boss.y=125;S.boss.moveUntil=0;
-  S.attack={type:"roar",start:now,end:now+5000,nextShot:now,zoneUntil:0,zoneHit:false};
+  S.attack={type:"roar",start:now,end:now+5000,nextShot:now};
   S.cooldowns.roar=now+6000; S.boss.shakeUntil=now+5000;
 }
 function attackBeastWill(now){
@@ -359,7 +358,7 @@ function attackBeastWill(now){
   S.boss.shakeUntil=S.attack.end;play("rumble",true);
 }
 function attackRumble(now){
-  S.attack={type:"rumble",start:now,moveEnd:now+300,roarStart:now+300,end:now+3300,fromX:S.boss.x,fromY:S.boss.y,toX:200,toY:250,roarStarted:false,waveIndex:0,waves:[]};
+  S.attack={type:"rumble",start:now,moveEnd:now+300,roarStart:now+300,end:now+3300,fromX:S.boss.x,fromY:S.boss.y,toX:200,toY:125,roarStarted:false,waveIndex:0,waves:[]};
   S.boss.shakeUntil=now+3300;
   S.cooldowns.rumble=now+20000;
 }
@@ -626,12 +625,13 @@ function updateAttack(now,dt) {
     S.boss.shakeUntil=a.end;
     aimBossAt(player().x,player().y,dt);
     if(now<a.end&&now>=a.nextShot){
-      // Рёв охватывает всю верхнюю половину арены.
-      a.zoneUntil=now+420;a.zoneHit=false;
-      for(var j=0;j<12;j++){var sx=(j+.5)*(400/12);addSlash(sx,125,Math.PI/2,0,30,"roar");}
+      var slashCount=Math.random()<.5?3:4;
+      var spread=(slashCount===4?10:[15,30][Math.floor(Math.random()*2)])*Math.PI/180;
+      var rowSpeed=[185,240.5,277.5][Math.floor(Math.random()*3)];
+      var centerAngle=Math.atan2(player().y-S.boss.y,player().x-S.boss.x);
+      for(var j=0;j<slashCount;j++)addSlash(S.boss.x,S.boss.y,centerAngle+(j-(slashCount-1)/2)*spread,rowSpeed,21,"roar");
       a.nextShot+=1000;startSlashSound(now);
     }
-    if(a.zoneUntil&&now<a.zoneUntil&&!a.zoneHit&&player().x>=0&&player().x<=400&&player().y<=250){a.zoneHit=true;damagePlayer(player().maxHp*.08,false,true);}
     if(now>=a.end){S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
   } else if(a.type==="rumble") {
     S.boss.shakeUntil=a.end;
@@ -933,11 +933,10 @@ function drawAttackEffects(now) {
   S.attacks.forEach(function(q){
     var slashAngle=Math.atan2(q.vy,q.vx)-Math.PI/2,im=images.slash,drawn=false;
     if(q.kind==="slash"&&im&&im.complete&&im.naturalWidth){
-      var dw=q.size*.8,dh=q.size*1.8;
+      var dw=q.size*.8,dh=dw/((im.naturalWidth*.5)/(im.naturalHeight*.88));
       ctx.save();ctx.translate(q.x,q.y);ctx.rotate(slashAngle);
-      // В исходном квадратном PNG лежат три разнесённых слеша. Берём левый,
-      // чтобы каждый снаряд показывал один крупный слеш, а не весь лист целиком.
-      ctx.drawImage(im,0,0,im.naturalWidth,im.naturalHeight,-dw/2,-dh/2,dw,dh);
+      // Берём область одного слеша и сохраняем её исходные пропорции.
+      ctx.drawImage(im,0,0,im.naturalWidth*.5,im.naturalHeight*.88,-dw/2,-dh/2,dw,dh);
       ctx.restore();drawn=true;
     }else if(im&&im.complete&&im.naturalWidth){
       drawn=image("slash",q.x-q.size/2,q.y-q.size/2,q.size,q.size,1,slashAngle);
