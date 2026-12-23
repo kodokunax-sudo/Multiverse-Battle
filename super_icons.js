@@ -38,14 +38,34 @@
             label: "SUPER КАЙДО"
         },
         "Антиспиральщик": {
-            buttonId: "antiSpiralVoidSkillBtn",
-            image: "SUPER/спираль.png",
-            label: "БЕЗДНА"
+            buttons: [
+                {
+                    buttonId: "superBtn",
+                    image: "SUPER/сжатие.png",
+                    label: "СЖАТИЕ ПРОСТРАНСТВА"
+                },
+                {
+                    buttonId: "antiSpiralVoidSkillBtn",
+                    image: "SUPER/спираль.png",
+                    label: "БЕЗДНА",
+                    stateSource: "abyss"
+                }
+            ]
         },
         "Анти-спираль": {
-            buttonId: "antiSpiralVoidSkillBtn",
-            image: "SUPER/спираль.png",
-            label: "БЕЗДНА"
+            buttons: [
+                {
+                    buttonId: "superBtn",
+                    image: "SUPER/сжатие.png",
+                    label: "СЖАТИЕ ПРОСТРАНСТВА"
+                },
+                {
+                    buttonId: "antiSpiralVoidSkillBtn",
+                    image: "SUPER/спираль.png",
+                    label: "БЕЗДНА",
+                    stateSource: "abyss"
+                }
+            ]
         }
     };
 
@@ -110,11 +130,15 @@
     ].join("\n");
     (document.head || document.documentElement).appendChild(style);
 
+    function getConfigButtons(config) {
+        return config && Array.isArray(config.buttons) ? config.buttons : (config ? [config] : []);
+    }
+
     function preloadImages() {
-        [SUPER_ICON_CONFIG].forEach(function (configSet) {
-            Object.keys(configSet).forEach(function (characterName) {
-                var imagePath = configSet[characterName].image;
-                if (PRELOADED_IMAGES[imagePath]) return;
+        Object.keys(SUPER_ICON_CONFIG).forEach(function (characterName) {
+            getConfigButtons(SUPER_ICON_CONFIG[characterName]).forEach(function (buttonConfig) {
+                var imagePath = buttonConfig.image;
+                if (!imagePath || PRELOADED_IMAGES[imagePath]) return;
 
                 var image = new Image();
                 image.decoding = "async";
@@ -174,8 +198,12 @@
         return candidates.length ? candidates[0] : "";
     }
 
-    function getRuntimeState(characterName) {
+    function getRuntimeState(characterName, buttonConfig) {
         try {
+            if (buttonConfig && buttonConfig.stateSource === "abyss" &&
+                typeof window.MBGetAntiSpiralVoidSkillIconRuntimeState === "function") {
+                return window.MBGetAntiSpiralVoidSkillIconRuntimeState(characterName) || {};
+            }
             if (typeof window.MBGetSuperIconRuntimeState === "function") {
                 return window.MBGetSuperIconRuntimeState(characterName) || {};
             }
@@ -194,46 +222,55 @@
     function applySuperIcon() {
         var characterName = getCurrentCharacterName();
         var config = SUPER_ICON_CONFIG[characterName] || null;
-        var activeButtonId = config ? (config.buttonId || BUTTON_ID) : null;
-        var seenButtonIds = Object.create(null);
+        var activeButtons = getConfigButtons(config);
+        var activeButtonIds = Object.create(null);
+        var allButtonIds = Object.create(null);
 
-        // Сначала снимаем старую иконку только с неактивных кнопок.
-        // Это важно, потому что несколько персонажей используют один superBtn.
-        Object.keys(SUPER_ICON_CONFIG).forEach(function (name) {
-            var item = SUPER_ICON_CONFIG[name];
-            var buttonId = item.buttonId || BUTTON_ID;
-            if (seenButtonIds[buttonId]) return;
-            seenButtonIds[buttonId] = true;
-
-            if (buttonId === activeButtonId) return;
-            var oldButton = document.getElementById(buttonId);
-            if (oldButton && oldButton.classList.contains(ICON_CLASS)) {
-                clearIcon(oldButton);
-                if (buttonId === "antiSpiralVoidSkillBtn") oldButton.title = "Клавиша: R";
-            }
+        activeButtons.forEach(function (buttonConfig) {
+            activeButtonIds[buttonConfig.buttonId || BUTTON_ID] = true;
         });
 
-        if (!config) return;
-        var button = document.getElementById(activeButtonId);
-        if (!button) return;
+        // Снимаем иконки с кнопок, которые не принадлежат текущей карте.
+        Object.keys(SUPER_ICON_CONFIG).forEach(function (name) {
+            getConfigButtons(SUPER_ICON_CONFIG[name]).forEach(function (buttonConfig) {
+                var buttonId = buttonConfig.buttonId || BUTTON_ID;
+                if (allButtonIds[buttonId]) return;
+                allButtonIds[buttonId] = true;
 
-        // Один и тот же путь оформления и статуса для SUPER и дополнительных навыков.
-        button.classList.add(ICON_CLASS);
-        button.style.setProperty("--mb-super-icon-image", 'url("' + config.image.replace(/"/g, "") + '")');
+                if (activeButtonIds[buttonId]) return;
+                var oldButton = document.getElementById(buttonId);
+                if (oldButton && oldButton.classList.contains(ICON_CLASS)) {
+                    clearIcon(oldButton);
+                    if (buttonId === "antiSpiralVoidSkillBtn") oldButton.title = "Клавиша: R";
+                }
+            });
+        });
 
-        var state = getRuntimeState(characterName);
-        var cooldownSeconds = Math.max(0, Math.ceil(Number(state.cooldownSeconds) || 0));
-        var charges = state.charges;
-        var isEmpty = charges !== null && charges !== undefined &&
-            Number.isFinite(Number(charges)) && Number(charges) <= 0;
+        // Любое число навыков одной карты проходит через один шаблон.
+        activeButtons.forEach(function (buttonConfig) {
+            var buttonId = buttonConfig.buttonId || BUTTON_ID;
+            var button = document.getElementById(buttonId);
+            if (!button || !buttonConfig.image) return;
 
-        button.classList.toggle(COOLDOWN_CLASS, cooldownSeconds > 0);
-        button.classList.toggle(EMPTY_CLASS, isEmpty);
-        button.setAttribute("data-mb-cooldown", cooldownSeconds > 0 ? cooldownSeconds + "с" : "");
-        button.setAttribute("aria-label", config.label);
-        button.title = cooldownSeconds > 0
-            ? config.label + " · " + cooldownSeconds + "с"
-            : (isEmpty ? config.label + " · заряды закончились" : config.label);
+            button.classList.add(ICON_CLASS);
+            button.style.setProperty("--mb-super-icon-image", 'url("' + buttonConfig.image.replace(/"/g, "") + '")');
+
+            var state = getRuntimeState(characterName, buttonConfig);
+            var cooldownSeconds = Math.max(0, Math.ceil(Number(state.cooldownSeconds) || 0));
+            var charges = state.charges;
+            var isEmpty = charges !== null && charges !== undefined &&
+                Number.isFinite(Number(charges)) && Number(charges) <= 0;
+
+            button.classList.toggle(COOLDOWN_CLASS, cooldownSeconds > 0);
+            button.classList.toggle(EMPTY_CLASS, isEmpty);
+            button.setAttribute("data-mb-cooldown", cooldownSeconds > 0 ? cooldownSeconds + "с" : "");
+            button.setAttribute("aria-label", buttonConfig.label || characterName);
+            button.title = cooldownSeconds > 0
+                ? (buttonConfig.label || characterName) + " · " + cooldownSeconds + "с"
+                : (isEmpty
+                    ? (buttonConfig.label || characterName) + " · заряды закончились"
+                    : (buttonConfig.label || characterName));
+        });
     }
 
     function installRendererHook() {
