@@ -506,12 +506,16 @@ function drawArtifactBolt(x,endY,seed,alpha){
 }
 function drawArtifactBurst(now){
   if(!S.artifactBurstAt||now-S.artifactBurstAt>520)return;
-  var t=clamp(1-(now-S.artifactBurstAt)/520,0,1),cx=S.player.x,cy=S.player.y;
-  for(var i=0;i<7;i++){var a=i*Math.PI*2/7+(i%2)*.16,len=18+(i%3)*5;ctx.save();ctx.globalAlpha=t;ctx.translate(cx,cy);ctx.rotate(a);
+  var t=clamp(1-(now-S.artifactBurstAt)/520,0,1),cx=S.player.x,cy=S.player.y,minOffset=S.player.size+6;
+  for(var i=0;i<7;i++){
+    var a=i*Math.PI*2/7+(i%2)*.16,offset=minOffset+(i%3)*4,len=18+(i%3)*5;
+    var ox=cx+Math.cos(a)*offset,oy=cy+Math.sin(a)*offset;
+    ctx.save();ctx.globalAlpha=t;ctx.translate(ox,oy);ctx.rotate(a+Math.PI/2);
     ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(5,-len*.35);ctx.lineTo(-2,-len*.65);ctx.lineTo(2,-len);
     ctx.strokeStyle="#ff1c2d";ctx.shadowColor="#ff0018";ctx.shadowBlur=12;ctx.lineWidth=5;ctx.stroke();
     ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(5,-len*.35);ctx.lineTo(-2,-len*.65);ctx.lineTo(2,-len);
-    ctx.strokeStyle="#000";ctx.shadowBlur=2;ctx.lineWidth=2.2;ctx.stroke();ctx.restore();}
+    ctx.strokeStyle="#000";ctx.shadowBlur=2;ctx.lineWidth=2.2;ctx.stroke();ctx.restore();
+  }
 }
 function drawArtifactScene(now){
   if(!S.artifactStage&&!S.artifactEquipped)return;
@@ -594,7 +598,14 @@ function drawArtifactSwords(p){
   function swing(side){if(!sw||elapsed<0||elapsed>sw.duration||!(sw.type==="both"||sw.type===side))return 0;var peak=side==="left"?Math.PI/2:-Math.PI/2,t=clamp(elapsed/180,0,1);if(elapsed>180)t=1-clamp((elapsed-180)/300,0,1);return peak*t;}
   image("sword1",-p.size*2.65,-z*.52,z,z,1,swing("left"));image("sword2",p.size*.5,-z*.52,z,z,1,swing("right"));
 }
-function drawArtifactOden(p){if(S.artifactOdenUntil>S.now)image("oden",-p.size*2.3,-p.size*2.5,p.size*4.6,p.size*5,.48);}
+function drawArtifactOden(p){
+  var remaining=S.artifactOdenUntil-S.now;
+  if(remaining<=0)return;
+  var t=clamp(1-remaining/1000,0,1),ease=t*t*(3-2*t);
+  // За 1 секунду оверлей Одэна уменьшается с 3 размеров игрока до обычного размера и плавно исчезает.
+  var scale=3-2*ease,alpha=1-ease,z=p.size*2*scale;
+  image("oden",-z/2,-z/2,z,z,alpha);
+}
 function spawnArtifactSlash(type){
   var p=S.player,b=S.boss,angle=Math.atan2(b.y-p.y,b.x-p.x),speed=type===3?300:270;
   S.swordSwing={type:type===1?"left":(type===2?"right":"both"),start:S.now,duration:480};
@@ -1213,7 +1224,7 @@ function render(timestamp) {
   if(combat()&&!S.artifactStage){if(player().y>=BEAST_WILL_TRIGGER_Y)S.bottomPresenceMs=Math.min(5000,(S.bottomPresenceMs||0)+dt*1000);else S.bottomPresenceMs=Math.max(0,(S.bottomPresenceMs||0)-dt*1800);}
   var frozen=fighting&&freezeBoss();
   if(!frozen)S.now+=dt*1000;
-  var now=S.now;if(S.parryActive&&now>=S.parryActiveUntil)S.parryActive=false;if(!frozen&&combat()&&!S.artifactStage&&S.artifactEquipped&&!(S.superParryUntil>now)){S.superParryChargeMs=(S.superParryChargeMs||0)+dt*1000;if(S.superParryChargeMs>=6000){S.superParryChargeMs=0;S.superParryUntil=now+3500;}}if(now<S.stunUntil){touchPoint=null;player().vx=0;player().vy=0;}updateKenCharges(now);updatePhaseMusic(timestamp);updateBeastFires(now);updateVortexHazards(now,dt);
+  var now=S.now;if(S.parryActive&&now>=S.parryActiveUntil)S.parryActive=false;if(!frozen&&combat()&&!S.artifactStage&&S.artifactEquipped&&!(S.superParryUntil>now)){S.superParryChargeMs=(S.superParryChargeMs||0)+dt*1000;if(S.superParryChargeMs>=6000){S.superParryChargeMs=0;S.superParryUntil=now+4000;}}if(now<S.stunUntil){touchPoint=null;player().vx=0;player().vy=0;}updateKenCharges(now);updatePhaseMusic(timestamp);updateBeastFires(now);updateVortexHazards(now,dt);
   if(combat()&&!S.artifactStage&&!S.artifactTriggered&&S.firstAttackAt&&(now-S.firstAttackAt>=90000||player().hp<player().maxHp*.5||S.hp<S.maxHp*.75))beginArtifactSequence(now,timestamp);
   if(S.artifactStage)updateArtifactSequence(now,dt);
   if(fighting){
