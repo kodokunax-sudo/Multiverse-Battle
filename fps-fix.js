@@ -44,8 +44,6 @@
     var isRunning = false;
     var lastTime = performance.now();
     var simulationTime = lastTime;
-    var lastNativeRafTime = null;
-    var nativeFrameIntervalEMA = 1000 / 60;
     var accumulator = 0;
     var isLastFixedStep = true;
     var isHybridSimulationStep = false;
@@ -88,9 +86,7 @@
             stats.lastFPS = 0;
         }
         var actualFPS = stats.lastRenderedAt ? Math.round(stats.lastFPS) : 0;
-        var browserFPS = nativeFrameIntervalEMA > 0 ? Math.round(1000 / nativeFrameIntervalEMA) : 0;
-        fpsCounterElement.textContent = "FPS: " + actualFPS + " / " + DISPLAY_FPS_LIMIT +
-            (browserFPS > 0 ? " · браузер " + browserFPS : "");
+        fpsCounterElement.textContent = "FPS: " + actualFPS;
     }
 
     function ensureFpsCounter() {
@@ -186,13 +182,6 @@
     // ========== ГЛАВНЫЙ ЛУП ==========
     function mainLoop(currentTime) {
         if (!document.hidden) {
-            if (lastNativeRafTime !== null) {
-                var nativeElapsed = Math.max(0, currentTime - lastNativeRafTime);
-                if (nativeElapsed > 0 && nativeElapsed < 1000) {
-                    nativeFrameIntervalEMA = nativeFrameIntervalEMA * 0.8 + nativeElapsed * 0.2;
-                }
-            }
-            lastNativeRafTime = currentTime;
             if (lastDisplayRafTime === null) {
                 lastDisplayRafTime = currentTime;
                 displayFrameAccumulator = DISPLAY_FRAME_TIME;
@@ -237,7 +226,7 @@
             Math.floor((accumulator + 0.0001) / FRAME_TIME)
         );
         // Drawing-only effects advance by elapsed wall time between actual paints.
-        // At 30 FPS one paint must cover two 60 Hz ticks; at 120 FPS it covers half a tick.
+        // At 30 FPS one paint covers two 60 Hz simulation ticks without slowing effects.
         hybridRenderDeltaScale = Math.max(0.25, Math.min(2, deltaTime / FRAME_TIME));
 
         while (accumulator + 0.0001 >= FRAME_TIME && framesProcessed < MAX_FRAMES_PER_LOOP) {
@@ -306,7 +295,6 @@
         lastTime = performance.now();
         simulationTime = lastTime;
         accumulator = 0;
-        lastNativeRafTime = null;
         lastDisplayRafTime = null;
         lastAcceptedDisplayTime = null;
         displayIntervalEMA = FRAME_TIME;
@@ -375,7 +363,7 @@
     // ========== НАСТРОЙКИ ЛИМИТА И СЧЁТЧИКА FPS ==========
     window.MBSetFPSLimit = function(value) {
         var nextLimit = Number(value);
-        if ([30, 60, 120].indexOf(nextLimit) === -1) nextLimit = 60;
+        if ([30, 60].indexOf(nextLimit) === -1) nextLimit = 60;
         if (nextLimit !== DISPLAY_FPS_LIMIT) {
             DISPLAY_FPS_LIMIT = nextLimit;
             DISPLAY_FRAME_TIME = 1000 / DISPLAY_FPS_LIMIT;
@@ -429,9 +417,7 @@
             activeCallbacks: rafCallbackCount + hybridCallbackCount,
             isRunning: isRunning,
             targetFPS: DISPLAY_FPS_LIMIT,
-            simulationFPS: TARGET_FPS,
-            browserRefreshFPS: Math.round(1000 / nativeFrameIntervalEMA),
-            displayFPSLimit: DISPLAY_FPS_LIMIT
+            simulationFPS: TARGET_FPS
         };
     };
 
