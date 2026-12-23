@@ -894,7 +894,9 @@
 
     // Единый источник состояния для шаблона иконок SUPER.
     // Возвращает те же значения, которые использует сама кнопка навыка.
-    window.MBGetSuperIconRuntimeState = function (characterName) {
+    // Отдельное состояние только для второго навыка «БЕЗДНА».
+    // Общий MBGetSuperIconRuntimeState остаётся в supers.js и обслуживает SUPER.
+    window.MBGetAntiSpiralVoidSkillIconRuntimeState = function (characterName) {
         if (!CARD_NAMES[characterName] || !isCard()) return {};
         var ctx = context();
         if (!ctx) return {};
