@@ -518,7 +518,7 @@ function startKenDash(target,now){
   if(!S.artifactEquipped||S.artifactStage||S.parryActive||S.kenDashes<=0||S.kenDash||now<S.kenDashReadyAt||now<S.stunUntil)return false;
   var p=S.player,dx=target.x-p.x,dy=target.y-p.y,dist=Math.hypot(dx,dy);if(dist<8)return false;
   var travel=Math.min(112,dist),tx=clamp(p.x+dx/dist*travel,p.size,400-p.size),ty=clamp(p.y+dy/dist*travel,32+p.size,478-p.size);
-  S.kenDashes--;S.kenRechargeAt.push(now+5000);S.kenDashReadyAt=now+1000;S.kenDash={start:now,end:now+400,fromX:p.x,fromY:p.y,toX:tx,toY:ty};
+  S.kenDashes--;S.kenRechargeAt.push(now+10000);S.kenDashReadyAt=now+1000;S.kenDash={start:now,end:now+400,fromX:p.x,fromY:p.y,toX:tx,toY:ty};
   p.vx=0;p.vy=0;p.invulnUntil=Math.max(p.invulnUntil||0,now+200);touchPoint=null;return true;
 }
 function updateKenDash(now){
