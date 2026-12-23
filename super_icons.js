@@ -137,7 +137,7 @@
         "#antiSpiralVoidSkillBtn." + ANTI_SPIRAL_ICON_CLASS + ":active {",
         "  box-shadow:none!important;filter:none!important;",
         "}"
-    ].join("\\n");
+    ].join("\n");
     (document.head || document.documentElement).appendChild(antiSpiralStyle);
 
     function getConfigButtons(config) {
