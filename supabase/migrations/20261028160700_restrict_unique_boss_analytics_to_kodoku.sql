@@ -1,4 +1,0 @@
--- Compatibility marker only.
--- The actual access-control migration is recorded/applied as:
--- 20261028160845_restrict_unique_boss_analytics_to_kodoku.sql
--- Do not put DDL here: this earlier timestamp can be processed before that migration.
