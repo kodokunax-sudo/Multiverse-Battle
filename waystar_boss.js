@@ -55,6 +55,7 @@ var waystarScreenFlash = 0;
 var waystarScreenFlashColor = "#ffffff";
 var waystarBossFlash = 0;
 var waystarAnimFrame = null;
+var waystarUsesHybridFPS = false;
 var waystarBgStars = [];
 var waystarSpeedMult = 1.3;
 var waystarKeys = {};
@@ -462,8 +463,7 @@ function startWaystarFight(graphicsModeChoice) {
     canvas.addEventListener("touchcancel", handleWaystarTouchEnd);
     window.addEventListener("keydown", handleWaystarKeyDown);
     window.addEventListener("keyup", handleWaystarKeyUp);
-    if (waystarAnimFrame) cancelAnimationFrame(waystarAnimFrame);
-    waystarAnimFrame = requestAnimationFrame(waystarRenderLoop);
+    waystarStartRenderLoop();
     wsPlaySound(300, 'sine', 1.5, 0.2);
     setTimeout(function() { wsPlaySound(400, 'sine', 1.0, 0.15); }, 300);
     if (waystarIsCoopSimpleMode()) {
@@ -514,7 +514,7 @@ function stopWaystarFight() {
     waystarPlayerSpeedMult = 1.0;
     waystarSpeedMult = 1.3;
 
-    if (waystarAnimFrame) { cancelAnimationFrame(waystarAnimFrame); waystarAnimFrame = null; }
+    waystarStopRenderLoop();
     if (typeof canvas !== 'undefined' && canvas) {
         canvas.removeEventListener("click", handleWaystarClick);
         canvas.removeEventListener("touchstart", handleWaystarTouchStart);
@@ -1556,8 +1556,7 @@ function waystarVictory() {
     waystarSpareDialog = [];
     waystarSpareDialogStep = 0;
     waystarSpareDialogTimer = 0;
-    if (waystarAnimFrame) { try { cancelAnimationFrame(waystarAnimFrame); } catch(e) {} }
-    waystarAnimFrame = requestAnimationFrame(waystarRenderLoop);
+    waystarStartRenderLoop();
     wsPlaySound(500, 'sine', 0.6, 0.2);
     setTimeout(function() { wsPlaySound(800, 'sine', 0.6, 0.2); }, 200);
 }
@@ -1987,8 +1986,26 @@ function renderWaystarSimpleCoopFrame() {
     if (typeof api.onFrame === 'function') api.onFrame(ctx, canvas, waystarState);
 }
 
+function waystarStopRenderLoop() {
+    if (waystarAnimFrame) {
+        if (waystarUsesHybridFPS && typeof window.MBStopHybridLoop === "function") window.MBStopHybridLoop(waystarAnimFrame);
+        else cancelAnimationFrame(waystarAnimFrame);
+    }
+    waystarAnimFrame = null;
+    waystarUsesHybridFPS = false;
+}
+function waystarStartRenderLoop() {
+    waystarStopRenderLoop();
+    waystarUsesHybridFPS = typeof window.MBStartHybridLoop === "function";
+    waystarAnimFrame = waystarUsesHybridFPS
+        ? window.MBStartHybridLoop(waystarRenderLoop)
+        : requestAnimationFrame(waystarRenderLoop);
+}
+
 function waystarRenderLoop() {
     if (!waystarActive || !ctx || !canvas) return;
+    var hybridLoopActive = waystarUsesHybridFPS && typeof window.MBIsHybridSimulationStep === "function";
+    var simulationStep = !hybridLoopActive || window.MBIsHybridSimulationStep();
     var reduceBossEffects = !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
     var suppressShake = !!(window.MBShouldSuppressBossShake && window.MBShouldSuppressBossShake());
     if (reduceBossEffects) {
@@ -2013,19 +2030,25 @@ function waystarRenderLoop() {
     }
 
 
-    if (typeof tickSupers === 'function') {
+    if (simulationStep && typeof tickSupers === 'function') {
         try { tickSupers(); } catch(e) { console.error("[WAYSTAR] tickSupers error:", e); }
     }
 
     if (waystarIsCoopSimpleMode()) {
-        try { renderWaystarSimpleCoopFrame(); }
-        catch (error) { console.error("[MB co-op] Simple boss frame error:", error); }
-        checkWaystarPlayerDefeat();
-        waystarAnimFrame = requestAnimationFrame(waystarRenderLoop);
+        if (!hybridLoopActive || (simulationStep &&
+            typeof window.MBIsLastFixedStep === "function" && window.MBIsLastFixedStep())) {
+            try { renderWaystarSimpleCoopFrame(); }
+            catch (error) { console.error("[MB co-op] Simple boss frame error:", error); }
+            checkWaystarPlayerDefeat();
+        }
+        if (!hybridLoopActive) waystarAnimFrame = requestAnimationFrame(waystarRenderLoop);
         return;
     }
 
     if (waystarFinalActive) {
+        // This legacy finale combines updates and drawing. Keep it on simulation frames.
+        if (hybridLoopActive && (!simulationStep ||
+            (typeof window.MBIsLastFixedStep === "function" && !window.MBIsLastFixedStep()))) return;
         try {
             updateWaystarFinalScene();
             renderWaystarFinalScene();
@@ -2040,9 +2063,10 @@ function waystarRenderLoop() {
             }
             if (window.MBOnlineWaystar && window.MBOnlineWaystar.active) window.MBOnlineWaystar.onFrame(ctx, canvas, waystarState);
         } catch(e) { console.error("[WAYSTAR] ОШИБКА в финале:", e); waystarFinalPhase = "done"; }
-        waystarAnimFrame = requestAnimationFrame(waystarRenderLoop);
+        if (!hybridLoopActive) waystarAnimFrame = requestAnimationFrame(waystarRenderLoop);
         return;
     }
+    if (simulationStep) {
     if (waystarSplitAnim) { waystarSplitAnim.timer++; var t = Math.min(1, waystarSplitAnim.timer / waystarSplitAnim.duration); waystarBoss.x = waystarSplitAnim.boss1StartX + (waystarSplitAnim.boss1TargetX - waystarSplitAnim.boss1StartX) * t; waystarBoss2.x = waystarSplitAnim.boss2StartX + (waystarSplitAnim.boss2TargetX - waystarSplitAnim.boss2StartX) * t; waystarBoss2.alpha = Math.min(1, t * 2); waystarBoss.rotation += 0.025; waystarBoss2.rotation -= 0.025; }
     if (waystarEscapeAnim) { waystarEscapeAnim.timer++; var et = Math.min(1, waystarEscapeAnim.timer / waystarEscapeAnim.duration); waystarBoss2.y = waystarEscapeAnim.startY - et * 300; waystarBoss2.x = waystarEscapeAnim.startX + Math.sin(et * Math.PI * 2) * 30; waystarBoss2.size = 40 * (1 - et * 0.6); waystarBoss2.alpha = 1 - et * 0.5; waystarBoss2.rotation += 0.08; if (et < 0.9) spawnWaystarParticles(waystarBoss2.x, waystarBoss2.y, 2, "#ff00ff", 3); }
 
@@ -2195,6 +2219,9 @@ function waystarRenderLoop() {
     updateWaystarMegaEffects();
     for (var i = waystarParticles.length - 1; i >= 0; i--) { var p = waystarParticles[i]; if (p.isSplitPiece && p.targetX !== undefined) { p.vx += (p.targetX - p.x) * 0.008; p.vy += (p.targetY - p.y) * 0.008; } p.x += p.vx; p.y += p.vy; p.vx *= 0.94; p.vy *= 0.94; p.life--; if (p.life <= 0) waystarParticles.splice(i, 1); }
     for (var i = waystarTexts.length - 1; i >= 0; i--) { var t = waystarTexts[i]; t.y += t.vy; t.life--; if (t.life <= 0) waystarTexts.splice(i, 1); }
+    }
+    if (hybridLoopActive && simulationStep &&
+        typeof window.MBIsLastFixedStep === "function" && !window.MBIsLastFixedStep()) return;
     ctx.save();
     if (!suppressShake && waystarShake > 0.5) ctx.translate((Math.random() - 0.5) * waystarShake, (Math.random() - 0.5) * waystarShake);
     if (!reduceBossEffects && waystarScreenDistort > 0.5) { ctx.translate((Math.random() - 0.5) * waystarScreenDistort, (Math.random() - 0.5) * waystarScreenDistort); ctx.scale(1 + waystarScreenDistort / 500, 1 + waystarScreenDistort / 500); }
@@ -2247,7 +2274,7 @@ function waystarRenderLoop() {
         });
     }
     ctx.restore();
-    waystarAnimFrame = requestAnimationFrame(waystarRenderLoop);
+    if (!hybridLoopActive) waystarAnimFrame = requestAnimationFrame(waystarRenderLoop);
 }
 
 function renderWaystarFinalScene() {
