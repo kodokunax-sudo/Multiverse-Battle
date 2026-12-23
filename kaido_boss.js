@@ -440,7 +440,7 @@ function beginArtifactSequence(now,timestamp){
   if(S.artifactTriggered)return;
   S.artifactTriggered=true;S.artifactStage="approach";S.artifactStageAt=now;
   S.artifactBossFromX=S.boss.x;S.artifactBossFromY=S.boss.y;
-  S.attack=null;S.dodge=null;S.invulnerable=false;S.boss.moveUntil=0;
+  S.attack=null;S.dodge=null;S.invulnerable=true;S.boss.moveUntil=0;
   S.attacks.length=0;S.bullets.length=0;S.vortexHazards.length=0;S.beastFires.length=0;
   S.artifactSlashes.length=0;S.rings.length=0;S.dodgeTrails.length=0;
   S.player.vx=0;S.player.vy=0;touchPoint=null;
@@ -1174,7 +1174,7 @@ function render(timestamp) {
   if(now<S.antiHealUntil)text("АНТИХИЛ "+Math.ceil((S.antiHealUntil-now)/1000)+"с",200,420,12,"#ff7777");
   if(now<S.stunUntil)text("ОГЛУШЕНИЕ",200,400,12,"#ff7777");
   drawOwnEffects(dt);drawPlayerBar();
-  setSkillControlsLocked(locked());updateHud();
+  setSkillControlsLocked(locked()||!!S.artifactStage);updateHud();
   if(active())frameId=requestAnimationFrame(render);
 }
 function click(ev) {
@@ -1226,16 +1226,17 @@ function install() {
     return result;
   };
   if(oldStart)window.startArena=function(w){if(active())window.stopArena();var r=oldStart.apply(this,arguments);if(phaseOne()){setSkillControlsLocked(true);var n=document.getElementById("arenaBossName");if(n)n.innerText="МОЛОДОЙ КАЙДО · Избегайте зубов дракона";}return r;};
-  if(oldToggle)window.toggleSuper=function(){if(phaseOne()||locked())return;return oldToggle.apply(this,arguments);};
+  if(oldToggle)window.toggleSuper=function(){if(phaseOne()||locked()||(active()&&S.artifactStage))return;return oldToggle.apply(this,arguments);};
   document.addEventListener("click",function(e){
     var t=e.target&&e.target.closest?e.target.closest("[data-mb-skill-slot],.btn-super,#whitebeardSkillBtn,#antiSpiralVoidSkillBtn,#gurrenToggleBtn,#gurrenBackBtn,#gurrenDrillBtn"):null;
     if(!t)return;
-    if(phaseOne()||locked()){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();return;}
+    if(phaseOne()||locked()||(active()&&S.artifactStage)){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();return;}
     if(active()&&combat())tryBossDodge(S.now);
   },true);
   window.addEventListener("keydown",function(e){
-    if(locked()){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();return;}
-    if(active()&&combat()&&!e.repeat&&["1","2","3","4","5","e","r","f","g","c","q"].indexOf(mbGetPhysicalKey(e))>=0)tryBossDodge(S.now);
+    var physicalKey=mbGetPhysicalKey(e),skillKey=["1","2","3","4","5","e","r","f","g","c","q"].indexOf(physicalKey)>=0;
+    if(locked()||(active()&&S.artifactStage&&skillKey)){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();return;}
+    if(active()&&combat()&&!S.artifactStage&&!e.repeat&&skillKey)tryBossDodge(S.now);
   },true);
   console.info("[KAIDO] Independent arena loaded");
 }
@@ -1243,7 +1244,7 @@ window.MBKaidoIsActive=active;
 window.MBKaidoBeginPhase2=beginPhase2;
 window.MBKaidoGetContext=context;
 window.MBKaidoGetState=function(){return active()?S.phase:"idle";};
-window.MBKaidoCanControl=function(){return combat()&&!locked();};
+window.MBKaidoCanControl=function(){return combat()&&!locked()&&!S.artifactStage;};
 window.MBKaidoUnlockAutoAttack=function(){if(active())S.autoAttackUnlocked=true;};
 window.MBKaidoClearAttacks=function(){if(active()){S.attacks.length=0;S.attack=null;S.nextAttackAt=S.now+300;if(["bite","grabSpin","grabBreath"].indexOf(S.phase)>=0){S.phase="combat";S.stunUntil=0;clampPlayer();}}};
 window.MBKaidoDamagePlayer=damagePlayer;
