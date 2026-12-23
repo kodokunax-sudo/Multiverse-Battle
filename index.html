@@ -593,6 +593,15 @@
             image-rendering:pixelated;
             touch-action:manipulation;
             animation:none!important;
+            opacity:1!important;
+            -webkit-appearance:none;
+            appearance:none;
+            filter:none;
+        }
+        .btn-super:disabled.boros-super-icon,
+        .btn-super:disabled.garou-super-icon,
+        .btn-super:disabled.takaba-super-icon {
+            opacity:1!important;
         }
         .btn-super.boros-super-icon {
             background-image:url("SUPER/хилка.png")!important;
@@ -604,12 +613,12 @@
             background-image:url("SUPER/лол.png")!important;
         }
         .btn-super.boros-super-icon.super-icon-cooldown,
-        .btn-super.garou-super-icon,
+        .btn-super.garou-super-icon.super-icon-cooldown,
         .btn-super.takaba-super-icon.super-icon-cooldown {
             filter:grayscale(.45) brightness(.66);
         }
         .btn-super.boros-super-icon.super-icon-cooldown::after,
-        .btn-super.garou-super-icon,
+        .btn-super.garou-super-icon.super-icon-cooldown::after,
         .btn-super.takaba-super-icon.super-icon-cooldown::after {
             content:attr(data-mb-cooldown);
             position:absolute;
@@ -626,12 +635,12 @@
             clip-path:none;
         }
         .btn-super.boros-super-icon.super-icon-empty,
-        .btn-super.garou-super-icon,
+        .btn-super.garou-super-icon.super-icon-empty,
         .btn-super.takaba-super-icon.super-icon-empty {
             filter:grayscale(1) brightness(.42);
         }
         .btn-super.boros-super-icon.super-icon-empty::after,
-        .btn-super.garou-super-icon,
+        .btn-super.garou-super-icon.super-icon-empty::after,
         .btn-super.takaba-super-icon.super-icon-empty::after {
             content:"×";
             position:absolute;
