@@ -826,7 +826,44 @@ async function mbWriteCurrentSaveToCloud(localSave, userId, expectedUpdatedAt, t
     );
     return row;
 }
+var MB_CLOUD_CONFLICT_DECLINE_MS = 10 * 60 * 1000;
+function mbCloudConflictDeclineStorageKey(userId, targetSlot) {
+    return 'mb_cloud_conflict_declined_until_v1:' +
+        encodeURIComponent(String(userId || '')) + ':' +
+        String(Number.isInteger(targetSlot) ? targetSlot : currentSlot);
+}
+function mbIsCloudConflictDeclined(key) {
+    var until = 0;
+    try {
+        until = Number(localStorage.getItem(key) || 0);
+        if (!Number.isFinite(until) || until <= Date.now()) {
+            localStorage.removeItem(key);
+            return false;
+        }
+        return true;
+    } catch (_error) {
+        return false;
+    }
+}
+function mbRememberCloudConflictDecline(key) {
+    try {
+        localStorage.setItem(key, String(Date.now() + MB_CLOUD_CONFLICT_DECLINE_MS));
+        return true;
+    } catch (error) {
+        console.warn('[MB cloud] Не удалось запомнить отказ от выбора версии:', error && error.message ? error.message : error);
+        return false;
+    }
+}
+function mbClearCloudConflictDecline(key) {
+    try { localStorage.removeItem(key); } catch (_error) {}
+}
 async function mbResolveCloudConflict(localSave, cloudRow, userId, localFingerprint, cloudFingerprint, targetSlot) {
+    var declineKey = mbCloudConflictDeclineStorageKey(userId, targetSlot);
+    if (mbIsCloudConflictDeclined(declineKey)) {
+        mbCloudSyncReadyForUser = null;
+        mbCloudStatus('Выбор версии сохранения отложен на 10 минут после предыдущего отказа. Локальные и облачные данные не изменены.', 'info');
+        return;
+    }
     var chooseCloud = window.confirm(
         'Сохранение аккаунта отличается от локального слота ' + (targetSlot + 1) + '.\\n\\n' +
         'ОК — загрузить облачную версию. Перед заменой локальная копия будет сохранена.\\n' +
@@ -834,9 +871,11 @@ async function mbResolveCloudConflict(localSave, cloudRow, userId, localFingerpr
         'Чтобы отправить локальную версию в облако, нажми «Сохранить в облако».'
     );
     if (chooseCloud) {
+        mbClearCloudConflictDecline(declineKey);
         mbPutCloudSaveInLocalSlot(cloudRow.save_data, userId, cloudRow, targetSlot, true);
         return;
     }
+    mbRememberCloudConflictDecline(declineKey);
     mbCloudSyncReadyForUser = null;
     mbCloudStatus('Синхронизация на паузе. Локальное и облачное сохранения не перезаписаны.', 'warning');
 }
