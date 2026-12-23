@@ -924,7 +924,7 @@ function movePlayer(dt) {
 }
 function drawPlayer() {
   var p=player();
-  if(p.invulnUntil>S.now&&Math.floor((p.invulnUntil-S.now)/65)%2===0)return;
+  if(p.invulnUntil>S.now&&Math.floor((p.invulnUntil-S.now)/65)%2===0&&S.artifactOdenUntil<=S.now)return;
   ctx.save();ctx.translate(p.x,p.y);drawArtifactSwords(p);
   if(typeof _superState!=="undefined"&&_superState.gurrenTransformed){
     var scale=typeof window.MBGurrenGetTransformScale==="function"?window.MBGurrenGetTransformScale():1.5;
