@@ -507,13 +507,13 @@ function drawArtifactScene(now){
 }
 function drawArtifactSwords(p){
   if(!S.artifactEquipped)return;var z=p.size*2.15;
-  image("sword1",-p.size*1.9,-z*.52,z,z,1);image("sword2",p.size*.35,-z*.52,z,z,1);
+  image("sword1",-p.size*2.65,-z*.52,z,z,1);image("sword2",p.size*.5,-z*.52,z,z,1);
 }
 function drawArtifactOden(p){if(S.artifactOdenUntil>S.now)image("oden",-p.size*2.3,-p.size*2.5,p.size*4.6,p.size*5,.48);}
 function spawnArtifactSlash(type){
   var p=S.player,b=S.boss,angle=Math.atan2(b.y-p.y,b.x-p.x)+(Math.random()-.5)*.07,speed=type===3?300:270;
   S.artifactSlashes.push({type:type,x:p.x,y:p.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,speed:speed,baseSpeed:speed,
-    turnRate:type===3?1.35:.8,damage:type===3?500:350,radius:type===3?18:11,size:type===3?p.size*4:p.size*2.2,life:0,hitBoss:false});
+    turnRate:type===3?1.35:.8,damage:type===3?500:350,radius:type===3?18:11,size:type===3?p.size*4.4:p.size*2.2,life:0,hitBoss:false});
 }
 function applyArtifactDamage(amount){
   if(!S.artifactEquipped||S.dodge||S.invulnerable||S.phase!=="combat")return false;
@@ -541,8 +541,8 @@ function drawArtifactSlashes(){
   S.artifactSlashes.forEach(function(q){var angle=Math.atan2(q.vy,q.vx);
     if(q.type===3){image("playerSlash",q.x-q.size/2,q.y-q.size/2,q.size,q.size,1,angle);return;}
     ctx.save();ctx.translate(q.x,q.y);ctx.rotate(angle+(q.type===2?Math.PI:0));ctx.strokeStyle="#D5F9FF";ctx.shadowColor="#D5F9FF";ctx.shadowBlur=13;ctx.lineWidth=3.2;ctx.lineCap="round";
-    ctx.beginPath();ctx.moveTo(-7,-12);ctx.quadraticCurveTo(-17,0,-7,12);ctx.stroke();ctx.strokeStyle="rgba(255,255,255,.9)";ctx.shadowBlur=4;ctx.lineWidth=1.2;
-    ctx.beginPath();ctx.moveTo(-7,-12);ctx.quadraticCurveTo(-17,0,-7,12);ctx.stroke();ctx.restore();
+    ctx.beginPath();ctx.moveTo(-8,-16);ctx.quadraticCurveTo(-22,0,-8,16);ctx.stroke();ctx.strokeStyle="rgba(255,255,255,.9)";ctx.shadowBlur=4;ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.moveTo(-8,-16);ctx.quadraticCurveTo(-22,0,-8,16);ctx.stroke();ctx.restore();
   });
 }
 
