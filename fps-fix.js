@@ -49,6 +49,7 @@
     var isHybridSimulationStep = false;
     var hybridRenderDeltaScale = 1;
     var hybridRenderAlpha = 1;
+    var lastHybridRenderTime = null;
     var lastAcceptedDisplayTime = null;
     var displayIntervalEMA = FRAME_TIME;
     var highRefreshDisplay = false;
@@ -179,8 +180,34 @@
         isHybridSimulationStep = false;
     }
 
+    function runLegacyRafCallbacks(timestamp) {
+        if (rafCallbackCount <= 0) return false;
+
+        // Drain legacy RAF callbacks only on a rendered frame. New callbacks registered
+        // during this pass stay queued for the next rendered frame.
+        var callbacksToRun = rafCallbacks;
+        rafCallbacks = {};
+        rafCallbackCount = 0;
+
+        for (var id in callbacksToRun) {
+            if (!Object.prototype.hasOwnProperty.call(callbacksToRun, id)) continue;
+            var callback = callbacksToRun[id];
+            if (typeof callback !== "function") continue;
+            try {
+                callback(timestamp);
+            } catch (error) {
+                console.error("[FPS-FIX] Ошибка в callback (id " + id + "):", error);
+            }
+        }
+        return true;
+    }
+
     // ========== ГЛАВНЫЙ ЛУП ==========
     function mainLoop(currentTime) {
+        var shouldRenderThisFrame = false;
+
+        // The native RAF loop keeps simulation ticking at 60 Hz. The selected FPS
+        // cap gates only actual paints, never the simulation/update pass.
         if (!document.hidden) {
             if (lastDisplayRafTime === null) {
                 lastDisplayRafTime = currentTime;
@@ -193,27 +220,36 @@
                     displayFrameAccumulator + displayElapsed
                 );
             }
-            if (displayFrameAccumulator + 0.0001 < DISPLAY_FRAME_TIME) {
-                scheduleMainLoop();
-                return;
-            }
-            displayFrameAccumulator = Math.max(0, displayFrameAccumulator - DISPLAY_FRAME_TIME);
 
-            if (lastAcceptedDisplayTime !== null) {
-                var acceptedElapsed = Math.max(0, currentTime - lastAcceptedDisplayTime);
-                displayIntervalEMA = displayIntervalEMA * 0.75 + acceptedElapsed * 0.25;
-                highRefreshDisplay = DISPLAY_FPS_LIMIT > TARGET_FPS &&
-                    displayIntervalEMA < FRAME_TIME * 0.95;
+            if (displayFrameAccumulator + 0.0001 >= DISPLAY_FRAME_TIME) {
+                shouldRenderThisFrame = true;
+                displayFrameAccumulator = Math.max(0, displayFrameAccumulator - DISPLAY_FRAME_TIME);
+
+                if (lastAcceptedDisplayTime !== null) {
+                    var acceptedElapsed = Math.max(0, currentTime - lastAcceptedDisplayTime);
+                    displayIntervalEMA = displayIntervalEMA * 0.75 + acceptedElapsed * 0.25;
+                    highRefreshDisplay = DISPLAY_FPS_LIMIT > TARGET_FPS &&
+                        displayIntervalEMA < FRAME_TIME * 0.95;
+                }
+                lastAcceptedDisplayTime = currentTime;
+
+                var paintElapsed = lastHybridRenderTime === null
+                    ? FRAME_TIME : Math.max(0, currentTime - lastHybridRenderTime);
+                hybridRenderDeltaScale = Math.max(0.25, Math.min(2, paintElapsed / FRAME_TIME));
+                hybridRenderAlpha = 1;
+                lastHybridRenderTime = currentTime;
             }
-            lastAcceptedDisplayTime = currentTime;
         } else {
             lastDisplayRafTime = null;
             lastAcceptedDisplayTime = null;
             displayIntervalEMA = FRAME_TIME;
             highRefreshDisplay = false;
             displayFrameAccumulator = DISPLAY_FRAME_TIME;
+            lastHybridRenderTime = null;
         }
 
+        // Fixed-step simulation advances on every native RAF, including frames
+        // on which drawing is skipped by the 30 FPS cap.
         var deltaTime = currentTime - lastTime;
         lastTime = currentTime;
         if (deltaTime > MAX_FRAME_TIME) deltaTime = MAX_FRAME_TIME;
@@ -221,41 +257,21 @@
         accumulator += deltaTime;
 
         var framesProcessed = 0;
-        var totalStepsDueThisDisplayFrame = Math.min(
+        var totalStepsDueThisFrame = Math.min(
             MAX_FRAMES_PER_LOOP,
             Math.floor((accumulator + 0.0001) / FRAME_TIME)
         );
-        // Drawing-only effects advance by elapsed wall time between actual paints.
-        // At 30 FPS one paint covers two 60 Hz simulation ticks without slowing effects.
-        hybridRenderDeltaScale = Math.max(0.25, Math.min(2, deltaTime / FRAME_TIME));
 
         while (accumulator + 0.0001 >= FRAME_TIME && framesProcessed < MAX_FRAMES_PER_LOOP) {
-            isLastFixedStep = framesProcessed >= totalStepsDueThisDisplayFrame - 1;
+            // Hybrid callbacks update gameplay on every fixed step, but draw only
+            // on the final fixed step when the selected display frame is due.
+            isLastFixedStep = shouldRenderThisFrame &&
+                framesProcessed >= totalStepsDueThisFrame - 1;
 
-            // Legacy requestAnimationFrame callbacks still advance only at fixed 60 Hz.
-            // Swap the queue and iterate its callbacks directly. The previous version
-            // allocated a new array plus one {id, cb} object per callback every 60 Hz step,
-            // creating steady garbage-collection pressure during every boss render loop.
             simulationTime += FRAME_TIME;
             var stepTimestamp = simulationTime;
-            var callbacksToRun = rafCallbacks;
-            rafCallbacks = {};
-            rafCallbackCount = 0;
 
-            for (var id in callbacksToRun) {
-                if (!Object.prototype.hasOwnProperty.call(callbacksToRun, id)) continue;
-                var callback = callbacksToRun[id];
-                if (typeof callback !== "function") continue;
-                try {
-                    callback(stepTimestamp);
-                } catch (error) {
-                    console.error("[FPS-FIX] Ошибка в callback (id " + id + "):", error);
-                }
-            }
-
-            hybridRenderAlpha = highRefreshDisplay
-                ? Math.max(0, Math.min(1, (accumulator - FRAME_TIME) / FRAME_TIME))
-                : 1;
+            if (isLastFixedStep) runLegacyRafCallbacks(currentTime);
             if (hybridCallbackCount > 0) runHybridCallbacks(stepTimestamp, true);
 
             accumulator = Math.max(0, accumulator - FRAME_TIME);
@@ -263,22 +279,17 @@
             stats.framesProcessed++;
         }
 
-        // Paint between fixed 60 Hz updates on high-refresh displays.
-        if (framesProcessed === 0 && !document.hidden && hybridCallbackCount > 0) {
-            hybridRenderAlpha = highRefreshDisplay
-                ? Math.max(0, Math.min(1, accumulator / FRAME_TIME))
-                : 1;
+        // On high-refresh displays a paint slot can occasionally land between
+        // simulation ticks. Keep this render-only path for interpolation.
+        if (shouldRenderThisFrame && framesProcessed === 0) {
             isLastFixedStep = true;
-            runHybridCallbacks(currentTime, false);
+            runLegacyRafCallbacks(currentTime);
+            if (hybridCallbackCount > 0) runHybridCallbacks(currentTime, false);
         }
 
         if (accumulator > FRAME_TIME * MAX_FRAMES_PER_LOOP) accumulator = FRAME_TIME;
 
-        if (hybridCallbackCount > 0 && !document.hidden) {
-            recordRenderedFrame(currentTime);
-        } else if (framesProcessed > 0) {
-            recordRenderedFrame(currentTime);
-        }
+        if (shouldRenderThisFrame) recordRenderedFrame(currentTime);
 
         if (hasCallbacks()) {
             scheduleMainLoop();
@@ -295,6 +306,7 @@
         lastTime = performance.now();
         simulationTime = lastTime;
         accumulator = 0;
+        lastHybridRenderTime = null;
         lastDisplayRafTime = null;
         lastAcceptedDisplayTime = null;
         displayIntervalEMA = FRAME_TIME;
@@ -322,6 +334,10 @@
             lastTime = performance.now();
             simulationTime = lastTime;
             accumulator = 0;
+            lastDisplayRafTime = null;
+            lastAcceptedDisplayTime = null;
+            lastHybridRenderTime = null;
+            displayFrameAccumulator = DISPLAY_FRAME_TIME;
             scheduleMainLoop();
         }
 
@@ -340,6 +356,10 @@
             lastTime = performance.now();
             simulationTime = lastTime;
             accumulator = 0;
+            lastDisplayRafTime = null;
+            lastAcceptedDisplayTime = null;
+            lastHybridRenderTime = null;
+            displayFrameAccumulator = DISPLAY_FRAME_TIME;
             scheduleMainLoop();
         }
         return id;
@@ -376,6 +396,7 @@
             lastTime = performance.now();
             simulationTime = lastTime;
             accumulator = 0;
+            lastHybridRenderTime = null;
         }
         return DISPLAY_FPS_LIMIT;
     };
