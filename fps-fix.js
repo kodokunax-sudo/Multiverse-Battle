@@ -19,6 +19,8 @@
     var TARGET_FPS = 60;                    // Fixed simulation rate; never changes with the display cap.
     var FRAME_TIME = 1000 / TARGET_FPS;     // ~16.67 мс
     var DISPLAY_FPS_LIMIT = 60;             // User-selectable cap for the outer browser-frame loop.
+    var IS_MOBILE_DEVICE = typeof navigator !== "undefined" &&
+        /Android|iPhone|iPad|iPod|webOS/i.test(navigator.userAgent || "");
     var DISPLAY_FRAME_TIME = 1000 / DISPLAY_FPS_LIMIT;
     var lastDisplayRafTime = null;
     var displayFrameAccumulator = DISPLAY_FRAME_TIME;
@@ -357,6 +359,8 @@
     window.MBSetFPSLimit = function(value) {
         var nextLimit = Number(value);
         if ([30, 60, 120].indexOf(nextLimit) === -1) nextLimit = 60;
+        // Mobile gameplay stays capped at 60 Hz to avoid forcing extra GPU work.
+        if (IS_MOBILE_DEVICE && nextLimit > TARGET_FPS) nextLimit = TARGET_FPS;
         if (nextLimit !== DISPLAY_FPS_LIMIT) {
             DISPLAY_FPS_LIMIT = nextLimit;
             DISPLAY_FRAME_TIME = 1000 / DISPLAY_FPS_LIMIT;
