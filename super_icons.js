@@ -25,6 +25,10 @@
         "Такаба": {
             image: "SUPER/лол.png",
             label: "ШУТКА ТАКАБЫ"
+        },
+        "Кайдо": {
+            image: "SUPER/сакэ.png",
+            label: "SUPER КАЙДО"
         }
     };
 
