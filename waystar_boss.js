@@ -1810,9 +1810,10 @@ function getWaystarHpSpeedMult() {
 }
 
 
-function renderWaystarSimpleCoopFrame() {
+function renderWaystarSimpleCoopFrame(mode) {
     var api = window.MBOnlineWaystar;
     if (!api || !api.active || !api.simpleBossMode || !ctx || !canvas) return;
+    if (mode !== "draw") {
     var leader = typeof api.isLeader === 'function' && api.isLeader();
     if (waystarBossFlash > 0) waystarBossFlash--;
 
@@ -1918,6 +1919,9 @@ function renderWaystarSimpleCoopFrame() {
             }
         }
     }
+
+    }
+    if (mode === "update") return;
 
     // Draw a deliberately cheap arena: solid background, simple grid and plain shapes.
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -2035,34 +2039,65 @@ function waystarRenderLoop() {
     }
 
     if (waystarIsCoopSimpleMode()) {
-        if (!hybridLoopActive || (simulationStep &&
-            typeof window.MBIsLastFixedStep === "function" && window.MBIsLastFixedStep())) {
-            try { renderWaystarSimpleCoopFrame(); }
-            catch (error) { console.error("[MB co-op] Simple boss frame error:", error); }
-            checkWaystarPlayerDefeat();
+        try {
+            if (!hybridLoopActive) {
+                renderWaystarSimpleCoopFrame();
+                checkWaystarPlayerDefeat();
+            } else {
+                if (simulationStep) {
+                    renderWaystarSimpleCoopFrame("update");
+                    checkWaystarPlayerDefeat();
+                }
+                if (typeof window.MBIsLastFixedStep === "function" && window.MBIsLastFixedStep()) {
+                    renderWaystarSimpleCoopFrame("draw");
+                }
+            }
+        } catch (error) {
+            console.error("[MB co-op] Simple boss frame error:", error);
         }
         if (!hybridLoopActive) waystarAnimFrame = requestAnimationFrame(waystarRenderLoop);
         return;
     }
 
     if (waystarFinalActive) {
-        // This legacy finale combines updates and drawing. Keep it on simulation frames.
-        if (hybridLoopActive && (!simulationStep ||
-            (typeof window.MBIsLastFixedStep === "function" && !window.MBIsLastFixedStep()))) return;
+        // Advance phase timers, attacks and effects on every fixed 60 Hz simulation step.
+        if (simulationStep) {
+            try {
+                updateWaystarFinalScene();
+                updateWaystarMegaEffects();
+                updateWaystarBlind();
+                for (var i = waystarParticles.length - 1; i >= 0; i--) {
+                    var p = waystarParticles[i];
+                    p.x += p.vx; p.y += p.vy; p.vx *= 0.94; p.vy *= 0.94; p.life--;
+                    if (p.life <= 0) waystarParticles.splice(i, 1);
+                }
+                for (var i = waystarTexts.length - 1; i >= 0; i--) {
+                    var t = waystarTexts[i]; t.y += t.vy; t.life--;
+                    if (t.life <= 0) waystarTexts.splice(i, 1);
+                }
+                if (waystarShake > 0.1) waystarShake *= 0.85;
+                if (waystarScreenFlash > 0) waystarScreenFlash--;
+            } catch(e) {
+                console.error("[WAYSTAR] ОШИБКА в финале:", e);
+                waystarFinalPhase = "done";
+            }
+        }
+
+        // Paint at the selected display rate, independently from the update rate.
+        if (hybridLoopActive && simulationStep &&
+            typeof window.MBIsLastFixedStep === "function" && !window.MBIsLastFixedStep()) return;
         try {
-            updateWaystarFinalScene();
             renderWaystarFinalScene();
-            updateWaystarMegaEffects();
-            updateWaystarBlind();
-            for (var i = waystarParticles.length - 1; i >= 0; i--) { var p = waystarParticles[i]; p.x += p.vx; p.y += p.vy; p.vx *= 0.94; p.vy *= 0.94; p.life--; if (p.life <= 0) waystarParticles.splice(i, 1); }
-            for (var i = waystarTexts.length - 1; i >= 0; i--) { var t = waystarTexts[i]; t.y += t.vy; t.life--; if (t.life <= 0) waystarTexts.splice(i, 1); }
-            if (waystarShake > 0.1) waystarShake *= 0.85;
-            if (waystarScreenFlash > 0) waystarScreenFlash--;
             if (typeof renderSuperVisuals === 'function') {
                 try { renderSuperVisuals(ctx); } catch(e) {}
             }
-            if (window.MBOnlineWaystar && window.MBOnlineWaystar.active) window.MBOnlineWaystar.onFrame(ctx, canvas, waystarState);
-        } catch(e) { console.error("[WAYSTAR] ОШИБКА в финале:", e); waystarFinalPhase = "done"; }
+            if (window.MBOnlineWaystar && window.MBOnlineWaystar.active) {
+                window.MBOnlineWaystar.onFrame(ctx, canvas, waystarState);
+            }
+        } catch(e) {
+            console.error("[WAYSTAR] ОШИБКА отрисовки финала:", e);
+            waystarFinalPhase = "done";
+        }
         if (!hybridLoopActive) waystarAnimFrame = requestAnimationFrame(waystarRenderLoop);
         return;
     }
