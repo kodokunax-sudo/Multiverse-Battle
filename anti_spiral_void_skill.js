@@ -5,7 +5,7 @@
 
     var CARD_NAMES = { "Антиспиральщик": true, "Анти-спираль": true };
     var COOLDOWN = 15000, DURATION = 8000, PULSE = 1000;
-    var MAX_USES_PER_FIGHT = 2, usesThisFight = 0, trackedBossType = null;
+    var MAX_USES_PER_FIGHT = 5, usesThisFight = 0, trackedBossType = null;
     var ATTACK_SLOW_FACTOR = 0.61; // 39% замедления, на 30% сильнее прежних 30%.
     var TOTAL_REDUCTION = 0.80, ERASE_AT = 0.10;
     var DIMENSIONS = ["size", "radius", "width", "height", "thickness", "length", "maxRadius", "w", "h"];
@@ -887,7 +887,7 @@
 
     function getRemainingUses(ctx) {
         // В обычных боях с боссами навык ограничен только перезарядкой.
-        // Лимит в 2 применения оставлен только для уникальных боссов.
+        // Лимит в 5 применений оставлен только для уникальных боссов.
         if (ctx && ctx.type === "arena") return Infinity;
         return Math.max(0, MAX_USES_PER_FIGHT - usesThisFight);
     }
@@ -968,7 +968,7 @@
         syncUseLimit(ctx);
         var remainingUses = getRemainingUses(ctx);
         if (Number.isFinite(remainingUses) && remainingUses <= 0) {
-            if (typeof showFloatingText === "function") showFloatingText("⛔ БЕЗДНА: лимит 2 применения за бой доступен только в битвах с уникальными боссами.", "#ff7777");
+            if (typeof showFloatingText === "function") showFloatingText("⛔ БЕЗДНА: лимит 5 применений за бой доступен только в битвах с уникальными боссами.", "#ff7777");
             updateButton();
             return false;
         }
