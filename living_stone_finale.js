@@ -6,7 +6,7 @@
     var root = null, canvas = null, ctx = null;
     var panel = null, speakerNode = null, textNode = null, nextButton = null;
     var skipButton = null, titleNode = null, subtitleNode = null, extraNode = null;
-    var frameId = 0, currentIndex = -1, current = null, startedAt = 0;
+    var frameId = 0, frameUsesHybridFPS = false, currentIndex = -1, current = null, startedAt = 0;
     // Таймер реплики управляет автопереходами, а таймер сцены не сбрасывается
     // при смене текста внутри одной и той же сцены.
     var sceneStartedAt = 0, currentScene = null;
@@ -3761,8 +3761,12 @@
     function complete() {
         if(!active) return;
         active=false;
-        if(frameId) cancelAnimationFrame(frameId);
+        if(frameId) {
+            if(frameUsesHybridFPS && typeof window.MBStopHybridLoop === "function") window.MBStopHybridLoop(frameId);
+            else cancelAnimationFrame(frameId);
+        }
         frameId=0;
+        frameUsesHybridFPS=false;
         stopMusic();
         if (typeof window.MBStopLivingStoneBackstoryMusic === "function") {
             try { window.MBStopLivingStoneBackstoryMusic(); } catch (e) {}
@@ -3794,11 +3798,11 @@
         }
         updateMusicFade(now);
         if (typeof window.MBIsLastFixedStep === "function" && !window.MBIsLastFixedStep()) {
-            frameId=requestAnimationFrame(frame);
+            if(!frameUsesHybridFPS) frameId=requestAnimationFrame(frame);
             return;
         }
         render(now);
-        frameId=requestAnimationFrame(frame);
+        if(!frameUsesHybridFPS) frameId=requestAnimationFrame(frame);
     }
 
     function start(options) {
@@ -3818,7 +3822,8 @@
         makeOverlay();
         buildStory();
         setCurrent();
-        frameId=requestAnimationFrame(frame);
+        frameUsesHybridFPS = typeof window.MBStartHybridLoop === "function";
+        frameId = frameUsesHybridFPS ? window.MBStartHybridLoop(frame) : requestAnimationFrame(frame);
         return true;
     }
 
