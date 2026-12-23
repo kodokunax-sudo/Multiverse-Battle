@@ -5034,11 +5034,14 @@ function updateSuperButton() {
     var isBossTestUltimate = typeof window !== "undefined" && !!window.__mbBossTestMode &&
         window.__mbBossTestAbilityMode === "ultimate";
     var iconSkillName = mainCard && mainCard.name === "Борос" ? "Борос" :
-        (mainCard && mainCard.name === "Космический Гароу" ? "Космический Гароу" : null);
+        (mainCard && mainCard.name === "Космический Гароу" ? "Космический Гароу" :
+        (mainCard && mainCard.name === "Такаба" ? "Такаба" : null));
     var isBorosSuperIcon = iconSkillName === "Борос";
     var isGarouSuperIcon = iconSkillName === "Космический Гароу";
+    var isTakabaSuperIcon = iconSkillName === "Такаба";
     btn.classList.toggle("boros-super-icon", isBorosSuperIcon);
     btn.classList.toggle("garou-super-icon", isGarouSuperIcon);
+    btn.classList.toggle("takaba-super-icon", isTakabaSuperIcon);
     if (iconSkillName) {
         var iconCooldown = _superCooldowns[iconSkillName];
         var iconSeconds = iconCooldown && !iconCooldown.ready
@@ -5048,7 +5051,8 @@ function updateSuperButton() {
         btn.classList.toggle("super-icon-cooldown", iconSeconds > 0);
         btn.classList.toggle("super-icon-empty", iconCharges !== null && iconCharges <= 0);
         btn.setAttribute("data-mb-cooldown", iconSeconds > 0 ? iconSeconds + "с" : "");
-        var iconSkillLabel = isBorosSuperIcon ? "РЕГЕНЕРАЦИЯ" : "ПОТОК ВСЕЛЕННОЙ";
+        var iconSkillLabel = isBorosSuperIcon ? "РЕГЕНЕРАЦИЯ" :
+            (isGarouSuperIcon ? "ПОТОК ВСЕЛЕННОЙ" : "ШУТКА ТАКАБЫ");
         btn.title = iconSeconds > 0 ? iconSkillLabel + " · " + iconSeconds + "с" : iconSkillLabel;
         btn.setAttribute("aria-label", iconSkillLabel);
     } else {

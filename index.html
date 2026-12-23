@@ -567,7 +567,8 @@
             cursor: not-allowed;
         }
         .btn-super.boros-super-icon,
-        .btn-super.garou-super-icon {
+        .btn-super.garou-super-icon,
+        .btn-super.takaba-super-icon {
             width:64px!important;
             height:64px!important;
             min-width:64px!important;
@@ -599,12 +600,17 @@
         .btn-super.garou-super-icon {
             background-image:url("SUPER/часы.png")!important;
         }
+        .btn-super.takaba-super-icon {
+            background-image:url("SUPER/лол.png")!important;
+        }
         .btn-super.boros-super-icon.super-icon-cooldown,
-        .btn-super.garou-super-icon.super-icon-cooldown {
+        .btn-super.garou-super-icon,
+        .btn-super.takaba-super-icon.super-icon-cooldown {
             filter:grayscale(.45) brightness(.66);
         }
         .btn-super.boros-super-icon.super-icon-cooldown::after,
-        .btn-super.garou-super-icon.super-icon-cooldown::after {
+        .btn-super.garou-super-icon,
+        .btn-super.takaba-super-icon.super-icon-cooldown::after {
             content:attr(data-mb-cooldown);
             position:absolute;
             inset:0;
@@ -620,11 +626,13 @@
             clip-path:none;
         }
         .btn-super.boros-super-icon.super-icon-empty,
-        .btn-super.garou-super-icon.super-icon-empty {
+        .btn-super.garou-super-icon,
+        .btn-super.takaba-super-icon.super-icon-empty {
             filter:grayscale(1) brightness(.42);
         }
         .btn-super.boros-super-icon.super-icon-empty::after,
-        .btn-super.garou-super-icon.super-icon-empty::after {
+        .btn-super.garou-super-icon,
+        .btn-super.takaba-super-icon.super-icon-empty::after {
             content:"×";
             position:absolute;
             inset:0;
