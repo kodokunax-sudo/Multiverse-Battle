@@ -399,7 +399,7 @@ function attackVortex(now) {
   return true;
 }
 function attackGrab(now) {
-  S.attack={type:"grabWarning",start:now,end:now+(S.artifactEquipped?350:500),tx:player().x,ty:player().y};
+  S.attack={type:"grabWarning",start:now,end:now+(S.artifactEquipped?430:500),tx:player().x,ty:player().y};
   aimGrabLine(S.attack);
   S.cooldowns.grab=now+(S.artifactEquipped?6000:10000); play("danger",true);
 }
@@ -456,7 +456,7 @@ function beginArtifactSequence(now,timestamp){
   S.artifactSlashes.length=0;S.rings.length=0;S.dodgeTrails.length=0;
   S.player.vx=0;S.player.vy=0;touchPoint=null;
   S.nextAttackAt=now+1000000;S.nextShotAt=now+1000000;
-  S.artifactMusicFadeOutAt=timestamp||performance.now();S.dialogue="";
+  S.artifactMusicFadeOutAt=timestamp||performance.now();S.dialogue="";play("danger",true);
 }
 function equipArtifact(now){
   if(!S.artifactStage||S.artifactEquipped)return;
@@ -512,6 +512,9 @@ function drawArtifactBurst(now){
 }
 function drawArtifactScene(now){
   if(!S.artifactStage&&!S.artifactEquipped)return;
+  if(S.artifactStage==="approach"){
+    ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="bold 34px Arial";ctx.lineWidth=5;ctx.strokeStyle="#000";ctx.strokeText("!",S.boss.x,S.boss.y+58);ctx.fillStyle="#ff3030";ctx.shadowColor="#ff0018";ctx.shadowBlur=14;ctx.fillText("!",S.boss.x,S.boss.y+58);ctx.restore();
+  }
   if(S.artifactStage==="lightning"){var elapsed=now-S.artifactStageAt;for(var i=0;i<3;i++){var age=elapsed-i*300;if(age>=0&&age<260)drawArtifactBolt(188+i*12,250,31+i*7,clamp(1-age/260,0,1));}}
   if(S.artifactStage==="artifact"||S.artifactStage==="dialogue"||S.artifactStage==="ready"){
     var ready=S.artifactStage==="ready",bob=ready?Math.sin((now-S.artifactReadyAt)*.004)*4:0;
@@ -695,7 +698,7 @@ function chooseBossDodgeSegment(d,now){
   if(x<=78)dir=1;
   else if(x>=322)dir=-1;
   else dir=Math.random()<.5?-1:1;
-  var distance=42+Math.random()*24;
+  var distance=(42+Math.random()*24)*1.35;
   var target=clamp(x+dir*distance,48,352);
   if(Math.abs(target-x)<10)target=clamp(x-dir*distance,48,352);
   d.fromX=x;d.toX=target;d.fromY=S.boss.y;d.toY=S.boss.y;d.start=now;
@@ -1265,7 +1268,7 @@ function render(timestamp) {
   if(typeof renderSuperVisuals==="function"){ctx.save();try{renderSuperVisuals(ctx);}catch(e){console.error("[KAIDO] SUPER visuals",e);}finally{ctx.restore();}}
   if(typeof updateTakabaConfidenceDisplay==="function")updateTakabaConfidenceDisplay();
   if(S.phase!=="bite"&&S.phase!=="grabSpin"&&S.phase!=="grabBreath")drawPlayer();
-  if(S.artifactEquipped&&S.parryAnimUntil>now){var parrySize=S.player.size*2.6;image("parryFlash",S.parryFlashX-parrySize/2,S.parryFlashY-parrySize/2,parrySize,parrySize,1);}
+  if(S.artifactEquipped&&S.parryAnimUntil>now){var parrySize=S.player.size*5.2;image("parryFlash",S.parryFlashX-parrySize/2,S.parryFlashY-parrySize/2,parrySize,parrySize,1);}
   drawArtifactScene(now);
 
   var preCombatBar=["fakehp","kingLine","reviveLine","restoring","fall","lastWords","transform"].indexOf(S.phase)>=0;
