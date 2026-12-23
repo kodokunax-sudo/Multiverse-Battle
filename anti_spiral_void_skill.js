@@ -892,6 +892,27 @@
         return Math.max(0, MAX_USES_PER_FIGHT - usesThisFight);
     }
 
+    // Единый источник состояния для шаблона иконок SUPER.
+    // Возвращает те же значения, которые использует сама кнопка навыка.
+    window.MBGetSuperIconRuntimeState = function (characterName) {
+        if (!CARD_NAMES[characterName] || !isCard()) return {};
+        var ctx = context();
+        if (!ctx) return {};
+
+        syncUseLimit(ctx);
+        var t = now();
+        var activeField = !!(field && field.contextType === ctx.type && field.endsAt > t);
+        var seconds = activeField
+            ? Math.ceil((field.endsAt - t) / 1000)
+            : Math.ceil(Math.max(0, cooldownUntil - t) / 1000);
+        var remaining = getRemainingUses(ctx);
+
+        return {
+            cooldownSeconds: seconds,
+            charges: Number.isFinite(remaining) ? remaining : null
+        };
+    };
+
     function updateButton() {
         var btn = document.getElementById("antiSpiralVoidSkillBtn");
         if (!btn) return;
