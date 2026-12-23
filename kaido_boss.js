@@ -8,7 +8,7 @@ var ASSET = "kaido/";
 var ATTACK_PAUSE=1500, VORTEX_PAUSE=500, GRAB_DELAY=300, GRAB_DASH_MS=350, GRAB_SPEED=1000;
 var KAIDO_BASE_PLAYER_SPEED=2.4, BEAST_WILL_COOLDOWN=7000, BEAST_WILL_TRIGGER_Y=500*(1-.20), BEAST_WILL_BASE_CHANCE=.10;
 var VORTEX_ROTATION_OFFSET=-Math.PI/2;
-var KAIDO_ORBIT_CENTER_X=200,KAIDO_ORBIT_CENTER_Y=250,KAIDO_ORBIT_RADIUS=58,KAIDO_ORBIT_START_ANGLE=-Math.PI/2;
+var KAIDO_ORBIT_CENTER_X=200,KAIDO_ORBIT_CENTER_Y=125,KAIDO_ORBIT_RADIUS=58,KAIDO_ORBIT_START_ANGLE=-Math.PI/2;
 var VORTEX_SPEED=78, VORTEX_RENDER_SIZE=72, VORTEX_HIT_RADIUS=33, VORTEX_PULL_RADIUS=150;
 var VORTEX_TURN_RATE=1.05, VORTEX_PLAYER_PULL_FORCE=9.1, VORTEX_MAX_PULLED_SLASHES=5;
 var RUMBLE_MAX_RADIUS=100, RUMBLE_HIT_RADIUS=25;
@@ -109,7 +109,7 @@ function makeState() {
     motionVX:0,motionVY:0,motionSampleX:200,motionSampleY:410,
     dodge:null, dodgeCooldownUntil:0, dodgeTrails:[],
     playerHpLast:0, slashAudioAt:0, dragon:false, invulnerable:false, biteAt:0, breathAt:0,
-    lastDamageAt:0, attackCount:0, lastAttackType:null, successfulGrab:false, deathDone:false, clickCount:0, movePhase:0
+    lastDamageAt:0, attackCount:0, firstAttackTimerStarted:false, firstAttackTimerAt:0, lastAttackType:null, successfulGrab:false, deathDone:false, clickCount:0, movePhase:0
   };
 }
 function active(){return !!(S&&S.active);}
@@ -315,7 +315,7 @@ function addSlash(x,y,angle,speed,size,kind) {
     _mbGEProjectile:true,_mbGEVelocityScale:1/60,life:0,hit:false});
 }
 function attackVortexSlash(now) {
-  var b=S.boss,cx=KAIDO_ORBIT_CENTER_X,cy=KAIDO_ORBIT_CENTER_Y,approachMs=450,rotationMs=5000;
+  var b=S.boss,cx=KAIDO_ORBIT_CENTER_X,cy=KAIDO_ORBIT_CENTER_Y,approachMs=450,rotationMs=5000; b.x=200;b.y=125;b.moveUntil=0;
   var startX=cx+Math.cos(KAIDO_ORBIT_START_ANGLE)*KAIDO_ORBIT_RADIUS;
   var startY=cy+Math.sin(KAIDO_ORBIT_START_ANGLE)*KAIDO_ORBIT_RADIUS;
   S.attack={type:"vortexSlash",start:now,approachEnd:now+approachMs,rotateStart:now+approachMs,end:now+approachMs+rotationMs,cx:cx,cy:cy,angle:KAIDO_ORBIT_START_ANGLE,vortexAngle:0,originX:b.x,originY:b.y,orbitStartX:startX,orbitStartY:startY,rowIndex:0,nextSlashAt:now+approachMs+1000};
@@ -323,7 +323,8 @@ function attackVortexSlash(now) {
   startSlashSound(now);
 }
 function attackRoar(now) {
-  S.attack={type:"roar",start:now,end:now+5000,nextShot:now};
+  S.boss.x=200;S.boss.y=125;S.boss.moveUntil=0;
+  S.attack={type:"roar",start:now,end:now+5000,nextShot:now,zoneUntil:0,zoneHit:false};
   S.cooldowns.roar=now+6000; S.boss.shakeUntil=now+5000;
 }
 function attackBeastWill(now){
@@ -625,13 +626,12 @@ function updateAttack(now,dt) {
     S.boss.shakeUntil=a.end;
     aimBossAt(player().x,player().y,dt);
     if(now<a.end&&now>=a.nextShot){
-      var slashCount=Math.random()<.5?3:4;
-      var spread=(slashCount===4?10:[15,30][Math.floor(Math.random()*2)])*Math.PI/180;
-      var rowSpeed=[185,240.5,277.5][Math.floor(Math.random()*3)];
-      var centerAngle=Math.atan2(player().y-S.boss.y,player().x-S.boss.x);
-      for(var j=0;j<slashCount;j++)addSlash(S.boss.x,S.boss.y,centerAngle+(j-(slashCount-1)/2)*spread,rowSpeed,21,"roar");
+      // Рёв охватывает всю верхнюю половину арены.
+      a.zoneUntil=now+420;a.zoneHit=false;
+      for(var j=0;j<12;j++){var sx=(j+.5)*(400/12);addSlash(sx,125,Math.PI/2,0,30,"roar");}
       a.nextShot+=1000;startSlashSound(now);
     }
+    if(a.zoneUntil&&now<a.zoneUntil&&!a.zoneHit&&player().x>=0&&player().x<=400&&player().y<=250){a.zoneHit=true;damagePlayer(player().maxHp*.08,false,true);}
     if(now>=a.end){S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
   } else if(a.type==="rumble") {
     S.boss.shakeUntil=a.end;
@@ -695,7 +695,7 @@ function updateAttack(now,dt) {
     var traveled=Math.min(a.range,GRAB_SPEED*Math.max(0,now-a.start)/1000);
     S.boss.x=a.ox+a.dx*traveled;S.boss.y=a.oy+a.dy*traveled;
     if(Math.hypot(player().x-S.boss.x,player().y-S.boss.y)<bossRadius()){
-      S.successfulGrab=true;S.stunUntil=now+6000;S.cooldowns.beastWill=Math.max(now,(Number(S.cooldowns.beastWill)||now)-1000);S.beastWillChanceBoostMultiplier=now<(S.beastWillChanceBoostUntil||0)?Math.max(S.beastWillChanceBoostMultiplier||1,3):3;S.beastWillChanceBoostUntil=now+3000;S.biteAt=now;restartGif("bite");S.phase="bite";a.type="bite";a.end=now+1200;
+      S.successfulGrab=true;S.boss.x=200;S.boss.y=125;S.boss.moveUntil=0;S.stunUntil=now+6000;S.cooldowns.beastWill=Math.max(now,(Number(S.cooldowns.beastWill)||now)-1000);S.beastWillChanceBoostMultiplier=now<(S.beastWillChanceBoostUntil||0)?Math.max(S.beastWillChanceBoostMultiplier||1,3):3;S.beastWillChanceBoostUntil=now+3000;S.biteAt=now;restartGif("bite");S.phase="bite";a.type="bite";a.end=now+1200;
       player().x=S.boss.x;player().y=S.boss.y;
     } else if(now>=a.end){a.type="grabReturn";a.start=now;a.end=now+300;a.returnFromX=S.boss.x;a.returnFromY=S.boss.y;}
   } else if(a.type==="grabReturn") {
@@ -937,7 +937,7 @@ function drawAttackEffects(now) {
       ctx.save();ctx.translate(q.x,q.y);ctx.rotate(slashAngle);
       // В исходном квадратном PNG лежат три разнесённых слеша. Берём левый,
       // чтобы каждый снаряд показывал один крупный слеш, а не весь лист целиком.
-      ctx.drawImage(im,0,0,im.naturalWidth*.5,im.naturalHeight*.88,-dw/2,-dh/2,dw,dh);
+      ctx.drawImage(im,0,0,im.naturalWidth,im.naturalHeight,-dw/2,-dh/2,dw,dh);
       ctx.restore();drawn=true;
     }else if(im&&im.complete&&im.naturalWidth){
       drawn=image("slash",q.x-q.size/2,q.y-q.size/2,q.size,q.size,1,slashAngle);
@@ -980,6 +980,7 @@ function render(timestamp) {
   if(S.phase==="won"){finishBoss();return;}
   if(S.phase==="lost"){finishLoss();return;}
 
+  if(S.phase==="combat"&&S.attackCount>0&&!S.attack&&!S.firstAttackTimerStarted){S.firstAttackTimerStarted=true;S.firstAttackTimerAt=now;}
   if(S.phase==="combat"&&S.restoreAfterAppear&&now-S.restoreAt>=45){
     S.hp=Math.min(S.maxHp,S.hp+10000);S.restoreAt=now;
     if(S.hp>=S.maxHp){S.hp=S.maxHp;S.restoreAfterAppear=false;S.invulnerable=false;S.nextAttackAt=now+ATTACK_PAUSE;setSkillControlsLocked(false);}
@@ -1041,6 +1042,7 @@ function render(timestamp) {
   var preCombatBar=["fakehp","kingLine","reviveLine","restoring","fall","lastWords","transform"].indexOf(S.phase)>=0;
   if(preCombatBar)bar(20,8,360,14,S.fakeHp,S.maxHp,"#e33","МОЛОДОЙ КАЙДО");
   else drawBar();
+  if(S.firstAttackTimerStarted){var elapsed=Math.max(0,(now-S.firstAttackTimerAt)/1000),mm=Math.floor(elapsed/60),ss=Math.floor(elapsed%60),cs=Math.floor((elapsed%1)*10);text("⏱ "+mm+":"+String(ss).padStart(2,"0")+"."+cs,200,7,13,"#fff");}
   if(S.dialogue&&now-S.dialogueAt<5000) {
     var shown=Math.min(S.dialogue.length,Math.floor((now-S.dialogueAt)/20));
     if(shown>S.dialogueIndex){S.dialogueIndex=shown;if(typeof playArenaSound==="function")playArenaSound(720,"square",0.025,0.008);}
