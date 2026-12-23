@@ -569,7 +569,7 @@ function tryArtifactParry(x,y,source,kind,now){
   // Каждый успешный парри начинает восстановление потраченного заряда.
   S.parryRechargeAt.push(now+7000);
   if(superParry){
-    S.superParryUntil+=1500;
+    S.superParryUntil+=kind==="lightning"?2000:1500;
     // Ускоряем ближайший по времени восстанавливающийся заряд на 2 секунды.
     var rechargeIndex=-1,rechargeAt=Infinity;
     for(var r=0;r<S.parryRechargeAt.length;r++)if(S.parryRechargeAt[r]<rechargeAt){rechargeAt=S.parryRechargeAt[r];rechargeIndex=r;}
@@ -837,7 +837,6 @@ function updateAttack(now,dt) {
         mark.struck=true;mark.lightningAt=now;
         if(S.artifactEquipped&&tryArtifactParry(mark.x,mark.y,mark,"lightning",now)){
           if(S.superParryUntil>now){
-            S.superParryUntil+=2000;
             S.superParryNextSlash={source:"purple-lightning",at:now};
           }
         }else if(Math.hypot(player().x-mark.x,player().y-mark.y)<=mark.radius+Math.max(4,player().hitbox)){
@@ -1032,9 +1031,6 @@ function updateProjectiles(now,dt) {
   for(var i=S.attacks.length-1;i>=0;i--){
     var a=S.attacks[i];a.x+=(Number(a.vx)||0)*dt;a.y+=(Number(a.vy)||0)*dt;a.life+=dt;
     if(S.artifactEquipped&&!a.parried&&tryArtifactParry(a.x,a.y,a,"slash",now)){a.vx=-a.vx;a.vy=-a.vy;a.parried=true;a.hit=false;continue;}
-    if(a.parried&&!a.hit&&Math.hypot(a.x-S.boss.x,a.y-S.boss.y)<=(a.hitRadius||a.size*.5)+bossRadius()){
-      setPhaseHp(S.hp-Math.max(1,Math.floor(S.maxHp*.01)),"reflected-parry");a.hit=true;S.attacks.splice(i,1);continue;
-    }
     if(hitCheck(a.x,a.y,a.hitRadius||a.size*.5)&&!a.hit&&!a.parried){
       a.hit=true;var slashDamageRate=a.kind==="roar"?.007:(a.kind==="vortexSlash"?.01:.005);damagePlayer(player().maxHp*slashDamageRate,true,false,a);
     }
