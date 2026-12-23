@@ -827,10 +827,21 @@ async function mbWriteCurrentSaveToCloud(localSave, userId, expectedUpdatedAt, t
     return row;
 }
 var MB_CLOUD_CONFLICT_DECLINE_MS = 10 * 60 * 1000;
+var MB_CLOUD_CONFLICT_PROMPT_LOCK_MS = 60 * 1000;
 function mbCloudConflictDeclineStorageKey(userId, targetSlot) {
+    // Declining a replacement mutes further replacement prompts for this account,
+    // including prompts coming from another slot.
+    return 'mb_cloud_conflict_declined_until_v2:' +
+        encodeURIComponent(String(userId || ''));
+}
+function mbCloudConflictLegacyDeclineStorageKey(userId, targetSlot) {
     return 'mb_cloud_conflict_declined_until_v1:' +
         encodeURIComponent(String(userId || '')) + ':' +
         String(Number.isInteger(targetSlot) ? targetSlot : currentSlot);
+}
+function mbCloudConflictPromptLockStorageKey(userId) {
+    return 'mb_cloud_conflict_prompt_lock_v1:' +
+        encodeURIComponent(String(userId || ''));
 }
 function mbIsCloudConflictDeclined(key) {
     var until = 0;
@@ -857,16 +868,68 @@ function mbRememberCloudConflictDecline(key) {
 function mbClearCloudConflictDecline(key) {
     try { localStorage.removeItem(key); } catch (_error) {}
 }
+function mbAcquireCloudConflictPromptLock(userId) {
+    var key = mbCloudConflictPromptLockStorageKey(userId);
+    try {
+        var existing = String(localStorage.getItem(key) || '');
+        var existingUntil = Number(existing.split(':')[0] || 0);
+        if (existingUntil > Date.now()) return null;
+
+        var lockValue = String(Date.now() + MB_CLOUD_CONFLICT_PROMPT_LOCK_MS) +
+            ':' + Math.random().toString(36).slice(2);
+        localStorage.setItem(key, lockValue);
+        // Verify ownership so two tabs cannot both open the same native dialog.
+        if (localStorage.getItem(key) !== lockValue) return null;
+        return { key: key, value: lockValue };
+    } catch (_error) {
+        // Keep the prompt usable when browser storage is unavailable.
+        return { key: null, value: null };
+    }
+}
+function mbReleaseCloudConflictPromptLock(lock) {
+    if (!lock || !lock.key) return;
+    try {
+        if (localStorage.getItem(lock.key) === lock.value) {
+            localStorage.removeItem(lock.key);
+        }
+    } catch (_error) {}
+}
 function mbConfirmCloudSaveReplacement(userId, targetSlot, message) {
     var key = mbCloudConflictDeclineStorageKey(userId, targetSlot);
-    if (mbIsCloudConflictDeclined(key)) {
+    var legacyKey = mbCloudConflictLegacyDeclineStorageKey(userId, targetSlot);
+    var declined = mbIsCloudConflictDeclined(key);
+    if (!declined && mbIsCloudConflictDeclined(legacyKey)) {
+        // Migrate an active cooldown created by the previous per-slot version.
+        declined = mbRememberCloudConflictDecline(key);
+    }
+    if (declined) {
         mbCloudSyncReadyForUser = null;
         mbCloudStatus('Запрос замены сохранения отложен после предыдущего отказа. Повторный запрос появится через 10 минут.', 'info');
         return null;
     }
-    var accepted = window.confirm(message);
-    if (accepted) mbClearCloudConflictDecline(key);
-    else mbRememberCloudConflictDecline(key);
+
+    var promptLock = mbAcquireCloudConflictPromptLock(userId);
+    if (!promptLock) {
+        mbCloudSyncReadyForUser = null;
+        mbCloudStatus('Запрос выбора сохранения уже открыт в другой вкладке. Повторный диалог не показывается.', 'info');
+        return null;
+    }
+
+    var accepted;
+    try {
+        accepted = window.confirm(message);
+    } catch (error) {
+        mbReleaseCloudConflictPromptLock(promptLock);
+        throw error;
+    }
+    if (accepted) {
+        mbClearCloudConflictDecline(key);
+        mbClearCloudConflictDecline(legacyKey);
+    } else {
+        mbRememberCloudConflictDecline(key);
+        mbRememberCloudConflictDecline(legacyKey);
+    }
+    mbReleaseCloudConflictPromptLock(promptLock);
     return accepted;
 }
 async function mbResolveCloudConflict(localSave, cloudRow, userId, localFingerprint, cloudFingerprint, targetSlot) {
