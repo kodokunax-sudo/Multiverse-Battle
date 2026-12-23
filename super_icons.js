@@ -13,26 +13,30 @@
 (function () {
     "use strict";
 
+    // Все иконки используют один и тот же обработчик и состояние кнопки.
+    // Для обычного SUPER используется superBtn, для дополнительного навыка
+    // можно указать собственный buttonId, не создавая отдельную логику.
     var SUPER_ICON_CONFIG = {
         "Борос": {
+            buttonId: "superBtn",
             image: "SUPER/хилка.png",
             label: "РЕГЕНЕРАЦИЯ"
         },
         "Космический Гароу": {
+            buttonId: "superBtn",
             image: "SUPER/часы.png",
             label: "ПОТОК ВСЕЛЕННОЙ"
         },
         "Такаба": {
+            buttonId: "superBtn",
             image: "SUPER/лол.png",
             label: "ШУТКА ТАКАБЫ"
         },
         "Кайдо": {
+            buttonId: "superBtn",
             image: "SUPER/сакэ.png",
             label: "SUPER КАЙДО"
-        }
-    };
-
-    var SKILL_ICON_CONFIG = {
+        },
         "Антиспиральщик": {
             buttonId: "antiSpiralVoidSkillBtn",
             image: "SUPER/спираль.png",
@@ -107,7 +111,7 @@
     (document.head || document.documentElement).appendChild(style);
 
     function preloadImages() {
-        [SUPER_ICON_CONFIG, SKILL_ICON_CONFIG].forEach(function (configSet) {
+        [SUPER_ICON_CONFIG].forEach(function (configSet) {
             Object.keys(configSet).forEach(function (characterName) {
                 var imagePath = configSet[characterName].image;
                 if (PRELOADED_IMAGES[imagePath]) return;
@@ -127,24 +131,47 @@
     }
 
     function getCurrentCharacterName() {
+        var candidates = [];
+
+        function addName(value) {
+            if (typeof value === "string" && value && candidates.indexOf(value) < 0) {
+                candidates.push(value);
+            }
+        }
+        function addCard(card) {
+            if (card && typeof card.name === "string") addName(card.name);
+        }
+
+        // Разные режимы игры могут возвращать карту через разные API.
+        // Сначала ищем точное совпадение среди всех источников, чтобы
+        // дополнительная карта не терялась из-за другого активного объекта.
         try {
-            var card = typeof window.MBGetSuperIconCurrentCard === "function"
-                ? window.MBGetSuperIconCurrentCard() : null;
-
-            if (!card && typeof window.getSuperMainCardForCurrentFight === "function") {
-                card = window.getSuperMainCardForCurrentFight();
-            }
-            if (!card && typeof window.getMainCard === "function") {
-                card = window.getMainCard();
-            }
-            if (card && typeof card.name === "string") return card.name;
-
-            if (typeof window.getSecretHeartMainCardName === "function") {
-                var currentName = window.getSecretHeartMainCardName();
-                if (typeof currentName === "string") return currentName;
+            if (typeof window.MBGetSuperIconCurrentCard === "function") {
+                addCard(window.MBGetSuperIconCurrentCard());
             }
         } catch (e) {}
-        return "";
+        try {
+            if (typeof window.getSuperMainCardForCurrentFight === "function") {
+                addCard(window.getSuperMainCardForCurrentFight());
+            }
+        } catch (e) {}
+        try {
+            if (typeof window.getMainCard === "function") {
+                addCard(window.getMainCard());
+            }
+        } catch (e) {}
+        try {
+            if (typeof window.getSecretHeartMainCardName === "function") {
+                addName(window.getSecretHeartMainCardName());
+            }
+        } catch (e) {}
+
+        for (var i = 0; i < candidates.length; i++) {
+            if (Object.prototype.hasOwnProperty.call(SUPER_ICON_CONFIG, candidates[i])) {
+                return candidates[i];
+            }
+        }
+        return candidates.length ? candidates[0] : "";
     }
 
     function getRuntimeState(characterName) {
@@ -165,58 +192,40 @@
     }
 
     function applySuperIcon() {
-        var button = document.getElementById(BUTTON_ID);
-        if (button) {
-            var characterName = getCurrentCharacterName();
-            var config = SUPER_ICON_CONFIG[characterName];
-            if (!config) {
-                clearIcon(button);
-            } else {
-                button.classList.add(ICON_CLASS);
-                button.style.setProperty("--mb-super-icon-image", 'url("' + config.image.replace(/"/g, "") + '")');
-
-                var state = getRuntimeState(characterName);
-                var cooldownSeconds = Math.max(0, Number(state.cooldownSeconds) || 0);
-                var charges = state.charges;
-                var isEmpty = charges !== null && charges !== undefined && Number(charges) <= 0;
-
-                button.classList.toggle(COOLDOWN_CLASS, cooldownSeconds > 0);
-                button.classList.toggle(EMPTY_CLASS, isEmpty);
-                button.setAttribute("data-mb-cooldown", cooldownSeconds > 0 ? cooldownSeconds + "с" : "");
-                button.setAttribute("aria-label", config.label);
-                button.title = cooldownSeconds > 0
-                    ? config.label + " · " + cooldownSeconds + "с"
-                    : (isEmpty ? config.label + " · заряды закончились" : config.label);
-            }
-        }
-
-        applySkillIcon();
-    }
-
-    function applySkillIcon() {
         var characterName = getCurrentCharacterName();
-        var config = SKILL_ICON_CONFIG[characterName];
-        if (!config) {
-            var oldButton = document.getElementById("antiSpiralVoidSkillBtn");
+        var config = SUPER_ICON_CONFIG[characterName] || null;
+        var activeButtonId = config ? (config.buttonId || BUTTON_ID) : null;
+        var seenButtonIds = Object.create(null);
+
+        // Сначала снимаем старую иконку только с неактивных кнопок.
+        // Это важно, потому что несколько персонажей используют один superBtn.
+        Object.keys(SUPER_ICON_CONFIG).forEach(function (name) {
+            var item = SUPER_ICON_CONFIG[name];
+            var buttonId = item.buttonId || BUTTON_ID;
+            if (seenButtonIds[buttonId]) return;
+            seenButtonIds[buttonId] = true;
+
+            if (buttonId === activeButtonId) return;
+            var oldButton = document.getElementById(buttonId);
             if (oldButton && oldButton.classList.contains(ICON_CLASS)) {
                 clearIcon(oldButton);
-                oldButton.title = "Клавиша: R";
+                if (buttonId === "antiSpiralVoidSkillBtn") oldButton.title = "Клавиша: R";
             }
-            return;
-        }
+        });
 
-        var button = document.getElementById(config.buttonId);
+        if (!config) return;
+        var button = document.getElementById(activeButtonId);
         if (!button) return;
 
+        // Один и тот же путь оформления и статуса для SUPER и дополнительных навыков.
         button.classList.add(ICON_CLASS);
         button.style.setProperty("--mb-super-icon-image", 'url("' + config.image.replace(/"/g, "") + '")');
 
-        // Кнопка навыка сама обновляет текст с длительностью поля и перезарядкой.
-        // Считываем этот отсчёт, чтобы иконка показывала те же секунды.
-        var buttonText = String(button.textContent || "");
-        var cooldownMatch = buttonText.match(/(?:·|\()\s*(\d+)\s*с/i);
-        var cooldownSeconds = cooldownMatch ? Math.max(0, parseInt(cooldownMatch[1], 10) || 0) : 0;
-        var isEmpty = /(?:^|\D)0\s*\/\s*5(?:\D|$)/.test(buttonText);
+        var state = getRuntimeState(characterName);
+        var cooldownSeconds = Math.max(0, Math.ceil(Number(state.cooldownSeconds) || 0));
+        var charges = state.charges;
+        var isEmpty = charges !== null && charges !== undefined &&
+            Number.isFinite(Number(charges)) && Number(charges) <= 0;
 
         button.classList.toggle(COOLDOWN_CLASS, cooldownSeconds > 0);
         button.classList.toggle(EMPTY_CLASS, isEmpty);
@@ -224,7 +233,7 @@
         button.setAttribute("aria-label", config.label);
         button.title = cooldownSeconds > 0
             ? config.label + " · " + cooldownSeconds + "с"
-            : (isEmpty ? config.label + " · лимит применений исчерпан" : config.label);
+            : (isEmpty ? config.label + " · заряды закончились" : config.label);
     }
 
     function installRendererHook() {
@@ -249,7 +258,7 @@
 
     // Public config is useful for diagnostics; add a character by editing the table above.
     window.MBSuperIconConfig = SUPER_ICON_CONFIG;
-    window.MBSkillIconConfig = SKILL_ICON_CONFIG;
+    window.MBSkillIconConfig = SUPER_ICON_CONFIG;
     window.MBRefreshSuperIcon = applySuperIcon;
     setInterval(applySuperIcon, 180);
     console.log("[SUPER ICON] Единый модуль иконок запущен.");
