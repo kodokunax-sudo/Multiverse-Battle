@@ -15,7 +15,7 @@ var RUMBLE_MAX_RADIUS=100, RUMBLE_HIT_RADIUS=25;
 var imageNames = {
   base:"Кайдо база.PNG", dragon:"Дракон .PNG", dragonHurt:"Дракон урон.PNG", crack:"Треск.PNG", vortex:"Вихрь.PNG",
   slash:"Слеш .PNG", transform:"Пердеж.GIF", breath:"Бум.GIF", bite:"Укус.GIF",
-  artifact:"Артефакт.PNG", playerSlash:"Атака игрока.PNG", sword1:"Меч 1.PNG", sword2:"Меч 2.PNG", oden:"оден.png", parry:"Парирование .GIF"
+  artifact:"Артефакт.PNG", playerSlash:"Атака игрока.PNG", sword1:"Меч 1.PNG", sword2:"Меч 2.PNG", oden:"оден.png", parryFlash:"Парирование.PNG"
 };
 var imagePaths = {oden:"Model/оден.png"};
 var soundNames = { danger:"Опасность.mp3", boom:"Бум 1.mp3", slash:"Слеш 1.mp3", beastLightning:"Слеш.mp3", rumble:"Рев.mp3", phaseStart:"Начинается в начале второй фазы.mp3", phaseOst:"Kaido dragon ost.mp3", impact:"Удар.mp3", loot:"Лут.mp3", parry1:"Пери 1.mp3", parry3:"Пери 3.mp3", parry2:"Пари 2.mp3" };
@@ -26,7 +26,7 @@ function ensureGifNodes(){
     gifLayer.style.cssText="position:absolute;pointer-events:none;overflow:hidden;z-index:5;";
   }
   if(gifLayer.parentElement!==canvas.parentElement)canvas.parentElement.appendChild(gifLayer);
-  ["transform","breath","bite","parry"].forEach(function(k){
+  ["transform","breath","bite"].forEach(function(k){
     if(gifNodes[k])return;
     var im=document.createElement("img");im.alt="";im.draggable=false;
     im.style.cssText="position:absolute;display:none;pointer-events:none;object-fit:contain;max-width:none;max-height:none;border:0;";
@@ -329,11 +329,13 @@ function addSlash(x,y,angle,speed,size,kind) {
     _mbGEProjectile:true,_mbGEVelocityScale:1/60,life:0,hit:false});
 }
 function attackVortexSlash(now) {
-  var b=S.boss,approachMs=450,rotationMs=5000;b.x=48;b.y=125;b.moveUntil=0;
+  var b=S.boss,cx=KAIDO_ORBIT_CENTER_X,cy=KAIDO_ORBIT_CENTER_Y,approachMs=450,rotationMs=5000;
+  var startX=cx+Math.cos(KAIDO_ORBIT_START_ANGLE)*KAIDO_ORBIT_RADIUS;
+  var startY=cy+Math.sin(KAIDO_ORBIT_START_ANGLE)*KAIDO_ORBIT_RADIUS;
   S.attack={type:"vortexSlash",start:now,approachEnd:now+approachMs,rotateStart:now+approachMs,end:now+approachMs+rotationMs,
-    originX:KAIDO_ORBIT_CENTER_X,originY:KAIDO_ORBIT_CENTER_Y,cx:KAIDO_ORBIT_CENTER_X,cy:KAIDO_ORBIT_CENTER_Y,vortexAngle:0,
-    rowIndex:0,nextSlashAt:now+approachMs+1000,direction:1};
-  b.moveTarget=KAIDO_ORBIT_CENTER_X;b.moveUntil=0;S.cooldowns.vortexSlash=now+10000;
+    cx:cx,cy:cy,angle:KAIDO_ORBIT_START_ANGLE,vortexAngle:0,originX:b.x,originY:b.y,
+    orbitStartX:startX,orbitStartY:startY,rowIndex:0,nextSlashAt:now+approachMs+1000};
+  b.moveTarget=cx;b.moveUntil=0;S.cooldowns.vortexSlash=now+10000;
   startSlashSound(now);
 }
 function attackRoar(now) {
@@ -537,7 +539,7 @@ function tryArtifactParry(x,y,source,kind,now){
   if(Math.hypot(x-p.x,y-p.y)>reach||source.parryChecked)return false;
   source.parryChecked=true;if(Math.random()>=.15)return false;
   S.parryCharges--;S.parryRechargeAt.push(now+7000);S.parryReadyAt=now+400;S.parryActive=true;S.parryActiveUntil=now+400;
-  S.parryAnimUntil=now+650;S.swordSwing={type:"both",start:now,duration:480};restartGif("parry");
+  S.parryAnimUntil=now+400;S.swordSwing={type:"both",start:now,duration:480};
   play(["parry1","parry2","parry3"][Math.floor(Math.random()*3)],true);return true;
 }
 function drawKenTrail(){
@@ -741,12 +743,12 @@ function updateAttack(now,dt) {
     a.vortexAngle+=dt*9;
     if(now<a.approachEnd){
       var approachT=clamp((now-a.start)/Math.max(1,a.approachEnd-a.start),0,1),approachEase=approachT*approachT*(3-2*approachT);
-      S.boss.x=a.originX+(48-a.originX)*approachEase;S.boss.y=125;
-      aimBossAt(S.boss.x+a.direction*100,125,dt);
+      S.boss.x=a.originX+(a.orbitStartX-a.originX)*approachEase;S.boss.y=a.originY+(a.orbitStartY-a.originY)*approachEase;
+      aimBossAt(a.orbitStartX,a.orbitStartY,dt);
     }else{
-      var sweepT=clamp((now-a.rotateStart)/5000,0,1),segment=Math.min(1,Math.floor(sweepT*2));
-      a.direction=segment===0?1:-1;S.boss.x=segment===0?48+sweepT*608:352-(sweepT-.5)*608;S.boss.y=125;
-      aimBossAt(S.boss.x+a.direction*100,125,dt);
+      var elapsed=clamp(now-a.rotateStart,0,5000),rotationT=elapsed/5000;
+      a.angle=KAIDO_ORBIT_START_ANGLE+rotationT*Math.PI*3;
+      setBossOnOrbit(a.angle,dt);
       while(now<a.end&&now>=a.nextSlashAt) {
         var boostedRow=(a.rowIndex%2)===1,rowSpeed=145*(boostedRow?1.5:1),rowSize=boostedRow?(28/1.5):28;
         for(var i=0;i<9;i++)addSlash(S.boss.x,S.boss.y,i*40*Math.PI/180,rowSpeed,rowSize,"vortexSlash");
@@ -969,7 +971,11 @@ function updateProjectiles(now,dt) {
 function movePlayer(dt) {
   var p=player(),mx=0,my=0,j=window._joystick;
   if(j&&j.enabled&&j.active){mx=Number(j.vectorX)||0;my=Number(j.vectorY)||0;}
-  else if(touchPoint){mx=(touchPoint.x-p.x)/15;my=(touchPoint.y-p.y)/15;}
+  else if(touchPoint){
+    var targetDx=touchPoint.x-p.x,targetDy=touchPoint.y-p.y,targetDistance=Math.hypot(targetDx,targetDy);
+    if(S.artifactEquipped){if(targetDistance>6){mx=targetDx;my=targetDy;}else{touchPoint=null;}}
+    else{mx=targetDx/15;my=targetDy/15;}
+  }
   if(typeof keys!=="undefined"){mx+=(keys.d||keys.right?1:0)-(keys.a||keys.left?1:0);my+=(keys.s||keys.down?1:0)-(keys.w||keys.up?1:0);}
   if(typeof _superState!=="undefined"&&_superState.invertControls){mx=-mx;my=-my;}
   var len=Math.max(1,Math.hypot(mx,my)),slow=S.now<S.vortexSlowUntil?.6:1;
@@ -1213,7 +1219,7 @@ function render(timestamp) {
   if(typeof renderSuperVisuals==="function"){ctx.save();try{renderSuperVisuals(ctx);}catch(e){console.error("[KAIDO] SUPER visuals",e);}finally{ctx.restore();}}
   if(typeof updateTakabaConfidenceDisplay==="function")updateTakabaConfidenceDisplay();
   if(S.phase!=="bite"&&S.phase!=="grabSpin"&&S.phase!=="grabBreath")drawPlayer();
-  if(S.artifactEquipped&&S.parryAnimUntil>now)showGif("parry",S.player.x-S.player.size,S.player.y-S.player.size,S.player.size*2,S.player.size*2,1);else hideGif("parry");
+  if(S.artifactEquipped&&S.parryAnimUntil>now)image("parryFlash",S.player.x-S.player.size,S.player.y-S.player.size,S.player.size*2,S.player.size*2,1);
   drawArtifactScene(now);
 
   var preCombatBar=["fakehp","kingLine","reviveLine","restoring","fall","lastWords","transform"].indexOf(S.phase)>=0;
@@ -1235,7 +1241,7 @@ function render(timestamp) {
 function click(ev) {
   if(!active())return;
   if(S.artifactStage==="ready"&&ev&&ev.clientX!==undefined){touchPoint=point(ev);return;}
-  if(S.artifactEquipped&&ev&&ev.clientX!==undefined){if(S.now>=S.suppressKenClickUntil)handleKenTap(point(ev),S.now);return;}
+  if(S.artifactEquipped&&ev&&ev.clientX!==undefined){var target=point(ev);touchPoint=target;if(S.now>=S.suppressKenClickUntil)handleKenTap(target,S.now);return;}
   if(S.phase==="fakehp"||S.phase==="kingLine"||S.phase==="reviveLine"||S.phase==="fall"||S.phase==="lastWords") {
     if(S.phase==="fakehp"){S.fakeHp=0;S.fakeHpDropAt=S.now-S.fakeHpDropDuration;return;}
     if(S.phase==="kingLine"||S.phase==="reviveLine"||S.phase==="lastWords"){S.transitionAt=S.now;return;}
@@ -1246,7 +1252,7 @@ function touchStart(e){
   if(!active())return;
   if(locked()){if(e.cancelable)e.preventDefault();return;}
   if(window._joystick&&window._joystick.enabled)return;
-  if(touchId===null&&e.changedTouches.length){var t=e.changedTouches[0];touchId=t.identifier;if(!S.artifactEquipped)touchPoint=point(t);if(e.cancelable)e.preventDefault();}
+  if(touchId===null&&e.changedTouches.length){var t=e.changedTouches[0];touchId=t.identifier;touchPoint=point(t);if(e.cancelable)e.preventDefault();}
 }
 function touchMove(e){
   if(touchId===null||locked())return;
@@ -1256,7 +1262,8 @@ function touchEnd(e){
   if(!active())return;
   if(locked()&&e.type!=="touchcancel")click(e);
   if(S.artifactEquipped&&e.type!=="touchcancel"&&e.changedTouches.length){handleKenTap(point(e.changedTouches[0]),S.now);S.suppressKenClickUntil=S.now+450;}
-  for(var i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===touchId){touchId=null;touchPoint=null;break;}}
+  if(e.type==="touchcancel")touchPoint=null;
+  for(var i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===touchId){touchId=null;if(!S.artifactEquipped)touchPoint=null;break;}}
 }
 function bindInput(){
   canvas.addEventListener("click",click);canvas.addEventListener("touchstart",touchStart,{passive:false});
