@@ -329,7 +329,7 @@ function addSlash(x,y,angle,speed,size,kind) {
     _mbGEProjectile:true,_mbGEVelocityScale:1/60,life:0,hit:false});
 }
 function attackVortexSlash(now) {
-  var b=S.boss,cx=KAIDO_ORBIT_CENTER_X,cy=KAIDO_ORBIT_CENTER_Y,approachMs=450,rotationMs=5000;
+  var b=S.boss,cx=200,cy=135,approachMs=450,rotationMs=5000;
   var startX=cx+Math.cos(KAIDO_ORBIT_START_ANGLE)*KAIDO_ORBIT_RADIUS;
   var startY=cy+Math.sin(KAIDO_ORBIT_START_ANGLE)*KAIDO_ORBIT_RADIUS;
   S.attack={type:"vortexSlash",start:now,approachEnd:now+approachMs,rotateStart:now+approachMs,end:now+approachMs+rotationMs,
@@ -415,13 +415,26 @@ function aimGrabLine(a){
   a.range=Math.max(0,range);
   a.ex=a.ox+a.dx*a.range;a.ey=a.oy+a.dy*a.range;
 }
-function setBossOnOrbit(angle,dt,radiusScale){
+function setBossOnOrbit(angle,dt,radiusScale,centerX,centerY){
   var b=S.boss,r=KAIDO_ORBIT_RADIUS*(radiusScale===undefined?1:radiusScale);
-  b.x=KAIDO_ORBIT_CENTER_X+Math.cos(angle)*r;
-  b.y=KAIDO_ORBIT_CENTER_Y+Math.sin(angle)*r;
+  var cx=centerX===undefined?KAIDO_ORBIT_CENTER_X:centerX,cy=centerY===undefined?KAIDO_ORBIT_CENTER_Y:centerY;
+  b.x=cx+Math.cos(angle)*r;
+  b.y=cy+Math.sin(angle)*r;
   // Разворачиваем модель по касательной, а не вращаем её вокруг собственной оси.
   var tangentX=-Math.sin(angle),tangentY=Math.cos(angle);
   turnBossTo(Math.atan2(tangentY,tangentX)-Math.PI/2,dt);
+}
+function getVortexPerimeterCenter(progress){
+  // Центр конструкции проходит полный прямоугольный маршрут по периметру арены.
+  var points=[{x:200,y:135},{x:315,y:135},{x:315,y:365},{x:85,y:365},{x:85,y:135},{x:200,y:135}];
+  var lengths=[],total=0;
+  for(var i=1;i<points.length;i++){var length=Math.hypot(points[i].x-points[i-1].x,points[i].y-points[i-1].y);lengths.push(length);total+=length;}
+  var distance=clamp(progress,0,1)*total;
+  for(var j=0;j<lengths.length;j++){
+    if(distance<=lengths[j]||j===lengths.length-1){var t=lengths[j]?distance/lengths[j]:0;return {x:points[j].x+(points[j+1].x-points[j].x)*t,y:points[j].y+(points[j+1].y-points[j].y)*t};}
+    distance-=lengths[j];
+  }
+  return points[points.length-1];
 }
 function turnBossTo(angle,dt){
   var b=S.boss,delta=Math.atan2(Math.sin(angle-b.angle),Math.cos(angle-b.angle));
@@ -748,10 +761,11 @@ function updateAttack(now,dt) {
     }else{
       var elapsed=clamp(now-a.rotateStart,0,5000),rotationT=elapsed/5000;
       a.angle=KAIDO_ORBIT_START_ANGLE+rotationT*Math.PI*3;
-      setBossOnOrbit(a.angle,dt);
+      var movingCenter=getVortexPerimeterCenter(rotationT);a.cx=movingCenter.x;a.cy=movingCenter.y;
+      setBossOnOrbit(a.angle,dt,1,a.cx,a.cy);
       while(now<a.end&&now>=a.nextSlashAt) {
         var boostedRow=(a.rowIndex%2)===1,rowSpeed=145*(boostedRow?1.5:1),rowSize=boostedRow?(28/1.5):28;
-        for(var i=0;i<9;i++)addSlash(S.boss.x,S.boss.y,i*40*Math.PI/180,rowSpeed,rowSize,"vortexSlash");
+        for(var i=0;i<9;i++)addSlash(a.cx,a.cy,i*40*Math.PI/180,rowSpeed,rowSize,"vortexSlash");
         a.rowIndex++;a.nextSlashAt+=1000;
         startSlashSound(now);
       }
@@ -980,7 +994,8 @@ function movePlayer(dt) {
   if(typeof _superState!=="undefined"&&_superState.invertControls){mx=-mx;my=-my;}
   var len=Math.max(1,Math.hypot(mx,my)),slow=S.now<S.vortexSlowUntil?.6:1;
   p.x+=mx/len*p.speed*60*dt*slow+p.vx*60*dt;p.y+=my/len*p.speed*60*dt*slow+p.vy*60*dt;
-  p.vx*=Math.pow(.92,60*dt);p.vy*=Math.pow(.92,60*dt);clampPlayer();
+  var inertiaDamping=S.artifactEquipped?.55:.92;
+  p.vx*=Math.pow(inertiaDamping,60*dt);p.vy*=Math.pow(inertiaDamping,60*dt);clampPlayer();
 }
 function drawPlayer() {
   var p=player();
