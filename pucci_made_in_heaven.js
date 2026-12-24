@@ -137,55 +137,6 @@
         } catch (e) { return false; }
     }
 
-    function consumeUniqueCharge(ctx) {
-        if (!ctx || ctx.type === "arena" || isTestUltimate() || window.__mbBossTestMode) return true;
-        if (typeof window.MBConsumeUniqueSuperCharge === "function") {
-            return window.MBConsumeUniqueSuperCharge(CARD_NAME, ctx.type);
-        }
-        var charges = null;
-        try {
-            charges = typeof window.getHeroCurrentCharges === "function"
-                ? window.getHeroCurrentCharges(CARD_NAME)
-                : (window._heroSuperCharges ? window._heroSuperCharges[CARD_NAME] : null);
-        } catch (e) {}
-
-        if (charges === null || charges === undefined) {
-            var limit = 3;
-            try {
-                if (typeof window.getEffectiveHeroChargeLimit === "function") {
-                    limit = window.getEffectiveHeroChargeLimit(CARD_NAME, ctx.type);
-                } else if (typeof window.getBossChargeLimit === "function") {
-                    limit = window.getBossChargeLimit(ctx.type);
-                }
-            } catch (e) {}
-            charges = Math.max(0, Number(limit) || 0);
-            try {
-                if (typeof window.setHeroCurrentCharges === "function") window.setHeroCurrentCharges(CARD_NAME, charges);
-                else {
-                    window._heroSuperCharges = window._heroSuperCharges || {};
-                    window._heroSuperCharges[CARD_NAME] = charges;
-                }
-            } catch (e) {}
-        }
-
-        var shared = Number(window._uniqueSuperCharges);
-        if (Number(charges) <= 0 || (Number.isFinite(shared) && shared <= 0)) {
-            showMessage("❌ Заряды Made in Heaven закончились!", "#ff7777");
-            return false;
-        }
-
-        var next = Math.max(0, Number(charges) - 1);
-        try {
-            if (typeof window.setHeroCurrentCharges === "function") window.setHeroCurrentCharges(CARD_NAME, next);
-            else {
-                window._heroSuperCharges = window._heroSuperCharges || {};
-                window._heroSuperCharges[CARD_NAME] = next;
-            }
-        } catch (e) {}
-        if (Number.isFinite(shared)) window._uniqueSuperCharges = Math.max(0, shared - 1);
-        return true;
-    }
-
     function restoreSpeed() {
         if (typeof state.restoreSpeed === "function" && Number.isFinite(Number(state.baseSpeed))) {
             try { state.restoreSpeed(Number(state.baseSpeed)); } catch (e) {}
@@ -245,7 +196,6 @@
                 Math.ceil((state.cooldownUntil - Date.now()) / 1000) + "с", "#ffdd77");
             return;
         }
-        if (!consumeUniqueCharge(ctx)) return;
 
         var base = Number(ctx.getHeartSpeed());
         if (!(base > 0) || !Number.isFinite(base)) {
