@@ -2209,6 +2209,22 @@ function loadGameData(d) {
         passData.freeStarGachaSpins = Math.max(0, Math.floor(Number(d.passData.freeStarGachaSpins) || 0));
         passData.freeSecretGachaSpins = Math.max(0, Math.floor(Number(d.passData.freeSecretGachaSpins) || 0));
         passData.freeCompoundVouchers = Math.max(0, Math.floor(Number(d.passData.freeCompoundVouchers) || 0));
+
+        // One-time migration: keep claimed rewards attached to the reward,
+        // not to its old tier number, after swapping tiers 35 and 44.
+        if (d.passData.rewardSwap35_44_v1 !== true) {
+            var claimedPassTiers = Array.isArray(passData.claimedTiers) ? passData.claimedTiers : [];
+            var hadOldTier35 = claimedPassTiers.indexOf(35) !== -1;
+            var hadOldTier44 = claimedPassTiers.indexOf(44) !== -1;
+            if (hadOldTier35 && !hadOldTier44) {
+                passData.claimedTiers = claimedPassTiers.filter(function(tier) { return tier !== 35; });
+                passData.claimedTiers.push(44);
+            } else if (hadOldTier44 && !hadOldTier35) {
+                passData.claimedTiers = claimedPassTiers.filter(function(tier) { return tier !== 44; });
+                passData.claimedTiers.push(35);
+            }
+        }
+        passData.rewardSwap35_44_v1 = true;
     }
     mbLoadStatsFromSave(d);
 }
@@ -2329,7 +2345,7 @@ function initNewGame() {
         { name: "АФК 5", team: [] }
     ];
     dailyRewards = { currentDay: 1, lastClaimDate: null, claimedToday: false };
-    passData = { currentTier: 1, passExp: 0, claimedTiers: [], freeStarGachaSpins: 0, freeSecretGachaSpins: 0, freeCompoundVouchers: 0 };
+    passData = { currentTier: 1, passExp: 0, claimedTiers: [], freeStarGachaSpins: 0, freeSecretGachaSpins: 0, freeCompoundVouchers: 0, rewardSwap35_44_v1: true };
     if (typeof setPowerPoints === 'function') setPowerPoints(0);
     if (typeof resetInventory === 'function') resetInventory();
     
@@ -7006,7 +7022,7 @@ function doRebirth() {
         if (typeof window.setEquipmentData === 'function') window.setEquipmentData({ weapon: null, armor: null });
     }
     resetDailyRewards();
-    passData = { currentTier: 1, passExp: 0, claimedTiers: [], freeStarGachaSpins: 0, freeSecretGachaSpins: 0, freeCompoundVouchers: 0 };
+    passData = { currentTier: 1, passExp: 0, claimedTiers: [], freeStarGachaSpins: 0, freeSecretGachaSpins: 0, freeCompoundVouchers: 0, rewardSwap35_44_v1: true };
     for (let i = 0; i < 3; i++) { let c = createCard(getRandomRarity()); if (c) myCards.push(c); } 
     
     if (_level7CardSave) {
