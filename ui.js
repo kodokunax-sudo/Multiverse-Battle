@@ -7,6 +7,47 @@ function matchesCardRarityFilter(card, selectedRarity) {
         (card.preGroup || "Секретная") === selectedRarity;
 }
 
+// Only a small page of cards is mounted in the DOM at once. The complete inventory
+// stays in myCards and every card keeps its original index for all game systems.
+var MB_COLLECTION_PAGE_SIZE = 48;
+var mbCollectionPage = 0;
+var mbCollectionFilteredCount = 0;
+var mbCollectionFilterSignature = null;
+
+function mbRenderCollectionPagination(totalCount) {
+    var pagination = document.getElementById("collectionPagination");
+    mbCollectionFilteredCount = Math.max(0, Number(totalCount) || 0);
+    if (!pagination) return;
+
+    var pageCount = Math.max(1, Math.ceil(mbCollectionFilteredCount / MB_COLLECTION_PAGE_SIZE));
+    mbCollectionPage = Math.max(0, Math.min(pageCount - 1, mbCollectionPage));
+    if (pageCount <= 1) {
+        pagination.style.display = "none";
+        pagination.innerHTML = "";
+        return;
+    }
+
+    pagination.style.display = "flex";
+    pagination.innerHTML =
+        '<button type="button" class="btn" style="padding:8px 14px;font-size:12px;background:#39465b;" ' +
+            (mbCollectionPage <= 0 ? 'disabled' : 'onclick="changeCollectionPage(-1)"') + '>← Назад</button>' +
+        '<span style="color:#ddd;font-size:12px;font-weight:800;text-align:center;">Страница ' +
+            (mbCollectionPage + 1) + ' из ' + pageCount + ' · по ' + MB_COLLECTION_PAGE_SIZE + ' карточек</span>' +
+        '<button type="button" class="btn" style="padding:8px 14px;font-size:12px;background:#39465b;" ' +
+            (mbCollectionPage >= pageCount - 1 ? 'disabled' : 'onclick="changeCollectionPage(1)"') + '>Далее →</button>';
+}
+
+function changeCollectionPage(direction) {
+    var pageCount = Math.max(1, Math.ceil(mbCollectionFilteredCount / MB_COLLECTION_PAGE_SIZE));
+    mbCollectionPage = Math.max(0, Math.min(pageCount - 1, mbCollectionPage + (Number(direction) < 0 ? -1 : 1)));
+    renderMyCards();
+    var grid = document.getElementById("collectionGrid");
+    if (grid && typeof grid.scrollIntoView === "function") {
+        grid.scrollIntoView({ block: "start", behavior: "smooth" });
+    }
+}
+window.changeCollectionPage = changeCollectionPage;
+
 // ========== ОТРИСОВКА КАРТОЧЕК ==========
 function renderMyCards() {
     var collectionSortSelect = document.getElementById("cardSortFilter");
@@ -15,6 +56,15 @@ function renderMyCards() {
             "default", "dmg_desc", "dmg_asc", "power_desc", "power_asc",
             "hp_desc", "speed_desc", "rarity_desc", "mastery_desc", "name_asc"
         ]);
+    }
+    var collectionFilterSignature = [
+        cardFilter.search || "",
+        cardFilter.rarity || "all",
+        cardFilter.sort || "default"
+    ].join("\u001f");
+    if (collectionFilterSignature !== mbCollectionFilterSignature) {
+        mbCollectionFilterSignature = collectionFilterSignature;
+        mbCollectionPage = 0;
     }
     if (typeof window !== "undefined" && typeof window.MBNormalizeGurrenCollection === "function" && window.MBNormalizeGurrenCollection() && typeof saveAll === "function") saveAll();
     if (typeof window !== "undefined" && typeof window.syncGurrenCardData === "function" && Array.isArray(myCards)) {
@@ -36,6 +86,7 @@ function renderMyCards() {
     if (!myCards.length) { 
         c.innerHTML = "<div style='width:100%;text-align:center;padding:20px;color:#888;'>Нет карт</div>"; 
         if (shownEl) shownEl.innerText = 0;
+        mbRenderCollectionPagination(0);
         return; 
     } 
     
@@ -70,13 +121,21 @@ function renderMyCards() {
     }
     
     if (shownEl) shownEl.innerText = filtered.length;
-    
+
     if (filtered.length === 0) {
         c.innerHTML = "<div style='width:100%;text-align:center;padding:20px;color:#888;'>🔍 Ничего не найдено</div>";
+        mbRenderCollectionPagination(0);
         return;
     }
-    
-    c.innerHTML = filtered.map(({ cd, idx }) => { 
+
+    var pageCount = Math.max(1, Math.ceil(filtered.length / MB_COLLECTION_PAGE_SIZE));
+    mbCollectionPage = Math.max(0, Math.min(pageCount - 1, mbCollectionPage));
+    var pageStart = mbCollectionPage * MB_COLLECTION_PAGE_SIZE;
+    var pageCards = filtered.slice(pageStart, pageStart + MB_COLLECTION_PAGE_SIZE);
+    mbRenderCollectionPagination(filtered.length);
+
+    // Build rich card markup only for the current page, not for the whole inventory.
+    c.innerHTML = pageCards.map(({ cd, idx }) => { 
         let isSeven = cd.name === "Семёрка"; 
         let cvMult = isSeven && hasCompoundV[cd.name] ? 3 : (hasCompoundV[cd.name] ? 1.2 : 1); 
         let cvHpMult = isSeven && hasCompoundV[cd.name] ? 3 : (hasCompoundV[cd.name] ? 1.3 : 1); 
