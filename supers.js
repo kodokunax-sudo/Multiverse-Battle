@@ -4844,7 +4844,7 @@ function toggleSuper() {
         return;
     }
     var bossType = isUniqueBossActive();
-    var isUnique = bossType !== null;
+    var isUnique = bossType !== null && bossType !== "kaido";
     var isArena = bossType === "kaido" || (typeof arenaActive !== 'undefined' && arenaActive);
 
     if (!isUnique && !isArena) return;
@@ -5053,7 +5053,7 @@ window.MBGetSuperIconCurrentCard = function () {
 };
 window.MBGetSuperIconRuntimeState = function (characterName) {
     var bossType = isUniqueBossActive();
-    var isUnique = bossType !== null;
+    var isUnique = bossType !== null && bossType !== "kaido";
     var isBossTestUltimate = typeof window !== "undefined" &&
         !!window.__mbBossTestMode && window.__mbBossTestAbilityMode === "ultimate";
     if (isUnique && !isBossTestUltimate) ensureUniqueSuperChargesForBoss(bossType);
@@ -5101,7 +5101,7 @@ function updateSuperButton() {
     var forceWaystarNikaSuper = isWaystarNikaSuperForced();
     var mainCard = getSuperMainCardForCurrentFight();
     var bossType = isUniqueBossActive();
-    var isUnique = bossType !== null;
+    var isUnique = bossType !== null && bossType !== "kaido";
     var isArena = bossType === "kaido" || (typeof arenaActive !== 'undefined' && arenaActive);
     var isBossTestUltimate = typeof window !== "undefined" && !!window.__mbBossTestMode &&
         window.__mbBossTestAbilityMode === "ultimate";
