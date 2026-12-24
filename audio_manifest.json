@@ -1,10 +1,9 @@
 {
-  "version": "ed11541234cc6b3aa13a52649a8cb9d8611740e4",
-  "generatedAt": "2026-12-24T09:24:49.372398+00:00",
+  "version": "1bcdc2352e06e40bd937f2a1613253e735209667",
+  "generatedAt": "2026-12-24T11:03:37.232496+00:00",
   "paths": [
     "kaido/Kaido dragon ost.mp3",
     "kaido/Атака рывок.mp3",
-    "kaido/Баф 1.MP3",
     "kaido/Бум 1.mp3",
     "kaido/Бум.mp3",
     "kaido/Конец трансформации.mp3",
@@ -61,7 +60,6 @@
   "revisions": {
     "kaido/Kaido dragon ost.mp3": "10c090ede4e396eb4989db1cdba4456ca6c45b92",
     "kaido/Атака рывок.mp3": "4d87ea919d0392885282f25557d58b59e841c7d9",
-    "kaido/Баф 1.MP3": "f95d1ef9423471008ece1f5d2693c8ad136d75c0",
     "kaido/Бум 1.mp3": "d9a39a4686de3f70c55b6af5b6bec68fbe21c245",
     "kaido/Бум.mp3": "4e3edf633bf199cdd5d8b7c727986085122b0c4f",
     "kaido/Конец трансформации.mp3": "3e32c0fb83b98d519ef8203ea8d50400f6bbed9f",
