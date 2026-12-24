@@ -1844,26 +1844,6 @@ function renderGachaTab() {
             (!canBuy ? 'disabled' : '') + '>' + (canBuy ? (isModerator ? 'Крутить' : (hasFreeSpin ? '🎁 Крутить бесплатно' : 'Крутить')) : (tokens <= 0 ? '🔒 Нет токена' : 'Недоступно')) + '</button></div>';
         html += '</div>';
     }
-    {
-        const weaponPool = typeof window.MBGetLegendaryWeaponPool === "function"
-            ? window.MBGetLegendaryWeaponPool() : [];
-        const bought = (typeof gachaDailyLimits !== "undefined" && Number(gachaDailyLimits.weapon)) || 0;
-        const max = (typeof gachaDailyMax !== "undefined" && Number(gachaDailyMax.weapon)) || 5;
-        const isModerator = typeof mode !== "undefined" && mode === "moder";
-        const price = typeof gachaPrices !== "undefined" ? (Number(gachaPrices.weapon) || 15000) : 15000;
-        const canSpin = weaponPool.length > 0 && (isModerator || (bought < max && typeof points !== "undefined" && points >= price));
-        const displayPrice = isModerator ? "∞ БЕСПЛАТНО" : price.toLocaleString("ru-RU") + "⭐";
-        const spinDisabled = !canSpin || (typeof gachaAnimationActive !== "undefined" && gachaAnimationActive);
-        html += '<div class="shop-item gacha-item legendary-gacha" style="border-left:3px solid #ffd36e;background:linear-gradient(110deg,rgba(255,195,70,.14),rgba(70,43,12,.10));">';
-        html += '<div><strong>🔫 Легендарная оружейная гача</strong>';
-        html += '<br><small>' + displayPrice + ' | ' + bought + '/' + max + ' за цикл</small>';
-        html += '<br><small style="color:#ffe2a0;">100% легендарное оружие · ' + weaponPool.length + ' видов · равные шансы</small>';
-        html += '</div><div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">';
-        html += '<button type="button" class="btn" style="min-width:30px;width:30px;height:30px;padding:0;border-radius:50%;background:#443b25;color:#ffe7a0;border:1px solid rgba(255,215,0,.3);font-weight:900;" title="Шансы выпадения" onclick="showLegendaryWeaponGachaOdds()">?</button>';
-        html += '<button class="btn btn-primary gacha-btn legendary-btn" onclick="performLegendaryWeaponGacha()" ' + (spinDisabled ? 'disabled' : '') + '>Крутить</button></div>';
-        if (!weaponPool.length) html += '<div style="width:100%;font-size:11px;color:#ffb4a8;">Сейчас нет доступных легендарных рецептов оружия.</div>';
-        html += '</div>';
-    }
     if (!html) html = '<div style="text-align:center;color:#888;padding:20px;font-weight:bold;">🔒 Победите нового босса (каждые 50 волн) чтобы открыть легендарные и секретные крутки!</div>';
     
     if (typeof gachaLimitCooldownAt !== 'undefined' && gachaLimitCooldownAt) {
