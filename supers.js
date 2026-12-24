@@ -39,7 +39,6 @@ const SUPER_CHARGES_PER_HERO = {
     "Император Марк":           -1,
     "Деку (100%)":              3,
     "Всемогущий (прайм)":       1,
-    "Белоус":                   3,
 };
 
 // Moderator player bullets deal a fixed 5% of the target boss's maximum HP.
@@ -3110,9 +3109,6 @@ function whitebeardSkillStrike() {
         if (typeof showFloatingText === "function") showFloatingText("⏳ УДАР: " + Math.ceil(_superState.whitebeardSkillCooldown) + "с", "#ffaa00");
         return;
     }
-    var whitebeardBossType = isUniqueBossActive();
-    if (whitebeardBossType && !consumeUniqueSuperCharge("Белоус", whitebeardBossType)) return;
-
     var c = getBossContext();
     if (!c) return;
 
@@ -3303,15 +3299,6 @@ function updateWhitebeardSkillButton() {
         return;
     }
 
-    var wbTestUltimate = !!(window.__mbBossTestMode && window.__mbBossTestAbilityMode === "ultimate");
-    if (uniqueBoss && !wbTestUltimate &&
-        !canConsumeUniqueSuperCharge("Белоус", uniqueBoss, true)) {
-        btn.disabled = true;
-        btn.textContent = "❌ SUPER: ЗАРЯДЫ ИСЧЕРПАНЫ";
-        btn.style.background = "#333";
-        btn.style.animation = "none";
-        return;
-    }
     if (_superState.whitebeardSkillCooldown > 0) {
         btn.disabled = true;
         btn.textContent = "⏳ БЕЛОУС: УДАР (" + Math.ceil(_superState.whitebeardSkillCooldown) + "с)";
@@ -5089,7 +5076,12 @@ window.MBGetSuperIconRuntimeState = function (characterName) {
         if (!wbInFollowUp) cooldownMs = Math.max(cooldownMs, Number(_superState.whitebeardSkillCooldown || 0) * 1000);
     }
     var cooldownSeconds = Math.ceil(Math.max(0, cooldownMs) / 1000);
-    var charges = isUnique && !isBossTestUltimate ? getHeroCurrentCharges(characterName) : null;
+    var sharedChargeExempt = characterName === "Белоус" ||
+        characterName === "Джорно Джованна (Gold Experience)" ||
+        characterName === "Джорно Джованна (Gold Experience Requiem)" ||
+        characterName === "Энрико Пуччи (Made in Heaven)";
+    var charges = isUnique && !isBossTestUltimate && !sharedChargeExempt
+        ? getHeroCurrentCharges(characterName) : null;
     return { cooldownSeconds: cooldownSeconds, charges: charges };
 };
 
@@ -5130,9 +5122,6 @@ function updateSuperButton() {
             btn.disabled = !!testWb.whitebeardTsunamiUsed || !!testWb.whitebeardSkillTsunamiActive;
             btn.textContent = testWb.whitebeardTsunamiUsed ? "✅ ЦУНАМИ ЗАПУЩЕНО" : "🌊 SUPER: ЦУНАМИ (" + Math.ceil(testWb.whitebeardSkillWindow) + "с)";
             btn.style.background = "linear-gradient(135deg,#00ccff,#0066aa)"; btn.style.animation = btn.disabled ? "none" : "superPulse 2s infinite";
-        } else if (!isBossTestUltimate && isUnique &&
-            !canConsumeUniqueSuperCharge("Белоус", bossType, true)) {
-            btn.disabled = true; btn.textContent = "❌ SUPER: ЗАРЯДЫ ИСЧЕРПАНЫ"; btn.style.background = "#333"; btn.style.animation = "none";
         } else if (testWb.whitebeardSkillCooldown > 0) {
             btn.disabled = true; btn.textContent = "⏳ SUPER: БЕЛОУС (" + Math.ceil(testWb.whitebeardSkillCooldown) + "с)"; btn.style.background = "#555"; btn.style.animation = "none";
         } else {
