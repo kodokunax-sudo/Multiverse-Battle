@@ -4345,7 +4345,7 @@ function applySukuna(name) {
     if(isPassChoice) completion();
 }
 window.buySukuna = function () {
-    const cost = 16800;
+    const cost = 15000;
     if (hasSukunaFingers || (mode !== "moder" && points < cost)) return;
     if (mode !== "moder") points -= cost;
     hasSukunaFingers = true;
@@ -6273,7 +6273,7 @@ function showCompoundVModal(shopIndex) {
     if (typeof window.MBCancelModalAnimations === "function") window.MBCancelModalAnimations();
     const shopItem = Number.isInteger(Number(shopIndex)) &&
         shopItems[Number(shopIndex)].type === "compoundV" ? shopItems[Number(shopIndex)] : null;
-    const cost = shopItem ? (Number(shopItem.cost) || 7000) : 5600;
+    const cost = shopItem ? (Number(shopItem.cost) || 7000) : 5000;
     if (mode !== "moder" && points < cost) return;
     const indexArg = shopItem ? Number(shopIndex) : null;
     let html = '<h2>💉 Выберите героя</h2><div style="max-height:300px;overflow-y:auto;">';
@@ -6299,7 +6299,7 @@ function showCompoundVModal(shopIndex) {
 function applyCompoundV(name, shopIndex) {
     const index = Number.isInteger(Number(shopIndex)) && shopItems[Number(shopIndex)] &&
         shopItems[Number(shopIndex)].type === "compoundV" ? Number(shopIndex) : null;
-    const cost = index === null ? 5600 : (Number(shopItems[index].cost) || 7000);
+    const cost = index === null ? 5000 : (Number(shopItems[index].cost) || 7000);
     if ((mode !== "moder" && points < cost) || hasCompoundV[name]) return;
     if (mode !== "moder") points -= cost;
     hasCompoundV[name] = true;
