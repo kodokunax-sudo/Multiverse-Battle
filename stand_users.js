@@ -122,7 +122,7 @@
     function inCombat() {
         var unique = typeof window.isUniqueBossActive === "function" ? window.isUniqueBossActive() : null;
         var arena = typeof arenaActive !== "undefined" && arenaActive;
-        return { unique: unique !== null, bossType: unique, arena: !!arena, active: unique !== null || !!arena };
+        return { unique: unique !== null && unique !== false && unique !== "kaido", bossType: unique, arena: !!arena, active: unique !== null || !!arena };
     }
 
     function currentContext() {
