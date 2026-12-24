@@ -73,6 +73,7 @@
     var ICON_CLASS = "mb-super-icon";
     var COOLDOWN_CLASS = "mb-super-icon-cooldown";
     var EMPTY_CLASS = "mb-super-icon-empty";
+    var READY_CLASS = "mb-super-icon-ready";
     var PRELOADED_IMAGES = Object.create(null);
 
     var ANTI_SPIRAL_ICON_CLASS = "mb-anti-spiral-icon";
@@ -97,13 +98,41 @@
         "  touch-action:manipulation;",
         "  -webkit-appearance:none;appearance:none;",
         "}",
-        ".btn-super." + ICON_CLASS + ":hover, .btn-void." + ICON_CLASS + ":hover,",
-        ".btn-super." + ICON_CLASS + ":active, .btn-void." + ICON_CLASS + ":active {",
-        "  transform:none!important;box-shadow:none!important;",
+        ".btn-super." + ICON_CLASS + ", .btn-void." + ICON_CLASS + " {",
+        "  transform-origin:center;will-change:transform,filter;",
+        "  transition:transform 150ms cubic-bezier(.2,.8,.2,1),filter 180ms ease;",
         "}",
-        ".btn-super." + ICON_CLASS + ":not(." + COOLDOWN_CLASS + "):not(." + EMPTY_CLASS + "):hover,",
-        ".btn-void." + ICON_CLASS + ":not(." + COOLDOWN_CLASS + "):not(." + EMPTY_CLASS + "):hover {",
-        "  filter:none!important;",
+        ".btn-super." + ICON_CLASS + "." + READY_CLASS + ", .btn-void." + ICON_CLASS + "." + READY_CLASS + " {",
+        "  animation:mb-super-icon-float 2.6s ease-in-out infinite;",
+        "}",
+        "@keyframes mb-super-icon-float {",
+        "  0%,100% { transform:translateY(0) scale(1); }",
+        "  50% { transform:translateY(-2px) scale(1.025); }",
+        "}",
+        ".btn-super." + ICON_CLASS + ":hover, .btn-void." + ICON_CLASS + ":hover {",
+        "  animation-play-state:paused!important;",
+        "  transform:translateY(-3px) scale(1.08)!important;",
+        "  filter:brightness(1.12) drop-shadow(0 0 7px rgba(100,190,255,.55))!important;",
+        "}",
+        ".btn-super." + ICON_CLASS + ":active, .btn-void." + ICON_CLASS + ":active {",
+        "  animation-play-state:paused!important;",
+        "  transform:translateY(1px) scale(.93)!important;",
+        "  filter:brightness(.92)!important;",
+        "}",
+        "@keyframes mb-super-icon-cooldown-spin { to { transform:rotate(360deg); } }",
+        ".btn-super." + ICON_CLASS + "." + COOLDOWN_CLASS + "::before,",
+        ".btn-void." + ICON_CLASS + "." + COOLDOWN_CLASS + "::before {",
+        '  content:"";position:absolute;inset:3px;border:2px solid transparent;',
+        "  border-top-color:rgba(255,255,255,.95);border-right-color:rgba(255,255,255,.42);",
+        "  border-radius:50%;animation:mb-super-icon-cooldown-spin 1.1s linear infinite;",
+        "  pointer-events:none;z-index:1;",
+        "}",
+        ".btn-super." + ICON_CLASS + "." + EMPTY_CLASS + ", .btn-void." + ICON_CLASS + "." + EMPTY_CLASS + " {",
+        "  animation:none!important;",
+        "}",
+        "@media (prefers-reduced-motion:reduce) {",
+        "  .btn-super." + ICON_CLASS + ", .btn-void." + ICON_CLASS + " { animation:none!important;transition:none!important; }",
+        "  .btn-super." + ICON_CLASS + "." + COOLDOWN_CLASS + "::before, .btn-void." + ICON_CLASS + "." + COOLDOWN_CLASS + "::before { animation:none!important; }",
         "}",
         ".btn-super." + ICON_CLASS + "." + COOLDOWN_CLASS + ",",
         ".btn-void." + ICON_CLASS + "." + COOLDOWN_CLASS + " {",
@@ -130,21 +159,34 @@
     ].join("\n");
     (document.head || document.documentElement).appendChild(style);
 
-    // У Антиспиральщика иконки не пульсируют и не подсвечиваются при наведении.
+    // У Антиспиральщика остаётся движение, но без свечения и теней.
     var antiSpiralStyle = document.createElement("style");
     antiSpiralStyle.id = "mbAntiSpiralIconNoHighlight";
     antiSpiralStyle.textContent = [
-        "#superBtn." + ANTI_SPIRAL_ICON_CLASS + ",",
-        "#antiSpiralVoidSkillBtn." + ANTI_SPIRAL_ICON_CLASS + " {",
-        "  animation:none!important;box-shadow:none!important;",
+        "#superBtn." + ANTI_SPIRAL_ICON_CLASS + "." + READY_CLASS + ",",
+        "#antiSpiralVoidSkillBtn." + ANTI_SPIRAL_ICON_CLASS + "." + READY_CLASS + " {",
+        "  animation:mb-anti-spiral-icon-float 3s ease-in-out infinite;",
+        "  box-shadow:none!important;",
+        "}",
+        "@keyframes mb-anti-spiral-icon-float {",
+        "  0%,100% { transform:translateY(0) scale(1); }",
+        "  50% { transform:translateY(-1.5px) scale(1.018); }",
         "}",
         "#superBtn." + ANTI_SPIRAL_ICON_CLASS + ":hover,",
         "#antiSpiralVoidSkillBtn." + ANTI_SPIRAL_ICON_CLASS + ":hover {",
-        "  animation:none!important;box-shadow:none!important;transform:none!important;",
+        "  animation-play-state:paused!important;",
+        "  transform:translateY(-2px) scale(1.055)!important;",
+        "  filter:brightness(1.08)!important;box-shadow:none!important;",
         "}",
         "#superBtn." + ANTI_SPIRAL_ICON_CLASS + ":active,",
         "#antiSpiralVoidSkillBtn." + ANTI_SPIRAL_ICON_CLASS + ":active {",
-        "  box-shadow:none!important;",
+        "  animation-play-state:paused!important;",
+        "  transform:translateY(1px) scale(.94)!important;",
+        "  filter:brightness(.94)!important;box-shadow:none!important;",
+        "}",
+        "@media (prefers-reduced-motion:reduce) {",
+        "  #superBtn." + ANTI_SPIRAL_ICON_CLASS + ",",
+        "  #antiSpiralVoidSkillBtn." + ANTI_SPIRAL_ICON_CLASS + " { animation:none!important;transition:none!important; }",
         "}"
     ].join("\n");
     (document.head || document.documentElement).appendChild(antiSpiralStyle);
@@ -360,7 +402,7 @@
     }
 
     function clearIcon(button) {
-        button.classList.remove(ICON_CLASS, COOLDOWN_CLASS, EMPTY_CLASS);
+        button.classList.remove(ICON_CLASS, COOLDOWN_CLASS, EMPTY_CLASS, READY_CLASS);
         button.style.removeProperty("--mb-super-icon-image");
         button.removeAttribute("data-mb-cooldown");
         button.removeAttribute("aria-label");
@@ -416,6 +458,7 @@
 
             button.classList.toggle(COOLDOWN_CLASS, cooldownSeconds > 0);
             button.classList.toggle(EMPTY_CLASS, isEmpty);
+            button.classList.toggle(READY_CLASS, cooldownSeconds <= 0 && !isEmpty);
             button.setAttribute("data-mb-cooldown", cooldownSeconds > 0 ? cooldownSeconds + "с" : "");
             button.setAttribute("aria-label", buttonConfig.label || characterName);
             button.title = cooldownSeconds > 0
