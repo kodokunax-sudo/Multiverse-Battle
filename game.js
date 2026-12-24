@@ -1997,14 +1997,14 @@ function loadGameData(d) {
                 damageGrowth: 0.004,
                 speedGrowth: 0.0001,
                 maxSpeed: 12,
-                desc: "За каждую победу: +0,5% HP, +0,4% урона и +0,01% скорости (макс. скорость 12)"
+                desc: "За каждую победу: исходный прирост +0,5% HP, +0,4% урона и +0,01% скорости; эффективность каждого прироста постепенно снижается до 10% от исходной (макс. скорость 12)"
             };
             card.superAbility = {
                 name: "ПАССИВКА: АДАПТАЦИЯ",
                 desc: "Адаптация работает в боях с обычными и уникальными боссами: если Карс получает попадания с интервалом не более 2 секунд на протяжении 2 секунд, он получает +35% к скорости и 35% снижения входящего урона. Эффекты сохраняются, пока попадания продолжаются с таким интервалом, и исчезают через 2 секунды после последнего попадания. Если Карс не получает урон 8 секунд, его урон по боссу увеличивается на 50%. При HP ниже 40% восстанавливает 2% максимального HP каждые 4 секунды, пока HP не достигнет 40%.",
                 passive: true
             };
-            card.desc = "Совершенное существо, вобравшее способности практически всех форм жизни. Пассивка «Эволюция»: после каждой победы HP растёт на 0,5%, урон на 0,4%, скорость на 0,01% до предела 12. СУПЕР-ПАССИВКА «Адаптация» действует против обычных и уникальных боссов: серия попаданий с интервалом не более 2 секунд на протяжении 2 секунд даёт +35% скорости и 35% снижения входящего урона; через 2 секунды без попаданий эффекты исчезают. 8 секунд без полученного урона дают +50% урона по боссу. При HP ниже 40% Карс восстанавливает 2% максимального HP каждые 4 секунды до отметки 40%.";
+            card.desc = "Совершенное существо, вобравшее способности практически всех форм жизни. Пассивка «Эволюция»: после каждой победы HP, урон и скорость получают исходный прирост 0,5%, 0,4% и 0,01% соответственно; эффективность каждого прироста постепенно снижается до 10% от исходной, а скорость ограничена значением 12. СУПЕР-ПАССИВКА «Адаптация» действует против обычных и уникальных боссов: серия попаданий с интервалом не более 2 секунд на протяжении 2 секунд даёт +35% скорости и 35% снижения входящего урона; через 2 секунды без попаданий эффекты исчезают. 8 секунд без полученного урона дают +50% урона по боссу. При HP ниже 40% Карс восстанавливает 2% максимального HP каждые 4 секунды до отметки 40%.";
         }
     }); 
     myCards.forEach(function(card) {
@@ -5577,11 +5577,62 @@ function victory() {
             const speedGrowth = Math.max(0, Number(karsAbility.speedGrowth) || 0);
             const maxSpeed = Math.max(0, Number(karsAbility.maxSpeed) || 12);
 
-            if (hpGrowth > 0) karsCard.hp = Math.max(0, Number(karsCard.hp) || 0) * (1 + hpGrowth);
-            if (damageGrowth > 0) karsCard.damage = Math.max(0, Number(karsCard.damage) || 0) * (1 + damageGrowth);
+            // Базовые характеристики берём из шаблона, чтобы перенести уже
+            // накопленный линейный прирост старых сохранений без потери статов.
+            let karsBaseTemplate = null;
+            if (typeof customCardTemplates !== "undefined" && customCardTemplates) {
+                const rarities = Object.keys(customCardTemplates);
+                for (let ri = 0; ri < rarities.length; ri++) {
+                    const templates = customCardTemplates[rarities[ri]];
+                    if (!Array.isArray(templates)) continue;
+                    karsBaseTemplate = templates.find(t => t && t.name === karsCard.name) || null;
+                    if (karsBaseTemplate) break;
+                }
+            }
+
+            const baseHp = Number(karsCard._mbKarsBaseHp) > 0
+                ? Number(karsCard._mbKarsBaseHp) : Math.max(0.000001, Number(karsBaseTemplate && karsBaseTemplate.hp) || 490);
+            const baseDamage = Number(karsCard._mbKarsBaseDamage) > 0
+                ? Number(karsCard._mbKarsBaseDamage) : Math.max(0.000001, Number(karsBaseTemplate && karsBaseTemplate.damage) || 310);
+            const baseSpeed = Number(karsCard._mbKarsBaseSpeed) > 0
+                ? Number(karsCard._mbKarsBaseSpeed) : Math.max(0.000001, Number(karsBaseTemplate && karsBaseTemplate.speed) || 2.65);
+
+            let hpBonus = Number(karsCard._mbKarsHpGrowthBonus);
+            if (!Number.isFinite(hpBonus)) {
+                hpBonus = Math.max(0, (Number(karsCard.hp) || baseHp) / baseHp - 1);
+            }
+            let damageBonus = Number(karsCard._mbKarsDamageGrowthBonus);
+            if (!Number.isFinite(damageBonus)) {
+                damageBonus = Math.max(0, (Number(karsCard.damage) || baseDamage) / baseDamage - 1);
+            }
+            let speedBonus = Number(karsCard._mbKarsSpeedGrowthBonus);
+            if (!Number.isFinite(speedBonus)) {
+                speedBonus = Math.max(0, (Number(karsCard.speed) || baseSpeed) / baseSpeed - 1);
+            }
+
+            karsCard._mbKarsBaseHp = baseHp;
+            karsCard._mbKarsBaseDamage = baseDamage;
+            karsCard._mbKarsBaseSpeed = baseSpeed;
+
+            if (hpGrowth > 0) {
+                hpBonus += mbGetDiminishingGrowthIncrement(hpGrowth, hpBonus);
+                karsCard._mbKarsHpGrowthBonus = hpBonus;
+                karsCard.hp = baseHp * (1 + hpBonus);
+            }
+            if (damageGrowth > 0) {
+                damageBonus += mbGetDiminishingGrowthIncrement(damageGrowth, damageBonus);
+                karsCard._mbKarsDamageGrowthBonus = damageBonus;
+                karsCard.damage = baseDamage * (1 + damageBonus);
+            }
             if (speedGrowth > 0) {
-                const currentSpeed = Math.max(0, Number(karsCard.speed) || 0);
-                karsCard.speed = Math.min(maxSpeed, currentSpeed * (1 + speedGrowth));
+                const maxSpeedBonus = Math.max(0, maxSpeed / baseSpeed - 1);
+                speedBonus = Math.min(maxSpeedBonus, Math.max(0, speedBonus));
+                if (speedBonus < maxSpeedBonus) {
+                    speedBonus += mbGetDiminishingGrowthIncrement(speedGrowth, speedBonus);
+                }
+                speedBonus = Math.min(maxSpeedBonus, speedBonus);
+                karsCard._mbKarsSpeedGrowthBonus = speedBonus;
+                karsCard.speed = Math.min(maxSpeed, baseSpeed * (1 + speedBonus));
             }
             karsEvolutionChanged = true;
         });
