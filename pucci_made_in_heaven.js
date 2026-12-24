@@ -139,7 +139,9 @@
 
     function consumeUniqueCharge(ctx) {
         if (!ctx || ctx.type === "arena" || isTestUltimate() || window.__mbBossTestMode) return true;
-
+        if (typeof window.MBConsumeUniqueSuperCharge === "function") {
+            return window.MBConsumeUniqueSuperCharge(CARD_NAME, ctx.type);
+        }
         var charges = null;
         try {
             charges = typeof window.getHeroCurrentCharges === "function"
