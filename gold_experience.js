@@ -438,7 +438,7 @@
         } catch (e) {}
         var arena = window.arenaActive === true;
         try { if (typeof arenaActive !== "undefined" && arenaActive === true) arena = true; } catch (e) {}
-        return { unique: unique !== null && unique !== false, bossType: unique, arena: arena, active: unique !== null && unique !== false || arena };
+        return { unique: unique !== null && unique !== false && unique !== "kaido", bossType: unique, arena: arena, active: unique !== null && unique !== false || arena };
     }
 
     function getContext() {
