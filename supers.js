@@ -5057,80 +5057,32 @@ window.MBGetSuperIconRuntimeState = function (characterName) {
     var isBossTestUltimate = typeof window !== "undefined" &&
         !!window.__mbBossTestMode && window.__mbBossTestAbilityMode === "ultimate";
     if (isUnique && !isBossTestUltimate) ensureUniqueSuperChargesForBoss(bossType);
-
     var cooldown = _superCooldowns[characterName];
     var cooldownMs = cooldown && !cooldown.ready
         ? Math.max(0, Number(cooldown.remaining) || 0) : 0;
-    var active = _activeSuperName === characterName;
-    var chargePercent = null;
     var nowMs = Date.now();
-
-    // Gold Experience uses performance.now() for its own timers. Never compare
-    // those timestamps with Date.now(), which is a different clock.
-    if (characterName === "Джорно Джованна (Gold Experience)" ||
-        characterName === "Джорно Джованна (Gold Experience Requiem)") {
+    // These handlers own their cooldowns outside _superCooldowns.
+    if (characterName === "Джорно Джованна (Gold Experience)") {
         var geState = window.__mbGoldExperienceState;
-        if (geState) {
-            var geNow = window.performance && typeof window.performance.now === "function"
-                ? window.performance.now() : Date.now();
-            if (characterName === "Джорно Джованна (Gold Experience)") {
-                cooldownMs = Math.max(cooldownMs,
-                    Number(geState.lifeBurstCooldownUntil || 0) - geNow);
-                active = Number(geState.lifeBurstUntil || 0) > geNow;
-            } else {
-                chargePercent = Math.max(0, Math.min(100, Number(geState.charge) || 0));
-                active = Number(geState.gerUntil || 0) > geNow &&
-                    Number(geState.gerCharges || 0) > 0;
-            }
-        }
+        if (geState) cooldownMs = Math.max(cooldownMs, Number(geState.lifeBurstCooldownUntil || 0) - nowMs);
     } else if (characterName === "Энрико Пуччи (Made in Heaven)") {
         var pucciState = window.__mbPucciMadeInHeavenState;
-        if (pucciState) {
-            cooldownMs = Math.max(cooldownMs, Number(pucciState.cooldownUntil || 0) - nowMs);
-            active = !!pucciState.active;
-        }
-    } else if (characterName === "Борос") {
-        active = !!(_superState.borosHeal && _superState.borosHeal.active);
-    } else if (characterName === "Космический Гароу") {
-        active = !!_superState.garouTimeStop;
-    } else if (characterName === "Луффи: Ника, Бог Солнца") {
-        active = !!_superState.nikaActive;
-    } else if (characterName === "Антиспиральщик" || characterName === "Анти-спираль") {
-        active = !!_superState.antispiralActive;
-    } else if (characterName === "Космический Дэнди") {
-        active = !!_superState.dandyRoulette;
-    } else if (characterName === "Кайдо") {
-        active = !!(_superState.kaidoDrinking || _superState.kaidoBuffActive);
-    } else if (characterName === "Им (Правитель)") {
-        active = !!_superState.imAuraActive;
-    } else if (characterName === "Деку (100%)") {
-        active = !!_superState.dekusActive;
+        if (pucciState) cooldownMs = Math.max(cooldownMs, Number(pucciState.cooldownUntil || 0) - nowMs);
+    } else if (characterName === "Белоус" && isUnique) {
+        var wbInFollowUp = _superState.whitebeardSkillWindow > 0 &&
+            _superState.whitebeardSkillMode === "tsunami" &&
+            !_superState.whitebeardTsunamiUsed &&
+            !_superState.whitebeardSkillTsunamiActive;
+        if (!wbInFollowUp) cooldownMs = Math.max(cooldownMs, Number(_superState.whitebeardSkillCooldown || 0) * 1000);
     }
-
     var cooldownSeconds = Math.ceil(Math.max(0, cooldownMs) / 1000);
     var sharedChargeExempt = characterName === "Белоус" ||
         characterName === "Джорно Джованна (Gold Experience)" ||
         characterName === "Джорно Джованна (Gold Experience Requiem)" ||
         characterName === "Энрико Пуччи (Made in Heaven)";
-    var charges = null;
-    if (isUnique && !isBossTestUltimate && !sharedChargeExempt) {
-        var heroCurrent = getHeroCurrentCharges(characterName);
-        if (heroCurrent === null) {
-            heroCurrent = getEffectiveHeroChargeLimit(characterName, bossType);
-        }
-        var sharedCurrent = Number(window._uniqueSuperCharges);
-        if (!isFinite(sharedCurrent)) sharedCurrent = getBossChargeLimit(bossType);
-        // The icon must show the real number of usable casts, not only the
-        // character's personal counter while the shared pool is already empty.
-        charges = Math.max(0, Math.min(Number(heroCurrent) || 0, Math.max(0, sharedCurrent)));
-    }
-
-    return {
-        cooldownSeconds: cooldownSeconds,
-        charges: charges,
-        active: active,
-        chargePercent: chargePercent
-    };
+    var charges = isUnique && !isBossTestUltimate && !sharedChargeExempt
+        ? getHeroCurrentCharges(characterName) : null;
+    return { cooldownSeconds: cooldownSeconds, charges: charges };
 };
 
 function updateSuperButton() {
