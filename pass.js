@@ -179,6 +179,22 @@ function passGiveItem(id, count, label, icon) {
     return "Получено: " + label + " ×" + count + ".";
 }
 
+
+function passGiveLegendaryWeaponGacha() {
+    const open = function() {
+        if (typeof window.performLegendaryWeaponGacha !== "function" ||
+            typeof window.MBGetLegendaryWeaponPool !== "function" ||
+            !window.MBGetLegendaryWeaponPool().length) {
+            showFloatingText("Легендарная оружейная гача сейчас недоступна.", "#ff7777");
+            return;
+        }
+        window.performLegendaryWeaponGacha(true);
+    };
+    if (passBatchClaiming) passQueueBatchFollowup(open);
+    else open();
+    return "Открыта легендарная оружейная гача. Выпадет случайное легендарное оружие.";
+}
+
 function passGiveWeapon(weaponId) {
     const recipes = typeof window !== "undefined" && Array.isArray(window.WEAPON_RECIPES)
         ? window.WEAPON_RECIPES : [];
@@ -328,7 +344,7 @@ const passRewards = [
     { name: "2 секретных токена", icon: "💎💎", apply() { return passGiveTokens("secret", 2); } },
     { name: "20 000 ⭐", icon: "⭐", apply() { return passGiveStars(20000); } },
     { name: "1 секретная карта", icon: "💎", apply() { return passGiveCards("Секретная", 1, "💎", "secret"); } },
-    { name: "Дробовик «Поглотитель»", icon: "🔫", apply() { return passGiveWeapon("shotgun_l"); } },
+    { name: "Легендарная оружейная гача", icon: "🎰🔫", apply() { return passGiveLegendaryWeaponGacha(); } },
     { name: "3 эпические карты + 5 000 ⭐", icon: "🟣⭐", apply() { passGiveCards("Эпик", 3, "🟣"); passGiveStars(5000); return "Получено 3 эпические карты и 5 000 звёзд."; } },
     { name: "5 000 ⚡ + 3 легендарных токена", icon: "⚡🎰", apply() { passGivePower(5000); passGiveTokens("legendary", 3); return "Получено 5 000 очков силы и 3 легендарных токена."; } },
     { name: "Тройной опыт · 30 мин", icon: "📊", apply() { return passGiveBuff("tripleExp", 1800000, "Тройной опыт на 30 минут", "📊"); } },
