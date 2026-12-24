@@ -2853,6 +2853,21 @@ function renderAfkFarmUpgrades() {
     el.innerHTML = html;
 }
 window.buyAfkFarmUpgrade=buyAfkFarmUpgrade;window.renderAfkFarmUpgrades=renderAfkFarmUpgrades;window.buyAfkFarmUpgrade=buyAfkFarmUpgrade;window.renderAfkFarmUpgrades=renderAfkFarmUpgrades;
+// Diminishing returns for permanent per-victory card growth.
+function mbGetDiminishingGrowthIncrement(baseGrowth, accumulatedBonus) {
+    const growth = Math.max(0, Number(baseGrowth) || 0);
+    const bonus = Math.max(0, Number(accumulatedBonus) || 0);
+    return growth * Math.max(0.10, 1 / (1 + bonus));
+}
+function mbGetDiminishingGrowthBonus(baseGrowth, wins) {
+    const growth = Math.max(0, Number(baseGrowth) || 0);
+    const count = Math.max(0, Math.floor(Number(wins) || 0));
+    let bonus = 0;
+    for (let i = 0; i < count; i++) bonus += mbGetDiminishingGrowthIncrement(growth, bonus);
+    return bonus;
+}
+window.MBGetDiminishingGrowthBonus = mbGetDiminishingGrowthBonus;
+
 let cosmicGarouRetainedWins = 0;
 let recentCosmicGarouTeam = [];
 let evoProgress = { wavesSaitamaGarou:0, damageGarpKuzan:0, luffyKingUnlocked:false, sgUnlocked:false, gkUnlocked:false, sevenUnlocked:false, williamUnlocked:false, oneShotCount:0 };
@@ -5411,8 +5426,16 @@ function victory() {
 
             const speedGrowth = Math.max(0, Number(pucciAbility.speedGrowth) || 0);
             if (speedGrowth <= 0) return;
-            const currentSpeed = Math.max(0, Number(pucciCard.speed) || 0);
-            pucciCard.speed = currentSpeed * (1 + speedGrowth);
+            const baseSpeed = Number.isFinite(Number(pucciCard._mbPucciBaseSpeed))
+                ? Math.max(0, Number(pucciCard._mbPucciBaseSpeed)) : 3.2;
+            if (!Number.isFinite(Number(pucciCard._mbPucciGrowthBonus))) {
+                pucciCard._mbPucciBaseSpeed = baseSpeed;
+                pucciCard._mbPucciGrowthBonus = Math.max(0, (Number(pucciCard.speed) || baseSpeed) / Math.max(0.000001, baseSpeed) - 1);
+            }
+            const increment = mbGetDiminishingGrowthIncrement(speedGrowth, pucciCard._mbPucciGrowthBonus);
+            pucciCard._mbPucciGrowthBonus += increment;
+            pucciCard._mbPucciBaseSpeed = baseSpeed;
+            pucciCard.speed = baseSpeed * (1 + pucciCard._mbPucciGrowthBonus);
             karsEvolutionChanged = true;
         });
     }
@@ -5428,7 +5451,13 @@ function victory() {
             if (!Number.isFinite(drinkTeaCard._drinkTeaBaseHp)) {
                 drinkTeaCard._drinkTeaBaseHp = Number(drinkTeaCard.hp) || 0;
             }
-            drinkTeaCard.hp = (Number(drinkTeaCard.hp) || 0) * 1.001;
+            if (!Number.isFinite(Number(drinkTeaCard._drinkTeaGrowthBonus))) {
+                const baseHp = Math.max(0.000001, Number(drinkTeaCard._drinkTeaBaseHp) || 0);
+                drinkTeaCard._drinkTeaGrowthBonus = Math.max(0, (Number(drinkTeaCard.hp) || baseHp) / baseHp - 1);
+            }
+            const teaIncrement = mbGetDiminishingGrowthIncrement(0.001, drinkTeaCard._drinkTeaGrowthBonus);
+            drinkTeaCard._drinkTeaGrowthBonus += teaIncrement;
+            drinkTeaCard.hp = drinkTeaCard._drinkTeaBaseHp * (1 + drinkTeaCard._drinkTeaGrowthBonus);
         }
     });
     addExp(isBoss ? 25 : 5); 
@@ -5625,6 +5654,7 @@ function defeat() {
             Number.isFinite(drinkTeaCard._drinkTeaBaseHp)) {
             drinkTeaCard.hp = drinkTeaCard._drinkTeaBaseHp;
             delete drinkTeaCard._drinkTeaBaseHp;
+            delete drinkTeaCard._drinkTeaGrowthBonus;
             drinkTeaGrowthReset = true;
         }
     });
