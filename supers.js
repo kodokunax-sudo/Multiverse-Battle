@@ -15,9 +15,12 @@
 const SUPER_DEFAULT_CHARGES = 3;
 
 const SUPER_CHARGES_PER_BOSS = {
-    'stone':   3,
-    'waystar': 3,
-    'rwb':     5,
+    'stone':      3,
+    'stoneSuper': 3,
+    'waystar':    3,
+    'rwb':        5,
+    'antispiral': 3,
+    'kaido':      3,
 };
 
 const SUPER_CHARGES_PER_HERO = {
@@ -271,6 +274,55 @@ function resetHeroCharges(bossId) {
 
     console.log("[SUPER] Сброс зарядов для босса " + bossId + " (лимит босса: " + bossLimit + ")");
 }
+
+function ensureUniqueSuperChargesForBoss(bossId) {
+    if (!bossId || (typeof window !== "undefined" && window.__mbBossTestMode)) return;
+    if (window._uniqueSuperBossId !== bossId) {
+        window._uniqueSuperBossId = bossId;
+        resetHeroCharges(bossId);
+    }
+    if (typeof window._uniqueSuperCharges !== "number" || !isFinite(window._uniqueSuperCharges)) {
+        window._uniqueSuperCharges = getBossChargeLimit(bossId);
+    }
+    if (typeof window._uniqueSuperMaxCharges !== "number" || !isFinite(window._uniqueSuperMaxCharges)) {
+        window._uniqueSuperMaxCharges = getBossChargeLimit(bossId);
+    }
+}
+
+function canConsumeUniqueSuperCharge(heroName, bossId, quiet) {
+    if (!bossId || (typeof window !== "undefined" && window.__mbBossTestMode)) return true;
+    ensureUniqueSuperChargesForBoss(bossId);
+    var current = getHeroCurrentCharges(heroName);
+    if (current === null) {
+        current = getEffectiveHeroChargeLimit(heroName, bossId);
+        setHeroCurrentCharges(heroName, current);
+    }
+    var shared = Number(window._uniqueSuperCharges);
+    if (current > 0 && shared > 0) return true;
+    if (!quiet && typeof showFloatingText === "function") {
+        if (current <= 0) {
+            var limit = getEffectiveHeroChargeLimit(heroName, bossId);
+            showFloatingText("❌ " + heroName + ": заряды SUPER закончились (" + limit + "/" + limit + ")", "#ff3333");
+        } else {
+            showFloatingText("❌ Общие заряды SUPER закончились!", "#ff3333");
+        }
+    }
+    return false;
+}
+
+function consumeUniqueSuperCharge(heroName, bossId) {
+    if (!canConsumeUniqueSuperCharge(heroName, bossId, false)) return false;
+    if (!bossId || (typeof window !== "undefined" && window.__mbBossTestMode)) return true;
+    var current = getHeroCurrentCharges(heroName);
+    if (current === null) current = getEffectiveHeroChargeLimit(heroName, bossId);
+    setHeroCurrentCharges(heroName, Math.max(0, Number(current) - 1));
+    window._uniqueSuperCharges = Math.max(0, Number(window._uniqueSuperCharges) - 1);
+    return true;
+}
+
+window.MBEnsureUniqueSuperChargesForBoss = ensureUniqueSuperChargesForBoss;
+window.MBCanConsumeUniqueSuperCharge = canConsumeUniqueSuperCharge;
+window.MBConsumeUniqueSuperCharge = consumeUniqueSuperCharge;
 
 window.MBPreserveGarouChargesForUniqueBossRetry = function(bossId) {
     try {
@@ -3058,6 +3110,8 @@ function whitebeardSkillStrike() {
         if (typeof showFloatingText === "function") showFloatingText("⏳ УДАР: " + Math.ceil(_superState.whitebeardSkillCooldown) + "с", "#ffaa00");
         return;
     }
+    var whitebeardBossType = isUniqueBossActive();
+    if (whitebeardBossType && !consumeUniqueSuperCharge("Белоус", whitebeardBossType)) return;
 
     var c = getBossContext();
     if (!c) return;
@@ -3249,6 +3303,15 @@ function updateWhitebeardSkillButton() {
         return;
     }
 
+    var wbTestUltimate = !!(window.__mbBossTestMode && window.__mbBossTestAbilityMode === "ultimate");
+    if (uniqueBoss && !wbTestUltimate &&
+        !canConsumeUniqueSuperCharge("Белоус", uniqueBoss, true)) {
+        btn.disabled = true;
+        btn.textContent = "❌ SUPER: ЗАРЯДЫ ИСЧЕРПАНЫ";
+        btn.style.background = "#333";
+        btn.style.animation = "none";
+        return;
+    }
     if (_superState.whitebeardSkillCooldown > 0) {
         btn.disabled = true;
         btn.textContent = "⏳ БЕЛОУС: УДАР (" + Math.ceil(_superState.whitebeardSkillCooldown) + "с)";
@@ -4794,7 +4857,7 @@ function toggleSuper() {
         return;
     }
     var bossType = isUniqueBossActive();
-    var isUnique = bossType !== null && bossType !== "kaido";
+    var isUnique = bossType !== null;
     var isArena = bossType === "kaido" || (typeof arenaActive !== 'undefined' && arenaActive);
 
     if (!isUnique && !isArena) return;
@@ -4853,21 +4916,9 @@ function toggleSuper() {
         }
     }
 
-    if (isUnique && !isBossTestUltimate) {
-        if (getHeroCurrentCharges(mainCard.name) === null) {
-            var limit = getEffectiveHeroChargeLimit(mainCard.name, bossType);
-            setHeroCurrentCharges(mainCard.name, limit);
-        }
-        var heroCharges = getHeroCurrentCharges(mainCard.name);
-        if (heroCharges <= 0) {
-            var limit2 = getEffectiveHeroChargeLimit(mainCard.name, bossType);
-            if (typeof showFloatingText === 'function') showFloatingText("❌ " + mainCard.name + ": заряды кончились (" + limit2 + "/" + limit2 + ")", "#ff3333");
-            return;
-        }
-        if (window._uniqueSuperCharges <= 0) {
-            if (typeof showFloatingText === 'function') showFloatingText("❌ Общие заряды кончились!", "#ff3333");
-            return;
-        }
+    if (isUnique && !isBossTestUltimate && _activeSuperName !== mainCard.name) {
+        ensureUniqueSuperChargesForBoss(bossType);
+        if (!canConsumeUniqueSuperCharge(mainCard.name, bossType, false)) return;
     }
 
     var ab = superAbilities[mainCard.name];
@@ -4877,10 +4928,7 @@ function toggleSuper() {
             if (typeof showFloatingText === 'function') showFloatingText("⏳ Ураган: " + Math.ceil(_allmightHurricaneCooldown) + "с", "#ffaa00");
             return;
         }
-        if (isUnique && !isBossTestUltimate) {
-            consumeHeroCharge(mainCard.name, bossType);
-            window._uniqueSuperCharges--;
-        }
+        if (isUnique && !isBossTestUltimate && !consumeUniqueSuperCharge(mainCard.name, bossType)) return;
         activateAllmightHurricane();
         updateSuperButton();
         return;
@@ -4888,10 +4936,7 @@ function toggleSuper() {
 
     if (mainCard.name === "Деку (100%)") {
         if (!_superState.dekusActive) {
-            if (isUnique && !isBossTestUltimate) {
-                consumeHeroCharge(mainCard.name, bossType);
-                window._uniqueSuperCharges--;
-            }
+            if (isUnique && !isBossTestUltimate && !consumeUniqueSuperCharge(mainCard.name, bossType)) return;
             var abDeku = superAbilities["Деку (100%)"];
             abDeku.onActivate();
             _activeSuperName = "Деку (100%)";
@@ -4920,10 +4965,8 @@ function toggleSuper() {
         return;
     }
 
-    if (isUnique && !isBossTestUltimate) {
-        consumeHeroCharge(mainCard.name, bossType);
-        window._uniqueSuperCharges--;
-    }
+    if (isUnique && !isBossTestUltimate && !ab.toggleable &&
+        !consumeUniqueSuperCharge(mainCard.name, bossType)) return;
 
     if (mainCard.name === "Антиспиральщик") {
         var consumedAvoids = typeof window.MBAntiSpiralConsumeAvoidCounter === "function"
@@ -4954,6 +4997,8 @@ function toggleSuper() {
             _activeSuperName = null;
             startCooldown(mainCard.name, ab.cooldown);
         } else {
+            if (isUnique && !isBossTestUltimate &&
+                !consumeUniqueSuperCharge(mainCard.name, bossType)) return;
             if (_activeSuperName && superAbilities[_activeSuperName] && superAbilities[_activeSuperName].onDeactivate) {
                 superAbilities[_activeSuperName].onDeactivate();
             }
@@ -5021,18 +5066,31 @@ window.MBGetSuperIconCurrentCard = function () {
 };
 window.MBGetSuperIconRuntimeState = function (characterName) {
     var bossType = isUniqueBossActive();
-    var isUnique = bossType !== null && bossType !== "kaido";
+    var isUnique = bossType !== null;
     var isBossTestUltimate = typeof window !== "undefined" &&
         !!window.__mbBossTestMode && window.__mbBossTestAbilityMode === "ultimate";
+    if (isUnique && !isBossTestUltimate) ensureUniqueSuperChargesForBoss(bossType);
     var cooldown = _superCooldowns[characterName];
-    var cooldownSeconds = cooldown && !cooldown.ready
-        ? Math.ceil(Math.max(0, Number(cooldown.remaining) || 0) / 1000) : 0;
-    var charges = isUnique && !isBossTestUltimate
-        ? getHeroCurrentCharges(characterName) : null;
-    return {
-        cooldownSeconds: cooldownSeconds,
-        charges: charges
-    };
+    var cooldownMs = cooldown && !cooldown.ready
+        ? Math.max(0, Number(cooldown.remaining) || 0) : 0;
+    var nowMs = Date.now();
+    // These handlers own their cooldowns outside _superCooldowns.
+    if (characterName === "Джорно Джованна (Gold Experience)") {
+        var geState = window.__mbGoldExperienceState;
+        if (geState) cooldownMs = Math.max(cooldownMs, Number(geState.lifeBurstCooldownUntil || 0) - nowMs);
+    } else if (characterName === "Энрико Пуччи (Made in Heaven)") {
+        var pucciState = window.__mbPucciMadeInHeavenState;
+        if (pucciState) cooldownMs = Math.max(cooldownMs, Number(pucciState.cooldownUntil || 0) - nowMs);
+    } else if (characterName === "Белоус" && isUnique) {
+        var wbInFollowUp = _superState.whitebeardSkillWindow > 0 &&
+            _superState.whitebeardSkillMode === "tsunami" &&
+            !_superState.whitebeardTsunamiUsed &&
+            !_superState.whitebeardSkillTsunamiActive;
+        if (!wbInFollowUp) cooldownMs = Math.max(cooldownMs, Number(_superState.whitebeardSkillCooldown || 0) * 1000);
+    }
+    var cooldownSeconds = Math.ceil(Math.max(0, cooldownMs) / 1000);
+    var charges = isUnique && !isBossTestUltimate ? getHeroCurrentCharges(characterName) : null;
+    return { cooldownSeconds: cooldownSeconds, charges: charges };
 };
 
 function updateSuperButton() {
@@ -5051,7 +5109,7 @@ function updateSuperButton() {
     var forceWaystarNikaSuper = isWaystarNikaSuperForced();
     var mainCard = getSuperMainCardForCurrentFight();
     var bossType = isUniqueBossActive();
-    var isUnique = bossType !== null && bossType !== "kaido";
+    var isUnique = bossType !== null;
     var isArena = bossType === "kaido" || (typeof arenaActive !== 'undefined' && arenaActive);
     var isBossTestUltimate = typeof window !== "undefined" && !!window.__mbBossTestMode &&
         window.__mbBossTestAbilityMode === "ultimate";
@@ -5072,9 +5130,13 @@ function updateSuperButton() {
             btn.disabled = !!testWb.whitebeardTsunamiUsed || !!testWb.whitebeardSkillTsunamiActive;
             btn.textContent = testWb.whitebeardTsunamiUsed ? "✅ ЦУНАМИ ЗАПУЩЕНО" : "🌊 SUPER: ЦУНАМИ (" + Math.ceil(testWb.whitebeardSkillWindow) + "с)";
             btn.style.background = "linear-gradient(135deg,#00ccff,#0066aa)"; btn.style.animation = btn.disabled ? "none" : "superPulse 2s infinite";
+        } else if (!isBossTestUltimate && isUnique &&
+            !canConsumeUniqueSuperCharge("Белоус", bossType, true)) {
+            btn.disabled = true; btn.textContent = "❌ SUPER: ЗАРЯДЫ ИСЧЕРПАНЫ"; btn.style.background = "#333"; btn.style.animation = "none";
         } else if (testWb.whitebeardSkillCooldown > 0) {
             btn.disabled = true; btn.textContent = "⏳ SUPER: БЕЛОУС (" + Math.ceil(testWb.whitebeardSkillCooldown) + "с)"; btn.style.background = "#555"; btn.style.animation = "none";
         } else {
+            btn.disabled = false;
             btn.textContent = "⚡ SUPER: БЕЛОУС · УДАР"; btn.style.background = "linear-gradient(135deg,#00ccff,#0066aa)"; btn.style.animation = "superPulse 2s infinite";
         }
         return;
@@ -5265,6 +5327,7 @@ function updateSuperButton() {
         if (btn2) btn2.style.display = "none";
         if (btnDeact) btnDeact.style.display = "none";
 
+        if (!isBossTestUltimate) ensureUniqueSuperChargesForBoss(bossType);
         var heroLimit = isBossTestUltimate ? 999 : getEffectiveHeroChargeLimit(mainCard.name, bossType);
         var heroCurrent = isBossTestUltimate ? 999 : getHeroCurrentCharges(mainCard.name);
         if (!isBossTestUltimate && heroCurrent === null) {
@@ -5273,6 +5336,7 @@ function updateSuperButton() {
         }
 
         var chargesText = isBossTestUltimate ? "[ТЕСТ]" : "[" + heroCurrent + "/" + heroLimit + "]";
+        btn.disabled = false;
 
         if (mainCard.name === "Деку (100%)") {
             if (!_superState.dekusActive) {
@@ -5330,8 +5394,9 @@ function updateSuperButton() {
             btn.textContent = "⏳ " + abU.name + " (" + secU + "с) " + chargesText;
             btn.style.background = "#555";
             btn.style.animation = "none";
-        } else if (heroCurrent <= 0) {
-            btn.textContent = "❌ ЗАРЯДЫ КОНЧИЛИСЬ " + chargesText;
+            btn.disabled = true;
+        } else if (heroCurrent <= 0 || window._uniqueSuperCharges <= 0) {
+            btn.textContent = heroCurrent <= 0 ? "❌ ЗАРЯДЫ КОНЧИЛИСЬ " + chargesText : "❌ ОБЩИЕ ЗАРЯДЫ КОНЧИЛИСЬ";
             btn.style.background = "#333";
             btn.style.animation = "none";
             btn.disabled = true;
@@ -8396,7 +8461,7 @@ function renderSuperVisuals(renderContext) {
 setInterval(function() {
     try {
         var bossType = isUniqueBossActive();
-        if (bossType && bossType !== "kaido") {
+        if (bossType) {
             if (window._uniqueSuperBossId !== bossType) {
                 window._uniqueSuperBossId = bossType;
                 resetHeroCharges(bossType);
@@ -8570,6 +8635,9 @@ window.getEffectiveHeroChargeLimit = getEffectiveHeroChargeLimit;
 window.getHeroCurrentCharges = getHeroCurrentCharges;
 window.setHeroCurrentCharges = setHeroCurrentCharges;
 window.resetHeroCharges = resetHeroCharges;
+window.MBEnsureUniqueSuperChargesForBoss = ensureUniqueSuperChargesForBoss;
+window.MBCanConsumeUniqueSuperCharge = canConsumeUniqueSuperCharge;
+window.MBConsumeUniqueSuperCharge = consumeUniqueSuperCharge;
 window.SUPER_DEFAULT_CHARGES = SUPER_DEFAULT_CHARGES;
 window.SUPER_CHARGES_PER_BOSS = SUPER_CHARGES_PER_BOSS;
 window.SUPER_CHARGES_PER_HERO = SUPER_CHARGES_PER_HERO;
