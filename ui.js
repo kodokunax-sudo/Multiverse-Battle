@@ -90,34 +90,49 @@ function renderMyCards() {
         return; 
     } 
     
-    let filtered = myCards.map((cd, idx) => ({ cd, idx }));
-    if (typeof cardFilter !== 'undefined') {
-        if (cardFilter.search) {
-            filtered = filtered.filter(item => item.cd.name.toLowerCase().includes(cardFilter.search));
+    var searchQuery = typeof cardFilter !== "undefined" ? String(cardFilter.search || "") : "";
+    var selectedRarity = typeof cardFilter !== "undefined" ? (cardFilter.rarity || "all") : "all";
+    var sortMode = typeof cardFilter !== "undefined" ? (cardFilter.sort || "default") : "default";
+    var filtered = [];
+
+    // One pass applies both filters and creates only one lightweight index record per match.
+    for (var cardIndex = 0; cardIndex < myCards.length; cardIndex++) {
+        var sourceCard = myCards[cardIndex];
+        if (!sourceCard) continue;
+        if (searchQuery && String(sourceCard.name || "").toLowerCase().indexOf(searchQuery) === -1) continue;
+        if (selectedRarity !== "all" && !matchesCardRarityFilter(sourceCard, selectedRarity)) continue;
+        filtered.push({ cd: sourceCard, idx: cardIndex });
+    }
+
+    // Expensive sort keys are calculated once per card, not repeatedly inside O(n log n) comparisons.
+    if (sortMode === "power_desc" || sortMode === "power_asc") {
+        for (var powerIndex = 0; powerIndex < filtered.length; powerIndex++) {
+            filtered[powerIndex].sortValue = typeof getCardOverallPower === "function"
+                ? getCardOverallPower(filtered[powerIndex].cd) : 0;
         }
-        if (cardFilter.rarity && cardFilter.rarity !== 'all') {
-            filtered = filtered.filter(item => matchesCardRarityFilter(item.cd, cardFilter.rarity));
+    } else if (sortMode === "rarity_desc") {
+        var rarityOrder = ["Обычная","Редкая","Сверх редкая","Эпик","Мифическая","Легендарная","Секретная","Звёздная","Эволюционная","Босс"];
+        for (var rarityIndex = 0; rarityIndex < filtered.length; rarityIndex++) {
+            filtered[rarityIndex].sortValue = rarityOrder.indexOf(filtered[rarityIndex].cd.rarity);
         }
-        if (cardFilter.sort !== 'default') {
-            filtered.sort((a, b) => {
-                let ca = a.cd, cb = b.cd;
-                switch(cardFilter.sort) {
-                    case 'dmg_desc': return cb.damage - ca.damage;
-                    case 'dmg_asc': return ca.damage - cb.damage;
-                    case 'power_desc': return (typeof getCardOverallPower === 'function' ? getCardOverallPower(cb) : 0) - (typeof getCardOverallPower === 'function' ? getCardOverallPower(ca) : 0);
-                    case 'power_asc': return (typeof getCardOverallPower === 'function' ? getCardOverallPower(ca) : 0) - (typeof getCardOverallPower === 'function' ? getCardOverallPower(cb) : 0);
-                    case 'hp_desc': return cb.hp - ca.hp;
-                    case 'speed_desc': return (cb.speed || 0.5) - (ca.speed || 0.5);
-                    case 'rarity_desc': {
-                        let order = ["Обычная","Редкая","Сверх редкая","Эпик","Мифическая","Легендарная","Секретная","Звёздная","Эволюционная","Босс"];
-                        return order.indexOf(cb.rarity) - order.indexOf(ca.rarity);
-                    }
-                    case 'mastery_desc': return (cb.mastery || 1) - (ca.mastery || 1);
-                    case 'name_asc': return ca.name.localeCompare(cb.name);
-                    default: return 0;
-                }
-            });
-        }
+    }
+
+    if (sortMode !== "default") {
+        filtered.sort(function(a, b) {
+            var ca = a.cd, cb = b.cd;
+            switch (sortMode) {
+                case "dmg_desc": return cb.damage - ca.damage;
+                case "dmg_asc": return ca.damage - cb.damage;
+                case "power_desc": return b.sortValue - a.sortValue;
+                case "power_asc": return a.sortValue - b.sortValue;
+                case "hp_desc": return cb.hp - ca.hp;
+                case "speed_desc": return (cb.speed || 0.5) - (ca.speed || 0.5);
+                case "rarity_desc": return b.sortValue - a.sortValue;
+                case "mastery_desc": return (cb.mastery || 1) - (ca.mastery || 1);
+                case "name_asc": return String(ca.name || "").localeCompare(String(cb.name || ""));
+                default: return 0;
+            }
+        });
     }
     
     if (shownEl) shownEl.innerText = filtered.length;
