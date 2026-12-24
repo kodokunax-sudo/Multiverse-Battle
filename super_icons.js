@@ -85,17 +85,25 @@
         "  width:64px!important;height:64px!important;min-width:64px!important;",
         "  flex:0 0 64px!important;padding:0!important;box-sizing:border-box;",
         "  border:0!important;border-radius:0!important;outline:0!important;",
-        "  clip-path:none!important;",
+        "  clip-path:inset(0)!important;",
         "  background:transparent!important;",
         "  background-color:transparent!important;",
         "  background-image:var(--mb-super-icon-image)!important;",
-        "  background-position:center!important;background-size:contain!important;",
+        "  background-position:center center!important;background-size:auto 100%!important;",
         "  background-repeat:no-repeat!important;",
         "  color:transparent!important;font-size:0!important;line-height:0!important;",
         "  text-shadow:none!important;overflow:hidden;position:relative;",
-        "  image-rendering:pixelated;image-rendering:crisp-edges;",
+        "  image-rendering:auto;",
         "  touch-action:manipulation;",
         "  -webkit-appearance:none;appearance:none;",
+        "}",
+        ".btn-super." + ICON_CLASS + ":hover, .btn-void." + ICON_CLASS + ":hover,",
+        ".btn-super." + ICON_CLASS + ":active, .btn-void." + ICON_CLASS + ":active {",
+        "  transform:none!important;box-shadow:none!important;",
+        "}",
+        ".btn-super." + ICON_CLASS + ":not(." + COOLDOWN_CLASS + "):not(." + EMPTY_CLASS + "):hover,",
+        ".btn-void." + ICON_CLASS + ":not(." + COOLDOWN_CLASS + "):not(." + EMPTY_CLASS + "):hover {",
+        "  filter:none!important;",
         "}",
         ".btn-super." + ICON_CLASS + "." + COOLDOWN_CLASS + ",",
         ".btn-void." + ICON_CLASS + "." + COOLDOWN_CLASS + " {",
@@ -132,11 +140,11 @@
         "}",
         "#superBtn." + ANTI_SPIRAL_ICON_CLASS + ":hover,",
         "#antiSpiralVoidSkillBtn." + ANTI_SPIRAL_ICON_CLASS + ":hover {",
-        "  animation:none!important;box-shadow:none!important;filter:none!important;transform:none!important;",
+        "  animation:none!important;box-shadow:none!important;transform:none!important;",
         "}",
         "#superBtn." + ANTI_SPIRAL_ICON_CLASS + ":active,",
         "#antiSpiralVoidSkillBtn." + ANTI_SPIRAL_ICON_CLASS + ":active {",
-        "  box-shadow:none!important;filter:none!important;",
+        "  box-shadow:none!important;",
         "}"
     ].join("\n");
     (document.head || document.documentElement).appendChild(antiSpiralStyle);
@@ -304,47 +312,38 @@
     }
 
     function getCurrentCharacterName() {
-        var candidates = [];
-
-        function addName(value) {
-            if (typeof value === "string" && value && candidates.indexOf(value) < 0) {
-                candidates.push(value);
-            }
-        }
-        function addCard(card) {
-            if (card && typeof card.name === "string") addName(card.name);
+        function readCardName(card) {
+            if (typeof card === "string") return card;
+            return card && typeof card.name === "string" ? card.name : "";
         }
 
-        // Разные режимы игры могут возвращать карту через разные API.
-        // Сначала ищем точное совпадение среди всех источников, чтобы
-        // дополнительная карта не терялась из-за другого активного объекта.
+        // The current fight card is authoritative. Never fall through to a
+        // different, stale card just because that other card has an icon.
         try {
             if (typeof window.MBGetSuperIconCurrentCard === "function") {
-                addCard(window.MBGetSuperIconCurrentCard());
+                var currentFightCard = readCardName(window.MBGetSuperIconCurrentCard());
+                if (currentFightCard) return currentFightCard;
             }
         } catch (e) {}
         try {
             if (typeof window.getSuperMainCardForCurrentFight === "function") {
-                addCard(window.getSuperMainCardForCurrentFight());
+                var superCard = readCardName(window.getSuperMainCardForCurrentFight());
+                if (superCard) return superCard;
             }
         } catch (e) {}
         try {
             if (typeof window.getMainCard === "function") {
-                addCard(window.getMainCard());
+                var mainCard = readCardName(window.getMainCard());
+                if (mainCard) return mainCard;
             }
         } catch (e) {}
         try {
             if (typeof window.getSecretHeartMainCardName === "function") {
-                addName(window.getSecretHeartMainCardName());
+                var secretHeartCard = window.getSecretHeartMainCardName();
+                if (typeof secretHeartCard === "string" && secretHeartCard) return secretHeartCard;
             }
         } catch (e) {}
-
-        for (var i = 0; i < candidates.length; i++) {
-            if (Object.prototype.hasOwnProperty.call(SUPER_ICON_CONFIG, candidates[i])) {
-                return candidates[i];
-            }
-        }
-        return candidates.length ? candidates[0] : "";
+        return "";
     }
 
     function getRuntimeState(characterName, buttonConfig) {
@@ -410,8 +409,10 @@
             var state = getRuntimeState(characterName, buttonConfig);
             var cooldownSeconds = Math.max(0, Math.ceil(Number(state.cooldownSeconds) || 0));
             var charges = state.charges;
+            // While a cooldown is running, show its timer first. Show the empty mark
+            // only after the cooldown ends and the skill still has no charges.
             var isEmpty = charges !== null && charges !== undefined &&
-                Number.isFinite(Number(charges)) && Number(charges) <= 0;
+                Number.isFinite(Number(charges)) && Number(charges) <= 0 && cooldownSeconds <= 0;
 
             button.classList.toggle(COOLDOWN_CLASS, cooldownSeconds > 0);
             button.classList.toggle(EMPTY_CLASS, isEmpty);
