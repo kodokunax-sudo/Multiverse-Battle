@@ -5277,8 +5277,6 @@
         }
         var ctx = getContext();
         if (!ctx || typeof ctx.getHeartSpeed !== "function" || typeof ctx.setHeartSpeed !== "function") return;
-        if (combat.unique && typeof window.MBConsumeUniqueSuperCharge === "function" &&
-            !window.MBConsumeUniqueSuperCharge(card.name, combat.bossType)) return;
         var hp = Math.max(0, Number(ctx.getPlayerHp && ctx.getPlayerHp()) || 0);
         var maxHp = Math.max(1, Number(ctx.getPlayerMaxHp && ctx.getPlayerMaxHp()) || 1);
         if (hp > 0 && hp < maxHp) {
@@ -5416,8 +5414,6 @@
             toast("REQUIEM НУЖНО ЕЩЁ " + Math.ceil(100 - state.charge) + "%", "#ffe28a");
             return;
         }
-        if (combat.unique && typeof window.MBConsumeUniqueSuperCharge === "function" &&
-            !window.MBConsumeUniqueSuperCharge(card.name, combat.bossType)) return;
         state.charge = 0;
         state.gerUntil = current + GER_DURATION;
         state.gerCharges = GER_CHARGES;
