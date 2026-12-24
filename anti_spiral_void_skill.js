@@ -911,8 +911,7 @@
 
         return {
             cooldownSeconds: seconds,
-            charges: Number.isFinite(remaining) ? remaining : null,
-            active: activeField
+            charges: Number.isFinite(remaining) ? remaining : null
         };
     };
 
