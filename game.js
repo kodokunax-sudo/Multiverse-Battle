@@ -2134,8 +2134,8 @@ function loadGameData(d) {
         window._level7CardId = d.level7CardId || null;
     }
     
-    gachaDailyLimits = Object.assign({ common:0, rare:0, superRare:0, epic:0, mythic:0, legendary:0, secret:0, star:0 }, d.gachaDailyLimits || {});
-    gachaDailyMax = Object.assign({ common:50, rare:35, superRare:25, epic:20, mythic:15, legendary:15, secret:4, star:2 }, d.gachaDailyMax || {}, { superRare:25, epic:20, mythic:15, legendary:15, secret:4, star:2 });
+    gachaDailyLimits = Object.assign({ common:0, rare:0, superRare:0, epic:0, mythic:0, legendary:0, secret:0, star:0, weapon:0 }, d.gachaDailyLimits || {});
+    gachaDailyMax = Object.assign({ common:50, rare:35, superRare:25, epic:20, mythic:15, legendary:15, secret:4, star:2, weapon:5 }, d.gachaDailyMax || {}, { superRare:25, epic:20, mythic:15, legendary:15, secret:4, star:2, weapon:5 });
     legendaryGachaTokens = d.legendaryGachaTokens || 0;
     secretGachaTokens = d.secretGachaTokens || 0;
     starGachaTokens = Math.max(0, Math.floor(Number(d.starGachaTokens) || 0));
@@ -2298,8 +2298,8 @@ function initNewGame() {
     if (typeof window !== 'undefined') window.waystarDefeatedThisRun = false;
     if (typeof window !== 'undefined') window._level7CardId = null;
     
-    gachaDailyLimits = { common:0, rare:0, superRare:0, epic:0, mythic:0, legendary:0, secret:0, star:0 };
-    gachaDailyMax = { common:50, rare:35, superRare:25, epic:20, mythic:15, legendary:15, secret:4, star:2 };
+    gachaDailyLimits = { common:0, rare:0, superRare:0, epic:0, mythic:0, legendary:0, secret:0, star:0, weapon:0 };
+    gachaDailyMax = { common:50, rare:35, superRare:25, epic:20, mythic:15, legendary:15, secret:4, star:2, weapon:5 };
     legendaryGachaTokens = 0;
     secretGachaTokens = 0;
     starGachaTokens = 0;
@@ -3148,8 +3148,8 @@ window.MBGameStats = { getSnapshot: mbGetOnlineStatsSnapshot };
 
 let gameCompleted = false;
 let defeatedBosses = [];
-let gachaDailyLimits = { common:0, rare:0, superRare:0, epic:0, mythic:0, legendary:0, secret:0, star:0 };
-let gachaDailyMax = { common:50, rare:35, superRare:25, epic:20, mythic:15, legendary:15, secret:4, star:2 };
+let gachaDailyLimits = { common:0, rare:0, superRare:0, epic:0, mythic:0, legendary:0, secret:0, star:0, weapon:0 };
+let gachaDailyMax = { common:50, rare:35, superRare:25, epic:20, mythic:15, legendary:15, secret:4, star:2, weapon:5 };
 let legendaryGachaTokens = 0;
 let secretGachaTokens = 0;
 let starGachaTokens = 0;
@@ -4373,9 +4373,9 @@ window.buySukuna = function () {
     showSukunaModal();
 };
 // ========== ГАЧА ==========
-const gachaPrices = { common: 200, rare: 400, superRare: 800, epic: 1600, mythic: 3200, legendary: 10000, secret: 20000, star: 50000 };
+const gachaPrices = { common: 200, rare: 400, superRare: 800, epic: 1600, mythic: 3200, legendary: 10000, secret: 20000, star: 50000, weapon: 15000 };
 function resetGachaLimits() {
-    gachaDailyLimits = { common:0, rare:0, superRare:0, epic:0, mythic:0, legendary:0, secret:0, star:0 };
+    gachaDailyLimits = { common:0, rare:0, superRare:0, epic:0, mythic:0, legendary:0, secret:0, star:0, weapon:0 };
     legendaryGachaTokens = 0;
     secretGachaTokens = 0;
     starGachaTokens = 0;
@@ -4695,6 +4695,173 @@ function startGachaAnimation(card, type) {
         window.__mbGachaAnimationTimer=setTimeout(tick,speed);
     }
     tick();
+}
+
+
+function getLegendaryWeaponGachaPool() {
+    const recipes = typeof window !== "undefined" && Array.isArray(window.WEAPON_RECIPES)
+        ? window.WEAPON_RECIPES : [];
+    return recipes.filter(function(recipe) {
+        return recipe && recipe.id && recipe.rarity === "Легендарная";
+    });
+}
+window.MBGetLegendaryWeaponPool = getLegendaryWeaponGachaPool;
+
+window.showLegendaryWeaponGachaOdds = function() {
+    const pool = getLegendaryWeaponGachaPool();
+    const modal = document.getElementById("modalContent");
+    const overlay = document.getElementById("modalOverlay");
+    if (!modal || !overlay) return;
+
+    const chance = pool.length ? 100 / pool.length : 0;
+    let html = '<div style="max-height:72vh;overflow-y:auto;color:#f5f2ff;">' +
+        '<div style="font-size:10px;font-weight:900;letter-spacing:1.2px;color:#ffe29a;">ТАБЛИЦА ВЕРОЯТНОСТЕЙ</div>' +
+        '<h2 style="margin:3px 0 8px;">🔫 Легендарная оружейная гача</h2>' +
+        '<p style="font-size:12px;line-height:1.45;color:#c8c3d6;">Каждое доступное легендарное оружие имеет одинаковый шанс выпадения.</p>';
+    if (!pool.length) {
+        html += '<p style="color:#ffb4a8;">Сейчас нет доступных легендарных рецептов оружия.</p>';
+    } else {
+        pool.forEach(function(item) {
+            const name = typeof escapeHtml === "function" ? escapeHtml(item.name) : String(item.name);
+            html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 4px;border-bottom:1px solid rgba(255,255,255,.07);">' +
+                '<span style="font-size:13px;">' + (item.icon || "🔫") + ' ' + name + '</span>' +
+                '<b style="color:#ffdf83;white-space:nowrap;">' + chance.toLocaleString("ru-RU", { maximumFractionDigits: 2 }) + '%</b></div>';
+        });
+    }
+    html += '<button type="button" class="btn" style="width:100%;margin-top:12px;" onclick="closeModal()">Закрыть</button></div>';
+    modal.innerHTML = html;
+    overlay.style.display = "flex";
+};
+
+function startLegendaryWeaponGachaAnimation(weapon, pool) {
+    if (typeof window.MBCancelModalAnimations === "function") window.MBCancelModalAnimations();
+    const token = (Number(window.__mbGachaAnimationToken) || 0) + 1;
+    window.__mbGachaAnimationToken = token;
+    window.__mbGachaAnimationTimer = null;
+    gachaAnimationActive = true;
+
+    const modal = document.getElementById("modalContent");
+    const overlay = document.getElementById("modalOverlay");
+    if (!modal || !overlay) {
+        gachaAnimationActive = false;
+        return;
+    }
+    overlay.style.display = "flex";
+
+    const previews = pool.filter(function(item) { return item && item.id !== weapon.id; });
+    const previewPool = previews.length ? previews : [weapon];
+    const getSafe = function(value) {
+        return typeof escapeHtml === "function" ? escapeHtml(String(value || "")) : String(value || "");
+    };
+    let flashes = 0;
+    let speed = 65;
+
+    function showResult() {
+        if (token !== window.__mbGachaAnimationToken) return;
+        window.__mbGachaAnimationTimer = null;
+        gachaAnimationActive = false;
+        const name = getSafe(weapon.name);
+        const description = getSafe(weapon.desc || "Легендарное оружие.");
+        const icon = getSafe(weapon.icon || "🔫");
+        const damage = Number(weapon.damageMult);
+        const stats = Number.isFinite(damage) && damage > 0
+            ? '<div style="margin-top:8px;color:#d9d2c4;font-size:12px;">Множитель урона: ×' + damage.toLocaleString("ru-RU", { maximumFractionDigits: 2 }) + '</div>'
+            : "";
+        modal.innerHTML = '<div style="text-align:center;padding:8px 2px;">' +
+            '<div style="font-size:11px;font-weight:900;letter-spacing:1.6px;color:#ffdf83;">ЛЕГЕНДАРНАЯ ОРУЖЕЙНАЯ ГАЧА</div>' +
+            '<h2 style="margin:6px 0 14px;">🎉 ВЫПАЛО ЛЕГЕНДАРНОЕ ОРУЖИЕ!</h2>' +
+            '<div style="width:116px;height:116px;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;border-radius:22px;border:1px solid rgba(255,215,100,.7);background:radial-gradient(circle,rgba(255,215,100,.25),rgba(40,27,8,.7));box-shadow:0 0 28px rgba(255,190,50,.28);font-size:64px;">' + icon + '</div>' +
+            '<div style="font-size:25px;font-weight:900;color:#ffdf83;text-shadow:0 0 18px rgba(255,190,50,.45);">' + name + '</div>' +
+            '<div style="display:inline-block;margin-top:8px;padding:6px 15px;border-radius:20px;border:1px solid rgba(255,215,100,.4);background:rgba(255,190,50,.12);color:#ffe7a6;font-weight:900;font-size:12px;">🟡 ЛЕГЕНДАРНОЕ</div>' +
+            '<p style="margin:12px 0 0;color:#ddd;font-size:13px;line-height:1.45;">' + description + '</p>' + stats +
+            '<p style="margin:12px 0 0;color:#9be0b2;font-size:12px;">Добавлено в хранилище оружия. Надеть его можно в инвентаре.</p>' +
+            '<button class="btn btn-primary" style="width:100%;padding:12px;margin-top:15px;" onclick="closeModal()">ЗАБРАТЬ</button></div>';
+        if (typeof sfxCardObtain === "function") sfxCardObtain();
+    }
+
+    function tick() {
+        if (token !== window.__mbGachaAnimationToken) return;
+        window.__mbGachaAnimationTimer = null;
+        if (flashes >= 24) {
+            showResult();
+            return;
+        }
+        const current = previewPool[Math.floor(Math.random() * previewPool.length)] || weapon;
+        const icon = getSafe(current.icon || "🔫");
+        const name = getSafe(current.name);
+        modal.innerHTML = '<div style="text-align:center;padding:12px 4px;">' +
+            '<div style="font-size:11px;font-weight:900;letter-spacing:1.4px;color:#ffdf83;">🔫 ЛЕГЕНДАРНАЯ ОРУЖЕЙНАЯ ГАЧА</div>' +
+            '<h2 style="margin:7px 0 15px;">Крутка...</h2>' +
+            '<div style="width:108px;height:108px;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;border-radius:20px;border:1px solid rgba(255,215,100,.48);background:radial-gradient(circle,rgba(255,215,100,.18),rgba(40,27,8,.65));font-size:59px;">' + icon + '</div>' +
+            '<div style="min-height:34px;font-size:23px;font-weight:900;color:#ffdf83;text-shadow:0 0 18px rgba(255,190,50,.35);">' + name + '</div>' +
+            '<div style="margin-top:6px;color:#ffe7a6;font-size:12px;font-weight:800;">🟡 ЛЕГЕНДАРНОЕ ОРУЖИЕ</div>' +
+            '<div style="height:5px;margin:18px 10px 0;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden;"><div style="height:100%;width:' + Math.round(flashes / 24 * 100) + '%;background:linear-gradient(90deg,#d99b35,#fff0a8);"></div></div>' +
+            '</div>';
+        flashes++;
+        if (flashes > 18) speed += 38;
+        else if (flashes > 14) speed += 17;
+        else if (flashes > 10) speed += 8;
+        window.__mbGachaAnimationTimer = setTimeout(tick, speed);
+    }
+    tick();
+}
+
+function performLegendaryWeaponGacha() {
+    initAudio();
+    checkGachaReset();
+    if (gachaAnimationActive) {
+        if (typeof showFloatingText === "function") showFloatingText("⌛ Сначала дождись завершения текущей крутки.", "#ffcc66");
+        return;
+    }
+
+    const pool = getLegendaryWeaponGachaPool();
+    if (!pool.length) {
+        if (typeof showFloatingText === "function") showFloatingText("Легендарное оружие пока недоступно.", "#ff7777");
+        return;
+    }
+
+    const storage = typeof window.getWeaponStorage === "function" ? window.getWeaponStorage() : null;
+    if (!Array.isArray(storage) || typeof window.saveCraftingData !== "function") {
+        if (typeof showFloatingText === "function") showFloatingText("Хранилище оружия пока недоступно.", "#ff7777");
+        return;
+    }
+
+    const isModerator = mode === "moder";
+    const price = Number(gachaPrices.weapon) || 15000;
+    const maxSpins = Math.max(1, Number(gachaDailyMax.weapon) || 5);
+    const spinsUsed = Math.max(0, Number(gachaDailyLimits.weapon) || 0);
+
+    if (!isModerator && spinsUsed >= maxSpins) {
+        alert("Лимит легендарных оружейных круток исчерпан. Дождись обновления гачи.");
+        return;
+    }
+    if (!isModerator && points < price) {
+        alert("Не хватает звёзд для легендарной оружейной крутки!");
+        return;
+    }
+
+    const recipe = pool[Math.floor(Math.random() * pool.length)];
+    const weapon = JSON.parse(JSON.stringify(recipe));
+    weapon.uid = Date.now() + Math.random() + Math.random();
+    weapon.craftedAt = Date.now();
+
+    if (!isModerator) {
+        points -= price;
+        gachaDailyLimits.weapon = spinsUsed + 1;
+        if (gachaDailyLimits.weapon >= maxSpins && !gachaLimitCooldownAt) {
+            gachaLimitCooldownAt = Date.now();
+        }
+    }
+
+    storage.push(weapon);
+    window.saveCraftingData();
+    saveAll();
+    if (typeof renderInventory === "function") renderInventory();
+    if (typeof updatePlayerStats === "function") updatePlayerStats();
+    if (typeof renderGachaTab === "function") renderGachaTab();
+    if (typeof renderPoints === "function") renderPoints();
+
+    startLegendaryWeaponGachaAnimation(weapon, pool);
 }
 
 // ============================================================
@@ -6810,8 +6977,8 @@ function doRebirth() {
     if (typeof window !== 'undefined') window.waystarOwesDebt = false;
     console.log("[REBIRTH] Флаг Звезды сброшен — эволюция закрыта, бой доступен");
     
-    gachaDailyLimits = { common:0, rare:0, superRare:0, epic:0, mythic:0, legendary:0, secret:0, star:0 }; 
-    gachaDailyMax = { common:50, rare:35, superRare:25, epic:20, mythic:15, legendary:15, secret:4, star:2 }; 
+    gachaDailyLimits = { common:0, rare:0, superRare:0, epic:0, mythic:0, legendary:0, secret:0, star:0, weapon:0 }; 
+    gachaDailyMax = { common:50, rare:35, superRare:25, epic:20, mythic:15, legendary:15, secret:4, star:2, weapon:5 }; 
     legendaryGachaTokens = 0; 
     secretGachaTokens = 0;
     starGachaTokens = 0; 
