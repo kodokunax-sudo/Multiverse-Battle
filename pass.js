@@ -7,7 +7,8 @@ let passData = {
     claimedTiers: [],
     freeStarGachaSpins: 0,
     freeSecretGachaSpins: 0,
-    freeCompoundVouchers: 0
+    freeCompoundVouchers: 0,
+    rewardSwap35_44_v1: true
 };
 
 let passBatchClaiming = false;
