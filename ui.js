@@ -157,8 +157,10 @@ function renderMyCards() {
         let skFinger = hasSukunaFingers && sukunaTarget && sukunaExpireTime > Date.now() && cd.name === sukunaTarget; 
         let dmgMult = 1; 
         const winsForScale = (cd.name === "Космический Гароу" && typeof cosmicGarouRetainedWins !== "undefined") ? totalWins + cosmicGarouRetainedWins : totalWins;
-        if (cd.ability?.type === 'scaleWithWins' && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) dmgMult *= (1 + winsForScale * cd.ability.value); 
-        if (cd.statusAbility?.type === 'scaleWithWins' && (typeof hasMasteryStatus === 'function' ? hasMasteryStatus(cd) : true)) dmgMult *= (1 + winsForScale * cd.statusAbility.value); 
+        const growthBonusFor = (growth) => typeof window.MBGetDiminishingGrowthBonus === "function"
+            ? window.MBGetDiminishingGrowthBonus(growth, winsForScale) : winsForScale * growth;
+        if (cd.ability?.type === 'scaleWithWins' && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) dmgMult *= (1 + growthBonusFor(cd.ability.value)); 
+        if (cd.statusAbility?.type === 'scaleWithWins' && (typeof hasMasteryStatus === 'function' ? hasMasteryStatus(cd) : true)) dmgMult *= (1 + growthBonusFor(cd.statusAbility.value)); 
         let masteryMult = cd.gurrenCard === true ? 1 : (typeof getMasteryMult === 'function' ? getMasteryMult(cd) : 1);
         let dmg = Math.floor(cd.damage * dmgMult * cvMult * (skFinger ? 1.5 : 1) * masteryMult); 
         let hp = Math.floor(cd.hp * cvHpMult * (skFinger ? 1.4 : 1) * masteryMult); 
@@ -246,8 +248,10 @@ function renderTeam() {
         let skFinger = hasSukunaFingers && sukunaTarget && sukunaExpireTime > Date.now() && cd.name === sukunaTarget; 
         let dmgMult = 1; 
         const winsForScale = (cd.name === "Космический Гароу" && typeof cosmicGarouRetainedWins !== "undefined") ? totalWins + cosmicGarouRetainedWins : totalWins;
-        if (cd.ability?.type === 'scaleWithWins' && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) dmgMult *= (1 + winsForScale * cd.ability.value); 
-        if (cd.statusAbility?.type === 'scaleWithWins' && (typeof hasMasteryStatus === 'function' ? hasMasteryStatus(cd) : true)) dmgMult *= (1 + winsForScale * cd.statusAbility.value); 
+        const growthBonusFor = (growth) => typeof window.MBGetDiminishingGrowthBonus === "function"
+            ? window.MBGetDiminishingGrowthBonus(growth, winsForScale) : winsForScale * growth;
+        if (cd.ability?.type === 'scaleWithWins' && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) dmgMult *= (1 + growthBonusFor(cd.ability.value)); 
+        if (cd.statusAbility?.type === 'scaleWithWins' && (typeof hasMasteryStatus === 'function' ? hasMasteryStatus(cd) : true)) dmgMult *= (1 + growthBonusFor(cd.statusAbility.value)); 
         let masteryMult = cd.gurrenCard === true ? 1 : (typeof getMasteryMult === 'function' ? getMasteryMult(cd) : 1);
         let cDmg = Math.floor(cd.damage * dmgMult * cvMult * (skFinger ? 1.5 : 1) * masteryMult); 
         // Keep fractional HP internally so small per-win growth is not discarded per card.
@@ -395,8 +399,10 @@ function renderAfkTeam() {
         let dmgMult = 1; 
         if (typeof afkFarmUpgradeLevel !== 'undefined' && afkFarmUpgradeLevel >= 3) {
             const winsForScale = (cd.name === "Космический Гароу" && typeof cosmicGarouRetainedWins !== "undefined") ? totalWins + cosmicGarouRetainedWins : totalWins;
-            if (cd.ability?.type === 'scaleWithWins' && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) dmgMult *= (1 + winsForScale * cd.ability.value);
-            if (cd.statusAbility?.type === 'scaleWithWins' && (typeof hasMasteryStatus === 'function' ? hasMasteryStatus(cd) : true)) dmgMult *= (1 + winsForScale * cd.statusAbility.value);
+            const growthBonusFor = (growth) => typeof window.MBGetDiminishingGrowthBonus === "function"
+                ? window.MBGetDiminishingGrowthBonus(growth, winsForScale) : winsForScale * growth;
+            if (cd.ability?.type === 'scaleWithWins' && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) dmgMult *= (1 + growthBonusFor(cd.ability.value));
+            if (cd.statusAbility?.type === 'scaleWithWins' && (typeof hasMasteryStatus === 'function' ? hasMasteryStatus(cd) : true)) dmgMult *= (1 + growthBonusFor(cd.statusAbility.value));
         } 
         let masteryMult = cd.gurrenCard === true ? 1 : (typeof getMasteryMult === 'function' ? getMasteryMult(cd) : 1); 
         let cDmg = Math.floor(cd.damage * dmgMult * cvMult * (skFinger ? 1.5 : 1) * masteryMult); 
