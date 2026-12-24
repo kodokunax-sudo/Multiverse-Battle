@@ -177,6 +177,36 @@ function passGiveItem(id, count, label, icon) {
     showFloatingText(icon + " Получено: " + label + " ×" + count, "#8bd8ff");
     return "Получено: " + label + " ×" + count + ".";
 }
+
+function passGiveWeapon(weaponId) {
+    const recipes = typeof window !== "undefined" && Array.isArray(window.WEAPON_RECIPES)
+        ? window.WEAPON_RECIPES : [];
+    const recipe = recipes.find(function(item) {
+        return item && item.id === weaponId;
+    });
+    const storage = typeof window !== "undefined" && typeof window.getWeaponStorage === "function"
+        ? window.getWeaponStorage() : null;
+
+    if (!recipe || !Array.isArray(storage) ||
+        typeof window.saveCraftingData !== "function") {
+        showFloatingText("Легендарное оружие для награды пропуска недоступно.", "#ff7777");
+        return "Легендарное оружие временно недоступно.";
+    }
+
+    // Повторяем структуру предмета, создаваемого обычной системой крафта,
+    // но кладём его в хранилище, не заменяя экипированное оружие.
+    const weapon = JSON.parse(JSON.stringify(recipe));
+    weapon.uid = Date.now() + Math.random() + Math.random();
+    weapon.craftedAt = Date.now();
+    storage.push(weapon);
+
+    window.saveCraftingData();
+    if (typeof window.renderInventory === "function") window.renderInventory();
+    if (typeof updatePlayerStats === "function") updatePlayerStats();
+    if (typeof sfxCardObtain === "function") sfxCardObtain();
+    showFloatingText("🔫 Получено легендарное оружие: " + weapon.name, "#ffd36e");
+    return "Получено легендарное оружие: " + weapon.name + ". Добавлено в хранилище оружия.";
+}
 function passGiveBuff(buffId, duration, label, icon) {
     if (typeof stackBuff === "function") stackBuff(buffId, duration);
     else { activeBuffs[buffId] = Date.now() + duration; saveAll(); if (typeof renderActiveBuffs === "function") renderActiveBuffs(); }
@@ -306,7 +336,7 @@ const passRewards = [
     { name: "3 секретных токена", icon: "💎💎💎", apply() { return passGiveTokens("secret", 3); } },
     { name: "Урон ×4 · 10 мин", icon: "💥🔥", apply() { return passGiveBuff("quadDamage", 600000, "Урон ×4 на 10 минут", "💥"); } },
     { name: "5 мифических карт", icon: "🔴🔴🔴🔴🔴", apply() { return passGiveCards("Мифическая", 5, "🔴"); } },
-    { name: "Ключ Живого Камня", icon: "🔑", apply() { return passGiveItem("key", 1, "Ключ Живого Камня", "🔑"); } },
+    { name: "Дробовик «Поглотитель»", icon: "🔫", apply() { return passGiveWeapon("shotgun_l"); } },
     { name: "50 000 ⭐", icon: "⭐", apply() { return passGiveStars(50000); } },
     { name: "5 легендарных токенов", icon: "🎰🎰🎰🎰🎰", apply() { return passGiveTokens("legendary", 5); } },
     { name: "Урон ×3 · 15 мин", icon: "💥💥", apply() { return passGiveBuff("tripleDamage", 900000, "Урон ×3 на 15 минут", "💥"); } },
