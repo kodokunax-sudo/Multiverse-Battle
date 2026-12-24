@@ -145,6 +145,14 @@
         "  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;",
         "  background:transparent!important;color:#fff;font-size:30px;font-weight:900;line-height:1;",
         "  text-shadow:0 1px 3px #000,0 0 5px #000;clip-path:none;pointer-events:none;",
+        "}",
+        ".btn-super." + ICON_CLASS + ":not(." + COOLDOWN_CLASS + "):not(." + EMPTY_CLASS + ")[data-mb-charges]::after,",
+        ".btn-void." + ICON_CLASS + ":not(." + COOLDOWN_CLASS + "):not(." + EMPTY_CLASS + ")[data-mb-charges]::after {",
+        "  content:attr(data-mb-charges);position:absolute;right:2px;bottom:2px;",
+        "  display:flex;align-items:center;justify-content:center;min-width:17px;height:17px;padding:0 3px;",
+        "  box-sizing:border-box;border:1px solid rgba(255,255,255,.9);border-radius:9px;",
+        "  background:rgba(10,16,28,.92);color:#fff;font-size:11px;font-weight:900;line-height:1;",
+        "  text-shadow:0 1px 2px #000;pointer-events:none;",
         "}"
     ].join("\n");
     (document.head || document.documentElement).appendChild(style);
@@ -389,6 +397,7 @@
         button.removeAttribute("data-mb-cooldown");
         button.removeAttribute("data-mb-state");
         button.removeAttribute("data-mb-charge");
+        button.removeAttribute("data-mb-charges");
         button.removeAttribute("aria-label");
         button.removeAttribute("title");
     }
@@ -474,6 +483,13 @@
             setStyle(button, "--mb-super-charge", isCharging ? chargePercent + "%" : "");
             setAttribute(button, "data-mb-cooldown", cooldownSeconds > 0 ? cooldownSeconds + "с" : "");
             setAttribute(button, "data-mb-charge", hasChargeProgress ? Math.floor(chargePercent) + "%" : "");
+            var chargeBadge = charges !== null && charges !== undefined &&
+                Number.isFinite(chargeValue) ? Math.max(0, Math.floor(chargeValue)) : null;
+            if (chargeBadge !== null && chargeBadge > 0 && cooldownSeconds <= 0 && !isEmpty) {
+                setAttribute(button, "data-mb-charges", chargeBadge);
+            } else {
+                button.removeAttribute("data-mb-charges");
+            }
 
             var status = active ? "АКТИВНО"
                 : cooldownSeconds > 0 ? "ПЕРЕЗАРЯДКА · " + cooldownSeconds + "с"
@@ -482,9 +498,11 @@
                 : isDisabled ? (state.disabledReason || "НЕДОСТУПНО")
                 : "ГОТОВО";
             var label = buttonConfig.label || characterName;
+            var chargeHint = chargeBadge !== null ? " · зарядов: " + chargeBadge : "";
             setAttribute(button, "data-mb-state", status);
-            setAttribute(button, "aria-label", label + " · " + status);
-            if (button.title !== label + " · " + status) button.title = label + " · " + status;
+            setAttribute(button, "aria-label", label + " · " + status + chargeHint);
+            var fullTitle = label + " · " + status + chargeHint;
+            if (button.title !== fullTitle) button.title = fullTitle;
         });
     }
 
