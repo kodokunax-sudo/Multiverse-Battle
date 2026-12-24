@@ -104,10 +104,14 @@
         "}",
         ".btn-super." + ICON_CLASS + ":hover, .btn-void." + ICON_CLASS + ":hover,",
         ".btn-super." + ICON_CLASS + ":active, .btn-void." + ICON_CLASS + ":active {",
-        "  animation:none!important;box-shadow:none!important;transform:none!important;filter:inherit!important;",
+        "  animation:none!important;box-shadow:none!important;transform:none!important;filter:none!important;",
         "}",
         ".btn-super." + ICON_CLASS + ":disabled, .btn-void." + ICON_CLASS + ":disabled {",
         "  opacity:.72!important;cursor:not-allowed!important;",
+        "}",
+        ".btn-super." + ICON_CLASS + "." + DISABLED_CLASS + ":not(." + COOLDOWN_CLASS + "):not(." + EMPTY_CLASS + "),",
+        ".btn-void." + ICON_CLASS + "." + DISABLED_CLASS + ":not(." + COOLDOWN_CLASS + "):not(." + EMPTY_CLASS + ") {",
+        "  filter:grayscale(.62) brightness(.68)!important;",
         "}",
         ".btn-super." + ICON_CLASS + "." + ACTIVE_CLASS + ", .btn-void." + ICON_CLASS + "." + ACTIVE_CLASS + " {",
         "  outline:2px solid rgba(255,255,255,.92)!important;outline-offset:-3px;",
@@ -327,47 +331,38 @@
     }
 
     function getCurrentCharacterName() {
-        var candidates = [];
-
-        function addName(value) {
-            if (typeof value === "string" && value && candidates.indexOf(value) < 0) {
-                candidates.push(value);
-            }
-        }
-        function addCard(card) {
-            if (card && typeof card.name === "string") addName(card.name);
+        function cardName(card) {
+            if (typeof card === "string") return card;
+            return card && typeof card.name === "string" ? card.name : "";
         }
 
-        // Разные режимы игры могут возвращать карту через разные API.
-        // Сначала ищем точное совпадение среди всех источников, чтобы
-        // дополнительная карта не терялась из-за другого активного объекта.
+        // Источник боевого SUPER является главным. Не ищем "любую карту с иконкой"
+        // среди запасных источников: так старая карта не подменит текущую.
         try {
             if (typeof window.MBGetSuperIconCurrentCard === "function") {
-                addCard(window.MBGetSuperIconCurrentCard());
+                var current = cardName(window.MBGetSuperIconCurrentCard());
+                if (current) return current;
             }
         } catch (e) {}
         try {
             if (typeof window.getSuperMainCardForCurrentFight === "function") {
-                addCard(window.getSuperMainCardForCurrentFight());
+                var fightCard = cardName(window.getSuperMainCardForCurrentFight());
+                if (fightCard) return fightCard;
             }
         } catch (e) {}
         try {
             if (typeof window.getMainCard === "function") {
-                addCard(window.getMainCard());
+                var main = cardName(window.getMainCard());
+                if (main) return main;
             }
         } catch (e) {}
         try {
             if (typeof window.getSecretHeartMainCardName === "function") {
-                addName(window.getSecretHeartMainCardName());
+                var secretName = window.getSecretHeartMainCardName();
+                if (typeof secretName === "string" && secretName) return secretName;
             }
         } catch (e) {}
-
-        for (var i = 0; i < candidates.length; i++) {
-            if (Object.prototype.hasOwnProperty.call(SUPER_ICON_CONFIG, candidates[i])) {
-                return candidates[i];
-            }
-        }
-        return candidates.length ? candidates[0] : "";
+        return "";
     }
 
     function getRuntimeState(characterName, buttonConfig) {
@@ -469,7 +464,7 @@
             var hasChargeProgress = Number.isFinite(chargePercent) &&
                 state.chargePercent !== null && state.chargePercent !== undefined;
             chargePercent = hasChargeProgress ? Math.max(0, Math.min(100, chargePercent)) : 0;
-            var isCharging = hasChargeProgress && chargePercent < 100 && !active;
+            var isCharging = hasChargeProgress && !active;
 
             setClass(button, COOLDOWN_CLASS, cooldownSeconds > 0);
             setClass(button, EMPTY_CLASS, isEmpty);
