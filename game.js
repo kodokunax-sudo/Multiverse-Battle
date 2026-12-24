@@ -2134,8 +2134,8 @@ function loadGameData(d) {
         window._level7CardId = d.level7CardId || null;
     }
     
-    gachaDailyLimits = Object.assign({ common:0, rare:0, superRare:0, epic:0, mythic:0, legendary:0, secret:0, star:0, weapon:0 }, d.gachaDailyLimits || {});
-    gachaDailyMax = Object.assign({ common:50, rare:35, superRare:25, epic:20, mythic:15, legendary:15, secret:4, star:2, weapon:5 }, d.gachaDailyMax || {}, { superRare:25, epic:20, mythic:15, legendary:15, secret:4, star:2, weapon:5 });
+    gachaDailyLimits = Object.assign({ common:0, rare:0, superRare:0, epic:0, mythic:0, legendary:0, secret:0, star:0 }, d.gachaDailyLimits || {});
+    gachaDailyMax = Object.assign({ common:50, rare:35, superRare:25, epic:20, mythic:15, legendary:15, secret:4, star:2 }, d.gachaDailyMax || {}, { superRare:25, epic:20, mythic:15, legendary:15, secret:4, star:2 });
     legendaryGachaTokens = d.legendaryGachaTokens || 0;
     secretGachaTokens = d.secretGachaTokens || 0;
     starGachaTokens = Math.max(0, Math.floor(Number(d.starGachaTokens) || 0));
@@ -2314,8 +2314,8 @@ function initNewGame() {
     if (typeof window !== 'undefined') window.waystarDefeatedThisRun = false;
     if (typeof window !== 'undefined') window._level7CardId = null;
     
-    gachaDailyLimits = { common:0, rare:0, superRare:0, epic:0, mythic:0, legendary:0, secret:0, star:0, weapon:0 };
-    gachaDailyMax = { common:50, rare:35, superRare:25, epic:20, mythic:15, legendary:15, secret:4, star:2, weapon:5 };
+    gachaDailyLimits = { common:0, rare:0, superRare:0, epic:0, mythic:0, legendary:0, secret:0, star:0 };
+    gachaDailyMax = { common:50, rare:35, superRare:25, epic:20, mythic:15, legendary:15, secret:4, star:2 };
     legendaryGachaTokens = 0;
     secretGachaTokens = 0;
     starGachaTokens = 0;
@@ -3164,8 +3164,8 @@ window.MBGameStats = { getSnapshot: mbGetOnlineStatsSnapshot };
 
 let gameCompleted = false;
 let defeatedBosses = [];
-let gachaDailyLimits = { common:0, rare:0, superRare:0, epic:0, mythic:0, legendary:0, secret:0, star:0, weapon:0 };
-let gachaDailyMax = { common:50, rare:35, superRare:25, epic:20, mythic:15, legendary:15, secret:4, star:2, weapon:5 };
+let gachaDailyLimits = { common:0, rare:0, superRare:0, epic:0, mythic:0, legendary:0, secret:0, star:0 };
+let gachaDailyMax = { common:50, rare:35, superRare:25, epic:20, mythic:15, legendary:15, secret:4, star:2 };
 let legendaryGachaTokens = 0;
 let secretGachaTokens = 0;
 let starGachaTokens = 0;
@@ -4389,9 +4389,9 @@ window.buySukuna = function () {
     showSukunaModal();
 };
 // ========== ГАЧА ==========
-const gachaPrices = { common: 200, rare: 400, superRare: 800, epic: 1600, mythic: 3200, legendary: 10000, secret: 20000, star: 50000, weapon: 15000 };
+const gachaPrices = { common: 200, rare: 400, superRare: 800, epic: 1600, mythic: 3200, legendary: 10000, secret: 20000, star: 50000 };
 function resetGachaLimits() {
-    gachaDailyLimits = { common:0, rare:0, superRare:0, epic:0, mythic:0, legendary:0, secret:0, star:0, weapon:0 };
+    gachaDailyLimits = { common:0, rare:0, superRare:0, epic:0, mythic:0, legendary:0, secret:0, star:0 };
     legendaryGachaTokens = 0;
     secretGachaTokens = 0;
     starGachaTokens = 0;
@@ -4822,9 +4822,10 @@ function startLegendaryWeaponGachaAnimation(weapon, pool) {
     tick();
 }
 
-function performLegendaryWeaponGacha() {
+function performLegendaryWeaponGacha(fromPassReward) {
+    // The weapon roulette is intentionally exclusive to the 35th Multiverse Pass reward.
+    if (fromPassReward !== true) return;
     initAudio();
-    checkGachaReset();
     if (gachaAnimationActive) {
         if (typeof showFloatingText === "function") showFloatingText("⌛ Сначала дождись завершения текущей крутки.", "#ffcc66");
         return;
@@ -4842,40 +4843,17 @@ function performLegendaryWeaponGacha() {
         return;
     }
 
-    const isModerator = mode === "moder";
-    const price = Number(gachaPrices.weapon) || 15000;
-    const maxSpins = Math.max(1, Number(gachaDailyMax.weapon) || 5);
-    const spinsUsed = Math.max(0, Number(gachaDailyLimits.weapon) || 0);
-
-    if (!isModerator && spinsUsed >= maxSpins) {
-        alert("Лимит легендарных оружейных круток исчерпан. Дождись обновления гачи.");
-        return;
-    }
-    if (!isModerator && points < price) {
-        alert("Не хватает звёзд для легендарной оружейной крутки!");
-        return;
-    }
-
+    // One free roll per claimed Pass reward. No stars, tokens, or regular gacha limits are used.
     const recipe = pool[Math.floor(Math.random() * pool.length)];
     const weapon = JSON.parse(JSON.stringify(recipe));
     weapon.uid = Date.now() + Math.random() + Math.random();
     weapon.craftedAt = Date.now();
-
-    if (!isModerator) {
-        points -= price;
-        gachaDailyLimits.weapon = spinsUsed + 1;
-        if (gachaDailyLimits.weapon >= maxSpins && !gachaLimitCooldownAt) {
-            gachaLimitCooldownAt = Date.now();
-        }
-    }
 
     storage.push(weapon);
     window.saveCraftingData();
     saveAll();
     if (typeof renderInventory === "function") renderInventory();
     if (typeof updatePlayerStats === "function") updatePlayerStats();
-    if (typeof renderGachaTab === "function") renderGachaTab();
-    if (typeof renderPoints === "function") renderPoints();
 
     startLegendaryWeaponGachaAnimation(weapon, pool);
 }
@@ -6993,8 +6971,8 @@ function doRebirth() {
     if (typeof window !== 'undefined') window.waystarOwesDebt = false;
     console.log("[REBIRTH] Флаг Звезды сброшен — эволюция закрыта, бой доступен");
     
-    gachaDailyLimits = { common:0, rare:0, superRare:0, epic:0, mythic:0, legendary:0, secret:0, star:0, weapon:0 }; 
-    gachaDailyMax = { common:50, rare:35, superRare:25, epic:20, mythic:15, legendary:15, secret:4, star:2, weapon:5 }; 
+    gachaDailyLimits = { common:0, rare:0, superRare:0, epic:0, mythic:0, legendary:0, secret:0, star:0 }; 
+    gachaDailyMax = { common:50, rare:35, superRare:25, epic:20, mythic:15, legendary:15, secret:4, star:2 }; 
     legendaryGachaTokens = 0; 
     secretGachaTokens = 0;
     starGachaTokens = 0; 
