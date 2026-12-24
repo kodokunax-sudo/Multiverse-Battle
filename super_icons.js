@@ -73,6 +73,9 @@
     var ICON_CLASS = "mb-super-icon";
     var COOLDOWN_CLASS = "mb-super-icon-cooldown";
     var EMPTY_CLASS = "mb-super-icon-empty";
+    var ACTIVE_CLASS = "mb-super-icon-active";
+    var CHARGING_CLASS = "mb-super-icon-charging";
+    var DISABLED_CLASS = "mb-super-icon-disabled";
     var PRELOADED_IMAGES = Object.create(null);
 
     var ANTI_SPIRAL_ICON_CLASS = "mb-anti-spiral-icon";
@@ -96,6 +99,26 @@
         "  image-rendering:pixelated;image-rendering:crisp-edges;",
         "  touch-action:manipulation;",
         "  -webkit-appearance:none;appearance:none;",
+        "  animation:none!important;box-shadow:none!important;transform:none!important;",
+        "  transition:filter .12s ease,opacity .12s ease,outline-color .12s ease;",
+        "}",
+        ".btn-super." + ICON_CLASS + ":hover, .btn-void." + ICON_CLASS + ":hover,",
+        ".btn-super." + ICON_CLASS + ":active, .btn-void." + ICON_CLASS + ":active {",
+        "  animation:none!important;box-shadow:none!important;transform:none!important;filter:inherit!important;",
+        "}",
+        ".btn-super." + ICON_CLASS + ":disabled, .btn-void." + ICON_CLASS + ":disabled {",
+        "  opacity:.72!important;cursor:not-allowed!important;",
+        "}",
+        ".btn-super." + ICON_CLASS + "." + ACTIVE_CLASS + ", .btn-void." + ICON_CLASS + "." + ACTIVE_CLASS + " {",
+        "  outline:2px solid rgba(255,255,255,.92)!important;outline-offset:-3px;",
+        "  box-shadow:inset 0 0 0 1px rgba(20,25,40,.8)!important;",
+        "}",
+        ".btn-super." + ICON_CLASS + "." + CHARGING_CLASS + "::before,",
+        ".btn-void." + ICON_CLASS + "." + CHARGING_CLASS + "::before {",
+        "  content:\"\";position:absolute;left:2px;bottom:2px;height:4px;",
+        "  width:var(--mb-super-charge,0%);max-width:calc(100% - 4px);",
+        "  background:linear-gradient(90deg,#ffe36b,#ffffff);border-radius:4px;",
+        "  box-shadow:0 0 4px rgba(255,227,107,.8);pointer-events:none;",
         "}",
         ".btn-super." + ICON_CLASS + "." + COOLDOWN_CLASS + ",",
         ".btn-void." + ICON_CLASS + "." + COOLDOWN_CLASS + " {",
@@ -132,11 +155,11 @@
         "}",
         "#superBtn." + ANTI_SPIRAL_ICON_CLASS + ":hover,",
         "#antiSpiralVoidSkillBtn." + ANTI_SPIRAL_ICON_CLASS + ":hover {",
-        "  animation:none!important;box-shadow:none!important;filter:none!important;transform:none!important;",
+        "  animation:none!important;box-shadow:none!important;transform:none!important;",
         "}",
         "#superBtn." + ANTI_SPIRAL_ICON_CLASS + ":active,",
         "#antiSpiralVoidSkillBtn." + ANTI_SPIRAL_ICON_CLASS + ":active {",
-        "  box-shadow:none!important;filter:none!important;",
+        "  box-shadow:none!important;transform:none!important;",
         "}"
     ].join("\n");
     (document.head || document.documentElement).appendChild(antiSpiralStyle);
@@ -361,11 +384,37 @@
     }
 
     function clearIcon(button) {
-        button.classList.remove(ICON_CLASS, COOLDOWN_CLASS, EMPTY_CLASS);
+        button.classList.remove(
+            ICON_CLASS, COOLDOWN_CLASS, EMPTY_CLASS,
+            ACTIVE_CLASS, CHARGING_CLASS, DISABLED_CLASS,
+            ANTI_SPIRAL_ICON_CLASS
+        );
         button.style.removeProperty("--mb-super-icon-image");
+        button.style.removeProperty("--mb-super-charge");
         button.removeAttribute("data-mb-cooldown");
+        button.removeAttribute("data-mb-state");
+        button.removeAttribute("data-mb-charge");
         button.removeAttribute("aria-label");
         button.removeAttribute("title");
+    }
+
+    function setClass(button, className, enabled) {
+        if (button.classList.contains(className) !== !!enabled) {
+            button.classList.toggle(className, !!enabled);
+        }
+    }
+
+    function setAttribute(button, name, value) {
+        value = String(value == null ? "" : value);
+        if (button.getAttribute(name) !== value) button.setAttribute(name, value);
+    }
+
+    function setStyle(button, name, value) {
+        value = String(value == null ? "" : value);
+        if (button.style.getPropertyValue(name) !== value) {
+            if (value) button.style.setProperty(name, value);
+            else button.style.removeProperty(name);
+        }
     }
 
     function applySuperIcon() {
@@ -379,7 +428,6 @@
             activeButtonIds[buttonConfig.buttonId || BUTTON_ID] = true;
         });
 
-        // Снимаем иконки с кнопок, которые не принадлежат текущей карте.
         Object.keys(SUPER_ICON_CONFIG).forEach(function (name) {
             getConfigButtons(SUPER_ICON_CONFIG[name]).forEach(function (buttonConfig) {
                 var buttonId = buttonConfig.buttonId || BUTTON_ID;
@@ -395,7 +443,6 @@
             });
         });
 
-        // Любое число навыков одной карты проходит через один шаблон.
         activeButtons.forEach(function (buttonConfig) {
             var buttonId = buttonConfig.buttonId || BUTTON_ID;
             var button = document.getElementById(buttonId);
@@ -403,25 +450,46 @@
 
             button.classList.add(ICON_CLASS);
             var isAntiSpiral = characterName === "Антиспиральщик" || characterName === "Анти-спираль";
-            button.classList.toggle(ANTI_SPIRAL_ICON_CLASS, isAntiSpiral);
+            setClass(button, ANTI_SPIRAL_ICON_CLASS, isAntiSpiral);
+
             var imageUrl = PRELOADED_IMAGE_URLS[buttonConfig.image] || buttonConfig.image;
-            button.style.setProperty("--mb-super-icon-image", 'url("' + imageUrl.replace(/"/g, "") + '")');
+            setStyle(button, "--mb-super-icon-image", 'url("' + imageUrl.replace(/"/g, "") + '")');
 
             var state = getRuntimeState(characterName, buttonConfig);
             var cooldownSeconds = Math.max(0, Math.ceil(Number(state.cooldownSeconds) || 0));
             var charges = state.charges;
+            var chargeValue = Number(charges);
+            var active = !!state.active;
+            // Do not show an exhausted cross while an already-started skill is still running.
             var isEmpty = charges !== null && charges !== undefined &&
-                Number.isFinite(Number(charges)) && Number(charges) <= 0;
+                Number.isFinite(chargeValue) && chargeValue <= 0 &&
+                !active && cooldownSeconds <= 0;
+            var isDisabled = !!button.disabled || cooldownSeconds > 0 || isEmpty;
+            var chargePercent = Number(state.chargePercent);
+            var hasChargeProgress = Number.isFinite(chargePercent) &&
+                state.chargePercent !== null && state.chargePercent !== undefined;
+            chargePercent = hasChargeProgress ? Math.max(0, Math.min(100, chargePercent)) : 0;
+            var isCharging = hasChargeProgress && chargePercent < 100 && !active;
 
-            button.classList.toggle(COOLDOWN_CLASS, cooldownSeconds > 0);
-            button.classList.toggle(EMPTY_CLASS, isEmpty);
-            button.setAttribute("data-mb-cooldown", cooldownSeconds > 0 ? cooldownSeconds + "с" : "");
-            button.setAttribute("aria-label", buttonConfig.label || characterName);
-            button.title = cooldownSeconds > 0
-                ? (buttonConfig.label || characterName) + " · " + cooldownSeconds + "с"
-                : (isEmpty
-                    ? (buttonConfig.label || characterName) + " · заряды закончились"
-                    : (buttonConfig.label || characterName));
+            setClass(button, COOLDOWN_CLASS, cooldownSeconds > 0);
+            setClass(button, EMPTY_CLASS, isEmpty);
+            setClass(button, ACTIVE_CLASS, active);
+            setClass(button, CHARGING_CLASS, isCharging);
+            setClass(button, DISABLED_CLASS, isDisabled);
+            setStyle(button, "--mb-super-charge", isCharging ? chargePercent + "%" : "");
+            setAttribute(button, "data-mb-cooldown", cooldownSeconds > 0 ? cooldownSeconds + "с" : "");
+            setAttribute(button, "data-mb-charge", hasChargeProgress ? Math.floor(chargePercent) + "%" : "");
+
+            var status = active ? "АКТИВНО"
+                : cooldownSeconds > 0 ? "ПЕРЕЗАРЯДКА · " + cooldownSeconds + "с"
+                : isEmpty ? "ЗАРЯДЫ ИСЧЕРПАНЫ"
+                : hasChargeProgress && chargePercent < 100 ? "ЗАРЯД · " + Math.floor(chargePercent) + "%"
+                : isDisabled ? (state.disabledReason || "НЕДОСТУПНО")
+                : "ГОТОВО";
+            var label = buttonConfig.label || characterName;
+            setAttribute(button, "data-mb-state", status);
+            setAttribute(button, "aria-label", label + " · " + status);
+            if (button.title !== label + " · " + status) button.title = label + " · " + status;
         });
     }
 
@@ -445,10 +513,16 @@
     preloadImages();
     installRendererHook();
 
+    // Retry hook installation in case another module replaces updateSuperButton later.
+    // Rendering remains lightweight because applySuperIcon only writes changed DOM values.
+    var rendererHookTimer = setInterval(function () {
+        installRendererHook();
+    }, 1000);
+
     // Public config is useful for diagnostics; add a character by editing the table above.
     window.MBSuperIconConfig = SUPER_ICON_CONFIG;
     window.MBSkillIconConfig = SUPER_ICON_CONFIG;
     window.MBRefreshSuperIcon = applySuperIcon;
-    setInterval(applySuperIcon, 180);
+    setInterval(applySuperIcon, 120);
     console.log("[SUPER ICON] Единый модуль иконок запущен.");
 })();
