@@ -130,7 +130,7 @@
         var card = mainCard();
         if (!card) return false;
         try {
-            if (ctx && ctx.type !== "arena") {
+            if (ctx && ctx.type !== "arena" && ctx.type !== "kaido") {
                 return typeof window.hasMasteryUniqueSuper !== "function" || window.hasMasteryUniqueSuper(card);
             }
             return typeof window.hasMasterySuper !== "function" || window.hasMasterySuper(card);
@@ -188,7 +188,7 @@
             return;
         }
         if (!canUseMastery(ctx)) {
-            showMessage(ctx.type === "arena" ? "Нужно мастерство 5★!" : "Нужно мастерство 6★ для уникального босса!", "#ff7777");
+            showMessage(ctx.type === "arena" || ctx.type === "kaido" ? "Нужно мастерство 5★!" : "Нужно мастерство 6★ для уникального босса!", "#ff7777");
             return;
         }
         if (Date.now() < state.cooldownUntil && !isTestUltimate()) {
