@@ -66,11 +66,16 @@ const SUPER_CHARGES_HERO_PER_BOSS = {
 // КОНЕЦ НАСТРОЕК
 // ============================================================
 
+var DEKU_EARTH_SHATTER_MAX_USES = 3;
+var DEKU_DASH_SMASH_MAX_USES = 5;
+
 let _superState = {
     fists: [], rings: [],
     dekusActive: false, dekusOriginalSpeed: 1.2, dekusDmgMult: 1, dekusParticles: false,
     dekuEarthShatterReady: false, dekuDashSmashReady: false,
     dekuEarthShatterCooldown: 0, dekuDashSmashCooldown: 0,
+    dekuEarthShatterUsesRemaining: DEKU_EARTH_SHATTER_MAX_USES,
+    dekuDashSmashUsesRemaining: DEKU_DASH_SMASH_MAX_USES,
     dekuSmashActive: false, dekuSmashBlackoutTimer: 0, dekuSmashSequenceTimer: 0, dekuFists: [],
     originalHeartSpeed: 1.2, originalGlobalSpeedMod: 1.0,
     borosHeal: null, borosParticles: false,
@@ -1800,8 +1805,12 @@ const superAbilities = {
             _superState.screenShakeAmount = 15;
             _superState.dekuEarthShatterCooldown = Math.max(0, Number(_superState.dekuEarthShatterCooldown) || 0);
             _superState.dekuDashSmashCooldown = Math.max(0, Number(_superState.dekuDashSmashCooldown) || 0);
-            _superState.dekuEarthShatterReady = _superState.dekuEarthShatterCooldown <= 0;
-            _superState.dekuDashSmashReady = _superState.dekuDashSmashCooldown <= 0;
+            _superState.dekuEarthShatterUsesRemaining = Math.max(0, Math.min(DEKU_EARTH_SHATTER_MAX_USES, Math.floor(Number(_superState.dekuEarthShatterUsesRemaining))));
+            _superState.dekuDashSmashUsesRemaining = Math.max(0, Math.min(DEKU_DASH_SMASH_MAX_USES, Math.floor(Number(_superState.dekuDashSmashUsesRemaining))));
+            if (!Number.isFinite(_superState.dekuEarthShatterUsesRemaining)) _superState.dekuEarthShatterUsesRemaining = DEKU_EARTH_SHATTER_MAX_USES;
+            if (!Number.isFinite(_superState.dekuDashSmashUsesRemaining)) _superState.dekuDashSmashUsesRemaining = DEKU_DASH_SMASH_MAX_USES;
+            _superState.dekuEarthShatterReady = _superState.dekuEarthShatterCooldown <= 0 && _superState.dekuEarthShatterUsesRemaining > 0;
+            _superState.dekuDashSmashReady = _superState.dekuDashSmashCooldown <= 0 && _superState.dekuDashSmashUsesRemaining > 0;
             if (ctxB) {
                 addShockwaveRing(ctxB.getHeartX(), ctxB.getHeartY(), "#44ff44", 400, 0.5);
                 ctxB.spawnFloatingText(ctxB.getHeartX(), ctxB.getHeartY() - 30, "100%!!!", "#44ff44");
@@ -2971,9 +2980,11 @@ function triggerDekuSmash() {
 
 function activateDekuEarthShatter() {
     if (!_superState.dekusActive) return false;
+    if (Number(_superState.dekuEarthShatterUsesRemaining) <= 0) return false;
     if (!_superState.dekuEarthShatterReady || Number(_superState.dekuEarthShatterCooldown) > 0) return false;
     var ctxB = getBossContext();
-    if (!ctxB) return;
+    if (!ctxB) return false;
+    _superState.dekuEarthShatterUsesRemaining = Math.max(0, Number(_superState.dekuEarthShatterUsesRemaining) - 1);
     _superState.dekuEarthShatterReady = false;
     _superState.dekuEarthShatterCooldown = 25;
     triggerDekuSmash();
@@ -3000,9 +3011,11 @@ function mbBlockWaystarPhase2Dash() {
 function activateDekuDashSmash() {
     if (mbBlockWaystarPhase2Dash()) return false;
     if (!_superState.dekusActive) return false;
+    if (Number(_superState.dekuDashSmashUsesRemaining) <= 0) return false;
     if (!_superState.dekuDashSmashReady || Number(_superState.dekuDashSmashCooldown) > 0) return false;
     var ctxB = getBossContext();
-    if (!ctxB) return;
+    if (!ctxB) return false;
+    _superState.dekuDashSmashUsesRemaining = Math.max(0, Number(_superState.dekuDashSmashUsesRemaining) - 1);
     _superState.dekuDashSmashReady = false;
     _superState.dekuDashSmashCooldown = 20;
     var dx = 0, dy = 0;
@@ -5070,6 +5083,8 @@ function resetAllCooldowns() {
     _superState.dekuDashSmashReady = false;
     _superState.dekuEarthShatterCooldown = 0;
     _superState.dekuDashSmashCooldown = 0;
+    _superState.dekuEarthShatterUsesRemaining = DEKU_EARTH_SHATTER_MAX_USES;
+    _superState.dekuDashSmashUsesRemaining = DEKU_DASH_SMASH_MAX_USES;
     _superState.whitebeardSkillCooldown = 0;
     _superState.whitebeardSkillWindow = 0;
     _superState.whitebeardSkillMode = "strike";
@@ -5098,6 +5113,29 @@ window.MBGetSuperIconRuntimeState = function (characterName) {
     var cooldownTotalMs = cooldown && Number(cooldown.durationMs) > 0
         ? Number(cooldown.durationMs) : 0;
     var nowMs = Date.now();
+
+    // Деку: отдельные заряды и таймеры для Разлома и Рывка.
+    if (characterName === "Деку (100%)" && buttonConfig) {
+        if (buttonConfig.buttonId === "superBtnDeactivate") return {};
+        var dekuSkillKey = buttonConfig.stateSource;
+        if (dekuSkillKey === "dekuDash" || (dekuSkillKey === "dekuRift" && _superState.dekusActive)) {
+            var isDekuDash = dekuSkillKey === "dekuDash";
+            var dekuCooldownSeconds = Math.max(0, Number(isDekuDash
+                ? _superState.dekuDashSmashCooldown : _superState.dekuEarthShatterCooldown) || 0);
+            var dekuUsesRemaining = Math.max(0, Number(isDekuDash
+                ? _superState.dekuDashSmashUsesRemaining : _superState.dekuEarthShatterUsesRemaining) || 0);
+            var dekuMaxUses = isDekuDash ? DEKU_DASH_SMASH_MAX_USES : DEKU_EARTH_SHATTER_MAX_USES;
+            var dekuCooldownMs = dekuCooldownSeconds * 1000;
+            var dekuCooldownTotalMs = (isDekuDash ? 20 : 25) * 1000;
+            return {
+                cooldownSeconds: Math.ceil(dekuCooldownSeconds),
+                cooldownRemainingMs: dekuCooldownMs,
+                cooldownTotalMs: dekuCooldownTotalMs,
+                charges: dekuUsesRemaining,
+                maxCharges: dekuMaxUses
+            };
+        }
+    }
 
     // These handlers own their cooldowns outside _superCooldowns.
     if (characterName === "Джорно Джованна (Gold Experience)") {
@@ -5503,32 +5541,42 @@ function updateSuperButton() {
             }
         } else {
             btn.style.display = "block";
-            btn.disabled = Number(_superState.dekuEarthShatterCooldown) > 0 || !_superState.dekuEarthShatterReady;
+            var dekuRiftUses = Math.max(0, Math.min(DEKU_EARTH_SHATTER_MAX_USES, Number(_superState.dekuEarthShatterUsesRemaining) || 0));
+            var dekuDashUses = Math.max(0, Math.min(DEKU_DASH_SMASH_MAX_USES, Number(_superState.dekuDashSmashUsesRemaining) || 0));
+            btn.disabled = Number(_superState.dekuEarthShatterCooldown) > 0 || !_superState.dekuEarthShatterReady || dekuRiftUses <= 0;
             if (btn2) btn2.style.display = "block";
             if (btnDeact) btnDeact.style.display = "block";
             if (_superState.dekuEarthShatterCooldown > 0) {
-                btn.textContent = "⏳ РАЗЛОМ (" + Math.ceil(_superState.dekuEarthShatterCooldown) + "с)";
+                btn.textContent = "⏳ РАЗЛОМ (" + Math.ceil(_superState.dekuEarthShatterCooldown) + "с) · " + dekuRiftUses + "/" + DEKU_EARTH_SHATTER_MAX_USES;
                 btn.style.background = "#555";
                 btn.style.animation = "none";
+            } else if (dekuRiftUses <= 0) {
+                btn.textContent = "❌ РАЗЛОМ · 0/" + DEKU_EARTH_SHATTER_MAX_USES;
+                btn.style.background = "#333";
+                btn.style.animation = "none";
             } else {
-                btn.textContent = "💥 РАЗЛОМ";
+                btn.textContent = "💥 РАЗЛОМ · " + dekuRiftUses + "/" + DEKU_EARTH_SHATTER_MAX_USES;
                 btn.style.background = "linear-gradient(135deg, #ff8800, #ff4400)";
                 btn.style.animation = "superPulse 2s infinite";
             }
             if (btn2) {
                 var waystarDashUiLocked=mbIsWaystarPhase2DashLocked();
-                btn2.disabled=waystarDashUiLocked ||
-                    Number(_superState.dekuDashSmashCooldown) > 0 || !_superState.dekuDashSmashReady;
+                btn2.disabled=waystarDashUiLocked || Number(_superState.dekuDashSmashCooldown) > 0 ||
+                    !_superState.dekuDashSmashReady || dekuDashUses <= 0;
                 if(waystarDashUiLocked){
                     btn2.textContent="⛔ РЫВОК ЗАПРЕЩЁН";
                     btn2.style.background="#555";
                     btn2.style.animation="none";
                 }else if (_superState.dekuDashSmashCooldown > 0) {
-                    btn2.textContent = "⏳ РЫВОК (" + Math.ceil(_superState.dekuDashSmashCooldown) + "с)";
+                    btn2.textContent = "⏳ РЫВОК (" + Math.ceil(_superState.dekuDashSmashCooldown) + "с) · " + dekuDashUses + "/" + DEKU_DASH_SMASH_MAX_USES;
                     btn2.style.background = "#555";
                     btn2.style.animation = "none";
+                } else if (dekuDashUses <= 0) {
+                    btn2.textContent = "❌ РЫВОК · 0/" + DEKU_DASH_SMASH_MAX_USES;
+                    btn2.style.background = "#333";
+                    btn2.style.animation = "none";
                 } else {
-                    btn2.textContent = "💨 РЫВОК";
+                    btn2.textContent = "💨 РЫВОК · " + dekuDashUses + "/" + DEKU_DASH_SMASH_MAX_USES;
                     btn2.style.background = "linear-gradient(135deg, #44ff44, #00ffff)";
                     btn2.style.animation = "superPulse 2s infinite";
                 }
@@ -6531,14 +6579,14 @@ function tickSupers() {
     if (_superState.borosHeal && _superState.borosHeal.active && superAbilities["Борос"] && superAbilities["Борос"].onTick) superAbilities["Борос"].onTick(dt);
 
     if (_superState.dekuEarthShatterCooldown > 0) {
-        _superState.dekuEarthShatterCooldown -= dt;
-        if (_superState.dekuEarthShatterCooldown <= 0) { _superState.dekuEarthShatterCooldown = 0; _superState.dekuEarthShatterReady = true; updateSuperButton(); }
-        else updateSuperButton();
+        _superState.dekuEarthShatterCooldown = Math.max(0, _superState.dekuEarthShatterCooldown - dt);
+        _superState.dekuEarthShatterReady = _superState.dekuEarthShatterCooldown <= 0 && _superState.dekuEarthShatterUsesRemaining > 0;
+        updateSuperButton();
     }
     if (_superState.dekuDashSmashCooldown > 0) {
-        _superState.dekuDashSmashCooldown -= dt;
-        if (_superState.dekuDashSmashCooldown <= 0) { _superState.dekuDashSmashCooldown = 0; _superState.dekuDashSmashReady = true; updateSuperButton(); }
-        else updateSuperButton();
+        _superState.dekuDashSmashCooldown = Math.max(0, _superState.dekuDashSmashCooldown - dt);
+        _superState.dekuDashSmashReady = _superState.dekuDashSmashCooldown <= 0 && _superState.dekuDashSmashUsesRemaining > 0;
+        updateSuperButton();
     }
     var waystarPhase2DashLocked=mbIsWaystarPhase2DashLocked();
     if(waystarPhase2DashLocked!==_mbWaystarDashUiLockState){
