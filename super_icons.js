@@ -48,6 +48,11 @@
                     buttonId: "superBtnDeactivate",
                     image: "SUPER/Урон.png",
                     label: "СНЯТИЕ 100% ПОКРЫТИЯ"
+                },
+                {
+                    buttonId: "superBtn2",
+                    image: "SUPER/нога.png",
+                    label: "РЫВОК ДЕКУ"
                 }
             ]
         },
@@ -265,7 +270,8 @@
         "SUPER/часы.png",
         "SUPER/часы1.png",
         "SUPER/деку 100%.png",
-        "SUPER/Урон.png"
+        "SUPER/Урон.png",
+        "SUPER/нога.png"
     ];
     window.MBSuperIconAssets = SUPER_ICON_ASSETS.slice();
     var PRELOADED_IMAGE_URLS = Object.create(null);
