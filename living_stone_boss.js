@@ -221,9 +221,8 @@ function initLSSupers(bossId) {
         if (typeof window.MBEnsureUniqueSuperChargesForBoss === "function") {
             window.MBEnsureUniqueSuperChargesForBoss(bossId);
         } else {
-            var fallbackLimit = bossId === "stoneSuper" ? 3 : 3;
-            window._uniqueSuperCharges = fallbackLimit;
-            window._uniqueSuperMaxCharges = fallbackLimit;
+            window._uniqueSuperCharges = 3;
+            window._uniqueSuperMaxCharges = 3;
             window._uniqueSuperBossId = bossId;
         }
     }
