@@ -37,6 +37,11 @@
             image: "SUPER/сакэ.png",
             label: "SUPER КАЙДО"
         },
+        "Деку (100%)": {
+            buttonId: "superBtn",
+            image: "SUPER/деку 100%.png",
+            label: "ТРАНСФОРМАЦИЯ ДЕКУ 100%"
+        },
         "Антиспиральщик": {
             buttons: [
                 {
@@ -239,7 +244,8 @@
         "SUPER/спираль.png",
         "SUPER/хилка.png",
         "SUPER/часы.png",
-        "SUPER/часы1.png"
+        "SUPER/часы1.png",
+        "SUPER/деку 100%.png"
     ];
     var PRELOADED_IMAGE_URLS = Object.create(null);
 
