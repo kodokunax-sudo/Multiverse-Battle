@@ -911,7 +911,8 @@
             cooldownSeconds: seconds,
             cooldownRemainingMs: cooldownRemainingMs,
             cooldownTotalMs: COOLDOWN,
-            charges: Number.isFinite(remaining) ? remaining : null
+            charges: Number.isFinite(remaining) ? remaining : null,
+            maxCharges: ctx.type === "arena" ? null : MAX_USES_PER_FIGHT
         };
     };
 
