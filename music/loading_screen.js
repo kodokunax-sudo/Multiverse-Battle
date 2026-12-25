@@ -723,7 +723,7 @@
             activeLoadingRequests.add(request);
             function releaseRequest() { activeLoadingRequests.delete(request); }
 
-            xhr.open('GET', path, true);
+            xhr.open('GET', encodeAssetRequestPath(path), true);
             xhr.responseType = 'blob';
             xhr.timeout = FETCH_TIMEOUT;
 
@@ -774,7 +774,7 @@
         try {
             var cache = await caches.open(CACHE_NAME);
             for (var i = 0; i < AUDIO_FILES.length; i++) {
-                var response = await cache.match(getAudioCachePath(AUDIO_FILES[i]));
+                var response = await cache.match(encodeAssetRequestPath(getAudioCachePath(AUDIO_FILES[i])));
                 // Only entries written successfully by saveToCache count as downloaded.
                 if (!response || !response.ok) return false;
             }
@@ -798,7 +798,7 @@
             var legacyCache = await caches.open(CACHE_NAME);
             var imageCache = await caches.open(IMAGE_CACHE_NAME);
             for (var i = 0; i < imagePaths.length; i++) {
-                var path = imagePaths[i];
+                var path = encodeAssetRequestPath(imagePaths[i]);
                 var legacyResponse = await legacyCache.match(path);
                 if (legacyResponse && legacyResponse.ok) continue;
                 var imageResponse = await imageCache.match(path);
@@ -826,8 +826,19 @@
         });
     }
 
+    function encodeAssetRequestPath(path) {
+        var value = String(path || "");
+        var queryIndex = value.indexOf("?");
+        var pathname = queryIndex >= 0 ? value.slice(0, queryIndex) : value;
+        var query = queryIndex >= 0 ? value.slice(queryIndex) : "";
+        return pathname.split("/").map(function(segment) {
+            return encodeURIComponent(segment);
+        }).join("/") + query;
+    }
+
     async function getFromCache(path) {
         if (!('caches' in window)) return null;
+        path = encodeAssetRequestPath(path);
         var cacheNames = [CACHE_NAME, IMAGE_CACHE_NAME];
         for (var i = 0; i < cacheNames.length; i++) {
             try {
@@ -844,6 +855,7 @@
 
     async function deleteImageFromCache(path) {
         if (!("caches" in window)) return;
+        path = encodeAssetRequestPath(path);
         var cacheNames = [CACHE_NAME, IMAGE_CACHE_NAME];
         for (var i = 0; i < cacheNames.length; i++) {
             try {
@@ -868,6 +880,7 @@
 
     async function saveToCache(path, blob) {
         if (!('caches' in window)) return;
+        path = encodeAssetRequestPath(path);
         try {
             let cache = await caches.open(CACHE_NAME);
             let response = new Response(blob, {
