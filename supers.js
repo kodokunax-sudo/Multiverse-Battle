@@ -37,7 +37,7 @@ const SUPER_CHARGES_PER_HERO = {
     "Космический Дэнди":        10,
     "Кайдо":                    2,
     "Император Марк":           -1,
-    "Деку (100%)":              3,
+    "Деку (100%)":              4,
     "Всемогущий (прайм)":       1,
 };
 
@@ -200,6 +200,13 @@ function getBossChargeLimit(bossId) {
     return SUPER_CHARGES_PER_BOSS[bossId] || SUPER_DEFAULT_CHARGES;
 }
 
+function getSharedSuperChargeLimit(bossId) {
+    return Math.max(
+        getBossChargeLimit(bossId),
+        getHeroChargeLimit("Деку (100%)", bossId)
+    );
+}
+
 function getHeroChargeLimit(heroName, bossId) {
     if (bossId && SUPER_CHARGES_HERO_PER_BOSS[bossId] &&
         SUPER_CHARGES_HERO_PER_BOSS[bossId][heroName] !== undefined) {
@@ -215,6 +222,7 @@ function getEffectiveHeroChargeLimit(heroName, bossId) {
     var bossLimit = getBossChargeLimit(bossId);
     var heroLimit = getHeroChargeLimit(heroName, bossId);
     if (heroLimit === -1) return bossLimit;
+    if (heroName === "Деку (100%)") return heroLimit;
     return Math.min(bossLimit, heroLimit);
 }
 
@@ -250,8 +258,9 @@ function consumeHeroCharge(heroName, bossId) {
 function resetHeroCharges(bossId) {
     window._heroSuperCharges = {};
     var bossLimit = getBossChargeLimit(bossId);
-    window._uniqueSuperCharges = bossLimit;
-    window._uniqueSuperMaxCharges = bossLimit;
+    var sharedLimit = getSharedSuperChargeLimit(bossId);
+    window._uniqueSuperCharges = sharedLimit;
+    window._uniqueSuperMaxCharges = sharedLimit;
 
     for (var heroName in SUPER_CHARGES_PER_HERO) {
         var limit = getEffectiveHeroChargeLimit(heroName, bossId);
@@ -288,10 +297,10 @@ function ensureUniqueSuperChargesForBoss(bossId) {
         startUniqueSuperChargeSession(bossId);
     }
     if (typeof window._uniqueSuperCharges !== "number" || !isFinite(window._uniqueSuperCharges)) {
-        window._uniqueSuperCharges = getBossChargeLimit(bossId);
+        window._uniqueSuperCharges = getSharedSuperChargeLimit(bossId);
     }
     if (typeof window._uniqueSuperMaxCharges !== "number" || !isFinite(window._uniqueSuperMaxCharges)) {
-        window._uniqueSuperMaxCharges = getBossChargeLimit(bossId);
+        window._uniqueSuperMaxCharges = getSharedSuperChargeLimit(bossId);
     }
 }
 
@@ -5283,11 +5292,7 @@ function updateSuperButton() {
     if (gurrenToggleBtn) gurrenToggleBtn.style.display = "none";
     if (gurrenBackBtn) gurrenBackBtn.style.display = "none";
     var defaultSkillHint=document.getElementById("arenaSkillHint");
-    if(defaultSkillHint)defaultSkillHint.textContent=mainCard&&mainCard.name==="Деку (100%)"
-        ? (_superState.dekusActive
-            ? "⚡ ДЕКУ: 1 / E — РАЗЛОМ · 2 / R — РЫВОК · 4 / G — ПОЛНОЕ ПОКРЫТИЕ"
-            : "⚡ ДЕКУ: 4 / G — ПОЛНОЕ ПОКРЫТИЕ")
-        : "⚡ Навыки: 1 E · 2 R · 3 F · 4 G · 5 C | Q — переключаемый навык";
+    if(defaultSkillHint)defaultSkillHint.textContent="⚡ Навыки: 1 E · 2 R · 3 F · 4 G · 5 C | Q — переключаемый навык";
     if (gurrenDrillBtn) gurrenDrillBtn.style.display = "none";
     if (_superState.gurrenTransformed) deactivateGurrenForm(getBossContext(), false);
 
@@ -8663,21 +8668,16 @@ setInterval(patchSuperButtons, 1000);
                 if (slotKeys[n] === key) { slot = n; break; }
             }
             if (!slot) return;
-            // Для Деку 4-й слот (G) переключает Полное покрытие:
-            // до активации нажимает SUPER, после активации — выключение 100%.
-            // Q остаётся дополнительной клавишей переключения.
+            // Пока переключаемый режим выключен, его запуск назначен на Q.
+            // Когда режим активен и показана отдельная кнопка деактивации,
+            // E снова запускает первый обычный приём (например, Разлом Деку).
+            var primaryToggleFollowup = isPrimarySkillToggleable() &&
+                isButtonUsable(document.getElementById("superBtnDeactivate"));
             var activeCardForHotkey = typeof getMainCard === "function" ? getMainCard() : null;
-            if (slot === 4 && activeCardForHotkey && activeCardForHotkey.name === "Деку (100%)") {
-                button = getToggleButton();
-            } else {
-                // Когда режим активен, E снова запускает первый обычный приём.
-                var primaryToggleFollowup = isPrimarySkillToggleable() &&
-                    isButtonUsable(document.getElementById("superBtnDeactivate"));
-                var isGurrenHotkeyCard = !!(activeCardForHotkey && activeCardForHotkey.gurrenCard === true);
-                if (slot === 1 && isPrimarySkillToggleable() && !primaryToggleFollowup && !isGurrenHotkeyCard) return;
-                button = getSlotButton(slot);
-                if (button && button.getAttribute("data-mb-skill-toggleable") === "true") return;
-            }
+            var isGurrenHotkeyCard = !!(activeCardForHotkey && activeCardForHotkey.gurrenCard === true);
+            if (slot === 1 && isPrimarySkillToggleable() && !primaryToggleFollowup && !isGurrenHotkeyCard) return;
+            button = getSlotButton(slot);
+            if (button && button.getAttribute("data-mb-skill-toggleable") === "true") return;
         }
         if (!isButtonUsable(button)) return;
         if (ev.cancelable) ev.preventDefault();
