@@ -38,9 +38,18 @@
             label: "SUPER КАЙДО"
         },
         "Деку (100%)": {
-            buttonId: "superBtn",
-            image: "SUPER/деку 100%.png",
-            label: "ТРАНСФОРМАЦИЯ ДЕКУ 100%"
+            buttons: [
+                {
+                    buttonId: "superBtn",
+                    image: "SUPER/деку 100%.png",
+                    label: "ТРАНСФОРМАЦИЯ ДЕКУ 100%"
+                },
+                {
+                    buttonId: "superBtnDeactivate",
+                    image: "SUPER/Урон.png",
+                    label: "СНЯТИЕ 100% ПОКРЫТИЯ"
+                }
+            ]
         },
         "Антиспиральщик": {
             buttons: [
@@ -255,7 +264,8 @@
         "SUPER/хилка.png",
         "SUPER/часы.png",
         "SUPER/часы1.png",
-        "SUPER/деку 100%.png"
+        "SUPER/деку 100%.png",
+        "SUPER/Урон.png"
     ];
     window.MBSuperIconAssets = SUPER_ICON_ASSETS.slice();
     var PRELOADED_IMAGE_URLS = Object.create(null);
