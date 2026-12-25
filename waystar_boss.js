@@ -268,8 +268,8 @@ function initWaystarSupers() {
         initSuperState();
     }
     if (typeof window !== 'undefined') {
-        if (typeof window.MBStartUniqueSuperChargeSession === "function") {
-            window.MBStartUniqueSuperChargeSession("waystar");
+        if (typeof window.MBEnsureUniqueSuperChargesForBoss === "function") {
+            window.MBEnsureUniqueSuperChargesForBoss("waystar");
         } else {
             window._uniqueSuperCharges = 3;
             window._uniqueSuperMaxCharges = 3;
