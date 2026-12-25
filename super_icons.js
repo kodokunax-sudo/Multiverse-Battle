@@ -81,6 +81,16 @@
     var READY_CLASS = "mb-super-icon-ready";
     var PRELOADED_IMAGES = Object.create(null);
 
+    function encodeAssetRequestPath(path) {
+        var value = String(path || "");
+        var queryIndex = value.indexOf("?");
+        var pathname = queryIndex >= 0 ? value.slice(0, queryIndex) : value;
+        var query = queryIndex >= 0 ? value.slice(queryIndex) : "";
+        return pathname.split("/").map(function(segment) {
+            return encodeURIComponent(segment);
+        }).join("/") + query;
+    }
+
     var ANTI_SPIRAL_ICON_CLASS = "mb-anti-spiral-icon";
 
     // Общий шаблон для всех персонажей. Отличается только --mb-super-icon-image.
@@ -398,7 +408,7 @@
             requestPath += (requestPath.indexOf("?") === -1 ? "?" : "&") +
                 "mbretry=" + attempt + "-" + Date.now();
         }
-        image.src = requestPath;
+        image.src = encodeAssetRequestPath(requestPath);
         PRELOADED_IMAGES[imagePath] = image;
     }
 
@@ -626,7 +636,7 @@
             button.classList.add(ICON_CLASS);
             var isAntiSpiral = characterName === "Антиспиральщик" || characterName === "Анти-спираль";
             button.classList.toggle(ANTI_SPIRAL_ICON_CLASS, isAntiSpiral);
-            var imageUrl = PRELOADED_IMAGE_URLS[buttonConfig.image] || buttonConfig.image;
+            var imageUrl = PRELOADED_IMAGE_URLS[buttonConfig.image] || encodeAssetRequestPath(buttonConfig.image);
             button.style.setProperty("--mb-super-icon-image", 'url("' + imageUrl.replace(/"/g, "") + '")');
 
             var state = getRuntimeState(characterName, buttonConfig);
