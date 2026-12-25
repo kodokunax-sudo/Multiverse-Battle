@@ -42,7 +42,9 @@
                 {
                     buttonId: "superBtn",
                     image: "SUPER/деку 100%.png",
-                    label: "ТРАНСФОРМАЦИЯ ДЕКУ 100%"
+                    imageWhenRift: "SUPER/кулаки.png",
+                    label: "ТРАНСФОРМАЦИЯ ДЕКУ 100%",
+                    labelWhenRift: "РАЗЛОМ ДЕКУ"
                 },
                 {
                     buttonId: "superBtnDeactivate",
@@ -271,6 +273,7 @@
         "SUPER/часы.png",
         "SUPER/часы1.png",
         "SUPER/деку 100%.png",
+        "SUPER/кулаки.png",
         "SUPER/Урон.png",
         "SUPER/нога.png"
     ];
@@ -434,6 +437,7 @@
         Object.keys(SUPER_ICON_CONFIG).forEach(function (characterName) {
             getConfigButtons(SUPER_ICON_CONFIG[characterName]).forEach(function (buttonConfig) {
                 if (buttonConfig.image && imagePaths.indexOf(buttonConfig.image) < 0) imagePaths.push(buttonConfig.image);
+                if (buttonConfig.imageWhenRift && imagePaths.indexOf(buttonConfig.imageWhenRift) < 0) imagePaths.push(buttonConfig.imageWhenRift);
             });
         });
         imagePaths.forEach(function (imagePath) {
@@ -654,7 +658,9 @@
             button.classList.add(ICON_CLASS);
             var isAntiSpiral = characterName === "Антиспиральщик" || characterName === "Анти-спираль";
             button.classList.toggle(ANTI_SPIRAL_ICON_CLASS, isAntiSpiral);
-            var imageUrl = PRELOADED_IMAGE_URLS[buttonConfig.image] || encodeAssetRequestPath(buttonConfig.image);
+            var isDekuRift = characterName === "Деку (100%)" && /РАЗЛОМ/.test(button.textContent || "");
+            var selectedImage = isDekuRift && buttonConfig.imageWhenRift ? buttonConfig.imageWhenRift : buttonConfig.image;
+            var imageUrl = PRELOADED_IMAGE_URLS[selectedImage] || encodeAssetRequestPath(selectedImage);
             button.style.setProperty("--mb-super-icon-image", 'url("' + imageUrl.replace(/"/g, "") + '")');
             if (buttonConfig.backgroundColor) {
                 button.style.setProperty("--mb-super-icon-background", buttonConfig.backgroundColor);
@@ -674,7 +680,7 @@
 
             button.classList.toggle(EMPTY_CLASS, isEmpty);
             button.classList.toggle(READY_CLASS, cooldownSeconds <= 0 && !isEmpty);
-            var iconAriaLabel = buttonConfig.label || characterName;
+            var iconAriaLabel = (isDekuRift && buttonConfig.labelWhenRift) || buttonConfig.label || characterName;
             button.setAttribute("data-mb-super-icon-aria-label", iconAriaLabel);
             button.setAttribute("aria-label", iconAriaLabel);
             var iconTitle = cooldownSeconds > 0
