@@ -1389,9 +1389,6 @@
             localStorage.setItem(LAST_GAME_ENTRY_KEY, String(now));
         } catch (e) {}
 
-        // Экран загрузки показывается при каждом запуске. Наличие кэша
-        // ускоряет саму загрузку, но больше не скрывает экран автоматически.
-
         // Первый вход, неполный/устаревший аудиокэш или перерыв 6 часов и больше.
         if (enteredRecently && audioCacheComplete && imageCacheComplete) {
             // Весь текущий набор звуков и изображений уже сохранён на устройстве.
@@ -1425,10 +1422,10 @@
             addLog("Кэш работать не будет; загрузка зависит от выбранного режима", "err");
         } else if (!audioCacheComplete) {
             addLog("📥 Не все аудиофайлы есть в кэше. Запускаю загрузку.", "ok");
-        } else if (audioCacheComplete && enteredRecently) {
-            addLog("✅ Аудиофайлы уже в кэше. Повторно скачивать их не нужно.", "ok");
         } else if (audioCacheComplete && !imageCacheComplete) {
             addLog("📥 Найдены новые изображения или модели. Загружаю отсутствующие файлы.", "ok");
+        } else if (audioCacheComplete && enteredRecently) {
+            addLog("✅ Аудиофайлы уже в кэше. Повторно скачивать их не нужно.", "ok");
         } else if (!enteredRecently) {
             addLog("⏱️ С прошлого входа прошло 6 часов или больше. Проверяю ресурсы.", "ok");
         }
