@@ -6772,7 +6772,7 @@ function updateSuperLogic(dt) {
             for (var i = 0; i < 3; i++) {
                 var angle = Math.random() * Math.PI * 2;
                 var dist = 20 + Math.random() * 30;
-                ctxB.getParticles().push({ x: ctxB.getHeartX() + Math.cos(angle) * 5, y: ctxB.getHeartY() + Math.sin(angle) * 5, endX: ctxB.getHeartX() + Math.cos(angle) * dist, endY: ctxB.getHeartY() + Math.sin(angle) * dist, vx: 0, vy: 0, life: 18, maxLife: 18, color: "#000000", innerColor: "#50c878", isLightning: true, width: 4 });
+                ctxB.getParticles().push({ x: ctxB.getHeartX() + Math.cos(angle) * 5, y: ctxB.getHeartY() + Math.sin(angle) * 5, endX: ctxB.getHeartX() + Math.cos(angle) * dist, endY: ctxB.getHeartY() + Math.sin(angle) * dist, vx: 0, vy: 0, life: 18, maxLife: 18, color: "#428770", innerColor: "#00FFA9", isLightning: true, width: 4 });
             }
         }
     }
@@ -7819,14 +7819,14 @@ function renderSuperVisuals(renderContext) {
         }
 
         // Молнии от центра к краям.
-        ctx.shadowColor = "#66ff66";
+        ctx.shadowColor = "#428770";
         ctx.shadowBlur = 18;
         for (var dl = 0; dl < 16; dl++) {
             var da = (dl / 16) * Math.PI * 2 + dNow / 900;
             var dl1 = 30 + (dl % 3) * 8;
             var dl2 = 145 + (dl % 4) * 34;
             ctx.globalAlpha = 0.45 + 0.35 * Math.abs(Math.sin(dNow / 90 + dl));
-            ctx.strokeStyle = dl % 3 === 0 ? "#ffffff" : "#44ff44";
+            ctx.strokeStyle = dl % 3 === 0 ? "#00FFA9" : "#428770";
             ctx.lineWidth = 1.5 + Math.random() * 2;
             ctx.beginPath();
             ctx.moveTo(hx + Math.cos(da) * dl1, hy + Math.sin(da) * dl1);
@@ -7856,13 +7856,13 @@ function renderSuperVisuals(renderContext) {
             ctx.globalAlpha = 0.8 * (1 - Math.max(0, fp - 0.75) / 0.25);
             ctx.strokeStyle = "#ffffff";
             ctx.lineWidth = 4 + fp * 8;
-            ctx.shadowColor = "#44ff44";
+            ctx.shadowColor = "#428770";
             ctx.shadowBlur = 28;
             ctx.beginPath();
             ctx.moveTo(hx, hy - 230 * fp);
             ctx.lineTo(hx + Math.sin(dNow / 35) * 12, hy + 230 * fp);
             ctx.stroke();
-            ctx.strokeStyle = "#44ff44";
+            ctx.strokeStyle = "#00FFA9";
             ctx.lineWidth = 12 + fp * 10;
             ctx.globalAlpha *= 0.35;
             ctx.stroke();
@@ -7923,9 +7923,9 @@ function renderSuperVisuals(renderContext) {
     }
     if (_superState.earthCracks.length > 0) {
         ctx.save();
-        ctx.strokeStyle = "rgba(68, 255, 68, 0.9)";
+        ctx.strokeStyle = "rgba(0, 255, 169, 0.9)";
         ctx.lineWidth = 2.5;
-        ctx.shadowColor = "#44ff44";
+        ctx.shadowColor = "#428770";
         ctx.shadowBlur = 8;
         _superState.earthCracks.forEach(function(cr) {
             ctx.globalAlpha = cr.life;
@@ -7983,9 +7983,9 @@ function renderSuperVisuals(renderContext) {
     if (_superState.dekusActive) {
         ctx.save();
         var glowPulse = 1.0 + Math.sin(performance.now() / 60) * 0.2;
-        ctx.strokeStyle = "#44ff44";
+        ctx.strokeStyle = "#00FFA9";
         ctx.lineWidth = 3;
-        ctx.shadowColor = "#44ff44";
+        ctx.shadowColor = "#428770";
         ctx.shadowBlur = 15;
         ctx.beginPath();
         ctx.arc(hx, hy, Math.max(0.1, hSize * 1.8 * glowPulse), 0, Math.PI*2);
