@@ -5101,7 +5101,7 @@ window.MBGetSuperIconCurrentCard = function () {
     try { return getSuperMainCardForCurrentFight() || null; }
     catch (e) { return null; }
 };
-window.MBGetSuperIconRuntimeState = function (characterName) {
+window.MBGetSuperIconRuntimeState = function (characterName, buttonConfig) {
     var bossType = isUniqueBossActive();
     var isUnique = bossType !== null && bossType !== "kaido";
     var isBossTestUltimate = typeof window !== "undefined" &&
