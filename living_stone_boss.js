@@ -212,17 +212,19 @@ generateStoneTextures();
 // ============================================================
 // ★★★ ИНИЦИАЛИЗАЦИЯ СУПЕРОВ ДЛЯ КАМНЯ ★★★
 // ============================================================
-function initLSSupers() {
+function initLSSupers(bossId) {
+    bossId = bossId || "stone";
     if (typeof initSuperState === 'function') {
         initSuperState();
     }
     if (typeof window !== 'undefined') {
-        if (typeof window.MBStartUniqueSuperChargeSession === "function") {
-            window.MBStartUniqueSuperChargeSession("stone");
+        if (typeof window.MBEnsureUniqueSuperChargesForBoss === "function") {
+            window.MBEnsureUniqueSuperChargesForBoss(bossId);
         } else {
-            window._uniqueSuperCharges = 3;
-            window._uniqueSuperMaxCharges = 3;
-            window._uniqueSuperBossId = "stone";
+            var fallbackLimit = bossId === "stoneSuper" ? 3 : 3;
+            window._uniqueSuperCharges = fallbackLimit;
+            window._uniqueSuperMaxCharges = fallbackLimit;
+            window._uniqueSuperBossId = bossId;
         }
     }
     // ★ ФИКС: сбрасываем множитель скорости к базовому ★
