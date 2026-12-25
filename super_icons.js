@@ -405,8 +405,20 @@
         button.classList.remove(ICON_CLASS, COOLDOWN_CLASS, EMPTY_CLASS, READY_CLASS);
         button.style.removeProperty("--mb-super-icon-image");
         button.removeAttribute("data-mb-cooldown");
-        button.removeAttribute("aria-label");
-        button.removeAttribute("title");
+
+        // Не стираем title/aria-label, если их установила логика самой способности.
+        // Удаляем только значения, которыми ранее владел этот модуль иконок.
+        var iconTitle = button.getAttribute("data-mb-super-icon-title");
+        if (iconTitle !== null && button.getAttribute("title") === iconTitle) {
+            button.removeAttribute("title");
+        }
+        button.removeAttribute("data-mb-super-icon-title");
+
+        var iconAriaLabel = button.getAttribute("data-mb-super-icon-aria-label");
+        if (iconAriaLabel !== null && button.getAttribute("aria-label") === iconAriaLabel) {
+            button.removeAttribute("aria-label");
+        }
+        button.removeAttribute("data-mb-super-icon-aria-label");
     }
 
     function applySuperIcon() {
@@ -460,12 +472,16 @@
             button.classList.toggle(EMPTY_CLASS, isEmpty);
             button.classList.toggle(READY_CLASS, cooldownSeconds <= 0 && !isEmpty);
             button.setAttribute("data-mb-cooldown", cooldownSeconds > 0 ? cooldownSeconds + "с" : "");
-            button.setAttribute("aria-label", buttonConfig.label || characterName);
-            button.title = cooldownSeconds > 0
-                ? (buttonConfig.label || characterName) + " · " + cooldownSeconds + "с"
+            var iconAriaLabel = buttonConfig.label || characterName;
+            button.setAttribute("data-mb-super-icon-aria-label", iconAriaLabel);
+            button.setAttribute("aria-label", iconAriaLabel);
+            var iconTitle = cooldownSeconds > 0
+                ? iconAriaLabel + " · " + cooldownSeconds + "с"
                 : (isEmpty
-                    ? (buttonConfig.label || characterName) + " · заряды закончились"
-                    : (buttonConfig.label || characterName));
+                    ? iconAriaLabel + " · заряды закончились"
+                    : iconAriaLabel);
+            button.setAttribute("data-mb-super-icon-title", iconTitle);
+            button.title = iconTitle;
         });
     }
 
