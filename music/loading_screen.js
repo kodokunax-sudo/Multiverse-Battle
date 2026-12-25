@@ -314,6 +314,9 @@
     let backgroundLoadingMode = false;
     let silentStartupMode = false;
     const activeLoadingRequests = new Set();
+    const IMAGE_RETRY_BASE_DELAY_MS = 1500;
+    const IMAGE_RETRY_MAX_DELAY_MS = 30000;
+    const activeImageRetries = Object.create(null);
 
     // On phones, keep only the tracks needed for normal play and Antispiralshchik
     // as in-memory Blob URLs. Cache the remaining tracks on disk without keeping
@@ -839,6 +842,17 @@
         return null;
     }
 
+    async function deleteImageFromCache(path) {
+        if (!("caches" in window)) return;
+        var cacheNames = [CACHE_NAME, IMAGE_CACHE_NAME];
+        for (var i = 0; i < cacheNames.length; i++) {
+            try {
+                var cache = await caches.open(cacheNames[i]);
+                await cache.delete(path);
+            } catch (e) {}
+        }
+    }
+
     function contentTypeForPath(path) {
         var lower = String(path || "").toLowerCase();
         if (lower.endsWith(".gif")) return "image/gif";
@@ -927,13 +941,17 @@
 
     // ★ ЗАГРУЗКА ИЗОБРАЖЕНИЯ И ЕГО СОХРАНЕНИЕ В КЭШ ★
     // ============================================================
-    async function loadOneImage(key, path, critical) {
+    async function loadOneImage(key, path, critical, isRetry) {
         let blob = await getFromCache(path);
         let fromCache = !!blob;
 
         if (!blob) {
             try {
-                blob = await loadViaXHR(path, function(loaded, total) {
+                var requestPath = path;
+                if (isRetry) {
+                    requestPath += (requestPath.indexOf("?") === -1 ? "?" : "&") + "mbretry=" + Date.now();
+                }
+                blob = await loadViaXHR(requestPath, function(loaded, total) {
                     if (total > 0) setStatus("Скачивание изображения " + key + ": " + Math.round(loaded / total * 100) + "%");
                 }, critical ? "critical-image" : "image");
             } catch (e) {
@@ -941,11 +959,12 @@
                     return { key: key, success: false, skipped: true };
                 }
                 window.__imageLoadFailed[key] = e.message;
-                addLog("❌ " + key + " — " + e.message, "err");
+                if (!isRetry) addLog("❌ " + key + " — " + e.message + ". Буду автоматически повторять загрузку.", "err");
                 return { key: key, success: false, error: e.message };
             }
         }
 
+        let objectUrl = null;
         try {
             // Cache raw bytes without decoding images once the game is running.
             if (LOW_MEMORY_MODE || backgroundLoadingMode) {
@@ -958,11 +977,12 @@
                     image: null,
                     url: null
                 };
+                delete window.__imageLoadFailed[key];
                 addLog("✅ " + key + " (" + Math.round(blob.size / 1024) + " КБ, кэш без декодирования)", "ok");
                 return { key: key, success: true, fromCache: fromCache };
             }
 
-            let objectUrl = URL.createObjectURL(blob);
+            objectUrl = URL.createObjectURL(blob);
             let image = new Image();
             await new Promise(function(resolve, reject) {
                 image.onload = function() { resolve(); };
@@ -979,13 +999,81 @@
                 image: image
             };
             if (!fromCache) await saveToCache(path, blob);
+            delete window.__imageLoadFailed[key];
             addLog("✅ " + key + " (" + Math.round(blob.size / 1024) + " КБ" + (fromCache ? ", из кэша" : "") + ")", "ok");
             return { key: key, success: true, fromCache: fromCache };
         } catch (e) {
+            if (objectUrl) {
+                try { URL.revokeObjectURL(objectUrl); } catch (_revokeError) {}
+            }
+            if (fromCache) await deleteImageFromCache(path);
             window.__imageLoadFailed[key] = e.message;
-            addLog("❌ " + key + " — " + e.message, "err");
+            if (!isRetry) addLog("❌ " + key + " — " + e.message + ". Повреждённый кэш очищен, буду повторять загрузку.", "err");
             return { key: key, success: false, error: e.message };
         }
+    }
+
+    function isImageLoaded(key) {
+        var entry = window.__loadedImages && window.__loadedImages[key];
+        if (!entry) return false;
+        if (entry.cachedOnly) return Number(entry.size) > 0;
+        return !!(entry.image && entry.image.complete && entry.image.naturalWidth > 0);
+    }
+
+    function scheduleImageRetry(key, path, critical, onRecovered) {
+        var existingJob = activeImageRetries[key];
+        if (existingJob) {
+            if (typeof onRecovered === "function") existingJob.callbacks.push(onRecovered);
+            return existingJob;
+        }
+
+        var job = { attempt: 0, active: true, callbacks: [] };
+        if (typeof onRecovered === "function") job.callbacks.push(onRecovered);
+        activeImageRetries[key] = job;
+
+        (async function() {
+            while (job.active && !isImageLoaded(key)) {
+                var delay = Math.min(
+                    IMAGE_RETRY_MAX_DELAY_MS,
+                    IMAGE_RETRY_BASE_DELAY_MS * Math.pow(2, Math.min(job.attempt, 5))
+                );
+                await new Promise(function(resolve) { setTimeout(resolve, delay); });
+                if (!job.active || isImageLoaded(key)) break;
+
+                if (backgroundLoadingMode) await waitForBackgroundIdle();
+                job.attempt++;
+
+                if (job.attempt === 1 || job.attempt % 5 === 0) {
+                    addLog("↻ " + key + ": повторная попытка загрузки №" + job.attempt + ".", "");
+                }
+
+                var result;
+                try {
+                    result = await loadOneImage(key, path, critical, true);
+                } catch (error) {
+                    result = { key: key, success: false, error: error && error.message ? error.message : String(error) };
+                    window.__imageLoadFailed[key] = result.error;
+                }
+
+                if (result && result.success) {
+                    job.active = false;
+                    delete activeImageRetries[key];
+                    job.callbacks.forEach(function(callback) {
+                        try { callback(result, job.attempt); } catch (callbackError) {
+                            console.warn("[LOADING] Image retry callback failed:", callbackError);
+                        }
+                    });
+                    return;
+                }
+            }
+
+            if (activeImageRetries[key] === job) delete activeImageRetries[key];
+        })().catch(function(error) {
+            console.warn("[LOADING] Image retry loop failed:", key, error);
+            if (activeImageRetries[key] === job) delete activeImageRetries[key];
+        });
+
+        return job;
     }
 
     // ============================================================
@@ -1070,7 +1158,8 @@
                 if ((backgroundLoadingMode || silentStartupMode) && !backgroundPass && imageKeys[imageCursor] !== "gurrenDrillModel") return;
                 let index = imageCursor++;
                 let key = imageKeys[index];
-                let result = await loadOneImage(key, IMAGE_FILES[key], key === "gurrenDrillModel");
+                let imagePath = IMAGE_FILES[key];
+                let result = await loadOneImage(key, imagePath, key === "gurrenDrillModel");
                 if (result.skipped) {
                     imageCursor = Math.max(0, imageCursor - 1);
                     return;
@@ -1080,6 +1169,24 @@
                     if (result.fromCache) fromCache++;
                 } else {
                     failed++;
+                    scheduleImageRetry(key, imagePath, key === "gurrenDrillModel", function(retryResult, attempt) {
+                        failed = Math.max(0, failed - 1);
+                        success++;
+                        if (retryResult.fromCache) fromCache++;
+                        updateOverallProgress();
+                        addLog("✅ " + key + " успешно загружено после " + attempt + " повторных попыток.", "ok");
+
+                        if (loadingFinished) {
+                            setStatus(failed === 0
+                                ? "✅ Все ресурсы успешно загружены."
+                                : "✅ " + key + " загружено. Осталось ошибок: " + failed);
+                            if (success > 0 && !window.__musicSkipped) {
+                                setTimeout(function() {
+                                    if (document.getElementById("loadingScreen") && !window.__musicSkipped) hideScreen();
+                                }, 2000);
+                            }
+                        }
+                    });
                 }
                 imagesCompleted++;
                 updateOverallProgress();
