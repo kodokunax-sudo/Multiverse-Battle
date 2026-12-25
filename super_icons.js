@@ -372,6 +372,36 @@
         }
     }
 
+    function preloadSingleImage(imagePath, attempt) {
+        if (!imagePath || PRELOADED_IMAGE_URLS[imagePath]) return;
+
+        attempt = Math.max(0, Number(attempt) || 0);
+        var image = new Image();
+        image.decoding = "async";
+        image.onload = function () {
+            PRELOADED_IMAGE_URLS[imagePath] = removeCheckerboardBackground(image);
+            PRELOADED_IMAGES[imagePath] = image;
+            applySuperIcon();
+            console.log("[SUPER ICON] Image loaded:", imagePath);
+        };
+        image.onerror = function () {
+            var nextAttempt = attempt + 1;
+            var delay = Math.min(30000, 1500 * Math.pow(2, Math.min(nextAttempt - 1, 5)));
+            console.error("[SUPER ICON] Failed to load. Retrying in " + Math.round(delay / 1000) + "s:", imagePath);
+            setTimeout(function () {
+                if (!PRELOADED_IMAGE_URLS[imagePath]) preloadSingleImage(imagePath, nextAttempt);
+            }, delay);
+        };
+
+        var requestPath = imagePath;
+        if (attempt > 0) {
+            requestPath += (requestPath.indexOf("?") === -1 ? "?" : "&") +
+                "mbretry=" + attempt + "-" + Date.now();
+        }
+        image.src = requestPath;
+        PRELOADED_IMAGES[imagePath] = image;
+    }
+
     function preloadImages() {
         var imagePaths = SUPER_ICON_ASSETS.slice();
         Object.keys(SUPER_ICON_CONFIG).forEach(function (characterName) {
@@ -380,19 +410,8 @@
             });
         });
         imagePaths.forEach(function (imagePath) {
-            if (!imagePath || PRELOADED_IMAGES[imagePath]) return;
-            var image = new Image();
-            image.decoding = "async";
-            image.onload = function () {
-                PRELOADED_IMAGE_URLS[imagePath] = removeCheckerboardBackground(image);
-                applySuperIcon();
-                console.log("[SUPER ICON] Transparency checked:", imagePath);
-            };
-            image.onerror = function () {
-                console.error("[SUPER ICON] Failed to load:", imagePath);
-            };
-            image.src = imagePath;
-            PRELOADED_IMAGES[imagePath] = image;
+            if (!imagePath || PRELOADED_IMAGES[imagePath] || PRELOADED_IMAGE_URLS[imagePath]) return;
+            preloadSingleImage(imagePath, 0);
         });
     }
 
