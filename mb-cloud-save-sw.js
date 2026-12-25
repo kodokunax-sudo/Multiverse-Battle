@@ -8,6 +8,126 @@ self.addEventListener("activate", function (event) {
     event.waitUntil(self.clients.claim());
 });
 
+
+var MB_IMAGE_CACHE_NAME = "mb-image-assets-v1";
+var MB_LEGACY_ASSET_CACHE_NAME = "mv-music-v1";
+var MB_IMAGE_CACHE_TTL_MS = 60 * 60 * 1000;
+var MB_IMAGE_REFRESH_COOLDOWN_MS = 30 * 60 * 1000;
+
+function mbIsCacheableImageRequest(request) {
+    if (!request || request.method !== "GET") return false;
+    try {
+        var url = new URL(request.url);
+        if (url.origin !== self.location.origin) return false;
+        return request.destination === "image" ||
+            /\.(?:png|jpe?g|gif|webp|svg|avif|ico)$/i.test(url.pathname);
+    } catch (_error) {
+        return false;
+    }
+}
+
+function mbImageResponseWithMetadata(response, cachedAt, refreshAttemptAt) {
+    var headers = new Headers(response.headers);
+    headers.set("X-MB-Image-Cached-At", String(cachedAt || Date.now()));
+    headers.set("X-MB-Image-Refresh-Attempt", String(refreshAttemptAt || 0));
+    return new Response(response.clone().body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: headers
+    });
+}
+
+async function mbStoreImageResponse(cache, request, response) {
+    if (!response || !response.ok || response.type === "opaque") return;
+    var stored = mbImageResponseWithMetadata(response, Date.now(), 0);
+    await cache.put(request, stored);
+}
+
+async function mbRefreshImageInBackground(cache, request, cachedResponse, cachedAt) {
+    var attemptedAt = Date.now();
+    try {
+        // Remember the attempt before touching the network. A failed connection
+        // must not cause every render of the same image to retry immediately.
+        var marked = mbImageResponseWithMetadata(cachedResponse, cachedAt, attemptedAt);
+        await cache.put(request, marked);
+    } catch (_cacheError) {}
+
+    try {
+        var response = await fetch(request, { cache: "no-cache" });
+        if (response && response.ok && response.type !== "opaque") {
+            await mbStoreImageResponse(cache, request, response);
+        }
+    } catch (_networkError) {
+        // Keep serving the last good local copy while offline or on a weak link.
+    }
+}
+
+async function mbHandleImageFetch(event) {
+    var request = event.request;
+    var imageCache = await caches.open(MB_IMAGE_CACHE_NAME);
+    var cached = await imageCache.match(request, { ignoreSearch: true });
+
+    if (cached) {
+        var cachedAt = Number(cached.headers.get("X-MB-Image-Cached-At")) || 0;
+        var lastAttemptAt = Number(cached.headers.get("X-MB-Image-Refresh-Attempt")) || 0;
+        var now = Date.now();
+        var stale = !cachedAt || now - cachedAt >= MB_IMAGE_CACHE_TTL_MS;
+        var canRefresh = now - lastAttemptAt >= MB_IMAGE_REFRESH_COOLDOWN_MS;
+
+        if (stale && canRefresh) {
+            try {
+                event.waitUntil(mbRefreshImageInBackground(imageCache, request, cached, cachedAt || now));
+            } catch (_waitError) {}
+        } else if (!cachedAt) {
+            try {
+                var stamped = mbImageResponseWithMetadata(cached, now, 0);
+                await imageCache.put(request, stamped.clone());
+                cached = stamped;
+            } catch (_stampError) {}
+        }
+        // Cache-first: image display never waits for a network refresh.
+        return cached;
+    }
+
+    // Migrate image bytes already downloaded by the loading screen. These
+    // are the files the old loader kept in Cache API, but ordinary <img> tags
+    // could not read from that cache by themselves.
+    try {
+        var legacyCache = await caches.open(MB_LEGACY_ASSET_CACHE_NAME);
+        var legacyImage = await legacyCache.match(request, { ignoreSearch: true });
+        if (legacyImage && legacyImage.ok) {
+            var migrated = mbImageResponseWithMetadata(legacyImage, Date.now(), 0);
+            await imageCache.put(request, migrated.clone());
+            return migrated;
+        }
+    } catch (_legacyError) {}
+
+    // First visit to an image: fetch it once and save the successful response.
+    var networkResponse = await fetch(request);
+    if (networkResponse && networkResponse.ok && networkResponse.type !== "opaque") {
+        try {
+            await mbStoreImageResponse(imageCache, request, networkResponse.clone());
+        } catch (_saveError) {}
+    }
+    return networkResponse;
+}
+
+self.addEventListener("fetch", function (event) {
+    if (!mbIsCacheableImageRequest(event.request)) return;
+    event.respondWith(mbHandleImageFetch(event).catch(async function () {
+        // Last-chance offline fallback if opening a cache or the first lookup failed.
+        try {
+            var imageCache = await caches.open(MB_IMAGE_CACHE_NAME);
+            var cached = await imageCache.match(event.request, { ignoreSearch: true });
+            if (cached) return cached;
+            var legacyCache = await caches.open(MB_LEGACY_ASSET_CACHE_NAME);
+            var legacy = await legacyCache.match(event.request, { ignoreSearch: true });
+            if (legacy) return legacy;
+        } catch (_fallbackError) {}
+        return Response.error();
+    }));
+});
+
 self.addEventListener("message", function (event) {
     var message = event.data;
     if (!message || message.type !== "MB_FINAL_CLOUD_SAVE" || !message.payload) return;
