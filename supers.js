@@ -1780,7 +1780,7 @@ window.isDioOverHeavenMain = isDioOverHeavenMain;
 
 // ====== ОПИСАНИЯ СПОСОБНОСТЕЙ ======
 const superAbilities = {
-    "Деку (100%)": { name: "ПОЛНОЕ 100% ПОКРЫТИЕ", cooldown: 15000, toggleable: true, duration: Infinity,
+    "Деку (100%)": { name: "ПОЛНОЕ 100% ПОКРЫТИЕ", cooldown: 5000, toggleable: true, duration: Infinity,
         onActivate() {
             var ctxB = getBossContext();
             _superState.dekusActive = true;
@@ -1789,10 +1789,10 @@ const superAbilities = {
             _superState.dekusParticles = true;
             if (ctxB) ctxB.setHeartSpeed(_superState.dekusOriginalSpeed * 3);
             _superState.screenShakeAmount = 15;
-            _superState.dekuEarthShatterReady = true;
-            _superState.dekuDashSmashReady = true;
-            _superState.dekuEarthShatterCooldown = 0;
-            _superState.dekuDashSmashCooldown = 0;
+            _superState.dekuEarthShatterCooldown = Math.max(0, Number(_superState.dekuEarthShatterCooldown) || 0);
+            _superState.dekuDashSmashCooldown = Math.max(0, Number(_superState.dekuDashSmashCooldown) || 0);
+            _superState.dekuEarthShatterReady = _superState.dekuEarthShatterCooldown <= 0;
+            _superState.dekuDashSmashReady = _superState.dekuDashSmashCooldown <= 0;
             if (ctxB) {
                 addShockwaveRing(ctxB.getHeartX(), ctxB.getHeartY(), "#44ff44", 400, 0.5);
                 ctxB.spawnFloatingText(ctxB.getHeartX(), ctxB.getHeartY() - 30, "100%!!!", "#44ff44");
@@ -1806,10 +1806,8 @@ const superAbilities = {
     _superState.dekusActive = false;
             _superState.dekusDmgMult = 1;
             _superState.dekusParticles = false;
-            _superState.dekuEarthShatterReady = false;
-            _superState.dekuDashSmashReady = false;
-            _superState.dekuEarthShatterCooldown = 0;
-            _superState.dekuDashSmashCooldown = 0;
+            // Перезарядки «Разлома» и «Рывка» живут отдельно от режима 100%.
+            // Выключение покрытия не сбрасывает их готовность и оставшееся время.
             _superState.dekuDash = null;
             _superState.earthCracks = [];
             _superState.dekuExplosions = [];
@@ -2963,8 +2961,8 @@ function triggerDekuSmash() {
 }
 
 function activateDekuEarthShatter() {
-    if (!_superState.dekusActive) return;
-    if (!_superState.dekuEarthShatterReady) return;
+    if (!_superState.dekusActive) return false;
+    if (!_superState.dekuEarthShatterReady || Number(_superState.dekuEarthShatterCooldown) > 0) return false;
     var ctxB = getBossContext();
     if (!ctxB) return;
     _superState.dekuEarthShatterReady = false;
@@ -2974,6 +2972,7 @@ function activateDekuEarthShatter() {
     applyBossDamageToContext(ctxB, dmg, "Деку: Разлом");
     ctxB.spawnFloatingText(ctxB.getHeartX(), ctxB.getHeartY() - 40, "РАЗЛОМ ДЕКУ!", "#44ff44");
     notifyWaystarSuperAction("Деку (100%) — РАЗЛОМ");
+    return true;
 }
 
 var _mbWaystarDashUiLockState = false;
@@ -2991,8 +2990,8 @@ function mbBlockWaystarPhase2Dash() {
 
 function activateDekuDashSmash() {
     if (mbBlockWaystarPhase2Dash()) return false;
-    if (!_superState.dekusActive) return;
-    if (!_superState.dekuDashSmashReady) return;
+    if (!_superState.dekusActive) return false;
+    if (!_superState.dekuDashSmashReady || Number(_superState.dekuDashSmashCooldown) > 0) return false;
     var ctxB = getBossContext();
     if (!ctxB) return;
     _superState.dekuDashSmashReady = false;
@@ -3029,6 +3028,7 @@ function activateDekuDashSmash() {
     addShockwaveRing(ctxB.getHeartX(), ctxB.getHeartY(), "#44ff44", 400, 0.5, 5);
     ctxB.spawnFloatingText(ctxB.getHeartX(), ctxB.getHeartY() - 30, "РЫВОК! -8%", "#44ff44");
     notifyWaystarSuperAction("Деку (100%) — РЫВОК");
+    return true;
 }
 
 function deactivateDeku100() {
@@ -4931,6 +4931,24 @@ function toggleSuper() {
 
     if (mainCard.name === "Деку (100%)") {
         if (!_superState.dekusActive) {
+            var dekuCooldown = _superCooldowns["Деку (100%)"];
+            if (dekuCooldown && !dekuCooldown.ready) {
+                var dekuCooldownRemaining = Math.max(0,
+                    (Number(dekuCooldown.start) || Date.now()) +
+                    (Number(dekuCooldown.durationMs) || Number(dekuCooldown.remaining) || 0) -
+                    Date.now());
+                if (dekuCooldownRemaining > 0) {
+                    dekuCooldown.remaining = dekuCooldownRemaining;
+                    if (typeof showFloatingText === "function") {
+                        showFloatingText("⏳ 100%: перезарядка " + Math.ceil(dekuCooldownRemaining / 1000) + "с", "#ffaa00");
+                    }
+                    updateSuperButton();
+                    return;
+                }
+                dekuCooldown.remaining = 0;
+                dekuCooldown.ready = true;
+                if (dekuCooldown.interval) clearInterval(dekuCooldown.interval);
+            }
             if (isUnique && !isBossTestUltimate && !consumeUniqueSuperCharge(mainCard.name, bossType)) return;
             var abDeku = superAbilities["Деку (100%)"];
             abDeku.onActivate();
@@ -6496,12 +6514,12 @@ function tickSupers() {
     if (_activeSuperName && superAbilities[_activeSuperName] && superAbilities[_activeSuperName].onTick) superAbilities[_activeSuperName].onTick(dt);
     if (_superState.borosHeal && _superState.borosHeal.active && superAbilities["Борос"] && superAbilities["Борос"].onTick) superAbilities["Борос"].onTick(dt);
 
-    if (_superState.dekusActive && _superState.dekuEarthShatterCooldown > 0) {
+    if (_superState.dekuEarthShatterCooldown > 0) {
         _superState.dekuEarthShatterCooldown -= dt;
         if (_superState.dekuEarthShatterCooldown <= 0) { _superState.dekuEarthShatterCooldown = 0; _superState.dekuEarthShatterReady = true; updateSuperButton(); }
         else updateSuperButton();
     }
-    if (_superState.dekusActive && _superState.dekuDashSmashCooldown > 0) {
+    if (_superState.dekuDashSmashCooldown > 0) {
         _superState.dekuDashSmashCooldown -= dt;
         if (_superState.dekuDashSmashCooldown <= 0) { _superState.dekuDashSmashCooldown = 0; _superState.dekuDashSmashReady = true; updateSuperButton(); }
         else updateSuperButton();
