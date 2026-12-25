@@ -6040,7 +6040,11 @@
         },2000);
         try {
             if(typeof initSuperState==="function")initSuperState();
-            window._uniqueSuperCharges=5;window._uniqueSuperBossId="antispiral";
+            if (typeof window.MBStartUniqueSuperChargeSession === "function") {
+                window.MBStartUniqueSuperChargeSession("antispiral");
+            } else {
+                window._uniqueSuperCharges=5;window._uniqueSuperMaxCharges=5;window._uniqueSuperBossId="antispiral";
+            }
             // Super controls stay hidden until the cinematic ends.
         } catch(e) {}
         const overlay=document.getElementById("arenaOverlay");
