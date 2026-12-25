@@ -14,6 +14,28 @@
     if (window._loadingScreenLoaded) return;
     window._loadingScreenLoaded = true;
 
+
+    // Register the offline image cache before card art and character images are displayed.
+    // The same worker also handles the final cloud-save message used by clans.js.
+    (function registerImageCacheWorkerEarly() {
+        if (typeof navigator === "undefined" || !navigator.serviceWorker) return;
+        if (!window.isSecureContext && window.location.protocol !== "https:" &&
+            window.location.hostname !== "localhost") return;
+
+        try {
+            navigator.serviceWorker.register("./mb-cloud-save-sw.js?v=2", {
+                scope: "./",
+                updateViaCache: "none"
+            }).then(function () {
+                console.info("[LOADING] Image cache worker registered.");
+            }).catch(function (error) {
+                console.warn("[LOADING] Image cache worker unavailable:", error && error.message ? error.message : error);
+            });
+        } catch (error) {
+            console.warn("[LOADING] Image cache worker registration failed:", error && error.message ? error.message : error);
+        }
+    })();
+
     // ============================================================
     // ★ СПИСОК МУЗЫКИ ★
     // ============================================================
