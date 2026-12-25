@@ -5283,7 +5283,11 @@ function updateSuperButton() {
     if (gurrenToggleBtn) gurrenToggleBtn.style.display = "none";
     if (gurrenBackBtn) gurrenBackBtn.style.display = "none";
     var defaultSkillHint=document.getElementById("arenaSkillHint");
-    if(defaultSkillHint)defaultSkillHint.textContent="⚡ Навыки: 1 E · 2 R · 3 F · 4 G · 5 C | Q — переключаемый навык";
+    if(defaultSkillHint)defaultSkillHint.textContent=mainCard&&mainCard.name==="Деку (100%)"
+        ? (_superState.dekusActive
+            ? "⚡ ДЕКУ: 1 / E — РАЗЛОМ · 2 / R — РЫВОК · 4 / G — ПОЛНОЕ ПОКРЫТИЕ"
+            : "⚡ ДЕКУ: 4 / G — ПОЛНОЕ ПОКРЫТИЕ")
+        : "⚡ Навыки: 1 E · 2 R · 3 F · 4 G · 5 C | Q — переключаемый навык";
     if (gurrenDrillBtn) gurrenDrillBtn.style.display = "none";
     if (_superState.gurrenTransformed) deactivateGurrenForm(getBossContext(), false);
 
@@ -8659,16 +8663,21 @@ setInterval(patchSuperButtons, 1000);
                 if (slotKeys[n] === key) { slot = n; break; }
             }
             if (!slot) return;
-            // Пока переключаемый режим выключен, его запуск назначен на Q.
-            // Когда режим активен и показана отдельная кнопка деактивации,
-            // E снова запускает первый обычный приём (например, Разлом Деку).
-            var primaryToggleFollowup = isPrimarySkillToggleable() &&
-                isButtonUsable(document.getElementById("superBtnDeactivate"));
+            // Для Деку 4-й слот (G) переключает Полное покрытие:
+            // до активации нажимает SUPER, после активации — выключение 100%.
+            // Q остаётся дополнительной клавишей переключения.
             var activeCardForHotkey = typeof getMainCard === "function" ? getMainCard() : null;
-            var isGurrenHotkeyCard = !!(activeCardForHotkey && activeCardForHotkey.gurrenCard === true);
-            if (slot === 1 && isPrimarySkillToggleable() && !primaryToggleFollowup && !isGurrenHotkeyCard) return;
-            button = getSlotButton(slot);
-            if (button && button.getAttribute("data-mb-skill-toggleable") === "true") return;
+            if (slot === 4 && activeCardForHotkey && activeCardForHotkey.name === "Деку (100%)") {
+                button = getToggleButton();
+            } else {
+                // Когда режим активен, E снова запускает первый обычный приём.
+                var primaryToggleFollowup = isPrimarySkillToggleable() &&
+                    isButtonUsable(document.getElementById("superBtnDeactivate"));
+                var isGurrenHotkeyCard = !!(activeCardForHotkey && activeCardForHotkey.gurrenCard === true);
+                if (slot === 1 && isPrimarySkillToggleable() && !primaryToggleFollowup && !isGurrenHotkeyCard) return;
+                button = getSlotButton(slot);
+                if (button && button.getAttribute("data-mb-skill-toggleable") === "true") return;
+            }
         }
         if (!isButtonUsable(button)) return;
         if (ev.cancelable) ev.preventDefault();
