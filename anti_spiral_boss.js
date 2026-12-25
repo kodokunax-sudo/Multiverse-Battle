@@ -6040,8 +6040,8 @@
         },2000);
         try {
             if(typeof initSuperState==="function")initSuperState();
-            if (typeof window.MBStartUniqueSuperChargeSession === "function") {
-                window.MBStartUniqueSuperChargeSession("antispiral");
+            if (typeof window.MBEnsureUniqueSuperChargesForBoss === "function") {
+                window.MBEnsureUniqueSuperChargesForBoss("antispiral");
             } else {
                 window._uniqueSuperCharges=5;window._uniqueSuperMaxCharges=5;window._uniqueSuperBossId="antispiral";
             }
