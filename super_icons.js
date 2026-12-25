@@ -44,7 +44,8 @@
                     image: "SUPER/деку 100%.png",
                     imageWhenRift: "SUPER/кулаки.png",
                     label: "ТРАНСФОРМАЦИЯ ДЕКУ 100%",
-                    labelWhenRift: "РАЗЛОМ ДЕКУ"
+                    labelWhenRift: "РАЗЛОМ ДЕКУ",
+                    stateSource: "dekuRift"
                 },
                 {
                     buttonId: "superBtnDeactivate",
@@ -55,7 +56,8 @@
                     buttonId: "superBtn2",
                     image: "SUPER/нога.png",
                     label: "РЫВОК ДЕКУ",
-                    backgroundColor: "#B6FFE7"
+                    backgroundColor: "#B6FFE7",
+                    stateSource: "dekuDash"
                 }
             ]
         },
@@ -488,7 +490,7 @@
                 return window.MBGetAntiSpiralVoidSkillIconRuntimeState(characterName) || {};
             }
             if (typeof window.MBGetSuperIconRuntimeState === "function") {
-                return window.MBGetSuperIconRuntimeState(characterName) || {};
+                return window.MBGetSuperIconRuntimeState(characterName, buttonConfig) || {};
             }
         } catch (e) {}
         return {};
