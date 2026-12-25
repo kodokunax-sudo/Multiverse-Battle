@@ -1340,25 +1340,8 @@
             localStorage.setItem(LAST_GAME_ENTRY_KEY, String(now));
         } catch (e) {}
 
-        if (enteredRecently && audioCacheComplete) {
-            // Все актуальные аудиофайлы уже на устройстве: не показываем экран.
-            // Звуки быстро подключаются из Cache API, изображения подготавливаются
-            // тихо и постепенно, чтобы не создавать резкий скачок нагрузки.
-            loadingStarted = true;
-            loadingFinished = false;
-            backgroundLoadingMode = false;
-            silentStartupMode = true;
-            window.__disableGameMusic = false;
-            window.__musicSkipped = false;
-            window.__musicBackgroundLoading = true;
-
-            console.log("[LOADING] ✅ Все аудиофайлы уже в кэше и с прошлого входа прошло меньше 3 часов. Экран загрузки пропущен.");
-            loadAllMusic(true).catch(function(error) {
-                console.error("[LOADING] Ошибка тихой подготовки кэша:", error);
-                window.__musicLoaded = false;
-            });
-            return;
-        }
+        // Экран загрузки показывается при каждом запуске. Наличие кэша
+        // ускоряет саму загрузку, но больше не скрывает экран автоматически.
 
         // Первый вход, неполный/устаревший аудиокэш или перерыв 6 часов и больше.
         if (document.body) {
@@ -1374,6 +1357,8 @@
             addLog("Кэш работать не будет; загрузка зависит от выбранного режима", "err");
         } else if (!audioCacheComplete) {
             addLog("📥 Не все аудиофайлы есть в кэше. Запускаю загрузку.", "ok");
+        } else if (audioCacheComplete && enteredRecently) {
+            addLog("✅ Аудиофайлы уже в кэше. Повторно скачивать их не нужно.", "ok");
         } else if (!enteredRecently) {
             addLog("⏱️ С прошлого входа прошло 6 часов или больше. Проверяю ресурсы.", "ok");
         }
