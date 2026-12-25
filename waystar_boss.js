@@ -268,8 +268,13 @@ function initWaystarSupers() {
         initSuperState();
     }
     if (typeof window !== 'undefined') {
-        window._uniqueSuperCharges = 3;
-        window._uniqueSuperBossId = 'waystar';
+        if (typeof window.MBStartUniqueSuperChargeSession === "function") {
+            window.MBStartUniqueSuperChargeSession("waystar");
+        } else {
+            window._uniqueSuperCharges = 3;
+            window._uniqueSuperMaxCharges = 3;
+            window._uniqueSuperBossId = "waystar";
+        }
     }
     waystarPlayerSpeedMult = 1.0;
     waystarSupersInitialized = true;
