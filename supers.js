@@ -5404,16 +5404,19 @@ function updateSuperButton() {
             if (!_superState.dekusActive) {
                 var cdDeku = _superCooldowns["Деку (100%)"];
                 if (cdDeku && !cdDeku.ready) {
-                    var secDeku = Math.ceil(cdDeku.remaining / 1000);
+                    var secDeku = Math.ceil(Math.max(0, Number(cdDeku.remaining) || 0) / 1000);
+                    btn.disabled = true;
                     btn.textContent = "⏳ 100% (" + secDeku + "с) " + chargesText;
                     btn.style.background = "#555";
                     btn.style.animation = "none";
                 } else {
+                    btn.disabled = false;
                     btn.textContent = "💚 100% " + chargesText;
                     btn.style.background = "linear-gradient(135deg, #44ff44, #00aa00)";
                     btn.style.animation = "superPulse 2s infinite";
                 }
             } else {
+                btn.disabled = false;
                 btn.textContent = "💥 РАЗЛОМ " + chargesText;
                 btn.style.background = "linear-gradient(135deg, #ff8800, #ff4400)";
                 btn.style.animation = "superPulse 2s infinite";
@@ -5478,17 +5481,20 @@ function updateSuperButton() {
             if (btnDeact) btnDeact.style.display = "none";
             var cd = _superCooldowns["Деку (100%)"];
             if (cd && !cd.ready) {
-                var sec = Math.ceil(cd.remaining / 1000);
+                var sec = Math.ceil(Math.max(0, Number(cd.remaining) || 0) / 1000);
+                btn.disabled = true;
                 btn.textContent = "⏳ 100% (" + sec + "с)";
                 btn.style.background = "#555";
                 btn.style.animation = "none";
             } else {
+                btn.disabled = false;
                 btn.textContent = "💚 100%";
                 btn.style.background = "linear-gradient(135deg, #44ff44, #00aa00)";
                 btn.style.animation = "superPulse 2s infinite";
             }
         } else {
             btn.style.display = "block";
+            btn.disabled = Number(_superState.dekuEarthShatterCooldown) > 0 || !_superState.dekuEarthShatterReady;
             if (btn2) btn2.style.display = "block";
             if (btnDeact) btnDeact.style.display = "block";
             if (_superState.dekuEarthShatterCooldown > 0) {
@@ -5502,7 +5508,8 @@ function updateSuperButton() {
             }
             if (btn2) {
                 var waystarDashUiLocked=mbIsWaystarPhase2DashLocked();
-                btn2.disabled=waystarDashUiLocked;
+                btn2.disabled=waystarDashUiLocked ||
+                    Number(_superState.dekuDashSmashCooldown) > 0 || !_superState.dekuDashSmashReady;
                 if(waystarDashUiLocked){
                     btn2.textContent="⛔ РЫВОК ЗАПРЕЩЁН";
                     btn2.style.background="#555";
