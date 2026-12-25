@@ -1312,8 +1312,13 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         try {
             if (typeof initSuperState === 'function') initSuperState();
             if (typeof window !== 'undefined') {
-                window._uniqueSuperCharges = 5;
-                window._uniqueSuperBossId = 'rwb';
+                if (typeof window.MBStartUniqueSuperChargeSession === "function") {
+                    window.MBStartUniqueSuperChargeSession("rwb");
+                } else {
+                    window._uniqueSuperCharges = 5;
+                    window._uniqueSuperMaxCharges = 5;
+                    window._uniqueSuperBossId = "rwb";
+                }
             }
             rwbSupersInitialized = true;
             console.log("[ROGER-WB] ✅ Суперы инициализированы (5 зарядов)");
