@@ -3607,7 +3607,7 @@
             window.location.hostname !== 'localhost') return;
 
         try {
-            navigator.serviceWorker.register('./mb-cloud-save-sw.js?v=1', {
+            navigator.serviceWorker.register('./mb-cloud-save-sw.js?v=2', {
                 scope: './',
                 updateViaCache: 'none'
             }).then(function (registration) {
