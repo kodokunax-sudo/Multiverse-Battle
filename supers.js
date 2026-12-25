@@ -5396,7 +5396,7 @@ function updateSuperButton() {
                     btn.style.animation = "superPulse 2s infinite";
                 }
             } else {
-                btn.textContent = "💥 РАЗЛОМ";
+                btn.textContent = "💥 РАЗЛОМ " + chargesText;
                 btn.style.background = "linear-gradient(135deg, #ff8800, #ff4400)";
                 btn.style.animation = "superPulse 2s infinite";
                 if (btn2) { btn2.style.display = "block"; btn2.textContent = "💨 РЫВОК"; btn2.style.background = "linear-gradient(135deg, #44ff44, #00ffff)"; btn2.style.animation = "superPulse 2s infinite"; }
@@ -5430,7 +5430,7 @@ function updateSuperButton() {
 
         var cdU = _superCooldowns[mainCard.name];
         if (_activeSuperName === mainCard.name) {
-            btn.textContent = "⏹ " + abU.name + " [АКТИВЕН]";
+            btn.textContent = "⏹ " + abU.name + " [АКТИВЕН] " + chargesText;
             btn.style.background = "#ff4444";
             btn.style.animation = "none";
         } else if (cdU && !cdU.ready) {
