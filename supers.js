@@ -19,7 +19,7 @@ const SUPER_CHARGES_PER_BOSS = {
     'stoneSuper': 3,
     'waystar':    3,
     'rwb':        5,
-    'antispiral': 3,
+    'antispiral': 5,
     'kaido':      3,
 };
 
@@ -274,11 +274,18 @@ function resetHeroCharges(bossId) {
     console.log("[SUPER] Сброс зарядов для босса " + bossId + " (лимит босса: " + bossLimit + ")");
 }
 
+function startUniqueSuperChargeSession(bossId) {
+    if (!bossId || (typeof window !== "undefined" && window.__mbBossTestMode)) return false;
+    window._uniqueSuperBossId = bossId;
+    resetHeroCharges(bossId);
+    window._uniqueSuperChargeSessionStartedAt = Date.now();
+    return true;
+}
+
 function ensureUniqueSuperChargesForBoss(bossId) {
     if (!bossId || (typeof window !== "undefined" && window.__mbBossTestMode)) return;
     if (window._uniqueSuperBossId !== bossId) {
-        window._uniqueSuperBossId = bossId;
-        resetHeroCharges(bossId);
+        startUniqueSuperChargeSession(bossId);
     }
     if (typeof window._uniqueSuperCharges !== "number" || !isFinite(window._uniqueSuperCharges)) {
         window._uniqueSuperCharges = getBossChargeLimit(bossId);
@@ -320,6 +327,7 @@ function consumeUniqueSuperCharge(heroName, bossId) {
 }
 
 window.MBEnsureUniqueSuperChargesForBoss = ensureUniqueSuperChargesForBoss;
+window.MBStartUniqueSuperChargeSession = startUniqueSuperChargeSession;
 window.MBCanConsumeUniqueSuperCharge = canConsumeUniqueSuperCharge;
 window.MBConsumeUniqueSuperCharge = consumeUniqueSuperCharge;
 
@@ -5103,9 +5111,31 @@ window.MBGetSuperIconRuntimeState = function (characterName) {
         characterName === "Джорно Джованна (Gold Experience)" ||
         characterName === "Джорно Джованна (Gold Experience Requiem)" ||
         characterName === "Энрико Пуччи (Made in Heaven)";
-    var charges = isUnique && !isBossTestUltimate && !sharedChargeExempt
-        ? getHeroCurrentCharges(characterName) : null;
-    return { cooldownSeconds: cooldownSeconds, cooldownRemainingMs: cooldownMs, cooldownTotalMs: cooldownTotalMs, charges: charges };
+    var charges = null;
+    var maxCharges = null;
+    var sharedCharges = null;
+    var sharedMaxCharges = null;
+    if (isUnique && !isBossTestUltimate && !sharedChargeExempt) {
+        maxCharges = getEffectiveHeroChargeLimit(characterName, bossType);
+        charges = getHeroCurrentCharges(characterName);
+        if (charges === null) {
+            charges = maxCharges;
+            setHeroCurrentCharges(characterName, charges);
+        }
+        sharedCharges = Math.max(0, Number(window._uniqueSuperCharges) || 0);
+        sharedMaxCharges = Math.max(0, Number(window._uniqueSuperMaxCharges) || getBossChargeLimit(bossType));
+        // A use requires both a personal charge and a remaining shared boss charge.
+        charges = Math.min(Math.max(0, Number(charges) || 0), sharedCharges);
+    }
+    return {
+        cooldownSeconds: cooldownSeconds,
+        cooldownRemainingMs: cooldownMs,
+        cooldownTotalMs: cooldownTotalMs,
+        charges: charges,
+        maxCharges: maxCharges,
+        sharedCharges: sharedCharges,
+        sharedMaxCharges: sharedMaxCharges
+    };
 };
 
 function updateSuperButton() {
@@ -5347,7 +5377,9 @@ function updateSuperButton() {
             heroCurrent = heroLimit;
         }
 
-        var chargesText = isBossTestUltimate ? "[ТЕСТ]" : "[" + heroCurrent + "/" + heroLimit + "]";
+        var sharedCurrentCharges = isBossTestUltimate ? 999 : Math.max(0, Number(window._uniqueSuperCharges) || 0);
+        var availableHeroCharges = isBossTestUltimate ? 999 : Math.min(Math.max(0, Number(heroCurrent) || 0), sharedCurrentCharges);
+        var chargesText = isBossTestUltimate ? "[ТЕСТ]" : "[" + availableHeroCharges + "/" + heroLimit + "]";
         btn.disabled = false;
 
         if (mainCard.name === "Деку (100%)") {
@@ -5407,8 +5439,8 @@ function updateSuperButton() {
             btn.style.background = "#555";
             btn.style.animation = "none";
             btn.disabled = true;
-        } else if (heroCurrent <= 0 || window._uniqueSuperCharges <= 0) {
-            btn.textContent = heroCurrent <= 0 ? "❌ ЗАРЯДЫ КОНЧИЛИСЬ " + chargesText : "❌ ОБЩИЕ ЗАРЯДЫ КОНЧИЛИСЬ";
+        } else if (availableHeroCharges <= 0) {
+            btn.textContent = availableHeroCharges <= 0 ? "❌ ЗАРЯДЫ КОНЧИЛИСЬ " + chargesText : "❌ ОБЩИЕ ЗАРЯДЫ КОНЧИЛИСЬ";
             btn.style.background = "#333";
             btn.style.animation = "none";
             btn.disabled = true;
@@ -8475,11 +8507,12 @@ setInterval(function() {
         var bossType = isUniqueBossActive();
         if (bossType) {
             if (window._uniqueSuperBossId !== bossType) {
-                window._uniqueSuperBossId = bossType;
-                resetHeroCharges(bossType);
+                startUniqueSuperChargeSession(bossType);
                 console.log("[SUPER] Новый уникальный босс: " + bossType);
                 console.log("[SUPER] Лимит босса: " + getBossChargeLimit(bossType));
                 console.log("[SUPER] Лимиты по персонажам:", JSON.stringify(window._heroSuperCharges));
+            } else {
+                ensureUniqueSuperChargesForBoss(bossType);
             }
             updateSuperButton();
         } else {
