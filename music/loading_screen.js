@@ -757,6 +757,7 @@
     // ★ ПРОВЕРКА КЭША (Cache API) ★
     // ============================================================
     const CACHE_NAME = 'mv-music-v1';
+    const IMAGE_CACHE_NAME = 'mb-image-assets-v1';
 
     function getAudioCachePath(file) {
         var revision = file && file.revision
@@ -780,16 +781,61 @@
         }
     }
 
+
+    async function areAllImageFilesCached() {
+        var imagePaths = Object.keys(IMAGE_FILES).map(function(key) {
+            return IMAGE_FILES[key];
+        }).filter(function(path, index, paths) {
+            return typeof path === "string" && !!path && paths.indexOf(path) === index;
+        });
+        if (!imagePaths.length) return true;
+        if (!("caches" in window)) return false;
+
+        try {
+            var legacyCache = await caches.open(CACHE_NAME);
+            var imageCache = await caches.open(IMAGE_CACHE_NAME);
+            for (var i = 0; i < imagePaths.length; i++) {
+                var path = imagePaths[i];
+                var legacyResponse = await legacyCache.match(path);
+                if (legacyResponse && legacyResponse.ok) continue;
+                var imageResponse = await imageCache.match(path);
+                if (!imageResponse || !imageResponse.ok) return false;
+            }
+            return true;
+        } catch (error) {
+            return false;
+        }
+    }
+
+    function addLateRegisteredImageAssets() {
+        var extraPaths = Array.isArray(window.MBSuperIconAssets) ? window.MBSuperIconAssets : [];
+        var known = Object.create(null);
+        Object.keys(IMAGE_FILES).forEach(function(key) {
+            var path = IMAGE_FILES[key];
+            if (typeof path === "string" && path) known[path] = true;
+        });
+        extraPaths.forEach(function(path, index) {
+            if (typeof path !== "string" || !path || known[path]) return;
+            var key = "superIcon_" + index;
+            while (Object.prototype.hasOwnProperty.call(IMAGE_FILES, key)) key += "_";
+            IMAGE_FILES[key] = path;
+            known[path] = true;
+        });
+    }
+
     async function getFromCache(path) {
         if (!('caches' in window)) return null;
-        try {
-            let cache = await caches.open(CACHE_NAME);
-            let response = await cache.match(path);
-            if (response) {
-                let blob = await response.blob();
-                if (blob && blob.size > 0) return blob;
-            }
-        } catch(e) {}
+        var cacheNames = [CACHE_NAME, IMAGE_CACHE_NAME];
+        for (var i = 0; i < cacheNames.length; i++) {
+            try {
+                let cache = await caches.open(cacheNames[i]);
+                let response = await cache.match(path);
+                if (response && response.ok) {
+                    let blob = await response.blob();
+                    if (blob && blob.size > 0) return blob;
+                }
+            } catch(e) {}
+        }
         return null;
     }
 
@@ -1330,7 +1376,10 @@
             console.warn("[LOADING] Не удалось проверить аудиоманифест:", error);
         }
 
+        // Новые арты/модели не должны пропускать экран загрузки, даже если аудио уже в кэше.
+        addLateRegisteredImageAssets();
         var audioCacheComplete = await areAllAudioFilesCached();
+        var imageCacheComplete = await areAllImageFilesCached();
         var enteredRecently = lastEntryAt > 0 &&
             now >= lastEntryAt &&
             now - lastEntryAt < RELOAD_AFTER_IDLE_MS;
@@ -1344,6 +1393,25 @@
         // ускоряет саму загрузку, но больше не скрывает экран автоматически.
 
         // Первый вход, неполный/устаревший аудиокэш или перерыв 6 часов и больше.
+        if (enteredRecently && audioCacheComplete && imageCacheComplete) {
+            // Весь текущий набор звуков и изображений уже сохранён на устройстве.
+            // Игру запускаем без экрана, недостающие ресурсы при этом не блокируют вход.
+            loadingStarted = true;
+            loadingFinished = false;
+            backgroundLoadingMode = false;
+            silentStartupMode = true;
+            window.__disableGameMusic = false;
+            window.__musicSkipped = false;
+            window.__musicBackgroundLoading = true;
+
+            console.log("[LOADING] ✅ Все актуальные аудио и изображения уже в кэше. Экран загрузки пропущен.");
+            loadAllMusic(true).catch(function(error) {
+                console.error("[LOADING] Ошибка тихой подготовки кэша:", error);
+                window.__musicLoaded = false;
+            });
+            return;
+        }
+
         if (document.body) {
             createScreen();
         } else {
@@ -1359,6 +1427,8 @@
             addLog("📥 Не все аудиофайлы есть в кэше. Запускаю загрузку.", "ok");
         } else if (audioCacheComplete && enteredRecently) {
             addLog("✅ Аудиофайлы уже в кэше. Повторно скачивать их не нужно.", "ok");
+        } else if (audioCacheComplete && !imageCacheComplete) {
+            addLog("📥 Найдены новые изображения или модели. Загружаю отсутствующие файлы.", "ok");
         } else if (!enteredRecently) {
             addLog("⏱️ С прошлого входа прошло 6 часов или больше. Проверяю ресурсы.", "ok");
         }
