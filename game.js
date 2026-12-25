@@ -1233,6 +1233,42 @@ async function mbFlushCloudSave() {
 }
 window.mbFlushCloudSave = mbFlushCloudSave;
 
+// A final local write is independent from authentication and cloud availability.
+// It intentionally bypasses the normal boss-combat autosave pause on page exit.
+function mbSaveLocalOnExit() {
+    var targetSlot = currentSlot;
+    if (targetSlot < 0 || targetSlot >= MB_SAVE_SLOT_COUNT ||
+        typeof slotData === 'undefined' || !slotData ||
+        mbSlotDeleteInProgress ||
+        mbCloudRecoveryPendingSlot === targetSlot ||
+        !mbIsSlotWriteAllowed(targetSlot)) {
+        return false;
+    }
+
+    if (mbPhoneSaveTimer !== null) {
+        clearTimeout(mbPhoneSaveTimer);
+        mbPhoneSaveTimer = null;
+    }
+
+    try {
+        var saved = saveAll(true, true);
+        if (saved !== true) {
+            console.warn('[MB save] Финальное локальное сохранение при выходе не подтвердилось.');
+        }
+        return saved === true;
+    } catch (error) {
+        console.error('[MB save] Ошибка финального локального сохранения:', error && error.message ? error.message : error);
+        return false;
+    }
+}
+window.MBSaveLocalOnExit = mbSaveLocalOnExit;
+
+// pagehide also runs when the player closes/reloads the tab or navigates away.
+// Do not depend on an authenticated account or an available network connection.
+window.addEventListener('pagehide', function () {
+    mbSaveLocalOnExit();
+});
+
 // Prepare one final, account-matched local snapshot for the Service Worker.
 // It is uploaded by a single server transaction when the page is actually closed.
 window.MBIsCloudSyncBusy = function () { return mbCloudSyncBusy; };
@@ -1251,11 +1287,10 @@ window.MBBuildCloudExitSnapshot = function () {
         typeof marker.updatedAt !== 'string' || !marker.updatedAt) return null;
 
     try {
-        if (window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode() &&
-            typeof window.MBFlushPendingPhoneSaveNow === 'function') {
-            window.MBFlushPendingPhoneSaveNow(true);
-        } else if (typeof saveAll === 'function') {
-            saveAll(true);
+        if (typeof saveAll === 'function') {
+            // The final cloud snapshot must include current state even when the
+            // normal autosave is paused during a boss encounter.
+            saveAll(true, true);
         }
     } catch (error) {
         console.warn('[MB cloud] Could not prepare final local snapshot:', error && error.message ? error.message : error);
@@ -1274,8 +1309,9 @@ window.MBBuildCloudExitSnapshot = function () {
 
 document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'hidden') return;
-    if (currentSlot >= 0 && currentSlot < MB_SAVE_SLOT_COUNT && typeof saveAll === 'function' &&
-        !(window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode())) saveAll();
+    // Save locally first. This must work even when logged out, offline, on a
+    // phone, or during a boss encounter.
+    mbSaveLocalOnExit();
     mbFlushCloudSave().catch(function (error) {
         console.warn('[MB cloud] Sync on background failed:', error && error.message ? error.message : error);
     });
@@ -2438,10 +2474,10 @@ function mbFlushPendingPhoneSaveNow(force) {
 }
 window.MBFlushPendingPhoneSaveNow = mbFlushPendingPhoneSaveNow;
 
-function saveAll(forceImmediate) {
-    // Defer all local/cloud autosaves until the boss encounter has resolved.
-    // Keep the dirty flag so the normal 5-second autosave writes the final result.
-    if (mbIsBossCombatActiveForAutosave()) {
+function saveAll(forceImmediate, isExitSave) {
+    // Normal autosaves remain paused during boss encounters. A page-exit save
+    // is different: persist the latest local progress before the browser closes.
+    if (!isExitSave && mbIsBossCombatActiveForAutosave()) {
         window._needSave = true;
         if (mbPhoneSaveTimer !== null) {
             clearTimeout(mbPhoneSaveTimer);
@@ -2613,10 +2649,13 @@ function saveAll(forceImmediate) {
         return false;
     }
     window._needSave = false;
-    if (window.MBClans && typeof window.MBClans.syncGameStats === "function") {
+    // Exit saves are local-first and must not schedule background cloud/stat
+    // requests that are likely to be cancelled as the page is destroyed.
+    if (!isExitSave && window.MBClans && typeof window.MBClans.syncGameStats === "function") {
         window.MBClans.syncGameStats();
     }
-    if (typeof mbScheduleCloudSave === 'function') mbScheduleCloudSave();
+    if (!isExitSave && typeof mbScheduleCloudSave === 'function') mbScheduleCloudSave();
+    return true;
 }
 
 // Idempotent delivery of one-time achievement-title rewards.
