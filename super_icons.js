@@ -161,6 +161,18 @@
         "  background:transparent!important;color:#fff;font-size:30px;font-weight:900;line-height:1;",
         "  text-shadow:0 1px 3px #000,0 0 5px #000;clip-path:none;pointer-events:none;",
         "}",
+        ".mb-super-charges-badge {",
+        "  position:absolute;right:2px;bottom:2px;z-index:5;min-width:25px;height:15px;",
+        "  padding:1px 3px;display:flex;align-items:center;justify-content:center;",
+        "  border:1px solid rgba(255,255,255,.92);border-radius:6px;",
+        "  background:rgba(5,10,18,.92);color:#fff;",
+        "  font:900 9px/1 Nunito,Arial,sans-serif;letter-spacing:-.25px;",
+        "  text-shadow:0 1px 2px #000;pointer-events:none;white-space:nowrap;",
+        "  box-shadow:0 1px 4px rgba(0,0,0,.7);",
+        "}",
+        ".mb-super-charges-badge[data-empty='true'] {",
+        "  border-color:#ff7777;color:#ffb0b0;",
+        "}",
         ".btn-super.mb-super-cooldown-host, .btn-void.mb-super-cooldown-host {",
         "  position:relative!important;overflow:visible!important;",
         "}",
@@ -503,11 +515,39 @@
         button.__mbCooldownTracking = null;
     }
 
+    function updateChargesBadge(button, state) {
+        var current = Number(state && state.charges);
+        var maximum = Number(state && state.maxCharges);
+        var existing = button.querySelector(".mb-super-charges-badge");
+
+        if (!Number.isFinite(current) || !Number.isFinite(maximum) || maximum <= 0) {
+            if (existing) existing.remove();
+            return null;
+        }
+
+        current = Math.max(0, Math.min(maximum, Math.floor(current)));
+        maximum = Math.max(1, Math.floor(maximum));
+
+        var badge = existing;
+        if (!badge) {
+            badge = document.createElement("span");
+            badge.className = "mb-super-charges-badge";
+            badge.setAttribute("aria-hidden", "true");
+            button.appendChild(badge);
+        }
+        badge.textContent = current + "/" + maximum;
+        badge.setAttribute("data-empty", current <= 0 ? "true" : "false");
+        badge.title = "Осталось применений SUPER: " + current + "/" + maximum;
+        return { current: current, maximum: maximum };
+    }
+
     function clearIcon(button) {
         button.classList.remove(ICON_CLASS, COOLDOWN_CLASS, EMPTY_CLASS, READY_CLASS);
         button.style.removeProperty("--mb-super-icon-image");
         button.style.removeProperty("--mb-super-cooldown-angle");
         button.removeAttribute("data-mb-cooldown");
+        var oldChargesBadge = button.querySelector(".mb-super-charges-badge");
+        if (oldChargesBadge) oldChargesBadge.remove();
 
         // Не стираем title/aria-label, если их установила логика самой способности.
         // Удаляем только значения, которыми ранее владел этот модуль иконок.
@@ -566,6 +606,7 @@
             var state = getRuntimeState(characterName, buttonConfig);
             var cooldownView = updateCooldownOverlay(button, state, true);
             var cooldownSeconds = cooldownView.seconds;
+            var chargeView = updateChargesBadge(button, state);
             var charges = state.charges;
             // While a cooldown is running, show its timer first. Show the empty mark
             // only after the cooldown ends and the skill still has no charges.
@@ -582,6 +623,9 @@
                 : (isEmpty
                     ? iconAriaLabel + " · заряды закончились"
                     : iconAriaLabel);
+            if (chargeView) {
+                iconTitle += " · осталось SUPER: " + chargeView.current + "/" + chargeView.maximum;
+            }
             button.setAttribute("data-mb-super-icon-title", iconTitle);
             button.title = iconTitle;
         });
