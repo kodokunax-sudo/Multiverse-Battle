@@ -903,14 +903,14 @@
 
         syncUseLimit(ctx);
         var t = now();
-        var activeField = !!(field && field.contextType === ctx.type && field.endsAt > t);
-        var seconds = activeField
-            ? Math.ceil((field.endsAt - t) / 1000)
-            : Math.ceil(Math.max(0, cooldownUntil - t) / 1000);
+        var cooldownRemainingMs = Math.max(0, cooldownUntil - t);
+        var seconds = Math.ceil(cooldownRemainingMs / 1000);
         var remaining = getRemainingUses(ctx);
 
         return {
             cooldownSeconds: seconds,
+            cooldownRemainingMs: cooldownRemainingMs,
+            cooldownTotalMs: COOLDOWN,
             charges: Number.isFinite(remaining) ? remaining : null
         };
     };
