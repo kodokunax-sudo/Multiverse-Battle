@@ -119,13 +119,13 @@
         "  transform:translateY(1px) scale(.93)!important;",
         "  filter:brightness(.92)!important;",
         "}",
-        "@keyframes mb-super-icon-cooldown-spin { to { transform:rotate(360deg); } }",
         ".btn-super." + ICON_CLASS + "." + COOLDOWN_CLASS + "::before,",
         ".btn-void." + ICON_CLASS + "." + COOLDOWN_CLASS + "::before {",
-        '  content:"";position:absolute;inset:3px;border:2px solid transparent;',
-        "  border-top-color:rgba(255,255,255,.95);border-right-color:rgba(255,255,255,.42);",
-        "  border-radius:50%;animation:mb-super-icon-cooldown-spin 1.1s linear infinite;",
-        "  pointer-events:none;z-index:1;",
+        '  content:"";position:absolute;inset:1px;border-radius:50%;',
+        "  background:conic-gradient(from -90deg, #70e4ff 0turn calc(var(--mb-super-cooldown-progress, 0) * 1turn), rgba(255,255,255,.18) 0);",
+        "  -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));",
+        "  mask:radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));",
+        "  pointer-events:none;z-index:2;",
         "}",
         ".btn-super." + ICON_CLASS + "." + EMPTY_CLASS + ", .btn-void." + ICON_CLASS + "." + EMPTY_CLASS + " {",
         "  animation:none!important;",
@@ -141,9 +141,10 @@
         ".btn-super." + ICON_CLASS + "." + COOLDOWN_CLASS + "::after,",
         ".btn-void." + ICON_CLASS + "." + COOLDOWN_CLASS + "::after {",
         '  content:attr(data-mb-cooldown);',
-        "  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;",
-        "  background:transparent!important;color:#fff;font-size:18px;font-weight:900;line-height:1;",
-        "  text-shadow:0 1px 3px #000,0 0 5px #000;clip-path:none;pointer-events:none;",
+        "  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);",
+        "  min-width:31px;height:23px;padding:2px 4px;display:flex;align-items:center;justify-content:center;",
+        "  border-radius:7px;background:rgba(0,0,0,.78)!important;color:#fff;font-size:15px;font-weight:900;line-height:1;",
+        "  text-shadow:0 1px 3px #000;clip-path:none;pointer-events:none;z-index:3;",
         "}",
         ".btn-super." + ICON_CLASS + "." + EMPTY_CLASS + ",",
         ".btn-void." + ICON_CLASS + "." + EMPTY_CLASS + " {",
@@ -401,9 +402,88 @@
         return {};
     }
 
+    function updateCooldownOverlay(button, state, isIcon) {
+        var nowMs = Date.now();
+        var secondsFromState = Math.max(0, Number(state && state.cooldownSeconds) || 0);
+        var remainingMs = Number(state && state.cooldownRemainingMs);
+        if (!Number.isFinite(remainingMs)) remainingMs = secondsFromState * 1000;
+        remainingMs = Math.max(0, remainingMs);
+
+        if (remainingMs <= 0 && secondsFromState > 0) {
+            remainingMs = secondsFromState * 1000;
+        }
+
+        if (remainingMs <= 0) {
+            button.classList.remove(COOLDOWN_CLASS, "mb-super-cooldown-host");
+            button.removeAttribute("data-mb-cooldown");
+            button.style.removeProperty("--mb-super-cooldown-progress");
+            var oldBadge = button.querySelector(".mb-super-cooldown-badge");
+            if (oldBadge) oldBadge.remove();
+            button.__mbCooldownTracking = null;
+            return { seconds: 0, remainingMs: 0, progress: 0 };
+        }
+
+        var totalMs = Number(state && state.cooldownTotalMs);
+        if (!(Number.isFinite(totalMs) && totalMs > 0)) {
+            var tracking = button.__mbCooldownTracking;
+            if (!tracking || tracking.endAt < nowMs - 250) {
+                tracking = { endAt: nowMs + remainingMs, totalMs: remainingMs };
+                button.__mbCooldownTracking = tracking;
+            } else if (remainingMs > tracking.endAt - nowMs + 500) {
+                tracking.endAt = nowMs + remainingMs;
+                tracking.totalMs = Math.max(tracking.totalMs, remainingMs);
+            }
+            totalMs = tracking.totalMs;
+            remainingMs = Math.max(0, tracking.endAt - nowMs);
+        } else {
+            button.__mbCooldownTracking = null;
+        }
+
+        totalMs = Math.max(totalMs, remainingMs);
+        var progress = Math.max(0, Math.min(1, 1 - remainingMs / totalMs));
+        var seconds = Math.ceil(remainingMs / 1000);
+        var progressText = progress.toFixed(4);
+
+        if (isIcon) {
+            button.classList.add(COOLDOWN_CLASS);
+            button.classList.remove("mb-super-cooldown-host");
+            button.style.setProperty("--mb-super-cooldown-progress", progressText);
+            button.setAttribute("data-mb-cooldown", seconds + "с");
+            var badge = button.querySelector(".mb-super-cooldown-badge");
+            if (badge) badge.remove();
+        } else {
+            button.classList.remove(COOLDOWN_CLASS);
+            button.classList.add("mb-super-cooldown-host");
+            button.style.removeProperty("--mb-super-cooldown-progress");
+            button.removeAttribute("data-mb-cooldown");
+            var badge = button.querySelector(".mb-super-cooldown-badge");
+            if (!badge) {
+                badge = document.createElement("span");
+                badge.className = "mb-super-cooldown-badge";
+                badge.setAttribute("aria-hidden", "true");
+                button.appendChild(badge);
+            }
+            badge.style.setProperty("--mb-super-cooldown-progress", progressText);
+            badge.setAttribute("data-seconds", seconds + "с");
+        }
+
+        return { seconds: seconds, remainingMs: remainingMs, progress: progress };
+    }
+
+    function clearCooldownOverlay(button) {
+        if (!button) return;
+        button.classList.remove(COOLDOWN_CLASS, "mb-super-cooldown-host");
+        button.removeAttribute("data-mb-cooldown");
+        button.style.removeProperty("--mb-super-cooldown-progress");
+        var badge = button.querySelector(".mb-super-cooldown-badge");
+        if (badge) badge.remove();
+        button.__mbCooldownTracking = null;
+    }
+
     function clearIcon(button) {
         button.classList.remove(ICON_CLASS, COOLDOWN_CLASS, EMPTY_CLASS, READY_CLASS);
         button.style.removeProperty("--mb-super-icon-image");
+        button.style.removeProperty("--mb-super-cooldown-progress");
         button.removeAttribute("data-mb-cooldown");
 
         // Не стираем title/aria-label, если их установила логика самой способности.
@@ -461,17 +541,16 @@
             button.style.setProperty("--mb-super-icon-image", 'url("' + imageUrl.replace(/"/g, "") + '")');
 
             var state = getRuntimeState(characterName, buttonConfig);
-            var cooldownSeconds = Math.max(0, Math.ceil(Number(state.cooldownSeconds) || 0));
+            var cooldownView = updateCooldownOverlay(button, state, true);
+            var cooldownSeconds = cooldownView.seconds;
             var charges = state.charges;
             // While a cooldown is running, show its timer first. Show the empty mark
             // only after the cooldown ends and the skill still has no charges.
             var isEmpty = charges !== null && charges !== undefined &&
                 Number.isFinite(Number(charges)) && Number(charges) <= 0 && cooldownSeconds <= 0;
 
-            button.classList.toggle(COOLDOWN_CLASS, cooldownSeconds > 0);
             button.classList.toggle(EMPTY_CLASS, isEmpty);
             button.classList.toggle(READY_CLASS, cooldownSeconds <= 0 && !isEmpty);
-            button.setAttribute("data-mb-cooldown", cooldownSeconds > 0 ? cooldownSeconds + "с" : "");
             var iconAriaLabel = buttonConfig.label || characterName;
             button.setAttribute("data-mb-super-icon-aria-label", iconAriaLabel);
             button.setAttribute("aria-label", iconAriaLabel);
@@ -483,6 +562,19 @@
             button.setAttribute("data-mb-super-icon-title", iconTitle);
             button.title = iconTitle;
         });
+
+        // The default SUPER button (for example Pucci's text button) also gets
+        // a compact circular countdown badge without replacing its normal label.
+        var mainButtonHasIcon = activeButtons.some(function (buttonConfig) {
+            return (buttonConfig.buttonId || BUTTON_ID) === BUTTON_ID;
+        });
+        var mainSuperButton = document.getElementById(BUTTON_ID);
+        if (mainSuperButton && !mainButtonHasIcon && characterName) {
+            var mainState = getRuntimeState(characterName, null);
+            updateCooldownOverlay(mainSuperButton, mainState, false);
+        } else if (mainSuperButton && !mainButtonHasIcon) {
+            clearCooldownOverlay(mainSuperButton);
+        }
     }
 
     function installRendererHook() {
