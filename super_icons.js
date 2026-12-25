@@ -122,7 +122,7 @@
         ".btn-super." + ICON_CLASS + "." + COOLDOWN_CLASS + "::before,",
         ".btn-void." + ICON_CLASS + "." + COOLDOWN_CLASS + "::before {",
         '  content:"";position:absolute;inset:1px;border-radius:50%;',
-        "  background:conic-gradient(from -90deg, #70e4ff 0turn calc(var(--mb-super-cooldown-progress, 0) * 1turn), rgba(255,255,255,.18) 0);",
+        "  background:conic-gradient(from -90deg, #70e4ff 0deg var(--mb-super-cooldown-angle, 0deg), rgba(255,255,255,.18) var(--mb-super-cooldown-angle, 0deg) 360deg);",
         "  -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));",
         "  mask:radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));",
         "  pointer-events:none;z-index:2;",
@@ -163,7 +163,7 @@
         ".mb-super-cooldown-badge {",
         "  position:absolute;top:-11px;right:-11px;width:33px;height:33px;border-radius:50%;",
         "  display:grid;place-items:center;z-index:30;pointer-events:none;",
-        "  background:conic-gradient(from -90deg, #70e4ff 0turn calc(var(--mb-super-cooldown-progress, 0) * 1turn), rgba(255,255,255,.2) 0);",
+        "  background:conic-gradient(from -90deg, #70e4ff 0deg var(--mb-super-cooldown-angle, 0deg), rgba(255,255,255,.2) var(--mb-super-cooldown-angle, 0deg) 360deg);",
         "  box-shadow:0 1px 7px rgba(0,0,0,.65);",
         "}",
         ".mb-super-cooldown-badge::before {",
@@ -435,7 +435,7 @@
         if (remainingMs <= 0) {
             button.classList.remove(COOLDOWN_CLASS, "mb-super-cooldown-host");
             button.removeAttribute("data-mb-cooldown");
-            button.style.removeProperty("--mb-super-cooldown-progress");
+            button.style.removeProperty("--mb-super-cooldown-angle");
             var oldBadge = button.querySelector(".mb-super-cooldown-badge");
             if (oldBadge) oldBadge.remove();
             button.__mbCooldownTracking = null;
@@ -461,19 +461,19 @@
         totalMs = Math.max(totalMs, remainingMs);
         var progress = Math.max(0, Math.min(1, 1 - remainingMs / totalMs));
         var seconds = Math.ceil(remainingMs / 1000);
-        var progressText = progress.toFixed(4);
+        var progressText = (progress * 360).toFixed(1) + "deg";
 
         if (isIcon) {
             button.classList.add(COOLDOWN_CLASS);
             button.classList.remove("mb-super-cooldown-host");
-            button.style.setProperty("--mb-super-cooldown-progress", progressText);
+            button.style.setProperty("--mb-super-cooldown-angle", progressText);
             button.setAttribute("data-mb-cooldown", seconds + "с");
             var badge = button.querySelector(".mb-super-cooldown-badge");
             if (badge) badge.remove();
         } else {
             button.classList.remove(COOLDOWN_CLASS);
             button.classList.add("mb-super-cooldown-host");
-            button.style.removeProperty("--mb-super-cooldown-progress");
+            button.style.removeProperty("--mb-super-cooldown-angle");
             button.removeAttribute("data-mb-cooldown");
             var badge = button.querySelector(".mb-super-cooldown-badge");
             if (!badge) {
@@ -482,7 +482,7 @@
                 badge.setAttribute("aria-hidden", "true");
                 button.appendChild(badge);
             }
-            badge.style.setProperty("--mb-super-cooldown-progress", progressText);
+            badge.style.setProperty("--mb-super-cooldown-angle", progressText);
             badge.setAttribute("data-seconds", seconds + "с");
         }
 
@@ -493,7 +493,7 @@
         if (!button) return;
         button.classList.remove(COOLDOWN_CLASS, "mb-super-cooldown-host");
         button.removeAttribute("data-mb-cooldown");
-        button.style.removeProperty("--mb-super-cooldown-progress");
+        button.style.removeProperty("--mb-super-cooldown-angle");
         var badge = button.querySelector(".mb-super-cooldown-badge");
         if (badge) badge.remove();
         button.__mbCooldownTracking = null;
@@ -502,7 +502,7 @@
     function clearIcon(button) {
         button.classList.remove(ICON_CLASS, COOLDOWN_CLASS, EMPTY_CLASS, READY_CLASS);
         button.style.removeProperty("--mb-super-icon-image");
-        button.style.removeProperty("--mb-super-cooldown-progress");
+        button.style.removeProperty("--mb-super-cooldown-angle");
         button.removeAttribute("data-mb-cooldown");
 
         // Не стираем title/aria-label, если их установила логика самой способности.
