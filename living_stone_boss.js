@@ -217,8 +217,13 @@ function initLSSupers() {
         initSuperState();
     }
     if (typeof window !== 'undefined') {
-        window._uniqueSuperCharges = 3;
-        window._uniqueSuperBossId = 'stone';
+        if (typeof window.MBStartUniqueSuperChargeSession === "function") {
+            window.MBStartUniqueSuperChargeSession("stone");
+        } else {
+            window._uniqueSuperCharges = 3;
+            window._uniqueSuperMaxCharges = 3;
+            window._uniqueSuperBossId = "stone";
+        }
     }
     // ★ ФИКС: сбрасываем множитель скорости к базовому ★
     lsSpeedMult = 0.5;
