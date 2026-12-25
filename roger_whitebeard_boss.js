@@ -1312,8 +1312,8 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         try {
             if (typeof initSuperState === 'function') initSuperState();
             if (typeof window !== 'undefined') {
-                if (typeof window.MBStartUniqueSuperChargeSession === "function") {
-                    window.MBStartUniqueSuperChargeSession("rwb");
+                if (typeof window.MBEnsureUniqueSuperChargesForBoss === "function") {
+                    window.MBEnsureUniqueSuperChargesForBoss("rwb");
                 } else {
                     window._uniqueSuperCharges = 5;
                     window._uniqueSuperMaxCharges = 5;
