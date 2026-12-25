@@ -4816,6 +4816,7 @@ n        }
             ls2NativeMode = false;
             ls2Active = false; ls2ChoicePending = false;
             window.livingStoneSuperActive = false;
+            if (window._uniqueSuperBossId === "stoneSuper") window._uniqueSuperBossId = null;
             window.__mbLS2GreenPhase = "normal";
             window.__mbLS2PhaseFrames = 0;
             window.__mbLS2ShieldDir = 0;
@@ -4842,6 +4843,7 @@ n        }
             return;
         }
         ls2Active=false; ls2ChoicePending=false; window.livingStoneSuperActive=false;
+        if (window._uniqueSuperBossId === "stoneSuper") window._uniqueSuperBossId = null;
         ls2StopRenderLoop();
         if (ls2Canvas && ls2PointerHandler) ls2Canvas.removeEventListener("pointerdown",ls2PointerHandler);
         ls2PointerHandler=null;
