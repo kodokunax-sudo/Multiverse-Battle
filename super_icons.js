@@ -52,7 +52,8 @@
                 {
                     buttonId: "superBtn2",
                     image: "SUPER/нога.png",
-                    label: "РЫВОК ДЕКУ"
+                    label: "РЫВОК ДЕКУ",
+                    backgroundColor: "#B6FFE7"
                 }
             ]
         },
@@ -117,7 +118,7 @@
         "  border:0!important;border-radius:0!important;outline:0!important;",
         "  clip-path:inset(0)!important;",
         "  background:transparent!important;",
-        "  background-color:transparent!important;",
+        "  background-color:var(--mb-super-icon-background,transparent)!important;",
         "  background-image:var(--mb-super-icon-image)!important;",
         "  background-position:center center!important;background-size:auto 100%!important;",
         "  background-repeat:no-repeat!important;",
@@ -596,6 +597,7 @@
     function clearIcon(button) {
         button.classList.remove(ICON_CLASS, COOLDOWN_CLASS, EMPTY_CLASS, READY_CLASS);
         button.style.removeProperty("--mb-super-icon-image");
+        button.style.removeProperty("--mb-super-icon-background");
         button.style.removeProperty("--mb-super-cooldown-angle");
         button.removeAttribute("data-mb-cooldown");
         var oldChargesBadge = button.querySelector(".mb-super-charges-badge");
@@ -654,6 +656,11 @@
             button.classList.toggle(ANTI_SPIRAL_ICON_CLASS, isAntiSpiral);
             var imageUrl = PRELOADED_IMAGE_URLS[buttonConfig.image] || encodeAssetRequestPath(buttonConfig.image);
             button.style.setProperty("--mb-super-icon-image", 'url("' + imageUrl.replace(/"/g, "") + '")');
+            if (buttonConfig.backgroundColor) {
+                button.style.setProperty("--mb-super-icon-background", buttonConfig.backgroundColor);
+            } else {
+                button.style.removeProperty("--mb-super-icon-background");
+            }
 
             var state = getRuntimeState(characterName, buttonConfig);
             var cooldownView = updateCooldownOverlay(button, state, true);
