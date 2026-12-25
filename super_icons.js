@@ -247,6 +247,7 @@
         "SUPER/часы1.png",
         "SUPER/деку 100%.png"
     ];
+    window.MBSuperIconAssets = SUPER_ICON_ASSETS.slice();
     var PRELOADED_IMAGE_URLS = Object.create(null);
 
     function removeCheckerboardBackground(image) {
