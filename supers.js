@@ -5011,7 +5011,7 @@ function toggleSuper() {
 function startCooldown(cardName, ms) {
     var cd = _superCooldowns[cardName];
     if (cd && cd.interval) clearInterval(cd.interval);
-    _superCooldowns[cardName] = { ready: false, remaining: ms, start: Date.now() };
+    _superCooldowns[cardName] = { ready: false, remaining: ms, start: Date.now(), durationMs: ms };
     var interval = setInterval(function() {
         var elapsed = Date.now() - _superCooldowns[cardName].start;
         _superCooldowns[cardName].remaining = ms - elapsed;
@@ -5060,29 +5060,52 @@ window.MBGetSuperIconRuntimeState = function (characterName) {
     var cooldown = _superCooldowns[characterName];
     var cooldownMs = cooldown && !cooldown.ready
         ? Math.max(0, Number(cooldown.remaining) || 0) : 0;
+    var cooldownTotalMs = cooldown && Number(cooldown.durationMs) > 0
+        ? Number(cooldown.durationMs) : 0;
     var nowMs = Date.now();
+
     // These handlers own their cooldowns outside _superCooldowns.
     if (characterName === "Джорно Джованна (Gold Experience)") {
         var geState = window.__mbGoldExperienceState;
-        if (geState) cooldownMs = Math.max(cooldownMs, Number(geState.lifeBurstCooldownUntil || 0) - nowMs);
+        if (geState) {
+            var geCooldownMs = Math.max(0, Number(geState.lifeBurstCooldownUntil || 0) - nowMs);
+            if (geCooldownMs > cooldownMs) {
+                cooldownMs = geCooldownMs;
+                cooldownTotalMs = 18000;
+            }
+        }
     } else if (characterName === "Энрико Пуччи (Made in Heaven)") {
         var pucciState = window.__mbPucciMadeInHeavenState;
-        if (pucciState) cooldownMs = Math.max(cooldownMs, Number(pucciState.cooldownUntil || 0) - nowMs);
+        if (pucciState) {
+            var pucciCooldownMs = Math.max(0, Number(pucciState.cooldownUntil || 0) - nowMs);
+            if (pucciCooldownMs > cooldownMs) {
+                cooldownMs = pucciCooldownMs;
+                cooldownTotalMs = 45000;
+            }
+        }
     } else if (characterName === "Белоус" && isUnique) {
         var wbInFollowUp = _superState.whitebeardSkillWindow > 0 &&
             _superState.whitebeardSkillMode === "tsunami" &&
             !_superState.whitebeardTsunamiUsed &&
             !_superState.whitebeardSkillTsunamiActive;
-        if (!wbInFollowUp) cooldownMs = Math.max(cooldownMs, Number(_superState.whitebeardSkillCooldown || 0) * 1000);
+        if (!wbInFollowUp) {
+            var wbCooldownMs = Math.max(0, Number(_superState.whitebeardSkillCooldown || 0) * 1000);
+            if (wbCooldownMs > cooldownMs) {
+                cooldownMs = wbCooldownMs;
+                cooldownTotalMs = 30000;
+            }
+        }
     }
-    var cooldownSeconds = Math.ceil(Math.max(0, cooldownMs) / 1000);
+    cooldownMs = Math.max(0, cooldownMs);
+    cooldownTotalMs = Math.max(cooldownTotalMs, cooldownMs);
+    var cooldownSeconds = Math.ceil(cooldownMs / 1000);
     var sharedChargeExempt = characterName === "Белоус" ||
         characterName === "Джорно Джованна (Gold Experience)" ||
         characterName === "Джорно Джованна (Gold Experience Requiem)" ||
         characterName === "Энрико Пуччи (Made in Heaven)";
     var charges = isUnique && !isBossTestUltimate && !sharedChargeExempt
         ? getHeroCurrentCharges(characterName) : null;
-    return { cooldownSeconds: cooldownSeconds, charges: charges };
+    return { cooldownSeconds: cooldownSeconds, cooldownRemainingMs: cooldownMs, cooldownTotalMs: cooldownTotalMs, charges: charges };
 };
 
 function updateSuperButton() {
