@@ -942,13 +942,12 @@ n        }
         if (typeof lsPlayerVelocity !== "undefined") lsPlayerVelocity = { x: 0, y: 0 };
         if (typeof lsShotgunSkip !== "undefined") lsShotgunSkip = 0;
         if (typeof initLivingStoneBgParticles === "function") initLivingStoneBgParticles();
-        if (typeof initLSSupers === "function") { try { initLSSupers(); } catch(e) {} }
-        if (typeof window !== "undefined") {
-            if (typeof window.MBStartUniqueSuperChargeSession === "function") {
-                window.MBStartUniqueSuperChargeSession("stoneSuper");
-            } else {
-                window._uniqueSuperBossId = "stoneSuper";
-            }
+        if (typeof initLSSupers === "function") {
+            try { initLSSupers("stoneSuper"); } catch(e) {}
+        } else if (typeof window.MBEnsureUniqueSuperChargesForBoss === "function") {
+            window.MBEnsureUniqueSuperChargesForBoss("stoneSuper");
+        } else {
+            window._uniqueSuperBossId = "stoneSuper";
         }
         if (typeof canvas !== "undefined" && canvas) {
             if (typeof handleQTEClick === "function") canvas.addEventListener("click", handleQTEClick);
