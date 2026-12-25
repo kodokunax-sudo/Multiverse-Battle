@@ -37,6 +37,11 @@
             image: "SUPER/сакэ.png",
             label: "SUPER КАЙДО"
         },
+        "Энрико Пуччи (Made in Heaven)": {
+            buttonId: "superBtn",
+            image: "SUPER/часы1.png",
+            label: "MADE IN HEAVEN"
+        },
         "Антиспиральщик": {
             buttons: [
                 {
