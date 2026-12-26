@@ -235,7 +235,7 @@
 
                 var paintElapsed = lastHybridRenderTime === null
                     ? FRAME_TIME : Math.max(0, currentTime - lastHybridRenderTime);
-                hybridRenderDeltaScale = Math.max(0.25, Math.min(2, paintElapsed / FRAME_TIME));
+                hybridRenderDeltaScale = Math.max(0.25, Math.min(MAX_FRAMES_PER_LOOP, paintElapsed / FRAME_TIME));
                 hybridRenderAlpha = 1;
                 lastHybridRenderTime = currentTime;
             }
