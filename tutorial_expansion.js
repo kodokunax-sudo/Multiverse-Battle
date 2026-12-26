@@ -341,6 +341,9 @@
         clickBattleInventory();
 
         const stored = getStoredWeapons();
+        if (stored.length && typeof window.switchEquipTab === "function") {
+            window.switchEquipTab("weapons");
+        }
         const steps = [];
         if (stored.length) {
             steps.push({
@@ -521,7 +524,7 @@
                     return document.querySelector('#teamList button[onclick="event.stopPropagation();setMainCard(' + pos + ')"]');
                 },
                 title: "Сделай секретку главной",
-                text: "Нажми на корону рядом с «" + card.name + "». Именно главный персонаж использует свой SUPER.",
+                text: "Нажми «Выбрать главной» ниже. Именно главный персонаж использует свой SUPER.",
                 visual: ["👑 Главная карта", "🔥 SUPER секретки"],
                 action: "navigate",
                 continueLabel: "Выбрать главной →",
@@ -647,8 +650,9 @@
 
         if (detail.buttonId === "startRogerWB" &&
             hasActiveSlot() &&
-            slotData.mbMandatoryWeaponBeforeRWBComplete !== true &&
             !getEquippedWeapon()) {
+            slotData.mbMandatoryWeaponBeforeRWBComplete = false;
+            saveMandatoryProgress();
             startWeaponPreparation();
             return;
         }
@@ -666,15 +670,18 @@
     // The Roger/Whitebeard launch button cannot be used to skip weapon preparation.
     document.addEventListener("click", function (event) {
         const button = event.target && event.target.closest ? event.target.closest("#startRogerWB") : null;
-        if (!button || !hasActiveSlot() ||
-            slotData.mbMandatoryWeaponBeforeRWBComplete === true) return;
+        if (!button || !hasActiveSlot()) return;
         if (getEquippedWeapon()) {
             if (weaponTaskStarting && T.isMandatory()) T.cancelMandatoryTour();
             weaponTaskStarting = false;
-            slotData.mbMandatoryWeaponBeforeRWBComplete = true;
-            saveMandatoryProgress();
+            if (slotData.mbMandatoryWeaponBeforeRWBComplete !== true) {
+                slotData.mbMandatoryWeaponBeforeRWBComplete = true;
+                saveMandatoryProgress();
+            }
             return;
         }
+        slotData.mbMandatoryWeaponBeforeRWBComplete = false;
+        saveMandatoryProgress();
         event.preventDefault();
         event.stopImmediatePropagation();
         startWeaponPreparation();
@@ -729,9 +736,10 @@
     window.addEventListener("mb:slot-ready", function () {
         window.setTimeout(function () {
             if (!hasActiveSlot()) return;
-            if (slotData.mbMandatoryWeaponBeforeRWBComplete !== true &&
-                Number(typeof wave !== "undefined" ? wave : 0) >= 1000 &&
-                !getEquippedWeapon()) {
+            const rwbButton = document.getElementById("startRogerWB");
+            const rogerAlreadyDefeated = Array.isArray(defeatedBosses) && defeatedBosses.includes(1000);
+            if (Number(typeof wave !== "undefined" ? wave : 0) === 1000 &&
+                !rogerAlreadyDefeated && visible(rwbButton) && !getEquippedWeapon()) {
                 startWeaponPreparation();
                 return;
             }
@@ -752,8 +760,7 @@
 
     window.setInterval(function () {
         if (!hasActiveSlot() || T.isMandatory() || T.isOpen() || arenaIsOpen()) return;
-        if (Number(typeof wave !== "undefined" ? wave : 0) >= 1000 &&
-            slotData.mbMandatoryWeaponBeforeRWBComplete !== true &&
+        if (Number(typeof wave !== "undefined" ? wave : 0) === 1000 &&
             !getEquippedWeapon()) {
             const launch = document.getElementById("startRogerWB");
             if (visible(launch)) startWeaponPreparation();
