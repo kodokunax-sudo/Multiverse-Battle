@@ -4082,6 +4082,84 @@ function livingStoneRenderLoop() {
             ctx.lineTo(-42*meteorScale,30*meteorScale); ctx.closePath(); ctx.fill(); ctx.stroke();
             ctx.restore();
         }
+        var fallbackWaystar = window.__mbLS2RageWaystar;
+        if (fallbackWaystar && fallbackWaystar.visible &&
+            fallbackWaystar.phase !== "absent" && fallbackWaystar.phase !== "gone" &&
+            (Number(fallbackWaystar.alpha) || 0) > 0.01) {
+            var fallbackStarX = Number(fallbackWaystar.x) || 200;
+            var fallbackStarY = Number(fallbackWaystar.y) || 350;
+            var fallbackStarAlpha = Math.max(0, Math.min(1, Number(fallbackWaystar.alpha)));
+            var fallbackStarAbsorbing = fallbackWaystar.phase === "absorbing";
+            if (fallbackWaystar.phase === "intercept" || fallbackStarAbsorbing) {
+                if (fallbackWaystar.meteorX !== null && fallbackWaystar.meteorY !== null) {
+                    ctx.save();
+                    ctx.globalAlpha = fallbackStarAlpha * (fallbackStarAbsorbing ? 0.9 : 0.55);
+                    ctx.strokeStyle = fallbackStarAbsorbing ? "#f2fdff" : "#b8ecff";
+                    ctx.lineWidth = fallbackStarAbsorbing ? 4 : 2.2;
+                    ctx.shadowColor = "#8bdfff";
+                    ctx.shadowBlur = 14;
+                    for (var fallbackBeam = 0; fallbackBeam < 4; fallbackBeam++) {
+                        var fallbackBeamOffset = (fallbackBeam - 1.5) * 15;
+                        ctx.beginPath();
+                        ctx.moveTo(fallbackWaystar.meteorX + fallbackBeamOffset,
+                            fallbackWaystar.meteorY + fallbackBeamOffset * 0.25);
+                        ctx.quadraticCurveTo(
+                            (fallbackWaystar.meteorX + fallbackStarX) * 0.5 +
+                                Math.sin((Number(window.__mbLS2RageElapsedFrames) || 0) * 0.12 + fallbackBeam) * 28,
+                            (fallbackWaystar.meteorY + fallbackStarY) * 0.5 - 28 - fallbackBeam * 6,
+                            fallbackStarX + fallbackBeamOffset * 0.2, fallbackStarY
+                        );
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+                }
+            }
+            ctx.save();
+            ctx.globalAlpha = fallbackStarAlpha;
+            var fallbackStarGlow = ctx.createRadialGradient(
+                fallbackStarX, fallbackStarY, 2, fallbackStarX, fallbackStarY,
+                fallbackStarAbsorbing ? 112 : 78
+            );
+            fallbackStarGlow.addColorStop(0, fallbackStarAbsorbing
+                ? "rgba(255,255,255,.88)" : "rgba(210,248,255,.72)");
+            fallbackStarGlow.addColorStop(0.5, "rgba(115,210,255,.32)");
+            fallbackStarGlow.addColorStop(1, "rgba(80,170,255,0)");
+            ctx.fillStyle = fallbackStarGlow;
+            ctx.beginPath();
+            ctx.arc(fallbackStarX, fallbackStarY, fallbackStarAbsorbing ? 112 : 78, 0, Math.PI * 2);
+            ctx.fill();
+            var fallbackStarDrawn = false;
+            if (typeof window.MBDrawWaystarCompanion === "function") {
+                try {
+                    fallbackStarDrawn = window.MBDrawWaystarCompanion(
+                        fallbackStarX, fallbackStarY,
+                        fallbackStarAbsorbing ? 34 : 29, ctx, fallbackStarAlpha
+                    ) !== false;
+                } catch (fallbackWaystarError) {
+                    console.error("[LS PRIME RAGE] fallback Waystar draw error:", fallbackWaystarError);
+                }
+            }
+            if (!fallbackStarDrawn) {
+                ctx.translate(fallbackStarX, fallbackStarY);
+                ctx.rotate((Number(window.__mbLS2RageElapsedFrames) || 0) * 0.025);
+                ctx.shadowColor = "#a8eaff"; ctx.shadowBlur = 20;
+                ctx.fillStyle = "#dff8ff"; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                for (var fallbackPoint = 0; fallbackPoint < 16; fallbackPoint++) {
+                    var fallbackAngle = -Math.PI / 2 + fallbackPoint * Math.PI / 8;
+                    var fallbackRadius = fallbackPoint % 2 === 0 ? 29 : 11;
+                    var fallbackX = Math.cos(fallbackAngle) * fallbackRadius;
+                    var fallbackY = Math.sin(fallbackAngle) * fallbackRadius;
+                    if (!fallbackPoint) ctx.moveTo(fallbackX, fallbackY);
+                    else ctx.lineTo(fallbackX, fallbackY);
+                }
+                ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.shadowBlur = 0; ctx.fillStyle = "#ffffff";
+                ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.restore();
+        }
+
         if (window.__mbLS2RageMeteorImpacted) {
             var impactX = Number(window.__mbLS2RageMeteorImpactX) || 200;
             var impactPhase = Math.max(0, 1 - (Number(window.__mbLS2RageElapsedFrames) || 0) % 24 / 24);
