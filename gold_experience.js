@@ -130,6 +130,7 @@
 
     var rafId = 0;
     var lastFrameAt = 0;
+    var usesHybridFrameLoop = false;
     var mudaAudio = null;
     var mudaAudioStopTimer = 0;
     var mudaAudioToken = 0;
@@ -5622,16 +5623,23 @@
     }
 
     function frame(timestamp) {
-        rafId = 0;
-        var current = Number(timestamp) || now();
-        var dt = lastFrameAt ? Math.max(1, Math.min(50, current - lastFrameAt)) : 16.667;
+        var hybridLoopActive = usesHybridFrameLoop &&
+            typeof window.MBIsHybridSimulationStep === "function";
+        var simulationStep = !hybridLoopActive || window.MBIsHybridSimulationStep();
+        if (hybridLoopActive && !simulationStep) return;
+        if (!hybridLoopActive) rafId = 0;
+        var current = hybridLoopActive ? now() : (Number(timestamp) || now());
+        var dt = hybridLoopActive ? 1000 / 60 :
+            (lastFrameAt ? Math.max(1, Math.min(50, current - lastFrameAt)) : 16.667);
         lastFrameAt = current;
         updateLifeBurst();
         if (isGERMain() && getCombat().active) ensureRequiemCompanion();
         else if (state.active) clearRequiemCompanion();
         if (state.active && isGERMain() && getCombat().active) {
             updateCompanion(dt);
-            var c = ensureLoopContext();
+            var shouldDraw = !hybridLoopActive ||
+                typeof window.MBIsLastFixedStep !== "function" || window.MBIsLastFixedStep();
+            var c = shouldDraw ? ensureLoopContext() : null;
             var activeContext = getContext();
             if (c && !(window.__mbBossTestMode && window.__mbBossTestMode.playerTeacherPhase === true) &&
                 (!activeContext || (activeContext.type !== "antispiral" && activeContext.type !== "arena"))) {
@@ -5640,17 +5648,28 @@
         }
         if (state.gerUntil > current && isGERMain()) updateHUD();
         if (state.active || isGERMain() || state.lifeBurstUntil > current || state.markUntil > current) {
-            rafId = window.requestAnimationFrame(frame);
+            if (!hybridLoopActive) rafId = window.requestAnimationFrame(frame);
         } else {
+            if (hybridLoopActive && rafId && typeof window.MBStopHybridLoop === "function") {
+                window.MBStopHybridLoop(rafId);
+            }
+            rafId = 0;
+            usesHybridFrameLoop = false;
             lastFrameAt = 0;
         }
         updateHUD();
     }
 
     function startLoop() {
-        if (rafId || typeof window.requestAnimationFrame !== "function") return;
+        if (rafId) return;
         lastFrameAt = 0;
-        rafId = window.requestAnimationFrame(frame);
+        if (typeof window.MBStartHybridLoop === "function") {
+            usesHybridFrameLoop = true;
+            rafId = window.MBStartHybridLoop(frame);
+        } else if (typeof window.requestAnimationFrame === "function") {
+            usesHybridFrameLoop = false;
+            rafId = window.requestAnimationFrame(frame);
+        }
     }
 
     window.MBUpdateGoldExperience = function () {
