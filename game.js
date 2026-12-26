@@ -5648,7 +5648,7 @@ function handleClick() {
     if (typeof grantMasteryExpFromFight === 'function') grantMasteryExpFromFight(dmg, 0);
     updateChallengeProgress("bigDamage", dmg); 
     team.forEach(idx => { let cd = myCards[idx]; if (cd?.ability?.type === 'clickDmgSelf' && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) { let hpLoss = Math.max(1, Math.floor(playerHp * cd.ability.value)); playerHp -= hpLoss; showClickCombatText("💔 -" + hpLoss + " HP", "#ff4444"); } if (cd?.statusAbility?.type === 'clickDmgSelf' && (typeof hasMasteryStatus === 'function' ? hasMasteryStatus(cd) : true)) { let hpLoss = Math.max(1, Math.floor(playerHp * cd.statusAbility.value)); playerHp -= hpLoss; showClickCombatText("💔 -" + hpLoss + " HP", "#ff4444"); } }); 
-    if (playerHp <= 0) { defeat(); return; } 
+    if (playerHp <= 0) { defeat(true); return; } 
     if (currentEnemy.hp <= 0) { victory(); return; } 
     clicksSinceLastCounter++; 
     let maxClicks = Math.max(1, 3 + enemyStatuses.freezeStacks + enemyStatuses.blindStacks); 
@@ -5893,8 +5893,110 @@ var MB_DEATH_SOUND_PATHS = [
     "meme_sound/lego-die.mp3",
     "meme_sound/movie_1.mp3",
     "meme_sound/perdezh_YQ5l54B.mp3",
-    "meme_sound/wilhelmscream.mp3"
+    "meme_sound/wilhelmscream.mp3",
+    "meme_sound/anime-ahh.mp3",
+    "meme_sound/baby-laughing-meme_1.mp3",
+    "meme_sound/dun-dun-dun-sound-effect-brass_8nFBccR.mp3",
+    "meme_sound/meme-violin-sad-violin.mp3",
+    "meme_sound/notification_o14egLP.mp3",
+    "meme_sound/perfect-fart.mp3",
+    "meme_sound/reload-gun-sound_CpHCnmK.mp3",
+    "meme_sound/roblox-death-sound-effect.mp3",
+    "meme_sound/studio-audience-awwww-sound-fx.mp3",
+    "meme_sound/undertakers-bell_2UwFCIe.mp3",
+    "meme_sound/windows-xp-critical-error-full-version.mp3"
 ];
+var _mbDarkSoulsDeathAudio = null;
+window.MBShowDarkSoulsDeath = function() {
+    try {
+        if (!document.body) return false;
+
+        if (!document.getElementById("mbDarkSoulsDeathStyle")) {
+            var style = document.createElement("style");
+            style.id = "mbDarkSoulsDeathStyle";
+            style.textContent = [
+                "#mbDarkSoulsDeathOverlay {",
+                " position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;",
+                " background:radial-gradient(ellipse at center,rgba(62,12,12,.48) 0%,rgba(10,3,3,.92) 62%,#000 100%);",
+                " opacity:0;pointer-events:none;transition:opacity 480ms ease;",
+                " }",
+                "#mbDarkSoulsDeathOverlay.mb-visible { opacity:1; }",
+                "#mbDarkSoulsDeathOverlay.mb-hiding { opacity:0; }",
+                "#mbDarkSoulsDeathOverlay .mb-dark-souls-title {",
+                " color:#d6ceca;font-family:Georgia,'Times New Roman',serif;font-size:clamp(38px,10vw,82px);",
+                " font-weight:700;letter-spacing:.20em;text-align:center;text-transform:uppercase;",
+                " padding-left:.20em;text-shadow:0 2px 3px #000,0 0 16px rgba(120,0,0,.62),0 0 34px rgba(75,0,0,.55);",
+                " }",
+                "@media(prefers-reduced-motion:reduce){#mbDarkSoulsDeathOverlay{transition:none!important;}}"
+            ].join("\n");
+            (document.head || document.documentElement).appendChild(style);
+        }
+
+        var oldOverlay = document.getElementById("mbDarkSoulsDeathOverlay");
+        if (oldOverlay) oldOverlay.remove();
+
+        var overlay = document.createElement("div");
+        overlay.id = "mbDarkSoulsDeathOverlay";
+        overlay.setAttribute("role", "alert");
+        overlay.setAttribute("aria-label", "YOU DIED");
+        var title = document.createElement("div");
+        title.className = "mb-dark-souls-title";
+        title.textContent = "YOU DIED";
+        overlay.appendChild(title);
+        document.body.appendChild(overlay);
+
+        requestAnimationFrame(function() {
+            overlay.classList.add("mb-visible");
+        });
+        overlay.__mbHideTimer = setTimeout(function() {
+            overlay.classList.remove("mb-visible");
+            overlay.classList.add("mb-hiding");
+            overlay.__mbRemoveTimer = setTimeout(function() {
+                if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+            }, 550);
+        }, 2600);
+
+        var soundPath = "meme_sound/Dark Souls  You Died  Sound Effect.mp3";
+        var soundMaster = arenaSettings && Number.isFinite(Number(arenaSettings.soundVolume))
+            ? Math.max(0, Math.min(1, Number(arenaSettings.soundVolume))) : 1;
+        if (soundMaster > 0.001) {
+            if (!_mbDarkSoulsDeathAudio) {
+                _mbDarkSoulsDeathAudio = new Audio();
+                _mbDarkSoulsDeathAudio.preload = "auto";
+            } else {
+                _mbDarkSoulsDeathAudio.pause();
+            }
+            var source = typeof window.MBGetAudioPlaybackSource === "function"
+                ? window.MBGetAudioPlaybackSource(soundPath) : soundPath;
+            source = source || soundPath;
+            _mbDarkSoulsDeathAudio.src = source;
+            _mbDarkSoulsDeathAudio.volume = soundMaster;
+            _mbDarkSoulsDeathAudio.currentTime = 0;
+            var playback = _mbDarkSoulsDeathAudio.play();
+            if (playback && typeof playback.catch === "function") {
+                playback.catch(function(error) {
+                    if (source !== soundPath) {
+                        try {
+                            _mbDarkSoulsDeathAudio.pause();
+                            _mbDarkSoulsDeathAudio.src = soundPath;
+                            _mbDarkSoulsDeathAudio.currentTime = 0;
+                            _mbDarkSoulsDeathAudio.volume = soundMaster;
+                            var retry = _mbDarkSoulsDeathAudio.play();
+                            if (retry && typeof retry.catch === "function") retry.catch(function() {});
+                        } catch (retryError) {}
+                    } else {
+                        console.warn("[MB DARK SOULS DEATH] Не удалось запустить звук:", error);
+                    }
+                });
+            }
+        }
+        return true;
+    } catch (error) {
+        console.warn("[MB DARK SOULS DEATH] Ошибка показа:", error);
+        return false;
+    }
+};
+
 window.MBPlayRandomDeathSound = function() {
     try {
         var now = Date.now();
@@ -5953,7 +6055,7 @@ window.MBPlayRandomDeathSound = function() {
 };
 
 
-function defeat() { 
+function defeat(isOrdinaryBattle) { 
     var pucciForcedDeath = window.__mbPucciCollapseForcedDeath === true;
     if (pucciForcedDeath) window.__mbPucciCollapseForcedDeath = false;
     if (hpDecayInterval) { clearInterval(hpDecayInterval); hpDecayInterval = null; } 
@@ -5979,7 +6081,13 @@ function defeat() {
     }
     
     if (!pucciForcedDeath && !resurrectedThisFight) { for (let idx of team) { let cd = myCards[idx]; if (cd?.ability?.type === 'resurrect' && Math.random() < cd.ability.chance * 1 && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) { playerHp = window.playerMaxHp || 100; resurrectedThisFight = true; sfxAbility(); showFloatingText("✨ Воскрешение!", "#2ecc71"); renderEnemy(); updatePlayerStats(); return; } } } 
-    if (typeof window.MBPlayRandomDeathSound === "function") {
+    var darkSoulsDeathTriggered = false;
+    if (isOrdinaryBattle === true && !pucciForcedDeath && Math.random() < 0.05 &&
+        typeof window.MBShowDarkSoulsDeath === "function") {
+        try { darkSoulsDeathTriggered = window.MBShowDarkSoulsDeath() === true; }
+        catch (darkSoulsError) {}
+    }
+    if (!darkSoulsDeathTriggered && typeof window.MBPlayRandomDeathSound === "function") {
         try { window.MBPlayRandomDeathSound(); } catch (deathSoundError) {}
     }
     mbStatsRecordDeath();
@@ -6005,7 +6113,7 @@ function defeat() {
     if (points > maxPoints) maxPoints = points; 
     defeatHistory.unshift({ wave, hp: Math.floor(playerHp) }); 
     if (defeatHistory.length > 10) defeatHistory.pop(); 
-    sfxDefeat(); 
+    if (!darkSoulsDeathTriggered) sfxDefeat(); 
     let nearestCheckpoint = Math.floor(wave / 50) * 50;
     let checkpointProgressChanged = false;
     if (nearestCheckpoint > highestCheckpoint) {
