@@ -2040,7 +2040,7 @@ function waystarRenderLoop() {
 
 
     if (simulationStep && typeof tickSupers === 'function') {
-        try { tickSupers(); } catch(e) { console.error("[WAYSTAR] tickSupers error:", e); }
+        try { tickSupers(1 / 60); } catch(e) { console.error("[WAYSTAR] tickSupers error:", e); }
     }
 
     if (waystarIsCoopSimpleMode()) {
