@@ -2,7 +2,7 @@ import { Webhook } from "npm:standardwebhooks@1";
 
 type AuthEmailPayload = {
   user?: { email?: string; new_email?: string };
-  email_data?: { token?: string; token_new?: string; email_action_type?: string };
+  email_data?: { token?: string | number; token_new?: string | number; email_action_type?: string };
 };
 
 const json = (
@@ -34,6 +34,14 @@ const isEmail = (value: unknown): value is string =>
   typeof value === "string" &&
   value.length <= 254 &&
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+const normalizeOtp = (value: unknown): string => {
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "number" && Number.isSafeInteger(value)) return String(value);
+  return "";
+};
+
+const isOtp = (value: string): boolean => /^\d{6,10}$/.test(value);
 
 const OTP_MESSAGES: Record<string, { subject: string; heading: string; body: string }> = {
   signup: {
@@ -195,10 +203,12 @@ Deno.serve(async (req: Request) => {
 
     if (action === "email_change") {
       // Secure Email Change: send one OTP to the current address and another to the new address.
-      if (
+      const currentEmailToken = normalizeOtp(emailData.token);
+    const newEmailToken = normalizeOtp(emailData.token_new);
+    if (
         isEmail(newEmail) &&
-        /^\d{6}$/.test(emailData.token ?? "") &&
-        /^\d{6}$/.test(emailData.token_new ?? "")
+        isOtp(currentEmailToken) &&
+        isOtp(newEmailToken)
       ) {
         await Promise.all([
           sendEmail(
@@ -206,23 +216,23 @@ Deno.serve(async (req: Request) => {
             "Код подтверждения смены почты",
             "Подтверждение текущей почты",
             "Введи этот код, чтобы подтвердить изменение адреса электронной почты.",
-            emailData.token,
+            currentEmailToken,
           ),
           sendEmail(
             newEmail,
             "Код подтверждения смены почты",
             "Подтверждение новой почты",
             "Введи этот код, чтобы завершить изменение адреса электронной почты.",
-            emailData.token_new,
+            newEmailToken,
           ),
         ]);
         return json({});
       }
 
       // Without Secure Email Change there is a single OTP for the new address.
-      const singleToken = emailData.token_new || emailData.token;
+      const singleToken = normalizeOtp(emailData.token_new) || normalizeOtp(emailData.token);
       const recipient = isEmail(newEmail) ? newEmail : to;
-      if (!/^\d{6}$/.test(singleToken ?? "")) {
+      if (!isOtp(singleToken)) {
         return json({ error: "Missing email change code" }, 400);
       }
       await sendEmail(
@@ -236,12 +246,20 @@ Deno.serve(async (req: Request) => {
     }
 
     const template = OTP_MESSAGES[action];
-    if (!template || !/^\d{6}$/.test(emailData.token ?? "")) {
-      console.error("Unsupported or incomplete auth email event", action);
+    const otp = normalizeOtp(emailData.token);
+    if (!template || !isOtp(otp)) {
+      // Never log the OTP, email address, or token hash. Metadata is enough to diagnose
+      // an Auth configuration mismatch without leaking authentication material.
+      console.error("Unsupported or incomplete auth email event", {
+        action,
+        tokenType: typeof emailData.token,
+        tokenLength: otp.length,
+        tokenIsNumeric: /^\d+$/.test(otp),
+      });
       return json({ error: "Unsupported auth email event" }, 400);
     }
 
-    await sendEmail(to, template.subject, template.heading, template.body, emailData.token);
+    await sendEmail(to, template.subject, template.heading, template.body, otp);
     return json({});
   } catch {
     return json({ error: "Could not deliver auth email" }, 503, { "retry-after": "true" });
