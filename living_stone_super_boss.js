@@ -889,6 +889,7 @@ n        }
         window.__mbLS2GravityFromY = 400;
         window.__mbLS2GreenEventCount = 0;
         ls2UniqueFrame = 0; ls2UniqueAttackTimer = 260;
+        ls2PrimeSpikeCooldown = 210;
         ls2StoneShield = null; ls2StoneShieldCooldown = 360;
         ls2UniqueAttacks = []; ls2UniqueDecoys = []; ls2UniqueCracks = [];
         ls2BossDash = null; ls2BossStun = 0; ls2DodgeCooldown = 0;
@@ -971,6 +972,7 @@ n        }
     }
 
     var ls2UniqueFrame = 0, ls2UniqueAttackTimer = 300;
+    var ls2PrimeSpikeCooldown = 210;
     var ls2PrimePhase2AttackSequenceIndex = 0;
     var ls2PrimePhase2AttackSchedule = [
         "КОЛЬЦА ЗАТМЕНИЯ", null,
@@ -2888,6 +2890,7 @@ n        }
         ls2UniqueAttacks=[]; ls2UniqueCracks=[]; ls2UniqueDecoys=[]; ls2BossDash=null;
         ls2UniqueAttackTimer=190; ls2DodgeCooldown=120; ls2DodgeStreak=0;
         ls2PrimePhase2AttackSequenceIndex=0;
+        ls2PrimeSpikeCooldown = 210;
         // Забег не должен портить модель привычек: Прайм заново изучает игрока во второй фазе.
         ls2ResetAdaptiveBrain();
         ls2BossMovementAimX = typeof livingStoneBoss !== "undefined" ? (Number(livingStoneBoss.x) || 200) : 200;
@@ -3001,21 +3004,7 @@ n        }
             ls2RecentAttackNames.push(name);
             if(ls2RecentAttackNames.length>5) ls2RecentAttackNames.shift();
         }
-        if (name === "Шипы Прайма") {
-            // Шипы выдвигаются из поверхности тела и опасны только при касании кончиков.
-            var surfaceSpikeCount = 8;
-            for (var surfaceIndex = 0; surfaceIndex < surfaceSpikeCount; surfaceIndex++) {
-                var surfaceAngle = surfaceIndex / surfaceSpikeCount * Math.PI * 2;
-                livingStoneAttacks.push({
-                    type:"surface_spike", angle:surfaceAngle, height:0,
-                    maxHeight:24 + (surfaceIndex % 3) * 4,
-                    warningTimer:18 + (surfaceIndex % 4) * 5,
-                    stayTimer:0, hitCooldown:0, damage:12, superStoneAttack:true
-                });
-            }
-            if (typeof playArenaSound === "function") playArenaSound(105,"sawtooth",0.22,0.065);
-            ls2CombatText("ШИПЫ ПРАЙМА: НЕ ПРИБЛИЖАЙСЯ!", "#d9b89e", 92);
-        } else if (name === "Бег по лезвию") {
+        if (name === "Бег по лезвию") {
             ls2BossDash = {type:"blade", step:0, timer:0, fromX:b.x, fromY:b.y,
                 targets:[{x:75,y:145},{x:328,y:185},{x:145,y:108}]};
             ls2CombatText("БЕГ ПО ЛЕЗВИЮ", "#91ffb0", 95);
@@ -3207,7 +3196,6 @@ n        }
             { name: "Пустая оболочка", w: 0.68 + (ls2BossHitCount > 8 ? 0.52 : 0) + (ls2DodgeStreak > 0 ? 0.25 : 0) },
             { name: "Рикошетное уклонение", w: 0.82 + (staysStill ? 0.62 : 0) + (movesSideways ? 0.22 : 0) },
             { name: "Гравитационный бумеранг", w: 0.86 + (speed < 0.8 ? 0.5 : 0) + (campsInLane ? 0.3 : 0) },
-            { name: "Шипы Прайма", w: 0.76 + (Math.hypot(p.x - b.x, p.y - b.y) < 155 ? 0.9 : 0) },
             { name: "Ты гонишься за мной", w: (hpRatio < 0.22 ? 2.15 : 0.52) + (speed > 2.4 ? 0.3 : 0) }
         ];
         if (window.__mbLS2AfterChase === true &&
@@ -3382,6 +3370,40 @@ n        }
             b.rotation += .01;
             return true;
         }
+        // Шипы теперь являются реакцией Прайма на близость игрока, а не случайной атакой.
+        // Проверка включается только после погони, то есть во второй фазе.
+        if (window.__mbLS2AfterChase === true) {
+            if (ls2PrimeSpikeCooldown > 0) ls2PrimeSpikeCooldown--;
+            var spikeDistance = Math.hypot(p.x - b.x, p.y - b.y);
+            var activeSurfaceSpikes = false;
+            for (var spi = 0; spi < livingStoneAttacks.length; spi++) {
+                if (livingStoneAttacks[spi] && livingStoneAttacks[spi].type === "surface_spike") {
+                    activeSurfaceSpikes = true;
+                    break;
+                }
+            }
+            if (spikeDistance < 215 && ls2PrimeSpikeCooldown <= 0 && !activeSurfaceSpikes) {
+                var spikeAim = Math.atan2(p.y - b.y, p.x - b.x);
+                var spikeCount = 7;
+                for (var spikeIndex = 0; spikeIndex < spikeCount; spikeIndex++) {
+                    var spread = (spikeIndex - (spikeCount - 1) / 2) * 0.31;
+                    livingStoneAttacks.push({
+                        type: "surface_spike",
+                        angle: spikeAim + spread,
+                        height: 0,
+                        maxHeight: 58 + (spikeIndex % 3) * 9,
+                        warningTimer: 24 + (spikeIndex % 3) * 4,
+                        stayTimer: 0,
+                        hitCooldown: 0,
+                        damage: 16,
+                        superStoneAttack: true
+                    });
+                }
+                ls2PrimeSpikeCooldown = 330;
+                if (typeof playArenaSound === "function") playArenaSound(82, "sawtooth", 0.38, 0.11);
+                ls2CombatText("ПРАЙМ: ТЫ ПОДОШЁЛ СЛИШКОМ БЛИЗКО", "#e7b99b", 88);
+            }
+        }
         var hpRatio = typeof livingStoneBossHp==="number" && typeof livingStoneBossMaxHp==="number" && livingStoneBossMaxHp>0
             ? livingStoneBossHp/livingStoneBossMaxHp : 1;
         if(ls2AdaptiveComboCooldown>0) ls2AdaptiveComboCooldown--;
@@ -3444,11 +3466,26 @@ n        }
                 ? livingStoneBullets.slice() : [];
             if (extraBullet && shots.indexOf(extraBullet) < 0) shots.push(extraBullet);
         }
-        return shots.filter(function (shot) {
+        shots = shots.filter(function (shot) {
             return shot && typeof shot === "object" &&
                 Number.isFinite(Number(shot.x)) && Number.isFinite(Number(shot.y)) &&
                 (!Number.isFinite(Number(shot.life)) || Number(shot.life) > 0);
         });
+        if (!onlyExtraBullet && shots.length > 36) {
+            var bx = Number(livingStoneBoss && livingStoneBoss.x) || 200;
+            var by = Number(livingStoneBoss && livingStoneBoss.y) || 110;
+            var nearby = [];
+            for (var si = 0; si < shots.length; si++) {
+                var shot = shots[si];
+                var dx = Number(shot.x) - bx, dy = Number(shot.y) - by;
+                var d2 = dx * dx + dy * dy;
+                if (d2 > 440 * 440) continue;
+                nearby.push({ shot: shot, distance: d2 });
+            }
+            nearby.sort(function (a, b) { return a.distance - b.distance; });
+            shots = nearby.slice(0, 36).map(function (entry) { return entry.shot; });
+        }
+        return shots;
     }
 
     // Build the boss forecast in one linear pass. The previous version restarted
