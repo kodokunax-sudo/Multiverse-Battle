@@ -3598,6 +3598,40 @@ function livingStoneRenderLoop() {
     if (!isQTE || livingStoneState === "qte_punch" || livingStoneState === "qte_finish" || 
         livingStoneState === "qte_cinematic" || livingStoneState === "qte_intro" || finalSceneActive) {
         drawLivingStoneBoss();
+        // Поверхность Прайма рисуется после модели, чтобы предупреждение и сами шипы
+        // оставались видимыми поверх корпуса, а основания выглядели вросшими в камень.
+        if (typeof window !== "undefined" && window.livingStoneSuperActive === true) {
+            for (var surfaceDrawIndex = 0; surfaceDrawIndex < livingStoneAttacks.length; surfaceDrawIndex++) {
+                var surfaceDrawAttack = livingStoneAttacks[surfaceDrawIndex];
+                if (!surfaceDrawAttack || surfaceDrawAttack.type !== "surface_spike") continue;
+                var surfaceDrawRadius = (Number(livingStoneBoss.size) || 44) * 0.82;
+                var surfaceDrawUx = Math.cos(surfaceDrawAttack.angle), surfaceDrawUy = Math.sin(surfaceDrawAttack.angle);
+                var surfaceDrawPx = -surfaceDrawUy, surfaceDrawPy = surfaceDrawUx;
+                var surfaceDrawBaseX = livingStoneBoss.x + surfaceDrawUx * surfaceDrawRadius;
+                var surfaceDrawBaseY = livingStoneBoss.y + surfaceDrawUy * surfaceDrawRadius;
+                var surfaceDrawTipX = livingStoneBoss.x + surfaceDrawUx * (surfaceDrawRadius + surfaceDrawAttack.height);
+                var surfaceDrawTipY = livingStoneBoss.y + surfaceDrawUy * (surfaceDrawRadius + surfaceDrawAttack.height);
+                ctx.save();
+                if (surfaceDrawAttack.warningTimer > 0) {
+                    ctx.globalAlpha = 0.45 + Math.abs(Math.sin(surfaceDrawAttack.warningTimer * 0.34)) * 0.45;
+                    ctx.strokeStyle = "#ffd0ad"; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(surfaceDrawBaseX, surfaceDrawBaseY, 6, 0, Math.PI * 2); ctx.stroke();
+                } else if (surfaceDrawAttack.height > 0) {
+                    ctx.fillStyle = "#30221b"; ctx.strokeStyle = "#c49a7a"; ctx.lineWidth = 1.8;
+                    ctx.beginPath();
+                    ctx.moveTo(surfaceDrawBaseX + surfaceDrawPx * 6, surfaceDrawBaseY + surfaceDrawPy * 6);
+                    ctx.lineTo(surfaceDrawTipX, surfaceDrawTipY);
+                    ctx.lineTo(surfaceDrawBaseX - surfaceDrawPx * 6, surfaceDrawBaseY - surfaceDrawPy * 6);
+                    ctx.closePath(); ctx.fill(); ctx.stroke();
+                    ctx.strokeStyle = "rgba(255,225,198,.8)"; ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(surfaceDrawBaseX + surfaceDrawPx * 2, surfaceDrawBaseY + surfaceDrawPy * 2);
+                    ctx.lineTo(surfaceDrawTipX - surfaceDrawUx * 3, surfaceDrawTipY - surfaceDrawUy * 3);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+        }
         if (typeof window !== "undefined" && window.livingStoneSuperActive === true &&
             typeof window.MBDrawLivingStoneSuperStoneShield === "function") {
             try { window.MBDrawLivingStoneSuperStoneShield(ctx); } catch(e) {}
