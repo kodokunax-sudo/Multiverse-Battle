@@ -18,7 +18,7 @@
     let asUsesDirectRAF = false;
     let asDirectNativeLastTimestamp = null;
     let asDirectNativeAccumulator = 0;
-    const AS_DIRECT_MAX_CATCHUP_FRAMES = 8;
+    const AS_DIRECT_MAX_CATCHUP_FRAMES = 12;
     const AS_DIRECT_MAX_CATCHUP_MS = (1000 / 60) * AS_DIRECT_MAX_CATCHUP_FRAMES;
     let asMusic = null;
     let asMusicSource = null;
