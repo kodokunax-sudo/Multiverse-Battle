@@ -1959,8 +1959,16 @@ n        }
         c.strokeStyle = "rgba(255,100,58,.72)";
         c.lineWidth = 2.5;
         c.beginPath();
-        c.arc(200, 108, 77 + Math.sin(rage.auraPulse * 0.7) * 7, 0, Math.PI * 2);
+        c.arc(200, 108, 77 + Math.sin(rage.auraPulse * 0.7) * 7 +
+            (Number(rage.bossAbsorbPulse) || 0) * 8, 0, Math.PI * 2);
         c.stroke();
+        if ((Number(rage.bossAbsorbPulse) || 0) > 0.08) {
+            c.strokeStyle = "rgba(255,226,181," + Math.min(0.8, rage.bossAbsorbPulse * 0.48) + ")";
+            c.lineWidth = 3;
+            c.beginPath();
+            c.arc(200, 108, 52 + rage.bossAbsorbPulse * 16, 0, Math.PI * 2);
+            c.stroke();
+        }
         if (!reduced) {
             c.strokeStyle = "rgba(255,72,40,.56)";
             c.lineWidth = 2;
@@ -2012,43 +2020,80 @@ n        }
             c.restore();
         }
         if (rage.phase === "qte") {
-            var target = rage.target;
             var seconds = Math.max(0, rage.qteFramesLeft / 60);
+            var progressRatio = Math.max(0, Math.min(1, rage.clicks / 100));
             c.save();
-            c.fillStyle = "rgba(9,4,7,.92)";
-            c.fillRect(15, 18, 370, 54);
+            c.fillStyle = "rgba(9,4,7,.94)";
+            c.fillRect(15, 16, 370, 56);
             c.strokeStyle = "#ff704d";
             c.lineWidth = 1.8;
-            c.strokeRect(15, 18, 370, 54);
+            c.strokeRect(15, 16, 370, 56);
             c.fillStyle = "#fff0e8";
             c.font = "900 14px Arial,sans-serif";
             c.textAlign = "center";
             c.textBaseline = "middle";
-            c.fillText("УДАРЫ: " + rage.clicks + " / 400", 200, 35);
+            c.fillText("ПОПАДАНИЯ: " + rage.clicks + " / 100", 200, 34);
             c.fillStyle = "#ffb39a";
             c.font = "900 12px Arial,sans-serif";
             c.fillText("ВРЕМЯ: " + seconds.toFixed(1) + "с", 200, 55);
             c.fillStyle = "rgba(255,255,255,.15)";
             c.fillRect(28, 78, 344, 6);
             c.fillStyle = "#ff6545";
-            c.fillRect(28, 78, 344 * Math.max(0, Math.min(1, rage.clicks / 400)), 6);
-            if (target) {
-                var targetPulse = 1 + Math.sin(rage.elapsedFrames * 0.22 + target.pulse) * 0.13;
+            c.fillRect(28, 78, 344 * progressRatio, 6);
+            if (rage.heartAttackPose === "punch") {
+                var heartX = typeof livingStonePlayer !== "undefined" ? livingStonePlayer.x : 200;
+                var heartY = typeof livingStonePlayer !== "undefined" ? livingStonePlayer.y : 164;
+                var swooshAlpha = 0.35 + Math.abs(Math.sin(rage.heartComboFrame * 0.75)) * 0.4;
+                c.save();
+                c.globalAlpha = swooshAlpha;
+                c.strokeStyle = "#fff0d2";
+                c.lineWidth = 2.2;
+                for (var swoosh = 0; swoosh < 3; swoosh++) {
+                    var sx = heartX + (swoosh - 1) * 5;
+                    c.beginPath();
+                    c.moveTo(sx, heartY - 5);
+                    c.quadraticCurveTo(200 + (swoosh - 1) * 9, 150, 200 + (swoosh - 1) * 10, 137);
+                    c.stroke();
+                }
+                c.restore();
+            }
+            for (var absorptionIndex = 0; absorptionIndex < rage.absorptionEffects.length; absorptionIndex++) {
+                var absorbed = rage.absorptionEffects[absorptionIndex];
+                var absorptionProgress = 1 - absorbed.life / absorbed.maxLife;
+                var absorptionRadius = absorbed.radius + absorptionProgress * 43;
+                c.save();
+                c.globalAlpha = Math.max(0, absorbed.life / absorbed.maxLife) * 0.92;
+                c.strokeStyle = absorptionIndex % 2 === 0 ? "#ffe2aa" : "#ff7651";
+                c.lineWidth = 2.5 - absorptionProgress * 1.4;
+                c.beginPath();
+                c.arc(absorbed.x, absorbed.y, absorptionRadius, 0, Math.PI * 2);
+                c.stroke();
+                c.strokeStyle = "rgba(255,236,197,.75)";
+                c.lineWidth = 1.1;
+                c.beginPath();
+                c.arc(absorbed.x, absorbed.y, absorptionRadius * 0.62,
+                    absorbed.angle, absorbed.angle + Math.PI * 1.45);
+                c.stroke();
+                c.restore();
+            }
+            for (var targetIndex = 0; targetIndex < rage.targets.length; targetIndex++) {
+                var target = rage.targets[targetIndex];
+                var targetPulse = 1 + Math.sin(rage.elapsedFrames * 0.22 + target.pulse) * 0.12;
                 c.save();
                 c.translate(target.x, target.y);
                 c.shadowColor = "#ff704c";
-                c.shadowBlur = reduced ? 0 : 18;
+                c.shadowBlur = reduced ? 0 : 16;
                 c.strokeStyle = "#fff0e7";
                 c.lineWidth = 2.2;
                 c.beginPath();
                 c.arc(0, 0, target.radius * 1.55 * targetPulse, 0, Math.PI * 2);
                 c.stroke();
-                c.fillStyle = "rgba(255,86,56,.18)";
+                c.fillStyle = "rgba(255,86,56,.22)";
                 c.beginPath();
                 c.arc(0, 0, target.radius * targetPulse, 0, Math.PI * 2);
                 c.fill();
                 c.strokeStyle = "#ffb28e";
-                c.lineWidth = 2;
+                c.lineWidth = 1.7;
                 c.beginPath();
                 c.moveTo(-target.radius * 0.72, 0);
                 c.lineTo(target.radius * 0.72, 0);
@@ -2056,14 +2101,15 @@ n        }
                 c.lineTo(0, target.radius * 0.72);
                 c.stroke();
                 c.fillStyle = "#ffffff";
-                c.beginPath();
-                c.arc(0, 0, 5, 0, Math.PI * 2);
-                c.fill();
+                c.font = "900 13px Arial,sans-serif";
+                c.textAlign = "center";
+                c.textBaseline = "middle";
+                c.fillText(String(target.slot + 1), 0, 0.5);
                 c.restore();
             }
             for (var hi = 0; hi < rage.hitEffects.length; hi++) {
                 var hit = rage.hitEffects[hi];
-                var progress = 1 - hit.life / hit.maxLife;
+                var hitProgress = 1 - hit.life / hit.maxLife;
                 c.save();
                 c.globalAlpha = Math.max(0, hit.life / hit.maxLife);
                 c.strokeStyle = "#fff1dc";
@@ -2071,16 +2117,44 @@ n        }
                 for (var hs = 0; hs < 8; hs++) {
                     var ha = hit.angle + hs * Math.PI / 4;
                     c.beginPath();
-                    c.moveTo(hit.x + Math.cos(ha) * (5 + progress * 3), hit.y + Math.sin(ha) * (5 + progress * 3));
-                    c.lineTo(hit.x + Math.cos(ha) * (17 + progress * 15), hit.y + Math.sin(ha) * (17 + progress * 15));
+                    c.moveTo(hit.x + Math.cos(ha) * (5 + hitProgress * 3),
+                        hit.y + Math.sin(ha) * (5 + hitProgress * 3));
+                    c.lineTo(hit.x + Math.cos(ha) * (17 + hitProgress * 15),
+                        hit.y + Math.sin(ha) * (17 + hitProgress * 15));
                     c.stroke();
                 }
                 c.restore();
             }
-            c.fillStyle = "#ffe0d4";
-            c.font = "900 11px Arial,sans-serif";
-            c.textAlign = "center";
-            c.fillText("НАЖМИ НА ПОЯВЛЯЮЩУЮСЯ ТОЧКУ", 200, 470);
+            if (rage.qteDialogueTimer > 0 && rage.qteDialogue) {
+                c.save();
+                c.fillStyle = "rgba(16,5,7,.9)";
+                c.fillRect(17, 431, 366, 48);
+                c.strokeStyle = "#ff805e";
+                c.lineWidth = 1.3;
+                c.strokeRect(17, 431, 366, 48);
+                c.fillStyle = "#ffe5d8";
+                c.font = "900 11px Arial,sans-serif";
+                c.textAlign = "center";
+                c.textBaseline = "middle";
+                var barkWords = rage.qteDialogue.split(" "), barkLines = [], barkLine = "";
+                for (var barkWord = 0; barkWord < barkWords.length; barkWord++) {
+                    var barkCandidate = barkLine ? barkLine + " " + barkWords[barkWord] : barkWords[barkWord];
+                    if (barkLine && c.measureText(barkCandidate).width > 340) {
+                        barkLines.push(barkLine);
+                        barkLine = barkWords[barkWord];
+                    } else barkLine = barkCandidate;
+                }
+                if (barkLine) barkLines.push(barkLine);
+                for (var barkLineIndex = 0; barkLineIndex < Math.min(2, barkLines.length); barkLineIndex++) {
+                    c.fillText(barkLines[barkLineIndex], 200, barkLines.length > 1 ? 446 + barkLineIndex * 16 : 455);
+                }
+                c.restore();
+            } else {
+                c.fillStyle = "#ffe0d4";
+                c.font = "900 11px Arial,sans-serif";
+                c.textAlign = "center";
+                c.fillText("СЕРДЦЕ АТАКУЕТ · ПОГЛОЩЕНО УДАРОВ: " + rage.heartComboCount, 200, 455);
+            }
             c.restore();
         } else if (!rage.qteStarted) {
             c.save();
