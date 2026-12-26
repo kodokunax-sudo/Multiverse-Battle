@@ -2847,7 +2847,11 @@ n        }
         if (alpha <= 0.01) return;
         var pulse = 1 + Math.sin(rage.elapsedFrames * 0.16) * 0.08;
         var absorbing = rage.waystarPhase === "absorbing";
-        var size = absorbing ? 28 + Math.sin(rage.meteorAbsorbFrame * 0.2) * 5 : 23;
+        var vanishProgress = rage.waystarPhase === "vanish"
+            ? Math.max(0, Math.min(1, rage.waystarVanishFrame / 48)) : 0;
+        var size = rage.waystarPhase === "vanish"
+            ? Math.max(10, 23 * (1 - vanishProgress * 0.58))
+            : (absorbing ? 28 + Math.sin(rage.meteorAbsorbFrame * 0.2) * 5 : 23);
 
         c.save();
         c.globalAlpha *= alpha;
@@ -2927,7 +2931,8 @@ n        }
         c.fillStyle = "rgba(4,13,22,.9)";
         c.strokeStyle = "rgba(190,238,255,.88)";
         c.lineWidth = 1.5;
-        c.beginPath(); c.roundRect(17, 447, 366, 36, 9); c.fill(); c.stroke();
+        c.fillRect(17, 447, 366, 36);
+        c.strokeRect(17, 447, 366, 36);
         c.fillStyle = "#effcff";
         c.font = "900 11px Arial,sans-serif";
         c.textAlign = "center"; c.textBaseline = "middle";
