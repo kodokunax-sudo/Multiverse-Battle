@@ -1800,21 +1800,18 @@ n        }
             dialogueIndex: 0,
             dialogueFrames: 0,
             dialogueLines: [
-                "НЕ МОЖЕТ БЫТЬ!",
-                "Я... Я ЖИВОЙ КАМЕНЬ ТЕБЕ НЕ ПРОИГРАЮ!",
-                "ТЫ... ТЫ ЗАДРОТ!",
-                "МОЯ НОВАЯ ТАКТИКА НЕ РАБОТАЕТ!",
-                "ТЫ ДУМАЕШЬ, ЭТО УЖЕ КОНЕЦ?!",
-                "Я ПЕРЕЖИЛ МИЛЛИАРДЫ ЛЕТ И НЕ ОТСТУПЛЮ!",
-                "ВСЁ, ЧТО ТЫ В МЕНЯ ЗАПУСТИЛ, СТАЛО ЧАСТЬЮ МЕНЯ!",
-                "КАЖДЫЙ ТВОЙ УДАР Я ВПИТЫВАЮ!",
-                "МОЯ ОБОЛОЧКА ТВЁРЖЕ САМОЙ РЕАЛЬНОСТИ!",
-                "Придётся...",
-                "ДАВАЙ, ДАВАЙ, НАПАДАЙ!",
-                "ТВОЁ СЕРДЦЕ ПРОТИВ МОЕЙ ВЕЧНОСТИ!"
+                "ЧТО?! НЕТ... ЭТОГО НЕ МОЖЕТ БЫТЬ! ТЫ ДЕЙСТВИТЕЛЬНО ДОБРАЛСЯ ДО МОЕГО ПОСЛЕДНЕГО РУБЕЖА!",
+                "Я ЖИВОЙ КАМЕНЬ! Я СУЩЕСТВУЮ МИЛЛИАРДЫ ЛЕТ, ПЕРЕЖИЛ СМЕНУ ЭПОХ И ЦЕЛЫХ МИРОВ. ТАКОЙ, КАК ТЫ, НЕ МОЖЕТ МЕНЯ ПОБЕДИТЬ!",
+                "Я ВПИТЫВАЛ КАЖДЫЙ ТВОЙ УДАР И ПРЕВРАЩАЛ ЕГО В СОБСТВЕННУЮ СИЛУ. МОЯ ОБОЛОЧКА ДОЛЖНА БЫТЬ НЕПРОБИВАЕМОЙ!",
+                "НО ПОЧЕМУ ЖЕ... ПОЧЕМУ МОЯ ЗАЩИТА ТРЕЩИТ?! МОЯ НОВАЯ ТАКТИКА ДОЛЖНА БЫЛА СРАБОТАТЬ! Я ВСЁ РАССЧИТАЛ!",
+                "НЕ СМЕЙ СМОТРЕТЬ НА МЕНЯ СВЫСОКА! Я НЕ ПРОИГРЫВАЛ ТЕБЕ, Я ПРОСТО ЕЩЁ НЕ ПОКАЗАЛ ВСЮ СВОЮ СИЛУ!",
+                "ХВАТИТ! Я БОЛЬШЕ НЕ БУДУ СДЕРЖИВАТЬСЯ. ЕСЛИ МОЯ ОБОЛОЧКА НЕ МОЖЕТ ТЕБЯ ОСТАНОВИТЬ, Я СОБЕРУ ВСЮ СИЛУ В ОДИН УДАР!",
+                "СЛЫШИШЬ ЭТОТ ГУЛ? ЭТО НЕ ЗЕМЛЯ ДРОЖИТ ОТ СТРАХА. ЭТО Я... Я СЕЙЧАС РАЗНЕСУ ВСЁ ВОКРУГ!",
+                "ДАВАЙ ЖЕ! НАПАДАЙ! ПОСМОТРИМ, СКОЛЬКО ЕЩЁ ТВОЁ СЕРДЦЕ ПРОДЕРЖИТСЯ ПРОТИВ МЕНЯ!"
             ],
-            dialogueDurations: [72, 116, 82, 116, 96, 110, 110, 104, 100, 72, 92, 104],
-            auraPulse: 0,
+            dialogueDurations: [210, 240, 240, 240, 210, 240, 210, 210],
+            dialogueTotalFrames: 1800,
+            rageStarted: false,
             meteor: null,
             meteorImpacted: false,
             meteorImpactX: 200,
@@ -1935,13 +1932,29 @@ n        }
             }
         } else {
             window.__mbLS2RageDialogueActive = false;
-            rage.phase = rage.qteStarted ? "qte" : "rage";
+            if (!rage.rageStarted) {
+                rage.rageStarted = true;
+                rage.phase = rage.qteStarted ? "qte" : "rage";
+                if (typeof livingStoneShake !== "undefined") livingStoneShake = Math.max(livingStoneShake, 34);
+                if (typeof livingStoneScreenFlash !== "undefined") {
+                    livingStoneScreenFlash = 20;
+                    livingStoneScreenFlashColor = "#ff4b27";
+                }
+                if (typeof spawnLivingStoneParticles === "function") {
+                    spawnLivingStoneParticles(200, 108, ls2ReduceEffects ? 16 : 42, "#ff6035", 7);
+                    spawnLivingStoneParticles(200, 108, ls2ReduceEffects ? 12 : 30, "#ffd0a0", 5);
+                }
+                if (typeof playArenaSound === "function") playArenaSound(72, "sawtooth", 0.55, 0.18);
+            }
         }
-        if (rage.elapsedFrames >= 390 && !rage.meteor && !rage.meteorImpacted) {
+        // Огромный камень начинает падать за 7 секунд до кульминации.
+        // Полёт длится 2 секунды, поэтому удар приходится ровно за 5 секунд до ярости.
+        var meteorLaunchFrame = rage.dialogueTotalFrames - 420;
+        if (rage.elapsedFrames >= meteorLaunchFrame && !rage.meteor && !rage.meteorImpacted) {
             rage.meteor = {
                 x: typeof livingStonePlayer !== "undefined" ? Math.max(64, Math.min(336, livingStonePlayer.x)) : 200,
                 y: -150, startY: -150, targetY: 408,
-                frame: 0, duration: 96, rotation: -0.25
+                frame: 0, duration: 120, rotation: -0.25
             };
         }
         if (rage.meteor && !rage.meteorImpacted) {
@@ -1996,7 +2009,7 @@ n        }
         if (rage.bossAbsorbPulse > 0) rage.bossAbsorbPulse = Math.max(0, rage.bossAbsorbPulse - 0.035 * step);
         if (rage.qteDialogueTimer > 0) rage.qteDialogueTimer = Math.max(0, rage.qteDialogueTimer - step);
         if (rage.phase === "qte") ls2UpdateRageHeartCombo(rage, step);
-        if (rage.elapsedFrames > 380 && Math.floor(rage.elapsedFrames / 16) !== rage.lastAuraBurst) {
+        if (rage.rageStarted && rage.elapsedFrames > rage.dialogueTotalFrames + 0 && Math.floor(rage.elapsedFrames / 16) !== rage.lastAuraBurst) {
             rage.lastAuraBurst = Math.floor(rage.elapsedFrames / 16);
             if (typeof spawnLivingStoneParticles === "function") {
                 spawnLivingStoneParticles(
