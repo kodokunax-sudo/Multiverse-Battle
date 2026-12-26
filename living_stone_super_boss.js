@@ -2904,9 +2904,7 @@ n        }
             livingStoneBoss.x=200; livingStoneBoss.y=108; livingStoneBoss.vx=ls2ChaseStarAid?-1.25:1.15;
         }
         window.__mbLS2AfterChase = true;
-        // Start the prehistory theme only after the chase is over and phase-two HP is restored.
-        ls2BeginBossMusicFadeOut(10000);
-        ls2StartBackstoryMusic(10000);
+        // The prehistory theme is triggered later, when phase two itself reaches 5% HP.
         // The spared Waystar returns as a full ally for Prime's second phase.
         if (ls2ChaseStarAid && typeof window.MBStartWaystarCompanionSupport === "function") {
             window.MBStartWaystarCompanionSupport();
@@ -5003,6 +5001,12 @@ n        }
             }
             if (typeof livingStoneBossFlash !== "undefined") livingStoneBossFlash = 7;
             if (typeof currentEnemy !== "undefined" && currentEnemy) currentEnemy.hp = ls2BossHp;
+            // After the chase, start the origin-story theme only at 5% of phase-two HP.
+            if (window.__mbLS2AfterChase === true && !ls2BackstoryMusic &&
+                ls2BossHp <= ls2BossMaxHp * 0.05) {
+                ls2BeginBossMusicFadeOut(10000);
+                ls2StartBackstoryMusic(10000);
+            }
             if (!ls2ChaseTriggered && !ls2EscapeTriggered && ls2BossHp <= ls2BossMaxHp * 0.05) {
                 ls2BossHp=Math.max(1,Math.round(ls2BossMaxHp*0.05));
                 if (typeof livingStoneBossHp!=="undefined") livingStoneBossHp=ls2BossHp;
