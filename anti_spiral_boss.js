@@ -18,6 +18,8 @@
     let asUsesDirectRAF = false;
     let asDirectNativeLastTimestamp = null;
     let asDirectNativeAccumulator = 0;
+    const AS_DIRECT_MAX_CATCHUP_FRAMES = 8;
+    const AS_DIRECT_MAX_CATCHUP_MS = (1000 / 60) * AS_DIRECT_MAX_CATCHUP_FRAMES;
     let asMusic = null;
     let asMusicSource = null;
     let asMusicFallbackTried = false;
@@ -4895,7 +4897,7 @@
             } else {
                 const nativeDelta = Math.max(0, rafNow - asDirectNativeLastTimestamp);
                 asDirectNativeLastTimestamp = rafNow;
-                asDirectNativeAccumulator = Math.min(50, asDirectNativeAccumulator + nativeDelta);
+                asDirectNativeAccumulator = Math.min(AS_DIRECT_MAX_CATCHUP_MS, asDirectNativeAccumulator + nativeDelta);
                 const targetStepMs = 1000 / 60;
                 if (asDirectNativeAccumulator < targetStepMs - 0.1) {
                     asAnimFrame = asRequestRenderFrame();
@@ -4904,7 +4906,7 @@
                 asDirectFrameElapsed = asDirectNativeAccumulator >= (1000 / 30)
                     ? asDirectNativeAccumulator
                     : targetStepMs;
-                asDirectFrameElapsed = Math.min(50, asDirectFrameElapsed);
+                asDirectFrameElapsed = Math.min(AS_DIRECT_MAX_CATCHUP_MS, asDirectFrameElapsed);
                 asDirectNativeAccumulator = Math.max(0, asDirectNativeAccumulator - asDirectFrameElapsed);
             }
         }
@@ -4972,7 +4974,7 @@
         var takabaWorldStopped = typeof _superState !== "undefined" && _superState.takabaTimeStop === true;
         const asWorldTimeScale = takabaWorldStopped ? 0 : (asWorldSlowActive ? .5 : 1) * pucciWorldScale;
         const asDirectFrameStep = asUsesDirectRAF
-            ? Math.max(.25, Math.min(3, elapsed / (1000 / 60)))
+            ? Math.max(.25, Math.min(AS_DIRECT_MAX_CATCHUP_FRAMES, elapsed / (1000 / 60)))
             : 1;
         asTimeScale = asWorldTimeScale * asDirectFrameStep;
         if (asAimMode && !asWorldSlowActive) {
@@ -4987,6 +4989,7 @@
         // Resolve the attack-dependent safe platform only once per rendered frame.
         asFrameSafePlatformIndex = asSafePlatformIndex();
         const c=asCtx(); if(!c){asAnimFrame=asRequestRenderFrame();return;}
+        const asPreviousFrame = asFrame;
         asFrame += asTimeScale;
         if (asState === "fight") { asShiftArena(now); asUpdateArenaWarp(now); }
         asArenaWidth += (asTargetWidth-asArenaWidth)*.055*asTimeScale;
@@ -5083,6 +5086,8 @@
             const attackLayerStartedAt = performance.now();
             for(let i=asAttacks.length-1;i>=0;i--){
                 const a=asAttacks[i];
+                const previousAttackX = Number(a.x) || 0;
+                const previousAttackY = Number(a.y) || 0;
                 if (a && a.kind === "fateTrace") a._mbGECurrentFrame = asFrame;
                 if (!a.dioStandHitOnce && typeof window.dioAttackTouchesStand === "function" &&
                     typeof window.isStandUserStandActive === "function" && window.isStandUserStandActive()) {
@@ -5632,7 +5637,7 @@
                         c.beginPath();c.moveTo(bounds.left,zoneTop);c.lineTo(bounds.right,zoneTop);c.moveTo(bounds.left,zoneTop+height);c.lineTo(bounds.right,zoneTop+height);c.stroke();
                         c.globalAlpha=.9;c.strokeStyle="#ffffff";c.lineWidth=1.4;
                         c.beginPath();c.moveTo(bounds.left,zoneTop+2);c.lineTo(bounds.right,zoneTop+2);c.moveTo(bounds.left,zoneTop+height-2);c.lineTo(bounds.right,zoneTop+height-2);c.stroke();
-                        if(asFrame%4===0){
+                        if(Math.floor(asFrame / 4) > Math.floor(asPreviousFrame / 4)){
                             for(let p=0;p<5;p++){
                                 const x=bounds.left+Math.random()*(bounds.right-bounds.left);
                                 if (true) asParticles.push({x:x,y:zoneTop+(p%2?height:0),vx:(Math.random()-.5)*2.2,vy:(Math.random()-.5)*2.2,life:10,maxLife:10,color:p%2?"#ffffff":a.color,size:1.5+Math.random()*2.5});
@@ -5708,7 +5713,7 @@
                 
                     c.save();c.globalAlpha=a.homing?.72:.48;c.strokeStyle=a.color;c.shadowColor=a.color;c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(a.homing?22:14));c.lineWidth=a.homing?4:2.5;
                     c.beginPath();c.moveTo(a.x-a.vx*(a.homing?7:4),a.y-a.vy*(a.homing?7:4));c.lineTo(a.x+a.vx*1.5,a.y+a.vy*1.5);c.stroke();c.restore();
-                    if(asFrame%3===0&&(a.homing||a.kind==="fall"||a.kind==="spiral")){
+                    if(Math.floor(asFrame / 3) > Math.floor(asPreviousFrame / 3) && (a.homing||a.kind==="fall"||a.kind==="spiral")){
                         if (true) asParticles.push({x:a.x,y:a.y,vx:-a.vx*.18+(Math.random()-.5)*.7,vy:-a.vy*.18+(Math.random()-.5)*.7,life:12,maxLife:12,color:a.color,size:a.homing?2.8:1.8});
                     }
                     c.save();c.translate(a.x,a.y);c.rotate(a.phase);c.shadowColor=a.color;c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(a.homing?26:17));c.fillStyle=a.color;
@@ -5733,7 +5738,8 @@
                     }
                     c.restore();
                 
-                if(asPlayerTouchesCircle(a.x,a.y,a.size,.75)){
+                if(asPlayerTouchesCircle(a.x,a.y,a.size,.75) ||
+                    asPlayerTouchesSegment(previousAttackX, previousAttackY, a.x, a.y, Math.max(2, Number(a.size) || 5) * .75)){
                     if(typeof window.MBUsoppBounceAttack==="function"&&
                         window.MBUsoppBounceAttack(a,a.x,a.y,asPlayer.x,asPlayer.y,
                             Math.max(5,Number(asPlayer.size)||8),Math.max(2,Number(a.size)||5))) continue;
@@ -5835,32 +5841,37 @@
             const tangentX=-gravity.y,tangentY=gravity.x;
             const sizeSpeedMultiplier=(asPlayerScaleMode===.5?1.5:(asPlayerScaleMode===2?.62:1))*asSuperSpeedMult*(typeof window.getFoodMovementSpeedMultiplier === "function" ? window.getFoodMovementSpeedMultiplier() : 1);
             const tangentInput=mx*tangentX+my*tangentY;
-            const nextVx=(asPlayer.vx+(tangentX*tangentInput*.43*sizeSpeedMultiplier+gravity.x*.32+pullX)*asTimeScale)*Math.pow(.91,asTimeScale);
-            const nextVy=(asPlayer.vy+(tangentY*tangentInput*.43*sizeSpeedMultiplier+gravity.y*.32+pullY)*asTimeScale)*Math.pow(.91,asTimeScale);
             const tangentLimit=6.2*sizeSpeedMultiplier, normalLimit=24.8*(asPlayerScaleMode===.5?.72:(asPlayerScaleMode===2?1.3:1));
-            asPlayer.vx=Math.max(gravity.x?-normalLimit:-tangentLimit,Math.min(gravity.x?normalLimit:tangentLimit,nextVx));
-            asPlayer.vy=Math.max(gravity.y?-normalLimit:-tangentLimit,Math.min(gravity.y?normalLimit:tangentLimit,nextVy));
-            const px=asPlayer.x,py=asPlayer.y,r=asPlayer.size;
-            asPlayer.x+=asPlayer.vx*asTimeScale;asPlayer.y+=asPlayer.vy*asTimeScale;
-            const bounds=asBounds();let boundaryGrounded=false;
-            if(asPlayer.x<bounds.left){asPlayer.x=bounds.left;if(asGravityDirection===1){asPlayer.vx=0;boundaryGrounded=true;}else asPlayer.vx=Math.abs(asPlayer.vx)*.28;}
-            if(asPlayer.x>bounds.right){asPlayer.x=bounds.right;if(asGravityDirection===3){asPlayer.vx=0;boundaryGrounded=true;}else asPlayer.vx=-Math.abs(asPlayer.vx)*.28;}
-            if(asPlayer.y<bounds.top){asPlayer.y=bounds.top;if(asGravityDirection===2){asPlayer.vy=0;boundaryGrounded=true;}else asPlayer.vy=Math.abs(asPlayer.vy)*.28;}
-            if(asPlayer.y>bounds.bottom){asPlayer.y=bounds.bottom;if(asGravityDirection===0){asPlayer.vy=0;boundaryGrounded=true;}else asPlayer.vy=-Math.abs(asPlayer.vy)*.28;}
-            asApplyLaserBarriers(px,py,bounds);
-            let landed=false;
-            for(let i=0;i<asPlatforms.length;i++){
-                if(!asPlatformIsVisible(i,now))continue;
-                const g=asPlatformGeometry(asPlatforms[i],i,now);
-                const ox=asPlayer.x+r>g.x&&asPlayer.x-r<g.x+g.w,oy=asPlayer.y+r>g.y&&asPlayer.y-r<g.y+g.h;
-                let hit=false;
-                if(asGravityDirection===0&&asPlayer.vy>0&&py+r<=g.y+3&&asPlayer.y+r>=g.y&&ox){asPlayer.y=g.y-r;asPlayer.vy=0;hit=true;}
-                else if(asGravityDirection===2&&asPlayer.vy<0&&py-r>=g.y+g.h-3&&asPlayer.y-r<=g.y+g.h&&ox){asPlayer.y=g.y+g.h+r;asPlayer.vy=0;hit=true;}
-                else if(asGravityDirection===1&&asPlayer.vx<0&&px-r>=g.x+g.w-3&&asPlayer.x-r<=g.x+g.w&&oy){asPlayer.x=g.x+g.w+r;asPlayer.vx=0;hit=true;}
-                else if(asGravityDirection===3&&asPlayer.vx>0&&px+r<=g.x+3&&asPlayer.x+r>=g.x&&oy){asPlayer.x=g.x-r;asPlayer.vx=0;hit=true;}
-                if(hit){asPlayer.grounded=true;asPlayer.platformIndex=i;landed=true;break;}
+            const bounds=asBounds();
+            const physicsSubsteps=Math.max(1,Math.ceil(Math.min(AS_DIRECT_MAX_CATCHUP_FRAMES,Math.max(0,asTimeScale))));
+            const physicsStepScale=asTimeScale/physicsSubsteps;
+            for(let physicsStep=0;physicsStep<physicsSubsteps;physicsStep++){
+                const px=asPlayer.x,py=asPlayer.y,r=asPlayer.size;
+                const nextVx=(asPlayer.vx+(tangentX*tangentInput*.43*sizeSpeedMultiplier+gravity.x*.32+pullX)*physicsStepScale)*Math.pow(.91,physicsStepScale);
+                const nextVy=(asPlayer.vy+(tangentY*tangentInput*.43*sizeSpeedMultiplier+gravity.y*.32+pullY)*physicsStepScale)*Math.pow(.91,physicsStepScale);
+                asPlayer.vx=Math.max(gravity.x?-normalLimit:-tangentLimit,Math.min(gravity.x?normalLimit:tangentLimit,nextVx));
+                asPlayer.vy=Math.max(gravity.y?-normalLimit:-tangentLimit,Math.min(gravity.y?normalLimit:tangentLimit,nextVy));
+                asPlayer.x+=asPlayer.vx*physicsStepScale;asPlayer.y+=asPlayer.vy*physicsStepScale;
+                let boundaryGrounded=false;
+                if(asPlayer.x<bounds.left){asPlayer.x=bounds.left;if(asGravityDirection===1){asPlayer.vx=0;boundaryGrounded=true;}else asPlayer.vx=Math.abs(asPlayer.vx)*.28;}
+                if(asPlayer.x>bounds.right){asPlayer.x=bounds.right;if(asGravityDirection===3){asPlayer.vx=0;boundaryGrounded=true;}else asPlayer.vx=-Math.abs(asPlayer.vx)*.28;}
+                if(asPlayer.y<bounds.top){asPlayer.y=bounds.top;if(asGravityDirection===2){asPlayer.vy=0;boundaryGrounded=true;}else asPlayer.vy=Math.abs(asPlayer.vy)*.28;}
+                if(asPlayer.y>bounds.bottom){asPlayer.y=bounds.bottom;if(asGravityDirection===0){asPlayer.vy=0;boundaryGrounded=true;}else asPlayer.vy=-Math.abs(asPlayer.vy)*.28;}
+                asApplyLaserBarriers(px,py,bounds);
+                let landed=false;
+                for(let i=0;i<asPlatforms.length;i++){
+                    if(!asPlatformIsVisible(i,now))continue;
+                    const g=asPlatformGeometry(asPlatforms[i],i,now);
+                    const ox=asPlayer.x+r>g.x&&asPlayer.x-r<g.x+g.w,oy=asPlayer.y+r>g.y&&asPlayer.y-r<g.y+g.h;
+                    let hit=false;
+                    if(asGravityDirection===0&&asPlayer.vy>0&&py+r<=g.y+3&&asPlayer.y+r>=g.y&&ox){asPlayer.y=g.y-r;asPlayer.vy=0;hit=true;}
+                    else if(asGravityDirection===2&&asPlayer.vy<0&&py-r>=g.y+g.h-3&&asPlayer.y-r<=g.y+g.h&&ox){asPlayer.y=g.y+g.h+r;asPlayer.vy=0;hit=true;}
+                    else if(asGravityDirection===1&&asPlayer.vx<0&&px-r>=g.x+g.w-3&&asPlayer.x-r<=g.x+g.w&&oy){asPlayer.x=g.x+g.w+r;asPlayer.vx=0;hit=true;}
+                    else if(asGravityDirection===3&&asPlayer.vx>0&&px+r<=g.x+3&&asPlayer.x+r>=g.x&&oy){asPlayer.x=g.x-r;asPlayer.vx=0;hit=true;}
+                    if(hit){asPlayer.grounded=true;asPlayer.platformIndex=i;landed=true;break;}
+                }
+                if(!landed){asPlayer.grounded=boundaryGrounded;asPlayer.platformIndex=boundaryGrounded?-1:null;}
             }
-            if(!landed){asPlayer.grounded=boundaryGrounded;asPlayer.platformIndex=boundaryGrounded?-1:null;}
             const gurrenRider = typeof window.MBGurrenGetRiderPosition === "function"
                 ? window.MBGurrenGetRiderPosition("antispiral") : null;
             if (gurrenRider) {
@@ -5900,7 +5911,8 @@
                     const volleyLimit=[3,1,2,1,1,1,1,1,1,1,1][asPattern]||1;
                     if(asPattern===7||asPattern===9||asPattern===10){
                         if(!asPatternSpawned&&asPatternVolleyCount<volleyLimit){asSpawnPattern(now);asPatternSpawned=true;asPatternVolleyCount++;}
-                    }else if(asFrame%Math.max(27,cadence-asPhase*3)===0&&asPatternVolleyCount<volleyLimit){
+                    }else if(Math.floor(asFrame / Math.max(27,cadence-asPhase*3)) >
+                        Math.floor(asPreviousFrame / Math.max(27,cadence-asPhase*3)) && asPatternVolleyCount<volleyLimit){
                         asSpawnPattern(now);asPatternVolleyCount++;
                     }
                 }
