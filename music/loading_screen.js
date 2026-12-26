@@ -61,7 +61,19 @@
         "meme_sound/lego-die.mp3",
         "meme_sound/movie_1.mp3",
         "meme_sound/perdezh_YQ5l54B.mp3",
-        "meme_sound/wilhelmscream.mp3"
+        "meme_sound/wilhelmscream.mp3",
+        "meme_sound/anime-ahh.mp3",
+        "meme_sound/baby-laughing-meme_1.mp3",
+        "meme_sound/dun-dun-dun-sound-effect-brass_8nFBccR.mp3",
+        "meme_sound/meme-violin-sad-violin.mp3",
+        "meme_sound/notification_o14egLP.mp3",
+        "meme_sound/perfect-fart.mp3",
+        "meme_sound/reload-gun-sound_CpHCnmK.mp3",
+        "meme_sound/roblox-death-sound-effect.mp3",
+        "meme_sound/studio-audience-awwww-sound-fx.mp3",
+        "meme_sound/undertakers-bell_2UwFCIe.mp3",
+        "meme_sound/windows-xp-critical-error-full-version.mp3",
+        "meme_sound/Dark Souls  You Died  Sound Effect.mp3"
     ];
     let audioDiscoveryPromise = null;
 
@@ -1108,7 +1120,7 @@
         const regularMusicFiles = includeMusic
             ? AUDIO_FILES.filter(function(file) { return !priorityFileSet.has(file); })
             : [];
-        // Четыре звука Гуррена и шесть звуков смерти готовы до обычной музыки.
+        // Критические звуки Гуррена и звуки поражения готовы до обычной музыки.
         const musicFiles = criticalAudioFiles.concat(regularMusicFiles);
         const musicKeys = musicFiles.map(function(file) { return file.primaryKey; });
         const PRIORITY_STARTUP_IMAGE_KEYS = ["gurrenDrillModel"];
