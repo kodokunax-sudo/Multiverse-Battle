@@ -2252,11 +2252,33 @@
                         <input id="clansEmail" type="email" maxlength="254" placeholder="you@example.com" autocomplete="email" required>
                         <label for="clansPassword" style="font-size:12px;font-weight:800;">Пароль (минимум 8 символов)</label>
                         <input id="clansPassword" type="password" minlength="8" placeholder="Пароль" autocomplete="current-password" required>
-                        <div class="clan-form-row">
+<div class="clan-form-row">
                             <button id="clansRegisterBtn" class="btn btn-primary" type="submit">Создать аккаунт</button>
                             <button id="clansLoginBtn" class="btn" type="button">Войти</button>
                         </div>
+                        <button id="clansForgotPasswordBtn" class="btn" type="button">Забыли пароль?</button>
                     </form>
+                    <div id="clansAuthOtpPanel" class="clan-form" style="display:none;margin-top:12px;">
+                        <div class="card-title" id="clansAuthOtpTitle">Подтверждение почты</div>
+                        <p id="clansAuthOtpDescription" class="clan-muted">Введи шестизначный код из письма.</p>
+                        <div id="clansAuthOtpCodeWrap">
+                            <label for="clansAuthOtpCode" style="font-size:12px;font-weight:800;">Код из 6 цифр</label>
+                            <input id="clansAuthOtpCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="123456">
+                        </div>
+                        <div id="clansAuthNewPasswordWrap" class="clan-form" style="display:none;">
+                            <label for="clansNewPassword" style="font-size:12px;font-weight:800;">Новый пароль</label>
+                            <input id="clansNewPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="Новый пароль">
+                            <label for="clansConfirmNewPassword" style="font-size:12px;font-weight:800;">Повтори новый пароль</label>
+                            <input id="clansConfirmNewPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="Повтори пароль">
+                        </div>
+                        <div class="clan-form-row">
+                            <button id="clansAuthOtpVerifyBtn" class="btn btn-primary" type="button">Подтвердить код</button>
+                            <button id="clansAuthPasswordUpdateBtn" class="btn btn-primary" type="button" style="display:none;">Изменить пароль</button>
+                            <button id="clansAuthOtpResendBtn" class="btn" type="button">Отправить код ещё раз</button>
+                            <button id="clansAuthOtpBackBtn" class="btn" type="button">Назад</button>
+                        </div>
+                    </div>
+
                 </div>
                 <div id="clansUserPanel" style="display:none;">
                     <div style="min-width:0;flex:1;"><div style="font-size:11px;color:#aaa;">Ты вошёл как</div><strong id="clansSignedInAs" style="overflow-wrap:anywhere;"></strong></div>
@@ -2634,7 +2656,7 @@
 <script src="boss_test_mode.js?v=25" defer></script>
 <script src="ger_training_arena.js?v=8" defer></script>
 <script src="pucci_made_in_heaven.js?v=11" defer></script>
-    <script src="optional-integrations.js?v=28" defer></script>
+    <script src="optional-integrations.js?v=29" defer></script>
     <script src="hitbox_debug.js?v=13" defer></script>
 <script src="kaido_boss.js?v=48" defer></script>
 <script src="super_icons.js?v=28" defer></script>
