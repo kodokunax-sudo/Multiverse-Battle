@@ -1583,6 +1583,38 @@ n        }
         if (typeof ev.stopPropagation === "function") ev.stopPropagation();
         if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
         rage.clicks++;
+        // Reuse the game's established punch streaks, impact stars and boss shake,
+        // without switching the entire encounter into the ordinary 100-click QTE.
+        if (typeof qteBossShake !== "undefined") qteBossShake = Math.max(qteBossShake, 6);
+        if (typeof livingStoneShake !== "undefined") livingStoneShake = Math.max(livingStoneShake, 6);
+        if (typeof qtePunches !== "undefined") {
+            qtePunches.push({
+                x: livingStoneBoss.x + (Math.random() - 0.5) * 80,
+                y: livingStoneBoss.y + (Math.random() - 0.5) * 80,
+                life: 12, maxLife: 12,
+                size: 20 + Math.random() * 25,
+                angle: Math.random() * Math.PI * 2
+            });
+            if (qtePunches.length > 32) qtePunches.splice(0, qtePunches.length - 32);
+        }
+        if (typeof qteBullets !== "undefined") {
+            var burstCount = ls2ReduceEffects ? 2 : 4;
+            for (var burst = 0; burst < burstCount; burst++) {
+                var punchAngle = Math.random() * Math.PI * 2;
+                var startDistance = 100 + Math.random() * 50;
+                var sx = livingStoneBoss.x + Math.cos(punchAngle) * startDistance;
+                var sy = livingStoneBoss.y + Math.sin(punchAngle) * startDistance;
+                var dx = livingStoneBoss.x - sx, dy = livingStoneBoss.y - sy;
+                var length = Math.sqrt(dx * dx + dy * dy) || 1;
+                qteBullets.push({
+                    x: sx, y: sy, vx: dx / length * 15, vy: dy / length * 15,
+                    size: 4 + Math.random() * 3, life: 60,
+                    color: Math.random() > 0.5 ? "#ffdd00" : "#ffffff"
+                });
+            }
+            if (qteBullets.length > 72) qteBullets.splice(0, qteBullets.length - 72);
+        }
+        if (typeof livingStoneBossFlash !== "undefined") livingStoneBossFlash = Math.max(livingStoneBossFlash, 3);
         rage.hitEffects.push({
             x: target.x, y: target.y, life: 18, maxLife: 18,
             angle: Math.random() * Math.PI * 2
