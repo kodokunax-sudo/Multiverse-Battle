@@ -30,6 +30,7 @@
         teleportCooldownUntil: 0,
         teleportFlash: null,
         rafId: 0,
+        usesHybridLoop: false,
         audioOne: null,
         audioTwo: null,
         audioTimer: 0,
@@ -167,10 +168,15 @@
         state.audioTwo = null;
         if (applyCooldown) state.cooldownUntil = Date.now() + POST_ULTIMATE_COOLDOWN_MS;
         else state.cooldownUntil = 0;
-        if (state.rafId && typeof window.cancelAnimationFrame === "function") {
-            try { window.cancelAnimationFrame(state.rafId); } catch (e) {}
+        if (state.rafId) {
+            if (state.usesHybridLoop && typeof window.MBStopHybridLoop === "function") {
+                try { window.MBStopHybridLoop(state.rafId); } catch (e) {}
+            } else if (typeof window.cancelAnimationFrame === "function") {
+                try { window.cancelAnimationFrame(state.rafId); } catch (e) {}
+            }
         }
         state.rafId = 0;
+        state.usesHybridLoop = false;
         if (reason === "complete") showMessage("🌌 ВСЕЛЕННАЯ ЗАКРЫЛАСЬ", "#dffaff");
         if (typeof window.updateSuperButton === "function") window.updateSuperButton();
     }
@@ -489,7 +495,10 @@
     }
 
     function frameLoop(frameNow) {
-        state.rafId = 0;
+        var hybridLoopActive = state.usesHybridLoop &&
+            typeof window.MBIsHybridSimulationStep === "function";
+        if (hybridLoopActive && !window.MBIsHybridSimulationStep()) return;
+        if (!hybridLoopActive) state.rafId = 0;
         if (!state.active) return;
         var ctx = context();
         if (!ctx || !isPucci() || String(mainCard() && mainCard().name || "") !== state.cardName ||
@@ -497,19 +506,25 @@
             stopAbility(false, "cancel");
             return;
         }
-        if (!updateFrame(ctx, frameNow || now())) return;
-        if (typeof window.requestAnimationFrame === "function") {
+        var updateTime = hybridLoopActive ? now() : (frameNow || now());
+        if (!updateFrame(ctx, updateTime)) return;
+        if (!hybridLoopActive && typeof window.requestAnimationFrame === "function") {
             state.rafId = window.requestAnimationFrame(frameLoop);
-        } else {
+        } else if (!hybridLoopActive) {
             state.rafId = window.setTimeout(function () { frameLoop(now()); }, 16);
         }
     }
 
     function startFrameLoop() {
         if (state.rafId) return;
-        if (typeof window.requestAnimationFrame === "function") {
+        if (typeof window.MBStartHybridLoop === "function") {
+            state.usesHybridLoop = true;
+            state.rafId = window.MBStartHybridLoop(frameLoop);
+        } else if (typeof window.requestAnimationFrame === "function") {
+            state.usesHybridLoop = false;
             state.rafId = window.requestAnimationFrame(frameLoop);
         } else {
+            state.usesHybridLoop = false;
             state.rafId = window.setTimeout(function () { frameLoop(now()); }, 16);
         }
     }
