@@ -2756,7 +2756,7 @@ n        }
 
         // Крупные сколотые грани, чтобы астероид читался как объёмная глыба, а не плоская клякса.
         c.save();
-        c.globalAlpha = reduced ? 0.34 : 0.78;
+        c.globalAlpha *= reduced ? 0.34 : 0.78;
         c.fillStyle = "#a67b5d";
         c.beginPath();
         c.moveTo(-48 * scale, -18 * scale);
