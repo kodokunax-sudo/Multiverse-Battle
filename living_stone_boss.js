@@ -2955,6 +2955,9 @@ function livingStoneRenderLoop() {
         try { window.MBUpdateLivingStoneSuperPhase(); }
         catch(e) { console.error("[LS PRIME RAGE] update error:", e); }
     }
+    // The update above can start the rage finale on this very frame.
+    // Refresh the flag before reduced-mode cleanup so the opening flash survives.
+    rageFinaleActive = window.__mbLS2RageFinaleActive === true;
     if (reduceBossEffects) {
         lsMobileMode = true; lsPerfMult = 0.12;
         // Lightweight graphics may trim particles, but camera shake is only disabled
