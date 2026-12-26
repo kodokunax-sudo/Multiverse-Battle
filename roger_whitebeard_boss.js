@@ -3725,7 +3725,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         if (!rwbWorldStopped && wbFruitFlashTimer > 0) wbFruitFlashTimer--;
 
         if (typeof tickSupers === 'function') {
-            try { tickSupers(); } catch(e) { console.error("[ROGER-WB] tickSupers error:", e); }
+            try { tickSupers(1 / 60); } catch(e) { console.error("[ROGER-WB] tickSupers error:", e); }
         }
 
         // Camera shake is a cheap canvas transform, so keep it in Light mode too.
