@@ -1844,8 +1844,12 @@ n        }
                 );
             }
         }
-        if (!rage.qteStarted && rage.songElapsedMs >= 51000) ls2StartRageQte(rage);
-        if (rage.phase === "qte") {
+        var qteJustStarted = false;
+        if (!rage.qteStarted && rage.songElapsedMs >= 51000) {
+            ls2StartRageQte(rage);
+            qteJustStarted = true;
+        }
+        if (rage.phase === "qte" && !qteJustStarted) {
             rage.qteFramesLeft -= step;
             if (rage.qteFramesLeft <= 0) ls2FinishRageQte(false);
         }
