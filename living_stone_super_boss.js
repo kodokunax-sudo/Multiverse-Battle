@@ -1799,6 +1799,8 @@ n        }
         rage.phase = success ? "won" : "failed";
         window.__mbLS2RageFinaleActive = false;
         window.__mbLS2RageDialogueActive = false;
+        window.__mbLS2RageDialogueText = "";
+        window.__mbLS2RagePhase = success ? "won" : "failed";
         ls2RemoveRagePointer();
         if (success) {
             if (typeof window.MBLivingStoneSuperNativeVictory === "function") {
@@ -1981,6 +1983,12 @@ n        }
         };
         window.__mbLS2RageFinaleActive = true;
         window.__mbLS2RageDialogueActive = true;
+        window.__mbLS2RageDialogueText = ls2RageFinale.dialogueLines[0] || "";
+        window.__mbLS2RageDialogueIndex = 0;
+        window.__mbLS2RageElapsedFrames = 0;
+        window.__mbLS2RagePhase = "dialogue";
+        window.livingStoneSuperActive = true;
+        if (typeof livingStoneActive !== "undefined") livingStoneActive = true;
         ls2StarAssistActive = false;
         ls2StarAssistFlash = 0;
         ls2StarAssistCooldown = 999999;
@@ -2056,6 +2064,9 @@ n        }
         if (!Array.isArray(rage.targets)) rage.targets = [];
         var step = Math.max(0.2, Math.min(4, Number(frameStep) || 1));
         rage.elapsedFrames += step;
+        window.__mbLS2RageFinaleActive = true;
+        window.__mbLS2RageElapsedFrames = rage.elapsedFrames;
+        window.__mbLS2RagePhase = rage.phase;
         if (ls2RageMusic && rage.musicStarted) {
             var audioTime = Number(ls2RageMusic.currentTime);
             if (Number.isFinite(audioTime) && audioTime >= 0) {
@@ -2078,12 +2089,15 @@ n        }
         if (rage.dialogueIndex < rage.dialogueLines.length) {
             rage.dialogueFrames += step;
             window.__mbLS2RageDialogueActive = true;
+            window.__mbLS2RageDialogueIndex = rage.dialogueIndex;
+            window.__mbLS2RageDialogueText = rage.dialogueLines[rage.dialogueIndex] || "";
             if (rage.dialogueFrames >= rage.dialogueDurations[rage.dialogueIndex]) {
                 rage.dialogueFrames = 0;
                 rage.dialogueIndex++;
             }
         } else {
             window.__mbLS2RageDialogueActive = false;
+            window.__mbLS2RageDialogueText = "";
             if (!rage.rageStarted) {
                 rage.rageStarted = true;
                 rage.phase = rage.qteStarted ? "qte" : "rage";
@@ -2404,6 +2418,7 @@ n        }
         }
         if (rage.dialogueIndex < rage.dialogueLines.length) {
             var dialogue = rage.dialogueLines[rage.dialogueIndex] || "";
+            window.__mbLS2RageDialogueCanvasDrawn = true;
             c.save();
             var wrappedLines = [], dialogueWords = dialogue.split(/\s+/), dialogueLine = "";
             c.font = "900 11px Arial,sans-serif";
@@ -6031,6 +6046,8 @@ n        }
         ls2RageFinale = null;
         window.__mbLS2RageFinaleActive = false;
         window.__mbLS2RageDialogueActive = false;
+        window.__mbLS2RageDialogueText = "";
+        window.__mbLS2RagePhase = "stopped";
         var preserveBackstoryMusic = window.__mbLS2FinalVictoryInProgress === true;
         if (!preserveBackstoryMusic) ls2StopBackstoryMusic();
         ls2StoneShield = null;
