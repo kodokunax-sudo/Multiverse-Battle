@@ -5658,7 +5658,7 @@ function handleClick() {
         playerHp -= takenDmg; 
         if (typeof grantMasteryExpFromFight === 'function') grantMasteryExpFromFight(0, takenDmg);
         clicksSinceLastCounter = 0; 
-        if (playerHp <= 0) { defeat(); return; } 
+        if (playerHp <= 0) { defeat(true); return; } 
     } 
     if (Math.random() < enemyStatuses.shockChance && clicksSinceLastCounter === maxClicks - 1) { clicksSinceLastCounter = 0; } 
     increaseFatigue(fatigueMultiplier); 
