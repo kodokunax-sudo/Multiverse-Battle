@@ -225,6 +225,7 @@ function finishLoss(){
   if(typeof stopArena==="function")stopArena();else stopFight();
   if(window.__mbBossTestMode&&typeof window.MBBossTestFinish==="function"){window.MBBossTestFinish("loss",true);return;}
   if(typeof playerHp!=="undefined")playerHp=0;
+  if(typeof window.MBMarkBossDeathForCinematic==="function")window.MBMarkBossDeathForCinematic();
   if(typeof defeat==="function")defeat();
 }
 function setPlayerHp(v){
