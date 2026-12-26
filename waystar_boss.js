@@ -1655,6 +1655,7 @@ function waystarDefeat() {
             window.MBOnlineWaystar.onPlayerDefeated();
         }
         if (typeof playerHp !== 'undefined') playerHp = 0;
+        if (typeof window.MBMarkBossDeathForCinematic === "function") window.MBMarkBossDeathForCinematic();
         if (typeof defeat === 'function') defeat();
     }, 2500);
 }
