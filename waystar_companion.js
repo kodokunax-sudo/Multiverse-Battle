@@ -1043,6 +1043,7 @@ function getAllyWaystarSolarExplosionSprite() {
             typeof livingStoneActive === "undefined" || !livingStoneActive ||
             window.livingStoneSuperActive !== true ||
             window.__mbLS2AfterChase !== true ||
+            window.__mbLS2RageFinaleActive === true ||
             (typeof finalSceneActive !== "undefined" && finalSceneActive) ||
             window.__mbLivingStoneChaseActive === true) return false;
 
