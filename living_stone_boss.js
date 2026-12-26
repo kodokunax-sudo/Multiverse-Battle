@@ -4485,7 +4485,8 @@ function drawLivingStonePlayer() {
         livingStonePlayer.y = gurrenRider.y;
     }
     var p = livingStonePlayer;
-    if (livingStoneInvulnTimer > 0 && Math.floor(livingStoneInvulnTimer / 4) % 2 === 0) return;
+    if (!rageHeartSequence && livingStoneInvulnTimer > 0 &&
+        Math.floor(livingStoneInvulnTimer / 4) % 2 === 0) return;
     // During the shared Prime chase, draw the real Star only when it is not mounted as a vehicle.
     if (livingStoneState === "chase" && typeof window !== "undefined" &&
         window.__mbLivingStoneChaseStarAid === true &&
