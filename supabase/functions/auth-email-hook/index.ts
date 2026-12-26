@@ -183,10 +183,10 @@ async function sendEmail(
       ? providerPayload.message
       : responseBody;
     const safeProviderMessage = rawProviderMessage
-      .replace(/\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b/gi, "[email redacted]")
-      .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]")
-      .replace(/\\b(?:re|whsec)_[A-Za-z0-9_-]{12,}\\b/g, "[secret redacted]")
-      .replace(/\\b\\d{6,10}\\b/g, "[number redacted]")
+      .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[email redacted]")
+      .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+      .replace(/\b(?:re|whsec)_[A-Za-z0-9_-]{12,}\b/g, "[secret redacted]")
+      .replace(/\b\d{6,10}\b/g, "[number redacted]")
       .slice(0, 300);
     console.error("Auth email provider rejected message", {
       status: response.status,
