@@ -1444,6 +1444,10 @@ n        }
             return;
         }
         try {
+            var expectedTime = Math.max(0, Number(ls2RageFinale.elapsedFrames) || 0) / 60;
+            if (expectedTime > 0.5) {
+                try { ls2RageMusic.currentTime = expectedTime; } catch (seekError) {}
+            }
             var promise = ls2RageMusic.play();
             if (promise && typeof promise.then === "function") {
                 promise.then(function () {
@@ -1522,6 +1526,10 @@ n        }
                 if (promise && typeof promise.then === "function") {
                     promise.then(function () {
                         if (audio === ls2RageMusic && ls2RageFinale) {
+                            var elapsedTrackTime = Math.max(0, Number(ls2RageFinale.elapsedFrames) || 0) / 60;
+                            if (elapsedTrackTime > 0.5) {
+                                try { audio.currentTime = elapsedTrackTime; } catch (seekError) {}
+                            }
                             ls2RageFinale.musicStarted = true;
                             ls2RemoveRageMusicRetry();
                         }
@@ -2211,6 +2219,7 @@ n        }
         // Original Prime backstory theme: fade in Adaimura's Decorator at the 5% HP reveal.
         // Keep the QTE track running silently from this same timestamp so its 51s cue stays aligned.
         ls2BeginBossMusicFadeOut(10000);
+        ls2StopBackstoryMusic();
         ls2StartRageMusic(true);
         ls2StartBackstoryMusic(10000);
         if (typeof livingStoneShake !== "undefined") livingStoneShake = 18;
