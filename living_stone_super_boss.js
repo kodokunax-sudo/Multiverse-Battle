@@ -1508,11 +1508,6 @@ n        }
                 audio.loop = false;
                 audio.volume = 0.84;
                 audio.playsInline = true;
-                audio.addEventListener("loadedmetadata", function () {
-                    if (audio === ls2RageMusic) {
-                        try { audio.currentTime = 0; } catch (e) {}
-                    }
-                }, { once: true });
                 audio.onerror = function () {
                     if (audio !== ls2RageMusic) return;
                     try { audio.pause(); audio.removeAttribute("src"); audio.load(); } catch (e) {}
