@@ -585,9 +585,12 @@
         }
 
         tourType = "intro";
-        if (markCompleted && completedMandatory && typeof completedMandatory.onComplete === "function") {
-            try { completedMandatory.onComplete(); }
-            catch (error) { console.error("[MB tutorial] Mandatory task completion failed:", error); }
+        if (completedMandatory) {
+            const closeCallback = markCompleted ? completedMandatory.onComplete : completedMandatory.onCancel;
+            if (typeof closeCallback === "function") {
+                try { closeCallback(); }
+                catch (error) { console.error("[MB tutorial] Mandatory task close callback failed:", error); }
+            }
         }
         if (markCompleted && pendingBossArena && closingType === "intro") {
             pendingBossArena = pendingBossArena;
@@ -632,6 +635,7 @@
             steps: steps,
             allowArena: options.allowArena === true,
             onComplete: typeof options.onComplete === "function" ? options.onComplete : null,
+            onCancel: typeof options.onCancel === "function" ? options.onCancel : null,
             retryTimer: null
         };
         tourType = type;
