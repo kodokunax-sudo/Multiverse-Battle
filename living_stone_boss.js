@@ -3839,7 +3839,7 @@ function livingStoneRenderLoop() {
         ctx.restore();
     }
     
-    if (livingStoneState === "qte_punch") {
+    if (livingStoneState === "qte_punch" || window.__mbLS2RageFinaleActive === true) {
         for (var i = 0; i < qteBullets.length; i++) {
             var b = qteBullets[i];
             ctx.save();
@@ -3856,7 +3856,8 @@ function livingStoneRenderLoop() {
             ctx.restore();
         }
     }
-    if (livingStoneState === "qte_punch" || livingStoneState === "qte_finish") {
+    if (livingStoneState === "qte_punch" || livingStoneState === "qte_finish" ||
+        window.__mbLS2RageFinaleActive === true) {
         for (var i = 0; i < qtePunches.length; i++) {
             var p = qtePunches[i];
             ctx.save();
