@@ -1015,21 +1015,28 @@ function getAllyWaystarSolarExplosionSprite() {
     function wasSpared() {
         try {
             var hasSlot = typeof slotData !== "undefined" && slotData;
+            // The live spare choice wins over a stale in-memory slot snapshot.
+            if (window.waystarOwesDebt === true) return true;
             var hasExplicitMercy = hasSlot &&
                 Object.prototype.hasOwnProperty.call(slotData, "waystarOwesDebt");
             var savedValue = hasSlot ? slotData.waystarOwesDebt : false;
-            // A current save's explicit false means she was killed. Never let the
-            // generic "encounter completed" flag override that newer decision.
+            // An explicit false is respected unless the current run recorded a spare.
             if (hasExplicitMercy) {
                 return savedValue === true || savedValue === 1 || savedValue === "true";
             }
-            if (window.waystarOwesDebt === true) return true;
             // Compatibility for pre-mercy saves: game.js migrates their old
             // completion marker into waystarOwesDebt when the explicit field is absent.
             var legacyValue = hasSlot ? slotData.waystarDefeatedThisRun : false;
             return window.waystarDefeatedThisRun === true || legacyValue === true ||
                 legacyValue === 1 || legacyValue === "true";
         } catch (e) { return false; }
+    }
+
+    function wasSparedForPrimeEncounter() {
+        // Once the chase starts, its latched choice remains authoritative through
+        // phase two even if slotData is refreshed while the boss is running.
+        return (window.__mbLS2AfterChase === true &&
+            window.__mbLS2ChaseStarAid === true) || wasSpared();
     }
 
     function phase() {
@@ -1039,7 +1046,7 @@ function getAllyWaystarSolarExplosionSprite() {
     function encounterEligible() {
         // The spared Star is reserved exclusively for Living Stone Prime.
         // Ordinary Living Stone must never activate or display this companion.
-        if (!wasSpared() ||
+        if (!wasSparedForPrimeEncounter() ||
             typeof livingStoneActive === "undefined" || !livingStoneActive ||
             window.livingStoneSuperActive !== true ||
             window.__mbLS2AfterChase !== true ||
@@ -1080,7 +1087,7 @@ function getAllyWaystarSolarExplosionSprite() {
     }
 
     function startSupport() {
-        if (!wasSpared() || window.livingStoneSuperActive !== true) return false;
+        if (!wasSparedForPrimeEncounter() || window.livingStoneSuperActive !== true) return false;
         if (supportRequested && allyInitialized) return true;
         supportRequested = true;
         active = false;
@@ -1488,7 +1495,14 @@ function getAllyWaystarSolarExplosionSprite() {
     }
 
     window.MBWaystarAllyState = function () {
-        return { alive: !!ally.alive, hp: ally.hp, maxHp: ally.maxHp, x: ally.x, y: ally.y };
+        return {
+            alive: !!ally.alive,
+            hp: Number(ally.hp) || 0,
+            maxHp: Number(ally.maxHp) || 0,
+            x: ally.x,
+            y: ally.y,
+            participating: !!(supportRequested && allyInitialized)
+        };
     };
     window.MBHasWaystarCompanion = wasSpared;
     window.MBStartWaystarCompanionSupport = startSupport;
