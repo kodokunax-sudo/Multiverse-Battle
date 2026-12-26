@@ -898,7 +898,8 @@
         var rearZ = frontZ - (trainCarCount - 1) * trainCarSpacing - 0.20;
         var nearZ = frontZ + 0.20;
         c.save();
-        for (var z = rearZ; z <= nearZ; z += 0.075) {
+        var sleeperStep = reduced ? 0.12 : 0.075;
+        for (var z = rearZ; z <= nearZ; z += sleeperStep) {
             var p = primeTrainProjection(laneIndex, z);
             var half = p.body * 1.32 + p.scale * 2;
             var y = p.bottom + 2.3 * p.scale;
@@ -913,7 +914,8 @@
         for (var side = -1; side <= 1; side += 2) {
             c.beginPath();
             var first = true;
-            for (var rz = rearZ; rz <= nearZ + .001; rz += .035) {
+            var railStep = reduced ? 0.06 : 0.035;
+            for (var rz = rearZ; rz <= nearZ + .001; rz += railStep) {
                 var rp = primeTrainProjection(laneIndex, rz);
                 var rx = rp.x + side * rp.body * .73;
                 var ry = rp.bottom + 1.1 * rp.scale;
@@ -937,7 +939,7 @@
         c.moveTo(far.x+side*far.body*.97,far.bottom-11*far.scale);
         c.lineTo(near.x+side*near.body*.97,near.bottom-11*near.scale); c.stroke();
 
-        var windowStops = [.24,.76];
+        var windowStops = reduced ? [.50] : [.24,.76];
         for (var wi=0;wi<windowStops.length;wi++) {
             var p=primeTrainProjection(laneIndex,z-h+2*h*windowStops[wi]);
             if(p.scale<.20)continue;
@@ -957,7 +959,7 @@
         }
 
         var door=primeTrainProjection(laneIndex,z);
-        if(door.scale>=.24){
+        if(!reduced&&door.scale>=.24){
             var doorX=side<0?door.x-door.body*.46:door.x+door.body*.13;
             var doorY=door.top+18*door.scale, doorW=door.body*.31;
             var doorH=Math.max(2,door.bottom-doorY-12*door.scale);
@@ -972,7 +974,7 @@
         }
 
         var badge=primeTrainProjection(laneIndex,z+h*.04);
-        if(badge.scale>.55){
+        if(!reduced&&badge.scale>.55){
             var bw=15*badge.scale,bh=7*badge.scale;
             var bx=side<0?badge.x-badge.body*.86:badge.x+badge.body*.54;
             var by=badge.bottom-7.5*badge.scale;
@@ -1018,8 +1020,9 @@
         trainPoly(c,roofPts,roofGrad,"#f0fbf8",Math.max(.65,near.scale));
         c.save();primeTrainClip(c,roofPts);
         c.strokeStyle="rgba(21,53,63,.72)";c.lineWidth=Math.max(.65,1.05*near.scale);
-        for(var roofLine=1;roofLine<=2;roofLine++){
-            var rp=primeTrainProjection(laneIndex,z-h+2*h*(roofLine/3));
+        var roofLineCount=reduced?1:2;
+        for(var roofLine=1;roofLine<=roofLineCount;roofLine++){
+            var rp=primeTrainProjection(laneIndex,z-h+2*h*(roofLine/(roofLineCount+1)));
             c.beginPath();c.moveTo(rp.x-rp.roof*.76,rp.top+5*rp.scale);
             c.lineTo(rp.x+rp.roof*.76,rp.top+5*rp.scale);c.stroke();
         }
@@ -1029,7 +1032,8 @@
             [center.x+hatchW*.72,center.top+12*center.scale],
             [center.x+hatchW,center.top+17*center.scale]],
             "#405a63","#e3f2ef",Math.max(.55,.75*center.scale));
-        for(var ventSide=-1;ventSide<=1;ventSide+=2){
+        for(var ventSide=-1;ventSide<=1;ventSide+=(reduced?2:1)){
+            if(reduced&&ventSide> -1)break;
             var ventX=center.x+ventSide*center.roof*.48;
             c.fillStyle="#526c73";
             c.fillRect(ventX-2.5*center.scale,center.top+5*center.scale,5*center.scale,8*center.scale);
@@ -1038,8 +1042,10 @@
         }
         c.restore();
 
-        for(var bogie=0;bogie<2;bogie++){
-            var bp=primeTrainProjection(laneIndex,z-h*.52+h*1.04*bogie);
+        var bogieCount=reduced?1:2;
+        for(var bogie=0;bogie<bogieCount;bogie++){
+            var bogieT=bogieCount===1?.5:bogie;
+            var bp=primeTrainProjection(laneIndex,z-h*.52+h*1.04*bogieT);
             for(var wheelSide=-1;wheelSide<=1;wheelSide+=2){
                 var wx=bp.x+wheelSide*bp.body*.72,wy=bp.bottom-1.8*bp.scale;
                 var wr=Math.max(.9,4*bp.scale);
