@@ -169,8 +169,31 @@ async function sendEmail(
   }
 
   if (!response.ok) {
+    const responseBody = await response.text().catch(() => "");
+    let providerPayload: Record<string, unknown> = {};
+    try {
+      const parsed = JSON.parse(responseBody);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        providerPayload = parsed as Record<string, unknown>;
+      }
+    } catch {
+      // Keep a short sanitized text fallback for non-JSON provider responses.
+    }
+    const rawProviderMessage = typeof providerPayload.message === "string"
+      ? providerPayload.message
+      : responseBody;
+    const safeProviderMessage = rawProviderMessage
+      .replace(/\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b/gi, "[email redacted]")
+      .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]")
+      .replace(/\\b(?:re|whsec)_[A-Za-z0-9_-]{12,}\\b/g, "[secret redacted]")
+      .replace(/\\b\\d{6,10}\\b/g, "[number redacted]")
+      .slice(0, 300);
     console.error("Auth email provider rejected message", {
       status: response.status,
+      providerErrorName: typeof providerPayload.name === "string"
+        ? providerPayload.name.slice(0, 80)
+        : undefined,
+      providerErrorMessage: safeProviderMessage || "[empty provider response]",
     });
     throw new Error("AUTH_EMAIL_DELIVERY_FAILED");
   }
