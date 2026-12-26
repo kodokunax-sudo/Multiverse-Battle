@@ -7,7 +7,9 @@
     var obstacles = [], coins = [], particles = [], powerups = [], roofObstacles = [], debris = [];
     var spawnClock = 0, powerupClock = 0, roofSpawnClock = 0, trackOffset = 0, distance = 0, coinCount = 0, score = 0;
     var trainRideLeft = 0, trainRideLane = 1, trainDropLeft = 0, trainRideTotal = 1.95;
-    var trainRideTravel = 0, trainCarSpacing = 0.30, trainCarCount = 7;
+    var trainRideTravel = 0, trainCarSpacing = 0.30, trainCarCount = 7, trainRideSpeed = 0.48;
+    var TRAIN_DEPTH_MIN = -0.42, TRAIN_DEPTH_MAX = 1.15;
+    var TRAIN_LIFT_START_Z = 0.28, TRAIN_LIFT_END_Z = 1.12;
     var trainRideLanes = [{lane:1,offset:0}], trainRideVisualLeft = 0;
     var trainTransferHopLeft = 0, trainTransferHopTotal = 0.28;
     var trainBoardingLeft = 0, trainBoardingDuration = 0.38, trainBoardingStartY = 422;
@@ -121,9 +123,10 @@
         return 190 + Math.pow(clamp(depth, 0, 1.08), 1.68) * 260;
     }
     function trainRoofPlaneY(z) {
-        var depth = clamp(Number(z) || 0, 0, 1.08);
-        var trainScale = 0.18 + depth * 1.36;
-        return depthY(depth) - 76 * trainScale;
+        var depth = clamp(Number(z) || 0, TRAIN_DEPTH_MIN, TRAIN_DEPTH_MAX);
+        var trainScale = depth < 0 ? Math.max(0.075, 0.18 + depth * 0.26) : 0.18 + depth * 1.36;
+        var baseY = depth < 0 ? 190 + depth * 42 : 190 + Math.pow(depth, 1.68) * 260;
+        return baseY - 76 * trainScale;
     }
     function trainRouteOffset(laneIndex) {
         for(var routeIndex=0;routeIndex<trainRideLanes.length;routeIndex++){
@@ -146,6 +149,7 @@
         debris.length = 0;
         trainRideObstacle = null;
         trainRideTravel = 0;
+        trainRideSpeed = 0.48;
         trainRideLanes = [{lane:1,offset:0}];
         trainRideVisualLeft = 0;
         trainTransferHopLeft = 0;
@@ -239,14 +243,36 @@
     }
     function onPointerCancel() { pointerStart = null; }
 
-    function leaveTrainRide(dropDuration){
-        if(trainRideObstacle){trainRideObstacle.mounted=false;trainRideObstacle.z=1.14;trainRideObstacle=null;}
-        trainDropStartY=livingStonePlayer&&isFinite(Number(livingStonePlayer.y))?Number(livingStonePlayer.y):trainRiderY();
-        trainRideLeft=0;trainBoardingLeft=0;
-        trainDropTotal=Math.max(.18,Number(dropDuration)||.42);
-        trainDropLeft=trainDropTotal;
-        trainRideVisualLeft=Math.max(trainRideVisualLeft,trainDropTotal);
-        trainTransferHopLeft=0;roofObstacles.length=0;roofSpawnClock=0;
+    function leaveTrainRide(dropDuration) {
+        if (trainRideObstacle) {
+            trainRideObstacle.mounted = false;
+            trainRideObstacle.z = 1.14;
+            trainRideObstacle = null;
+        }
+        trainDropStartY = livingStonePlayer && isFinite(Number(livingStonePlayer.y))
+            ? Number(livingStonePlayer.y) : trainRiderY();
+        trainRideLeft = 0;
+        trainBoardingLeft = 0;
+        trainDropTotal = Math.max(0.18, Number(dropDuration) || 0.42);
+        trainDropLeft = trainDropTotal;
+
+        // The player's landing and the train's departure are separate timelines.
+        // Keep every carriage visible until the rear edge of the last wagon clears the scene.
+        var lastCarClearZ = 1.13 + (trainCarCount - 1) * trainCarSpacing + trainCarSpacing * 0.5;
+        var remainingDistance = 0;
+        for (var routeIndex = 0; routeIndex < trainRideLanes.length; routeIndex++) {
+            var routeFrontZ = 0.93 + trainRideTravel + (Number(trainRideLanes[routeIndex].offset) || 0);
+            remainingDistance = Math.max(remainingDistance, lastCarClearZ - routeFrontZ);
+        }
+        trainRideVisualLeft = Math.max(0, remainingDistance) / Math.max(0.15, trainRideSpeed);
+
+        if (trainRideVisualLeft <= 0) {
+            trainRideTravel = 0;
+            trainRideLanes = [{ lane: trainRideLane, offset: 0 }];
+        }
+        trainTransferHopLeft = 0;
+        roofObstacles.length = 0;
+        roofSpawnClock = 0;
     }
     function moveLane(dir){
         var next=clamp(lane+dir,0,LANE_COUNT-1);if(next===lane)return;
@@ -319,6 +345,13 @@
             resolved: false, hit: false, phase: Math.random() * Math.PI * 2
         });
     }
+    function hasLiveTrainInLane(whichLane) {
+        return obstacles.some(function (ob) {
+            if (ob.type !== "train" || ob.mounted || ob.lane !== whichLane) return false;
+            var rearClearZ = ob.z - (trainCarCount - 1) * trainCarSpacing - trainCarSpacing * 0.5;
+            return rearClearZ <= 1.13;
+        });
+    }
     function spawnPattern() {
         if (trainRideLeft > 0 || trainBoardingLeft > 0) return;
         var spawnLanes = [0, 1, 2].filter(function (v) {
@@ -328,6 +361,7 @@
         var firstLane = spawnLanes[Math.floor(Math.random() * spawnLanes.length)];
         var types = ["train", "barrier", "beam", "crate", "gap"];
         var pick = types[Math.floor(Math.random() * types.length)];
+        if (pick === "train" && hasLiveTrainInLane(firstLane)) pick = "barrier";
         addObstacle(firstLane, pick, 0);
 
         // Multi-lane patterns leave at least one readable escape route.
@@ -335,7 +369,9 @@
             var otherSpawnLanes = spawnLanes.filter(function (v) { return v !== firstLane; });
             var secondLane = otherSpawnLanes[Math.floor(Math.random() * otherSpawnLanes.length)];
             var secondTypes = ["train", "crate", "barrier", "beam"];
-            addObstacle(secondLane, secondTypes[Math.floor(Math.random() * secondTypes.length)], 0.045);
+            var secondType = secondTypes[Math.floor(Math.random() * secondTypes.length)];
+            if (secondType === "train" && hasLiveTrainInLane(secondLane)) secondType = "crate";
+            addObstacle(secondLane, secondType, 0.045);
         }
         // Coins form straight lines and gentle lane-changing arcs.
         var openLanes = spawnLanes.filter(function (v) {
@@ -440,6 +476,7 @@
         }
         var difficulty = elapsed / DURATION;
         var speed = starAid ? 0.31 + difficulty * 0.12 : 0.38 + difficulty * 0.16;
+        trainRideSpeed = speed * 1.18;
         if (hitGraceLeft > 0) hitGraceLeft = Math.max(0, hitGraceLeft - dt);
         if (carImpactFlash > 0) carImpactFlash = Math.max(0, carImpactFlash - dt * 60);
         if (carDiveCooldown > 0) carDiveCooldown = Math.max(0, carDiveCooldown - dt);
@@ -466,19 +503,22 @@
         if (trainBoardingLeft > 0) {
             trainBoardingLeft = Math.max(0, trainBoardingLeft - dt);
         } else if (trainRideLeft > 0) {
-            // Train length is measured in track-depth units; the tail passes the player naturally.
-            var trainAdvance = speed * 1.18 * dt;
+            var trainAdvance = trainRideSpeed * dt;
             trainRideTravel += trainAdvance;
             trainRideLeft = Math.max(0, trainRideLeft - trainAdvance);
             if (trainRideLeft <= 0) leaveTrainRide(0.52);
-        }
-        if(trainDropLeft>0){
-            trainDropLeft=Math.max(0,trainDropLeft-dt);
-            if(trainRideVisualLeft>0){
-                trainRideVisualLeft=Math.max(0,trainRideVisualLeft-dt);
-                trainRideTravel+=speed*1.18*dt*.32;
-                if(trainRideVisualLeft<=0){trainRideTravel=0;trainRideLanes=[{lane:trainRideLane,offset:0}];}
+        } else if (trainRideVisualLeft > 0) {
+            // Continue moving the train after the runner dismounts. The wagons do not
+            // vanish just because the player's short landing animation has finished.
+            trainRideVisualLeft = Math.max(0, trainRideVisualLeft - dt);
+            trainRideTravel += trainRideSpeed * dt;
+            if (trainRideVisualLeft <= 0) {
+                trainRideTravel = 0;
+                trainRideLanes = [{ lane: trainRideLane, offset: 0 }];
             }
+        }
+        if (trainDropLeft > 0) {
+            trainDropLeft = Math.max(0, trainDropLeft - dt);
         }
         if(trainTransferHopLeft>0)trainTransferHopLeft=Math.max(0,trainTransferHopLeft-dt);
         laneVisual += (lane - laneVisual) * Math.min(1, dt * 13);
@@ -627,7 +667,11 @@
                     ob.resolved = true;
                 }
             }
-            if (!ob.mounted && ob.z > 1.13) obstacles.splice(i, 1);
+            var trainTailPassed = ob.type === "train" &&
+            ob.z - (trainCarCount - 1) * trainCarSpacing - trainCarSpacing * 0.5 > 1.13;
+            if (!ob.mounted && (ob.type === "train" ? trainTailPassed : ob.z > 1.13)) {
+                obstacles.splice(i, 1);
+            }
         }
 
         for (var ri = roofObstacles.length - 1; ri >= 0; ri--) {
@@ -639,7 +683,7 @@
                 var onRoofLane = Math.abs(laneVisual - roof.lane) < 0.48;
                 if (onRoofLane && roof.type === "roofCoin") {
                     coinCount++; score += 100; combo++;
-                } else if (onRoofLane) {                } else if (onRoofLane) {
+                } else if (onRoofLane) {
                     var roofCleared = jetpackLeft > 0 ||
                         (roof.type === "roofBeam"
                             ? (starAid ? carDiveLeft > 0 : slidePose >= 0.52)
@@ -798,9 +842,8 @@
         c.lineTo(x+radius,y+h);c.quadraticCurveTo(x,y+h,x,y+h-radius);
         c.lineTo(x,y+radius);c.quadraticCurveTo(x,y,x+radius,y);c.closePath();
     }
-    function trainCarProjection(lane,z){
-        var d=clamp(Number(z)||0,0,1.08),sc=.18+d*1.36;
-        return {x:laneX(lane,d),top:trainRoofPlaneY(d),bottom:depthY(d)-2*sc,body:36*sc,roof:27*sc,scale:sc};
+    function trainCarProjection(lane, z) {
+        return primeTrainProjection(lane, z);
     }
     function trainPoly(c,p,fill,stroke,width){
         c.beginPath();for(var i=0;i<p.length;i++){if(i===0)c.moveTo(p[i][0],p[i][1]);else c.lineTo(p[i][0],p[i][1]);}
@@ -852,9 +895,9 @@
     function primeTrainProjection(laneIndex, z) {
         var raw = Number(z);
         if (!Number.isFinite(raw)) raw = 0;
-        var d = clamp(raw, -0.42, 1.08);
+        var d = clamp(raw, TRAIN_DEPTH_MIN, TRAIN_DEPTH_MAX);
         var scale = d < 0 ? Math.max(0.075, 0.18 + d * 0.26) : 0.18 + d * 1.36;
-        var baseY = d < 0 ? 190 + d * 42 : depthY(d);
+        var baseY = d < 0 ? 190 + d * 42 : 190 + Math.pow(d, 1.68) * 260;
         return {
             x: laneX(laneIndex, Math.max(0, d)), top: baseY - 76 * scale,
             bottom: baseY - 2 * scale, body: 36 * scale, roof: 27 * scale,
@@ -872,8 +915,9 @@
     function primeTrainClip(c, points) { primeTrainPath(c, points); c.clip(); }
 
     function drawPrimeTrainTrack(c, laneIndex, frontZ) {
-        var rearZ = frontZ - (trainCarCount - 1) * trainCarSpacing - 0.20;
-        var nearZ = frontZ + 0.20;
+        var rearZ = Math.max(TRAIN_DEPTH_MIN, frontZ - (trainCarCount - 1) * trainCarSpacing - 0.20);
+        var nearZ = Math.min(TRAIN_DEPTH_MAX, frontZ + 0.20);
+        if (nearZ < rearZ) return;
         c.save();
         var sleeperStep = reduced ? 0.12 : 0.075;
         for (var z = rearZ; z <= nearZ; z += sleeperStep) {
@@ -898,9 +942,10 @@
                 var ry = rp.bottom + 1.1 * rp.scale;
                 if (first) { c.moveTo(rx,ry); first = false; } else c.lineTo(rx,ry);
             }
-            c.strokeStyle = "#10191f"; c.lineWidth = 4.2; c.lineCap = "round"; c.stroke();
-            c.strokeStyle = "#a9c0c8"; c.lineWidth = 1.65; c.stroke();
-            c.strokeStyle = "rgba(91,240,235,.76)"; c.lineWidth = .7; c.stroke();
+            var railScale = primeTrainProjection(laneIndex, (rearZ + nearZ) * 0.5).scale;
+            c.strokeStyle = "#10191f"; c.lineWidth = Math.max(1.15, 4.2 * railScale); c.lineCap = "round"; c.stroke();
+            c.strokeStyle = "#a9c0c8"; c.lineWidth = Math.max(0.55, 1.65 * railScale); c.stroke();
+            c.strokeStyle = "rgba(91,240,235,.76)"; c.lineWidth = Math.max(0.35, 0.7 * railScale); c.stroke();
         }
         c.restore();
     }
@@ -947,7 +992,10 @@
         var windowStops=reduced?[.5]:[.24,.76];
         for(var wi=0;wi<windowStops.length;wi++){
             var p=primeTrainProjection(laneIndex,z-h+2*h*windowStops[wi]);
-            if(p.scale<.19)continue;
+            var windowAlpha = clamp((p.scale - 0.14) / 0.10, 0, 1);
+            if (windowAlpha <= 0.01) continue;
+            c.save();
+            c.globalAlpha *= windowAlpha;
             var top=p.top+16*p.scale,bottom=p.bottom-30*p.scale;
             var width=p.body*.27;
             var left=side<0?p.x-p.body*.88:p.x+p.body*.61;
@@ -971,11 +1019,15 @@
             c.strokeStyle="rgba(195,250,255,.62)";c.lineWidth=Math.max(.5,.8*p.scale);c.stroke();
             c.strokeStyle="rgba(4,18,26,.82)";c.lineWidth=Math.max(.55,.9*p.scale);
             c.beginPath();c.moveTo(left+width*.5,top+frame);c.lineTo(left+width*.5,bottom-frame);c.stroke();
+            c.restore();
         }
 
         // Layer C: a recessed door, separated from the window texture.
         var door=primeTrainProjection(laneIndex,z);
-        if(!reduced&&door.scale>=.24){
+        var doorAlpha = clamp((door.scale - 0.18) / 0.18, 0, 1);
+        if (!reduced && doorAlpha > 0.01) {
+            c.save();
+            c.globalAlpha *= doorAlpha;
             var doorX=side<0?door.x-door.body*.47:door.x+door.body*.12;
             var doorY=door.top+17*door.scale,doorW=door.body*.30;
             var doorH=Math.max(2,door.bottom-doorY-10*door.scale);
@@ -991,11 +1043,15 @@
             c.fillStyle="#edcf8e";
             c.fillRect(doorX+doorW*.78,doorY+doorH*.52,
                 Math.max(.7,1.7*door.scale),Math.max(1,3.6*door.scale));
+            c.restore();
         }
 
         // Layer D: small carriage number plate at the very top of this wall.
         var badge=primeTrainProjection(laneIndex,z+h*.04);
-        if(!reduced&&badge.scale>.55){
+        var badgeAlpha = clamp((badge.scale - 0.45) / 0.20, 0, 1);
+        if (!reduced && badgeAlpha > 0.01) {
+            c.save();
+            c.globalAlpha *= badgeAlpha;
             var bw=14*badge.scale,bh=7*badge.scale;
             var bx=side<0?badge.x-badge.body*.86:badge.x+badge.body*.55;
             var by=badge.bottom-7.2*badge.scale;
@@ -1005,6 +1061,7 @@
             c.fillStyle="#e5fffa";c.font="900 "+Math.max(4,4.8*badge.scale)+"px Arial";
             c.textAlign="center";c.textBaseline="middle";
             c.fillText(String(carIndex+1).padStart(2,"0"),bx+bw/2,by+bh/2);
+            c.restore();
         }
         c.restore();
     }
@@ -1139,43 +1196,117 @@
         }
         c.restore();
     }
-    function drawPrimeTrainConsist(c,laneIndex,frontZ){
-        drawPrimeTrainTrack(c,laneIndex,frontZ);
-        for(var car=trainCarCount-1;car>=0;car--){
-            var carZ=frontZ-car*trainCarSpacing;
-            if(carZ+trainCarSpacing*.5<-.43||carZ-trainCarSpacing*.5>1.15)continue;
-            drawPrimeTrainCarSegment(c,laneIndex,carZ,
-                car===0?"engine":(car===trainCarCount-1?"tail":"car"),car);
-        }
-        drawPrimeTrainCouplers(c,laneIndex,frontZ);
-    }
-
-    function drawTrainBoardingRamp(c,x,y,s) {
-        var topY=y-76*s*1.12,baseY=y-3*s,topW=10*s,baseW=27*s;
-        var ramp=c.createLinearGradient(x,topY,x,baseY);
-        if(superMode){ramp.addColorStop(0,"#c9f8ef");ramp.addColorStop(.42,"#4e9e9e");ramp.addColorStop(1,"#183f4a");}
-        else{ramp.addColorStop(0,"#aebdc3");ramp.addColorStop(.42,"#778c96");ramp.addColorStop(1,"#334b58");}
-        c.save();
-        c.shadowColor="#02070c";c.shadowBlur=reduced?0:5*s;
-        c.beginPath();c.moveTo(x-topW,topY);c.lineTo(x+topW,topY);
-        c.lineTo(x+baseW,baseY);c.lineTo(x-baseW,baseY);c.closePath();
-        c.fillStyle=ramp;c.strokeStyle="#ecf1f2";c.lineWidth=1.25*s;c.fill();c.stroke();
-        c.shadowBlur=0;
-        c.strokeStyle=superMode?"#7dfff0":"#f1bd62";c.lineWidth=2*s;
-        c.beginPath();c.moveTo(x-topW*.68,topY+2*s);c.lineTo(x-baseW*.76,baseY-2*s);
-        c.moveTo(x+topW*.68,topY+2*s);c.lineTo(x+baseW*.76,baseY-2*s);c.stroke();
-        if(superMode){
-            c.strokeStyle="rgba(235,255,251,.9)";c.lineWidth=1.3*s;
-            for(var arrow=0;arrow<3;arrow++){
-                var arrowY=topY+(baseY-topY)*(.28+arrow*.25);
-                var arrowW=(topW+(baseW-topW)*((arrowY-topY)/(baseY-topY)))*.48;
-                c.beginPath();c.moveTo(x-arrowW,arrowY);c.lineTo(x,arrowY+4*s);c.lineTo(x+arrowW,arrowY);c.stroke();
+    function drawPrimeTrainFormation(c, routes) {
+        var cars = [];
+        for (var r = 0; r < routes.length; r++) {
+            var route = routes[r];
+            drawPrimeTrainTrack(c, route.lane, route.frontZ);
+            drawPrimeTrainCouplers(c, route.lane, route.frontZ);
+            for (var car = trainCarCount - 1; car >= 0; car--) {
+                var carZ = route.frontZ - car * trainCarSpacing;
+                if (carZ + trainCarSpacing * 0.5 < TRAIN_DEPTH_MIN ||
+                    carZ - trainCarSpacing * 0.5 > TRAIN_DEPTH_MAX) continue;
+                cars.push({
+                    lane: route.lane,
+                    z: carZ,
+                    car: car,
+                    kind: car === 0 ? "engine" : (car === trainCarCount - 1 ? "tail" : "car")
+                });
             }
         }
-        c.strokeStyle="rgba(18,31,40,.8)";c.lineWidth=1*s;
-        for(var groove=1;groove<=5;groove++){
-            var t=groove/6,gy=topY+(baseY-topY)*t,gw=topW+(baseW-topW)*t*.82;
-            c.beginPath();c.moveTo(x-gw,gy);c.lineTo(x+gw,gy);c.stroke();
+        // Paint distant cars first, independent of which parallel rail they occupy.
+        cars.sort(function (a, b) { return a.z - b.z; });
+        for (var i = 0; i < cars.length; i++) {
+            drawPrimeTrainCarSegment(c, cars[i].lane, cars[i].z, cars[i].kind, cars[i].car);
+        }
+    }
+    function drawPrimeTrainConsist(c, laneIndex, frontZ) {
+        drawPrimeTrainFormation(c, [{ lane: laneIndex, frontZ: frontZ }]);
+    }
+
+    function drawTrainBoardingLift(c, laneIndex, z, progress) {
+        var depth = Number(z);
+        if (!Number.isFinite(depth) || depth < TRAIN_LIFT_START_Z || depth > TRAIN_LIFT_END_Z) return;
+        var p = primeTrainProjection(laneIndex, depth);
+        var scale = p.scale;
+        var fadeIn = clamp((depth - TRAIN_LIFT_START_Z) / 0.14, 0, 1);
+        var fadeOut = clamp((TRAIN_LIFT_END_Z - depth) / 0.14, 0, 1);
+        var t = easeOut(clamp(Number(progress) || 0, 0, 1));
+        var x = p.x;
+        var topY = p.top + 3 * scale;
+        var baseY = p.bottom - 2 * scale;
+        var lowDeckY = baseY - 5 * scale;
+        var highDeckY = topY + 2 * scale;
+        var deckY = lowDeckY + (highDeckY - lowDeckY) * t;
+        var halfW = Math.max(3.5, p.roof * 0.72);
+        var railOffset = halfW * 0.82;
+        var dark = superMode ? "#112e35" : "#18262e";
+        var metal = superMode ? "#79e9dc" : "#c3d0d3";
+        var glow = superMode ? "#8ffff0" : "#f4c779";
+
+        c.save();
+        c.globalAlpha *= Math.min(fadeIn, fadeOut);
+        // Two fixed guide rails belong to the locomotive frame; the moving deck rides between them.
+        c.lineCap = "round";
+        c.strokeStyle = "#10191f";
+        c.lineWidth = Math.max(1.2, 4.2 * scale);
+        c.beginPath();
+        c.moveTo(x - railOffset, topY);
+        c.lineTo(x - railOffset, baseY);
+        c.moveTo(x + railOffset, topY);
+        c.lineTo(x + railOffset, baseY);
+        c.stroke();
+        c.strokeStyle = metal;
+        c.lineWidth = Math.max(0.65, 1.35 * scale);
+        c.beginPath();
+        c.moveTo(x - railOffset + scale, topY + scale);
+        c.lineTo(x - railOffset + scale, baseY - scale);
+        c.moveTo(x + railOffset - scale, topY + scale);
+        c.lineTo(x + railOffset - scale, baseY - scale);
+        c.stroke();
+
+        // Telescopic pistons show the lift moving instead of a detached triangular ramp.
+        c.strokeStyle = dark;
+        c.lineWidth = Math.max(1.1, 3.1 * scale);
+        c.beginPath();
+        c.moveTo(x - railOffset * 0.55, baseY - 3 * scale);
+        c.lineTo(x - railOffset * 0.55, deckY + 2 * scale);
+        c.moveTo(x + railOffset * 0.55, baseY - 3 * scale);
+        c.lineTo(x + railOffset * 0.55, deckY + 2 * scale);
+        c.stroke();
+        c.strokeStyle = glow;
+        c.lineWidth = Math.max(0.55, 1.05 * scale);
+        c.beginPath();
+        c.moveTo(x - railOffset * 0.55, baseY - 4 * scale);
+        c.lineTo(x - railOffset * 0.55, deckY + 2 * scale);
+        c.moveTo(x + railOffset * 0.55, baseY - 4 * scale);
+        c.lineTo(x + railOffset * 0.55, deckY + 2 * scale);
+        c.stroke();
+
+        var deckGrad = c.createLinearGradient(x, deckY - 2 * scale, x, deckY + 5 * scale);
+        deckGrad.addColorStop(0, superMode ? "#d8fff6" : "#e1e9eb");
+        deckGrad.addColorStop(0.42, metal);
+        deckGrad.addColorStop(1, dark);
+        trainPoly(c, [
+            [x - halfW, deckY],
+            [x + halfW, deckY],
+            [x + halfW + 2.8 * scale, deckY + 3.2 * scale],
+            [x - halfW + 2.8 * scale, deckY + 3.2 * scale]
+        ], deckGrad, "#f0fffc", Math.max(0.65, 1.05 * scale));
+        c.strokeStyle = glow;
+        c.lineWidth = Math.max(0.75, 1.5 * scale);
+        c.beginPath();
+        c.moveTo(x - halfW * 0.72, deckY + 1.1 * scale);
+        c.lineTo(x + halfW * 0.72, deckY + 1.1 * scale);
+        c.stroke();
+
+        // Small side lamps make the moving platform readable without obscuring the carriage.
+        c.fillStyle = glow;
+        for (var side = -1; side <= 1; side += 2) {
+            c.beginPath();
+            c.arc(x + side * (halfW + 1.5 * scale), deckY + 1.4 * scale,
+                Math.max(0.8, 1.8 * scale), 0, Math.PI * 2);
+            c.fill();
         }
         c.restore();
     }
@@ -1184,24 +1315,50 @@
         else {
             for(var car=trainCarCount-1;car>=0;car--){
                 var carZ=Number(z||0)-car*trainCarSpacing;
-                if(carZ+trainCarSpacing*.5<-.16||carZ-trainCarSpacing*.5>1.13)continue;
+                if (carZ + trainCarSpacing * 0.5 < TRAIN_DEPTH_MIN ||
+                    carZ - trainCarSpacing * 0.5 > TRAIN_DEPTH_MAX) continue;
                 drawTrainCarSegment(c,laneIndex,carZ,car===0?"engine":(car===trainCarCount-1?"tail":"car"));
             }
         }
-        if((superMode?Number(z)>.28:Number(z)>.43)&&Number(z)<.99)drawTrainBoardingRamp(c,x,y,s);
+        drawTrainBoardingLift(c, laneIndex, Number(z) || 0, 0);
     }
-    function drawMountedTrainConsist(c,now){
-        if(trainRideLeft<=0&&trainRideVisualLeft<=0)return;
-        for(var r=0;r<trainRideLanes.length;r++){
-            var route=trainRideLanes[r],frontZ=.93+trainRideTravel+route.offset;
-            if(superMode) drawPrimeTrainConsist(c,route.lane,frontZ);
-            else {
-                for(var car=trainCarCount-1;car>=0;car--){
-                    var z=frontZ-car*trainCarSpacing;
-                    if(z+trainCarSpacing*.5<-.16||z-trainCarSpacing*.5>1.13)continue;
-                    drawTrainCarSegment(c,route.lane,z,car===0?"engine":(car===trainCarCount-1?"tail":"car"));
+    function drawMountedTrainConsist(c, now) {
+        if (trainRideLeft <= 0 && trainRideVisualLeft <= 0) return;
+        var routes = [];
+        for (var r = 0; r < trainRideLanes.length; r++) {
+            var route = trainRideLanes[r];
+            routes.push({
+                lane: route.lane,
+                frontZ: 0.93 + trainRideTravel + (Number(route.offset) || 0)
+            });
+        }
+        if (superMode) {
+            drawPrimeTrainFormation(c, routes);
+        } else {
+            var cars = [];
+            for (var ri = 0; ri < routes.length; ri++) {
+                for (var car = trainCarCount - 1; car >= 0; car--) {
+                    var carZ = routes[ri].frontZ - car * trainCarSpacing;
+                    if (carZ + trainCarSpacing * 0.5 < TRAIN_DEPTH_MIN ||
+                        carZ - trainCarSpacing * 0.5 > TRAIN_DEPTH_MAX) continue;
+                    cars.push({
+                        lane: routes[ri].lane,
+                        z: carZ,
+                        car: car,
+                        kind: car === 0 ? "engine" : (car === trainCarCount - 1 ? "tail" : "car")
+                    });
                 }
             }
+            cars.sort(function (a, b) { return a.z - b.z; });
+            for (var ci = 0; ci < cars.length; ci++) {
+                drawTrainCarSegment(c, cars[ci].lane, cars[ci].z, cars[ci].kind);
+            }
+        }
+
+        // Keep the lift visible throughout the actual boarding motion.
+        if (trainBoardingLeft > 0) {
+            var liftProgress = 1 - trainBoardingLeft / Math.max(0.01, trainBoardingDuration);
+            drawTrainBoardingLift(c, trainRideLane, 0.93, liftProgress);
         }
     }
 
@@ -1221,8 +1378,12 @@
     function drawPrimeChaseObstacle(c,ob,x,y,s) {
         if(ob.type==="train"){
             drawTrain(c,x,y,s,ob.z,ob.lane);
-            if(ob.z>.27&&ob.z<.99){
-                c.save();c.globalAlpha=clamp((ob.z-.18)/.24,0,1);
+            if (ob.z >= TRAIN_LIFT_START_Z && ob.z <= TRAIN_LIFT_END_Z) {
+                var cueAlpha = Math.min(
+                    clamp((ob.z - TRAIN_LIFT_START_Z) / 0.14, 0, 1),
+                    clamp((TRAIN_LIFT_END_Z - ob.z) / 0.13, 0, 1)
+                );
+                c.save();c.globalAlpha=cueAlpha;
                 c.fillStyle="rgba(5,22,31,.92)";c.strokeStyle="#8dfff0";c.lineWidth=1.4*s;
                 c.fillRect(x-49*s,y-89*s,98*s,18*s);c.strokeRect(x-49*s,y-89*s,98*s,18*s);
                 c.fillStyle="#e4fff9";c.font="900 "+Math.max(7,9*s)+"px Arial";c.textAlign="center";c.textBaseline="middle";
@@ -1489,7 +1650,7 @@
             trainRoundRectPath(c,x-19*scale,y-19*scale,38*scale,18*scale,2*scale);c.fill();
             c.strokeStyle="rgba(255,174,105,.9)";c.lineWidth=1.2*scale;
             c.beginPath();c.moveTo(x-15*scale,y-10*scale);c.lineTo(x+15*scale,y-10*scale);c.stroke();
-        } else if (item.type === "roofCoin") {        } else if (item.type === "roofCoin") {
+        } else if (item.type === "roofCoin") {
             c.translate(x, y - 12 * scale); c.rotate(item.spin);
             c.fillStyle = "#ffd45e"; c.strokeStyle = "#fff4bd"; c.lineWidth = 2;
             c.shadowColor = "#ffd45e"; c.shadowBlur = reduced ? 0 : 12 * scale;
@@ -1881,7 +2042,7 @@
         lane = 1; laneVisual = 1; jumpLeft = 0; slideLeft = 0; slidePose = 0;
         spawnClock = 0; powerupClock = 0; roofSpawnClock = 0; trackOffset = 0; distance = 0; coinCount = 0; score = 0; combo = 0; lastHud = -1;
         trainRideLeft = 0; trainRideLane = 1; trainRideObstacle = null; trainDropLeft = 0;
-        trainRideTravel = 0; trainBoardingLeft = 0; trainBoardingStartY = 422; trainDropStartY = 422; trainDropTotal = 0.42;
+        trainRideTravel = 0; trainRideSpeed = 0.48; trainBoardingLeft = 0; trainBoardingStartY = 422; trainDropStartY = 422; trainDropTotal = 0.42;
         jumpTotal = 0.78; jumpBaseHeight = 78; jumpHeightCurrent = 0;
         magnetLeft = 0; superJumpLeft = 0; jetpackLeft = 0; hoverboardCharges = 0; hoverboardLeft = 0; boardGuardLeft = 0;
         hitGraceLeft = 0; carImpactFlash = 0; carDiveLeft = 0; carDiveCooldown = 0; carDiveOffset = 0;
