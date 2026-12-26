@@ -5553,6 +5553,24 @@ n        }
         window.__mbLS2LastPhaseTime = now;
         ls2UpdateBossMusicFade(frameStep);
         ls2UpdateBackstoryMusicFade();
+
+        // Safety net: some card/super damage routes update the shared boss HP
+        // without entering ls2DamageBoss. Detect the post-chase 5% threshold here too.
+        if (!ls2RageFinale && window.__mbLS2AfterChase === true && ls2BossMaxHp > 0) {
+            var trackedHp = typeof livingStoneBossHp !== "undefined"
+                ? Math.max(0, Number(livingStoneBossHp) || 0)
+                : Math.max(0, Number(ls2BossHp) || 0);
+            if (trackedHp > 0 && trackedHp <= ls2BossMaxHp * 0.05) {
+                ls2BossHp = Math.max(1, Math.round(ls2BossMaxHp * 0.05));
+                if (typeof livingStoneBossHp !== "undefined") livingStoneBossHp = ls2BossHp;
+                if (typeof livingStoneBossMaxHp !== "undefined") livingStoneBossMaxHp = ls2BossMaxHp;
+                if (typeof currentEnemy !== "undefined" && currentEnemy) {
+                    currentEnemy.maxHp = ls2BossMaxHp;
+                    currentEnemy.hp = ls2BossHp;
+                }
+                ls2BeginRageFinale();
+            }
+        }
         if (ls2RageFinale && ls2RageFinale.active) {
             ls2UpdateRageFinale(frameStep);
             window.__mbLS2PhaseFrames = frame;
