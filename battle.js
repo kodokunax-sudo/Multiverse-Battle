@@ -3985,7 +3985,7 @@ function renderArena() {
             prevAttack._mbPrevY = Number(prevAttack.y) || 0;
         }
 
-        if (typeof tickSupers === 'function') tickSupers();
+        if (typeof tickSupers === 'function') tickSupers(1 / 60);
         if (typeof arenaSettings !== 'undefined' && arenaSettings.autoSuper) {
             var mainCard = typeof getMainCard === 'function' ? getMainCard() : null;
             if (mainCard && typeof _superCooldowns !== 'undefined' && _superCooldowns[mainCard.name] && _superCooldowns[mainCard.name].ready &&
