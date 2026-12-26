@@ -2095,7 +2095,7 @@ n        }
             playerReactionDelay: 0,
             playerReactionActive: false,
             playerReactionFrames: 0,
-            playerReactionDuration: 150,
+            playerReactionDuration: 300,
             playerReactionText: "",
             playerReactionX: 200,
             playerReactionY: 397,
@@ -2898,7 +2898,7 @@ n        }
 
         // Reuse the exact in-game Waystar model rather than a substitute icon.
         if (typeof window.MBDrawWaystarCompanion === "function") {
-            try { window.MBDrawWaystarCompanion(x, y, size, c); }
+            try { window.MBDrawWaystarCompanion(x, y, size, c, alpha); }
             catch (waystarDrawError) { console.error("[LS PRIME RAGE] Waystar draw error:", waystarDrawError); }
         }
     }
