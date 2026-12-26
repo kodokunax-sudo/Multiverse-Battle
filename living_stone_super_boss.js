@@ -2045,6 +2045,15 @@ n        }
     function ls2UpdateRageFinale(frameStep) {
         var rage = ls2RageFinale;
         if (!rage || !rage.active) return;
+        // Keep the finale resilient if a stale page restores a partial encounter object.
+        if (!Array.isArray(rage.fxParticles)) rage.fxParticles = [];
+        if (!Array.isArray(rage.fxRings)) rage.fxRings = [];
+        if (!Array.isArray(rage.fxSlashes)) rage.fxSlashes = [];
+        if (!Array.isArray(rage.meteorDebris)) rage.meteorDebris = [];
+        if (!Array.isArray(rage.meteorCracks)) rage.meteorCracks = [];
+        if (!Array.isArray(rage.hitEffects)) rage.hitEffects = [];
+        if (!Array.isArray(rage.absorptionEffects)) rage.absorptionEffects = [];
+        if (!Array.isArray(rage.targets)) rage.targets = [];
         var step = Math.max(0.2, Math.min(4, Number(frameStep) || 1));
         rage.elapsedFrames += step;
         if (ls2RageMusic && rage.musicStarted) {
@@ -2394,28 +2403,42 @@ n        }
             c.restore();
         }
         if (rage.dialogueIndex < rage.dialogueLines.length) {
-            var dialogue = rage.dialogueLines[rage.dialogueIndex];
+            var dialogue = rage.dialogueLines[rage.dialogueIndex] || "";
             c.save();
-            c.fillStyle = "rgba(18,5,7,.9)";
-            c.fillRect(18, 258, 364, 66);
-            c.strokeStyle = "#ff6545";
-            c.lineWidth = 1.6;
-            c.strokeRect(18, 258, 364, 66);
-            c.fillStyle = "#ffe1d1";
-            c.font = "900 14px Arial,sans-serif";
-            c.textAlign = "center";
-            c.textBaseline = "middle";
-            var words = dialogue.split(" "), lines = [], line = "";
-            for (var wi = 0; wi < words.length; wi++) {
-                var candidate = line ? line + " " + words[wi] : words[wi];
-                if (line && c.measureText(candidate).width > 336) {
-                    lines.push(line);
-                    line = words[wi];
-                } else line = candidate;
+            var wrappedLines = [], dialogueWords = dialogue.split(/\s+/), dialogueLine = "";
+            c.font = "900 11px Arial,sans-serif";
+            for (var wi = 0; wi < dialogueWords.length; wi++) {
+                var candidate = dialogueLine ? dialogueLine + " " + dialogueWords[wi] : dialogueWords[wi];
+                if (dialogueLine && c.measureText(candidate).width > 338) {
+                    wrappedLines.push(dialogueLine);
+                    dialogueLine = dialogueWords[wi];
+                } else dialogueLine = candidate;
             }
-            if (line) lines.push(line);
-            var startY = lines.length > 1 ? 282 : 291;
-            for (var li = 0; li < lines.length; li++) c.fillText(lines[li], 200, startY + li * 20);
+            if (dialogueLine) wrappedLines.push(dialogueLine);
+            // The dialogue box grows to fit long lines instead of clipping them.
+            var lineHeight = 15;
+            var boxHeight = Math.min(126, 27 + wrappedLines.length * lineHeight);
+            var boxY = 245;
+            c.fillStyle = "rgba(10,3,5,.96)";
+            c.fillRect(13, boxY, 374, boxHeight);
+            c.strokeStyle = "#ff704c"; c.lineWidth = 2;
+            c.strokeRect(13, boxY, 374, boxHeight);
+            c.fillStyle = "rgba(255,110,74,.18)";
+            c.fillRect(15, boxY + 2, 370, 17);
+            c.fillStyle = "#ffb18f";
+            c.font = "900 9px Arial,sans-serif";
+            c.textAlign = "left"; c.textBaseline = "middle";
+            c.fillText("ЖИВОЙ КАМЕНЬ ПРАЙМ", 22, boxY + 10);
+            c.textAlign = "right";
+            c.fillText((rage.dialogueIndex + 1) + " / " + rage.dialogueLines.length, 378, boxY + 10);
+            c.fillStyle = "#fff0e7";
+            c.font = "900 11px Arial,sans-serif";
+            c.textAlign = "center";
+            var textBlockHeight = wrappedLines.length * lineHeight;
+            var textStartY = boxY + 22 + Math.max(0, (boxHeight - 22 - textBlockHeight) / 2) + lineHeight * 0.5;
+            for (var li = 0; li < wrappedLines.length; li++) {
+                c.fillText(wrappedLines[li], 200, textStartY + li * lineHeight);
+            }
             c.restore();
         }
         if (rage.phase === "qte") {
