@@ -4209,8 +4209,9 @@ function drawLivingStonePrimeChaseModel(b, shakeX, shakeY) {
 }
 
 function drawLivingStoneBoss() {
-    var gurrenBossLock = typeof window.MBGurrenGetBossLockPosition === "function"
-        ? window.MBGurrenGetBossLockPosition(window.livingStoneSuperActive === true ? "stoneSuper" : "stone") : null;
+    var gurrenBossLock = window.__mbLS2RageFinaleActive === true ? null :
+        (typeof window.MBGurrenGetBossLockPosition === "function"
+            ? window.MBGurrenGetBossLockPosition(window.livingStoneSuperActive === true ? "stoneSuper" : "stone") : null);
     if (gurrenBossLock && livingStoneBoss) {
         livingStoneBoss.x = gurrenBossLock.x;
         livingStoneBoss.y = gurrenBossLock.y;
