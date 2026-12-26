@@ -1541,10 +1541,16 @@ n        }
     function ls2SpawnRageTarget(rage, slot) {
         if (!rage || rage.clicks >= rage.clickTarget) return;
         var target = null;
+        // Пока длинный диалог виден поверх QTE, не размещаем цели под его окном.
+        var dialogueVisible = Array.isArray(rage.dialogueLines) &&
+            rage.dialogueIndex < rage.dialogueLines.length;
         for (var attempt = 0; attempt < 72; attempt++) {
+            var targetY = dialogueVisible
+                ? (Math.random() < 0.5 ? 164 + Math.random() * 54 : 390 + Math.random() * 44)
+                : 164 + Math.random() * 254;
             var candidate = {
                 x: 43 + Math.random() * 314,
-                y: 164 + Math.random() * 254,
+                y: targetY,
                 radius: 19,
                 pulse: Math.random() * Math.PI * 2,
                 slot: Math.max(0, Math.min(2, Number(slot) || 0)),
@@ -1560,7 +1566,10 @@ n        }
             if (separated) { target = candidate; break; }
         }
         if (!target) {
-            var fallbacks = [
+            var fallbacks = dialogueVisible ? [
+                { x: 66, y: 195 }, { x: 334, y: 195 }, { x: 200, y: 420 },
+                { x: 76, y: 420 }, { x: 324, y: 420 }
+            ] : [
                 { x: 66, y: 195 }, { x: 334, y: 195 }, { x: 200, y: 398 },
                 { x: 76, y: 395 }, { x: 324, y: 395 }, { x: 200, y: 260 }
             ];
