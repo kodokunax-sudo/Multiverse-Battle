@@ -3246,10 +3246,10 @@
         }
         if (description) {
             description.textContent = step === 'signup-code'
-                ? 'Введи шестизначный код из письма, чтобы подтвердить почту и завершить регистрацию.'
+                ? 'Введи одноразовый код из письма, чтобы подтвердить почту и завершить регистрацию.'
                 : isPasswordStep
                     ? 'Код подтверждён. Придумай новый пароль длиной не менее 8 символов.'
-                    : 'Введи шестизначный код из письма для сброса пароля.';
+                    : 'Введи одноразовый код из письма для сброса пароля.';
         }
 
         if (!step) {
@@ -3300,7 +3300,7 @@
                 pendingAuthEmail = email;
                 setAuthOtpStep('signup-code');
                 setNotice(
-                    'Если для этой почты можно создать аккаунт, на неё отправлено письмо с шестизначным кодом. Проверь также папку «Спам».',
+                    'Если для этой почты можно создать аккаунт, на неё отправлено письмо с кодом подтверждения. Проверь также папку «Спам».',
                     'success'
                 );
             }
@@ -3350,7 +3350,7 @@
             pendingAuthEmail = email;
             setAuthOtpStep('recovery-code');
             setNotice(
-                'Если адрес связан с аккаунтом, на него отправлено письмо с шестизначным кодом. Проверь также папку «Спам».',
+                'Если адрес связан с аккаунтом, на него отправлено письмо с кодом подтверждения. Проверь также папку «Спам».',
                 'success'
             );
         } catch (error) {
@@ -3386,7 +3386,7 @@
         if (!db) return setNotice('Сначала настрой Supabase: см. ONLINE_SETUP.md.', 'error');
         if (pendingAuthStep !== 'signup-code' && pendingAuthStep !== 'recovery-code') return;
         var token = byId('clansAuthOtpCode').value.trim();
-        if (!/^\d{6}$/.test(token)) return setNotice('Введи все 6 цифр из письма.', 'error');
+        if (!/^\d{6,10}$/.test(token)) return setNotice('Введи код из 6–10 цифр из письма.', 'error');
         setBusy(true);
         try {
             var type = pendingAuthStep === 'signup-code' ? 'email' : 'recovery';
