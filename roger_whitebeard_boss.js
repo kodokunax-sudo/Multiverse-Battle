@@ -150,6 +150,7 @@
     let rwbScreenFlashColor = "#ffffff";
     let rwbShake = 0;
     let rwbAnimFrame = null;
+    let rwbUsesHybridFPS = false;
     let rwbBgStars = [];
     let rwbWhitebeardPortraitImage = null;
     let rwbWhitebeardPortraitImageFailed = false;
@@ -1368,8 +1369,14 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         createRWBModeButton(); showRWBModeButton();
         hideRWBGraphicsButton();
 
-        if (rwbAnimFrame) cancelAnimationFrame(rwbAnimFrame);
-        rwbAnimFrame = requestAnimationFrame(rwbRenderLoop);
+        if (rwbAnimFrame) {
+            if (rwbUsesHybridFPS && typeof window.MBStopHybridLoop === "function") window.MBStopHybridLoop(rwbAnimFrame);
+            else cancelAnimationFrame(rwbAnimFrame);
+        }
+        rwbUsesHybridFPS = typeof window.MBStartHybridLoop === "function";
+        rwbAnimFrame = rwbUsesHybridFPS
+            ? window.MBStartHybridLoop(rwbRenderLoop)
+            : requestAnimationFrame(rwbRenderLoop);
 
         playWhooshSound(0.3);
         setTimeout(function() { playBossRoarSound(0.3); }, 500);
@@ -3637,7 +3644,12 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         rwbBaseSpeed = rwbOriginalBaseSpeed;
         rwbSpeedMult = 1.0;
 
-        if (rwbAnimFrame) { cancelAnimationFrame(rwbAnimFrame); rwbAnimFrame = null; }
+        if (rwbAnimFrame) {
+            if (rwbUsesHybridFPS && typeof window.MBStopHybridLoop === "function") window.MBStopHybridLoop(rwbAnimFrame);
+            else cancelAnimationFrame(rwbAnimFrame);
+            rwbAnimFrame = null;
+        }
+        rwbUsesHybridFPS = false;
         if (typeof canvas !== 'undefined' && canvas) {
             canvas.removeEventListener("click", handleRWBClick);
             canvas.removeEventListener("touchstart", handleRWBTouchStart);
@@ -3657,11 +3669,17 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
     // ============================================================
     function rwbRenderLoop() {
         if (!window.rwbActive || !ctx || !canvas) return;
-        // FPS-FIX can run several 60 Hz simulation steps inside one slower device frame.
-        // Keep every simulation step, but paint only after the final catch-up step.
-        var rwbShouldRenderFrame = !isRWBMobileGraphics() ||
-            typeof window.MBIsLastFixedStep !== "function" ||
-            window.MBIsLastFixedStep();
+        // Simulate on every fixed 60 Hz step. Draw only on the last step that belongs
+        // to the current display frame, regardless of desktop or mobile graphics.
+        var hybridLoopActive = rwbUsesHybridFPS &&
+            typeof window.MBIsHybridSimulationStep === "function";
+        var simulationStep = !hybridLoopActive || window.MBIsHybridSimulationStep();
+        if (hybridLoopActive && !simulationStep) return;
+        var rwbShouldRenderFrame = hybridLoopActive
+            ? (typeof window.MBIsLastFixedStep !== "function" || window.MBIsLastFixedStep())
+            : (!isRWBMobileGraphics() ||
+                typeof window.MBIsLastFixedStep !== "function" ||
+                window.MBIsLastFixedStep());
         if (window.MBPucciIsMadeInHeavenEnding && window.MBPucciIsMadeInHeavenEnding()) {
             rwbShake = 0;
             if (typeof _superState !== "undefined") _superState.screenShakeAmount = 0;
@@ -4185,7 +4203,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         }
             ctx.restore();
         }
-        rwbAnimFrame = requestAnimationFrame(rwbRenderLoop);
+        if (!hybridLoopActive) rwbAnimFrame = requestAnimationFrame(rwbRenderLoop);
     }
 
     function drawRWBDialogOverlay() {
