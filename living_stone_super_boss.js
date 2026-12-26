@@ -2066,6 +2066,7 @@ n        }
             fallbackSongElapsedMs: 0,
             musicStarted: false,
             musicUnavailable: false,
+            lastDialogueSoundIndex: -1,
             dialogueIndex: 0,
             dialogueFrames: 0,
             dialogueLines: [
@@ -2210,6 +2211,8 @@ n        }
         }
         ls2BeginBossMusicFadeOut(650);
         ls2StopBackstoryMusic();
+        // The rage theme begins with the first line of the 5% HP backstory.
+        // Its 51-second timeline is intentionally aligned with the dialogue and QTE.
         window.__mbExclusiveBossMusicOwner = "living_stone_rage_finale";
         ls2StartRageMusic();
         if (typeof livingStoneShake !== "undefined") livingStoneShake = 18;
@@ -2592,6 +2595,28 @@ n        }
         }
     }
 
+    function ls2PlayRageDialogueSound(rage, lineIndex) {
+        if (!rage || rage.lastDialogueSoundIndex === lineIndex) return;
+        rage.lastDialogueSoundIndex = lineIndex;
+        if (typeof playArenaSound !== "function") return;
+        // Layered low rumbles, gritty scrapes and short stone-crack transients.
+        // Keep the cues short so the voice text and soundtrack remain clear.
+        var cues = [
+            [[48, "sawtooth", 0.72, 0.105], [92, "triangle", 0.28, 0.055], [310, "square", 0.055, 0.025]],
+            [[42, "sawtooth", 0.82, 0.095], [66, "triangle", 0.42, 0.055]],
+            [[118, "square", 0.16, 0.075], [760, "sawtooth", 0.075, 0.035], [54, "sawtooth", 0.48, 0.075]],
+            [[84, "sawtooth", 0.42, 0.085], [155, "square", 0.11, 0.045], [620, "triangle", 0.12, 0.035]],
+            [[58, "sawtooth", 0.58, 0.095], [110, "triangle", 0.22, 0.05]],
+            [[45, "sawtooth", 0.72, 0.12], [72, "square", 0.26, 0.055], [180, "sawtooth", 0.12, 0.04]],
+            [[38, "sawtooth", 0.95, 0.13], [64, "square", 0.42, 0.065], [240, "triangle", 0.18, 0.045]],
+            [[52, "sawtooth", 0.62, 0.11], [130, "square", 0.12, 0.05], [420, "sine", 0.24, 0.045]]
+        ];
+        var cue = cues[Math.max(0, Math.min(cues.length - 1, lineIndex))];
+        for (var i = 0; i < cue.length; i++) {
+            try { playArenaSound(cue[i][0], cue[i][1], cue[i][2], cue[i][3]); } catch (e) {}
+        }
+    }
+
     function ls2UpdateRageFinale(frameStep) {
         var rage = ls2RageFinale;
         if (!rage || !rage.active) return;
@@ -2635,6 +2660,7 @@ n        }
             window.__mbLS2RageDialogueActive = true;
             window.__mbLS2RageDialogueIndex = rage.dialogueIndex;
             window.__mbLS2RageDialogueText = rage.dialogueLines[rage.dialogueIndex] || "";
+            ls2PlayRageDialogueSound(rage, rage.dialogueIndex);
             if (rage.dialogueFrames >= rage.dialogueDurations[rage.dialogueIndex]) {
                 rage.dialogueFrames = 0;
                 rage.dialogueIndex++;
