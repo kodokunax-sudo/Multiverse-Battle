@@ -3668,7 +3668,15 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
     // ГЛАВНЫЙ РЕНДЕР-ЛУП
     // ============================================================
     function rwbRenderLoop() {
-        if (!window.rwbActive || !ctx || !canvas) return;
+        if (!window.rwbActive) {
+            if (rwbUsesHybridFPS && rwbAnimFrame && typeof window.MBStopHybridLoop === "function") {
+                window.MBStopHybridLoop(rwbAnimFrame);
+            }
+            rwbAnimFrame = null;
+            rwbUsesHybridFPS = false;
+            return;
+        }
+        if (!ctx || !canvas) return;
         // Simulate on every fixed 60 Hz step. Draw only on the last step that belongs
         // to the current display frame, regardless of desktop or mobile graphics.
         var hybridLoopActive = rwbUsesHybridFPS &&
