@@ -6538,7 +6538,7 @@ function mbUsoppTickReflectedProjectiles(ctxB) {
     }
 }
 
-function tickSupers() {
+function tickSupers(deltaSeconds) {
     var ctxB = getBossContext();
     if (!ctxB) {
         if(_superState.gurrenArkShip){_superState.gurrenArkShip=null;mbGurrenArkClearShots();}
@@ -6553,9 +6553,16 @@ function tickSupers() {
     if (!ctx) return;
 
     var now = performance.now();
-    var dt = (now - _superLastTick) / 1000;
-    if (dt <= 0) dt = 0.016;
-    if (dt > 0.1) dt = 0.1;
+    var hasExplicitDelta = arguments.length > 0 && Number.isFinite(Number(deltaSeconds));
+    var dt = hasExplicitDelta
+        ? Math.max(0, Number(deltaSeconds))
+        : (now - _superLastTick) / 1000;
+    if (hasExplicitDelta) {
+        dt = Math.min(0.25, dt);
+    } else {
+        if (dt <= 0) dt = 0.016;
+        if (dt > 0.1) dt = 0.1;
+    }
     _superLastTick = now;
     tickGurrenDrill(ctxB, dt);
     tickGurrenArkShip(ctxB, dt);
