@@ -2041,22 +2041,23 @@ n        }
         try {
             if (typeof window.MBWaystarAllyState === "function") rageWaystarState = window.MBWaystarAllyState();
         } catch (waystarStateError) {}
-        // The chase latch records the spare choice. The finale cameo additionally
-        // requires that the actual combat ally joined this encounter and survived it.
+        // Rescue is latched by the chase; participation and survival are latched
+        // by the companion controller so stopping its normal renderer cannot erase them.
         var rageWaystarRescued = window.__mbLS2ChaseStarAid === true ||
             (typeof window.MBHasWaystarCompanion === "function" && window.MBHasWaystarCompanion() === true) ||
             (typeof window.MBHasLivingStoneWaystarAid === "function" && window.MBHasLivingStoneWaystarAid() === true) ||
             ls2HasWaystarAid();
-        var rageWaystarParticipated = !!rageWaystarState &&
-            rageWaystarState.participating === true;
+        var rageWaystarParticipated = window.__mbLS2WaystarJoinedPrime === true ||
+            (!!rageWaystarState && rageWaystarState.participating === true);
         var rageWaystarAlive = rageWaystarParticipated &&
-            rageWaystarState.alive === true &&
-            Number(rageWaystarState.hp) > 0;
+            window.__mbLS2WaystarSurvivedPrime === true &&
+            (!rageWaystarState ||
+                (rageWaystarState.alive === true && Number(rageWaystarState.hp) > 0));
         var rageWaystarAvailable = !!rageWaystarRescued && !!rageWaystarAlive;
-        var rageWaystarStartX = rageWaystarState && Number.isFinite(Number(rageWaystarState.x))
-            ? Number(rageWaystarState.x) : 244;
-        var rageWaystarStartY = rageWaystarState && Number.isFinite(Number(rageWaystarState.y))
-            ? Number(rageWaystarState.y) : 365;
+        // Enter from just outside the right edge so the appearance is an actual
+        // animated arrival, not a tiny idle sprite hidden beside the player.
+        var rageWaystarStartX = 430;
+        var rageWaystarStartY = 250;
         ls2RageFinale = {
             active: true,
             phase: "dialogue",
@@ -2093,11 +2094,15 @@ n        }
             meteorDustParticles: [],
             waystarSaved: rageWaystarAvailable,
             waystarVisible: rageWaystarAvailable,
-            waystarPhase: rageWaystarAvailable ? "guard" : "absent",
+            waystarPhase: rageWaystarAvailable ? "entrance" : "absent",
             waystarX: rageWaystarStartX,
             waystarY: rageWaystarStartY,
             waystarStartX: rageWaystarStartX,
             waystarStartY: rageWaystarStartY,
+            waystarEntryX: rageWaystarStartX,
+            waystarEntryY: rageWaystarStartY,
+            waystarEntranceFrame: 0,
+            waystarEntranceDuration: 72,
             waystarAlpha: rageWaystarAvailable ? 1 : 0,
             waystarInterceptFrame: 0,
             waystarVanishFrame: 0,
@@ -2149,6 +2154,7 @@ n        }
         window.__mbLS2RageElapsedFrames = 0;
         window.__mbLS2RagePhase = "dialogue";
         window.__mbLS2RageWaystarRescued = !!rageWaystarRescued;
+        window.__mbLS2RageWaystarJoined = !!rageWaystarParticipated;
         window.__mbLS2RageWaystarAlive = !!rageWaystarAlive;
         window.__mbLS2RageWaystarParticipated = !!rageWaystarParticipated;
         window.__mbLS2RageWaystarAvailable = !!rageWaystarAvailable;
@@ -2316,6 +2322,33 @@ n        }
 
     function ls2UpdateRageMeteorSequence(rage, step) {
         if (!rage) return;
+
+        if (rage.waystarVisible && rage.waystarPhase === "entrance") {
+            rage.waystarEntranceFrame = Math.min(
+                rage.waystarEntranceDuration,
+                rage.waystarEntranceFrame + step
+            );
+            var entranceT = Math.max(0, Math.min(1,
+                rage.waystarEntranceFrame / Math.max(1, rage.waystarEntranceDuration)));
+            var entranceEase = 1 - Math.pow(1 - entranceT, 3);
+            var entranceTargetX = typeof livingStonePlayer !== "undefined"
+                ? Math.max(42, Math.min(358, livingStonePlayer.x + 38)) : 238;
+            var entranceTargetY = typeof livingStonePlayer !== "undefined"
+                ? Math.max(78, Math.min(420, livingStonePlayer.y - 24)) : 376;
+            rage.waystarX = rage.waystarEntryX +
+                (entranceTargetX - rage.waystarEntryX) * entranceEase;
+            rage.waystarY = rage.waystarEntryY +
+                (entranceTargetY - rage.waystarEntryY) * entranceEase;
+            if (entranceT >= 1) {
+                rage.waystarPhase = "guard";
+                ls2SpawnRageFxRing(rage, rage.waystarX, rage.waystarY, 72,
+                    "#c9f3ff", 34, 2.8);
+                ls2SpawnRageFxParticles(rage, rage.waystarX, rage.waystarY,
+                    ls2ReduceEffects ? 8 : 18,
+                    ["#ffffff", "#d5f6ff", "#9edfff"], 1, 4, 28, 2.2, 0.01);
+                if (typeof playArenaSound === "function") playArenaSound(760, "sine", 0.22, 0.055);
+            }
+        }
 
         if (rage.waystarVisible && rage.waystarPhase === "guard" &&
             !rage.meteor && typeof livingStonePlayer !== "undefined") {
@@ -2865,18 +2898,39 @@ n        }
             ? Math.max(0, Number(rage.waystarAlpha) || 0) : 1;
         if (alpha <= 0.01) return;
         var pulse = 1 + Math.sin(rage.elapsedFrames * 0.16) * 0.08;
+        var entering = rage.waystarPhase === "entrance";
         var absorbing = rage.waystarPhase === "absorbing";
         var vanishProgress = rage.waystarPhase === "vanish"
             ? Math.max(0, Math.min(1, rage.waystarVanishFrame / 48)) : 0;
+        var entranceProgress = entering
+            ? Math.max(0, Math.min(1, rage.waystarEntranceFrame /
+                Math.max(1, rage.waystarEntranceDuration))) : 1;
         var size = rage.waystarPhase === "vanish"
             ? Math.max(10, 23 * (1 - vanishProgress * 0.58))
-            : (absorbing ? 28 + Math.sin(rage.meteorAbsorbFrame * 0.2) * 5 : 23);
+            : (absorbing ? 33 + Math.sin(rage.meteorAbsorbFrame * 0.2) * 6 :
+                (entering ? 29 + entranceProgress * 3 : 28));
 
         c.save();
         c.globalAlpha *= alpha;
-        var aura = c.createRadialGradient(x, y, 2, x, y, (absorbing ? 94 : 64) * pulse);
-        aura.addColorStop(0, absorbing ? "rgba(245,254,255,.72)" : "rgba(179,237,255,.48)");
-        aura.addColorStop(0.42, absorbing ? "rgba(125,220,255,.34)" : "rgba(85,187,255,.18)");
+        if (entering) {
+            var entryTrailX = rage.waystarEntryX + (x - rage.waystarEntryX) * 0.58;
+            var entryTrailY = rage.waystarEntryY + (y - rage.waystarEntryY) * 0.58;
+            c.globalAlpha *= 0.82;
+            c.strokeStyle = "rgba(203,244,255," + (0.65 * (1 - entranceProgress * 0.35)) + ")";
+            c.lineWidth = 3.5;
+            c.shadowColor = "#8bdfff";
+            c.shadowBlur = reduced ? 0 : 18;
+            c.beginPath();
+            c.moveTo(rage.waystarEntryX, rage.waystarEntryY);
+            c.quadraticCurveTo(entryTrailX - 18, entryTrailY - 28, x, y);
+            c.stroke();
+            c.shadowBlur = 0;
+            c.globalAlpha /= 0.82;
+        }
+        var aura = c.createRadialGradient(x, y, 2, x, y, (absorbing ? 118 : 82) * pulse);
+        aura.addColorStop(0, absorbing ? "rgba(255,255,255,.9)" :
+            (entering ? "rgba(220,249,255,.82)" : "rgba(179,237,255,.62)"));
+        aura.addColorStop(0.42, absorbing ? "rgba(125,220,255,.48)" : "rgba(85,187,255,.24)");
         aura.addColorStop(1, "rgba(85,187,255,0)");
         c.fillStyle = aura;
         c.beginPath(); c.arc(x, y, (absorbing ? 94 : 64) * pulse, 0, Math.PI * 2); c.fill();
@@ -2895,20 +2949,29 @@ n        }
         }
 
         if ((rage.waystarPhase === "intercept" || absorbing) && rage.meteor) {
-            var beamAlpha = absorbing ? 0.76 : 0.42;
+            var beamAlpha = absorbing ? 0.9 : 0.54;
             c.globalAlpha *= beamAlpha;
-            c.strokeStyle = absorbing ? "#e4fbff" : "#b8ecff";
-            c.lineWidth = absorbing ? 3.3 : 1.8;
-            c.shadowColor = "#8bdfff"; c.shadowBlur = reduced ? 0 : (absorbing ? 18 : 9);
-            for (var beam = 0; beam < (reduced ? 1 : 4); beam++) {
-                var offset = (beam - 1.5) * 17;
+            c.strokeStyle = absorbing ? "#f2fdff" : "#b8ecff";
+            c.lineWidth = absorbing ? 4.2 : 2.2;
+            c.shadowColor = "#8bdfff"; c.shadowBlur = reduced ? 0 : (absorbing ? 24 : 12);
+            for (var beam = 0; beam < (reduced ? 1 : 6); beam++) {
+                var offset = (beam - (reduced ? 0 : 2.5)) * (absorbing ? 13 : 17);
+                var wave = Math.sin(rage.elapsedFrames * 0.12 + beam) * (absorbing ? 34 : 28);
                 c.beginPath();
                 c.moveTo(rage.meteor.x + offset, rage.meteor.y + offset * 0.3);
                 c.quadraticCurveTo(
-                    (rage.meteor.x + x) * 0.5 + Math.sin(rage.elapsedFrames * 0.09 + beam) * 28,
-                    (rage.meteor.y + y) * 0.5 - 24 - beam * 7,
+                    (rage.meteor.x + x) * 0.5 + wave,
+                    (rage.meteor.y + y) * 0.5 - 32 - beam * 7,
                     x + offset * 0.22, y
                 );
+                c.stroke();
+            }
+            if (absorbing) {
+                c.strokeStyle = "rgba(255,255,255,.9)";
+                c.lineWidth = 2;
+                c.beginPath();
+                c.arc(x, y, 46 + Math.sin(rage.meteorAbsorbFrame * 0.22) * 9,
+                    0, Math.PI * 2);
                 c.stroke();
             }
             c.shadowBlur = 0;
@@ -4768,10 +4831,18 @@ n        }
         // The prehistory theme is triggered later, when phase two itself reaches 5% HP.
         // The spared Waystar returns as a full ally for Prime's second phase.
         if (ls2ChaseStarAid && typeof window.MBStartWaystarCompanionSupport === "function") {
-            window.MBStartWaystarCompanionSupport();
-            if (typeof window.MBUpdateWaystarCompanion === "function") {
+            var waystarSupportStarted = false;
+            try {
+                waystarSupportStarted = window.MBStartWaystarCompanionSupport() === true;
+            } catch (waystarStartError) {}
+            window.__mbLS2WaystarJoinedPrime = waystarSupportStarted;
+            window.__mbLS2WaystarSurvivedPrime = waystarSupportStarted;
+            if (waystarSupportStarted && typeof window.MBUpdateWaystarCompanion === "function") {
                 try { window.MBUpdateWaystarCompanion(); } catch (e) {}
             }
+        } else {
+            window.__mbLS2WaystarJoinedPrime = false;
+            window.__mbLS2WaystarSurvivedPrime = false;
         }
         ls2StarAssistActive = false;
         if (ls2ChaseStarAid) {
@@ -6847,6 +6918,9 @@ n        }
         ls2StopChaseMusic();
         // The spared Star is summoned by the chase runner only.
         window.__mbLS2RunnerActive = false;
+        window.__mbLS2WaystarJoinedPrime = false;
+        window.__mbLS2WaystarSurvivedPrime = false;
+        window.__mbLS2RageWaystarReason = "not-started";
         ls2RemoveRagePointer();
         ls2StopRageMusic();
         ls2RageFinale = null;
