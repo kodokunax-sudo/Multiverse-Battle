@@ -227,9 +227,10 @@
         var authPanel = byId('clansAuthPanel');
         var userPanel = byId('clansUserPanel');
         var sections = byId('clansSignedInSections');
-        if (authPanel) authPanel.style.display = signedIn ? 'none' : 'block';
-        if (userPanel) userPanel.style.display = signedIn ? 'flex' : 'none';
-        if (sections) sections.style.display = signedIn ? 'block' : 'none';
+        var recoveringPassword = pendingAuthStep === 'recovery-password';
+        if (authPanel) authPanel.style.display = signedIn && !recoveringPassword ? 'none' : 'block';
+        if (userPanel) userPanel.style.display = signedIn && !recoveringPassword ? 'flex' : 'none';
+        if (sections) sections.style.display = signedIn && !recoveringPassword ? 'block' : 'none';
         if (signedIn) {
             var email = currentUser.email || 'Аккаунт игрока';
             var title = currentUser.user_metadata && currentUser.user_metadata.display_name;
@@ -3235,6 +3236,8 @@
         if (verifyButton) verifyButton.style.display = isCodeStep ? 'inline-flex' : 'none';
         if (updateButton) updateButton.style.display = isPasswordStep ? 'inline-flex' : 'none';
         if (resendButton) resendButton.style.display = isCodeStep ? 'inline-flex' : 'none';
+        var backButton = byId('clansAuthOtpBackBtn');
+        if (backButton) backButton.style.display = isCodeStep ? 'inline-flex' : 'none';
 
         if (title) {
             title.textContent = step === 'signup-code'
@@ -3256,6 +3259,7 @@
             if (codeInput) codeInput.value = '';
             if (newPassword) newPassword.value = '';
             if (confirmPassword) confirmPassword.value = '';
+            pendingAuthEmail = '';
         } else if (isCodeStep) {
             window.setTimeout(function () {
                 var codeInput = byId('clansAuthOtpCode');
@@ -3406,7 +3410,9 @@
                 await refreshAll();
                 notifyCloudSaveAuthChanged();
             } else {
+                byId('clansAuthOtpCode').value = '';
                 setAuthOtpStep('recovery-password');
+                showAuthState();
                 setNotice('Код подтверждён. Теперь задай новый пароль.', 'success');
             }
         } catch (error) {
