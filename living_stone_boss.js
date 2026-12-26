@@ -2949,7 +2949,8 @@ function livingStoneRenderLoop() {
     if (simulationStep) {
     if (typeof window !== "undefined" && window.livingStoneSuperActive &&
         typeof window.MBUpdateLivingStoneSuperPhase === "function") {
-        try { window.MBUpdateLivingStoneSuperPhase(); } catch(e) {}
+        try { window.MBUpdateLivingStoneSuperPhase(); }
+        catch(e) { console.error("[LS PRIME RAGE] update error:", e); }
     }
     if (reduceBossEffects) {
         lsMobileMode = true; lsPerfMult = 0.12;
@@ -3683,8 +3684,9 @@ function livingStoneRenderLoop() {
         }
     }
     if (qteBossArm && qteCinematicPhase === "grabbed") drawBossArm();
-    if (finalHeartVisible && (!isQTE || livingStoneState === "qte_punch" || livingStoneState === "qte_finish" || 
-        livingStoneState === "qte_cinematic" || finalSceneActive)) {
+    if ((finalHeartVisible || window.__mbLS2RageFinaleActive === true) &&
+        (!isQTE || livingStoneState === "qte_punch" || livingStoneState === "qte_finish" ||
+         livingStoneState === "qte_cinematic" || finalSceneActive || window.__mbLS2RageFinaleActive === true)) {
         drawLivingStonePlayer();
         if (typeof window !== "undefined" && window.livingStoneSuperActive &&
             window.__mbLS2GreenPhase === "green" && typeof window.MBDrawLivingStoneSuperShield === "function") {
@@ -3998,12 +4000,6 @@ function livingStoneRenderLoop() {
         catch (e) { console.error("[LS PRIME CHASE] draw error:", e); }
     }
 
-    // Draw the rage cinematic last so later HUD/super overlays cannot cover its dialogue or impact FX.
-    if (window.livingStoneSuperActive === true &&
-        typeof window.MBDrawLivingStoneSuperRageFinale === "function") {
-        try { window.MBDrawLivingStoneSuperRageFinale(ctx); }
-        catch (rageDrawError) { console.error("[LS PRIME RAGE] draw error:", rageDrawError); }
-    }
     
     if (lsMobileMode) {
         ctx.save();
@@ -4017,6 +4013,12 @@ function livingStoneRenderLoop() {
         window.MBDrawHitboxOverlay(ctx, {
             extraAttacks: window.livingStoneSuperActive === true ? livingStoneAttacks : []
         });
+    }
+    // Always composite the finale on top of normal HUD, particles and super visuals.
+    if (window.livingStoneSuperActive === true &&
+        typeof window.MBDrawLivingStoneSuperRageFinale === "function") {
+        try { window.MBDrawLivingStoneSuperRageFinale(ctx); }
+        catch (rageDrawError) { console.error("[LS PRIME RAGE] final composite error:", rageDrawError); }
     }
     ctx.restore();
     if (!hybridLoopActive) livingStoneAnimFrame = requestAnimationFrame(livingStoneRenderLoop);
