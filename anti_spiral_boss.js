@@ -2975,6 +2975,7 @@
         asSound(80,"sawtooth",0.7,0.18);
         setTimeout(function(){
             asStop();
+            if(typeof window.MBMarkBossDeathForCinematic==="function") window.MBMarkBossDeathForCinematic();
             if(typeof defeat==="function") defeat();
             if(typeof playerHp!=="undefined" && playerHp>0) asRestoreStartButton();
         },1500);
