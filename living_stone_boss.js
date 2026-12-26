@@ -2952,7 +2952,7 @@ function livingStoneRenderLoop() {
     }
 
     if (typeof tickSupers === 'function') {
-        try { tickSupers(); } catch(e) { console.error("[LS] tickSupers error:", e); }
+        try { tickSupers(1 / 60); } catch(e) { console.error("[LS] tickSupers error:", e); }
     }
     
     if (livingStoneState === "opening_intro") updateLivingStoneOpeningIntro();
