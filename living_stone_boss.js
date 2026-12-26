@@ -2946,6 +2946,8 @@ function livingStoneRenderLoop() {
         typeof window.MBIsHybridSimulationStep === "function";
     var simulationStep = !hybridLoopActive || window.MBIsHybridSimulationStep();
     var reduceBossEffects = !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
+    var suppressBossShake = !!(window.MBShouldSuppressBossShake && window.MBShouldSuppressBossShake());
+    var rageFinaleActive = window.__mbLS2RageFinaleActive === true;
     if (typeof ctx === 'undefined' || !ctx || typeof canvas === 'undefined' || !canvas) return;
     if (simulationStep) {
     if (typeof window !== "undefined" && window.livingStoneSuperActive &&
@@ -2955,9 +2957,17 @@ function livingStoneRenderLoop() {
     }
     if (reduceBossEffects) {
         lsMobileMode = true; lsPerfMult = 0.12;
-        livingStoneShake = 0; livingStoneScreenFlash = 0; qteScreenDistort = 0;
-        qteCinematicShake = 0; qteBossShake = 0;
-        if (typeof _superState !== "undefined") { _superState.screenFlashWhite = 0; _superState.screenShakeAmount = 0; }
+        // Lightweight graphics may trim particles, but camera shake is only disabled
+        // by the player's explicit accessibility preference.
+        if (suppressBossShake) {
+            livingStoneShake = 0;
+            qteCinematicShake = 0;
+            qteBossShake = 0;
+            if (typeof _superState !== "undefined") _superState.screenShakeAmount = 0;
+        }
+        if (!rageFinaleActive) livingStoneScreenFlash = 0;
+        qteScreenDistort = 0;
+        if (typeof _superState !== "undefined") _superState.screenFlashWhite = 0;
         if (livingStoneParticles.length > 16) livingStoneParticles.splice(0, livingStoneParticles.length - 16);
         if (livingStoneBgParticles.length > 12) livingStoneBgParticles.splice(0, livingStoneBgParticles.length - 12);
         if (qteShockwaves.length > 4) qteShockwaves.splice(0, qteShockwaves.length - 4);
@@ -3156,7 +3166,7 @@ function livingStoneRenderLoop() {
         return;
     }
     
-    if (!reduceBossEffects && livingStoneScreenFlash > 0) {
+    if ((!reduceBossEffects || rageFinaleActive) && livingStoneScreenFlash > 0) {
         ctx.globalAlpha = livingStoneScreenFlash / 30;
         ctx.fillStyle = livingStoneScreenFlashColor;
         ctx.fillRect(0, 0, 400, 500);
@@ -4015,13 +4025,15 @@ function livingStoneRenderLoop() {
             extraAttacks: window.livingStoneSuperActive === true ? livingStoneAttacks : []
         });
     }
-    // Always composite the finale on top of normal HUD, particles and super visuals.
-    if (window.livingStoneSuperActive === true &&
-        typeof window.MBDrawLivingStoneSuperRageFinale === "function") {
+    ctx.restore();
+
+    // Composite after restoring the base canvas state. This prevents transforms,
+    // clipping, alpha or blend settings left by another renderer from hiding the
+    // Prime's dialogue, meteor and QTE overlay.
+    if (typeof window.MBDrawLivingStoneSuperRageFinale === "function") {
         try { window.MBDrawLivingStoneSuperRageFinale(ctx); }
         catch (rageDrawError) { console.error("[LS PRIME RAGE] final composite error:", rageDrawError); }
     }
-    ctx.restore();
     if (!hybridLoopActive) livingStoneAnimFrame = requestAnimationFrame(livingStoneRenderLoop);
 }
 
