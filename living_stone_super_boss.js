@@ -1471,7 +1471,7 @@ n        }
             window.__mbExclusiveBossMusicOwner = null;
         }
     }
-    function ls2StartRageMusic() {
+    function ls2StartRageMusic(startMuted) {
         ls2StopRageMusic();
         if (typeof Audio === "undefined") {
             if (ls2RageFinale) ls2RageFinale.musicUnavailable = true;
@@ -1507,7 +1507,7 @@ n        }
                 ls2RageMusic = audio;
                 audio.preload = "auto";
                 audio.loop = false;
-                audio.volume = 0.84;
+                audio.volume = startMuted === true ? 0 : 0.84;
                 audio.playsInline = true;
                 audio.onerror = function () {
                     if (audio !== ls2RageMusic) return;
@@ -2208,10 +2208,11 @@ n        }
         if (typeof window.MBStopWaystarCompanion === "function") {
             try { window.MBStopWaystarCompanion(); } catch (e) {}
         }
-        ls2BeginBossMusicFadeOut(650);
-        ls2StopBackstoryMusic();
-        window.__mbExclusiveBossMusicOwner = "living_stone_rage_finale";
-        ls2StartRageMusic();
+        // Original Prime backstory theme: fade in Adaimura's Decorator at the 5% HP reveal.
+        // Keep the QTE track running silently from this same timestamp so its 51s cue stays aligned.
+        ls2BeginBossMusicFadeOut(10000);
+        ls2StartRageMusic(true);
+        ls2StartBackstoryMusic(10000);
         if (typeof livingStoneShake !== "undefined") livingStoneShake = 18;
         if (typeof livingStoneScreenFlash !== "undefined") {
             livingStoneScreenFlash = 16;
@@ -2619,6 +2620,14 @@ n        }
                 rage.songElapsedMs = Math.max(rage.songElapsedMs, audioTime * 1000);
             }
         }
+        if (rage.musicFadeIn && ls2RageMusic) {
+            rage.musicFadeIn.elapsedMs += step * (1000 / 60);
+            var rageFadeProgress = ls2Clamp(
+                rage.musicFadeIn.elapsedMs / Math.max(1, rage.musicFadeIn.durationMs), 0, 1);
+            var rageFadeEase = rageFadeProgress * rageFadeProgress * (3 - 2 * rageFadeProgress);
+            try { ls2RageMusic.volume = rage.musicFadeIn.targetVolume * rageFadeEase; } catch (e) {}
+            if (rageFadeProgress >= 1) rage.musicFadeIn = null;
+        }
         rage.auraPulse += step * 0.12;
         if (typeof finalCracksLevel !== "undefined") {
             finalCracksLevel = Math.min(0.98, 0.84 + rage.elapsedFrames / 900);
@@ -2644,6 +2653,10 @@ n        }
             window.__mbLS2RageDialogueText = "";
             if (!rage.rageStarted) {
                 rage.rageStarted = true;
+                // End the origin-story track and reveal the already-synchronized rage theme.
+                ls2BeginBackstoryMusicFadeOut(900);
+                window.__mbExclusiveBossMusicOwner = "living_stone_rage_finale";
+                rage.musicFadeIn = { elapsedMs: 0, durationMs: 1300, targetVolume: 0.84 };
                 rage.phase = rage.qteStarted ? "qte" : "rage";
                 if (typeof livingStoneShake !== "undefined") livingStoneShake = Math.max(livingStoneShake, 34);
                 if (typeof livingStoneScreenFlash !== "undefined") {
@@ -3650,6 +3663,7 @@ n        }
                 audio: audio,
                 startedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
                 duration: Math.max(1000, Number(durationMs) || 10000),
+                startVolume: 0,
                 targetVolume: targetVolume
             };
             window.__mbLS2BackstoryMusicAudio = audio;
@@ -3683,14 +3697,32 @@ n        }
             console.warn("[LS2 MUSIC] Не удалось запустить музыку предыстории:", e);
         }
     }
+    function ls2BeginBackstoryMusicFadeOut(durationMs) {
+        if (!ls2BackstoryMusic) return;
+        var volume = Number(ls2BackstoryMusic.volume);
+        if (!Number.isFinite(volume) || volume < 0) volume = 0.72;
+        ls2BackstoryMusicFade = {
+            audio: ls2BackstoryMusic,
+            startedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+            duration: Math.max(1, Number(durationMs) || 900),
+            startVolume: volume,
+            targetVolume: 0,
+            stopOnComplete: true
+        };
+    }
     function ls2UpdateBackstoryMusicFade() {
         var fade = ls2BackstoryMusicFade;
         if (!fade || !ls2BackstoryMusic || fade.audio !== ls2BackstoryMusic) return;
         var now = typeof performance !== "undefined" ? performance.now() : Date.now();
         var progress = ls2Clamp((now - fade.startedAt) / fade.duration, 0, 1);
         var eased = progress * progress * (3 - 2 * progress);
-        try { ls2BackstoryMusic.volume = fade.targetVolume * eased; } catch (e) {}
-        if (progress >= 1) ls2BackstoryMusicFade = null;
+        var fromVolume = Number.isFinite(Number(fade.startVolume)) ? Number(fade.startVolume) : 0;
+        var targetVolume = Number.isFinite(Number(fade.targetVolume)) ? Number(fade.targetVolume) : 0;
+        try { ls2BackstoryMusic.volume = fromVolume + (targetVolume - fromVolume) * eased; } catch (e) {}
+        if (progress >= 1) {
+            ls2BackstoryMusicFade = null;
+            if (fade.stopOnComplete && fade.audio === ls2BackstoryMusic) ls2StopBackstoryMusic();
+        }
     }
 
     function ls2RemoveChaseMusicRetry() {
