@@ -2205,7 +2205,8 @@ function loadGameData(d) {
     skipUsed = d.skipUsed || false; 
     hasFireArtifact = d.hasFireArtifact || false; 
     hasCompoundV = d.hasCompoundV || {}; 
-    usedCodes = d.usedCodes || []; 
+    usedCodes = d.usedCodes || [];
+    darkSoulsGuaranteedDeaths = Math.max(0, Math.floor(Number(d.darkSoulsGuaranteedDeaths) || 0)); 
     moderUnlocked = false; 
     afkWavesCompleted = d.afkWavesCompleted || 0; 
     afkWinsCompleted = d.afkWinsCompleted || 0;
@@ -2395,7 +2396,8 @@ function initNewGame() {
     skipUsed = false; 
     hasFireArtifact = false; 
     hasCompoundV = {}; 
-    usedCodes = []; 
+    usedCodes = [];
+    darkSoulsGuaranteedDeaths = 0;
     moderUnlocked = false; 
     mode = "normal";
     afkWavesCompleted = 0; 
@@ -2644,7 +2646,8 @@ function saveAll(forceImmediate, isExitSave) {
     slotData.skipUsed = skipUsed; 
     slotData.hasFireArtifact = hasFireArtifact; 
     slotData.hasCompoundV = hasCompoundV; 
-    slotData.usedCodes = usedCodes; 
+    slotData.usedCodes = usedCodes;
+    slotData.darkSoulsGuaranteedDeaths = Math.max(0, Math.floor(Number(darkSoulsGuaranteedDeaths) || 0)); 
     // Do not persist moderator access in client-controlled save data.
     delete slotData.moderUnlocked;
     delete slotData.moderAccessVersion; 
@@ -2775,7 +2778,7 @@ window.MBGrantTitleRewardPoints = function (amount,titleId) {
 };
 
 // ========== ИГРОВЫЕ ПЕРЕМЕННЫЕ ==========
-let myCards=[],team=[],afkTeam=[],points=100,wave=1,playerHp=100,currentEnemy=null,clicksSinceLastCounter=0,activeBuffs={},defeatHistory=[],mode="normal",shopItems=[null,null,null],shopRefreshTime=null,lastCardClaimTime=null,freeSpins=5,lastFreeSpinReset=null,fatigue=0,achievements={win10:false,win50:false,win100:false,win500:false,win1000:false,legendaryTeam:false,secretTeam:false,level20:false,level50:false,rebirth3:false,rebirth5:false,allCommon:false,allRare:false,points10k:false,points50k:false,points100k:false,totalClicks1k:false,totalClicks10k:false,bossNoDamage:false,sellCard100:false},totalWins=0,playerLevel=1,playerExp=0,resurrectedThisFight=false,firstAttackThisFight=true,hasSukunaFingers=false,sukunaTarget=null,sukunaExpireTime=0,deathNoteTarget=null,afkActive=false,afkTimer=null,afkWavesCompleted=0,afkWinsCompleted=0,afkCurrentWave=1,usedCodes=[],moderUnlocked=false,discoveredCards=[],highestCheckpoint=1;
+let myCards=[],team=[],afkTeam=[],points=100,wave=1,playerHp=100,currentEnemy=null,clicksSinceLastCounter=0,activeBuffs={},defeatHistory=[],mode="normal",shopItems=[null,null,null],shopRefreshTime=null,lastCardClaimTime=null,freeSpins=5,lastFreeSpinReset=null,fatigue=0,achievements={win10:false,win50:false,win100:false,win500:false,win1000:false,legendaryTeam:false,secretTeam:false,level20:false,level50:false,rebirth3:false,rebirth5:false,allCommon:false,allRare:false,points10k:false,points50k:false,points100k:false,totalClicks1k:false,totalClicks10k:false,bossNoDamage:false,sellCard100:false},totalWins=0,playerLevel=1,playerExp=0,resurrectedThisFight=false,firstAttackThisFight=true,hasSukunaFingers=false,sukunaTarget=null,sukunaExpireTime=0,deathNoteTarget=null,afkActive=false,afkTimer=null,afkWavesCompleted=0,afkWinsCompleted=0,afkCurrentWave=1,usedCodes=[],darkSoulsGuaranteedDeaths=0,moderUnlocked=false,discoveredCards=[],highestCheckpoint=1;
 let highestWaveReached = 1;
 let starGachaUnlocked = false;
 let rebirthCount=0, rebirthStats=[], activeCheckpoint=0, autoSellSettings={"Обычная":false,"Редкая":false,"Сверх редкая":false,"Эпик":false,"Мифическая":false,"Легендарная":false}, purchasedAutoSell={"Обычная":false,"Редкая":false,"Сверх редкая":false,"Эпик":false,"Мифическая":false,"Легендарная":false}, autoRest={active:false,threshold:90,purchased:false};
@@ -6082,10 +6085,16 @@ function defeat(isOrdinaryBattle) {
     
     if (!pucciForcedDeath && !resurrectedThisFight) { for (let idx of team) { let cd = myCards[idx]; if (cd?.ability?.type === 'resurrect' && Math.random() < cd.ability.chance * 1 && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) { playerHp = window.playerMaxHp || 100; resurrectedThisFight = true; sfxAbility(); showFloatingText("✨ Воскрешение!", "#2ecc71"); renderEnemy(); updatePlayerStats(); return; } } } 
     var darkSoulsDeathTriggered = false;
-    if (isOrdinaryBattle === true && !pucciForcedDeath && Math.random() < 0.05 &&
+    var hasGuaranteedDarkSoulsDeath = Number(darkSoulsGuaranteedDeaths) > 0;
+    if (isOrdinaryBattle === true && !pucciForcedDeath &&
+        (hasGuaranteedDarkSoulsDeath || Math.random() < 0.05) &&
         typeof window.MBShowDarkSoulsDeath === "function") {
-        try { darkSoulsDeathTriggered = window.MBShowDarkSoulsDeath() === true; }
-        catch (darkSoulsError) {}
+        try {
+            darkSoulsDeathTriggered = window.MBShowDarkSoulsDeath() === true;
+            if (darkSoulsDeathTriggered && hasGuaranteedDarkSoulsDeath) {
+                darkSoulsGuaranteedDeaths = Math.max(0, Number(darkSoulsGuaranteedDeaths) - 1);
+            }
+        } catch (darkSoulsError) {}
     }
     if (!darkSoulsDeathTriggered && typeof window.MBPlayRandomDeathSound === "function") {
         try { window.MBPlayRandomDeathSound(); } catch (deathSoundError) {}
@@ -6912,6 +6921,11 @@ function submitCode() {
 
         case "buff":
             stackBuff(cd.buffId, cd.duration);
+            break;
+
+        case "darkSoulsDeaths":
+            darkSoulsGuaranteedDeaths = Math.max(0, Number(darkSoulsGuaranteedDeaths) || 0) + 5;
+            successMessage = "✅ DS активирован! YOU DIED гарантированно появится при следующих 5 обычных смертях.";
             break;
 
         case "gurrenReplace": {
