@@ -262,8 +262,10 @@
     let pendingBossNotice = null;
     let pendingBossArena = null;
     let advanceTimer = null;
+    let mandatoryTask = null;
 
     function currentSteps() {
+        if (mandatoryTask && mandatoryTask.type === tourType) return mandatoryTask.steps;
         if (tourType === "bossNotice") return BOSS_NOTICE_STEPS;
         if (tourType === "bossArena") return BOSS_ARENA_STEPS;
         if (CONTEXT_STEPS[tourType]) return CONTEXT_STEPS[tourType];
@@ -349,7 +351,7 @@
         let left = 12;
         let top = 12;
 
-        if (tourType === "bossArena") {
+        if (tourType === "bossArena" || (mandatoryTask && mandatoryTask.allowArena)) {
             const canvas = document.getElementById("arenaCanvas");
             const anchor = canvas && isVisible(canvas) ? canvas.getBoundingClientRect() : rect;
             if (window.innerWidth >= 760 && anchor.right + pw + gap <= window.innerWidth - 10) {
@@ -410,8 +412,10 @@
 
     function findTarget(step) {
         if (step.target) {
-            try { return document.querySelector(step.target); }
-            catch (_error) { return null; }
+            try {
+                if (typeof step.target === "function") return step.target() || null;
+                return document.querySelector(step.target);
+            } catch (_error) { return null; }
         }
         if (tourType === "bossNotice" && pendingBossNotice) {
             return document.getElementById(pendingBossNotice.buttonId);
@@ -453,6 +457,28 @@
         activeTarget = findTarget(step);
 
         if (!isVisible(activeTarget)) {
+            if (mandatoryTask) {
+                titleEl.textContent = step.title || "Обязательное действие";
+                textEl.textContent = step.text || "Выполни указанное действие, чтобы продолжить.";
+                numberEl.textContent = String(index + 1);
+                availabilityEl.textContent = step.waitMessage || "Нужный элемент пока не появился. Открой указанный раздел.";
+                renderVisuals(step.visual);
+                renderDots(steps.length);
+                panel.classList.toggle("mb-tutorial-boss", !!mandatoryTask.allowArena);
+                panel.querySelector("#mbTutorialEyebrow").textContent = "ОБЯЗАТЕЛЬНОЕ ЗАДАНИЕ";
+                closeBtn.hidden = true;
+                skipBtn.hidden = true;
+                nextBtn.textContent = step.action === "navigate" ? "Открыть →" : (step.check ? "Проверить ✓" : "Дальше →");
+                overlay.hidden = false;
+                if (step.waitForTarget && !mandatoryTask.retryTimer) {
+                    mandatoryTask.retryTimer = window.setTimeout(function () {
+                        if (!isOpen || !mandatoryTask) return;
+                        mandatoryTask.retryTimer = null;
+                        renderStep();
+                    }, 350);
+                }
+                return;
+            }
             console.warn("[MB tutorial] Элемент шага не найден или скрыт:", step.target || (pendingBossNotice && pendingBossNotice.buttonId));
             if (index < steps.length - 1) {
                 index++;
@@ -461,6 +487,11 @@
                 close(true);
             }
             return;
+        }
+
+        if (mandatoryTask && mandatoryTask.retryTimer) {
+            window.clearTimeout(mandatoryTask.retryTimer);
+            mandatoryTask.retryTimer = null;
         }
 
         titleEl.textContent = step.title;
@@ -472,11 +503,20 @@
         renderVisuals(step.visual);
         renderDots(steps.length);
 
-        panel.classList.toggle("mb-tutorial-boss", tourType === "bossArena");
+        panel.classList.toggle("mb-tutorial-boss",
+            tourType === "bossArena" || !!(mandatoryTask && mandatoryTask.allowArena));
         const eyebrow = panel.querySelector("#mbTutorialEyebrow");
-        eyebrow.textContent = tourType === "bossArena" ? "БОЙ С БОССОМ · ПОДСКАЗКИ" : "MULTIVERSE BATTLE · ОБУЧЕНИЕ";
+        eyebrow.textContent = mandatoryTask
+            ? "ОБЯЗАТЕЛЬНОЕ ЗАДАНИЕ"
+            : (tourType === "bossArena" ? "БОЙ С БОССОМ · ПОДСКАЗКИ" : "MULTIVERSE BATTLE · ОБУЧЕНИЕ");
 
-        if (tourType === "bossNotice") {
+        closeBtn.hidden = !!mandatoryTask;
+        skipBtn.hidden = !!mandatoryTask;
+        if (mandatoryTask) {
+            nextBtn.textContent = step.action === "navigate"
+                ? (step.continueLabel || "Открыть →")
+                : (step.check ? (step.checkLabel || "Проверить ✓") : "Дальше →");
+        } else if (tourType === "bossNotice") {
             nextBtn.textContent = "Понятно";
             skipBtn.textContent = "Позже";
         } else {
@@ -487,7 +527,7 @@
         }
 
         overlay.hidden = false;
-        if (tourType !== "bossArena") {
+        if (tourType !== "bossArena" && !(mandatoryTask && mandatoryTask.allowArena)) {
             activeTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
         }
         activeTarget.classList.add("mb-tutorial-focus");
@@ -513,14 +553,22 @@
     function close(markCompleted) {
         if (!isOpen) return;
         const closingType = tourType;
+        const completedMandatory = mandatoryTask;
         isOpen = false;
+        mandatoryTask = null;
         overlay.hidden = true;
         if (advanceTimer) {
             window.clearTimeout(advanceTimer);
             advanceTimer = null;
         }
+        if (completedMandatory && completedMandatory.retryTimer) {
+            window.clearTimeout(completedMandatory.retryTimer);
+            completedMandatory.retryTimer = null;
+        }
         hideVisualTarget();
         panel.classList.remove("mb-tutorial-boss");
+        closeBtn.hidden = false;
+        skipBtn.hidden = false;
 
         if (markCompleted) {
             if (closingType === "intro") {
@@ -537,9 +585,11 @@
         }
 
         tourType = "intro";
+        if (markCompleted && completedMandatory && typeof completedMandatory.onComplete === "function") {
+            try { completedMandatory.onComplete(); }
+            catch (error) { console.error("[MB tutorial] Mandatory task completion failed:", error); }
+        }
         if (markCompleted && pendingBossArena && closingType === "intro") {
-            // Боссовый тур не открывается поверх боя автоматически.
-            // Игрок сам запускает его кнопкой «Подсказки» на арене.
             pendingBossArena = pendingBossArena;
         }
         if (markCompleted && closingType === "intro") {
@@ -562,6 +612,28 @@
         options = options || {};
         if (isOpen) return false;
         if (type !== "bossArena" && arenaIsOpen()) return false;
+        tourType = type;
+        index = 0;
+        isOpen = true;
+        renderStep();
+        return isOpen;
+    }
+
+    function startMandatoryTour(type, steps, options) {
+        options = options || {};
+        if (typeof type !== "string" || !type || !Array.isArray(steps) || !steps.length) return false;
+        if (isOpen) {
+            if (!options.force) return false;
+            close(false);
+        }
+        if (arenaIsOpen() && options.allowArena !== true) return false;
+        mandatoryTask = {
+            type: type,
+            steps: steps,
+            allowArena: options.allowArena === true,
+            onComplete: typeof options.onComplete === "function" ? options.onComplete : null,
+            retryTimer: null
+        };
         tourType = type;
         index = 0;
         isOpen = true;
@@ -665,6 +737,32 @@
     nextBtn.addEventListener("click", function () {
         if (!isOpen) return;
         const step = currentSteps()[index];
+        if (mandatoryTask) {
+            if (step.action === "navigate") {
+                if (!activeTarget || !isVisible(activeTarget) || activeTarget.disabled) {
+                    availabilityEl.textContent = step.failMessage || "Это действие пока недоступно. Выполни предыдущие условия и попробуй снова.";
+                    return;
+                }
+                activeTarget.click();
+                const delay = Math.max(120, Number(step.advanceDelay) || 350);
+                if (advanceTimer) window.clearTimeout(advanceTimer);
+                advanceTimer = window.setTimeout(function () {
+                    advanceTimer = null;
+                    if (isOpen && mandatoryTask) advance();
+                }, delay);
+                return;
+            }
+            if (typeof step.check === "function") {
+                let complete = false;
+                try { complete = step.check() === true; } catch (_error) { complete = false; }
+                if (!complete) {
+                    availabilityEl.textContent = step.failMessage || "Действие ещё не выполнено. Закончи его и нажми «Проверить».";
+                    return;
+                }
+            }
+            advance();
+            return;
+        }
         if (step.action === "navigate" && activeTarget && isVisible(activeTarget)) {
             activeTarget.click();
             return;
@@ -677,16 +775,16 @@
     });
 
     skipBtn.addEventListener("click", function () {
-        if (!isOpen) return;
+        if (!isOpen || mandatoryTask) return;
         close(true);
     });
     closeBtn.addEventListener("click", function () {
-        if (!isOpen) return;
+        if (!isOpen || mandatoryTask) return;
         close(true);
     });
 
     document.addEventListener("click", function (event) {
-        if (!isOpen || !activeTarget) return;
+        if (!isOpen || mandatoryTask || !activeTarget) return;
         const step = currentSteps()[index];
         if (!step.action) return;
         if (activeTarget === event.target || activeTarget.contains(event.target)) {
@@ -702,10 +800,14 @@
 
     document.addEventListener("keydown", function (event) {
         if (!isOpen) return;
+        if (event.key === "Escape" && mandatoryTask) {
+            event.preventDefault();
+            return;
+        }
         if (event.key === "Escape") {
             event.preventDefault();
             close(true);
-        } else if (event.key === "ArrowRight" && tourType !== "bossArena") {
+        } else if (event.key === "ArrowRight" && tourType !== "bossArena" && !mandatoryTask) {
             event.preventDefault();
             advance();
         }
@@ -818,8 +920,11 @@
     window.MBTutorial = {
         version: VERSION,
         start: function (options) { return startIntro(options); },
-        close: function () { close(true); },
+        close: function () { if (!mandatoryTask) close(true); },
         isOpen: function () { return isOpen; },
+        isMandatory: function () { return !!mandatoryTask; },
+        startMandatoryTour: startMandatoryTour,
+        cancelMandatoryTour: function () { if (mandatoryTask) close(false); },
         hasCheckpointOrPastProgress: hasCheckpointOrPastProgress,
         showBossHelp: function () { return startBossArenaTour(pendingBossArena || {}); },
         registerSection: function (type, steps) {
