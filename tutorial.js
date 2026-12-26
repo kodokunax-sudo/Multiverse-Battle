@@ -194,8 +194,6 @@
         "#mbTutorialHaloBadge{position:absolute;top:-13px;left:-13px;display:flex;align-items:center;justify-content:center;width:25px;height:25px;border:2px solid #fff;border-radius:50%;background:#147dbb;color:#fff;font-size:11px;font-weight:1000;box-shadow:0 0 13px rgba(72,185,255,.7);}",
         "@keyframes mbTutorialPulse{0%,100%{box-shadow:0 0 0 3px rgba(81,185,255,.12),0 0 15px rgba(88,200,255,.35)}50%{box-shadow:0 0 0 8px rgba(81,185,255,.07),0 0 25px rgba(88,200,255,.65)}}",
         ".mb-tutorial-focus{outline:2px solid rgba(120,216,255,.88)!important;outline-offset:4px!important;}",
-        "#mbBossTutorialButton{position:absolute;top:max(10px,env(safe-area-inset-top));right:10px;z-index:45;padding:7px 10px;border:1px solid rgba(130,210,255,.65);border-radius:20px;background:rgba(13,28,47,.88);color:#dff5ff;font:900 11px Nunito,Arial,sans-serif;box-shadow:0 0 14px rgba(60,170,230,.22);cursor:pointer;pointer-events:auto;}",
-        "#mbBossTutorialButton:active{transform:scale(.97)}",
         "@media(max-width:600px){#mbTutorialPanel{width:min(270px,calc(100vw - 24px));max-height:28vh;padding:10px 11px;}#mbTutorialTitle{font-size:14px;}#mbTutorialText{font-size:10px;line-height:1.35;}#mbTutorialAvailability{font-size:9px;}#mbTutorialPanel.mb-tutorial-boss{width:min(220px,calc(100vw - 24px));max-height:23vh;padding:9px 10px;}#mbTutorialPanel.mb-tutorial-boss #mbTutorialText{font-size:9px;}.mb-tutorial-chip{font-size:9px;padding:4px 6px;}}",
         "@media(prefers-reduced-motion:reduce){#mbTutorialHalo{animation:none}.mb-tutorial-dot{transition:none}}"
     ].join("");
@@ -645,27 +643,6 @@
         startBossNotice(pendingBossNotice);
     }
 
-    function ensureBossHelpButton() {
-        const arena = document.getElementById("arenaOverlay");
-        if (!arena) return;
-        let button = document.getElementById("mbBossTutorialButton");
-        if (button && button.parentNode === arena) return;
-        if (button) button.remove();
-        button = document.createElement("button");
-        button.type = "button";
-        button.id = "mbBossTutorialButton";
-        button.textContent = "❔ ПОДСКАЗКИ";
-        button.setAttribute("aria-label", "Открыть визуальные подсказки боя с боссом");
-        button.addEventListener("click", function () {
-            if (isOpen && tourType === "bossArena") {
-                close(false);
-                return;
-            }
-            startBossArenaTour(pendingBossArena || {});
-        });
-        arena.appendChild(button);
-    }
-
     function startBossArenaTour(detail) {
         if (isOpen || !arenaIsOpen()) return false;
         const arena = document.getElementById("arenaOverlay");
@@ -679,10 +656,8 @@
     function handleBossArenaStarted(event) {
         const detail = event && event.detail ? event.detail : {};
         pendingBossArena = detail;
-        ensureBossHelpButton();
 
-        // ВАЖНО: никогда не запускаем обучающее окно автоматически во время боя.
-        // Подсказки доступны по кнопке в углу арены и не блокируют управление.
+        // Не запускаем обучающее окно автоматически во время боя.
         if (isOpen && tourType === "bossNotice") close(true);
         else if (isOpen && tourType !== "bossArena") close(false);
     }
@@ -837,12 +812,6 @@
     });
 
     window.addEventListener("mb:boss-arena-started", handleBossArenaStarted);
-
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", ensureBossHelpButton, { once: true });
-    } else {
-        ensureBossHelpButton();
-    }
 
     installMasteryHook();
 
