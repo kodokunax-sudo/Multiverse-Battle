@@ -3312,7 +3312,7 @@ function loseArena() {
     if (typeof resetAllSupers === 'function') resetAllSupers();
     sfxArenaDeath(); arenaShake = 25; screenFlash = 25; screenFlashColor = "#ff0000";
     for (var j = 0; j < 60; j++) { var angle = Math.random() * Math.PI * 2; arenaParticles.push({ x: heart.x, y: heart.y, vx: Math.cos(angle) * 12, vy: Math.sin(angle) * 12, life: 40, maxLife: 40, color: "#ff0000", size: 3 + Math.random() * 6 }); }
-    setTimeout(function() { stopArena(); if (typeof playerHp !== 'undefined') playerHp = 0; if (typeof defeat === 'function') defeat(); }, 1200);
+    setTimeout(function() { stopArena(); if (typeof playerHp !== 'undefined') playerHp = 0; if (typeof defeat === 'function') defeat(true); }, 1200);
 }
 
 // ★★★ ФИКС: Белоус 10% поглощение + Такаба ★★★
