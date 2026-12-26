@@ -2999,7 +2999,21 @@ n        }
             ls2RecentAttackNames.push(name);
             if(ls2RecentAttackNames.length>5) ls2RecentAttackNames.shift();
         }
-        if (name === "Бег по лезвию") {
+        if (name === "Шипы Прайма") {
+            // Шипы выдвигаются из поверхности тела и опасны только при касании кончиков.
+            var surfaceSpikeCount = 8;
+            for (var surfaceIndex = 0; surfaceIndex < surfaceSpikeCount; surfaceIndex++) {
+                var surfaceAngle = surfaceIndex / surfaceSpikeCount * Math.PI * 2;
+                livingStoneAttacks.push({
+                    type:"surface_spike", angle:surfaceAngle, height:0,
+                    maxHeight:24 + (surfaceIndex % 3) * 4,
+                    warningTimer:18 + (surfaceIndex % 4) * 5,
+                    stayTimer:0, hitCooldown:0, damage:12, superStoneAttack:true
+                });
+            }
+            if (typeof playArenaSound === "function") playArenaSound(105,"sawtooth",0.22,0.065);
+            ls2CombatText("ШИПЫ ПРАЙМА: НЕ ПРИБЛИЖАЙСЯ!", "#d9b89e", 92);
+        } else if (name === "Бег по лезвию") {
             ls2BossDash = {type:"blade", step:0, timer:0, fromX:b.x, fromY:b.y,
                 targets:[{x:75,y:145},{x:328,y:185},{x:145,y:108}]};
             ls2CombatText("БЕГ ПО ЛЕЗВИЮ", "#91ffb0", 95);
@@ -3191,6 +3205,7 @@ n        }
             { name: "Пустая оболочка", w: 0.68 + (ls2BossHitCount > 8 ? 0.52 : 0) + (ls2DodgeStreak > 0 ? 0.25 : 0) },
             { name: "Рикошетное уклонение", w: 0.82 + (staysStill ? 0.62 : 0) + (movesSideways ? 0.22 : 0) },
             { name: "Гравитационный бумеранг", w: 0.86 + (speed < 0.8 ? 0.5 : 0) + (campsInLane ? 0.3 : 0) },
+            { name: "Шипы Прайма", w: 0.76 + (Math.hypot(p.x - b.x, p.y - b.y) < 155 ? 0.9 : 0) },
             { name: "Ты гонишься за мной", w: (hpRatio < 0.22 ? 2.15 : 0.52) + (speed > 2.4 ? 0.3 : 0) }
         ];
         if (window.__mbLS2AfterChase === true &&
