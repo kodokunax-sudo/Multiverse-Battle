@@ -558,7 +558,12 @@ function handleKenTap(target,now){
 }
 function tryArtifactParry(x,y,source,kind,now){
   if(!S.artifactEquipped||S.artifactStage||S.parryCharges<=0||now<S.parryReadyAt||S.parryActive||S.kenDash)return false;
-  var p=S.player,reach=p.size*1.5+(kind==="vortex"?VORTEX_HIT_RADIUS:(source.hitRadius||source.size*.5));
+  var p=S.player;
+  // Для молнии область парирования должна пересечься с самой отметкой,
+  // а не сравниваться с NaN из отсутствующего source.size.
+  var sourceRadius=kind==="vortex"?VORTEX_HIT_RADIUS:
+    (Number(source.hitRadius)||Number(source.size)*.5||Number(source.radius)||0);
+  var reach=p.size*1.5+sourceRadius;
   if(Math.hypot(x-p.x,y-p.y)>reach||source.parryChecked)return false;
   source.parryChecked=true;
   // Суперпэрри: фиксированное окно повышенного шанса; успешные парирования продлевают его.
@@ -835,13 +840,18 @@ function updateAttack(now,dt) {
       else if(trajectoryMarks.length)mark=trajectoryMarks[0];
       if(mark){
         mark.struck=true;mark.lightningAt=now;
-        if(S.artifactEquipped&&tryArtifactParry(mark.x,mark.y,mark,"lightning",now)){
-          if(S.superParryUntil>now){
-            S.superParryNextSlash={source:"purple-lightning",at:now};
-          }
-        }else if(Math.hypot(player().x-mark.x,player().y-mark.y)<=mark.radius+Math.max(4,player().hitbox)){
+        var lightningParried=!!(S.artifactEquipped&&tryArtifactParry(mark.x,mark.y,mark,"lightning",now));
+        var lightningTouchesPlayer=Math.hypot(player().x-mark.x,player().y-mark.y)<=mark.radius+Math.max(4,player().hitbox);
+        if(lightningParried){
+          // Только суперпэрри усиливает следующий разрез; обычное парирование
+          // молнии защищает от урона и оглушения, но не даёт усиление.
+          if(S.superParryUntil>now)S.superParryNextSlash={source:"purple-lightning",at:now};
+          // Отбрасывание сохраняется даже при успешном парировании.
+          player().vx+=(Math.random()<.5?-1:1)*8;
+          player().vy*=.35;
+        }else if(lightningTouchesPlayer){
           damagePlayer(player().maxHp*(mark.damage||.03),false,true,mark);S.stunUntil=Math.max(S.stunUntil||0,now+200);
-          // Молния резко отбрасывает сердце в случайную сторону по горизонтали.
+          // При обычном попадании молния наносит урон, оглушает и отбрасывает сердце.
           player().vx+=(Math.random()<.5?-1:1)*8;
           player().vy*=.35;
         }
