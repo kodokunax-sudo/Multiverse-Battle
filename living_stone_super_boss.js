@@ -1930,6 +1930,7 @@ n        }
             phase: "dialogue",
             elapsedFrames: 0,
             songElapsedMs: 0,
+            fallbackSongElapsedMs: 0,
             musicStarted: false,
             musicUnavailable: false,
             dialogueIndex: 0,
@@ -2067,13 +2068,15 @@ n        }
         window.__mbLS2RageFinaleActive = true;
         window.__mbLS2RageElapsedFrames = rage.elapsedFrames;
         window.__mbLS2RagePhase = rage.phase;
+        // Advance a monotonic fallback clock as well. Some browsers keep an Audio
+        // element alive after play() was rejected, which otherwise froze the QTE forever.
+        rage.fallbackSongElapsedMs += step * (1000 / 60);
+        rage.songElapsedMs = Math.max(rage.songElapsedMs, rage.fallbackSongElapsedMs);
         if (ls2RageMusic && rage.musicStarted) {
             var audioTime = Number(ls2RageMusic.currentTime);
             if (Number.isFinite(audioTime) && audioTime >= 0) {
                 rage.songElapsedMs = Math.max(rage.songElapsedMs, audioTime * 1000);
             }
-        } else if (rage.musicUnavailable) {
-            rage.songElapsedMs += step * (1000 / 60);
         }
         rage.auraPulse += step * 0.12;
         if (typeof finalCracksLevel !== "undefined") {
@@ -2237,6 +2240,17 @@ n        }
             rage.qteFramesLeft -= step;
             if (rage.qteFramesLeft <= 0) ls2FinishRageQte(false);
         }
+        window.__mbLS2RagePhase = rage.phase;
+        window.__mbLS2RageTargets = rage.targets;
+        window.__mbLS2RageClicks = rage.clicks;
+        window.__mbLS2RageQteFramesLeft = rage.qteFramesLeft;
+        window.__mbLS2RageMeteor = rage.meteor ? {
+            x: rage.meteor.x, y: rage.meteor.y, frame: rage.meteor.frame,
+            duration: rage.meteor.duration, rotation: rage.meteor.rotation
+        } : null;
+        window.__mbLS2RageMeteorImpacted = !!rage.meteorImpacted;
+        window.__mbLS2RageMeteorImpactX = rage.meteorImpactX;
+        window.__mbLS2RageAuraPulse = rage.auraPulse;
     }
     function ls2DrawRageMeteor(c, rage, reduced) {
         if (!rage.meteor || rage.meteorImpacted) return;
@@ -2607,6 +2621,7 @@ n        }
                 Math.max(0, 51 - rage.songElapsedMs / 1000).toFixed(1) + "с ДО АТАКИ", 200, 34);
             c.restore();
         }
+        window.__mbLS2RageEffectsCanvasDrawn = true;
     };
 
     function ls2RemoveBackstoryMusicRetry() {
