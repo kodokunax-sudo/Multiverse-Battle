@@ -260,7 +260,7 @@
 
         // The player's landing and the train's departure are separate timelines.
         // Keep every carriage visible until the rear edge of the last wagon clears the scene.
-        var lastCarClearZ = 1.13 + (trainCarCount - 1) * trainCarSpacing + trainCarSpacing * 0.5;
+        var lastCarClearZ = TRAIN_DEPTH_MAX + (trainCarCount - 1) * trainCarSpacing + trainCarSpacing * 0.5;
         var remainingDistance = 0;
         for (var routeIndex = 0; routeIndex < trainRideLanes.length; routeIndex++) {
             var routeFrontZ = trainRideStartZ + trainRideTravel + (Number(trainRideLanes[routeIndex].offset) || 0);
@@ -352,7 +352,7 @@
         return obstacles.some(function (ob) {
             if (ob.type !== "train" || ob.mounted || ob.lane !== whichLane) return false;
             var rearClearZ = ob.z - (trainCarCount - 1) * trainCarSpacing - trainCarSpacing * 0.5;
-            return rearClearZ <= 1.13;
+            return rearClearZ <= TRAIN_DEPTH_MAX;
         });
     }
     function spawnPattern() {
@@ -673,7 +673,7 @@
                 }
             }
             var trainTailPassed = ob.type === "train" &&
-            ob.z - (trainCarCount - 1) * trainCarSpacing - trainCarSpacing * 0.5 > 1.13;
+            ob.z - (trainCarCount - 1) * trainCarSpacing - trainCarSpacing * 0.5 > TRAIN_DEPTH_MAX;
             if (!ob.mounted && (ob.type === "train" ? trainTailPassed : ob.z > 1.13)) {
                 obstacles.splice(i, 1);
             }
@@ -1388,14 +1388,19 @@
                     clamp((ob.z - TRAIN_LIFT_START_Z) / 0.14, 0, 1),
                     clamp((TRAIN_LIFT_END_Z - ob.z) / 0.13, 0, 1)
                 );
+                var cueProjection = primeTrainProjection(ob.lane, ob.z);
+                var cueX = cueProjection.x;
+                var cueY = cueProjection.bottom + 2 * cueProjection.scale;
+                var cueScale = cueProjection.scale;
                 c.save();c.globalAlpha=cueAlpha;
-                c.fillStyle="rgba(5,22,31,.92)";c.strokeStyle="#8dfff0";c.lineWidth=1.4*s;
-                c.fillRect(x-49*s,y-89*s,98*s,18*s);c.strokeRect(x-49*s,y-89*s,98*s,18*s);
-                c.fillStyle="#e4fff9";c.font="900 "+Math.max(7,9*s)+"px Arial";c.textAlign="center";c.textBaseline="middle";
-                c.fillText("↑ ПРЫГАЙ НА ВАГОН",x,y-80*s);
-                c.strokeStyle="#73fff0";c.lineWidth=1.2*s;
-                c.beginPath();c.moveTo(x,y-67*s);c.lineTo(x,y-59*s);c.lineTo(x-4*s,y-63*s);
-                c.moveTo(x,y-59*s);c.lineTo(x+4*s,y-63*s);c.stroke();c.restore();
+                c.fillStyle="rgba(5,22,31,.92)";c.strokeStyle="#8dfff0";c.lineWidth=1.4*cueScale;
+                c.fillRect(cueX-49*cueScale,cueY-89*cueScale,98*cueScale,18*cueScale);
+                c.strokeRect(cueX-49*cueScale,cueY-89*cueScale,98*cueScale,18*cueScale);
+                c.fillStyle="#e4fff9";c.font="900 "+Math.max(7,9*cueScale)+"px Arial";c.textAlign="center";c.textBaseline="middle";
+                c.fillText("↑ ПРЫГАЙ НА ВАГОН",cueX,cueY-80*cueScale);
+                c.strokeStyle="#73fff0";c.lineWidth=1.2*cueScale;
+                c.beginPath();c.moveTo(cueX,cueY-67*cueScale);c.lineTo(cueX,cueY-59*cueScale);c.lineTo(cueX-4*cueScale,cueY-63*cueScale);
+                c.moveTo(cueX,cueY-59*cueScale);c.lineTo(cueX+4*cueScale,cueY-63*cueScale);c.stroke();c.restore();
             }
             return;
         }
