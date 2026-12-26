@@ -451,7 +451,7 @@
 
     function tick(now) {
         if (!session || session.state !== "active") return;
-        var dt = Math.min(.06, Math.max(0, (now - session.lastFrameAt) / 1000));
+        var dt = Math.min(.25, Math.max(0, (now - session.lastFrameAt) / 1000));
         session.lastFrameAt = now;
         session.remaining = Math.max(0, STAGES[session.stage].duration - (now - session.startedAt));
 
