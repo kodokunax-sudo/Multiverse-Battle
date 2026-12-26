@@ -3230,7 +3230,7 @@
         var isPasswordStep = step === 'recovery-password';
 
         if (authForm) authForm.style.display = step ? 'none' : 'grid';
-        if (otpPanel) otpPanel.style.display = step ? 'block' : 'none';
+        if (otpPanel) otpPanel.style.display = step ? 'grid' : 'none';
         if (codeWrap) codeWrap.style.display = isCodeStep ? 'block' : 'none';
         if (passwordWrap) passwordWrap.style.display = isPasswordStep ? 'grid' : 'none';
         if (verifyButton) verifyButton.style.display = isCodeStep ? 'inline-flex' : 'none';
