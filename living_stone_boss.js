@@ -4160,6 +4160,32 @@ function livingStoneRenderLoop() {
             ctx.restore();
         }
 
+        var emergencyMeteorFragments = Array.isArray(window.__mbLS2RageMeteorFragments)
+            ? window.__mbLS2RageMeteorFragments : [];
+        for (var emergencyShardIndex = 0; emergencyShardIndex < emergencyMeteorFragments.length; emergencyShardIndex++) {
+            var emergencyShard = emergencyMeteorFragments[emergencyShardIndex];
+            var emergencySize = Math.max(2, Number(emergencyShard.size) || 8);
+            ctx.save();
+            ctx.translate(Number(emergencyShard.x) || 0, Number(emergencyShard.y) || 0);
+            ctx.rotate(Number(emergencyShard.rotation) || 0);
+            ctx.globalAlpha = Math.max(0, Math.min(1, Number(emergencyShard.alpha) || 0));
+            ctx.fillStyle = emergencyShard.color || "#80533f";
+            ctx.strokeStyle = "rgba(255,220,176,.82)";
+            ctx.lineWidth = Math.max(1, emergencySize * .09);
+            ctx.shadowColor = "#ff9b5b";
+            ctx.shadowBlur = 8;
+            ctx.beginPath();
+            ctx.moveTo(-emergencySize, -emergencySize * .28);
+            ctx.lineTo(-emergencySize * .35, -emergencySize);
+            ctx.lineTo(emergencySize * .72, -emergencySize * .56);
+            ctx.lineTo(emergencySize, emergencySize * .3);
+            ctx.lineTo(emergencySize * .12, emergencySize);
+            ctx.lineTo(-emergencySize * .8, emergencySize * .48);
+            ctx.closePath();
+            ctx.fill(); ctx.stroke();
+            ctx.restore();
+        }
+
         if (window.__mbLS2RageMeteorImpacted) {
             var impactX = Number(window.__mbLS2RageMeteorImpactX) || 200;
             var impactPhase = Math.max(0, 1 - (Number(window.__mbLS2RageElapsedFrames) || 0) % 24 / 24);
