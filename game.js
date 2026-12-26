@@ -2083,6 +2083,83 @@ function loadGameData(d) {
             card.sellPrice = 0;
         }
     });
+
+    // Нормализуем урон и HP уже сохранённых карт по тем же правилам, что и шаблоны.
+    // Секретки используют шаг 5; остальные персонажи — ближайшее чётное значение или кратное 5.
+    function mbNormalizeCharacterStat(value, rarity) {
+        var number = Number(value);
+        if (!Number.isFinite(number) || number <= 0) return value;
+        if (rarity === "Секретная") return Math.max(5, Math.round(number / 5) * 5);
+        if (number % 5 === 0 || number % 2 === 0) return number;
+
+        var candidates = [
+            Math.max(2, Math.floor(number / 2) * 2),
+            Math.max(2, Math.ceil(number / 2) * 2)
+        ];
+        var lowerFive = Math.floor(number / 5) * 5;
+        var upperFive = Math.ceil(number / 5) * 5;
+        if (lowerFive >= 5) candidates.push(lowerFive);
+        if (upperFive >= 5) candidates.push(upperFive);
+        candidates.sort(function(a, b) {
+            return Math.abs(a - number) - Math.abs(b - number) || a - b;
+        });
+        return candidates[0];
+    }
+
+    myCards.forEach(function(card) {
+        if (!card) return;
+        var rarity = card.rarity || "";
+        if (!rarity && typeof customCardTemplates !== "undefined") {
+            Object.keys(customCardTemplates).some(function(group) {
+                var match = (customCardTemplates[group] || []).find(function(template) {
+                    return template && template.name === card.name;
+                });
+                if (match) { rarity = group; return true; }
+                return false;
+            });
+        }
+
+        var statsChanged = false;
+        ["damage", "hp"].forEach(function(stat) {
+            if (!Number.isFinite(Number(card[stat])) || Number(card[stat]) <= 0) return;
+            var normalized = mbNormalizeCharacterStat(Number(card[stat]), rarity);
+            if (normalized !== Number(card[stat])) {
+                card[stat] = normalized;
+                statsChanged = true;
+            }
+        });
+        if (!statsChanged) return;
+
+        // Синхронизируем накопленные бонусы Карса с округлёнными характеристиками,
+        // чтобы следующий прирост не возвращал старые значения.
+        if (card.name === "Карс (Высшее существо)") {
+            var karsTemplate = (customCardTemplates["Секретная"] || []).find(function(t) {
+                return t && t.name === card.name;
+            });
+            var karsBaseHp = Number(card._mbKarsBaseHp) > 0
+                ? Number(card._mbKarsBaseHp) : Math.max(0.000001, Number(karsTemplate && karsTemplate.hp) || 490);
+            var karsBaseDamage = Number(card._mbKarsBaseDamage) > 0
+                ? Number(card._mbKarsBaseDamage) : Math.max(0.000001, Number(karsTemplate && karsTemplate.damage) || 310);
+            card._mbKarsBaseHp = karsBaseHp;
+            card._mbKarsBaseDamage = karsBaseDamage;
+            card._mbKarsHpGrowthBonus = Math.max(0, Number(card.hp) / karsBaseHp - 1);
+            card._mbKarsDamageGrowthBonus = Math.max(0, Number(card.damage) / karsBaseDamage - 1);
+        }
+
+        // DrinkTea2Win тоже накапливает HP за победы. Пересчитываем бонус
+        // после округления, не сбрасывая уже полученный рост.
+        if (card.name === "DrinkTea2Win") {
+            var teaTemplate = (customCardTemplates["Пасхалка"] || []).find(function(t) {
+                return t && t.name === card.name;
+            });
+            var teaBaseHp = Number(card._drinkTeaBaseHp) > 0
+                ? Number(card._drinkTeaBaseHp) : Math.max(0.000001, Number(teaTemplate && teaTemplate.hp) || 550);
+            card._drinkTeaBaseHp = teaBaseHp;
+            card._drinkTeaGrowthBonus = Math.max(0, Number(card.hp) / teaBaseHp - 1);
+        }
+        window._needSave = true;
+    });
+
     team = d.team || []; 
     afkTeam = d.afkTeam || []; 
     points = d.points || 100; 
