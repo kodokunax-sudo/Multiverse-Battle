@@ -4027,12 +4027,112 @@ function livingStoneRenderLoop() {
     }
     ctx.restore();
 
-    // Composite after restoring the base canvas state. This prevents transforms,
-    // clipping, alpha or blend settings left by another renderer from hiding the
-    // Prime's dialogue, meteor and QTE overlay.
+    // Composite after restoring the base canvas state. Other renderers can no longer
+    // leave a transform, clip, alpha or blend mode that hides the finale.
+    if (window.__mbLS2RageFinaleActive === true) window.__mbLS2RageEffectsCanvasDrawn = false;
     if (typeof window.MBDrawLivingStoneSuperRageFinale === "function") {
         try { window.MBDrawLivingStoneSuperRageFinale(ctx); }
         catch (rageDrawError) { console.error("[LS PRIME RAGE] final composite error:", rageDrawError); }
+    }
+
+    // Independent emergency renderer: keeps the dialogue, meteor and QTE visible
+    // even if an effect in the full cinematic renderer throws on a particular device.
+    if (window.__mbLS2RageFinaleActive === true &&
+        window.__mbLS2RageEffectsCanvasDrawn !== true) {
+        ctx.save();
+        if (typeof ctx.setTransform === "function") ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = "source-over";
+        ctx.shadowBlur = 0;
+
+        var fallbackPulse = 1 + Math.sin((Number(window.__mbLS2RageAuraPulse) || 0) * 0.8) * 0.08;
+        var fallbackAura = ctx.createRadialGradient(200, 108, 12, 200, 108, 148 * fallbackPulse);
+        fallbackAura.addColorStop(0, "rgba(255,80,42,.32)");
+        fallbackAura.addColorStop(0.55, "rgba(235,50,30,.16)");
+        fallbackAura.addColorStop(1, "rgba(255,50,20,0)");
+        ctx.fillStyle = fallbackAura;
+        ctx.beginPath(); ctx.arc(200, 108, 148 * fallbackPulse, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "rgba(255,126,80,.9)"; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(200, 108, 62 + Math.sin((Number(window.__mbLS2RageAuraPulse) || 0) * 0.6) * 8, 0, Math.PI * 2); ctx.stroke();
+
+        var fallbackMeteor = window.__mbLS2RageMeteor;
+        if (fallbackMeteor && !window.__mbLS2RageMeteorImpacted) {
+            var meteorScale = 0.55 + Math.min(1, (Number(fallbackMeteor.frame) || 0) / Math.max(1, Number(fallbackMeteor.duration) || 120)) * 1.55;
+            ctx.save();
+            ctx.translate(Number(fallbackMeteor.x) || 200, Number(fallbackMeteor.y) || -100);
+            ctx.rotate(Number(fallbackMeteor.rotation) || 0);
+            var meteorTrail = ctx.createLinearGradient(0, -180 * meteorScale, 0, 20 * meteorScale);
+            meteorTrail.addColorStop(0, "rgba(255,70,28,0)");
+            meteorTrail.addColorStop(.6, "rgba(255,95,37,.48)");
+            meteorTrail.addColorStop(1, "rgba(255,235,178,.96)");
+            ctx.fillStyle = meteorTrail;
+            ctx.beginPath(); ctx.moveTo(-34 * meteorScale, 8); ctx.lineTo(-18 * meteorScale, -180 * meteorScale);
+            ctx.lineTo(15 * meteorScale, -155 * meteorScale); ctx.lineTo(38 * meteorScale, 8);
+            ctx.closePath(); ctx.fill();
+            var meteorGradient = ctx.createRadialGradient(-12 * meteorScale, -20 * meteorScale, 2, 0, 0, 62 * meteorScale);
+            meteorGradient.addColorStop(0, "#f5d4ad"); meteorGradient.addColorStop(.45, "#8a5c43"); meteorGradient.addColorStop(1, "#261814");
+            ctx.fillStyle = meteorGradient; ctx.strokeStyle = "#ffe0bd"; ctx.lineWidth = 3;
+            ctx.shadowColor = "#ff663d"; ctx.shadowBlur = 24;
+            ctx.beginPath(); ctx.moveTo(-48*meteorScale,-18*meteorScale); ctx.lineTo(-32*meteorScale,-52*meteorScale);
+            ctx.lineTo(4*meteorScale,-66*meteorScale); ctx.lineTo(48*meteorScale,-28*meteorScale);
+            ctx.lineTo(42*meteorScale,24*meteorScale); ctx.lineTo(8*meteorScale,52*meteorScale);
+            ctx.lineTo(-42*meteorScale,30*meteorScale); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.restore();
+        }
+        if (window.__mbLS2RageMeteorImpacted) {
+            var impactX = Number(window.__mbLS2RageMeteorImpactX) || 200;
+            var impactPhase = Math.max(0, 1 - (Number(window.__mbLS2RageElapsedFrames) || 0) % 24 / 24);
+            ctx.strokeStyle = "rgba(255,230,178,.9)"; ctx.lineWidth = 5;
+            ctx.beginPath(); ctx.ellipse(impactX, 420, 60 + (1 - impactPhase) * 125, 12 + (1 - impactPhase) * 24, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = "rgba(255,104,55,.88)"; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.ellipse(impactX, 420, 38 + (1 - impactPhase) * 82, 8 + (1 - impactPhase) * 15, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.globalAlpha = .7;
+            ctx.fillStyle = "rgba(255,110,56,.2)";
+            ctx.beginPath(); ctx.ellipse(impactX, 426, 116, 22, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = 1;
+        }
+
+        var fallbackDialogue = String(window.__mbLS2RageDialogueActive ? (window.__mbLS2RageDialogueText || "") : "");
+        if (fallbackDialogue) {
+            var fallbackWords = fallbackDialogue.split(/\s+/), fallbackLines = [], fallbackLine = "";
+            ctx.font = "900 11px Arial,sans-serif";
+            for (var fd = 0; fd < fallbackWords.length; fd++) {
+                var nextFallbackLine = fallbackLine ? fallbackLine + " " + fallbackWords[fd] : fallbackWords[fd];
+                if (fallbackLine && ctx.measureText(nextFallbackLine).width > 338) {
+                    fallbackLines.push(fallbackLine); fallbackLine = fallbackWords[fd];
+                } else fallbackLine = nextFallbackLine;
+            }
+            if (fallbackLine) fallbackLines.push(fallbackLine);
+            var fallbackBoxH = Math.min(128, 28 + fallbackLines.length * 15);
+            ctx.fillStyle = "rgba(8,2,4,.97)"; ctx.fillRect(13, 245, 374, fallbackBoxH);
+            ctx.strokeStyle = "#ff704c"; ctx.lineWidth = 2; ctx.strokeRect(13, 245, 374, fallbackBoxH);
+            ctx.fillStyle = "#ffb18f"; ctx.font = "900 9px Arial,sans-serif";
+            ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText("ЖИВОЙ КАМЕНЬ ПРАЙМ", 22, 255);
+            ctx.fillStyle = "#fff0e7"; ctx.font = "900 11px Arial,sans-serif"; ctx.textAlign = "center";
+            for (var fli = 0; fli < fallbackLines.length; fli++) {
+                ctx.fillText(fallbackLines[fli], 200, 267 + fli * 15);
+            }
+        }
+
+        if (window.__mbLS2RagePhase === "qte") {
+            var fallbackClicks = Math.max(0, Number(window.__mbLS2RageClicks) || 0);
+            var fallbackSeconds = Math.max(0, Number(window.__mbLS2RageQteFramesLeft) || 0) / 60;
+            ctx.fillStyle = "rgba(8,3,5,.96)"; ctx.fillRect(15, 16, 370, 55);
+            ctx.strokeStyle = "#ff704d"; ctx.lineWidth = 2; ctx.strokeRect(15, 16, 370, 55);
+            ctx.fillStyle = "#fff0e8"; ctx.font = "900 14px Arial,sans-serif"; ctx.textAlign = "center";
+            ctx.fillText("ПОПАДАНИЯ: " + fallbackClicks + " / 100", 200, 35);
+            ctx.fillStyle = "#ffb39a"; ctx.font = "900 12px Arial,sans-serif";
+            ctx.fillText("ВРЕМЯ: " + fallbackSeconds.toFixed(1) + "с", 200, 55);
+            var fallbackTargets = Array.isArray(window.__mbLS2RageTargets) ? window.__mbLS2RageTargets : [];
+            for (var ft = 0; ft < fallbackTargets.length; ft++) {
+                var t = fallbackTargets[ft];
+                ctx.strokeStyle = "#fff0e7"; ctx.lineWidth = 2.5; ctx.fillStyle = "rgba(255,86,56,.22)";
+                ctx.beginPath(); ctx.arc(t.x, t.y, 23, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = "#fff"; ctx.font = "900 13px Arial,sans-serif";
+                ctx.fillText(String((Number(t.slot) || 0) + 1), t.x, t.y + 4);
+            }
+        }
+        ctx.restore();
     }
     if (!hybridLoopActive) livingStoneAnimFrame = requestAnimationFrame(livingStoneRenderLoop);
 }
