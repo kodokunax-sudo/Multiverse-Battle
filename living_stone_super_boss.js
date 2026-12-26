@@ -1919,6 +1919,10 @@ n        }
         window.__mbLS2RagePhase = success ? "won" : "failed";
         ls2RemoveRagePointer();
         if (success) {
+            // Adaimura's Decorator belongs to the post-QTE victory sequence.
+            // Start it only after the 100-hit QTE has been completed.
+            ls2StartBackstoryMusic(10000);
+            ls2StopRageMusic();
             if (typeof window.MBLivingStoneSuperNativeVictory === "function") {
                 window.MBLivingStoneSuperNativeVictory();
             }
@@ -2216,12 +2220,11 @@ n        }
         if (typeof window.MBStopWaystarCompanion === "function") {
             try { window.MBStopWaystarCompanion(); } catch (e) {}
         }
-        // Original Prime backstory theme: fade in Adaimura's Decorator at the 5% HP reveal.
-        // Keep the QTE track running silently from this same timestamp so its 51s cue stays aligned.
+        // Standing Here I Realize returns at the 5% HP reveal and carries the narration and QTE.
+        // Adaimura's Decorator is reserved for the post-QTE victory sequence.
         ls2BeginBossMusicFadeOut(10000);
         ls2StopBackstoryMusic();
-        ls2StartRageMusic(true);
-        ls2StartBackstoryMusic(10000);
+        ls2StartRageMusic(false);
         if (typeof livingStoneShake !== "undefined") livingStoneShake = 18;
         if (typeof livingStoneScreenFlash !== "undefined") {
             livingStoneScreenFlash = 16;
@@ -2662,10 +2665,8 @@ n        }
             window.__mbLS2RageDialogueText = "";
             if (!rage.rageStarted) {
                 rage.rageStarted = true;
-                // End the origin-story track and reveal the already-synchronized rage theme.
-                ls2BeginBackstoryMusicFadeOut(900);
+                // Keep Standing Here I Realize uninterrupted as the narration ends and the QTE begins.
                 window.__mbExclusiveBossMusicOwner = "living_stone_rage_finale";
-                rage.musicFadeIn = { elapsedMs: 0, durationMs: 1300, targetVolume: 0.84 };
                 rage.phase = rage.qteStarted ? "qte" : "rage";
                 if (typeof livingStoneShake !== "undefined") livingStoneShake = Math.max(livingStoneShake, 34);
                 if (typeof livingStoneScreenFlash !== "undefined") {
