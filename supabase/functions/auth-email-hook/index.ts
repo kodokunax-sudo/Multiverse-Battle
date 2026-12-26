@@ -19,7 +19,7 @@ const escapeHtml = (value: string) =>
 const isEmail = (value: unknown): value is string =>
   typeof value === "string" &&
   value.length <= 254 &&
-  /^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(value);
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
 const OTP_MESSAGES: Record<string, { subject: string; heading: string; body: string }> = {
   signup: {
