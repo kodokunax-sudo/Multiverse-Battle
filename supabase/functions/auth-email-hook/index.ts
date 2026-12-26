@@ -123,7 +123,13 @@ async function sendEmail(
 ) {
   const apiKey = Deno.env.get("RESEND_API_KEY");
   const from = Deno.env.get("EMAIL_FROM");
-  if (!apiKey || !from) throw new Error("EMAIL_PROVIDER_NOT_CONFIGURED");
+  if (!apiKey || !from) {
+    console.error("Auth email provider configuration is incomplete", {
+      hasResendApiKey: Boolean(apiKey),
+      hasEmailFrom: Boolean(from),
+    });
+    throw new Error("EMAIL_PROVIDER_NOT_CONFIGURED");
+  }
 
   const safeHeading = escapeHtml(heading);
   const safeBody = escapeHtml(body);
@@ -147,15 +153,25 @@ async function sendEmail(
     'Не сообщай этот код другим. Если ты не запрашивал это действие, просто проигнорируй письмо.</p>' +
     '</main></body></html>';
 
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to: [to], subject, html }),
-    signal: AbortSignal.timeout(3_000),
-  });
+  let response: Response;
+  try {
+    response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [to], subject, html }),
+      signal: AbortSignal.timeout(8_000),
+    });
+  } catch (error) {
+    console.error("Auth email provider request failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    throw new Error("AUTH_EMAIL_PROVIDER_UNREACHABLE");
+  }
 
   if (!response.ok) {
-    console.error("Auth email provider rejected message", response.status);
+    console.error("Auth email provider rejected message", {
+      status: response.status,
+    });
     throw new Error("AUTH_EMAIL_DELIVERY_FAILED");
   }
 }
@@ -261,7 +277,11 @@ Deno.serve(async (req: Request) => {
 
     await sendEmail(to, template.subject, template.heading, template.body, otp);
     return json({});
-  } catch {
+  } catch (error) {
+    console.error("Auth email delivery failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+      errorCode: error instanceof Error ? error.message : "UNKNOWN",
+    });
     return json({ error: "Could not deliver auth email" }, 503, { "retry-after": "true" });
   }
 });
