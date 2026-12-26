@@ -1,44 +1,60 @@
 # Supabase Auth: шестизначные коды для регистрации и сброса пароля
 
-В клиентской части Multiverse Battle используются:
-- регистрация: `auth.signUp()` → `auth.verifyOtp({ email, token, type: 'email' })`;
-- сброс пароля: `auth.resetPasswordForEmail()` → `auth.verifyOtp({ email, token, type: 'recovery' })` → `auth.updateUser({ password })`.
+В Multiverse Battle уже реализован клиентский OTP-процесс:
 
-Чтобы Supabase присылал именно код, а не ссылку, в панели проекта открой **Authentication → Email Templates** и замени содержимое двух шаблонов.
+- Регистрация: `auth.signUp()` → `auth.verifyOtp({ email, token, type: 'email' })`.
+- Сброс пароля: `auth.resetPasswordForEmail()` → `auth.verifyOtp({ email, token, type: 'recovery' })` → `auth.updateUser({ password })`.
 
-## Confirm sign up
+## Почему приходила ссылка
 
-Полностью замени шаблон подтверждения регистрации на:
+Встроенная отправка Supabase использовала обычный шаблон с `{{ .ConfirmationURL }}`. В этом проекте нельзя рассчитывать на редактирование встроенных Auth-шаблонов: проект находится на Free и создан 10 октября 2026 года. По документации Supabase, для Free-проектов, созданных начиная с 3 июня 2026 года, редактирование шаблонов со встроенным почтовым сервисом ограничено.
 
-```html
-<h2>Подтверждение почты</h2>
-<p>Код для регистрации в Multiverse Battle:</p>
-<p style="font-size:28px;font-weight:700;letter-spacing:8px;">{{ .Token }}</p>
-<p>Введи этот код в игре. Если ты не создавал аккаунт, проигнорируй письмо.</p>
+При этом сам **Send Email Hook доступен на Free**. Поэтому решение не требует перехода на платный тариф: Auth передаёт событие в нашу Edge Function, а она отправляет OTP через существующую интеграцию Resend.
+
+## Уже сделано в проекте
+
+- Создана и развёрнута Edge Function `auth-email-hook`.
+- В ней проверяется подпись Supabase Standard Webhooks.
+- Для регистрации и сброса пароля отправляется ровно шестизначный код.
+- В письмах нет ссылок подтверждения.
+- Поддержаны остальные стандартные Auth-письма и уведомления, чтобы подключение Hook не ломало другие действия аккаунта.
+- JWT-проверка Edge Function отключена, как требуется для HTTP Hook до входа пользователя; вместо неё проверяется криптографическая подпись webhook.
+
+URL функции:
+
+```text
+https://pgawqdrnyhirqmeacdai.supabase.co/functions/v1/auth-email-hook
 ```
 
-## Reset password
+## Последний шаг: включить Send Email Hook в Supabase
 
-Полностью замени шаблон восстановления пароля на:
+Эту настройку нужно выполнить в панели Supabase. Доступный подключённый инструмент может развернуть Edge Function, но не может безопасно записать секрет проекта и включить Auth Hook.
 
-```html
-<h2>Сброс пароля</h2>
-<p>Код для сброса пароля в Multiverse Battle:</p>
-<p style="font-size:28px;font-weight:700;letter-spacing:8px;">{{ .Token }}</p>
-<p>Если ты не запрашивал сброс пароля, просто проигнорируй письмо.</p>
-```
+1. Открой проект **multiverse-battle** → **Authentication → Hooks**.
+2. Создай Hook типа **Send Email**, выбери **HTTP**.
+3. Вставь URL функции, указанный выше.
+4. Сгенерируй секрет Hook. Скопируй его целиком, включая префикс `v1,whsec_`.
+5. В **Edge Functions → Secrets** добавь секрет с именем `SEND_EMAIL_HOOK_SECRET` и значением из предыдущего шага. Код функции сам убирает префикс `v1,whsec_` перед проверкой подписи.
+6. Убедись, что в Edge Function Secrets также существуют `RESEND_API_KEY` и `EMAIL_FROM`. Они используются существующей функцией `send-email`; Auth Hook переиспользует их.
+7. Сохрани и включи Hook. Не проверяй регистрацию или сброс пароля, пока секрет не добавлен в Edge Function Secrets.
 
-В этих двух шаблонах не должно оставаться `{{ .ConfirmationURL }}` или ссылки подтверждения. Именно `{{ .Token }}` выводит шестизначный одноразовый код.
+Также проверь в **Authentication → Sign In / Providers → Email**, что провайдер Email включён и **Confirm email** активирован. Без подтверждения почты Supabase может сразу создать сессию и не отправить код регистрации.
 
-Дополнительно проверь в **Authentication → Sign In / Providers → Email**, что включено **Confirm email**. Если подтверждение выключено, Supabase создаёт сессию сразу и письмо с кодом регистрации не отправляется.
+Включённый Send Email Hook заменяет встроенную SMTP-отправку Auth-писем. Поэтому после его активации Supabase будет передавать Auth-письма в функцию, а Resend будет отправлять их без ссылок.
 
-## Важное ограничение бесплатной отправки писем
+## Проверка после включения
 
-Проект создан 10 октября 2026 года. По текущей документации Supabase, для проектов на Free, созданных начиная с 3 июня 2026 года, редактирование Auth email templates при использовании встроенного почтового сервиса недоступно. В таком случае сначала потребуется настроить собственный SMTP или Send Email Hook, либо использовать тариф, который позволяет редактировать шаблоны.
+Проверь два отдельных сценария:
 
-Функция `send-email`, уже существующая в проекте, отправляет игровые письма через Resend и сама по себе не подключена к Supabase Auth. Её нельзя считать обработчиком писем подтверждения или сброса без отдельного подключения Send Email Hook.
+- Регистрация нового адреса: должно прийти письмо с темой «Код подтверждения Multiverse Battle». Ввод шести цифр завершает регистрацию.
+- Восстановление существующего аккаунта: должно прийти письмо «Код для сброса пароля Multiverse Battle». После проверки кода игра предложит дважды ввести новый пароль.
 
-Официальные инструкции:
-- https://supabase.com/docs/guides/auth/auth-email-templates
-- https://supabase.com/docs/guides/auth/auth-email-passwordless
-- https://supabase.com/docs/guides/auth/auth-hooks/send-email-hook
+Если Hook включён, но секрет отсутствует или неверен, функция отклонит событие. Это намеренно: Auth не должен молча возвращаться к старому письму со ссылкой.
+
+## Официальные материалы Supabase
+
+- [Auth Hooks](https://supabase.com/docs/guides/auth/auth-hooks)
+- [Send Email Hook](https://supabase.com/docs/guides/auth/auth-hooks/send-email-hook)
+- [Custom Auth Emails with Resend](https://supabase.com/docs/guides/functions/examples/auth-send-email-hook-react-email-resend)
+- [Email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
+- [Passwordless email OTP](https://supabase.com/docs/guides/auth/auth-email-passwordless)
