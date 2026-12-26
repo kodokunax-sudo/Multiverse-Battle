@@ -2595,6 +2595,21 @@ n        }
             }
         }
         ls2UpdateRageMeteorSequence(rage, step);
+        // Publish a renderer-independent snapshot so the emergency canvas path
+        // can still show the Star and absorption beam if a cinematic effect fails.
+        window.__mbLS2RageWaystar = {
+            visible: !!rage.waystarVisible,
+            phase: rage.waystarPhase || "absent",
+            x: Number(rage.waystarX) || 200,
+            y: Number(rage.waystarY) || 350,
+            alpha: rage.waystarPhase === "vanish"
+                ? Math.max(0, Number(rage.waystarAlpha) || 0) : 1,
+            meteorX: rage.meteor ? Number(rage.meteor.x) || 200 : null,
+            meteorY: rage.meteor ? Number(rage.meteor.y) || 0 : null,
+            entranceFrame: Number(rage.waystarEntranceFrame) || 0,
+            entranceDuration: Number(rage.waystarEntranceDuration) || 72,
+            absorbFrame: Number(rage.meteorAbsorbFrame) || 0
+        };
         if (rage.meteorImpacted) {
             rage.meteorImpactAgeFrames = Math.max(0, rage.meteorImpactAgeFrames + step);
             if (rage.meteorImpactAgeFrames >= rage.meteorImpactFadeFrames) {
@@ -2978,10 +2993,42 @@ n        }
         }
         c.restore();
 
-        // Reuse the exact in-game Waystar model rather than a substitute icon.
+        // Reuse the exact in-game Waystar model. If its global Canvas context is
+        // unavailable on a device, draw a clear local fallback instead of nothing.
+        var waystarModelDrawn = false;
         if (typeof window.MBDrawWaystarCompanion === "function") {
-            try { window.MBDrawWaystarCompanion(x, y, size, c, alpha); }
-            catch (waystarDrawError) { console.error("[LS PRIME RAGE] Waystar draw error:", waystarDrawError); }
+            try {
+                waystarModelDrawn = window.MBDrawWaystarCompanion(x, y, size, c, alpha) !== false;
+            } catch (waystarDrawError) {
+                console.error("[LS PRIME RAGE] Waystar draw error:", waystarDrawError);
+            }
+        }
+        if (!waystarModelDrawn) {
+            c.save();
+            c.translate(x, y);
+            c.rotate(rage.elapsedFrames * (absorbing ? 0.035 : 0.012));
+            c.globalAlpha *= alpha;
+            c.shadowColor = "#a8eaff";
+            c.shadowBlur = reduced ? 0 : 22;
+            c.fillStyle = absorbing ? "#f5fdff" : "#bceeff";
+            c.strokeStyle = "#ffffff";
+            c.lineWidth = 2.5;
+            c.beginPath();
+            for (var fallbackStarPoint = 0; fallbackStarPoint < 16; fallbackStarPoint++) {
+                var fallbackStarAngle = -Math.PI / 2 + fallbackStarPoint * Math.PI / 8;
+                var fallbackStarRadius = fallbackStarPoint % 2 === 0 ? size : size * 0.38;
+                var fallbackStarX = Math.cos(fallbackStarAngle) * fallbackStarRadius;
+                var fallbackStarY = Math.sin(fallbackStarAngle) * fallbackStarRadius;
+                if (fallbackStarPoint === 0) c.moveTo(fallbackStarX, fallbackStarY);
+                else c.lineTo(fallbackStarX, fallbackStarY);
+            }
+            c.closePath();
+            c.fill();
+            c.stroke();
+            c.shadowBlur = 0;
+            c.fillStyle = "#ffffff";
+            c.beginPath(); c.arc(0, 0, size * 0.28, 0, Math.PI * 2); c.fill();
+            c.restore();
         }
     }
 
