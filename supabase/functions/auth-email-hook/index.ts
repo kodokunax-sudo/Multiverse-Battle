@@ -11,10 +11,16 @@ const json = (body: Record<string, unknown>, status = 200) =>
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 
+const HTML_ESCAPES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+
 const escapeHtml = (value: string) =>
-  value.replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-  })[char] ?? char);
+  value.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char] ?? char);
 
 const isEmail = (value: unknown): value is string =>
   typeof value === "string" &&
@@ -146,6 +152,9 @@ Deno.serve(async (req: Request) => {
     console.error("Auth email hook secret is not configured");
     return json({ error: "Email hook is not configured" }, 503);
   }
+
+  const contentLength = Number(req.headers.get("content-length") ?? "0");
+  if (contentLength > 30_000) return json({ error: "Request too large" }, 413);
 
   const rawBody = await req.text();
   if (new TextEncoder().encode(rawBody).byteLength > 30_000) {
