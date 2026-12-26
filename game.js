@@ -7009,7 +7009,9 @@ function submitCode() {
         if (result) result.innerHTML = "❌ Неверный код";
         return;
     }
-    if (usedCodes.includes(codeKey) || usedCodes.includes(inp)) {
+    // DS is intentionally reusable. All other promo codes remain one-time.
+    if (cd.type !== "darkSoulsDeaths" &&
+        (usedCodes.includes(codeKey) || usedCodes.includes(inp))) {
         if (result) result.innerHTML = "⚠️ Код уже использован";
         return;
     }
@@ -7084,7 +7086,7 @@ function submitCode() {
         }
     }
 
-    usedCodes.push(codeKey);
+    if (cd.type !== "darkSoulsDeaths") usedCodes.push(codeKey);
     if (result) result.innerHTML = successMessage;
     saveAll();
     renderAll();
