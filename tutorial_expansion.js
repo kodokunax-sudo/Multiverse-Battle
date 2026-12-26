@@ -691,25 +691,6 @@
         startWeaponPreparation();
     }, true);
 
-    // A click counts only when the required Secret card is the active main character.
-    document.addEventListener("click", function (event) {
-        const button = event.target && event.target.closest ? event.target.closest("#superBtn") : null;
-        if (!button || button.disabled || !arenaIsOpen() || !hasActiveSlot()) return;
-        const currentWave = Number(typeof wave !== "undefined" ? wave : 0);
-        if (latestBossIsUnique ||
-            (typeof bossTemplates !== "undefined" && bossTemplates[currentWave] !== undefined) ||
-            (typeof window.isUniqueBossActive === "function" && window.isUniqueBossActive() !== null) ||
-            (typeof arenaPhase !== "undefined" && arenaPhase === "attack")) return;
-        const requiredId = slotData.mbMandatorySecretSuperCardId;
-        if (requiredId == null || !Array.isArray(team) || !Array.isArray(myCards)) return;
-        const mainIndex = team[typeof mainCardIndex !== "undefined" ? mainCardIndex : -1];
-        const mainCard = myCards[mainIndex];
-        if (!mainCard || String(mainCard.id) !== String(requiredId) ||
-            mainCard.rarity !== "Секретная" || Number(mainCard.mastery) < 5) return;
-        slotData.mbMandatorySecretSuperUsed = true;
-        saveMandatoryProgress();
-    }, true);
-
     // Catch SUPER activation from both the button and mobile double-tap/swipe controls.
     function installMandatorySuperUseWatcher() {
         const original = window.toggleSuper;
@@ -727,12 +708,25 @@
             const uniqueByRuntime = typeof window.isUniqueBossActive === "function" &&
                 window.isUniqueBossActive() !== null;
             const phaseAllows = typeof arenaPhase === "undefined" || arenaPhase !== "attack";
+            const mobileMode = typeof arenaSettings !== "undefined" && arenaSettings
+                ? arenaSettings.mobileSuper : "button";
+            const mobileGesture = mobileMode === "doubletap" || mobileMode === "swipeup";
+            const controlAvailable = (button && visible(button) && !button.disabled) || mobileGesture;
+            const beforeText = button ? String(button.textContent || "") : "";
+            const beforeActive = /АКТИВЕН|ACTIVE|ЗАПУЩЕНО/.test(beforeText);
+            let beforeRuntime = null;
+            try {
+                if (typeof window.MBGetSuperIconRuntimeState === "function" && mainCard) {
+                    beforeRuntime = window.MBGetSuperIconRuntimeState(mainCard.name, { buttonId: "superBtn" });
+                }
+            } catch (_error) {}
+            const beforeCooldown = Math.max(0, Number(beforeRuntime && beforeRuntime.cooldownRemainingMs) || 0);
             const canTrack = trackedId != null && mainCard &&
                 String(mainCard.id) === String(trackedId) &&
                 mainCard.rarity === "Секретная" && Number(mainCard.mastery) >= 5 &&
                 arenaIsOpen() && phaseAllows && !latestBossIsUnique &&
-                !uniqueByTemplate && !uniqueByRuntime &&
-                (!button || button.disabled !== true);
+                !uniqueByTemplate && !uniqueByRuntime && controlAvailable &&
+                !beforeActive && beforeCooldown <= 0;
 
             const result = original.apply(this, arguments);
             if (canTrack) {
@@ -743,9 +737,23 @@
                         ? team[mainCardIndex] : -1;
                     const currentMain = Array.isArray(myCards) ? myCards[currentMainIndex] : null;
                     if (!currentMain || String(currentMain.id) !== String(trackedId)) return;
+
+                    const currentButton = document.getElementById("superBtn");
+                    const afterText = currentButton ? String(currentButton.textContent || "") : "";
+                    let afterRuntime = null;
+                    try {
+                        if (typeof window.MBGetSuperIconRuntimeState === "function") {
+                            afterRuntime = window.MBGetSuperIconRuntimeState(currentMain.name, { buttonId: "superBtn" });
+                        }
+                    } catch (_error) {}
+                    const afterCooldown = Math.max(0, Number(afterRuntime && afterRuntime.cooldownRemainingMs) || 0);
+                    const becameActive = !beforeActive && /АКТИВЕН|ACTIVE|ЗАПУЩЕНО/.test(afterText);
+                    const cooldownStarted = afterCooldown > beforeCooldown + 25;
+                    if (!becameActive && !cooldownStarted) return;
+
                     slotData.mbMandatorySecretSuperUsed = true;
                     saveMandatoryProgress();
-                }, 0);
+                }, 80);
             }
             return result;
         };
