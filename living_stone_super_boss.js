@@ -19,6 +19,7 @@
     var ls2KeyHandler = null, ls2PointerHandler = null, ls2ReduceEffects = false;
     var ls2BossMusic = null, ls2BossMusicRetryBound = false, ls2BossMusicFade = null;
     var ls2BackstoryMusic = null, ls2BackstoryMusicFade = null, ls2BackstoryMusicRetryBound = false;
+    var ls2RageMusic = null, ls2RageMusicRetryBound = false, ls2RageFinale = null, ls2RagePointerHandler = null;
 
     var LS2_CENTER_X = 200, LS2_CENTER_Y = 366;
     var LS2_HEART_X = LS2_CENTER_X, LS2_HEART_Y = LS2_CENTER_Y;
@@ -1420,6 +1421,651 @@ n        }
             ls2BossMusic = null;
         }
     }
+
+
+    function ls2RemoveRageMusicRetry() {
+        if (!ls2RageMusicRetryBound) return;
+        window.removeEventListener("pointerdown", ls2RetryRageMusic, true);
+        window.removeEventListener("keydown", ls2RetryRageMusic, true);
+        window.removeEventListener("touchstart", ls2RetryRageMusic, true);
+        ls2RageMusicRetryBound = false;
+    }
+    function ls2QueueRageMusicRetry() {
+        if (!ls2RageFinale || !ls2RageFinale.active || ls2RageMusicRetryBound) return;
+        ls2RageMusicRetryBound = true;
+        window.addEventListener("pointerdown", ls2RetryRageMusic, true);
+        window.addEventListener("keydown", ls2RetryRageMusic, true);
+        window.addEventListener("touchstart", ls2RetryRageMusic, { capture: true, passive: true });
+    }
+    function ls2RetryRageMusic() {
+        if (!ls2RageFinale || !ls2RageFinale.active || !ls2RageMusic) {
+            ls2RemoveRageMusicRetry();
+            return;
+        }
+        try {
+            var promise = ls2RageMusic.play();
+            if (promise && typeof promise.then === "function") {
+                promise.then(function () {
+                    ls2RageFinale.musicStarted = true;
+                    ls2RemoveRageMusicRetry();
+                }).catch(function () {});
+            } else {
+                ls2RageFinale.musicStarted = true;
+                ls2RemoveRageMusicRetry();
+            }
+        } catch (e) {}
+    }
+    function ls2StopRageMusic() {
+        ls2RemoveRageMusicRetry();
+        if (ls2RageMusic) {
+            try {
+                ls2RageMusic.pause();
+                ls2RageMusic.currentTime = 0;
+                ls2RageMusic.removeAttribute("src");
+                ls2RageMusic.load();
+            } catch (e) {}
+        }
+        ls2RageMusic = null;
+        if (window.__mbExclusiveBossMusicOwner === "living_stone_rage_finale") {
+            window.__mbExclusiveBossMusicOwner = null;
+        }
+    }
+    function ls2StartRageMusic() {
+        ls2StopRageMusic();
+        if (typeof Audio === "undefined") {
+            if (ls2RageFinale) ls2RageFinale.musicUnavailable = true;
+            return;
+        }
+        var trackPath = "music/стендзи хер ай реалзайз.mp3";
+        var loadedTrack = typeof window.getLoadedMusic === "function" ? window.getLoadedMusic("qte") : null;
+        var candidates = [];
+        if (loadedTrack && loadedTrack.url) candidates.push(loadedTrack.url);
+        var preferredSource = trackPath;
+        try {
+            if (typeof window.MBGetAudioPlaybackSource === "function") {
+                preferredSource = window.MBGetAudioPlaybackSource(trackPath) || trackPath;
+            }
+        } catch (e) {}
+        if (candidates.indexOf(preferredSource) < 0) candidates.push(preferredSource);
+        ["music/standing_here_i_realize.mp3", "music/standing_here.mp3", "music/qte.mp3"].forEach(function (source) {
+            if (candidates.indexOf(source) < 0) candidates.push(source);
+        });
+        window.__mbExclusiveBossMusicOwner = "living_stone_rage_finale";
+        if (typeof stopAllMusic === "function") { try { stopAllMusic(); } catch (e) {} }
+        if (typeof stopQTEMusic === "function") { try { stopQTEMusic(); } catch (e) {} }
+
+        function trySource(index) {
+            if (!ls2RageFinale || !ls2RageFinale.active) return;
+            if (index >= candidates.length) {
+                ls2RageFinale.musicUnavailable = true;
+                return;
+            }
+            var audio = null;
+            try {
+                audio = new Audio(candidates[index]);
+                ls2RageMusic = audio;
+                audio.preload = "auto";
+                audio.loop = false;
+                audio.volume = 0.84;
+                audio.playsInline = true;
+                audio.addEventListener("loadedmetadata", function () {
+                    if (audio === ls2RageMusic) {
+                        try { audio.currentTime = 0; } catch (e) {}
+                    }
+                }, { once: true });
+                audio.onerror = function () {
+                    if (audio !== ls2RageMusic) return;
+                    try { audio.pause(); audio.removeAttribute("src"); audio.load(); } catch (e) {}
+                    ls2RageMusic = null;
+                    trySource(index + 1);
+                };
+                if (typeof window.MBRegisterBackgroundMusic === "function") {
+                    try { window.MBRegisterBackgroundMusic(audio); } catch (e) {}
+                }
+                var promise = audio.play();
+                if (promise && typeof promise.then === "function") {
+                    promise.then(function () {
+                        if (audio === ls2RageMusic && ls2RageFinale) {
+                            ls2RageFinale.musicStarted = true;
+                            ls2RemoveRageMusicRetry();
+                        }
+                    }).catch(function () {
+                        if (audio === ls2RageMusic) ls2QueueRageMusicRetry();
+                    });
+                } else if (ls2RageFinale) {
+                    ls2RageFinale.musicStarted = true;
+                }
+            } catch (e) {
+                if (audio === ls2RageMusic) ls2RageMusic = null;
+                trySource(index + 1);
+            }
+        }
+        trySource(0);
+    }
+
+    function ls2SpawnRageTarget(rage) {
+        rage.target = {
+            x: 42 + Math.random() * 316,
+            y: 126 + Math.random() * 290,
+            radius: 22,
+            pulse: Math.random() * Math.PI * 2
+        };
+    }
+    function ls2RemoveRagePointer() {
+        if (ls2RagePointerHandler && ls2Canvas) {
+            ls2Canvas.removeEventListener("pointerdown", ls2RagePointerHandler);
+        }
+        ls2RagePointerHandler = null;
+    }
+    function ls2FinishRageQte(success) {
+        var rage = ls2RageFinale;
+        if (!rage || rage.finished) return;
+        rage.finished = true;
+        rage.active = false;
+        rage.phase = success ? "won" : "failed";
+        window.__mbLS2RageFinaleActive = false;
+        window.__mbLS2RageDialogueActive = false;
+        ls2RemoveRagePointer();
+        if (success) {
+            if (typeof window.MBLivingStoneSuperNativeVictory === "function") {
+                window.MBLivingStoneSuperNativeVictory();
+            }
+        } else if (typeof window.MBLivingStoneSuperNativeDefeat === "function") {
+            window.MBLivingStoneSuperNativeDefeat();
+        }
+    }
+    function ls2HandleRagePointer(ev) {
+        var rage = ls2RageFinale;
+        if (!rage || !rage.active || rage.phase !== "qte" || !ev || !ls2Canvas ||
+            typeof ls2Canvas.getBoundingClientRect !== "function") return false;
+        var rect = ls2Canvas.getBoundingClientRect();
+        if (!(rect.width > 0 && rect.height > 0)) return false;
+        var x = (ev.clientX - rect.left) * 400 / rect.width;
+        var y = (ev.clientY - rect.top) * 500 / rect.height;
+        var target = rage.target;
+        if (!target || Math.hypot(x - target.x, y - target.y) > target.radius + 7) return false;
+        if (ev.cancelable) ev.preventDefault();
+        if (typeof ev.stopPropagation === "function") ev.stopPropagation();
+        if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
+        rage.clicks++;
+        rage.hitEffects.push({
+            x: target.x, y: target.y, life: 18, maxLife: 18,
+            angle: Math.random() * Math.PI * 2
+        });
+        if (rage.hitEffects.length > 24) rage.hitEffects.splice(0, rage.hitEffects.length - 24);
+        if (typeof spawnLivingStoneParticles === "function") {
+            spawnLivingStoneParticles(target.x, target.y, ls2ReduceEffects ? 3 : 7, "#ffbd91", 3);
+        }
+        if (typeof playArenaSound === "function") playArenaSound(260 + Math.random() * 220, "square", 0.045, 0.055);
+        if (rage.clicks >= rage.clickTarget) {
+            ls2FinishRageQte(true);
+        } else {
+            ls2SpawnRageTarget(rage);
+        }
+        return true;
+    }
+    function ls2StartRageQte(rage) {
+        if (!rage || rage.qteStarted) return;
+        rage.qteStarted = true;
+        rage.phase = "qte";
+        rage.qteFramesLeft = 29 * 60;
+        rage.clicks = 0;
+        rage.clickTarget = 400;
+        rage.hitEffects = [];
+        ls2SpawnRageTarget(rage);
+        if (ls2Canvas) {
+            ls2RagePointerHandler = function (ev) { ls2HandleRagePointer(ev); };
+            ls2Canvas.addEventListener("pointerdown", ls2RagePointerHandler, { passive: false });
+        }
+        if (typeof spawnLivingStoneText === "function") {
+            spawnLivingStoneText(200, 325, "400 УДАРОВ! НЕ ДАЙ ЕМУ ВСТАТЬ!", "#ffb28f", 115);
+        }
+        if (typeof playArenaSound === "function") playArenaSound(72, "sawtooth", 0.3, 0.14);
+    }
+    function ls2BeginRageFinale() {
+        if (!ls2Active || !ls2NativeMode || ls2RageFinale || window.__mbLS2AfterChase !== true) return false;
+        ls2RageFinale = {
+            active: true,
+            phase: "dialogue",
+            elapsedFrames: 0,
+            songElapsedMs: 0,
+            musicStarted: false,
+            musicUnavailable: false,
+            dialogueIndex: 0,
+            dialogueFrames: 0,
+            dialogueLines: [
+                "НЕ МОЖЕТ БЫТЬ!",
+                "Я... Я ЖИВОЙ КАМЕНЬ ТЕБЕ НЕ ПРОИГРАЮ!",
+                "ТЫ... ТЫ ЗАДРОТ!",
+                "МОЯ НОВАЯ ТАКТИКА НЕ РАБОТАЕТ!",
+                "Придётся...",
+                "ДАВАЙ, ДАВАЙ, НАПАДАЙ!"
+            ],
+            dialogueDurations: [72, 116, 82, 116, 72, 92],
+            auraPulse: 0,
+            meteor: null,
+            meteorImpacted: false,
+            meteorImpactX: 200,
+            knockbackX: 0,
+            knockbackY: 0,
+            qteStarted: false,
+            qteFramesLeft: 0,
+            clicks: 0,
+            clickTarget: 400,
+            target: null,
+            hitEffects: [],
+            previousCracks: typeof finalCracksLevel !== "undefined" ? finalCracksLevel : 0,
+            finished: false
+        };
+        window.__mbLS2RageFinaleActive = true;
+        window.__mbLS2RageDialogueActive = true;
+        ls2StarAssistActive = false;
+        ls2StarAssistFlash = 0;
+        ls2StarAssistCooldown = 999999;
+        ls2BossDash = null;
+        ls2BossStun = 0;
+        ls2AdaptiveCombo = null;
+        ls2AdaptiveComboCooldown = 999999;
+        ls2UniqueAttackTimer = 999999;
+        ls2UniqueAttacks = [];
+        ls2UniqueCracks = [];
+        ls2UniqueDecoys = [];
+        ls2ShellBreak = null;
+        ls2Bullets.length = 0;
+        if (typeof livingStoneAttacks !== "undefined") livingStoneAttacks.length = 0;
+        if (typeof livingStoneBoss !== "undefined") {
+            livingStoneBoss.x = 200;
+            livingStoneBoss.y = 108;
+            livingStoneBoss.vx = 0;
+            livingStoneBoss.rotation = 0;
+        }
+        if (typeof livingStonePlayer !== "undefined") {
+            livingStonePlayer.x = 200;
+            livingStonePlayer.y = 400;
+        }
+        if (typeof livingStoneBullets !== "undefined") {
+            for (var bi = 0; bi < livingStoneBullets.length; bi++) {
+                if (livingStoneBullets[bi]) {
+                    livingStoneBullets[bi].__mbLS2RageBounceCount = 0;
+                    livingStoneBullets[bi].__mbLS2RageBounceCooldown = 0;
+                }
+            }
+        }
+        if (typeof livingStoneParticles !== "undefined") livingStoneParticles.length = 0;
+        ls2BossHp = Math.max(1, Math.round(ls2BossMaxHp * 0.05));
+        if (typeof livingStoneBossHp !== "undefined") livingStoneBossHp = ls2BossHp;
+        if (typeof livingStoneBossMaxHp !== "undefined") livingStoneBossMaxHp = ls2BossMaxHp;
+        if (typeof currentEnemy !== "undefined" && currentEnemy) {
+            currentEnemy.maxHp = ls2BossMaxHp;
+            currentEnemy.hp = ls2BossHp;
+        }
+        if (typeof window.MBStopWaystarCompanion === "function") {
+            try { window.MBStopWaystarCompanion(); } catch (e) {}
+        }
+        ls2BeginBossMusicFadeOut(650);
+        ls2StopBackstoryMusic();
+        window.__mbExclusiveBossMusicOwner = "living_stone_rage_finale";
+        ls2StartRageMusic();
+        if (typeof livingStoneShake !== "undefined") livingStoneShake = 18;
+        if (typeof livingStoneScreenFlash !== "undefined") {
+            livingStoneScreenFlash = 16;
+            livingStoneScreenFlashColor = "#ff4b27";
+        }
+        if (typeof spawnLivingStoneParticles === "function") {
+            spawnLivingStoneParticles(200, 108, ls2ReduceEffects ? 14 : 34, "#ff6a36", 6);
+            spawnLivingStoneParticles(200, 108, ls2ReduceEffects ? 10 : 24, "#ffd0a0", 4);
+        }
+        if (typeof spawnLivingStoneText === "function") {
+            spawnLivingStoneText(200, 305, "ПУТЕВОДНАЯ ЗВЕЗДА ОТСТУПИЛА...", "#ffb39a", 100);
+        }
+        return true;
+    }
+    function ls2UpdateRageFinale(frameStep) {
+        var rage = ls2RageFinale;
+        if (!rage || !rage.active) return;
+        var step = Math.max(0.2, Math.min(4, Number(frameStep) || 1));
+        rage.elapsedFrames += step;
+        if (ls2RageMusic && rage.musicStarted) {
+            var audioTime = Number(ls2RageMusic.currentTime);
+            if (Number.isFinite(audioTime) && audioTime >= 0) {
+                rage.songElapsedMs = Math.max(rage.songElapsedMs, audioTime * 1000);
+            }
+        } else if (rage.musicUnavailable) {
+            rage.songElapsedMs += step * (1000 / 60);
+        }
+        rage.auraPulse += step * 0.12;
+        if (typeof finalCracksLevel !== "undefined") {
+            finalCracksLevel = Math.min(0.98, 0.84 + rage.elapsedFrames / 900);
+        }
+        if (typeof finalSceneTimer !== "undefined") finalSceneTimer = rage.elapsedFrames;
+        if (typeof livingStoneBoss !== "undefined") {
+            livingStoneBoss.x = 200;
+            livingStoneBoss.y = 108;
+            livingStoneBoss.vx = 0;
+            livingStoneBoss.rotation = 0.08 + Math.sin(rage.elapsedFrames * 0.19) * 0.055;
+        }
+        if (rage.dialogueIndex < rage.dialogueLines.length) {
+            rage.dialogueFrames += step;
+            window.__mbLS2RageDialogueActive = true;
+            if (rage.dialogueFrames >= rage.dialogueDurations[rage.dialogueIndex]) {
+                rage.dialogueFrames = 0;
+                rage.dialogueIndex++;
+            }
+        } else {
+            window.__mbLS2RageDialogueActive = false;
+            rage.phase = rage.qteStarted ? "qte" : "rage";
+        }
+        if (rage.elapsedFrames >= 390 && !rage.meteor && !rage.meteorImpacted) {
+            rage.meteor = {
+                x: typeof livingStonePlayer !== "undefined" ? Math.max(64, Math.min(336, livingStonePlayer.x)) : 200,
+                y: -150, startY: -150, targetY: 408,
+                frame: 0, duration: 96, rotation: -0.25
+            };
+        }
+        if (rage.meteor && !rage.meteorImpacted) {
+            rage.meteor.frame += step;
+            var meteorProgress = Math.min(1, rage.meteor.frame / rage.meteor.duration);
+            var meteorEase = meteorProgress * meteorProgress * (3 - 2 * meteorProgress);
+            rage.meteor.y = rage.meteor.startY + (rage.meteor.targetY - rage.meteor.startY) * meteorEase;
+            rage.meteor.rotation += step * 0.022;
+            if (meteorProgress >= 1) {
+                rage.meteorImpacted = true;
+                rage.meteorImpactX = rage.meteor.x;
+                if (typeof livingStoneShake !== "undefined") livingStoneShake = Math.max(livingStoneShake, 62);
+                if (typeof livingStoneScreenFlash !== "undefined") {
+                    livingStoneScreenFlash = 24;
+                    livingStoneScreenFlashColor = "#fff0d2";
+                }
+                if (typeof spawnLivingStoneParticles === "function") {
+                    spawnLivingStoneParticles(rage.meteor.x, 425, ls2ReduceEffects ? 18 : 60, "#ff8a43", 9);
+                    spawnLivingStoneParticles(rage.meteor.x, 425, ls2ReduceEffects ? 12 : 42, "#d5b59a", 7);
+                }
+                if (typeof playArenaSound === "function") {
+                    playArenaSound(42, "sawtooth", 0.75, 0.35);
+                    setTimeout(function () {
+                        if (ls2RageFinale && ls2RageFinale.active && typeof playArenaSound === "function") {
+                            playArenaSound(58, "square", 0.55, 0.24);
+                        }
+                    }, 140);
+                }
+                if (typeof livingStonePlayer !== "undefined") {
+                    var direction = livingStonePlayer.x >= rage.meteor.x ? 1 : -1;
+                    if (Math.abs(livingStonePlayer.x - rage.meteor.x) < 20) direction = Math.random() < 0.5 ? -1 : 1;
+                    rage.knockbackX = direction * 22;
+                    rage.knockbackY = -8;
+                }
+            }
+        }
+        if (Math.abs(rage.knockbackX) + Math.abs(rage.knockbackY) > 0.2 &&
+            typeof livingStonePlayer !== "undefined") {
+            livingStonePlayer.x = Math.max(18, Math.min(382, livingStonePlayer.x + rage.knockbackX * step));
+            livingStonePlayer.y = Math.max(76, Math.min(480, livingStonePlayer.y + rage.knockbackY * step));
+            rage.knockbackX *= Math.pow(0.91, step);
+            rage.knockbackY = rage.knockbackY * Math.pow(0.91, step) + 0.18 * step;
+        }
+        for (var hi = rage.hitEffects.length - 1; hi >= 0; hi--) {
+            rage.hitEffects[hi].life -= step;
+            if (rage.hitEffects[hi].life <= 0) rage.hitEffects.splice(hi, 1);
+        }
+        if (rage.elapsedFrames > 380 && Math.floor(rage.elapsedFrames / 16) !== rage.lastAuraBurst) {
+            rage.lastAuraBurst = Math.floor(rage.elapsedFrames / 16);
+            if (typeof spawnLivingStoneParticles === "function") {
+                spawnLivingStoneParticles(
+                    200 + (Math.random() - 0.5) * 78,
+                    108 + (Math.random() - 0.5) * 78,
+                    ls2ReduceEffects ? 2 : 5, "#ff6035", 4
+                );
+            }
+        }
+        if (!rage.qteStarted && rage.songElapsedMs >= 51000) ls2StartRageQte(rage);
+        if (rage.phase === "qte") {
+            rage.qteFramesLeft -= step;
+            if (rage.qteFramesLeft <= 0) ls2FinishRageQte(false);
+        }
+    }
+    function ls2DrawRageMeteor(c, rage, reduced) {
+        if (!rage.meteor || rage.meteorImpacted) return;
+        var meteor = rage.meteor;
+        var t = ls2Clamp(meteor.frame / Math.max(1, meteor.duration), 0, 1);
+        var scale = 0.5 + t * 1.8;
+        c.save();
+        c.translate(meteor.x, meteor.y);
+        c.rotate(meteor.rotation || 0);
+        if (!reduced) {
+            var trail = c.createLinearGradient(0, -132 * scale, 0, -12 * scale);
+            trail.addColorStop(0, "rgba(255,72,23,0)");
+            trail.addColorStop(0.55, "rgba(255,93,35,.34)");
+            trail.addColorStop(1, "rgba(255,204,128,.86)");
+            c.fillStyle = trail;
+            c.beginPath();
+            c.moveTo(-30 * scale, -14 * scale);
+            c.lineTo(-12 * scale, -140 * scale);
+            c.lineTo(18 * scale, -130 * scale);
+            c.lineTo(30 * scale, -14 * scale);
+            c.closePath();
+            c.fill();
+        }
+        var rock = c.createRadialGradient(-18 * scale, -22 * scale, 2, 0, 0, 62 * scale);
+        rock.addColorStop(0, "#d2b499");
+        rock.addColorStop(0.32, "#80624e");
+        rock.addColorStop(0.78, "#3a2925");
+        rock.addColorStop(1, "#120f13");
+        c.fillStyle = rock;
+        c.strokeStyle = "#f5c19b";
+        c.lineWidth = Math.max(1.3, 2.4 * scale);
+        c.shadowColor = "#ff6238";
+        c.shadowBlur = reduced ? 0 : 24 * scale;
+        c.beginPath();
+        c.moveTo(-48 * scale, -20 * scale);
+        c.lineTo(-42 * scale, -54 * scale);
+        c.lineTo(-12 * scale, -69 * scale);
+        c.lineTo(24 * scale, -58 * scale);
+        c.lineTo(56 * scale, -23 * scale);
+        c.lineTo(43 * scale, 25 * scale);
+        c.lineTo(12 * scale, 55 * scale);
+        c.lineTo(-29 * scale, 43 * scale);
+        c.lineTo(-58 * scale, 12 * scale);
+        c.closePath();
+        c.fill();
+        c.stroke();
+        c.shadowBlur = 0;
+        c.strokeStyle = "rgba(255,208,166,.72)";
+        c.lineWidth = Math.max(1, 2.2 * scale);
+        c.beginPath();
+        c.moveTo(-18 * scale, -47 * scale);
+        c.lineTo(-4 * scale, -14 * scale);
+        c.lineTo(-24 * scale, 11 * scale);
+        c.lineTo(7 * scale, 25 * scale);
+        c.lineTo(25 * scale, 48 * scale);
+        c.stroke();
+        c.restore();
+    }
+    window.MBLivingStoneSuperRageReflectBullet = function (bullet) {
+        if (!ls2RageFinale || !ls2RageFinale.active || !bullet ||
+            typeof livingStoneBoss === "undefined") return false;
+        var dx = Number(bullet.x) - livingStoneBoss.x;
+        var dy = Number(bullet.y) - livingStoneBoss.y;
+        var distance = Math.hypot(dx, dy);
+        var radius = (Number(livingStoneBoss.size) || 44) + Math.max(3, Number(bullet.size) || 4) + 7;
+        if (!(distance < radius)) return false;
+        var nx = distance > 0.001 ? dx / distance : 0;
+        var ny = distance > 0.001 ? dy / distance : -1;
+        var vx = Number(bullet.vx) || 0;
+        var vy = Number(bullet.vy) || 0;
+        var dot = vx * nx + vy * ny;
+        if (dot < 0) {
+            bullet.vx = vx - 2 * dot * nx;
+            bullet.vy = vy - 2 * dot * ny;
+        } else if (Math.hypot(vx, vy) < 0.01) {
+            bullet.vx = nx * 9;
+            bullet.vy = ny * 9;
+        }
+        bullet.x = livingStoneBoss.x + nx * (radius + 3);
+        bullet.y = livingStoneBoss.y + ny * (radius + 3);
+        bullet.homing = false;
+        bullet.homingSpeed = 0;
+        bullet.__mbLS2RageBounceCount = (Number(bullet.__mbLS2RageBounceCount) || 0) + 1;
+        if (typeof spawnLivingStoneParticles === "function") {
+            spawnLivingStoneParticles(bullet.x, bullet.y, ls2ReduceEffects ? 2 : 6, "#ffb18c", 3);
+        }
+        if (typeof playArenaSound === "function") playArenaSound(180, "triangle", 0.035, 0.035);
+        return true;
+    };
+    window.MBDrawLivingStoneSuperRageFinale = function (c) {
+        var rage = ls2RageFinale;
+        if (!rage || !rage.active || !c) return;
+        var reduced = ls2ReduceEffects;
+        var pulse = 1 + Math.sin(rage.auraPulse) * 0.08;
+        c.save();
+        var aura = c.createRadialGradient(200, 108, 4, 200, 108, 170 * pulse);
+        aura.addColorStop(0, "rgba(255,95,45,.38)");
+        aura.addColorStop(0.38, "rgba(220,35,24,.20)");
+        aura.addColorStop(1, "rgba(100,5,4,0)");
+        c.fillStyle = aura;
+        c.beginPath();
+        c.arc(200, 108, 170 * pulse, 0, Math.PI * 2);
+        c.fill();
+        c.strokeStyle = "rgba(255,100,58,.72)";
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.arc(200, 108, 77 + Math.sin(rage.auraPulse * 0.7) * 7, 0, Math.PI * 2);
+        c.stroke();
+        if (!reduced) {
+            c.strokeStyle = "rgba(255,72,40,.56)";
+            c.lineWidth = 2;
+            for (var ray = 0; ray < 14; ray++) {
+                var angle = rage.auraPulse * 0.18 + ray * Math.PI * 2 / 14;
+                var inner = 60 + Math.sin(rage.auraPulse + ray) * 10;
+                var outer = 112 + (ray % 4) * 16;
+                c.beginPath();
+                c.moveTo(200 + Math.cos(angle) * inner, 108 + Math.sin(angle) * inner);
+                c.lineTo(200 + Math.cos(angle + 0.035) * outer, 108 + Math.sin(angle + 0.035) * outer);
+                c.stroke();
+            }
+        }
+        c.restore();
+
+        ls2DrawRageMeteor(c, rage, reduced);
+        if (rage.meteorImpacted) {
+            c.save();
+            c.globalAlpha = 0.48;
+            c.fillStyle = "rgba(255,89,45,.18)";
+            c.beginPath();
+            c.ellipse(rage.meteorImpactX || 200, 425, 78, 19, 0, 0, Math.PI * 2);
+            c.fill();
+            c.restore();
+        }
+        if (rage.dialogueIndex < rage.dialogueLines.length) {
+            var dialogue = rage.dialogueLines[rage.dialogueIndex];
+            c.save();
+            c.fillStyle = "rgba(18,5,7,.9)";
+            c.fillRect(18, 258, 364, 66);
+            c.strokeStyle = "#ff6545";
+            c.lineWidth = 1.6;
+            c.strokeRect(18, 258, 364, 66);
+            c.fillStyle = "#ffe1d1";
+            c.font = "900 14px Arial,sans-serif";
+            c.textAlign = "center";
+            c.textBaseline = "middle";
+            var words = dialogue.split(" "), lines = [], line = "";
+            for (var wi = 0; wi < words.length; wi++) {
+                var candidate = line ? line + " " + words[wi] : words[wi];
+                if (line && c.measureText(candidate).width > 336) {
+                    lines.push(line);
+                    line = words[wi];
+                } else line = candidate;
+            }
+            if (line) lines.push(line);
+            var startY = lines.length > 1 ? 282 : 291;
+            for (var li = 0; li < lines.length; li++) c.fillText(lines[li], 200, startY + li * 20);
+            c.restore();
+        }
+        if (rage.phase === "qte") {
+            var target = rage.target;
+            var seconds = Math.max(0, rage.qteFramesLeft / 60);
+            c.save();
+            c.fillStyle = "rgba(9,4,7,.92)";
+            c.fillRect(15, 18, 370, 54);
+            c.strokeStyle = "#ff704d";
+            c.lineWidth = 1.8;
+            c.strokeRect(15, 18, 370, 54);
+            c.fillStyle = "#fff0e8";
+            c.font = "900 14px Arial,sans-serif";
+            c.textAlign = "center";
+            c.textBaseline = "middle";
+            c.fillText("УДАРЫ: " + rage.clicks + " / 400", 200, 35);
+            c.fillStyle = "#ffb39a";
+            c.font = "900 12px Arial,sans-serif";
+            c.fillText("ВРЕМЯ: " + seconds.toFixed(1) + "с", 200, 55);
+            c.fillStyle = "rgba(255,255,255,.15)";
+            c.fillRect(28, 78, 344, 6);
+            c.fillStyle = "#ff6545";
+            c.fillRect(28, 78, 344 * Math.max(0, Math.min(1, rage.clicks / 400)), 6);
+            if (target) {
+                var targetPulse = 1 + Math.sin(rage.elapsedFrames * 0.22 + target.pulse) * 0.13;
+                c.save();
+                c.translate(target.x, target.y);
+                c.shadowColor = "#ff704c";
+                c.shadowBlur = reduced ? 0 : 18;
+                c.strokeStyle = "#fff0e7";
+                c.lineWidth = 2.2;
+                c.beginPath();
+                c.arc(0, 0, target.radius * 1.55 * targetPulse, 0, Math.PI * 2);
+                c.stroke();
+                c.fillStyle = "rgba(255,86,56,.18)";
+                c.beginPath();
+                c.arc(0, 0, target.radius * targetPulse, 0, Math.PI * 2);
+                c.fill();
+                c.strokeStyle = "#ffb28e";
+                c.lineWidth = 2;
+                c.beginPath();
+                c.moveTo(-target.radius * 0.72, 0);
+                c.lineTo(target.radius * 0.72, 0);
+                c.moveTo(0, -target.radius * 0.72);
+                c.lineTo(0, target.radius * 0.72);
+                c.stroke();
+                c.fillStyle = "#ffffff";
+                c.beginPath();
+                c.arc(0, 0, 5, 0, Math.PI * 2);
+                c.fill();
+                c.restore();
+            }
+            for (var hi = 0; hi < rage.hitEffects.length; hi++) {
+                var hit = rage.hitEffects[hi];
+                var progress = 1 - hit.life / hit.maxLife;
+                c.save();
+                c.globalAlpha = Math.max(0, hit.life / hit.maxLife);
+                c.strokeStyle = "#fff1dc";
+                c.lineWidth = 2;
+                for (var hs = 0; hs < 8; hs++) {
+                    var ha = hit.angle + hs * Math.PI / 4;
+                    c.beginPath();
+                    c.moveTo(hit.x + Math.cos(ha) * (5 + progress * 3), hit.y + Math.sin(ha) * (5 + progress * 3));
+                    c.lineTo(hit.x + Math.cos(ha) * (17 + progress * 15), hit.y + Math.sin(ha) * (17 + progress * 15));
+                    c.stroke();
+                }
+                c.restore();
+            }
+            c.fillStyle = "#ffe0d4";
+            c.font = "900 11px Arial,sans-serif";
+            c.textAlign = "center";
+            c.fillText("НАЖМИ НА ПОЯВЛЯЮЩУЮСЯ ТОЧКУ", 200, 470);
+            c.restore();
+        } else if (!rage.qteStarted) {
+            c.save();
+            c.fillStyle = "rgba(20,5,7,.78)";
+            c.fillRect(16, 18, 368, 31);
+            c.strokeStyle = "rgba(255,104,73,.75)";
+            c.strokeRect(16, 18, 368, 31);
+            c.fillStyle = "#ffd5c2";
+            c.font = "900 11px Arial,sans-serif";
+            c.textAlign = "center";
+            c.textBaseline = "middle";
+            c.fillText("ПРАЙМ В ЯРОСТИ · " +
+                Math.max(0, 51 - rage.songElapsedMs / 1000).toFixed(1) + "с ДО АТАКИ", 200, 34);
+            c.restore();
+        }
+    };
 
     function ls2RemoveBackstoryMusicRetry() {
         if (!ls2BackstoryMusicRetryBound) return;
@@ -3305,6 +3951,13 @@ n        }
     window.MBUpdateLivingStoneSuperBossMovement = function() {
         if (!ls2Live()) return false;
         var b = livingStoneBoss, p = livingStonePlayer;
+        if (ls2RageFinale && ls2RageFinale.active) {
+            b.x = 200;
+            b.y = 108;
+            b.vx = 0;
+            b.rotation = 0.08 + Math.sin(ls2RageFinale.elapsedFrames * 0.19) * 0.055;
+            return true;
+        }
         ls2UniqueFrame++;
         ls2UpdateStoneShield();
         ls2UpdateDodgeStamina();
@@ -3657,6 +4310,7 @@ n        }
     }
 
     window.MBLivingStoneSuperTryDodgeBullet=function(bullet){
+        if (ls2RageFinale && ls2RageFinale.active) return false;
         if(!ls2Live()||!bullet || (window.__mbLS2GreenPhase||"normal")==="escape")return false;
         var b=livingStoneBoss;
         for(var i=ls2UniqueDecoys.length-1;i>=0;i--){
@@ -3730,6 +4384,7 @@ n        }
     };
 
     window.MBLivingStoneSuperOnBossHit = function(bullet) {
+        if (ls2RageFinale && ls2RageFinale.active) return;
         if (!ls2Live()) return;
         ls2BossHitCount++;
         ls2DodgeStreak=0;
@@ -4341,6 +4996,12 @@ n        }
         window.__mbLS2LastPhaseTime = now;
         ls2UpdateBossMusicFade(frameStep);
         ls2UpdateBackstoryMusicFade();
+        if (ls2RageFinale && ls2RageFinale.active) {
+            ls2UpdateRageFinale(frameStep);
+            window.__mbLS2PhaseFrames = frame;
+            ls2SetControlVisibility();
+            return;
+        }
         if (phase === "escape") {
             ls2UpdateEscapeScene(frameStep);
             frame = window.__mbLS2GreenPhase === "escape" ? ls2EscapeFrame : 0;
@@ -4834,6 +5495,14 @@ n        }
 
     function ls2Stop(restoreMainScreen) {
         if (!ls2Active && !ls2ChoicePending) return;
+        ls2RemoveRagePointer();
+        ls2StopRageMusic();
+        if (ls2RageFinale && typeof finalCracksLevel !== "undefined") {
+            finalCracksLevel = Number(ls2RageFinale.previousCracks) || 0;
+        }
+        ls2RageFinale = null;
+        window.__mbLS2RageFinaleActive = false;
+        window.__mbLS2RageDialogueActive = false;
         var preserveBackstoryMusic = window.__mbLS2FinalVictoryInProgress === true;
         if (!preserveBackstoryMusic) ls2StopBackstoryMusic();
         ls2StoneShield = null;
@@ -4947,6 +5616,11 @@ n        }
         ls2StopChaseMusic();
         // The spared Star is summoned by the chase runner only.
         window.__mbLS2RunnerActive = false;
+        ls2RemoveRagePointer();
+        ls2StopRageMusic();
+        ls2RageFinale = null;
+        window.__mbLS2RageFinaleActive = false;
+        window.__mbLS2RageDialogueActive = false;
         ls2ChaseTriggered=false; ls2ChaseFrames=0; ls2ChaseDuration=6960; ls2ChaseLane=1;
         ls2EscapeTriggered=false; ls2EscapeFrame=0; ls2EscapeBurstDone=false;
         window.__mbLS2EscapeHeartPos=null;
@@ -5039,6 +5713,7 @@ n        }
         if (typeof window.MBGurrenBoostOutgoingDamage === "function") amount = window.MBGurrenBoostOutgoingDamage(amount);
         if (ls2NativeMode) {
             if ((window.__mbLS2GreenPhase || "normal") === "escape") return true;
+            if (ls2RageFinale && ls2RageFinale.active) return true;
             amount = Number(amount);
             if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") {
                 amount = window.MBBossTestModifyOutgoingDamage(amount, 1);
@@ -5055,11 +5730,17 @@ n        }
             }
             if (typeof livingStoneBossFlash !== "undefined") livingStoneBossFlash = 7;
             if (typeof currentEnemy !== "undefined" && currentEnemy) currentEnemy.hp = ls2BossHp;
-            // After the chase, start the origin-story theme only at 5% of phase-two HP.
-            if (window.__mbLS2AfterChase === true && !ls2BackstoryMusic &&
+            if (window.__mbLS2AfterChase === true && !ls2RageFinale &&
                 ls2BossHp <= ls2BossMaxHp * 0.05) {
-                ls2BeginBossMusicFadeOut(10000);
-                ls2StartBackstoryMusic(10000);
+                ls2BossHp = Math.max(1, Math.round(ls2BossMaxHp * 0.05));
+                if (typeof livingStoneBossHp !== "undefined") livingStoneBossHp = ls2BossHp;
+                if (typeof livingStoneBossMaxHp !== "undefined") livingStoneBossMaxHp = ls2BossMaxHp;
+                if (typeof currentEnemy !== "undefined" && currentEnemy) {
+                    currentEnemy.maxHp = ls2BossMaxHp;
+                    currentEnemy.hp = ls2BossHp;
+                }
+                ls2BeginRageFinale();
+                return true;
             }
             if (!ls2ChaseTriggered && !ls2EscapeTriggered && ls2BossHp <= ls2BossMaxHp * 0.05) {
                 ls2BossHp=Math.max(1,Math.round(ls2BossMaxHp*0.05));
