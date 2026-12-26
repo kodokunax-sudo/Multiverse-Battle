@@ -9,6 +9,8 @@
     var profileAvatarName = 'Дио';
     var initialized = false;
     var busy = false;
+    var pendingAuthStep = null;
+    var pendingAuthEmail = '';
     var chatChannel = null;
     var chatClanId = null;
     var chatSending = false;
@@ -174,7 +176,7 @@
 
     function setBusy(value) {
         busy = !!value;
-        ['clansRegisterBtn', 'clansLoginBtn', 'clansLogoutBtn', 'clanCreateBtn', 'clansProfileSaveBtn', 'clanChatSendBtn', 'globalChatSendBtn'].forEach(function (id) {
+        ['clansRegisterBtn', 'clansLoginBtn', 'clansForgotPasswordBtn', 'clansAuthOtpVerifyBtn', 'clansAuthOtpResendBtn', 'clansAuthOtpBackBtn', 'clansAuthPasswordUpdateBtn', 'clansLogoutBtn', 'clanCreateBtn', 'clansProfileSaveBtn', 'clanChatSendBtn', 'globalChatSendBtn'].forEach(function (id) {
             var el = byId(id);
             if (el) el.disabled = busy;
         });
@@ -3212,6 +3214,56 @@
         }
     }
 
+    function setAuthOtpStep(step) {
+        pendingAuthStep = step || null;
+        var authForm = byId('clansAuthForm');
+        var otpPanel = byId('clansAuthOtpPanel');
+        var codeWrap = byId('clansAuthOtpCodeWrap');
+        var passwordWrap = byId('clansAuthNewPasswordWrap');
+        var verifyButton = byId('clansAuthOtpVerifyBtn');
+        var updateButton = byId('clansAuthPasswordUpdateBtn');
+        var resendButton = byId('clansAuthOtpResendBtn');
+        var title = byId('clansAuthOtpTitle');
+        var description = byId('clansAuthOtpDescription');
+        var isCodeStep = step === 'signup-code' || step === 'recovery-code';
+        var isPasswordStep = step === 'recovery-password';
+
+        if (authForm) authForm.style.display = step ? 'none' : 'grid';
+        if (otpPanel) otpPanel.style.display = step ? 'block' : 'none';
+        if (codeWrap) codeWrap.style.display = isCodeStep ? 'block' : 'none';
+        if (passwordWrap) passwordWrap.style.display = isPasswordStep ? 'grid' : 'none';
+        if (verifyButton) verifyButton.style.display = isCodeStep ? 'inline-flex' : 'none';
+        if (updateButton) updateButton.style.display = isPasswordStep ? 'inline-flex' : 'none';
+        if (resendButton) resendButton.style.display = isCodeStep ? 'inline-flex' : 'none';
+
+        if (title) {
+            title.textContent = step === 'signup-code'
+                ? 'Подтверждение почты'
+                : isPasswordStep ? 'Новый пароль' : 'Сброс пароля';
+        }
+        if (description) {
+            description.textContent = step === 'signup-code'
+                ? 'Введи шестизначный код из письма, чтобы подтвердить почту и завершить регистрацию.'
+                : isPasswordStep
+                    ? 'Код подтверждён. Придумай новый пароль длиной не менее 8 символов.'
+                    : 'Введи шестизначный код из письма для сброса пароля.';
+        }
+
+        if (!step) {
+            var codeInput = byId('clansAuthOtpCode');
+            var newPassword = byId('clansNewPassword');
+            var confirmPassword = byId('clansConfirmNewPassword');
+            if (codeInput) codeInput.value = '';
+            if (newPassword) newPassword.value = '';
+            if (confirmPassword) confirmPassword.value = '';
+        } else if (isCodeStep) {
+            window.setTimeout(function () {
+                var codeInput = byId('clansAuthOtpCode');
+                if (codeInput) codeInput.focus();
+            }, 0);
+        }
+    }
+
     async function register() {
         if (!db) return setNotice('Сначала настрой Supabase: см. ONLINE_SETUP.md.', 'error');
         var email = byId('clansEmail').value.trim();
@@ -3226,25 +3278,27 @@
                 password: password,
                 options: {
                     data: { display_name: displayName.slice(0, 24) },
-                    // Supabase's dashboard Site URL may still be localhost. Always
-                    // return confirmation links to the page where registration began.
                     emailRedirectTo: window.location.origin + window.location.pathname
                 }
             });
             if (result.error) throw result.error;
-            var createdUser = result.data && result.data.user;
-            var identities = createdUser && Array.isArray(createdUser.identities) ? createdUser.identities : null;
-            var trulyNewAccount = !!createdUser && (identities ? identities.length > 0 : !!result.data.session);
-            if (result.data.session) {
+            if (result.data && result.data.session) {
                 currentUser = result.data.user;
+                var bindingError = await validateAndClaimAccountSession(currentUser);
+                if (bindingError) {
+                    await rejectAccountForSlot(db, getCurrentGameSlot(), bindingError);
+                    return;
+                }
                 setNotice('Аккаунт создан. Добро пожаловать!', 'success');
                 await refreshAll();
                 notifyCloudSaveAuthChanged();
             } else {
-                setNotice(trulyNewAccount
-                    ? 'Аккаунт создан. Подтверди почту, затем войди в него в этом слоте.'
-                    : 'Если аккаунт уже существует, просто войди. Существующее облачное сохранение не будет перезаписано.',
-                    'success');
+                pendingAuthEmail = email;
+                setAuthOtpStep('signup-code');
+                setNotice(
+                    'Если для этой почты можно создать аккаунт, на неё отправлено письмо с шестизначным кодом. Проверь также папку «Спам».',
+                    'success'
+                );
             }
         } catch (error) {
             setNotice(friendlyError(error), 'error');
@@ -3268,7 +3322,120 @@
                 await rejectAccountForSlot(db, getCurrentGameSlot(), bindingError);
                 return;
             }
+            setAuthOtpStep(null);
             setNotice('Вход выполнен. Проверяем облачное сохранение аккаунта…', 'success');
+            await refreshAll();
+            notifyCloudSaveAuthChanged();
+        } catch (error) {
+            setNotice(friendlyError(error), 'error');
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function requestPasswordReset() {
+        if (!db) return setNotice('Сначала настрой Supabase: см. ONLINE_SETUP.md.', 'error');
+        var email = byId('clansEmail').value.trim();
+        if (!email) return setNotice('Сначала введи электронную почту.', 'error');
+        setBusy(true);
+        try {
+            var result = await db.auth.resetPasswordForEmail(email, {
+                redirectTo: window.location.origin + window.location.pathname
+            });
+            if (result.error) throw result.error;
+            pendingAuthEmail = email;
+            setAuthOtpStep('recovery-code');
+            setNotice(
+                'Если адрес связан с аккаунтом, на него отправлено письмо с шестизначным кодом. Проверь также папку «Спам».',
+                'success'
+            );
+        } catch (error) {
+            setNotice(friendlyError(error), 'error');
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function resendAuthOtp() {
+        if (!db || !pendingAuthEmail) return setNotice('Сначала запроси код ещё раз.', 'error');
+        if (pendingAuthStep !== 'signup-code' && pendingAuthStep !== 'recovery-code') return;
+        setBusy(true);
+        try {
+            var result;
+            if (pendingAuthStep === 'signup-code') {
+                result = await db.auth.resend({ type: 'signup', email: pendingAuthEmail });
+            } else {
+                result = await db.auth.resetPasswordForEmail(pendingAuthEmail, {
+                    redirectTo: window.location.origin + window.location.pathname
+                });
+            }
+            if (result && result.error) throw result.error;
+            setNotice('Если запрос можно выполнить, новый код отправлен на почту.', 'success');
+        } catch (error) {
+            setNotice(friendlyError(error), 'error');
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function verifyAuthOtp() {
+        if (!db) return setNotice('Сначала настрой Supabase: см. ONLINE_SETUP.md.', 'error');
+        if (pendingAuthStep !== 'signup-code' && pendingAuthStep !== 'recovery-code') return;
+        var token = byId('clansAuthOtpCode').value.trim();
+        if (!/^\d{6}$/.test(token)) return setNotice('Введи все 6 цифр из письма.', 'error');
+        setBusy(true);
+        try {
+            var type = pendingAuthStep === 'signup-code' ? 'email' : 'recovery';
+            var result = await db.auth.verifyOtp({
+                email: pendingAuthEmail,
+                token: token,
+                type: type
+            });
+            if (result.error) throw result.error;
+
+            if (pendingAuthStep === 'signup-code') {
+                currentUser = result.data && result.data.user ? result.data.user : null;
+                if (!currentUser) throw new Error('Не удалось получить аккаунт после подтверждения почты.');
+                var bindingError = await validateAndClaimAccountSession(currentUser);
+                if (bindingError) {
+                    await rejectAccountForSlot(db, getCurrentGameSlot(), bindingError);
+                    return;
+                }
+                setAuthOtpStep(null);
+                setNotice('Почта подтверждена. Аккаунт создан!', 'success');
+                await refreshAll();
+                notifyCloudSaveAuthChanged();
+            } else {
+                setAuthOtpStep('recovery-password');
+                setNotice('Код подтверждён. Теперь задай новый пароль.', 'success');
+            }
+        } catch (error) {
+            setNotice(friendlyError(error), 'error');
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function updatePasswordAfterRecovery() {
+        if (!db || pendingAuthStep !== 'recovery-password') return;
+        var password = byId('clansNewPassword').value;
+        var confirmation = byId('clansConfirmNewPassword').value;
+        if (password.length < 8) return setNotice('Пароль должен содержать минимум 8 символов.', 'error');
+        if (password !== confirmation) return setNotice('Пароли не совпадают.', 'error');
+        setBusy(true);
+        try {
+            var result = await db.auth.updateUser({ password: password });
+            if (result.error) throw result.error;
+            currentUser = result.data && result.data.user ? result.data.user : currentUser;
+            if (!currentUser) throw new Error('Пароль обновлён, но сессию не удалось восстановить. Войди с новым паролем.');
+            var bindingError = await validateAndClaimAccountSession(currentUser);
+            if (bindingError) {
+                await rejectAccountForSlot(db, getCurrentGameSlot(), bindingError);
+                return;
+            }
+            setAuthOtpStep(null);
+            showAuthState();
+            setNotice('Пароль успешно изменён. Ты вошёл в аккаунт.', 'success');
             await refreshAll();
             notifyCloudSaveAuthChanged();
         } catch (error) {
@@ -3487,6 +3654,18 @@
             register();
         });
         byId('clansLoginBtn').addEventListener('click', login);
+        byId('clansForgotPasswordBtn').addEventListener('click', requestPasswordReset);
+        byId('clansAuthOtpVerifyBtn').addEventListener('click', verifyAuthOtp);
+        byId('clansAuthOtpResendBtn').addEventListener('click', resendAuthOtp);
+        byId('clansAuthOtpBackBtn').addEventListener('click', function () {
+            setAuthOtpStep(null);
+            setNotice('Вернулся к форме входа и регистрации.', 'success');
+        });
+        byId('clansAuthPasswordUpdateBtn').addEventListener('click', updatePasswordAfterRecovery);
+        var authOtpInput = byId('clansAuthOtpCode');
+        if (authOtpInput) authOtpInput.addEventListener('input', function () {
+            this.value = this.value.replace(/[^0-9]/g, '').slice(0, 6);
+        });
         byId('clansLogoutBtn').addEventListener('click', logout);
         var cloudDownloadBtn = byId('cloudSaveDownloadBtn');
         if (cloudDownloadBtn) cloudDownloadBtn.addEventListener('click', function () {
