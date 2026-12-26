@@ -5144,6 +5144,9 @@ n        }
         if (typeof livingStoneTypeTimer !== "undefined") livingStoneTypeTimer = 150;
         if (typeof livingStoneShootTimer !== "undefined") livingStoneShootTimer = 0;
         if (typeof livingStoneInvulnTimer !== "undefined") livingStoneInvulnTimer = 45;
+        if (typeof livingStoneAttacks !== "undefined") livingStoneAttacks.length = 0;
+        if (typeof livingStoneBullets !== "undefined") livingStoneBullets.length = 0;
+        if (typeof livingStoneParticles !== "undefined") livingStoneParticles.length = 0;
         ls2BossStun = Math.max(ls2BossStun, 80);
         if (typeof spawnLivingStoneText === "function") {
             spawnLivingStoneText(200, 320, "ТЕПЕРЬ ТЫ БЕЗ СВОЕЙ ОБОЛОЧКИ.", "#ffbd91", 105);
@@ -5278,7 +5281,7 @@ n        }
         var rendered = false;
         try {
             if (cardName && typeof drawSecretHeartTexture === "function") {
-                rendered = drawSecretHeartTexture(c, 0, 0, 23, cardName, { rotation: 0, damaged: false }) === true;
+                rendered = !!drawSecretHeartTexture(c, 0, 0, 23, cardName, { rotation: 0, damaged: false });
             }
         } catch (e) {}
         if (!rendered) {
