@@ -985,33 +985,6 @@ function livingStoneSpawnAttack() {
         if (typeof playArenaSound === 'function') playArenaSound(180, 'sine', 0.8, 0.15);
     }
     
-    // КАМЕННЫЕ ШИПЫ ИЗ ТЕЛА: снаряды вырываются из корпуса веером к игроку.
-    if (type === 19) {
-        var spikeCount = isPhase2 ? 5 : 3;
-        var aimAngle = Math.atan2(livingStonePlayer.y - livingStoneBoss.y,
-            livingStonePlayer.x - livingStoneBoss.x);
-        var spikeSpread = isPhase2 ? 0.66 : 0.48;
-        var spikeSpeed = (isPhase2 ? 4.0 : 3.35) * speedMult;
-        for (var bodySpike = 0; bodySpike < spikeCount; bodySpike++) {
-            var spreadT = bodySpike / Math.max(1, spikeCount - 1) - 0.5;
-            var spikeAngle = aimAngle + spreadT * spikeSpread;
-            var startX = livingStoneBoss.x + Math.cos(spikeAngle) * (livingStoneBoss.size * 0.72);
-            var startY = livingStoneBoss.y + Math.sin(spikeAngle) * (livingStoneBoss.size * 0.72);
-            livingStoneAttacks.push({
-                type: "stone_spike", x: startX, y: startY,
-                vx: Math.cos(spikeAngle) * spikeSpeed,
-                vy: Math.sin(spikeAngle) * spikeSpeed,
-                size: isPhase2 ? 13 : 11,
-                rotation: spikeAngle + Math.PI / 2,
-                damage: Math.floor((isPhase2 ? 9 : 7) * dmgMult),
-                delay: bodySpike * 4,
-                life: livingStoneProjectileLife(210),
-                color: bodySpike % 2 ? "#9a8064" : "#c0a27d"
-            });
-        }
-        if (typeof playArenaSound === "function") playArenaSound(115, "sawtooth", 0.16, 0.07);
-    }
-
     if (type === 10 && isPhase2) {
         for (var i = 0; i < 5; i++) {
             var x = 30 + i * 85 + Math.random() * 30;
@@ -2551,6 +2524,17 @@ function updateLivingStoneAttacks() {
                 if (a.y > 520) createExplosion(a.x, 500, a.damage);
                 livingStoneAttacks.splice(i, 1);
             }
+        } else if (a.type === "surface_spike") {
+            if (a.hitCooldown > 0) a.hitCooldown--;
+            if (a.warningTimer > 0) a.warningTimer--;
+            else if (a.height < a.maxHeight) a.height = Math.min(a.maxHeight, a.height + 2.8 * lsSpeedMult);
+            else {
+                a.stayTimer = (a.stayTimer || 0) + 1;
+                if (a.stayTimer > 42) {
+                    a.height = Math.max(0, a.height - 2.8 * lsSpeedMult);
+                    if (a.height <= 0) livingStoneAttacks.splice(i, 1);
+                }
+            }
         } else if (a.type === "spike") {
             if (a.warningTimer > 0) a.warningTimer--;
             else {
@@ -2611,6 +2595,14 @@ function checkLivingStoneCollisions() {
             }
         } else if (a.type === "ring") {
             if (lsTouchesRing(a.x,a.y,a.radius,a.thickness)) hit = true;
+        } else if (a.type === "surface_spike" && a.warningTimer <= 0 && a.height > 8 && a.hitCooldown <= 0) {
+            var surfaceBossX = Number(livingStoneBoss.x) || 200;
+            var surfaceBossY = Number(livingStoneBoss.y) || 110;
+            var surfaceBossSize = Number(livingStoneBoss.size) || 44;
+            var surfaceBaseRadius = surfaceBossSize * 0.82;
+            var surfaceTipX = surfaceBossX + Math.cos(a.angle) * (surfaceBaseRadius + a.height);
+            var surfaceTipY = surfaceBossY + Math.sin(a.angle) * (surfaceBaseRadius + a.height);
+            if (lsTouchesCircle(surfaceTipX, surfaceTipY, 10)) hit = true;
         } else if (a.type === "spike" && a.warningTimer <= 0 && a.height > 10) {
             if (a.wallSide === "left") {
                 if (lsTouchesRect(0,a.y-24,a.height,48)) hit = true;
@@ -2692,6 +2684,16 @@ function checkLivingStoneCollisions() {
             continue;
         }
         if (hit) {
+            if (a.type === "surface_spike") {
+                a.hitCooldown = 42;
+                damageLivingStonePlayer(a.damage || 12, a);
+                var spikeHitX = (Number(livingStoneBoss.x) || 200) +
+                    Math.cos(a.angle) * ((Number(livingStoneBoss.size) || 44) * 0.82 + a.height);
+                var spikeHitY = (Number(livingStoneBoss.y) || 110) +
+                    Math.sin(a.angle) * ((Number(livingStoneBoss.size) || 44) * 0.82 + a.height);
+                spawnLivingStoneParticles(spikeHitX, spikeHitY, 7, "#c9a58a", 4);
+                return;
+            }
             if (a.type === "falling_star") {
                 var starX = a.x, starY = a.y, starDmg = a.damage;
                 damageLivingStonePlayer(a.damage || 5,a);
@@ -3022,17 +3024,17 @@ function livingStoneRenderLoop() {
             livingStoneTypeTimer--;
             if (livingStoneTypeTimer <= 0) {
                 if (livingStoneState === "phase2") {
-                    var allowedP2 = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 19];
+                    var allowedP2 = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
                     // Prime's five new post-chase patterns live in its own controller, not the regular boss pool.
                     if (primeAfterChase) allowedP2.push(13, 14, 15, 16, 17, 18);
                     livingStoneAttackType = allowedP2[Math.floor(Math.random() * allowedP2.length)];
                     livingStoneTypeTimer = Math.floor(((primeAfterChase ? 145 : 200) +
                         Math.random() * (primeAfterChase ? 115 : 200)) / lsSpeedMult);
                 } else {
-                    livingStoneAttackType = Math.random() < 0.18 ? 19 : Math.floor(Math.random() * 10);
+                    livingStoneAttackType = Math.floor(Math.random() * 10);
                     livingStoneTypeTimer = Math.floor((250 + Math.random() * 250) / lsSpeedMult);
                 }
-                var typeNames = ["КАМНЕПАД", "КОЛЬЦО", "ОБЛОМКИ", "ГОМИНГ", "ЛАЗЕР", "ВЕЕР", "ДОЖДЬ КАМНЕЙ", "СПИРАЛЬ", "ЧЁРНАЯ ДЫРА", "НЕБЕСНЫЙ ЛИВЕНЬ", "РАЗЛОМ", "СТЕНА", "МЕГА-ЛАЗЕР", "ПЕРЕКРЁСТНЫЙ РАЗЛОМ", "МЕТЕОРНЫЙ ДОЖДЬ", "РАЗЛОМНЫЕ ШИПЫ", "ДВА ОТКРЫТЫХ КОРИДОРА", "ДВОЙНОЙ ПРЕСС", "РАЗДРОБЛЕННАЯ ОХОТА", "КАМЕННЫЕ ШИПЫ ИЗ ТЕЛА"];
+                var typeNames = ["КАМНЕПАД", "КОЛЬЦО", "ОБЛОМКИ", "ГОМИНГ", "ЛАЗЕР", "ВЕЕР", "ДОЖДЬ КАМНЕЙ", "СПИРАЛЬ", "ЧЁРНАЯ ДЫРА", "НЕБЕСНЫЙ ЛИВЕНЬ", "РАЗЛОМ", "СТЕНА", "МЕГА-ЛАЗЕР", "ПЕРЕКРЁСТНЫЙ РАЗЛОМ", "МЕТЕОРНЫЙ ДОЖДЬ", "РАЗЛОМНЫЕ ШИПЫ", "ДВА ОТКРЫТЫХ КОРИДОРА", "ДВОЙНОЙ ПРЕСС", "РАЗДРОБЛЕННАЯ ОХОТА"];
                 spawnLivingStoneText(200, 60, typeNames[livingStoneAttackType], "#888888", 60);
             }
         }
@@ -3474,6 +3476,29 @@ function livingStoneRenderLoop() {
             ctx.shadowColor = "#cc66ff";
             ctx.shadowBlur = 10;
             ctx.stroke();
+            ctx.restore();
+        } else if (a.type === "surface_spike") {
+            var sbx = Number(livingStoneBoss.x) || 200, sby = Number(livingStoneBoss.y) || 110;
+            var sbr = (Number(livingStoneBoss.size) || 44) * 0.82;
+            var ux = Math.cos(a.angle), uy = Math.sin(a.angle), perpX = -uy, perpY = ux;
+            var baseX = sbx + ux * sbr, baseY = sby + uy * sbr;
+            var tipX = sbx + ux * (sbr + a.height), tipY = sby + uy * (sbr + a.height);
+            ctx.save();
+            if (a.warningTimer > 0) {
+                ctx.globalAlpha = 0.35 + Math.abs(Math.sin(a.warningTimer * 0.34)) * 0.5;
+                ctx.strokeStyle = "#ffb08a"; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(baseX, baseY, 5 + Math.sin(a.warningTimer * 0.25) * 2, 0, Math.PI * 2); ctx.stroke();
+            } else if (a.height > 0) {
+                ctx.fillStyle = "#30221b"; ctx.strokeStyle = "#b88b6d"; ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.moveTo(baseX + perpX * 6, baseY + perpY * 6);
+                ctx.lineTo(tipX, tipY);
+                ctx.lineTo(baseX - perpX * 6, baseY - perpY * 6);
+                ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.strokeStyle = "rgba(255,220,190,.72)"; ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.moveTo(baseX + perpX * 2, baseY + perpY * 2);
+                ctx.lineTo(tipX - ux * 3, tipY - uy * 3); ctx.stroke();
+            }
             ctx.restore();
         } else if (a.type === "spike") {
             var isWallSpike = a.wallSide === "left" || a.wallSide === "right";
