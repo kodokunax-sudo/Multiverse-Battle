@@ -2950,6 +2950,12 @@ function livingStoneRenderLoop() {
     var rageFinaleActive = window.__mbLS2RageFinaleActive === true;
     if (typeof ctx === 'undefined' || !ctx || typeof canvas === 'undefined' || !canvas) return;
     if (simulationStep) {
+    if (window.__mbLS2SkinStripActive === true) {
+        if (typeof window.MBUpdateLivingStoneSuperSkinStrip === "function") {
+            try { window.MBUpdateLivingStoneSuperSkinStrip(); }
+            catch (skinStripUpdateError) { console.error("[LS PRIME SKIN STRIP] update error:", skinStripUpdateError); }
+        }
+    } else {
     if (typeof window !== "undefined" && window.livingStoneSuperActive &&
         typeof window.MBUpdateLivingStoneSuperPhase === "function") {
         try { window.MBUpdateLivingStoneSuperPhase(); }
@@ -3111,6 +3117,7 @@ function livingStoneRenderLoop() {
     if (qteCinematicShake > 0) qteCinematicShake *= 0.9;
     if (qtePunchImpact) { qtePunchImpact.life--; if (qtePunchImpact.life <= 0) qtePunchImpact = null; }
 
+    }
     }
     // Draw once per selected display frame, but keep every gameplay update at 60 Hz.
     if (hybridLoopActive && simulationStep &&
@@ -4241,6 +4248,11 @@ function livingStoneRenderLoop() {
         }
         ctx.restore();
     }
+    if (window.__mbLS2SkinStripActive === true &&
+        typeof window.MBDrawLivingStoneSuperSkinStrip === "function") {
+        try { window.MBDrawLivingStoneSuperSkinStrip(ctx); }
+        catch (skinStripDrawError) { console.error("[LS PRIME SKIN STRIP] draw error:", skinStripDrawError); }
+    }
     if (!hybridLoopActive) livingStoneAnimFrame = requestAnimationFrame(livingStoneRenderLoop);
 }
 
@@ -4708,7 +4720,38 @@ function drawLivingStoneBoss() {
     ctx.restore();
 }
 
+function drawLivingStoneDefaultHeart(targetCtx, x, y, size, alpha) {
+    var c = targetCtx || ctx;
+    if (!c) return;
+    var scale = Math.max(0.1, Number(size) || 11) / 11;
+    c.save();
+    c.translate(Number(x) || 0, Number(y) || 0);
+    c.scale(scale, scale);
+    c.globalAlpha *= alpha == null ? 1 : Math.max(0, Math.min(1, Number(alpha) || 0));
+    var glow = c.createRadialGradient(0, 0, 1, 0, 0, 24);
+    glow.addColorStop(0, "rgba(255,100,100,.62)");
+    glow.addColorStop(1, "rgba(255,0,0,0)");
+    c.fillStyle = glow;
+    c.beginPath(); c.arc(0, 0, 24, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "#ec1d2c";
+    c.strokeStyle = "#ffd1d1";
+    c.lineWidth = 1.5;
+    c.shadowColor = "#ff1b35";
+    c.shadowBlur = window.__mbLS2SkinStripActive && window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects() ? 0 : 12;
+    c.beginPath();
+    c.moveTo(0, 13);
+    c.bezierCurveTo(-3, 10, -15, 1, -13, -7);
+    c.bezierCurveTo(-12, -16, -3, -17, 0, -9);
+    c.bezierCurveTo(4, -17, 13, -15, 13, -7);
+    c.bezierCurveTo(15, 1, 4, 10, 0, 13);
+    c.closePath();
+    c.fill(); c.stroke();
+    c.restore();
+}
+window.MBDrawLivingStoneDefaultHeart = drawLivingStoneDefaultHeart;
+
 function drawLivingStonePlayer() {
+    if (window.__mbLS2SkinStripActive === true) return;
     if (window.__mbGERTrainingMode) return;
     var rageHeartSequence = window.__mbLS2RageFinaleActive === true;
     var gurrenRider = !rageHeartSequence && typeof window.MBGurrenGetRiderPosition === "function"
@@ -4731,6 +4774,11 @@ function drawLivingStonePlayer() {
     }
     ctx.save();
     ctx.translate(p.x, p.y);
+    if (window.livingStoneSuperActive === true && window.__mbLS2SecretSkinStripped === true) {
+        drawLivingStoneDefaultHeart(ctx, 0, 0, 11, 1);
+        ctx.restore();
+        return;
+    }
     if (!rageHeartSequence && typeof _superState !== "undefined" && _superState.gurrenTransformed) {
         var gurrenScale = typeof window.MBGurrenGetTransformScale === "function" ? window.MBGurrenGetTransformScale() : 1.5;
         var gurrenLevel = typeof window.MBGurrenGetActiveLevel === "function" ? window.MBGurrenGetActiveLevel() : 1;
