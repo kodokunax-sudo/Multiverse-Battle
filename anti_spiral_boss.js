@@ -5776,7 +5776,7 @@
         if(asState==="fight"){
             if(typeof tickSupers==="function") {
                 const superTickStartedAt = performance.now();
-                try{tickSupers();}catch(e){}
+                try{tickSupers(Math.min(0.25, Math.max(0, elapsed / 1000)));}catch(e){}
                 asPerfSuperTickFrameMs = Math.max(0, performance.now() - superTickStartedAt);
             }
             if(typeof renderSuperVisuals==="function") {
