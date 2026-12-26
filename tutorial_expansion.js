@@ -494,6 +494,17 @@
         return started;
     }
 
+    function findAvailableBossLaunchButton() {
+        const preferred = latestBossButtonId ? document.getElementById(latestBossButtonId) : null;
+        if (preferred && visible(preferred) && !preferred.disabled) return preferred;
+        const ids = ["startArenaBtn","startLivingStoneBtn","startWaystarBtn","startRogerWB","startAntiSpiralBossBtn","startLivingStoneSuperBtn"];
+        for (let i = 0; i < ids.length; i++) {
+            const candidate = document.getElementById(ids[i]);
+            if (visible(candidate) && !candidate.disabled) return candidate;
+        }
+        return null;
+    }
+
     function secretUseSteps(card, bossButtonId) {
         const steps = [];
         const cardIndex = findSecretIndex(card);
@@ -547,7 +558,7 @@
             waitForTarget: true
         });
         steps.push({
-            target: function () { return document.getElementById(bossButtonId); },
+            target: function () { return findAvailableBossLaunchButton(); },
             title: "Запусти арену",
             text: "Нажми кнопку доступного босса. После загрузки арены появится кнопка SUPER.",
             visual: ["⚔️ Начать бой", "🔥 Применить SUPER"],
@@ -592,18 +603,7 @@
             return false;
         }
 
-        const button = latestBossButtonId
-            ? document.getElementById(latestBossButtonId)
-            : null;
-        const bossButton = button && visible(button) && !button.disabled ? button :
-            (function () {
-                const ids = ["startArenaBtn","startLivingStoneBtn","startWaystarBtn","startRogerWB","startAntiSpiralBossBtn","startLivingStoneSuperBtn"];
-                for (let i = 0; i < ids.length; i++) {
-                    const candidate = document.getElementById(ids[i]);
-                    if (visible(candidate) && !candidate.disabled) return candidate;
-                }
-                return null;
-            })();
+        const bossButton = findAvailableBossLaunchButton();
         if (!bossButton) return false;
 
         secretUseTaskStarting = true;
@@ -737,7 +737,8 @@
         window.setTimeout(function () {
             if (!hasActiveSlot()) return;
             const rwbButton = document.getElementById("startRogerWB");
-            const rogerAlreadyDefeated = Array.isArray(defeatedBosses) && defeatedBosses.includes(1000);
+            const rogerAlreadyDefeated = typeof defeatedBosses !== "undefined" &&
+                Array.isArray(defeatedBosses) && defeatedBosses.includes(1000);
             if (Number(typeof wave !== "undefined" ? wave : 0) === 1000 &&
                 !rogerAlreadyDefeated && visible(rwbButton) && !getEquippedWeapon()) {
                 startWeaponPreparation();
