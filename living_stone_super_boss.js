@@ -1309,15 +1309,16 @@ n        }
     function ls2HasWaystarAid() {
         if (typeof window === "undefined") return false;
         var hasSlot = typeof slotData !== "undefined" && slotData;
+        // The live decision is authoritative during this run. A stale slotData
+        // snapshot must not erase a spare choice made moments earlier.
+        if (window.waystarOwesDebt === true) return true;
         var hasExplicitMercy = hasSlot &&
             Object.prototype.hasOwnProperty.call(slotData, "waystarOwesDebt");
         var savedValue = hasSlot ? slotData.waystarOwesDebt : false;
-        // The helper only joins the chase when the player spared her and the
-        // game recorded an unpaid debt. A generic victory flag is not enough.
+        // A current save's explicit false still means the player chose to kill her.
         if (hasExplicitMercy) {
             return savedValue === true || savedValue === 1 || savedValue === "true";
         }
-        if (window.waystarOwesDebt === true) return true;
         // Legacy saves without an explicit decision are migrated by game.js.
         var legacyValue = hasSlot ? slotData.waystarDefeatedThisRun : false;
         return window.waystarDefeatedThisRun === true || legacyValue === true ||
@@ -2040,13 +2041,18 @@ n        }
         try {
             if (typeof window.MBWaystarAllyState === "function") rageWaystarState = window.MBWaystarAllyState();
         } catch (waystarStateError) {}
-        // The chase records whether the player rescued Waystar. Her combat ally
-        // can be defeated during phase two, but that must not erase this story scene.
+        // The chase latch records the spare choice. The finale cameo additionally
+        // requires that the actual combat ally joined this encounter and survived it.
         var rageWaystarRescued = window.__mbLS2ChaseStarAid === true ||
             (typeof window.MBHasWaystarCompanion === "function" && window.MBHasWaystarCompanion() === true) ||
             (typeof window.MBHasLivingStoneWaystarAid === "function" && window.MBHasLivingStoneWaystarAid() === true) ||
             ls2HasWaystarAid();
-        var rageWaystarAvailable = !!rageWaystarRescued;
+        var rageWaystarParticipated = !!rageWaystarState &&
+            rageWaystarState.participating === true;
+        var rageWaystarAlive = rageWaystarParticipated &&
+            rageWaystarState.alive === true &&
+            Number(rageWaystarState.hp) > 0;
+        var rageWaystarAvailable = !!rageWaystarRescued && !!rageWaystarAlive;
         var rageWaystarStartX = rageWaystarState && Number.isFinite(Number(rageWaystarState.x))
             ? Number(rageWaystarState.x) : 244;
         var rageWaystarStartY = rageWaystarState && Number.isFinite(Number(rageWaystarState.y))
@@ -2142,7 +2148,14 @@ n        }
         window.__mbLS2RageDialogueIndex = 0;
         window.__mbLS2RageElapsedFrames = 0;
         window.__mbLS2RagePhase = "dialogue";
-        window.__mbLS2RageWaystarRescued = rageWaystarAvailable;
+        window.__mbLS2RageWaystarRescued = !!rageWaystarRescued;
+        window.__mbLS2RageWaystarAlive = !!rageWaystarAlive;
+        window.__mbLS2RageWaystarParticipated = !!rageWaystarParticipated;
+        window.__mbLS2RageWaystarAvailable = !!rageWaystarAvailable;
+        window.__mbLS2RageWaystarHp = rageWaystarState ? Number(rageWaystarState.hp) || 0 : 0;
+        window.__mbLS2RageWaystarReason = !rageWaystarRescued ? "not-rescued" :
+            !rageWaystarParticipated ? "not-in-fight" :
+            !rageWaystarAlive ? "defeated" : "ready";
         window.livingStoneSuperActive = true;
         if (typeof livingStoneActive !== "undefined") livingStoneActive = true;
         ls2StarAssistActive = false;
