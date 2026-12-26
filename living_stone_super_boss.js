@@ -5560,7 +5560,7 @@ n        }
             var trackedHp = typeof livingStoneBossHp !== "undefined"
                 ? Math.max(0, Number(livingStoneBossHp) || 0)
                 : Math.max(0, Number(ls2BossHp) || 0);
-            if (trackedHp > 0 && trackedHp <= ls2BossMaxHp * 0.05) {
+            if (trackedHp <= ls2BossMaxHp * 0.05) {
                 ls2BossHp = Math.max(1, Math.round(ls2BossMaxHp * 0.05));
                 if (typeof livingStoneBossHp !== "undefined") livingStoneBossHp = ls2BossHp;
                 if (typeof livingStoneBossMaxHp !== "undefined") livingStoneBossMaxHp = ls2BossMaxHp;
