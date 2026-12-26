@@ -6085,7 +6085,7 @@ window.MBShowDarkSoulsDeath = function() {
     return overlayShown;
 };
 
-window.MBPlayRandomDeathSound = function(isBossDeath) {
+window.MBPlayRandomDeathSound = function() {
     try {
         var now = Date.now();
         if (now - _mbDeathSoundLastAt < 1000) return false;
@@ -6103,11 +6103,6 @@ window.MBPlayRandomDeathSound = function(isBossDeath) {
 
         _mbDeathSoundLastAt = now;
         _mbDeathSoundLastPath = chosen;
-
-        if (isBossDeath === true && chosen === "meme_sound/baby-laughing-meme_1.mp3" &&
-            typeof window.MBShowMonochromeDeath === "function") {
-            try { window.MBShowMonochromeDeath(); } catch (monochromeError) {}
-        }
 
         if (!_mbDeathSoundAudio) {
             _mbDeathSoundAudio = new Audio();
