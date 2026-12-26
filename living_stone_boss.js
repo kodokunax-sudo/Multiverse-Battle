@@ -2297,6 +2297,7 @@ function livingStoneDefeat() {
     setTimeout(function() {
         stopLivingStoneFight();
         if (typeof playerHp !== 'undefined') playerHp = 0;
+        if (typeof window.MBMarkBossDeathForCinematic === "function") window.MBMarkBossDeathForCinematic();
         if (typeof defeat === 'function') defeat();
     }, 2500);
 }
