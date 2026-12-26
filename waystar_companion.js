@@ -437,6 +437,9 @@
         addAllyShockwave(x||ally.x,y||ally.y,"#ff6bac",46,10,2.5);
         if(ally.hp<=0){
             ally.alive=false;allyDeathTimer=999999;
+            if (typeof window !== "undefined") {
+                window.__mbLS2WaystarSurvivedPrime = false;
+            }
             allyAttacks.length=0;allyAttackQueue.length=0;
             announce("ПУТЕВОДНАЯ ЗВЕЗДА ВЫБЫЛА!","#ff9acb",120);
         }
@@ -1108,6 +1111,10 @@ function getAllyWaystarSolarExplosionSprite() {
         finalDialogueStage = 0;
         lastPhase = "";
         resetAlly();
+        if (typeof window !== "undefined") {
+            window.__mbLS2WaystarJoinedPrime = true;
+            window.__mbLS2WaystarSurvivedPrime = true;
+        }
         return true;
     }
 
