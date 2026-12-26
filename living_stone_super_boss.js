@@ -810,9 +810,11 @@ n        }
             ls2Update(dt);
         }
         if (!ls2Active || !ls2Ctx || ls2NativeMode) return;
+        if (simulationStep && typeof tickSupers === "function") {
+            try { tickSupers(1 / 60); } catch (e) {}
+        }
         if (hybridLoopActive && simulationStep &&
             typeof window.MBIsLastFixedStep === "function" && !window.MBIsLastFixedStep()) return;
-        if(typeof tickSupers==="function"){try{tickSupers();}catch(e){}}
         var c=ls2Ctx; c.save(); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,400,500);
         ls2DrawBackground(c,now);
         ls2DrawStoneMonster(c,now);
