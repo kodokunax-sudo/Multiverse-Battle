@@ -1538,13 +1538,122 @@ n        }
         trySource(0);
     }
 
-    function ls2SpawnRageTarget(rage) {
-        rage.target = {
-            x: 42 + Math.random() * 316,
-            y: 126 + Math.random() * 290,
-            radius: 22,
-            pulse: Math.random() * Math.PI * 2
-        };
+    function ls2SpawnRageTarget(rage, slot) {
+        if (!rage || rage.clicks >= rage.clickTarget) return;
+        var target = null;
+        for (var attempt = 0; attempt < 72; attempt++) {
+            var candidate = {
+                x: 43 + Math.random() * 314,
+                y: 164 + Math.random() * 254,
+                radius: 19,
+                pulse: Math.random() * Math.PI * 2,
+                slot: Math.max(0, Math.min(2, Number(slot) || 0)),
+                id: ++rage.targetSequence
+            };
+            var separated = true;
+            for (var i = 0; i < rage.targets.length; i++) {
+                if (Math.hypot(candidate.x - rage.targets[i].x, candidate.y - rage.targets[i].y) < 57) {
+                    separated = false;
+                    break;
+                }
+            }
+            if (separated) { target = candidate; break; }
+        }
+        if (!target) {
+            var fallbacks = [
+                { x: 66, y: 195 }, { x: 334, y: 195 }, { x: 200, y: 398 },
+                { x: 76, y: 395 }, { x: 324, y: 395 }, { x: 200, y: 260 }
+            ];
+            for (var fi = 0; fi < fallbacks.length; fi++) {
+                var fallback = fallbacks[fi], free = true;
+                for (var ti = 0; ti < rage.targets.length; ti++) {
+                    if (Math.hypot(fallback.x - rage.targets[ti].x, fallback.y - rage.targets[ti].y) < 57) {
+                        free = false; break;
+                    }
+                }
+                if (free) {
+                    target = {
+                        x: fallback.x, y: fallback.y, radius: 19,
+                        pulse: Math.random() * Math.PI * 2,
+                        slot: Math.max(0, Math.min(2, Number(slot) || 0)),
+                        id: ++rage.targetSequence
+                    };
+                    break;
+                }
+            }
+        }
+        if (target) rage.targets.push(target);
+    }
+    function ls2SeedRageTargets(rage) {
+        rage.targets = [];
+        rage.targetSequence = 0;
+        for (var i = 0; i < 3; i++) ls2SpawnRageTarget(rage, i);
+    }
+    function ls2SpawnRageAbsorption(rage, x, y, size) {
+        if (!rage) return;
+        rage.absorptionEffects.push({
+            x: Number(x) || 200,
+            y: Number(y) || 108,
+            radius: Number(size) || 18,
+            life: 26,
+            maxLife: 26,
+            angle: Math.random() * Math.PI * 2
+        });
+        if (rage.absorptionEffects.length > 18) {
+            rage.absorptionEffects.splice(0, rage.absorptionEffects.length - 18);
+        }
+        rage.bossAbsorbPulse = Math.min(1.8, (Number(rage.bossAbsorbPulse) || 0) + 0.34);
+    }
+    function ls2UpdateRageHeartCombo(rage, step) {
+        if (!rage || !rage.qteStarted || typeof livingStonePlayer === "undefined") return;
+        var cycleLength = 72;
+        rage.heartComboFrame += step;
+        var cycle = Math.floor(rage.heartComboFrame / cycleLength);
+        var frame = rage.heartComboFrame % cycleLength;
+        var startX = 200, startY = 397, approachX = 200, approachY = 164;
+        if (frame < 18) {
+            var runT = frame / 18;
+            var runEase = runT * runT * (3 - 2 * runT);
+            livingStonePlayer.x = startX + (approachX - startX) * runEase;
+            livingStonePlayer.y = startY + (approachY - startY) * runEase;
+            rage.heartAttackPose = "approach";
+        } else if (frame < 54) {
+            var beat = Math.floor((frame - 18) / 9);
+            var beatFrame = (frame - 18) % 9;
+            var offsets = [-22, 24, -16, 18];
+            var lunge = Math.sin((beatFrame / 9) * Math.PI);
+            livingStonePlayer.x = approachX + offsets[beat];
+            livingStonePlayer.y = approachY - lunge * 18;
+            rage.heartAttackPose = "punch";
+            var beatKey = cycle * 4 + beat;
+            if (rage.lastHeartBeatKey !== beatKey) {
+                rage.lastHeartBeatKey = beatKey;
+                rage.heartComboCount++;
+                ls2SpawnRageAbsorption(rage,
+                    200 + offsets[beat] * 0.28,
+                    130 + (beat % 2) * 7,
+                    19 + beat * 2);
+                if (typeof qtePunches !== "undefined") {
+                    qtePunches.push({
+                        x: 200 + offsets[beat] * 0.35,
+                        y: 125 + (beat % 2) * 8,
+                        life: 15, maxLife: 15,
+                        size: 24 + beat * 3,
+                        angle: Math.random() * Math.PI * 2
+                    });
+                    if (qtePunches.length > 32) qtePunches.splice(0, qtePunches.length - 32);
+                }
+                if (typeof livingStoneBossFlash !== "undefined") livingStoneBossFlash = Math.max(livingStoneBossFlash, 2);
+                if (typeof playArenaSound === "function") playArenaSound(110 + beat * 17, "triangle", 0.055, 0.035);
+            }
+        } else {
+            var retreatT = (frame - 54) / 18;
+            var retreatEase = retreatT * retreatT * (3 - 2 * retreatT);
+            livingStonePlayer.x = approachX + (startX - approachX) * retreatEase;
+            livingStonePlayer.y = approachY + (startY - approachY) * retreatEase;
+            rage.heartAttackPose = "retreat";
+        }
+        rage.heartComboCycle = cycle;
     }
     function ls2RemoveRagePointer() {
         if (ls2RagePointerHandler && ls2Canvas) {
@@ -1577,8 +1686,17 @@ n        }
         if (!(rect.width > 0 && rect.height > 0)) return false;
         var x = (ev.clientX - rect.left) * 400 / rect.width;
         var y = (ev.clientY - rect.top) * 500 / rect.height;
-        var target = rage.target;
-        if (!target || Math.hypot(x - target.x, y - target.y) > target.radius + 7) return false;
+        var targetIndex = -1, targetDistance = Infinity;
+        for (var targetCheck = 0; targetCheck < rage.targets.length; targetCheck++) {
+            var candidateTarget = rage.targets[targetCheck];
+            var candidateDistance = Math.hypot(x - candidateTarget.x, y - candidateTarget.y);
+            if (candidateDistance <= candidateTarget.radius + 9 && candidateDistance < targetDistance) {
+                targetIndex = targetCheck;
+                targetDistance = candidateDistance;
+            }
+        }
+        if (targetIndex < 0) return false;
+        var target = rage.targets.splice(targetIndex, 1)[0];
         if (ev.cancelable) ev.preventDefault();
         if (typeof ev.stopPropagation === "function") ev.stopPropagation();
         if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
@@ -1597,24 +1715,11 @@ n        }
             });
             if (qtePunches.length > 32) qtePunches.splice(0, qtePunches.length - 32);
         }
-        if (typeof qteBullets !== "undefined") {
-            var burstCount = ls2ReduceEffects ? 2 : 4;
-            for (var burst = 0; burst < burstCount; burst++) {
-                var punchAngle = Math.random() * Math.PI * 2;
-                var startDistance = 100 + Math.random() * 50;
-                var sx = livingStoneBoss.x + Math.cos(punchAngle) * startDistance;
-                var sy = livingStoneBoss.y + Math.sin(punchAngle) * startDistance;
-                var dx = livingStoneBoss.x - sx, dy = livingStoneBoss.y - sy;
-                var length = Math.sqrt(dx * dx + dy * dy) || 1;
-                qteBullets.push({
-                    x: sx, y: sy, vx: dx / length * 15, vy: dy / length * 15,
-                    size: 4 + Math.random() * 3, life: 60,
-                    color: Math.random() > 0.5 ? "#ffdd00" : "#ffffff"
-                });
-            }
-            if (qteBullets.length > 72) qteBullets.splice(0, qteBullets.length - 72);
-        }
-        if (typeof livingStoneBossFlash !== "undefined") livingStoneBossFlash = Math.max(livingStoneBossFlash, 3);
+        if (typeof livingStoneBossFlash !== "undefined") livingStoneBossFlash = Math.max(livingStoneBossFlash, 2);
+        ls2SpawnRageAbsorption(rage,
+            livingStoneBoss.x + (Math.random() - 0.5) * 48,
+            livingStoneBoss.y + 12 + (Math.random() - 0.5) * 30,
+            16 + Math.random() * 10);
         rage.hitEffects.push({
             x: target.x, y: target.y, life: 18, maxLife: 18,
             angle: Math.random() * Math.PI * 2
@@ -1624,10 +1729,27 @@ n        }
             spawnLivingStoneParticles(target.x, target.y, ls2ReduceEffects ? 3 : 7, "#ffbd91", 3);
         }
         if (typeof playArenaSound === "function") playArenaSound(260 + Math.random() * 220, "square", 0.045, 0.055);
+        var qteBarks = [
+            { at: 1, text: "ХА! Я ВПИТЫВАЮ КАЖДЫЙ ТВОЙ УДАР!" },
+            { at: 10, text: "СИЛЬНЕЕ! ЭТИ УДАРЫ ДЕЛАЮТ МЕНЯ ТОЛЬКО ТВЁРЖЕ!" },
+            { at: 25, text: "МОЯ ОБОЛОЧКА ПОГЛОЩАЕТ ВСЮ ТВОЮ СИЛУ!" },
+            { at: 40, text: "ТЫ ДАЖЕ НЕ МОЖЕШЬ ОСТАВИТЬ НА МНЕ ЦАРАПИНУ!" },
+            { at: 55, text: "ПОЧЕМУ ТЫ НЕ ОСТАНАВЛИВАЕШЬСЯ?!" },
+            { at: 70, text: "НЕТ... СТОЛЬКО УДАРОВ Я НЕ ДОЛЖЕН ВПИТЫВАТЬ!" },
+            { at: 85, text: "МОЯ ОБОЛОЧКА... ОНА НАЧИНАЕТ ТРЕЩАТЬ!" },
+            { at: 99, text: "НЕ МОЖЕТ БЫТЬ! ЕЩЁ ОДИН?!" }
+        ];
+        for (var barkIndex = 0; barkIndex < qteBarks.length; barkIndex++) {
+            if (rage.clicks === qteBarks[barkIndex].at) {
+                rage.qteDialogue = qteBarks[barkIndex].text;
+                rage.qteDialogueTimer = 132;
+                break;
+            }
+        }
         if (rage.clicks >= rage.clickTarget) {
             ls2FinishRageQte(true);
         } else {
-            ls2SpawnRageTarget(rage);
+            ls2SpawnRageTarget(rage, target.slot);
         }
         return true;
     }
@@ -1637,9 +1759,26 @@ n        }
         rage.phase = "qte";
         rage.qteFramesLeft = 29 * 60;
         rage.clicks = 0;
-        rage.clickTarget = 400;
+        rage.clickTarget = 100;
+        rage.targets = [];
+        rage.targetSequence = 0;
         rage.hitEffects = [];
-        ls2SpawnRageTarget(rage);
+        rage.absorptionEffects = [];
+        rage.heartComboFrame = 0;
+        rage.heartComboCycle = -1;
+        rage.lastHeartBeatKey = -1;
+        rage.heartComboCount = 0;
+        rage.heartAttackPose = "approach";
+        rage.bossAbsorbPulse = 0;
+        rage.qteDialogue = "СЕРДЦЕ! ТВОИ УДАРЫ НЕ МОГУТ МЕНЯ СЛОМАТЬ!";
+        rage.qteDialogueTimer = 170;
+        if (typeof livingStonePlayer !== "undefined") {
+            livingStonePlayer.x = 200;
+            livingStonePlayer.y = 397;
+        }
+        if (typeof qtePunches !== "undefined") qtePunches.length = 0;
+        if (typeof qteBullets !== "undefined") qteBullets.length = 0;
+        ls2SeedRageTargets(rage);
         if (ls2Canvas) {
             ls2RagePointerHandler = function (ev) { ls2HandleRagePointer(ev); };
             ls2Canvas.addEventListener("pointerdown", ls2RagePointerHandler, { passive: false });
@@ -1665,10 +1804,16 @@ n        }
                 "Я... Я ЖИВОЙ КАМЕНЬ ТЕБЕ НЕ ПРОИГРАЮ!",
                 "ТЫ... ТЫ ЗАДРОТ!",
                 "МОЯ НОВАЯ ТАКТИКА НЕ РАБОТАЕТ!",
+                "ТЫ ДУМАЕШЬ, ЭТО УЖЕ КОНЕЦ?!",
+                "Я ПЕРЕЖИЛ МИЛЛИАРДЫ ЛЕТ И НЕ ОТСТУПЛЮ!",
+                "ВСЁ, ЧТО ТЫ В МЕНЯ ЗАПУСТИЛ, СТАЛО ЧАСТЬЮ МЕНЯ!",
+                "КАЖДЫЙ ТВОЙ УДАР Я ВПИТЫВАЮ!",
+                "МОЯ ОБОЛОЧКА ТВЁРЖЕ САМОЙ РЕАЛЬНОСТИ!",
                 "Придётся...",
-                "ДАВАЙ, ДАВАЙ, НАПАДАЙ!"
+                "ДАВАЙ, ДАВАЙ, НАПАДАЙ!",
+                "ТВОЁ СЕРДЦЕ ПРОТИВ МОЕЙ ВЕЧНОСТИ!"
             ],
-            dialogueDurations: [72, 116, 82, 116, 72, 92],
+            dialogueDurations: [72, 116, 82, 116, 96, 110, 110, 104, 100, 72, 92, 104],
             auraPulse: 0,
             meteor: null,
             meteorImpacted: false,
@@ -1678,9 +1823,19 @@ n        }
             qteStarted: false,
             qteFramesLeft: 0,
             clicks: 0,
-            clickTarget: 400,
-            target: null,
+            clickTarget: 100,
+            targets: [],
+            targetSequence: 0,
             hitEffects: [],
+            absorptionEffects: [],
+            heartComboFrame: 0,
+            heartComboCycle: -1,
+            lastHeartBeatKey: -1,
+            heartComboCount: 0,
+            heartAttackPose: "approach",
+            bossAbsorbPulse: 0,
+            qteDialogue: "",
+            qteDialogueTimer: 0,
             previousCracks: typeof finalCracksLevel !== "undefined" ? finalCracksLevel : 0,
             finished: false
         };
@@ -1834,6 +1989,13 @@ n        }
             rage.hitEffects[hi].life -= step;
             if (rage.hitEffects[hi].life <= 0) rage.hitEffects.splice(hi, 1);
         }
+        for (var absorptionIndex = rage.absorptionEffects.length - 1; absorptionIndex >= 0; absorptionIndex--) {
+            rage.absorptionEffects[absorptionIndex].life -= step;
+            if (rage.absorptionEffects[absorptionIndex].life <= 0) rage.absorptionEffects.splice(absorptionIndex, 1);
+        }
+        if (rage.bossAbsorbPulse > 0) rage.bossAbsorbPulse = Math.max(0, rage.bossAbsorbPulse - 0.035 * step);
+        if (rage.qteDialogueTimer > 0) rage.qteDialogueTimer = Math.max(0, rage.qteDialogueTimer - step);
+        if (rage.phase === "qte") ls2UpdateRageHeartCombo(rage, step);
         if (rage.elapsedFrames > 380 && Math.floor(rage.elapsedFrames / 16) !== rage.lastAuraBurst) {
             rage.lastAuraBurst = Math.floor(rage.elapsedFrames / 16);
             if (typeof spawnLivingStoneParticles === "function") {
