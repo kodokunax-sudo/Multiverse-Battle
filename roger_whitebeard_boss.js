@@ -3806,6 +3806,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                     if (rwbEndTimer > 180) {
                         stopRogerWhitebeardFight();
                         if (typeof playerHp !== 'undefined') playerHp = 0;
+                        if (typeof window.MBMarkBossDeathForCinematic === "function") window.MBMarkBossDeathForCinematic();
                         if (typeof defeat === 'function') defeat();
                         return;
                     }
