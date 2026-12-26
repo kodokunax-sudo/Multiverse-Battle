@@ -5,10 +5,18 @@ type AuthEmailPayload = {
   email_data?: { token?: string; token_new?: string; email_action_type?: string };
 };
 
-const json = (body: Record<string, unknown>, status = 200) =>
+const json = (
+  body: Record<string, unknown>,
+  status = 200,
+  extraHeaders: HeadersInit = {},
+) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      ...extraHeaders,
+    },
   });
 
 const HTML_ESCAPES: Record<string, string> = {
@@ -135,7 +143,7 @@ async function sendEmail(
     method: "POST",
     headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
     body: JSON.stringify({ from, to: [to], subject, html }),
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(3_000),
   });
 
   if (!response.ok) {
@@ -154,10 +162,10 @@ Deno.serve(async (req: Request) => {
   }
 
   const contentLength = Number(req.headers.get("content-length") ?? "0");
-  if (contentLength > 30_000) return json({ error: "Request too large" }, 413);
+  if (contentLength > 20_000) return json({ error: "Request too large" }, 413);
 
   const rawBody = await req.text();
-  if (new TextEncoder().encode(rawBody).byteLength > 30_000) {
+  if (new TextEncoder().encode(rawBody).byteLength > 20_000) {
     return json({ error: "Request too large" }, 413);
   }
 
@@ -192,20 +200,22 @@ Deno.serve(async (req: Request) => {
         /^\d{6}$/.test(emailData.token ?? "") &&
         /^\d{6}$/.test(emailData.token_new ?? "")
       ) {
-        await sendEmail(
-          to,
-          "Код подтверждения смены почты",
-          "Подтверждение текущей почты",
-          "Введи этот код, чтобы подтвердить изменение адреса электронной почты.",
-          emailData.token,
-        );
-        await sendEmail(
-          newEmail,
-          "Код подтверждения смены почты",
-          "Подтверждение новой почты",
-          "Введи этот код, чтобы завершить изменение адреса электронной почты.",
-          emailData.token_new,
-        );
+        await Promise.all([
+          sendEmail(
+            to,
+            "Код подтверждения смены почты",
+            "Подтверждение текущей почты",
+            "Введи этот код, чтобы подтвердить изменение адреса электронной почты.",
+            emailData.token,
+          ),
+          sendEmail(
+            newEmail,
+            "Код подтверждения смены почты",
+            "Подтверждение новой почты",
+            "Введи этот код, чтобы завершить изменение адреса электронной почты.",
+            emailData.token_new,
+          ),
+        ]);
         return json({});
       }
 
@@ -234,6 +244,6 @@ Deno.serve(async (req: Request) => {
     await sendEmail(to, template.subject, template.heading, template.body, emailData.token);
     return json({});
   } catch {
-    return json({ error: "Could not deliver auth email" }, 502);
+    return json({ error: "Could not deliver auth email" }, 503, { "retry-after": "true" });
   }
 });
