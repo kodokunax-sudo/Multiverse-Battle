@@ -3113,7 +3113,7 @@ function livingStoneRenderLoop() {
     if (hybridLoopActive && simulationStep &&
         typeof window.MBIsLastFixedStep === "function" && !window.MBIsLastFixedStep()) return;
     
-    var shakeTotal = livingStoneShake + qteCinematicShake;
+    var shakeTotal = suppressBossShake ? 0 : (livingStoneShake + qteCinematicShake);
     var sx = 0, sy = 0;
     if (shakeTotal > 0.5) {
         sx = (Math.random() - 0.5) * shakeTotal;
