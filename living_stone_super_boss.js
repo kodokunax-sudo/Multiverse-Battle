@@ -6017,6 +6017,7 @@ n        }
         if (typeof window.MBPreserveGarouChargesForUniqueBossRetry === "function") window.MBPreserveGarouChargesForUniqueBossRetry("stoneSuper");
         ls2Stop(false);
         if (typeof playerHp !== "undefined") playerHp = 0;
+        if (typeof window.MBMarkBossDeathForCinematic === "function") window.MBMarkBossDeathForCinematic();
         if (typeof defeat === "function") defeat();
     };
 
