@@ -695,11 +695,17 @@
     document.addEventListener("click", function (event) {
         const button = event.target && event.target.closest ? event.target.closest("#superBtn") : null;
         if (!button || button.disabled || !arenaIsOpen() || !hasActiveSlot()) return;
+        const currentWave = Number(typeof wave !== "undefined" ? wave : 0);
+        if (latestBossIsUnique ||
+            (typeof bossTemplates !== "undefined" && bossTemplates[currentWave] !== undefined) ||
+            (typeof window.isUniqueBossActive === "function" && window.isUniqueBossActive() !== null) ||
+            (typeof arenaPhase !== "undefined" && arenaPhase === "attack")) return;
         const requiredId = slotData.mbMandatorySecretSuperCardId;
         if (requiredId == null || !Array.isArray(team) || !Array.isArray(myCards)) return;
         const mainIndex = team[typeof mainCardIndex !== "undefined" ? mainCardIndex : -1];
         const mainCard = myCards[mainIndex];
-        if (!mainCard || String(mainCard.id) !== String(requiredId) || Number(mainCard.mastery) < 5) return;
+        if (!mainCard || String(mainCard.id) !== String(requiredId) ||
+            mainCard.rarity !== "Секретная" || Number(mainCard.mastery) < 5) return;
         slotData.mbMandatorySecretSuperUsed = true;
         saveMandatoryProgress();
     }, true);
@@ -817,7 +823,6 @@
         secretArenaStartedForTask = false;
         latestBossButtonId = null;
         latestBossIsUnique = false;
-        wrappedToggleSuper = null;
     });
 
     window.setInterval(function () {
