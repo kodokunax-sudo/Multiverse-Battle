@@ -1238,6 +1238,8 @@ function updateLivingStonePlayer() {
 }
 
 function updateLivingStoneBoss() {
+    // During the Prime's rage cinematic, the finale controller owns the boss transform.
+    if (window.__mbLS2RageFinaleActive === true) return;
     var gurrenBossLock = typeof window.MBGurrenGetBossLockPosition === "function"
         ? window.MBGurrenGetBossLockPosition(window.livingStoneSuperActive === true ? "stoneSuper" : "stone") : null;
     if (gurrenBossLock && livingStoneBoss) {
@@ -2428,6 +2430,11 @@ function updateFinalScene() {
 
 // ========== ОБНОВЛЕНИЕ АТАК ==========
 function updateLivingStoneAttacks() {
+    if (window.__mbLS2RageFinaleActive === true) {
+        livingStoneAttacks.length = 0;
+        activeGravityWell = false;
+        return;
+    }
     if (lsIsZenoEraseActive()) {
         livingStoneAttacks.length = 0;
         activeGravityWell = false;
@@ -2570,6 +2577,7 @@ function updateLivingStoneAttacks() {
 }
 
 function checkLivingStoneCollisions() {
+    if (window.__mbLS2RageFinaleActive === true) return;
     if (lsIsZenoEraseActive() || livingStoneInvulnTimer > 0) return;
     if (livingStoneState !== "phase1" && livingStoneState !== "phase2") return;
     if (finalSceneActive) return;
@@ -3966,10 +3974,6 @@ function livingStoneRenderLoop() {
     if (livingStoneState === "qte_intro" || livingStoneState === "qte_punch" || livingStoneState === "qte_finish") {
         drawQTEOverlay();
     }
-    if (window.livingStoneSuperActive === true &&
-        typeof window.MBDrawLivingStoneSuperRageFinale === "function") {
-        try { window.MBDrawLivingStoneSuperRageFinale(ctx); } catch (rageDrawError) {}
-    }
     if (!isQTE && !finalSceneActive && window.__mbLS2RageFinaleActive !== true) drawLivingStoneHpBars();
     drawLSActiveModUI();
     if (typeof window !== "undefined" && window.livingStoneSuperActive &&
@@ -3992,6 +3996,13 @@ function livingStoneRenderLoop() {
     if (typeof window.MBDrawLivingStoneChase === "function") {
         try { window.MBDrawLivingStoneChase(ctx); }
         catch (e) { console.error("[LS PRIME CHASE] draw error:", e); }
+    }
+
+    // Draw the rage cinematic last so later HUD/super overlays cannot cover its dialogue or impact FX.
+    if (window.livingStoneSuperActive === true &&
+        typeof window.MBDrawLivingStoneSuperRageFinale === "function") {
+        try { window.MBDrawLivingStoneSuperRageFinale(ctx); }
+        catch (rageDrawError) { console.error("[LS PRIME RAGE] draw error:", rageDrawError); }
     }
     
     if (lsMobileMode) {
