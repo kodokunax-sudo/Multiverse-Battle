@@ -5393,7 +5393,7 @@ n        }
         } else {
             var throwT = ease((frame - 128) / 58);
             skinX = 218 + (scene.grinderX - 218) * throwT;
-            skinY = 222 + (scene.grinderY - 42 - 222) * throwT - Math.sin(throwT * Math.PI) * 66;
+            skinY = 222 + (scene.grinderY - 70 - 222) * throwT - Math.sin(throwT * Math.PI) * 66;
             skinScale = 1.06 - throwT * .22;
             skinRotation = throwT * Math.PI * 5.5;
             if (frame > 174) skinAlpha = 1 - ease((frame - 174) / 22);
