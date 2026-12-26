@@ -39,33 +39,33 @@ const customCardTemplates = {
     "Обычная": [
         { name: "Луффи", universe: "One Piece", damage: 4, hp: 8, speed: 0.6, desc: "Базовый Луффи. Никаких способностей, просто бьёт.",
             masteryTitle: "Не по одному, я резиновый", masteryTitleId: "mastery_character_d0f6ddc9", masteryTitleIcon: "✦" },
-        { name: "Усопп", universe: "One Piece", damage: 3, hp: 6, speed: 0.4, desc: "Трусливый снайпер. Без способностей.",
+        { name: "Усопп", universe: "One Piece", damage: 2, hp: 6, speed: 0.4, desc: "Трусливый снайпер. Без способностей.",
             masteryTitle: "Снайпер", masteryTitleId: "mastery_character_9e346493", masteryTitleIcon: "✦" },
         { name: "Нами", universe: "One Piece", damage: 2, hp: 8, speed: 0.5, desc: "Навигатор. Без способностей.",
             masteryTitle: "Вор", masteryTitleId: "mastery_character_9808410c", masteryTitleIcon: "✦" },
-        { name: "Ездок", universe: "OPM", damage: 1, hp: 11, speed: 0.3, desc: "Герой класса С. Много HP.",
+        { name: "Ездок", universe: "OPM", damage: 2, hp: 10, speed: 0.3, desc: "Герой класса С. Много HP.",
             masteryTitle: "СИЛЬНЕЙШИЙ ГЕРОЙ", masteryTitleId: "mastery_character_de506a67", masteryTitleIcon: "✦" },
         { name: "Деку (безпричудный)", universe: "MHA", damage: 2, hp: 12, speed: 0.5, ability: { type: "desperateStrike", value: 0.05, threshold: 0.30, desc: "+5% урона при HP ниже 30%" }, desc: "Без причуды, но мечтающий стать героем. Разве не глупо? В критический момент помогает команде наносить больше урона.",
             masteryTitle: "У меня нет будущего", masteryTitleId: "mastery_character_96f4c2ef", masteryTitleIcon: "✦" },
         { name: "Консперон (обычный)", universe: "Dandadan", damage: 4, hp: 5, speed: 0.7, desc: "ИНОПЛОНЕТЯНЫ СУЩЕСТВУЮТ!!!!!",
             masteryTitle: "Посланник зелёных человечков", masteryTitleId: "mastery_character_a0558461", masteryTitleIcon: "✦" },
-        { name: "Танджиро", universe: "DS", damage: 3, hp: 10, speed: 0.5, desc: "Охотник на демонов.",
+        { name: "Танджиро", universe: "DS", damage: 2, hp: 10, speed: 0.5, desc: "Охотник на демонов.",
             masteryTitle: "Если я умру, то покажите мой грустный флешбек", masteryTitleId: "mastery_character_d9e8e302", masteryTitleIcon: "✦" },
-        { name: "Уборщик Коби", universe: "One piece", damage: 1, hp: 1, speed: 0.1, desc: "Самый слабый персонаж. С него всё начиналось.",
+        { name: "Уборщик Коби", universe: "One piece", damage: 2, hp: 2, speed: 0.1, desc: "Самый слабый персонаж. С него всё начиналось.",
             masteryTitle: "Бог швабр", masteryTitleId: "mastery_character_319d7b5d", masteryTitleIcon: "✦" },
-        { name: "Аста", universe: "Black Clover", damage: 3, hp: 8, speed: 0.6, desc: "Маг без магии с анти-мечом.",
+        { name: "Аста", universe: "Black Clover", damage: 2, hp: 8, speed: 0.6, desc: "Маг без магии с анти-мечом.",
             masteryTitle: "Король антимагии", masteryTitleId: "mastery_character_8e145eb8", masteryTitleIcon: "✦" },
         { name: "Хьюи (слабый)", universe: "The Boys", damage: 2, hp: 10, speed: 0.4, desc: "Парень, чью девушку сбил А Train.",
             masteryTitle: "Парень. Да, он", masteryTitleId: "mastery_character_f41f6e34", masteryTitleIcon: "✦" },
         { name: "Френчи", universe: "The Boys", damage: 4, hp: 6, speed: 0.5, desc: "Оружейник и спецназовец.",
             masteryTitle: "Француз", masteryTitleId: "mastery_character_54ffd2b4", masteryTitleIcon: "✦" },
-        { name: "Дональд", universe: "Invincible", damage: 3, hp: 9, speed: 0.4, desc: "К счастью это не Дональд Трамп....",
+        { name: "Дональд", universe: "Invincible", damage: 2, hp: 8, speed: 0.4, desc: "К счастью это не Дональд Трамп....",
             masteryTitle: "Дональд Трамп", masteryTitleId: "mastery_character_9c41001b", masteryTitleIcon: "✦" },
         {
             "name": "Поко",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 2,
-            "hp": 7,
+            "hp": 6,
             "speed": 0.4,
             "desc": "Мальчик из первой части, который помогает Джонатану найти дорогу и преодолеть страх.",
             masteryTitle: "Маленкьйи и черный", masteryTitleId: "mastery_character_9183d180", masteryTitleIcon: "✦"
@@ -73,8 +73,8 @@ const customCardTemplates = {
         {
             "name": "Дэнни (пёс Джонатана)",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 3,
-            "hp": 9,
+            "damage": 2,
+            "hp": 8,
             "speed": 0.45,
             "desc": "Преданный пёс Джонатана. Одна из самых запоминающихся частей его детства.",
             masteryTitle: "Собака", masteryTitleId: "mastery_character_00b89ba0", masteryTitleIcon: "✦"
@@ -96,7 +96,7 @@ const customCardTemplates = {
         {
             name: "Гуррен",
             universe: "Гуррен-Лаганн",
-            damage: 3,
+            damage: 2,
             hp: 5,
             speed: 0.4,
             sellPrice: 20,
@@ -110,29 +110,29 @@ const customCardTemplates = {
         }
     ],
     "Редкая": [
-        { name: "Брук", universe: "One Piece", damage: 7, hp: 12, speed: 0.9, desc: "Скелет-музыкант. Йохохо!",
+        { name: "Брук", universe: "One Piece", damage: 6, hp: 12, speed: 0.9, desc: "Скелет-музыкант. Йохохо!",
             masteryTitle: "Музыкант холодного ада", masteryTitleId: "mastery_character_b841843d", masteryTitleIcon: "✦" },
-        { name: "Иноске", universe: "DS", damage: 9, hp: 15, speed: 1.0, desc: "Человек-кабан с двумя мечами.",
+        { name: "Иноске", universe: "DS", damage: 8, hp: 15, speed: 1.0, desc: "Человек-кабан с двумя мечами.",
             masteryTitle: "Клыки горного кабана", masteryTitleId: "mastery_character_846e91ea", masteryTitleIcon: "✦" },
-        { name: "Киллуа", universe: "HxH", damage: 10, hp: 13, speed: 1.3, desc: "Молниеносный ассасин семьи Золдик.",
+        { name: "Киллуа", universe: "HxH", damage: 10, hp: 12, speed: 1.3, desc: "Молниеносный ассасин семьи Золдик.",
             masteryTitle: "Молния дома Золдик", masteryTitleId: "mastery_character_160eb926", masteryTitleIcon: "✦" },
         { name: "Рейген", universe: "Mob 100", damage: 4, hp: 25, speed: 0.5, desc: "Великий экстрасенс XXI века (нет).",
             masteryTitle: "Величайший экстрасенс (по собственному мнению)", masteryTitleId: "mastery_character_911d15b8", masteryTitleIcon: "✦" },
         { name: "Марк (начало)", universe: "Invincible", damage: 8, hp: 18, speed: 0.8, desc: "Сын Омни-Мэна. Только получил силы.",
             masteryTitle: "Наследник Вилтрума", masteryTitleId: "mastery_character_008cb5e3", masteryTitleIcon: "✦" },
-        { name: "ММ (Марвин)", universe: "The Boys", damage: 7, hp: 20, speed: 0.6, desc: "Лидер команды Пацаны. Тактик.",
+        { name: "ММ (Марвин)", universe: "The Boys", damage: 6, hp: 20, speed: 0.6, desc: "Лидер команды Пацаны. Тактик.",
             masteryTitle: "Я соглашался не на такое...", masteryTitleId: "mastery_character_45f129f7", masteryTitleIcon: "✦" },
-        { name: "Кимико (начало)", universe: "The Boys", damage: 9, hp: 14, speed: 0.9, desc: "Немая убийца с супер-регенерацией.",
+        { name: "Кимико (начало)", universe: "The Boys", damage: 8, hp: 14, speed: 0.9, desc: "Немая убийца с супер-регенерацией.",
             masteryTitle: "Неукротимое исцеление", masteryTitleId: "mastery_character_001d3777", masteryTitleIcon: "✦" },
         { name: "Ева Уилкинс", universe: "Invincible", damage: 6, hp: 22, speed: 0.7, desc: "Девушка-герой с левитацией.",
             masteryTitle: "Розовая", masteryTitleId: "mastery_character_126af18a", masteryTitleIcon: "✦" },
         {"name":"Тони Тони Чоппер","universe":"One Piece","patchId":"one_piece","damage":8,"hp":20,"speed":0.7,"ability":{"type":"healOnWin","percent":0.02,"desc":"+2% HP после победы"},"desc":"Доктор команды Мугивар. Его медицинские знания помогают отряду восстановиться после боя.",
             masteryTitle: "Награда за голову 50 бейли", masteryTitleId: "mastery_character_33b1cf91", masteryTitleIcon: "✦"},
-        {"name":"Нефертари Виви","universe":"One Piece","patchId":"one_piece","damage":7,"hp":18,"speed":0.7,"ability":{"type":"damageAura","value":0.03,"desc":"+3% урона команде"},"desc":"Принцесса Алабасты и союзница пиратов. Поддерживает команду храбростью и тактикой.",
+        {"name":"Нефертари Виви","universe":"One Piece","patchId":"one_piece","damage":6,"hp":18,"speed":0.7,"ability":{"type":"damageAura","value":0.03,"desc":"+3% урона команде"},"desc":"Принцесса Алабасты и союзница пиратов. Поддерживает команду храбростью и тактикой.",
             masteryTitle: "Принцесса", masteryTitleId: "mastery_character_169c2312", masteryTitleIcon: "✦"},
         {"name":"Бон Клей (Мистер 2)","universe":"One Piece","patchId":"one_piece","damage":12,"hp":15,"speed":1,"ability":{"type":"damageMultChance","chance":0.12,"mult":1.2,"desc":"12% шанс нанести ×1,2 урона"},"desc":"Мастер маскировки и стремительных ударов, который всегда сражается за друзей.",
             masteryTitle: "Король дружбы и маскировки", masteryTitleId: "mastery_character_121b1a35", masteryTitleIcon: "✦"},
-        {"name":"Гальдино (Мистер 3)","universe":"One Piece","patchId":"one_piece","damage":9,"hp":22,"speed":0.55,"ability":{"type":"damageReduction","value":0.03,"desc":"−3% получаемого урона"},"desc":"Хитрый мастер воска. Создаёт защитные конструкции и ловушки.",
+        {"name":"Гальдино (Мистер 3)","universe":"One Piece","patchId":"one_piece","damage":8,"hp":22,"speed":0.55,"ability":{"type":"damageReduction","value":0.03,"desc":"−3% получаемого урона"},"desc":"Хитрый мастер воска. Создаёт защитные конструкции и ловушки.",
             masteryTitle: "Белая штука", masteryTitleId: "mastery_character_eb729048", masteryTitleIcon: "✦"},
         {"name":"Фокси","universe":"One Piece","patchId":"one_piece","damage":6,"hp":15,"speed":0.55,"statusAbility":{"type":"freezeStacks","value":1,"desc":"Замедление: +1 клик до контратаки"},"desc":"Капитан Пиратов Фокси использует силу замедляющего фрукта, чтобы сбивать темп противника.",
             masteryTitle: "Ненавижу эту арку", masteryTitleId: "mastery_character_4795ce8e", masteryTitleIcon: "✦"},
@@ -144,7 +144,7 @@ const customCardTemplates = {
             "name": "Роберт Э. О. Спидвагон",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 8,
-            "hp": 17,
+            "hp": 16,
             "speed": 0.7,
             "desc": "Бывший уличный боец, ставший верным союзником Джонатана и основателем фонда Спидвагонов.",
             masteryTitle: "Буду стоять в АФК и рассказать все что происходит", masteryTitleId: "mastery_character_d3a97fac", masteryTitleIcon: "✦"
@@ -152,7 +152,7 @@ const customCardTemplates = {
         {
             "name": "Игги (The Fool)",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 11,
+            "damage": 10,
             "hp": 16,
             "speed": 1.2,
             "ability": {
@@ -207,7 +207,7 @@ const customCardTemplates = {
             "name": "Шигекиё Янгу (Шигечи)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 10,
-            "hp": 23,
+            "hp": 22,
             "speed": 0.65,
             "ability": {
                 "type": "damageMultChance",
@@ -222,8 +222,8 @@ const customCardTemplates = {
         {
             "name": "Димпл (слабая форма)",
             "universe": "Mob 100",
-            "damage": 7,
-            "hp": 13,
+            "damage": 6,
+            "hp": 12,
             "speed": 0.75,
             "desc": "Дух Димпл в ранней форме. Может летать и влиять на людей, но в прямом бою слаб.",
             masteryTitle: "Дух с планом мирового захвата", masteryTitleId: "mastery_character_b4b90010", masteryTitleIcon: "✦"
@@ -254,17 +254,17 @@ const customCardTemplates = {
             masteryTitle: "Голова-трава", masteryTitleId: "mastery_character_7f036b9e", masteryTitleIcon: "✦" },
         { name: "Санджи (до таймскипа)", universe: "One Piece", damage: 16, hp: 20, speed: 1.3, desc: "Чёрная нога. Шеф-повар.",
             masteryTitle: "Любитель женщин", masteryTitleId: "mastery_character_e1106341", masteryTitleIcon: "✦" },
-        { name: "Гаара", universe: "Naruto", damage: 17, hp: 28, speed: 0.9, desc: "Джинчурики с песчаной бронёй.",
+        { name: "Гаара", universe: "Naruto", damage: 16, hp: 28, speed: 0.9, desc: "Джинчурики с песчаной бронёй.",
             masteryTitle: "Люблю только себя", masteryTitleId: "mastery_character_ad620a92", masteryTitleIcon: "✦" },
         { name: "Имир", universe: "AoT", damage: 25, hp: 10, speed: 1.4, desc: "Солдат разведкорпуса.",
             masteryTitle: "Мигрантка", masteryTitleId: "mastery_character_9eea8654", masteryTitleIcon: "✦" },
-        { name: "Эрен (Кадет)", universe: "AoT", damage: 27, hp: 10, speed: 1.2, desc: "Кадет с жаждой мести титанам.",
+        { name: "Эрен (Кадет)", universe: "AoT", damage: 26, hp: 10, speed: 1.2, desc: "Кадет с жаждой мести титанам.",
             masteryTitle: "По своей воле пошел мобелизироваться", masteryTitleId: "mastery_character_3959a942", masteryTitleIcon: "✦" },
         { name: "Коби (Солдат)", universe: "One Piece", damage: 15, hp: 30, speed: 0.8, desc: "Доказывает, что слабый может стать сильным.",
             masteryTitle: "Из грязи в князи", masteryTitleId: "mastery_character_fc4a78a5", masteryTitleIcon: "✦" },
         { name: "Ренджи", universe: "Bleach", damage: 15, hp: 25, speed: 1.0, desc: "Шинигами с мечом-хлыстом.",
             masteryTitle: "Забимару, пожиратель небес", masteryTitleId: "mastery_character_ba4e4d31", masteryTitleIcon: "✦" },
-        { name: "Киришима", universe: "MHA", damage: 13, hp: 35, speed: 0.7, desc: "Красный бунтарь. Твердеет кожей.",
+        { name: "Киришима", universe: "MHA", damage: 12, hp: 35, speed: 0.7, desc: "Красный бунтарь. Твердеет кожей.",
             masteryTitle: "Я уже красный. По хорошему не получится", masteryTitleId: "mastery_character_914d2833", masteryTitleIcon: "✦" },
         { name: "Райан (Ребенок)", universe: "The Boys", damage: 20, hp: 25, speed: 1.1, desc: "Сын Хоумлендера. Ещё учится.",
             masteryTitle: "Кто мой отец?", masteryTitleId: "mastery_character_0098ea54", masteryTitleIcon: "✦" },
@@ -272,41 +272,41 @@ const customCardTemplates = {
             masteryTitle: "Дам надежду и сразу же сдохну", masteryTitleId: "mastery_character_06629fda", masteryTitleIcon: "✦" },
         { name: "Дупли-Кейт", universe: "Invincible", damage: 15, hp: 20, speed: 1.2, desc: "Множится на клонов.",
             masteryTitle: "Удваюваюсь", masteryTitleId: "mastery_character_0139f65f", masteryTitleIcon: "✦" },
-        { name: "Пучино", universe: "The Boys", damage: 17, hp: 26, speed: 0.8, desc: "Подводный герой. Любит рыбу.",
+        { name: "Пучино", universe: "The Boys", damage: 16, hp: 26, speed: 0.8, desc: "Подводный герой. Любит рыбу.",
             masteryTitle: "Любитель рыб", masteryTitleId: "mastery_character_849d64d3", masteryTitleIcon: "✦" },
-        { name: "Мреющий", universe: "The Boys", damage: 9, hp: 40, speed: 0.6, desc: "Невидимый шпион Семёрки.",
+        { name: "Мреющий", universe: "The Boys", damage: 8, hp: 40, speed: 0.6, desc: "Невидимый шпион Семёрки.",
             masteryTitle: "Хожу без одежды", masteryTitleId: "mastery_character_bb9464e2", masteryTitleIcon: "✦" },
         {"name":"Фрэнки","universe":"One Piece","patchId":"one_piece","damage":20,"hp":32,"speed":1,"ability":{"type":"bossDamage","value":0.05,"desc":"+5% урона боссам"},"desc":"Киборг-кораблестроитель. Мощные механические руки и оружие особенно эффективны против крупных врагов.",
             masteryTitle: "SUPE-E-E-E-E-E-RRRRRR", masteryTitleId: "mastery_character_f76286d9", masteryTitleIcon: "✦"},
-        {"name":"Нико Робин","universe":"One Piece","patchId":"one_piece","damage":20,"hp":31,"speed":1,"ability":{"type":"damageMultChance","chance":0.12,"mult":1.25,"desc":"12% шанс нанести ×1,25 урона"},"desc":"Археолог с силой цветочного фрукта: может создавать руки и конечности прямо на противнике.",
+        {"name":"Нико Робин","universe":"One Piece","patchId":"one_piece","damage":20,"hp":30,"speed":1,"ability":{"type":"damageMultChance","chance":0.12,"mult":1.25,"desc":"12% шанс нанести ×1,25 урона"},"desc":"Археолог с силой цветочного фрукта: может создавать руки и конечности прямо на противнике.",
             masteryTitle: "Сколько рук?", masteryTitleId: "mastery_character_a798e3c2", masteryTitleIcon: "✦"},
         {"name":"Джимбей (Флешбек)","universe":"One Piece","patchId":"one_piece","damage":20,"hp":38,"speed":0.8,"ability":{"type":"damageReduction","value":0.07,"desc":"−7% получаемого урона"},"desc":"Мастер рыбочеловеческого каратэ. Выдерживает тяжёлые удары и уверенно держит оборону.",
             masteryTitle: "Толстая рыба, которая дышит на суше", masteryTitleId: "mastery_character_f1ac999b", masteryTitleIcon: "✦"},
         {"name":"Смокер","universe":"One Piece","patchId":"one_piece","damage":22,"hp":30,"speed":1.15,"statusAbility":{"type":"freezeStacks","value":1,"desc":"Дымовая ловушка: +1 клик до контратаки"},"desc":"Морской дозорный с дымовым логиа-фруктом. Связывает противника клубами дыма.",
             masteryTitle: "Любитель покурить", masteryTitleId: "mastery_character_0753502d", masteryTitleIcon: "✦"},
-        {"name":"Ташиги","universe":"One Piece","patchId":"one_piece","damage":17,"hp":25,"speed":1.15,"ability":{"type":"critChance","value":0.05,"desc":"+5% шанс критического удара"},"desc":"Офицер морского дозора и искусный фехтовальщик. Находит слабые места противника.",
+        {"name":"Ташиги","universe":"One Piece","patchId":"one_piece","damage":16,"hp":25,"speed":1.15,"ability":{"type":"critChance","value":0.05,"desc":"+5% шанс критического удара"},"desc":"Офицер морского дозора и искусный фехтовальщик. Находит слабые места противника.",
             masteryTitle: "Женщины не добьются больших успех", masteryTitleId: "mastery_character_b24f5fac", masteryTitleIcon: "✦"},
         {"name":"Бартоломео","universe":"One Piece","patchId":"one_piece","damage":15,"hp":42,"speed":0.7,"ability":{"type":"damageReduction","value":0.1,"desc":"−10% получаемого урона"},"desc":"Преданный фанат Луффи. Барьерный фрукт позволяет ему выдерживать сильные атаки.",
             masteryTitle: "Стена для своих", masteryTitleId: "mastery_character_1c9b60b8", masteryTitleIcon: "✦"},
-        {"name":"Кавендиш","universe":"One Piece","patchId":"one_piece","damage":23,"hp":25,"speed":1.35,"ability":{"type":"critChance","value":0.08,"desc":"+8% шанс критического удара"},"desc":"Быстрый и эффектный фехтовальщик. В атаке полагается на скорость и точность.",
+        {"name":"Кавендиш","universe":"One Piece","patchId":"one_piece","damage":22,"hp":25,"speed":1.35,"ability":{"type":"critChance","value":0.08,"desc":"+8% шанс критического удара"},"desc":"Быстрый и эффектный фехтовальщик. В атаке полагается на скорость и точность.",
             masteryTitle: "Дай поспать...", masteryTitleId: "mastery_character_e0836c1f", masteryTitleIcon: "✦"},
         {"name":"Бепо","universe":"One Piece","patchId":"one_piece","damage":18,"hp":34,"speed":1.05,"ability":{"type":"damageReduction","value":0.06,"desc":"−6% получаемого урона"},"desc":"Навигатор Сердечных пиратов и сильный боец-минк, особенно опасный в ближнем бою.",
             masteryTitle: "Разумный", masteryTitleId: "mastery_character_c5b2d466", masteryTitleIcon: "✦"},
-        {"name":"Кинъэмон","universe":"One Piece","patchId":"one_piece","damage":21,"hp":33,"speed":1,"statusAbility":{"type":"fire","damage":4,"duration":2500,"desc":"Стиль лисьего огня: 4 урона в секунду"},"desc":"Самурай Вано, владеющий стилем лисьего огня и умеющий рассекать пламя.",
+        {"name":"Кинъэмон","universe":"One Piece","patchId":"one_piece","damage":20,"hp":32,"speed":1,"statusAbility":{"type":"fire","damage":4,"duration":2500,"desc":"Стиль лисьего огня: 4 урона в секунду"},"desc":"Самурай Вано, владеющий стилем лисьего огня и умеющий рассекать пламя.",
             masteryTitle: "Прямо как ниндзя", masteryTitleId: "mastery_character_33b91d74", masteryTitleIcon: "✦"},
         {"name":"Арлонг","universe":"One Piece","patchId":"one_piece","damage":32,"hp":45,"speed":1.1,"ability":{"type":"damageReduction","value":0.06,"desc":"−6% получаемого урона"},"desc":"Жестокий рыбочеловек с огромной физической силой и мощной челюстью.",
             masteryTitle: "Ты хоть видел мой нос?", masteryTitleId: "mastery_character_e0e2bb18", masteryTitleIcon: "✦"},
         { name: "Фубуки", universe: "OPM", patchId: "one_punch_man", damage: 18, hp: 34, speed: 0.95, ability: { type: "damageAura", value: 0.03, desc: "+3% урона всей команде" }, desc: "Лидер группы Blizzard. Её телекинез и умение руководить союзниками дают небольшой бонус всему отряду.",
             masteryTitle: "Я раздавлю тебя", masteryTitleId: "mastery_character_3a30f492", masteryTitleIcon: "✦" },
-        { name: "Император Дитя", universe: "OPM", patchId: "one_punch_man", damage: 19, hp: 30, speed: 1.0, ability: { type: "critChance", value: 0.04, desc: "+4% к шансу критического удара" }, desc: "Юный S-класс герой, полагающийся на интеллект, гаджеты и точечные удары по слабым местам.",
+        { name: "Император Дитя", universe: "OPM", patchId: "one_punch_man", damage: 18, hp: 30, speed: 1.0, ability: { type: "critChance", value: 0.04, desc: "+4% к шансу критического удара" }, desc: "Юный S-класс герой, полагающийся на интеллект, гаджеты и точечные удары по слабым местам.",
             masteryTitle: "Гений детского S-класса", masteryTitleId: "mastery_character_2681d666", masteryTitleIcon: "✦" },
         { name: "Узник Пури-Пури", universe: "OPM", patchId: "one_punch_man", damage: 20, hp: 40, speed: 0.8, ability: { type: "damageReduction", value: 0.03, desc: "−3% получаемого урона" }, desc: "Герой S-класса с огромной физической силой и стойкостью. Хорошо держит удар, но не относится к верхушке рейтинга.",
             masteryTitle: "Ангел тюрьмы", masteryTitleId: "mastery_character_6131399f", masteryTitleIcon: "✦" },
         {
             "name": "Уилл Антонио Цеппели",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 19,
-            "hp": 31,
+            "damage": 18,
+            "hp": 30,
             "speed": 1,
             "ability": {
                 "type": "damageAura",
@@ -333,7 +333,7 @@ const customCardTemplates = {
         {
             "name": "Хол Хорс (Emperor)",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 21,
+            "damage": 20,
             "hp": 28,
             "speed": 1.1,
             "ability": {
@@ -349,7 +349,7 @@ const customCardTemplates = {
             "name": "Н'Дул (Geb)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 22,
-            "hp": 29,
+            "hp": 28,
             "speed": 0.85,
             "ability": {
                 "type": "damageMultChance",
@@ -379,8 +379,8 @@ const customCardTemplates = {
         {
             "name": "Пески (Beach Boy)",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 19,
-            "hp": 33,
+            "damage": 18,
+            "hp": 32,
             "speed": 0.85,
             "ability": {
                 "type": "damageMultChance",
@@ -396,7 +396,7 @@ const customCardTemplates = {
             "name": "Векапипо (Wrecking Ball)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 24,
-            "hp": 31,
+            "hp": 30,
             "speed": 1,
             "ability": {
                 "type": "critChance",
@@ -469,7 +469,7 @@ const customCardTemplates = {
         {
             "name": "Сё Судзуки",
             "universe": "Mob 100",
-            "damage": 21,
+            "damage": 20,
             "hp": 32,
             "speed": 1.05,
             "ability": {
@@ -485,7 +485,7 @@ const customCardTemplates = {
             "name": "Элиза (Vermeil in Gold)",
             "universe": "Vermeil in Gold",
             "damage": 20,
-            "hp": 31,
+            "hp": 30,
             "speed": 0.95,
             "desc": "Магическая ученица, умеющая использовать боевые заклинания, но не на уровне сильнейших магов.",
             masteryTitle: "Угадай сколько мне лет", masteryTitleId: "mastery_character_f298817c", masteryTitleIcon: "✦"
@@ -518,7 +518,7 @@ const customCardTemplates = {
             masteryTitle: "Быстро регенирирую", masteryTitleId: "mastery_character_3de97d9f", masteryTitleIcon: "✦" },
         { name: "Ракета (а-трейн)", universe: "The Boys", damage: 38, hp: 40, speed: 1.8, ability: { type: "nonBossOneShot", chance: 0.03, desc: "3% ваншот (не босс)" }, desc: "К вам летит РАКЕТААААААА!!!! 3% шанс мгновенно убить врага (кроме боссов).",
             masteryTitle: "К вам летит ракет-а-а-а-а!", masteryTitleId: "mastery_character_f1d58cc7", masteryTitleIcon: "✦" },
-        { name: "Деку (5%)", universe: "MHA", damage: 29, hp: 70, speed: 0.6, ability: { type: "desperateStrike", value: 0.10, threshold: 0.30, desc: "+10% урона при HP ниже 30%" }, statusAbility: { type: "clickDmgSelf", value: 0.02, desc: "-2% HP за клик" }, desc: "Слабый сосуд, мощная сила. Каждый клик отнимает 2% HP команды, зато в критический момент урон возрастает на 10%.",
+        { name: "Деку (5%)", universe: "MHA", damage: 28, hp: 70, speed: 0.6, ability: { type: "desperateStrike", value: 0.10, threshold: 0.30, desc: "+10% урона при HP ниже 30%" }, statusAbility: { type: "clickDmgSelf", value: 0.02, desc: "-2% HP за клик" }, desc: "Слабый сосуд, мощная сила. Каждый клик отнимает 2% HP команды, зато в критический момент урон возрастает на 10%.",
             masteryTitle: "Наследник силы в пяти процентах", masteryTitleId: "mastery_character_69dd0c46", masteryTitleIcon: "✦" }
 ,
 { name: "Зверь", universe: "The Boys", patchId: "the_boys", damage: 35, hp: 45, speed: 1.5, ability: { type: "damageMultChance", chance: 0.12, mult: 1.25, desc: "12% шанс нанести ×1,25 урона" }, desc: "Человек-паук в стиле Пацанов. Ах ты сволочь, Человек-паук! ",
@@ -526,7 +526,7 @@ const customCardTemplates = {
         { name: "Звёздочка ", universe: "The Boys", patchId: "the_boys", damage: 32, hp: 48, speed: 1.3, ability: { type: "critChance", value: 0.06, desc: "+6% шанс критического удара" }, statusAbility: { type: "shock", chance: 0.10, desc: "10% шанс электрического шока" }, desc: "Которая еще не ела детей",
             masteryTitle: "Ем детей", masteryTitleId: "mastery_character_5cf64f63", masteryTitleIcon: "✦" },
         
-        { name: "Файркрекер (Пропагандистка)", universe: "The Boys", patchId: "the_boys", damage: 27, hp: 45, speed: 1, desc: "Умеет выпускать искры и мастерски управляет пропагандой. В прямом бою заметно уступает сильнейшим суперам.",
+        { name: "Файркрекер (Пропагандистка)", universe: "The Boys", patchId: "the_boys", damage: 26, hp: 45, speed: 1, desc: "Умеет выпускать искры и мастерски управляет пропагандой. В прямом бою заметно уступает сильнейшим суперам.",
             masteryTitle: "Голос пропаганды", masteryTitleId: "mastery_character_783e252e", masteryTitleIcon: "✦" },
         {"name":"Санджи (Таймскип)","universe":"One Piece","patchId":"one_piece","damage":32,"hp":45,"speed":1.6,"ability":{"type":"damageMultChance","chance":0.15,"mult":1.25,"desc":"15% шанс нанести ×1,25 урона"},"desc":"Чёрная нога после таймскипа. Усиленные удары ногами и высокая скорость дают преимущество в темпе.",
             masteryTitle: "У меня горит нога", masteryTitleId: "mastery_character_6eaf6dcd", masteryTitleIcon: "✦"},
@@ -536,9 +536,9 @@ const customCardTemplates = {
             masteryTitle: "Настолько красивая, что окаменеешь", masteryTitleId: "mastery_character_97686caf", masteryTitleIcon: "✦"},
         {"name":"Крокодайл","universe":"One Piece","patchId":"one_piece","damage":40,"hp":60,"speed":1.2,"ability":{"type":"damageReduction","value":0.06,"desc":"−6% получаемого урона"},"desc":"Бывший сичибукай и хозяин песчаного фрукта. Песчаная броня помогает переживать удары.",
             masteryTitle: "Мать Луффи", masteryTitleId: "mastery_character_acb88227", masteryTitleIcon: "✦"},
-        {"name":"Сабо (без фрукта)","universe":"One Piece","patchId":"one_piece","damage":43,"hp":52,"speed":1.7,"statusAbility":{"type":"fire","damage":5,"duration":3000,"desc":"Пламя: 5 урона в секунду"},"desc":"Начальник штаба Революционной армии. Настолько горячий парень, что прожигает врагов своей крутостью.",
+        {"name":"Сабо (без фрукта)","universe":"One Piece","patchId":"one_piece","damage":42,"hp":52,"speed":1.7,"statusAbility":{"type":"fire","damage":5,"duration":3000,"desc":"Пламя: 5 урона в секунду"},"desc":"Начальник штаба Революционной армии. Настолько горячий парень, что прожигает врагов своей крутостью.",
             masteryTitle: "Революционер без огненного дара", masteryTitleId: "mastery_character_f355b7a0", masteryTitleIcon: "✦"},
-        {"name":"Перона","universe":"One Piece","patchId":"one_piece","damage":27,"hp":42,"speed":1.2,"statusAbility":{"type":"blind","value":2,"desc":"Призраки: +2 клика до контратаки"},"desc":"Королева призраков. Её негативные полые призраки подавляют боевой дух врагов.",
+        {"name":"Перона","universe":"One Piece","patchId":"one_piece","damage":26,"hp":42,"speed":1.2,"statusAbility":{"type":"blind","value":2,"desc":"Призраки: +2 клика до контратаки"},"desc":"Королева призраков. Её негативные полые призраки подавляют боевой дух врагов.",
             masteryTitle: "Принцесса негативных призраков", masteryTitleId: "mastery_character_345a146a", masteryTitleIcon: "✦"},
         {"name":"Джевелри Бонни","universe":"One Piece","patchId":"one_piece","damage":35,"hp":50,"speed":1.4,"ability":{"type":"healOnWin","percent":0.025,"desc":"+2,5% HP после победы"},"desc":"Пиратка с силой изменения возраста. Использует обманчивую внешность и нестандартные приёмы.",
             masteryTitle: "Пожирательница лет", masteryTitleId: "mastery_character_3e66a6f3", masteryTitleIcon: "✦"},
@@ -550,19 +550,19 @@ const customCardTemplates = {
             masteryTitle: "Гадатель смерти", masteryTitleId: "mastery_character_a19986c4", masteryTitleIcon: "✦"},
         {"name":"Скрэтчмен Апу","universe":"One Piece","patchId":"one_piece","damage":32,"hp":45,"speed":1.6,"statusAbility":{"type":"shock","chance":0.1,"desc":"10% шанс звукового шока"},"desc":"Музыкальный пират превращает звук и ритм в разрушительные атаки.",
             masteryTitle: "Диджей разрушения", masteryTitleId: "mastery_character_4945fc42", masteryTitleIcon: "✦"},
-        {"name":"Эмпорио Иванков","universe":"One Piece","patchId":"one_piece","damage":29,"hp":47,"speed":1.2,"ability":{"type":"healOnWin","percent":0.035,"desc":"+3,5% HP после победы"},"desc":"Командир Революционной армии. Гормональные техники помогают союзникам переживать тяжёлые бои.",
+        {"name":"Эмпорио Иванков","universe":"One Piece","patchId":"one_piece","damage":28,"hp":46,"speed":1.2,"ability":{"type":"healOnWin","percent":0.035,"desc":"+3,5% HP после победы"},"desc":"Командир Революционной армии. Гормональные техники помогают союзникам переживать тяжёлые бои.",
             masteryTitle: "Угадай мой пол", masteryTitleId: "mastery_character_f5f52020", masteryTitleIcon: "✦"},
         {"name":"Пероспреро","universe":"One Piece","patchId":"one_piece","damage":34,"hp":52,"speed":1.05,"statusAbility":{"type":"freezeStacks","value":1,"desc":"Конфетные путы: +1 клик до контратаки"},"desc":"Старший сын Большой Мамочки управляет липкими конфетами и сковывает противников.",
             masteryTitle: "Кондитер из конфетного ада", masteryTitleId: "mastery_character_fd22706a", masteryTitleIcon: "✦"},
         {"name":"Шарлотта Пудинг","universe":"One Piece","patchId":"one_piece","damage":28,"hp":44,"speed":1.1,"ability":{"type":"damageAura","value":0.03,"desc":"+3% урона команде"},"desc":"Дочь Большой Мамочки с силой памяти. Поддерживает союзников хитростью и тонким расчётом.",
             masteryTitle: "Третий глаз шоколадной принцессы", masteryTitleId: "mastery_character_96962174", masteryTitleIcon: "✦"},
-        {"name":"Педро","universe":"One Piece","patchId":"one_piece","damage":36,"hp":47,"speed":1.3,"statusAbility":{"type":"shock","chance":0.08,"desc":"8% шанс электрического шока"},"desc":"Мускетёр минков, готовый рискнуть собой ради команды Луффи.",
+        {"name":"Педро","universe":"One Piece","patchId":"one_piece","damage":36,"hp":46,"speed":1.3,"statusAbility":{"type":"shock","chance":0.08,"desc":"8% шанс электрического шока"},"desc":"Мускетёр минков, готовый рискнуть собой ради команды Луффи.",
             masteryTitle: "Страж рассвета", masteryTitleId: "mastery_character_65eb2e79", masteryTitleIcon: "✦"},
         {"name":"Каррот (Сулонг)","universe":"One Piece","patchId":"one_piece","damage":65,"hp":78,"speed":2.5,"ability":{"type":"damageMultChance","chance":0.2,"mult":1.3,"desc":"20% шанс нанести ×1,3 урона"},"statusAbility":{"type":"shock","chance":0.08,"desc":"8% шанс электрического шока"},"desc":"Каррот под полной луной входит в форму Сулонг: скорость и электрические атаки резко возрастают.",
             masteryTitle: "Белая луна Минков", masteryTitleId: "mastery_character_b3c6b2dd", masteryTitleIcon: "✦"},
-        { name: "Генос", universe: "OPM", patchId: "one_punch_man", damage: 36, hp: 47, speed: 1.6, statusAbility: { type: "fire", damage: 4, duration: 2500, desc: "Взрывные руки: 4 урона в секунду" }, desc: "Демон-киборг постоянно модернизирует тело. Его энергетические выстрелы наносят дополнительный огненный урон.",
+        { name: "Генос", universe: "OPM", patchId: "one_punch_man", damage: 36, hp: 46, speed: 1.6, statusAbility: { type: "fire", damage: 4, duration: 2500, desc: "Взрывные руки: 4 урона в секунду" }, desc: "Демон-киборг постоянно модернизирует тело. Его энергетические выстрелы наносят дополнительный огненный урон.",
             masteryTitle: "Демон-киборг", masteryTitleId: "mastery_character_1adb6e29", masteryTitleIcon: "✦" },
-        { name: "Соник (Скорость звука)", universe: "OPM", patchId: "one_punch_man", damage: 35, hp: 43, speed: 1.9, ability: { type: "critChance", value: 0.05, desc: "+5% к шансу критического удара" }, desc: "Ниндзя-убийца, делающий ставку на скорость и точность. Быстрые атаки чаще попадают в уязвимые места.",
+        { name: "Соник (Скорость звука)", universe: "OPM", patchId: "one_punch_man", damage: 35, hp: 42, speed: 1.9, ability: { type: "critChance", value: 0.05, desc: "+5% к шансу критического удара" }, desc: "Ниндзя-убийца, делающий ставку на скорость и точность. Быстрые атаки чаще попадают в уязвимые места.",
             masteryTitle: "Ниндзя скорости звука", masteryTitleId: "mastery_character_1e32e5b8", masteryTitleIcon: "✦" },
         { name: "Металлическая Бита", universe: "OPM", patchId: "one_punch_man", damage: 36, hp: 60, speed: 1.3, ability: { type: "damageMultChance", chance: 0.15, mult: 1.25, desc: "15% шанс нанести ×1,25 урона" }, desc: "Чем дольше продолжается схватка, тем яростнее он сражается. Иногда наносит особенно мощный удар.",
             masteryTitle: "Бита, что сильнее ярости", masteryTitleId: "mastery_character_68e71433", masteryTitleIcon: "✦" },
@@ -601,7 +601,7 @@ const customCardTemplates = {
         {
             "name": "Джозеф Джостар (часть 2)",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 41,
+            "damage": 40,
             "hp": 54,
             "speed": 1.4,
             "ability": {
@@ -616,7 +616,7 @@ const customCardTemplates = {
             "name": "Джозеф Джостар (часть 3: Hermit Purple)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 44,
-            "hp": 61,
+            "hp": 60,
             "speed": 1.25,
             "ability": {
                 "type": "damageAura",
@@ -630,8 +630,8 @@ const customCardTemplates = {
         {
             "name": "Цезарь Антонио Цеппели",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 39,
-            "hp": 49,
+            "damage": 38,
+            "hp": 48,
             "speed": 1.3,
             "ability": {
                 "type": "bossDamage",
@@ -659,7 +659,7 @@ const customCardTemplates = {
             "name": "Страйдзо (вампир)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 48,
-            "hp": 59,
+            "hp": 58,
             "speed": 1.3,
             "ability": {
                 "type": "healOnWin",
@@ -673,7 +673,7 @@ const customCardTemplates = {
             "name": "Нориаки Какёин (Hierophant Green)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 44,
-            "hp": 49,
+            "hp": 48,
             "speed": 1.25,
             "statusAbility": {
                 "type": "shock",
@@ -687,8 +687,8 @@ const customCardTemplates = {
         {
             "name": "Жан-Пьер Польнарефф (Silver Chariot)",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 49,
-            "hp": 47,
+            "damage": 48,
+            "hp": 46,
             "speed": 1.5,
             "ability": {
                 "type": "critChance",
@@ -719,7 +719,7 @@ const customCardTemplates = {
             "name": "Пет Шоп (Horus)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 42,
-            "hp": 51,
+            "hp": 50,
             "speed": 1.2,
             "statusAbility": {
                 "type": "freezeStacks",
@@ -733,8 +733,8 @@ const customCardTemplates = {
         {
             "name": "Окуясу Нидзимура (The Hand)",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 47,
-            "hp": 63,
+            "damage": 46,
+            "hp": 62,
             "speed": 0.95,
             "ability": {
                 "type": "damageMultChance",
@@ -764,8 +764,8 @@ const customCardTemplates = {
         {
             "name": "Юкако Ямагиси (Love Deluxe)",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 43,
-            "hp": 63,
+            "damage": 42,
+            "hp": 62,
             "speed": 1.1,
             "ability": {
                 "type": "damageMultChance",
@@ -780,8 +780,8 @@ const customCardTemplates = {
         {
             "name": "Гвидо Миста (Sex Pistols)",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 43,
-            "hp": 47,
+            "damage": 42,
+            "hp": 46,
             "speed": 1.5,
             "ability": {
                 "type": "critChance",
@@ -795,8 +795,8 @@ const customCardTemplates = {
         {
             "name": "Наранча Гирга (Aerosmith)",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 43,
-            "hp": 49,
+            "damage": 42,
+            "hp": 48,
             "speed": 1.35,
             "ability": {
                 "type": "damageMultChance",
@@ -812,7 +812,7 @@ const customCardTemplates = {
             "name": "Триш Уна (Spice Girl)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 45,
-            "hp": 61,
+            "hp": 60,
             "speed": 1.15,
             "ability": {
                 "type": "damageReduction",
@@ -841,7 +841,7 @@ const customCardTemplates = {
         {
             "name": "Гьяччо (White Album)",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 49,
+            "damage": 48,
             "hp": 66,
             "speed": 1.1,
             "ability": {
@@ -857,7 +857,7 @@ const customCardTemplates = {
             "name": "Эрмес Костелло (Kiss)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 46,
-            "hp": 63,
+            "hp": 62,
             "speed": 1.2,
             "ability": {
                 "type": "damageMultChance",
@@ -873,7 +873,7 @@ const customCardTemplates = {
             "name": "Foo Fighters (F.F.)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 40,
-            "hp": 61,
+            "hp": 60,
             "speed": 1.2,
             "ability": {
                 "type": "healOnWin",
@@ -887,7 +887,7 @@ const customCardTemplates = {
         {
             "name": "Эмпорио Алниньо",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 39,
+            "damage": 38,
             "hp": 56,
             "speed": 1,
             "ability": {
@@ -902,7 +902,7 @@ const customCardTemplates = {
         {
             "name": "Хот Пэнтс",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 47,
+            "damage": 46,
             "hp": 60,
             "speed": 1.2,
             "ability": {
@@ -932,8 +932,8 @@ const customCardTemplates = {
         {
             "name": "Ясухо Хиросэ (Paisley Park)",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 39,
-            "hp": 57,
+            "damage": 38,
+            "hp": 56,
             "speed": 1.1,
             "ability": {
                 "type": "damageAura",
@@ -947,8 +947,8 @@ const customCardTemplates = {
         {
             "name": "Драгона Джостар",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 43,
-            "hp": 59,
+            "damage": 42,
+            "hp": 58,
             "speed": 1.25,
             "ability": {
                 "type": "damageMultChance",
@@ -963,8 +963,8 @@ const customCardTemplates = {
         {
             "name": "Усаги Алохаоэ",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 41,
-            "hp": 51,
+            "damage": 40,
+            "hp": 50,
             "speed": 1.3,
             "ability": {
                 "type": "critChance",
@@ -979,7 +979,7 @@ const customCardTemplates = {
             "name": "Ринго Роудэгейн (Mandom)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 52,
-            "hp": 61,
+            "hp": 60,
             "speed": 1.15,
             "ability": {
                 "type": "damageReduction",
@@ -993,8 +993,8 @@ const customCardTemplates = {
         {
             "name": "Аратака Рейген (серьёзный бой)",
             "universe": "Mob 100",
-            "damage": 31,
-            "hp": 47,
+            "damage": 30,
+            "hp": 46,
             "speed": 1.15,
             "ability": {
                 "type": "damageAura",
@@ -1007,7 +1007,7 @@ const customCardTemplates = {
         {
             "name": "Димпл (божественная форма)",
             "universe": "Mob 100",
-            "damage": 39,
+            "damage": 38,
             "hp": 55,
             "speed": 1.2,
             "ability": {
@@ -1035,7 +1035,7 @@ const customCardTemplates = {
         {
             "name": "Алто Голдфилд",
             "universe": "Vermeil in Gold",
-            "damage": 37,
+            "damage": 36,
             "hp": 56,
             "speed": 1,
             "ability": {
@@ -1056,7 +1056,7 @@ const customCardTemplates = {
             masteryTitle: "Ниндзя, подписанный на жабью мудрость", masteryTitleId: "mastery_character_1f64ba4a", masteryTitleIcon: "✦" },
         { name: "Гоку (SSJ)", universe: "DB", damage: 60, hp: 70, speed: 2.2, ability: { type: "bossDamage", value: 0.10, desc: "+10% боссам" }, desc: "Супер Сайян. +10% урона боссам.",
             masteryTitle: "Волосы пожелтели, враги посинели", masteryTitleId: "mastery_character_19876178", masteryTitleIcon: "✦" },
-        { name: "Эйс", universe: "One Piece", damage: 70, hp: 47, speed: 2.1, statusAbility: { type: "fire", damage: 5, duration: 5000, desc: "Огонь 5/сек" }, desc: "Огненный кулак. Поджигает врага — 5 урона каждые 2 секунды.",
+        { name: "Эйс", universe: "One Piece", damage: 70, hp: 46, speed: 2.1, statusAbility: { type: "fire", damage: 5, duration: 5000, desc: "Огонь 5/сек" }, desc: "Огненный кулак. Поджигает врага — 5 урона каждые 2 секунды.",
             masteryTitle: "Горячий парень", masteryTitleId: "mastery_character_67c9bd96", masteryTitleIcon: "✦" },
         { name: "Дедушка Гарп", universe: "One Piece", damage: 55, hp: 90, speed: 1.2, ability: { type: "damageAura", value: 0.10, desc: "+10% урона" }, desc: "Герой морпехов. +10% урона всей команде.",
             masteryTitle: "Внуков воспитывает кулаком", masteryTitleId: "mastery_character_0c506253", masteryTitleIcon: "✦" },
@@ -1175,7 +1175,7 @@ const customCardTemplates = {
         {
             "name": "Ванилла Айс (Cream)",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 91,
+            "damage": 90,
             "hp": 112,
             "speed": 1.45,
             "ability": {
@@ -1190,8 +1190,8 @@ const customCardTemplates = {
         {
             "name": "Рохан Кишибэ (Heaven's Door)",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 77,
-            "hp": 101,
+            "damage": 76,
+            "hp": 100,
             "speed": 1.2,
             "ability": {
                 "type": "critChance",
@@ -1237,7 +1237,7 @@ const customCardTemplates = {
             "name": "Ризотто Неро (Metallica)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 90,
-            "hp": 107,
+            "hp": 106,
             "speed": 1.3,
             "statusAbility": {
                 "type": "bleed",
@@ -1267,7 +1267,7 @@ const customCardTemplates = {
             "name": "Диего Брандо (Scary Monsters)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 92,
-            "hp": 109,
+            "hp": 108,
             "speed": 1.6,
             "ability": {
                 "type": "critChance",
@@ -1281,7 +1281,7 @@ const customCardTemplates = {
         {
             "name": "Винегар Доппио",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 81,
+            "damage": 80,
             "hp": 106,
             "speed": 1.25,
             "ability": {
@@ -1298,7 +1298,7 @@ const customCardTemplates = {
             "name": "Джонни Джостар (Tusk Act 2)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 94,
-            "hp": 113,
+            "hp": 112,
             "speed": 1.4,
             "ability": {
                 "type": "bossDamage",
@@ -1328,7 +1328,7 @@ const customCardTemplates = {
             "name": "Пако Лабурентес (The Hustle)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 70,
-            "hp": 97,
+            "hp": 96,
             "speed": 1.35,
             "ability": {
                 "type": "damageReduction",
@@ -1343,7 +1343,7 @@ const customCardTemplates = {
             "name": "Джодио Джостар (November Rain)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 94,
-            "hp": 117,
+            "hp": 116,
             "speed": 1.35,
             "ability": {
                 "type": "bossDamage",
@@ -1404,7 +1404,7 @@ const customCardTemplates = {
         {
             "name": "Тодзиро Сэки (Босс Claw)",
             "universe": "Mob 100",
-            "damage": 69,
+            "damage": 68,
             "hp": 112,
             "speed": 1.25,
             "ability": {
@@ -1514,7 +1514,7 @@ const customCardTemplates = {
             masteryTitle: "Свет, который нельзя догнать", masteryTitleId: "mastery_character_4f758f13", masteryTitleIcon: "✦"},
         {"name":"Шарлотта Линлин (Большая Мамочка)","universe":"One Piece","patchId":"one_piece","damage":82,"hp":95,"speed":1.8,"ability":{"type":"damageAura","value":0.08,"desc":"+8% урона всей команде"},"desc":"Императрица моря усиливает отряд своим присутствием и атакует силами души и хоумисов.",
             masteryTitle: "Императрица душ", masteryTitleId: "mastery_character_d02f7d11", masteryTitleIcon: "✦"},
-        {"name":"Луччи (Пробуждение CP0)","universe":"One Piece","patchId":"one_piece","damage":80,"hp":87,"speed":2.3,"ability":{"type":"critChance","value":0.14,"desc":"+14% шанс критического удара"},"statusAbility":{"type":"bleed","value":0.06,"desc":"+6% урона через кровотечение"},"desc":"Пробуждённый зоан Роб Луччи после таймскипа. Более быстрая и опасная версия агента CP9.",
+        {"name":"Луччи (Пробуждение CP0)","universe":"One Piece","patchId":"one_piece","damage":80,"hp":86,"speed":2.3,"ability":{"type":"critChance","value":0.14,"desc":"+14% шанс критического удара"},"statusAbility":{"type":"bleed","value":0.06,"desc":"+6% урона через кровотечение"},"desc":"Пробуждённый зоан Роб Луччи после таймскипа. Более быстрая и опасная версия агента CP9.",
             masteryTitle: "Король хищников CP0", masteryTitleId: "mastery_character_d4409747", masteryTitleIcon: "✦"},
         { name: "Татсумаки (Торнадо ужаса)", universe: "OPM", patchId: "one_punch_man", damage: 115, hp: 125, speed: 2.5, ability: { type: "damageAura", value: 0.07, desc: "+7% урона всей команде" }, desc: "Одна из сильнейших героинь S-класса. Её телекинез позволяет подавлять множество противников и усиливает давление всей команды.",
             masteryTitle: "Маленькая, злая, парит недвижимость", masteryTitleId: "mastery_character_3d44e195", masteryTitleIcon: "✦" },
@@ -1557,7 +1557,7 @@ const customCardTemplates = {
             "name": "Джотаро Куджо (часть 4)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 126,
-            "hp": 211,
+            "hp": 210,
             "speed": 1.9,
             "ability": {
                 "type": "damageMultChance",
@@ -1573,7 +1573,7 @@ const customCardTemplates = {
         {
             "name": "Джоске Хигашиката (часть 4: Crazy Diamond)",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 123,
+            "damage": 122,
             "hp": 222,
             "speed": 1.85,
             "ability": {
@@ -1590,7 +1590,7 @@ const customCardTemplates = {
             "name": "Йошикаге Кира (часть 4: Killer Queen)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 136,
-            "hp": 199,
+            "hp": 198,
             "speed": 1.8,
             "ability": {
                 "type": "damageMultChance",
@@ -1612,7 +1612,7 @@ const customCardTemplates = {
         {
             "name": "Джорно Джованна (Gold Experience)",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 137,
+            "damage": 136,
             "hp": 218,
             "speed": 2.1,
             "ability": null,
@@ -1625,7 +1625,7 @@ const customCardTemplates = {
             "name": "Дьяволо (King Crimson)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 148,
-            "hp": 211,
+            "hp": 210,
             "speed": 2.2,
             "ability": {
                 "type": "damageMultChance",
@@ -1679,7 +1679,7 @@ const customCardTemplates = {
             "name": "Энрико Пуччи (Whitesnake)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 132,
-            "hp": 203,
+            "hp": 202,
             "speed": 2,
             "ability": {
                 "type": "bossDamage",
@@ -1695,7 +1695,7 @@ const customCardTemplates = {
             "name": "Джироламо Джеппели (Gyro Zeppeli)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 134,
-            "hp": 207,
+            "hp": 206,
             "speed": 1.9,
             "ability": {
                 "type": "critChance",
@@ -1710,8 +1710,8 @@ const customCardTemplates = {
         {
             "name": "Джонни Джостар (Tusk Act 3)",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 151,
-            "hp": 213,
+            "damage": 150,
+            "hp": 212,
             "speed": 2,
             "ability": {
                 "type": "bossDamage",
@@ -1759,7 +1759,7 @@ const customCardTemplates = {
         {
             "name": "Джобин Хигашиката (Speed King)",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 133,
+            "damage": 132,
             "hp": 198,
             "speed": 1.9,
             "ability": {
@@ -1781,7 +1781,7 @@ const customCardTemplates = {
         {
             "name": "Диего Брандо (The World)",
             "universe": "JoJo", "patchId": "jojo",
-            "damage": 153,
+            "damage": 152,
             "hp": 205,
             "speed": 2.35,
             "ability": {
@@ -1798,7 +1798,7 @@ const customCardTemplates = {
             "name": "Энрико Пуччи (C-Moon)",
             "universe": "JoJo", "patchId": "jojo",
             "damage": 146,
-            "hp": 213,
+            "hp": 212,
             "speed": 2.25,
             "ability": {
                 "type": "damageReduction",
@@ -2149,7 +2149,7 @@ const customCardTemplates = {
     "Пасхалка": [
         { name: "Пельмешка", universe: "Кухня", damage: 35, hp: 60, speed: 1.0, unsellable: true, ability: { type: "luckAura", value: 0.50, desc: "+50% удачи" }, desc: "Вкусный пельмень. +50% к удаче.",
             masteryTitle: "Картофельный император удачи", masteryTitleId: "mastery_character_fb275189", masteryTitleIcon: "✦" },
-        { name: "Попугай Соня", universe: "Зоопарк", damage: 3, hp: 5, speed: 0.8, unsellable: true, ability: { type: "deathBonus", value: 0.30, desc: "+30% звёзд" }, desc: "После смерти даёт +30% к накопленным звёздам.",
+        { name: "Попугай Соня", universe: "Зоопарк", damage: 2, hp: 5, speed: 0.8, unsellable: true, ability: { type: "deathBonus", value: 0.30, desc: "+30% звёзд" }, desc: "После смерти даёт +30% к накопленным звёздам.",
             masteryTitle: "Пернатый оракул зоопарка", masteryTitleId: "mastery_character_a14c37eb", masteryTitleIcon: "✦" },
         { name: "DrinkTea2Win", universe: "Кухня", damage: 20, hp: 550, speed: 6, unsellable: true, ability: { type: "fatigueResist", value: 0.50, desc: "-50% усталости" }, superAbility: { name: "СУПЕР-ПАССИВКА: ЧАЙНЫЙ АВАРИЙНЫЙ РЕЖИМ", desc: "Когда HP DrinkTea2Win опускается до 30% или ниже, его скорость повышается на 35%. При восстановлении HP выше 30% бонус отключается. Работает автоматически против обычных и уникальных боссов.", passive: true }, desc: "Бодрящий напиток. За каждую победу: +0,1% HP. Снижает набор усталости на 50%. СУПЕР-ПАССИВКА «Чайный аварийный режим»: при HP 30% или ниже скорость повышается на 35%.",
             masteryTitle: "Повелитель чайной паузы", masteryTitleId: "mastery_character_5c2c21e1", masteryTitleIcon: "✦" }
