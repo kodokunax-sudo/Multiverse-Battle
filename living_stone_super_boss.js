@@ -2040,8 +2040,13 @@ n        }
         try {
             if (typeof window.MBWaystarAllyState === "function") rageWaystarState = window.MBWaystarAllyState();
         } catch (waystarStateError) {}
-        var rageWaystarAvailable = !!ls2HasWaystarAid() &&
-            (!rageWaystarState || rageWaystarState.alive !== false);
+        // The chase records whether the player rescued Waystar. Her combat ally
+        // can be defeated during phase two, but that must not erase this story scene.
+        var rageWaystarRescued = window.__mbLS2ChaseStarAid === true ||
+            (typeof window.MBHasWaystarCompanion === "function" && window.MBHasWaystarCompanion() === true) ||
+            (typeof window.MBHasLivingStoneWaystarAid === "function" && window.MBHasLivingStoneWaystarAid() === true) ||
+            ls2HasWaystarAid();
+        var rageWaystarAvailable = !!rageWaystarRescued;
         var rageWaystarStartX = rageWaystarState && Number.isFinite(Number(rageWaystarState.x))
             ? Number(rageWaystarState.x) : 244;
         var rageWaystarStartY = rageWaystarState && Number.isFinite(Number(rageWaystarState.y))
@@ -2137,6 +2142,7 @@ n        }
         window.__mbLS2RageDialogueIndex = 0;
         window.__mbLS2RageElapsedFrames = 0;
         window.__mbLS2RagePhase = "dialogue";
+        window.__mbLS2RageWaystarRescued = rageWaystarAvailable;
         window.livingStoneSuperActive = true;
         if (typeof livingStoneActive !== "undefined") livingStoneActive = true;
         ls2StarAssistActive = false;
