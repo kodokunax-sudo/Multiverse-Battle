@@ -1668,6 +1668,17 @@ n        }
             d.rotation += d.spin * step;
             if (d.y > 530 || d.life <= 0) rage.meteorDebris.splice(di, 1);
         }
+        if (!Array.isArray(rage.meteorTrailParticles)) rage.meteorTrailParticles = [];
+        for (var mt = rage.meteorTrailParticles.length - 1; mt >= 0; mt--) {
+            var trailParticle = rage.meteorTrailParticles[mt];
+            trailParticle.life -= step;
+            trailParticle.x += trailParticle.vx * step;
+            trailParticle.y += trailParticle.vy * step;
+            trailParticle.vx *= Math.pow(0.982, step);
+            trailParticle.vy *= Math.pow(trailParticle.kind === "smoke" ? 0.986 : 0.96, step);
+            trailParticle.size *= Math.pow(trailParticle.kind === "smoke" ? 1.006 : 0.992, step);
+            if (trailParticle.life <= 0) rage.meteorTrailParticles.splice(mt, 1);
+        }
         if (rage.impactFlashFrames > 0) rage.impactFlashFrames = Math.max(0, rage.impactFlashFrames - step);
     }
     function ls2DrawRageFx(c, rage, reduced) {
@@ -1695,6 +1706,41 @@ n        }
             c.fillStyle = particle.color;
             c.shadowColor = particle.color; c.shadowBlur = reduced ? 0 : 7;
             c.beginPath(); c.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2); c.fill();
+        }
+        c.shadowBlur = 0; c.globalAlpha = 1;
+        if (Array.isArray(rage.meteorTrailParticles)) {
+            for (var mt = 0; mt < rage.meteorTrailParticles.length; mt++) {
+                var trailParticle = rage.meteorTrailParticles[mt];
+                var trailLife = Math.max(0, trailParticle.life / trailParticle.maxLife);
+                c.save();
+                if (trailParticle.kind === "smoke") {
+                    c.globalAlpha = trailLife * (reduced ? 0.22 : 0.42);
+                    c.fillStyle = trailParticle.color;
+                    c.beginPath();
+                    c.ellipse(trailParticle.x, trailParticle.y,
+                        trailParticle.size * 1.2, trailParticle.size * 0.82,
+                        trailParticle.vx * 0.08, 0, Math.PI * 2);
+                    c.fill();
+                } else {
+                    c.globalAlpha = trailLife * 0.94;
+                    c.shadowColor = trailParticle.color;
+                    c.shadowBlur = reduced ? 0 : 12;
+                    c.fillStyle = trailParticle.color;
+                    c.beginPath();
+                    c.arc(trailParticle.x, trailParticle.y, trailParticle.size, 0, Math.PI * 2);
+                    c.fill();
+                    if (!reduced) {
+                        c.strokeStyle = "rgba(255,226,173," + (trailLife * 0.7) + ")";
+                        c.lineWidth = Math.max(0.7, trailParticle.size * 0.3);
+                        c.beginPath();
+                        c.moveTo(trailParticle.x, trailParticle.y);
+                        c.lineTo(trailParticle.x - trailParticle.vx * 3,
+                            trailParticle.y - trailParticle.vy * 3);
+                        c.stroke();
+                    }
+                }
+                c.restore();
+            }
         }
         c.shadowBlur = 0; c.globalAlpha = 1;
         for (var di = 0; di < rage.meteorDebris.length; di++) {
@@ -1734,65 +1780,114 @@ n        }
     }
     function ls2UpdateRageHeartCombo(rage, step) {
         if (!rage || !rage.qteStarted || typeof livingStonePlayer === "undefined") return;
-        var cycleLength = 72;
-        rage.heartComboFrame += step;
-        var cycle = Math.floor(rage.heartComboFrame / cycleLength);
-        var frame = rage.heartComboFrame % cycleLength;
-        var startX = 200, startY = 397, approachX = 200, approachY = 164;
-        if (frame < 18) {
-            var runT = frame / 18;
+
+        // Сердце один раз плавно подбегает к Прайму, затем остаётся рядом и бьёт без рывков назад.
+        rage.heartComboFrame = Math.max(0, Number(rage.heartComboFrame) || 0) + step;
+        var approachFrames = 30;
+        var startX = Number.isFinite(Number(rage.heartComboStartX)) ? Number(rage.heartComboStartX) : 200;
+        var startY = Number.isFinite(Number(rage.heartComboStartY)) ? Number(rage.heartComboStartY) : 397;
+        var approachX = 200, approachY = 164;
+
+        if (rage.heartComboFrame < approachFrames) {
+            var runT = Math.max(0, Math.min(1, rage.heartComboFrame / approachFrames));
             var runEase = runT * runT * (3 - 2 * runT);
             livingStonePlayer.x = startX + (approachX - startX) * runEase;
             livingStonePlayer.y = startY + (approachY - startY) * runEase;
             rage.heartAttackPose = "approach";
-        } else if (frame < 54) {
-            var beat = Math.floor((frame - 18) / 9);
-            var beatFrame = (frame - 18) % 9;
-            var offsets = [-22, 24, -16, 18];
-            var lunge = Math.sin((beatFrame / 9) * Math.PI);
-            livingStonePlayer.x = approachX + offsets[beat];
-            livingStonePlayer.y = approachY - lunge * 18;
-            rage.heartAttackPose = "punch";
-            var beatKey = cycle * 4 + beat;
-            if (beatFrame >= 3 && rage.lastHeartBeatKey !== beatKey) {
-                rage.lastHeartBeatKey = beatKey;
-                rage.heartComboCount++;
-                var impactX = 200 + offsets[beat] * 0.28;
-                var impactY = 126 + (beat % 2) * 7;
-                ls2SpawnRageAbsorption(rage, impactX, impactY, 26 + beat * 3);
-                ls2SpawnRageFxRing(rage, impactX, impactY, 58 + beat * 7, beat % 2 ? "#fff0ca" : "#ff7650", 22, 3.8);
-                ls2SpawnRageFxParticles(rage, impactX, impactY, 22, ["#fff4d8", "#ffc18d", "#ff704f", "#d8b9a0"], 1.8, 7.2, 23, 2.8, 0.035);
+            rage.heartComboCycle = -1;
+            return;
+        }
+
+        // Быстрая серия из пяти ударов. Смещение между ударами интерполируется,
+        // поэтому сердечко не телепортируется из стороны в сторону и не отступает после каждого цикла.
+        var strikeOffsets = [-10, -4, 4, 10, 1];
+        var strikeFrames = 9;
+        var strikesPerCycle = strikeOffsets.length;
+        var cycleLength = strikeFrames * strikesPerCycle;
+        var attackElapsed = rage.heartComboFrame - approachFrames;
+        var cycle = Math.floor(attackElapsed / cycleLength);
+        var cycleFrame = attackElapsed % cycleLength;
+        var beat = Math.min(strikesPerCycle - 1, Math.floor(cycleFrame / strikeFrames));
+        var beatFrame = cycleFrame - beat * strikeFrames;
+        var nextBeat = (beat + 1) % strikesPerCycle;
+        var moveT = Math.max(0, Math.min(1, beatFrame / strikeFrames));
+        var moveEase = moveT * moveT * (3 - 2 * moveT);
+        var offset = strikeOffsets[beat] +
+            (strikeOffsets[nextBeat] - strikeOffsets[beat]) * moveEase;
+        var punchArc = Math.sin(moveT * Math.PI);
+
+        livingStonePlayer.x = approachX + offset;
+        livingStonePlayer.y = approachY - punchArc * 16;
+        rage.heartAttackPose = "punch";
+        rage.heartComboCycle = cycle;
+
+        var beatKey = cycle * strikesPerCycle + beat;
+        if (beatFrame >= 3 && rage.lastHeartBeatKey !== beatKey) {
+            rage.lastHeartBeatKey = beatKey;
+            rage.heartComboCount++;
+            var impactX = 200 + offset * 0.58;
+            var impactY = 125 + (beat % 2) * 6;
+            var finisher = beat === strikesPerCycle - 1;
+            ls2SpawnRageAbsorption(rage, impactX, impactY, finisher ? 38 : 27);
+            ls2SpawnRageFxRing(rage, impactX, impactY,
+                finisher ? 108 : 66 + beat * 5,
+                finisher ? "#fff4cf" : (beat % 2 ? "#fff0ca" : "#ff7650"),
+                finisher ? 30 : 21, finisher ? 5.2 : 3.8);
+            ls2SpawnRageFxParticles(rage, impactX, impactY,
+                finisher ? 38 : 26,
+                ["#fff8df", "#ffc18d", "#ff704f", "#d8b9a0", "#fff0c9"],
+                2.1, finisher ? 9.2 : 7.2, finisher ? 28 : 23,
+                finisher ? 3.2 : 2.8, 0.035);
+
+            rage.fxSlashes.push({
+                x: impactX, y: impactY,
+                angle: -0.9 + beat * 0.36 + (Math.random() - 0.5) * 0.28,
+                length: finisher ? 98 : 62 + beat * 4,
+                life: finisher ? 17 : 13, maxLife: finisher ? 17 : 13
+            });
+            if (finisher) {
                 rage.fxSlashes.push({
-                    x: impactX, y: impactY, angle: -0.9 + beat * 0.48 + (Math.random() - 0.5) * 0.45,
-                    length: 58 + beat * 5, life: 13, maxLife: 13
+                    x: impactX + 5, y: impactY + 3,
+                    angle: 0.72 + (Math.random() - 0.5) * 0.2,
+                    length: 76, life: 15, maxLife: 15
                 });
-                if (rage.fxSlashes.length > 12) rage.fxSlashes.splice(0, rage.fxSlashes.length - 12);
-                rage.bossHitTimer = 11;
-                rage.bossHitOffsetX = (Math.random() - 0.5) * 12;
-                rage.bossHitOffsetY = 4 + Math.random() * 5;
-                rage.bossHitAngle = (Math.random() - 0.5) * 0.18;
-                if (typeof qtePunches !== "undefined") {
+            }
+            if (rage.fxSlashes.length > 16) rage.fxSlashes.splice(0, rage.fxSlashes.length - 16);
+
+            rage.bossHitTimer = finisher ? 13 : 10;
+            rage.bossHitOffsetX = (beat % 2 ? 1 : -1) * (finisher ? 17 : 10 + beat);
+            rage.bossHitOffsetY = finisher ? 12 : 5 + (beat % 3) * 2;
+            rage.bossHitAngle = (beat % 2 ? 1 : -1) * (finisher ? 0.24 : 0.12);
+
+            if (typeof qtePunches !== "undefined") {
+                qtePunches.push({
+                    x: impactX + (Math.random() - 0.5) * 12,
+                    y: impactY - 4,
+                    life: finisher ? 22 : 18, maxLife: finisher ? 22 : 18,
+                    size: finisher ? 56 : 34 + beat * 5,
+                    angle: Math.random() * Math.PI * 2
+                });
+                if (finisher) {
                     qtePunches.push({
-                        x: impactX + (Math.random() - 0.5) * 22,
-                        y: impactY - 4,
-                        life: 18, maxLife: 18,
-                        size: 34 + beat * 5,
+                        x: impactX + (Math.random() - 0.5) * 18,
+                        y: impactY + 5,
+                        life: 16, maxLife: 16, size: 42,
                         angle: Math.random() * Math.PI * 2
                     });
-                    if (qtePunches.length > 32) qtePunches.splice(0, qtePunches.length - 32);
                 }
-                if (typeof livingStoneBossFlash !== "undefined") livingStoneBossFlash = Math.max(livingStoneBossFlash, 7);
-                if (typeof livingStoneShake !== "undefined") livingStoneShake = Math.max(livingStoneShake, 5);
-                if (typeof playArenaSound === "function") playArenaSound(95 + beat * 23, "triangle", 0.085, 0.07);
+                if (qtePunches.length > 36) qtePunches.splice(0, qtePunches.length - 36);
             }
-        } else {
-            var retreatT = (frame - 54) / 18;
-            var retreatEase = retreatT * retreatT * (3 - 2 * retreatT);
-            livingStonePlayer.x = approachX + (startX - approachX) * retreatEase;
-            livingStonePlayer.y = approachY + (startY - approachY) * retreatEase;
-            rage.heartAttackPose = "retreat";
+            if (typeof livingStoneBossFlash !== "undefined") {
+                livingStoneBossFlash = Math.max(livingStoneBossFlash, finisher ? 11 : 7);
+            }
+            if (typeof livingStoneShake !== "undefined") {
+                livingStoneShake = Math.max(livingStoneShake, finisher ? 8 : 5);
+            }
+            if (typeof playArenaSound === "function") {
+                playArenaSound(finisher ? 245 : 112 + beat * 29, "triangle",
+                    finisher ? 0.12 : 0.085, finisher ? 0.095 : 0.07);
+            }
         }
-        rage.heartComboCycle = cycle;
     }
     function ls2RemoveRagePointer() {
         if (ls2RagePointerHandler && ls2Canvas) {
@@ -1919,6 +2014,8 @@ n        }
         if (typeof livingStonePlayer !== "undefined") {
             livingStonePlayer.x = 200;
             livingStonePlayer.y = 397;
+            rage.heartComboStartX = livingStonePlayer.x;
+            rage.heartComboStartY = livingStonePlayer.y;
         }
         if (typeof qtePunches !== "undefined") qtePunches.length = 0;
         if (typeof qteBullets !== "undefined") qteBullets.length = 0;
@@ -1983,6 +2080,7 @@ n        }
             fxRings: [],
             fxSlashes: [],
             meteorDebris: [],
+            meteorTrailParticles: [],
             meteorCracks: [],
             impactFlashFrames: 0,
             bossHitTimer: 0,
@@ -2139,16 +2237,48 @@ n        }
         if (rage.meteor && !rage.meteorImpacted) {
             rage.meteor.frame += step;
             var meteorProgress = Math.min(1, rage.meteor.frame / rage.meteor.duration);
-            var meteorEase = meteorProgress * meteorProgress * (3 - 2 * meteorProgress);
+            // В атмосфере астероид разгоняется, а не плавно зависает перед землёй.
+            var meteorEase = Math.pow(meteorProgress, 2.15);
             rage.meteor.y = rage.meteor.startY + (rage.meteor.targetY - rage.meteor.startY) * meteorEase;
-            rage.meteor.rotation += step * 0.022;
+            rage.meteor.rotation += step * (0.014 + meteorProgress * 0.05);
+            if (!Array.isArray(rage.meteorTrailParticles)) rage.meteorTrailParticles = [];
+            var meteorScale = 0.5 + meteorProgress * 1.8;
+            var trailCount = ls2ReduceEffects ? 1 : 3;
+            for (var trailIndex = 0; trailIndex < trailCount; trailIndex++) {
+                var trailKind = Math.random() < 0.43 ? "smoke" : "ember";
+                var trailSize = trailKind === "smoke"
+                    ? (4 + Math.random() * 5) * Math.sqrt(meteorScale)
+                    : (1.4 + Math.random() * 2.4) * Math.sqrt(meteorScale);
+                rage.meteorTrailParticles.push({
+                    x: rage.meteor.x + (Math.random() - 0.5) * 34 * meteorScale,
+                    y: rage.meteor.y - (17 + Math.random() * 34) * meteorScale,
+                    vx: (Math.random() - 0.5) * (trailKind === "smoke" ? 1.1 : 2.4),
+                    vy: trailKind === "smoke"
+                        ? -0.6 - Math.random() * 1.4
+                        : -1.2 - Math.random() * 2.7,
+                    life: trailKind === "smoke" ? 32 + Math.random() * 20 : 16 + Math.random() * 16,
+                    maxLife: trailKind === "smoke" ? 52 : 32,
+                    size: trailSize,
+                    kind: trailKind,
+                    color: trailKind === "smoke"
+                        ? (Math.random() < 0.5 ? "rgba(55,43,39,.72)" : "rgba(113,78,59,.66)")
+                        : (Math.random() < 0.5 ? "#ff6a35" : "#ffd08a")
+                });
+            }
+            var trailCap = ls2ReduceEffects ? 26 : 124;
+            if (rage.meteorTrailParticles.length > trailCap) {
+                rage.meteorTrailParticles.splice(0, rage.meteorTrailParticles.length - trailCap);
+            }
+            if (!ls2ReduceEffects && typeof livingStoneShake !== "undefined") {
+                livingStoneShake = Math.max(livingStoneShake, 2 + meteorProgress * 5);
+            }
             if (meteorProgress >= 1) {
                 rage.meteorImpacted = true;
                 rage.meteorImpactX = rage.meteor.x;
-                rage.impactFlashFrames = 42;
+                rage.impactFlashFrames = 54;
                 rage.meteorCracks = [];
-                for (var crackIndex = 0; crackIndex < 9; crackIndex++) {
-                    var crackDirection = crackIndex / 9 * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+                for (var crackIndex = 0; crackIndex < 14; crackIndex++) {
+                    var crackDirection = crackIndex / 14 * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
                     var crackLength = 28 + Math.random() * 86;
                     rage.meteorCracks.push({
                         x1: rage.meteor.x + Math.cos(crackDirection) * 10,
@@ -2159,13 +2289,14 @@ n        }
                         y2: 425 + Math.sin(crackDirection + 0.2) * 11
                     });
                 }
-                ls2SpawnRageFxRing(rage, rage.meteor.x, 420, 190, "#fff1c7", 34, 7);
-                ls2SpawnRageFxRing(rage, rage.meteor.x, 420, 144, "#ff8b50", 42, 5);
-                ls2SpawnRageFxRing(rage, rage.meteor.x, 420, 96, "#d8c0a9", 48, 8);
-                ls2SpawnRageFxParticles(rage, rage.meteor.x, 420, 90,
-                    ["#fff2cb", "#ffb36d", "#ff633d", "#8f7160", "#d7c1ab"],
-                    1.2, 10.5, 54, 3.8, 0.11);
-                var debrisCount = ls2ReduceEffects ? 7 : 22;
+                ls2SpawnRageFxRing(rage, rage.meteor.x, 420, 258, "#fff6d5", 48, 7);
+                ls2SpawnRageFxRing(rage, rage.meteor.x, 420, 206, "#ff8b50", 56, 5.5);
+                ls2SpawnRageFxRing(rage, rage.meteor.x, 420, 151, "#d8c0a9", 62, 8);
+                ls2SpawnRageFxRing(rage, rage.meteor.x, 420, 105, "#ff5a32", 44, 3.5);
+                ls2SpawnRageFxParticles(rage, rage.meteor.x, 420, 118,
+                    ["#fff7d9", "#ffd09a", "#ff8b45", "#ff5634", "#8f7160", "#d7c1ab"],
+                    1.4, 11.5, 64, 4.1, 0.12);
+                var debrisCount = ls2ReduceEffects ? 8 : 30;
                 for (var debrisIndex = 0; debrisIndex < debrisCount; debrisIndex++) {
                     var debrisAngle = -Math.PI * (0.12 + Math.random() * 0.76);
                     var debrisSpeed = 2.2 + Math.random() * 7.5;
@@ -2178,7 +2309,7 @@ n        }
                         maxLife: 86, color: Math.random() < 0.5 ? "#665044" : "#b08a6d"
                     });
                 }
-                rage.meteorDustFrames = 48;
+                rage.meteorDustFrames = 108;
                 if (typeof livingStoneShake !== "undefined") livingStoneShake = Math.max(livingStoneShake, 62);
                 if (typeof livingStoneScreenFlash !== "undefined") {
                     livingStoneScreenFlash = 24;
@@ -2267,75 +2398,174 @@ n        }
         var meteor = rage.meteor;
         var t = ls2Clamp(meteor.frame / Math.max(1, meteor.duration), 0, 1);
         var scale = 0.5 + t * 1.8;
+        var flicker = 0.82 + Math.sin(meteor.frame * 0.43) * 0.09 +
+            Math.sin(meteor.frame * 0.19) * 0.07;
+
         c.save();
         if (!reduced) {
-            var groundPulse = 0.5 + Math.abs(Math.sin(meteor.frame * 0.14)) * 0.5;
-            c.globalAlpha = 0.24 + groundPulse * 0.34;
-            c.strokeStyle = "#ff7848"; c.lineWidth = 2.5;
-            c.beginPath(); c.ellipse(meteor.x, 425, 35 + groundPulse * 24, 8 + groundPulse * 5, 0, 0, Math.PI * 2); c.stroke();
-            c.globalAlpha = 0.18 + groundPulse * 0.16;
-            c.fillStyle = "#ff542e"; c.beginPath(); c.ellipse(meteor.x, 425, 48 + groundPulse * 20, 14, 0, 0, Math.PI * 2); c.fill();
+            var groundPulse = 0.42 + Math.abs(Math.sin(meteor.frame * 0.14)) * 0.58;
+            var heat = c.createRadialGradient(meteor.x, 420, 2, meteor.x, 420, 104 + t * 42);
+            heat.addColorStop(0, "rgba(255,91,42," + (0.16 + groundPulse * 0.15) + ")");
+            heat.addColorStop(0.55, "rgba(255,65,28,.10)");
+            heat.addColorStop(1, "rgba(255,65,28,0)");
+            c.fillStyle = heat;
+            c.fillRect(meteor.x - 150, 300, 300, 190);
+            c.globalAlpha = 0.3 + groundPulse * 0.38;
+            c.strokeStyle = "#ff9a56"; c.lineWidth = 2.5;
+            c.beginPath();
+            c.ellipse(meteor.x, 425, 34 + groundPulse * 32, 7 + groundPulse * 7,
+                0, 0, Math.PI * 2);
+            c.stroke();
             c.globalAlpha = 1;
         }
+
         c.translate(meteor.x, meteor.y);
         c.rotate(meteor.rotation || 0);
+
         if (!reduced) {
-            var trail = c.createLinearGradient(0, -178 * scale, 0, 10 * scale);
-            trail.addColorStop(0, "rgba(255,72,23,0)");
-            trail.addColorStop(0.38, "rgba(255,85,30,.18)");
-            trail.addColorStop(0.72, "rgba(255,119,48,.5)");
-            trail.addColorStop(1, "rgba(255,230,172,.95)");
+            // Длинный плазменный хвост с бело-жёлтым ядром и несколькими языками пламени.
+            var trail = c.createLinearGradient(0, -238 * scale, 0, 28 * scale);
+            trail.addColorStop(0, "rgba(255,66,24,0)");
+            trail.addColorStop(0.28, "rgba(255,73,25,.12)");
+            trail.addColorStop(0.58, "rgba(255,83,26,.32)");
+            trail.addColorStop(0.82, "rgba(255,119,42,.78)");
+            trail.addColorStop(1, "rgba(255,238,190,.98)");
             c.fillStyle = trail;
             c.beginPath();
-            c.moveTo(-42 * scale, -10 * scale);
-            c.lineTo(-24 * scale, -182 * scale);
-            c.lineTo(4 * scale, -154 * scale);
-            c.lineTo(36 * scale, -185 * scale);
-            c.lineTo(46 * scale, -8 * scale);
+            c.moveTo(-58 * scale, 4 * scale);
+            c.quadraticCurveTo(-35 * scale, -102 * scale, -56 * scale, -222 * scale);
+            c.quadraticCurveTo(-15 * scale, -183 * scale, 0, -250 * scale);
+            c.quadraticCurveTo(20 * scale, -184 * scale, 55 * scale, -222 * scale);
+            c.quadraticCurveTo(35 * scale, -88 * scale, 61 * scale, 8 * scale);
             c.closePath();
             c.fill();
-            c.strokeStyle = "rgba(255,218,151,.85)"; c.lineWidth = 2 * scale;
-            for (var streak = 0; streak < 5; streak++) {
-                var streakX = (streak - 2) * 18;
-                c.beginPath(); c.moveTo(streakX * scale, -118 * scale);
-                c.lineTo((streakX + (streak - 2) * 5) * scale, 8 * scale); c.stroke();
+
+            c.strokeStyle = "rgba(255,235,184,.9)";
+            c.lineWidth = 3.2 * scale;
+            for (var flame = 0; flame < 4; flame++) {
+                var flameX = (flame - 1.5) * 19 * scale;
+                var flameWave = Math.sin(meteor.frame * 0.31 + flame * 1.7) * 13 * scale;
+                c.beginPath();
+                c.moveTo(flameX * 0.35, 12 * scale);
+                c.quadraticCurveTo(flameX + flameWave, -70 * scale,
+                    flameX * 1.3 - flameWave, -184 * scale - (flame % 2) * 24 * scale);
+                c.stroke();
+            }
+            c.strokeStyle = "rgba(255,111,45,.8)";
+            c.lineWidth = 7 * scale;
+            c.beginPath();
+            c.moveTo(-12 * scale, -16 * scale);
+            c.quadraticCurveTo(9 * scale, -100 * scale, 2 * scale, -216 * scale);
+            c.stroke();
+            c.strokeStyle = "rgba(255,249,218,.92)";
+            c.lineWidth = 2.2 * scale;
+            c.beginPath();
+            c.moveTo(-4 * scale, -4 * scale);
+            c.quadraticCurveTo(4 * scale, -94 * scale, 2 * scale, -184 * scale);
+            c.stroke();
+
+            // Осколки, отрывающиеся от основного астероида в потоке воздуха.
+            for (var fragment = 0; fragment < 3; fragment++) {
+                var fragmentAngle = meteor.frame * (0.045 + fragment * 0.012) + fragment * 2.1;
+                var fragmentX = Math.cos(fragmentAngle) * (50 + fragment * 8) * scale;
+                var fragmentY = -30 * scale - (fragment % 2) * 38 * scale;
+                var fragmentSize = (5 + (fragment % 2) * 3) * scale;
+                c.save();
+                c.translate(fragmentX, fragmentY);
+                c.rotate(-meteor.rotation * 1.8 + fragmentAngle);
+                c.fillStyle = fragment % 2 ? "#8d5942" : "#c17b4d";
+                c.shadowColor = "#ff793e"; c.shadowBlur = 10 * scale;
+                c.beginPath();
+                c.moveTo(-fragmentSize, -fragmentSize * 0.5);
+                c.lineTo(-fragmentSize * 0.1, -fragmentSize);
+                c.lineTo(fragmentSize, -fragmentSize * 0.25);
+                c.lineTo(fragmentSize * 0.45, fragmentSize);
+                c.lineTo(-fragmentSize * 0.7, fragmentSize * 0.55);
+                c.closePath(); c.fill();
+                c.restore();
             }
         }
-        c.translate(0, Math.sin(meteor.frame * 0.31) * 2.5 * scale);
-        var rock = c.createRadialGradient(-18 * scale, -22 * scale, 2, 0, 0, 62 * scale);
-        rock.addColorStop(0, "#d2b499");
-        rock.addColorStop(0.32, "#80624e");
-        rock.addColorStop(0.78, "#3a2925");
-        rock.addColorStop(1, "#120f13");
+
+        // Раскалённая корона вокруг камня.
+        if (!reduced) {
+            var corona = c.createRadialGradient(-8 * scale, -8 * scale, 12 * scale,
+                0, 0, 93 * scale);
+            corona.addColorStop(0, "rgba(255,229,173,.24)");
+            corona.addColorStop(0.52, "rgba(255,111,47,.22)");
+            corona.addColorStop(1, "rgba(255,59,22,0)");
+            c.fillStyle = corona;
+            c.beginPath(); c.arc(0, 0, 94 * scale, 0, Math.PI * 2); c.fill();
+        }
+
+        // Неровный каменный корпус с выраженными гранями.
+        var rock = c.createRadialGradient(-24 * scale, -29 * scale, 2,
+            2 * scale, 0, 70 * scale);
+        rock.addColorStop(0, "#e3c5a0");
+        rock.addColorStop(0.22, "#a77c5b");
+        rock.addColorStop(0.55, "#6b493a");
+        rock.addColorStop(0.82, "#342522");
+        rock.addColorStop(1, "#100e12");
         c.fillStyle = rock;
-        c.strokeStyle = "#ffe0bd";
-        c.lineWidth = Math.max(1.5, 3.2 * scale);
-        c.shadowColor = "#ff6238";
-        c.shadowBlur = reduced ? 0 : 32 * scale;
-        c.fillStyle = rock;
+        c.strokeStyle = "#f9d1a0";
+        c.lineWidth = Math.max(1.6, 3 * scale);
+        c.shadowColor = "#ff6434";
+        c.shadowBlur = reduced ? 0 : 36 * scale;
         c.beginPath();
-        c.moveTo(-48 * scale, -20 * scale);
-        c.lineTo(-42 * scale, -54 * scale);
-        c.lineTo(-12 * scale, -69 * scale);
-        c.lineTo(24 * scale, -58 * scale);
-        c.lineTo(56 * scale, -23 * scale);
-        c.lineTo(43 * scale, 25 * scale);
-        c.lineTo(12 * scale, 55 * scale);
-        c.lineTo(-29 * scale, 43 * scale);
-        c.lineTo(-58 * scale, 12 * scale);
+        c.moveTo(-48 * scale, -18 * scale);
+        c.lineTo(-51 * scale, -43 * scale);
+        c.lineTo(-29 * scale, -57 * scale);
+        c.lineTo(-8 * scale, -70 * scale);
+        c.lineTo(17 * scale, -64 * scale);
+        c.lineTo(37 * scale, -48 * scale);
+        c.lineTo(57 * scale, -22 * scale);
+        c.lineTo(61 * scale, 5 * scale);
+        c.lineTo(47 * scale, 30 * scale);
+        c.lineTo(25 * scale, 52 * scale);
+        c.lineTo(-1 * scale, 58 * scale);
+        c.lineTo(-27 * scale, 48 * scale);
+        c.lineTo(-50 * scale, 29 * scale);
+        c.lineTo(-61 * scale, 5 * scale);
         c.closePath();
-        c.fill();
-        c.stroke();
+        c.fill(); c.stroke();
         c.shadowBlur = 0;
-        c.strokeStyle = "rgba(255,208,166,.72)";
-        c.lineWidth = Math.max(1, 2.2 * scale);
+
+        // Тёмные сколы и кратеры на поверхности.
+        c.fillStyle = "rgba(28,18,17,.55)";
+        c.strokeStyle = "rgba(238,190,145,.52)";
+        c.lineWidth = Math.max(0.8, 1.3 * scale);
+        c.beginPath(); c.ellipse(-21 * scale, -23 * scale, 13 * scale, 8 * scale, -0.42, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.beginPath(); c.ellipse(23 * scale, 17 * scale, 10 * scale, 7 * scale, 0.35, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.beginPath(); c.ellipse(-9 * scale, 35 * scale, 7 * scale, 5 * scale, -0.2, 0, Math.PI * 2); c.fill(); c.stroke();
+
+        // Раскалённые трещины, будто порода начинает плавиться от входа в атмосферу.
+        c.lineCap = "round";
+        c.strokeStyle = "rgba(255,83,38," + (0.72 * flicker) + ")";
+        c.lineWidth = 4.2 * scale;
         c.beginPath();
-        c.moveTo(-18 * scale, -47 * scale);
-        c.lineTo(-4 * scale, -14 * scale);
-        c.lineTo(-24 * scale, 11 * scale);
-        c.lineTo(7 * scale, 25 * scale);
-        c.lineTo(25 * scale, 48 * scale);
+        c.moveTo(-31 * scale, -49 * scale);
+        c.lineTo(-15 * scale, -20 * scale);
+        c.lineTo(-28 * scale, 4 * scale);
+        c.lineTo(-5 * scale, 18 * scale);
+        c.lineTo(3 * scale, 46 * scale);
+        c.moveTo(12 * scale, -56 * scale);
+        c.lineTo(23 * scale, -31 * scale);
+        c.lineTo(13 * scale, -9 * scale);
+        c.lineTo(35 * scale, 7 * scale);
         c.stroke();
+        c.strokeStyle = "rgba(255,222,154," + (0.88 * flicker) + ")";
+        c.lineWidth = 1.35 * scale;
+        c.beginPath();
+        c.moveTo(-31 * scale, -49 * scale);
+        c.lineTo(-15 * scale, -20 * scale);
+        c.lineTo(-28 * scale, 4 * scale);
+        c.lineTo(-5 * scale, 18 * scale);
+        c.lineTo(3 * scale, 46 * scale);
+        c.moveTo(12 * scale, -56 * scale);
+        c.lineTo(23 * scale, -31 * scale);
+        c.lineTo(13 * scale, -9 * scale);
+        c.lineTo(35 * scale, 7 * scale);
+        c.stroke();
+
         c.restore();
     }
     window.MBLivingStoneSuperRageReflectBullet = function (bullet) {
@@ -2422,22 +2652,38 @@ n        }
         ls2DrawRageMeteor(c, rage, reduced);
         ls2DrawRageFx(c, rage, reduced);
         if (rage.meteorDustFrames > 0 && rage.meteorImpacted) {
-            var dustProgress = 1 - rage.meteorDustFrames / 48;
-            c.save(); c.globalAlpha = (rage.meteorDustFrames / 48) * 0.3;
-            c.fillStyle = "#bd9a7e";
-            for (var dustSide = -1; dustSide <= 1; dustSide += 2) {
-                c.beginPath(); c.ellipse(rage.meteorImpactX + dustSide * dustProgress * 62, 414 - dustProgress * 15,
-                    24 + dustProgress * 34, 12 + dustProgress * 14, dustSide * 0.13, 0, Math.PI * 2); c.fill();
+            var dustProgress = 1 - rage.meteorDustFrames / 108;
+            c.save();
+            c.globalAlpha = (rage.meteorDustFrames / 108) * (reduced ? 0.2 : 0.38);
+            c.fillStyle = "#9d7c68";
+            var dustCloudCount = reduced ? 2 : 6;
+            for (var dustCloud = 0; dustCloud < dustCloudCount; dustCloud++) {
+                var dustSide = dustCloud - (dustCloudCount - 1) * 0.5;
+                var dustWave = Math.sin(dustProgress * 2.7 + dustCloud * 1.6);
+                c.beginPath();
+                c.ellipse(rage.meteorImpactX + dustSide * (12 + dustProgress * 24) + dustWave * 7,
+                    416 - dustProgress * (22 + (dustCloud % 3) * 8),
+                    18 + dustProgress * 28, 9 + dustProgress * 13,
+                    dustSide * 0.12, 0, Math.PI * 2);
+                c.fill();
             }
             c.restore();
         }
         if (rage.meteorImpacted) {
             c.save();
-            c.globalAlpha = 0.48;
-            c.fillStyle = "rgba(255,89,45,.18)";
-            c.beginPath();
-            c.ellipse(rage.meteorImpactX || 200, 425, 78, 19, 0, 0, Math.PI * 2);
-            c.fill();
+            var craterGlow = c.createRadialGradient(rage.meteorImpactX, 422, 3,
+                rage.meteorImpactX, 422, 88);
+            craterGlow.addColorStop(0, "rgba(255,111,47,.28)");
+            craterGlow.addColorStop(0.58, "rgba(98,40,27,.34)");
+            craterGlow.addColorStop(1, "rgba(20,13,14,0)");
+            c.fillStyle = craterGlow;
+            c.fillRect(rage.meteorImpactX - 95, 390, 190, 70);
+            c.fillStyle = "rgba(20,14,15,.86)";
+            c.beginPath(); c.ellipse(rage.meteorImpactX, 425, 60, 13, 0, 0, Math.PI * 2); c.fill();
+            c.strokeStyle = "rgba(255,125,67,.84)"; c.lineWidth = 2.2;
+            c.beginPath(); c.ellipse(rage.meteorImpactX, 421, 68, 15, 0, 0, Math.PI * 2); c.stroke();
+            c.strokeStyle = "rgba(255,210,147,.48)"; c.lineWidth = 1;
+            c.beginPath(); c.ellipse(rage.meteorImpactX, 424, 46, 8, 0, 0, Math.PI * 2); c.stroke();
             c.restore();
         }
         if (rage.dialogueIndex < rage.dialogueLines.length) {
