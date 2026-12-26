@@ -2138,6 +2138,7 @@ n        }
             fxSlashes: [],
             meteorDebris: [],
             meteorTrailParticles: [],
+            meteorFragments: [],
             meteorCracks: [],
             impactFlashFrames: 0,
             bossHitTimer: 0,
@@ -2320,6 +2321,53 @@ n        }
         rage.playerReactionDelay = 46;
     }
 
+    function ls2StartRageMeteorAbsorption(rage, meteor) {
+        if (!rage || !meteor || rage.meteorAbsorbing) return;
+        rage.meteorAbsorbing = true;
+        rage.meteorAbsorbFrame = 0;
+        rage.lastAbsorbBurst = -1;
+        rage.meteorFragments = [];
+        meteor.absorbProgress = 0;
+        meteor.breakupStarted = true;
+
+        var meteorProgress = Math.max(0, Math.min(1, meteor.frame / Math.max(1, meteor.duration)));
+        var meteorScale = 0.5 + meteorProgress * 1.8;
+        var fragmentCount = ls2ReduceEffects ? 6 : 11;
+        for (var fragmentIndex = 0; fragmentIndex < fragmentCount; fragmentIndex++) {
+            var angle = (Math.PI * 2 * fragmentIndex / fragmentCount) +
+                (Math.random() - 0.5) * 0.42;
+            var radiusX = (43 + Math.random() * 15) * meteorScale;
+            var radiusY = (37 + Math.random() * 17) * meteorScale;
+            var targetAngle = angle + (Math.random() - 0.5) * 0.75;
+            rage.meteorFragments.push({
+                x: meteor.x + Math.cos(angle) * radiusX,
+                y: meteor.y + Math.sin(angle) * radiusY,
+                startX: meteor.x + Math.cos(angle) * radiusX,
+                startY: meteor.y + Math.sin(angle) * radiusY,
+                targetAngle: targetAngle,
+                targetRadius: 5 + Math.random() * 12,
+                arc: (Math.random() - 0.5) * 74,
+                size: (10 + Math.random() * 8) * Math.max(1, Math.min(1.55, meteorScale * 0.72)),
+                frame: 0,
+                duration: 38 + Math.random() * 14,
+                rotation: Math.random() * Math.PI * 2,
+                spin: (Math.random() < 0.5 ? -1 : 1) * (0.08 + Math.random() * 0.16),
+                shape: fragmentIndex % 4,
+                color: ["#80533f", "#a87352", "#5b3b31", "#bb8960"][fragmentIndex % 4],
+                alpha: 1,
+                absorbedFx: false
+            });
+        }
+
+        ls2SpawnRageFxRing(rage, meteor.x, meteor.y, 116, "#fff0ce", 44, 5.5);
+        ls2SpawnRageFxRing(rage, meteor.x, meteor.y, 82, "#ff9c58", 38, 4);
+        ls2SpawnRageFxParticles(rage, meteor.x, meteor.y,
+            ls2ReduceEffects ? 12 : 28,
+            ["#fff5d8", "#ffd09a", "#ff8a4c", "#6d493b"],
+            2, 8, 34, 3.5, 0.05);
+        if (typeof playArenaSound === "function") playArenaSound(880, "sine", 0.3, 0.11);
+    }
+
     function ls2UpdateRageMeteorSequence(rage, step) {
         if (!rage) return;
 
@@ -2415,18 +2463,14 @@ n        }
                         rage.waystarX = rage.waystarStartX + (interceptX - rage.waystarStartX) * interceptEase;
                         rage.waystarY = rage.waystarStartY + (interceptY - rage.waystarStartY) * interceptEase;
                         if (meteorProgress >= 0.84) {
-                            rage.meteorAbsorbing = true;
-                            rage.meteorAbsorbFrame = 0;
+                            ls2StartRageMeteorAbsorption(rage, meteor);
                             rage.waystarPhase = "absorbing";
-                            rage.lastAbsorbBurst = -1;
                             ls2SpawnRageFxRing(rage, rage.waystarX, rage.waystarY, 78, "#e6fbff", 40, 4);
                             ls2SpawnRageFxRing(rage, rage.waystarX, rage.waystarY, 48, "#fff1c9", 34, 3);
-                            if (typeof playArenaSound === "function") playArenaSound(880, "sine", 0.25, 0.09);
                         }
                     }
                     if (rage.waystarPhase === "guard" && meteorProgress >= 0.84) {
-                        rage.meteorAbsorbing = true;
-                        rage.meteorAbsorbFrame = 0;
+                        ls2StartRageMeteorAbsorption(rage, meteor);
                         rage.waystarPhase = "absorbing";
                     }
                 } else if (meteorProgress >= 1) {
@@ -2441,6 +2485,38 @@ n        }
                 meteor.x += (starX - meteor.x) * Math.min(1, 0.14 * step);
                 meteor.y += (starY - meteor.y) * Math.min(1, 0.14 * step);
                 meteor.rotation += step * 0.055;
+                if (!Array.isArray(rage.meteorFragments)) rage.meteorFragments = [];
+                for (var fragmentUpdateIndex = rage.meteorFragments.length - 1;
+                    fragmentUpdateIndex >= 0; fragmentUpdateIndex--) {
+                    var fragment = rage.meteorFragments[fragmentUpdateIndex];
+                    fragment.frame += step;
+                    var fragmentT = Math.max(0, Math.min(1,
+                        fragment.frame / Math.max(1, fragment.duration)));
+                    var fragmentEase = fragmentT * fragmentT * (3 - 2 * fragmentT);
+                    var fragmentTargetX = starX + Math.cos(fragment.targetAngle) * fragment.targetRadius;
+                    var fragmentTargetY = starY + Math.sin(fragment.targetAngle) * fragment.targetRadius;
+                    var fragmentArc = Math.sin(fragmentT * Math.PI) * fragment.arc;
+                    var fragmentDx = fragmentTargetX - fragment.startX;
+                    var fragmentDy = fragmentTargetY - fragment.startY;
+                    var fragmentDistance = Math.hypot(fragmentDx, fragmentDy) || 1;
+                    fragment.x = fragment.startX + fragmentDx * fragmentEase -
+                        fragmentDy / fragmentDistance * fragmentArc;
+                    fragment.y = fragment.startY + fragmentDy * fragmentEase +
+                        fragmentDx / fragmentDistance * fragmentArc;
+                    fragment.rotation += fragment.spin * step;
+                    fragment.alpha = Math.max(0, 1 - Math.pow(fragmentT, 1.7));
+                    if (fragmentT >= 1) {
+                        if (!fragment.absorbedFx) {
+                            fragment.absorbedFx = true;
+                            ls2SpawnRageFxParticles(rage, fragmentTargetX, fragmentTargetY,
+                                ls2ReduceEffects ? 2 : 5,
+                                ["#ffffff", "#d9f7ff", "#ffd99a"], 0.6, 3.2, 18, 1.8, 0.01);
+                        }
+                        rage.meteorFragments.splice(fragmentUpdateIndex, 1);
+                        rage.meteorFragmentAbsorbedCount =
+                            (Number(rage.meteorFragmentAbsorbedCount) || 0) + 1;
+                    }
+                }
                 if (Math.floor(rage.meteorAbsorbFrame / 3) !== rage.lastAbsorbBurst) {
                     rage.lastAbsorbBurst = Math.floor(rage.meteorAbsorbFrame / 3);
                     var streamCount = ls2ReduceEffects ? 2 : 6;
@@ -2471,6 +2547,7 @@ n        }
                 if (rage.meteorAbsorbFrame >= 54) {
                     rage.meteorAbsorbed = true;
                     rage.meteor = null;
+                    rage.meteorFragments = [];
                     rage.meteorTrailParticles.length = 0;
                     rage.waystarPhase = "vanish";
                     rage.waystarVanishFrame = 0;
@@ -2584,8 +2661,16 @@ n        }
         var meteorLaunchFrame = rage.dialogueTotalFrames - 420;
         if (rage.elapsedFrames >= meteorLaunchFrame && !rage.meteor &&
             !rage.meteorImpacted && !rage.meteorAbsorbed) {
+            var meteorPlayerX = typeof livingStonePlayer !== "undefined"
+                ? Math.max(18, Math.min(382, Number(livingStonePlayer.x) || 200)) : 200;
+            var meteorSide = meteorPlayerX <= 200 ? 1 : -1;
+            var meteorTargetX = meteorPlayerX + meteorSide * 138;
+            if (meteorTargetX < 76 || meteorTargetX > 324) {
+                meteorTargetX = meteorPlayerX - meteorSide * 138;
+            }
+            meteorTargetX = Math.max(76, Math.min(324, meteorTargetX));
             rage.meteor = {
-                x: typeof livingStonePlayer !== "undefined" ? Math.max(64, Math.min(336, livingStonePlayer.x)) : 200,
+                x: meteorTargetX, targetX: meteorTargetX,
                 y: -150, startY: -150, targetY: 408,
                 frame: 0, duration: 120, rotation: -0.25, absorbProgress: 0
             };
@@ -2668,8 +2753,18 @@ n        }
         window.__mbLS2RageQteFramesLeft = rage.qteFramesLeft;
         window.__mbLS2RageMeteor = rage.meteor ? {
             x: rage.meteor.x, y: rage.meteor.y, frame: rage.meteor.frame,
-            duration: rage.meteor.duration, rotation: rage.meteor.rotation
+            duration: rage.meteor.duration, rotation: rage.meteor.rotation,
+            absorbProgress: Number(rage.meteor.absorbProgress) || 0,
+            absorbing: !!rage.meteorAbsorbing
         } : null;
+        window.__mbLS2RageMeteorFragments = Array.isArray(rage.meteorFragments)
+            ? rage.meteorFragments.map(function (fragment) {
+                return {
+                    x: fragment.x, y: fragment.y, size: fragment.size,
+                    rotation: fragment.rotation, alpha: fragment.alpha,
+                    color: fragment.color, shape: fragment.shape
+                };
+            }) : [];
         window.__mbLS2RageMeteorImpacted = !!rage.meteorImpacted;
         window.__mbLS2RageMeteorImpactX = rage.meteorImpactX;
         window.__mbLS2RageAuraPulse = rage.auraPulse;
@@ -2680,12 +2775,13 @@ n        }
         var t = ls2Clamp(meteor.frame / Math.max(1, meteor.duration), 0, 1);
         var absorbProgress = rage.meteorAbsorbing
             ? ls2Clamp(Number(meteor.absorbProgress) || 0, 0, 1) : 0;
-        var scale = (0.5 + t * 1.8) * (1 - absorbProgress * 0.9);
+        var shellBreak = rage.meteorAbsorbing ? absorbProgress : 0;
+        var scale = (0.5 + t * 1.8) * (1 - shellBreak * 0.78);
         var flicker = 0.82 + Math.sin(meteor.frame * 0.43) * 0.09 +
             Math.sin(meteor.frame * 0.19) * 0.07;
 
         c.save();
-        c.globalAlpha *= 1 - absorbProgress * 0.9;
+        c.globalAlpha *= Math.max(0, 1 - shellBreak * 1.08);
         if (!reduced && !rage.meteorAbsorbing) {
             var groundPulse = 0.42 + Math.abs(Math.sin(meteor.frame * 0.14)) * 0.58;
             var heat = c.createRadialGradient(meteor.x, 420, 2, meteor.x, 420, 104 + t * 42);
@@ -2902,8 +2998,100 @@ n        }
         c.lineTo(35 * scale, 7 * scale);
         c.stroke();
 
+        if (rage.meteorAbsorbing && absorbProgress > 0.015) {
+            var crackAlpha = Math.max(0, Math.min(1, absorbProgress * 1.65));
+            c.globalAlpha *= crackAlpha;
+            c.strokeStyle = "rgba(255,250,224,.98)";
+            c.shadowColor = "#d9f7ff";
+            c.shadowBlur = reduced ? 0 : 18 * scale;
+            c.lineWidth = Math.max(1.6, 2.8 * scale);
+            c.beginPath();
+            c.moveTo(-45 * scale, -24 * scale);
+            c.lineTo(-15 * scale, -8 * scale);
+            c.lineTo(-5 * scale, 14 * scale);
+            c.lineTo(18 * scale, 28 * scale);
+            c.moveTo(9 * scale, -62 * scale);
+            c.lineTo(4 * scale, -28 * scale);
+            c.lineTo(28 * scale, -5 * scale);
+            c.lineTo(49 * scale, 8 * scale);
+            c.moveTo(-48 * scale, 17 * scale);
+            c.lineTo(-18 * scale, 30 * scale);
+            c.lineTo(-8 * scale, 57 * scale);
+            c.stroke();
+            c.shadowBlur = 0;
+        }
+
         c.restore();
     }
+    function ls2DrawRageMeteorFragments(c, rage, reduced) {
+        if (!rage || !Array.isArray(rage.meteorFragments) || !rage.meteorFragments.length) return;
+        for (var i = 0; i < rage.meteorFragments.length; i++) {
+            var fragment = rage.meteorFragments[i];
+            var alpha = Math.max(0, Math.min(1, Number(fragment.alpha)));
+            if (alpha <= 0.015) continue;
+            var size = Math.max(2, Number(fragment.size) || 8);
+            c.save();
+            c.translate(fragment.x, fragment.y);
+            c.rotate(fragment.rotation || 0);
+            c.globalAlpha *= alpha;
+            c.shadowColor = "#ff9b5b";
+            c.shadowBlur = reduced ? 0 : 13;
+            c.fillStyle = fragment.color || "#80533f";
+            c.strokeStyle = "rgba(255,220,176,.82)";
+            c.lineWidth = Math.max(1.1, size * 0.09);
+            c.beginPath();
+            if (fragment.shape === 0) {
+                c.moveTo(-size, -size * 0.28);
+                c.lineTo(-size * 0.42, -size);
+                c.lineTo(size * 0.62, -size * 0.72);
+                c.lineTo(size, size * 0.18);
+                c.lineTo(size * 0.12, size);
+                c.lineTo(-size * 0.82, size * 0.48);
+            } else if (fragment.shape === 1) {
+                c.moveTo(-size * 0.92, -size * 0.12);
+                c.lineTo(-size * 0.12, -size);
+                c.lineTo(size, -size * 0.38);
+                c.lineTo(size * 0.72, size * 0.68);
+                c.lineTo(-size * 0.35, size * 0.9);
+            } else if (fragment.shape === 2) {
+                c.moveTo(-size * 0.78, -size * 0.58);
+                c.lineTo(size * 0.05, -size);
+                c.lineTo(size, -size * 0.08);
+                c.lineTo(size * 0.45, size);
+                c.lineTo(-size, size * 0.36);
+            } else {
+                c.moveTo(-size, -size * 0.05);
+                c.lineTo(-size * 0.3, -size * 0.92);
+                c.lineTo(size * 0.8, -size * 0.52);
+                c.lineTo(size, size * 0.42);
+                c.lineTo(-size * 0.12, size);
+                c.closePath();
+            }
+            c.closePath();
+            c.fill();
+            c.stroke();
+            c.shadowBlur = 0;
+            c.fillStyle = "rgba(255,213,162,.42)";
+            c.beginPath();
+            c.moveTo(-size * 0.45, -size * 0.22);
+            c.lineTo(-size * 0.08, -size * 0.7);
+            c.lineTo(size * 0.58, -size * 0.42);
+            c.lineTo(size * 0.08, size * 0.12);
+            c.closePath();
+            c.fill();
+            if (!reduced) {
+                c.strokeStyle = "rgba(255,143,76,.92)";
+                c.lineWidth = Math.max(1, size * 0.07);
+                c.beginPath();
+                c.moveTo(-size * 0.18, size * 0.35);
+                c.lineTo(size * 0.08, size * 0.08);
+                c.lineTo(size * 0.42, -size * 0.24);
+                c.stroke();
+            }
+            c.restore();
+        }
+    }
+
     function ls2DrawRageWaystar(c, rage, reduced) {
         if (!rage || !rage.waystarVisible || rage.waystarPhase === "absent" ||
             rage.waystarPhase === "gone") return;
@@ -3151,6 +3339,7 @@ n        }
             c.restore();
         }
         ls2DrawRageMeteor(c, rage, reduced);
+        ls2DrawRageMeteorFragments(c, rage, reduced);
         ls2DrawRageFx(c, rage, reduced);
         ls2DrawRageWaystar(c, rage, reduced);
         ls2DrawRagePlayerReaction(c, rage, reduced);
