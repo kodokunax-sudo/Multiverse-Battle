@@ -8,6 +8,7 @@
     var spawnClock = 0, powerupClock = 0, roofSpawnClock = 0, trackOffset = 0, distance = 0, coinCount = 0, score = 0;
     var trainRideLeft = 0, trainRideLane = 1, trainDropLeft = 0, trainRideTotal = 1.95;
     var trainRideTravel = 0, trainCarSpacing = 0.30, trainCarCount = 7, trainRideSpeed = 0.48;
+    var trainRideStartZ = 0.93;
     var TRAIN_DEPTH_MIN = -0.42, TRAIN_DEPTH_MAX = 1.15;
     var TRAIN_LIFT_START_Z = 0.28, TRAIN_LIFT_END_Z = 1.12;
     var trainRideLanes = [{lane:1,offset:0}], trainRideVisualLeft = 0;
@@ -135,7 +136,7 @@
         return 0;
     }
     function trainRiderY() {
-        return trainRoofPlaneY(0.93+trainRouteOffset(trainRideLane))-17;
+        return trainRoofPlaneY(trainRideStartZ + trainRouteOffset(trainRideLane)) - 17;
     }
     function trainRoofObstacleY(z,laneIndex) {
         return trainRoofPlaneY(clamp(Number(z)+trainRouteOffset(laneIndex),0,1.08));
@@ -150,6 +151,7 @@
         trainRideObstacle = null;
         trainRideTravel = 0;
         trainRideSpeed = 0.48;
+        trainRideStartZ = 0.93;
         trainRideLanes = [{lane:1,offset:0}];
         trainRideVisualLeft = 0;
         trainTransferHopLeft = 0;
@@ -261,13 +263,14 @@
         var lastCarClearZ = 1.13 + (trainCarCount - 1) * trainCarSpacing + trainCarSpacing * 0.5;
         var remainingDistance = 0;
         for (var routeIndex = 0; routeIndex < trainRideLanes.length; routeIndex++) {
-            var routeFrontZ = 0.93 + trainRideTravel + (Number(trainRideLanes[routeIndex].offset) || 0);
+            var routeFrontZ = trainRideStartZ + trainRideTravel + (Number(trainRideLanes[routeIndex].offset) || 0);
             remainingDistance = Math.max(remainingDistance, lastCarClearZ - routeFrontZ);
         }
         trainRideVisualLeft = Math.max(0, remainingDistance) / Math.max(0.15, trainRideSpeed);
 
         if (trainRideVisualLeft <= 0) {
             trainRideTravel = 0;
+            trainRideStartZ = 0.93;
             trainRideLanes = [{ lane: trainRideLane, offset: 0 }];
         }
         trainTransferHopLeft = 0;
@@ -514,6 +517,7 @@
             trainRideTravel += trainRideSpeed * dt;
             if (trainRideVisualLeft <= 0) {
                 trainRideTravel = 0;
+                trainRideStartZ = 0.93;
                 trainRideLanes = [{ lane: trainRideLane, offset: 0 }];
             }
         }
@@ -621,11 +625,12 @@
                         trainBoardingStartY = livingStonePlayer.y;
                         trainBoardingLeft = trainBoardingDuration;
                         trainRideTravel = 0;
+                        trainRideStartZ = ob.z;
                         trainRideVisualLeft = 0;
                         trainRideLeft = trainRideTotal;
                         trainRideLane = ob.lane;
                         var adjacentTrainLane = ob.lane === 0 ? 1 : (ob.lane === 2 ? 1 : (Math.random() < 0.5 ? 0 : 2));
-                        trainRideLanes = [{lane:ob.lane,offset:0},{lane:adjacentTrainLane,offset:-0.12}];
+                        trainRideLanes = [{lane:ob.lane,offset:0},{lane:adjacentTrainLane,offset:0}];
                         lane = ob.lane; laneVisual = ob.lane;
                         jumpLeft = 0; jumpHeightCurrent = 0; jumpTotal = 0.78;
                         trainRideObstacle = ob;
@@ -1187,7 +1192,7 @@
         c.save();
         for(var link=0;link<trainCarCount-1;link++){
             var p=primeTrainProjection(laneIndex,frontZ-(link+.5)*trainCarSpacing);
-            if(p.depth<-.40||p.depth>1.08)continue;
+            if (p.depth < TRAIN_DEPTH_MIN || p.depth > TRAIN_DEPTH_MAX) continue;
             var y=p.bottom-1.1*p.scale;
             c.strokeStyle="#0b151b";c.lineWidth=Math.max(1,5.2*p.scale);
             c.beginPath();c.moveTo(p.x-7*p.scale,y);c.lineTo(p.x+7*p.scale,y);c.stroke();
@@ -1329,7 +1334,7 @@
             var route = trainRideLanes[r];
             routes.push({
                 lane: route.lane,
-                frontZ: 0.93 + trainRideTravel + (Number(route.offset) || 0)
+                frontZ: trainRideStartZ + trainRideTravel + (Number(route.offset) || 0)
             });
         }
         if (superMode) {
@@ -1358,7 +1363,7 @@
         // Keep the lift visible throughout the actual boarding motion.
         if (trainBoardingLeft > 0) {
             var liftProgress = 1 - trainBoardingLeft / Math.max(0.01, trainBoardingDuration);
-            drawTrainBoardingLift(c, trainRideLane, 0.93, liftProgress);
+            drawTrainBoardingLift(c, trainRideLane, trainRideStartZ, liftProgress);
         }
     }
 
@@ -2042,7 +2047,7 @@
         lane = 1; laneVisual = 1; jumpLeft = 0; slideLeft = 0; slidePose = 0;
         spawnClock = 0; powerupClock = 0; roofSpawnClock = 0; trackOffset = 0; distance = 0; coinCount = 0; score = 0; combo = 0; lastHud = -1;
         trainRideLeft = 0; trainRideLane = 1; trainRideObstacle = null; trainDropLeft = 0;
-        trainRideTravel = 0; trainRideSpeed = 0.48; trainBoardingLeft = 0; trainBoardingStartY = 422; trainDropStartY = 422; trainDropTotal = 0.42;
+        trainRideTravel = 0; trainRideSpeed = 0.48; trainRideStartZ = 0.93; trainBoardingLeft = 0; trainBoardingStartY = 422; trainDropStartY = 422; trainDropTotal = 0.42;
         jumpTotal = 0.78; jumpBaseHeight = 78; jumpHeightCurrent = 0;
         magnetLeft = 0; superJumpLeft = 0; jetpackLeft = 0; hoverboardCharges = 0; hoverboardLeft = 0; boardGuardLeft = 0;
         hitGraceLeft = 0; carImpactFlash = 0; carDiveLeft = 0; carDiveCooldown = 0; carDiveOffset = 0;
