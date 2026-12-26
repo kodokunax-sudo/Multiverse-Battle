@@ -1,5 +1,25 @@
 // ========== ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ ==========
 
+var MB_DEATH_CINEMATIC_INPUT_EVENTS = [
+    "keydown", "keyup", "keypress",
+    "pointerdown", "pointerup", "pointermove", "pointercancel",
+    "mousedown", "mouseup", "click", "dblclick",
+    "touchstart", "touchmove", "touchend", "touchcancel",
+    "wheel", "contextmenu", "dragstart"
+];
+if (typeof window !== "undefined") {
+    window.__mbDeathCinematicActive = false;
+    window.__mbPendingBossDeathCinematic = false;
+    MB_DEATH_CINEMATIC_INPUT_EVENTS.forEach(function(eventName) {
+        window.addEventListener(eventName, function(event) {
+            if (window.__mbDeathCinematicActive !== true) return;
+            if (event && event.cancelable) event.preventDefault();
+            if (event && typeof event.stopPropagation === "function") event.stopPropagation();
+            if (event && typeof event.stopImmediatePropagation === "function") event.stopImmediatePropagation();
+        }, true);
+    });
+}
+
 // ★ ТАКАБА: ГЛОБАЛЬНЫЙ СЧЁТЧИК УВЕРЕННОСТИ ★
 // Показывается во всех режимах боя: обычный, боссовый и уникальные боссы.
 function isTakabaInActiveTeam() {
@@ -5900,7 +5920,6 @@ var MB_DEATH_SOUND_PATHS = [
     "meme_sound/anime-ahh.mp3",
     "meme_sound/baby-laughing-meme_1.mp3",
     "meme_sound/dun-dun-dun-sound-effect-brass_8nFBccR.mp3",
-    "meme_sound/meme-violin-sad-violin.mp3",
     "meme_sound/notification_o14egLP.mp3",
     "meme_sound/perfect-fart.mp3",
     "meme_sound/reload-gun-sound_CpHCnmK.mp3",
@@ -5910,55 +5929,102 @@ var MB_DEATH_SOUND_PATHS = [
     "meme_sound/windows-xp-critical-error-full-version.mp3"
 ];
 var _mbDarkSoulsDeathAudio = null;
-window.MBShowDarkSoulsDeath = function() {
+var _mbDeathCinematicState = null;
+
+function mbFinishDeathCinematic(state) {
+    if (!state || _mbDeathCinematicState !== state) return;
+    if (state.overlay && state.overlay.parentNode) state.overlay.parentNode.removeChild(state.overlay);
+    if (state.body && state.body.style.pointerEvents === "none") {
+        state.body.style.pointerEvents = state.previousPointerEvents;
+    }
+    _mbDeathCinematicState = null;
+    window.__mbDeathCinematicActive = false;
+}
+
+function mbShowDeathCinematic(variant) {
     try {
         if (!document.body) return false;
+        if (window.__mbDeathCinematicActive === true) return true;
 
-        if (!document.getElementById("mbDarkSoulsDeathStyle")) {
+        if (!document.getElementById("mbDeathCinematicStyle")) {
             var style = document.createElement("style");
-            style.id = "mbDarkSoulsDeathStyle";
+            style.id = "mbDeathCinematicStyle";
             style.textContent = [
-                "#mbDarkSoulsDeathOverlay {",
-                " position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;",
-                " background:radial-gradient(ellipse at center,rgba(62,12,12,.48) 0%,rgba(10,3,3,.92) 62%,#000 100%);",
-                " opacity:0;pointer-events:none;transition:opacity 480ms ease;",
+                "#mbDeathCinematicOverlay {",
+                " position:fixed;inset:0;z-index:1000002;display:flex;align-items:center;justify-content:center;",
+                " opacity:0;pointer-events:auto;transition:opacity 480ms ease;",
                 " }",
-                "#mbDarkSoulsDeathOverlay.mb-visible { opacity:1; }",
-                "#mbDarkSoulsDeathOverlay.mb-hiding { opacity:0; }",
-                "#mbDarkSoulsDeathOverlay .mb-dark-souls-title {",
+                "#mbDeathCinematicOverlay.mb-visible { opacity:1; }",
+                "#mbDeathCinematicOverlay.mb-hiding { opacity:0; }",
+                "#mbDeathCinematicOverlay.mb-dark-souls {",
+                " background:radial-gradient(ellipse at center,rgba(62,12,12,.48) 0%,rgba(10,3,3,.92) 62%,#000 100%);",
+                " }",
+                "#mbDeathCinematicOverlay.mb-monochrome {",
+                " background:rgba(0,0,0,.14);",
+                " -webkit-backdrop-filter:grayscale(1) contrast(1.12);",
+                " backdrop-filter:grayscale(1) contrast(1.12);",
+                " }",
+                "#mbDeathCinematicOverlay .mb-death-cinematic-title {",
                 " color:#d6ceca;font-family:Georgia,'Times New Roman',serif;font-size:clamp(38px,10vw,82px);",
                 " font-weight:700;letter-spacing:.20em;text-align:center;text-transform:uppercase;",
                 " padding-left:.20em;text-shadow:0 2px 3px #000,0 0 16px rgba(120,0,0,.62),0 0 34px rgba(75,0,0,.55);",
                 " }",
-                "@media(prefers-reduced-motion:reduce){#mbDarkSoulsDeathOverlay{transition:none!important;}}"
+                "#mbDeathCinematicOverlay.mb-monochrome .mb-death-cinematic-title {",
+                " color:#f4f4f4;text-shadow:0 2px 4px #000,0 0 24px rgba(255,255,255,.22);",
+                " }",
+                "@media(prefers-reduced-motion:reduce){#mbDeathCinematicOverlay{transition:none!important;}}"
             ].join("\n");
             (document.head || document.documentElement).appendChild(style);
         }
 
-        var oldOverlay = document.getElementById("mbDarkSoulsDeathOverlay");
-        if (oldOverlay) oldOverlay.remove();
-
         var overlay = document.createElement("div");
-        overlay.id = "mbDarkSoulsDeathOverlay";
+        overlay.id = "mbDeathCinematicOverlay";
+        overlay.className = variant === "monochrome" ? "mb-monochrome" : "mb-dark-souls";
         overlay.setAttribute("role", "alert");
         overlay.setAttribute("aria-label", "YOU DIED");
         var title = document.createElement("div");
-        title.className = "mb-dark-souls-title";
+        title.className = "mb-death-cinematic-title";
         title.textContent = "YOU DIED";
         overlay.appendChild(title);
-        document.body.appendChild(overlay);
+
+        var state = {
+            body: document.body,
+            overlay: overlay,
+            previousPointerEvents: document.body.style.pointerEvents,
+            hideTimer: null,
+            removeTimer: null
+        };
+        _mbDeathCinematicState = state;
+        state.body.style.pointerEvents = "none";
+        window.__mbDeathCinematicActive = true;
+        state.body.appendChild(overlay);
 
         requestAnimationFrame(function() {
-            overlay.classList.add("mb-visible");
+            if (_mbDeathCinematicState === state) overlay.classList.add("mb-visible");
         });
-        overlay.__mbHideTimer = setTimeout(function() {
+        state.hideTimer = setTimeout(function() {
+            if (_mbDeathCinematicState !== state) return;
             overlay.classList.remove("mb-visible");
             overlay.classList.add("mb-hiding");
-            overlay.__mbRemoveTimer = setTimeout(function() {
-                if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+            state.removeTimer = setTimeout(function() {
+                mbFinishDeathCinematic(state);
             }, 550);
         }, 2600);
+        return true;
+    } catch (error) {
+        console.warn("[MB DEATH CINEMATIC] Ошибка показа:", error);
+        return false;
+    }
+}
 
+window.MBShowMonochromeDeath = function() {
+    return mbShowDeathCinematic("monochrome");
+};
+
+window.MBShowDarkSoulsDeath = function() {
+    try {
+        if (!document.body) return false;
+        var overlayShown = mbShowDeathCinematic("dark-souls");
         var soundPath = "meme_sound/Dark Souls  You Died  Sound Effect.mp3";
         var soundMaster = arenaSettings && Number.isFinite(Number(arenaSettings.soundVolume))
             ? Math.max(0, Math.min(1, Number(arenaSettings.soundVolume))) : 1;
@@ -5993,14 +6059,14 @@ window.MBShowDarkSoulsDeath = function() {
                 });
             }
         }
-        return true;
+        return overlayShown;
     } catch (error) {
         console.warn("[MB DARK SOULS DEATH] Ошибка показа:", error);
         return false;
     }
 };
 
-window.MBPlayRandomDeathSound = function() {
+window.MBPlayRandomDeathSound = function(isBossDeath) {
     try {
         var now = Date.now();
         if (now - _mbDeathSoundLastAt < 1000) return false;
@@ -6019,6 +6085,11 @@ window.MBPlayRandomDeathSound = function() {
         _mbDeathSoundLastAt = now;
         _mbDeathSoundLastPath = chosen;
 
+        if (isBossDeath === true && chosen === "meme_sound/baby-laughing-meme_1.mp3" &&
+            typeof window.MBShowMonochromeDeath === "function") {
+            try { window.MBShowMonochromeDeath(); } catch (monochromeError) {}
+        }
+
         if (!_mbDeathSoundAudio) {
             _mbDeathSoundAudio = new Audio();
             _mbDeathSoundAudio.preload = "auto";
@@ -6036,7 +6107,6 @@ window.MBPlayRandomDeathSound = function() {
         var playback = _mbDeathSoundAudio.play();
         if (playback && typeof playback.catch === "function") {
             playback.catch(function(error) {
-                // If a cached Blob URL became invalid, retry through the public asset path.
                 if (source !== chosen) {
                     try {
                         _mbDeathSoundAudio.pause();
@@ -6057,6 +6127,20 @@ window.MBPlayRandomDeathSound = function() {
     }
 };
 
+function mbIsDeathCinematicTrainingMode() {
+    try {
+        return !!window.__mbBossTestMode || window.__mbGERTrainingMode === true ||
+            (typeof isJoystickTrainingMode === "function" && isJoystickTrainingMode());
+    } catch (error) {
+        return !!window.__mbBossTestMode || window.__mbGERTrainingMode === true;
+    }
+}
+
+window.MBMarkBossDeathForCinematic = function() {
+    if (window.__mbPucciCollapseForcedDeath === true || mbIsDeathCinematicTrainingMode()) return false;
+    window.__mbPendingBossDeathCinematic = true;
+    return true;
+};
 
 function defeat(isOrdinaryBattle) { 
     var pucciForcedDeath = window.__mbPucciCollapseForcedDeath === true;
@@ -6084,9 +6168,15 @@ function defeat(isOrdinaryBattle) {
     }
     
     if (!pucciForcedDeath && !resurrectedThisFight) { for (let idx of team) { let cd = myCards[idx]; if (cd?.ability?.type === 'resurrect' && Math.random() < cd.ability.chance * 1 && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) { playerHp = window.playerMaxHp || 100; resurrectedThisFight = true; sfxAbility(); showFloatingText("✨ Воскрешение!", "#2ecc71"); renderEnemy(); updatePlayerStats(); return; } } } 
+    var pendingBossDeathCinematic = window.__mbPendingBossDeathCinematic === true;
+    window.__mbPendingBossDeathCinematic = false;
+    var currentEnemyIsBoss = isOrdinaryBattle === true &&
+        typeof currentEnemy !== "undefined" && currentEnemy && currentEnemy.isBoss === true;
+    var bossDeathCinematicEligible = !pucciForcedDeath && !mbIsDeathCinematicTrainingMode() &&
+        (pendingBossDeathCinematic || currentEnemyIsBoss);
     var darkSoulsDeathTriggered = false;
     var hasGuaranteedDarkSoulsDeath = Number(darkSoulsGuaranteedDeaths) > 0;
-    if (isOrdinaryBattle === true && !pucciForcedDeath &&
+    if (bossDeathCinematicEligible &&
         (hasGuaranteedDarkSoulsDeath || Math.random() < 0.05) &&
         typeof window.MBShowDarkSoulsDeath === "function") {
         try {
@@ -6097,7 +6187,7 @@ function defeat(isOrdinaryBattle) {
         } catch (darkSoulsError) {}
     }
     if (!darkSoulsDeathTriggered && typeof window.MBPlayRandomDeathSound === "function") {
-        try { window.MBPlayRandomDeathSound(); } catch (deathSoundError) {}
+        try { window.MBPlayRandomDeathSound(bossDeathCinematicEligible); } catch (deathSoundError) {}
     }
     mbStatsRecordDeath();
     // Настоящее поражение сбрасывает накопленный рост у всех карт DrinkTea2Win,
@@ -6925,7 +7015,7 @@ function submitCode() {
 
         case "darkSoulsDeaths":
             darkSoulsGuaranteedDeaths = Math.max(0, Number(darkSoulsGuaranteedDeaths) || 0) + 5;
-            successMessage = "✅ DS активирован! YOU DIED гарантированно появится при следующих 5 обычных смертях.";
+            successMessage = "✅ DS активирован! YOU DIED гарантированно появится при следующих 5 смертях в боях с боссами.";
             break;
 
         case "gurrenReplace": {
