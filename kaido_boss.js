@@ -1226,7 +1226,7 @@ function render(timestamp) {
   var now=S.now;
   if(simulationStep){
     S.last=timestamp;
-  if(typeof tickSupers==="function"){try{tickSupers();}catch(e){console.error("[KAIDO] SUPER",e);}}
+  if(typeof tickSupers==="function"){try{tickSupers(1 / 60);}catch(e){console.error("[KAIDO] SUPER",e);}}
   if(!active())return;
   if(S.phase==="won"){finishBoss();return;}
   if(S.phase==="lost"||player().hp<=0){finishLoss();return;}
