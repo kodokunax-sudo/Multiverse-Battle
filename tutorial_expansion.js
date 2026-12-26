@@ -223,6 +223,8 @@
     // ОБЯЗАТЕЛЬНЫЕ ПРАКТИЧЕСКИЕ ЭТАПЫ
     // ============================================================
     let latestBossButtonId = null;
+    let latestBossIsUnique = false;
+    let wrappedToggleSuper = null;
     let weaponTaskStarting = false;
     let secretMasteryTaskStarting = false;
     let secretUseTaskStarting = false;
@@ -495,14 +497,14 @@
     }
 
     function findAvailableBossLaunchButton() {
-        const preferred = latestBossButtonId ? document.getElementById(latestBossButtonId) : null;
-        if (preferred && visible(preferred) && !preferred.disabled) return preferred;
-        const ids = ["startArenaBtn","startLivingStoneBtn","startWaystarBtn","startRogerWB","startAntiSpiralBossBtn","startLivingStoneSuperBtn"];
-        for (let i = 0; i < ids.length; i++) {
-            const candidate = document.getElementById(ids[i]);
-            if (visible(candidate) && !candidate.disabled) return candidate;
-        }
-        return null;
+        // Mastery 5 unlocks the regular SUPER. Unique bosses require mastery 6,
+        // so the first demonstration must happen in a standard arena.
+        if (latestBossIsUnique) return null;
+        const currentWave = Number(typeof wave !== "undefined" ? wave : 0);
+        if (typeof bossTemplates !== "undefined" && bossTemplates[currentWave] !== undefined) return null;
+        if (typeof window.isUniqueBossActive === "function" && window.isUniqueBossActive() !== null) return null;
+        const button = document.getElementById("startArenaBtn");
+        return button && visible(button) && !button.disabled ? button : null;
     }
 
     function secretUseSteps(card, bossButtonId) {
@@ -569,12 +571,13 @@
             failMessage: "Кнопка арены больше недоступна. Дождись следующего доступного босса."
         });
         steps.push({
-            target: "#superBtn",
+            target: function () {
+                const button = document.getElementById("superBtn");
+                return visible(button) ? button : document.getElementById("arenaCanvas");
+            },
             title: "Используй SUPER секретки",
-            text: "Нажми «⚡ СУПЕР» на арене. Убедись, что способность активировалась, затем нажми «Проверить».",
+            text: "Нажми «⚡ СУПЕР» или активируй SUPER выбранным мобильным управлением. Убедись, что способность сработала, затем нажми «Проверить».",
             visual: ["💎 " + card.name, "⭐ Мастерство 5+", "⚡ SUPER"],
-            waitForTarget: true,
-            waitMessage: "Ждём появления кнопки SUPER на арене.",
             check: function () {
                 return hasActiveSlot() && slotData.mbMandatorySecretSuperUsed === true;
             },
@@ -647,6 +650,7 @@
     function handleBossAvailable(event) {
         const detail = event && event.detail ? event.detail : {};
         latestBossButtonId = detail.buttonId || latestBossButtonId;
+        latestBossIsUnique = detail.isUniqueBoss === true;
 
         if (detail.buttonId === "startRogerWB" &&
             hasActiveSlot() &&
@@ -699,6 +703,61 @@
         slotData.mbMandatorySecretSuperUsed = true;
         saveMandatoryProgress();
     }, true);
+
+    // Catch SUPER activation from both the button and mobile double-tap/swipe controls.
+    function installMandatorySuperUseWatcher() {
+        const original = window.toggleSuper;
+        if (typeof original !== "function" || original === wrappedToggleSuper) return;
+
+        const wrapped = function () {
+            const trackedId = hasActiveSlot() ? slotData.mbMandatorySecretSuperCardId : null;
+            const mainIndex = Array.isArray(team) && typeof mainCardIndex === "number"
+                ? team[mainCardIndex] : -1;
+            const mainCard = Array.isArray(myCards) ? myCards[mainIndex] : null;
+            const button = document.getElementById("superBtn");
+            const currentWave = Number(typeof wave !== "undefined" ? wave : 0);
+            const uniqueByTemplate = typeof bossTemplates !== "undefined" &&
+                bossTemplates[currentWave] !== undefined;
+            const uniqueByRuntime = typeof window.isUniqueBossActive === "function" &&
+                window.isUniqueBossActive() !== null;
+            const phaseAllows = typeof arenaPhase === "undefined" || arenaPhase !== "attack";
+            const canTrack = trackedId != null && mainCard &&
+                String(mainCard.id) === String(trackedId) &&
+                mainCard.rarity === "Секретная" && Number(mainCard.mastery) >= 5 &&
+                arenaIsOpen() && phaseAllows && !latestBossIsUnique &&
+                !uniqueByTemplate && !uniqueByRuntime &&
+                (!button || button.disabled !== true);
+
+            const result = original.apply(this, arguments);
+            if (canTrack) {
+                window.setTimeout(function () {
+                    if (!hasActiveSlot() ||
+                        String(slotData.mbMandatorySecretSuperCardId) !== String(trackedId)) return;
+                    const currentMainIndex = Array.isArray(team) && typeof mainCardIndex === "number"
+                        ? team[mainCardIndex] : -1;
+                    const currentMain = Array.isArray(myCards) ? myCards[currentMainIndex] : null;
+                    if (!currentMain || String(currentMain.id) !== String(trackedId)) return;
+                    slotData.mbMandatorySecretSuperUsed = true;
+                    saveMandatoryProgress();
+                }, 0);
+            }
+            return result;
+        };
+        wrapped.__mbMandatorySuperUseWatcher = true;
+        wrappedToggleSuper = wrapped;
+        window.toggleSuper = wrapped;
+    }
+
+    window.addEventListener("load", function () {
+        installMandatorySuperUseWatcher();
+        window.setInterval(installMandatorySuperUseWatcher, 700);
+    }, { once: true });
+    if (document.readyState === "complete") {
+        window.setTimeout(function () {
+            installMandatorySuperUseWatcher();
+            window.setInterval(installMandatorySuperUseWatcher, 700);
+        }, 0);
+    }
 
     // If the player leaves an arena before using SUPER, keep the milestone pending for the next boss.
     window.setInterval(function () {
@@ -757,6 +816,8 @@
         secretUseTaskStarting = false;
         secretArenaStartedForTask = false;
         latestBossButtonId = null;
+        latestBossIsUnique = false;
+        wrappedToggleSuper = null;
     });
 
     window.setInterval(function () {
