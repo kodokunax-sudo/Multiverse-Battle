@@ -1955,8 +1955,8 @@ n        }
                 "ДАВАЙ ЖЕ! НАПАДАЙ! ПОСМОТРИМ, СКОЛЬКО ЕЩЁ ТВОЁ СЕРДЦЕ ПРОДЕРЖИТСЯ ПРОТИВ МЕНЯ!"
             ],
             // Каждая реплика длится в 2.5 раза дольше: суммарно 75 секунд.
-            dialogueDurations: [525, 600, 600, 600, 525, 600, 525, 525],
-            dialogueTotalFrames: 4500,
+            dialogueDurations: [341, 390, 390, 390, 342, 390, 341, 341],
+            dialogueTotalFrames: 2925,
             rageStarted: false,
             meteor: null,
             meteorImpacted: false,
