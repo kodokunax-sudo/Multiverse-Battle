@@ -537,17 +537,29 @@
         // Start roof traffic only after the character has actually landed on the train.
         if (trainRideLeft > 0 && trainBoardingLeft <= 0) {
             roofSpawnClock += dt;
-            if (roofSpawnClock >= 0.72 && roofObstacles.length < 3) {
+            var roofSpawnInterval = superMode ? 0.72 : 0.86;
+            if (roofSpawnClock >= roofSpawnInterval && roofObstacles.length < 3) {
                 roofSpawnClock = 0;
-                // Prime roof interactions: jump, duck, leap the gap, or slide into a carriage switch.
                 var roofLane = trainRideLanes[Math.floor(Math.random() * trainRideLanes.length)].lane;
-                var roofTypeRoll = Math.random();
-                var roofType = roofTypeRoll < 0.27 ? "roofCrate" :
-                    (roofTypeRoll < 0.53 ? "roofBeam" : (roofTypeRoll < 0.76 ? "roofGap" : "roofSwitch"));
-                roofObstacles.push({ lane: roofLane, type: roofType,
-                    z: 0.10, resolved: false, spin: Math.random() * 6 });
-                if (Math.random() < 0.30) {
-                    roofObstacles.push({ lane: trainRideLanes[Math.floor(Math.random() * trainRideLanes.length)].lane, type: "roofCoin", z: 0.04, resolved: false, spin: Math.random() * 6 });
+                var roofType = "roofCrate";
+                var roofZ = -0.04;
+                var roofCoinZ = -0.32;
+                if (superMode) {
+                    // Prime roof interactions: jump, duck, leap the gap, or slide into a carriage switch.
+                    var roofTypeRoll = Math.random();
+                    roofType = roofTypeRoll < 0.27 ? "roofCrate" :
+                        (roofTypeRoll < 0.53 ? "roofBeam" : (roofTypeRoll < 0.76 ? "roofGap" : "roofSwitch"));
+                    roofZ = 0.10;
+                    roofCoinZ = 0.04;
+                } else {
+                    var ordinaryRoofTypes = ["roofCrate", "roofBeam", "roofGap"];
+                    roofType = ordinaryRoofTypes[Math.floor(Math.random() * ordinaryRoofTypes.length)];
+                }
+                roofObstacles.push({ lane: roofLane, type: roofType, z: roofZ,
+                    resolved: false, spin: Math.random() * 6 });
+                if (Math.random() < (superMode ? 0.30 : 0.24)) {
+                    roofObstacles.push({ lane: trainRideLanes[Math.floor(Math.random() * trainRideLanes.length)].lane,
+                        type: "roofCoin", z: roofCoinZ, resolved: false, spin: Math.random() * 6 });
                 }
             }
         } else if (trainRideLeft <= 0) {
@@ -634,7 +646,7 @@
                     coinCount++; score += 100; combo++;
                 } else if (onRoofLane && roof.type === "roofSwitch") {
                     var nextCarriage = trainRideLanes.find(function(route) { return route.lane !== trainRideLane; });
-                    if (nextCarriage && slideLeft > 0 && trainSwitchCooldown <= 0) {
+                    if (nextCarriage && (slideLeft > 0 || (starAid && carDiveLeft > 0)) && trainSwitchCooldown <= 0) {
                         lane = nextCarriage.lane;
                         trainRideLane = nextCarriage.lane;
                         trainTransferHopLeft = trainTransferHopTotal;
@@ -1125,7 +1137,7 @@
                 drawTrainCarSegment(c,laneIndex,carZ,car===0?"engine":(car===trainCarCount-1?"tail":"car"));
             }
         }
-        if(Number(z)>.28&&Number(z)<.99)drawTrainBoardingRamp(c,x,y,s);
+        if((superMode?Number(z)>.28:Number(z)>.43)&&Number(z)<.99)drawTrainBoardingRamp(c,x,y,s);
     }
     function drawMountedTrainConsist(c,now){
         if(trainRideLeft<=0&&trainRideVisualLeft<=0)return;
@@ -1435,7 +1447,7 @@
             c.strokeStyle="#e8fff9";c.lineWidth=3*scale;c.beginPath();c.moveTo(0,3*scale);c.lineTo(0,-13*scale);c.stroke();
             c.fillStyle="#f2d28e";c.beginPath();c.arc(0,-15*scale,4*scale,0,Math.PI*2);c.fill();c.restore();
             c.fillStyle="#e3fff9";c.font="900 "+Math.max(6,8*scale)+"px Arial";c.textAlign="center";c.fillText("РЫЧАГ",x,y-37*scale);
-            c.fillStyle="#aaffef";c.font="900 "+Math.max(5,6*scale)+"px Arial";c.fillText("↓ ПОДКАТ",x,y+10*scale);
+            c.fillStyle="#aaffef";c.font="900 "+Math.max(5,6*scale)+"px Arial";c.fillText(starAid?"↓ РЫВОК":"↓ ПОДКАТ",x,y+10*scale);
         } else if (item.type === "roofCoin") {
             c.translate(x, y - 12 * scale); c.rotate(item.spin);
             c.fillStyle = "#ffd45e"; c.strokeStyle = "#fff4bd"; c.lineWidth = 2;
@@ -1646,7 +1658,7 @@
                 return item.type==="roofSwitch"&&!item.resolved&&item.lane===trainRideLane&&item.z>.20&&item.z<.72;
             })){
                 c.fillStyle="#9dffef";c.font="900 9px Arial";
-                c.fillText("↓ ПОДКАТ: ПЕРЕЙТИ НА ДРУГОЙ ВАГОН",px,py-48);
+                c.fillText(starAid?"↓ РЫВОК: ПЕРЕЙТИ НА ДРУГОЙ ВАГОН":"↓ ПОДКАТ: ПЕРЕЙТИ НА ДРУГОЙ ВАГОН",px,py-48);
             }
             c.restore();
         }
