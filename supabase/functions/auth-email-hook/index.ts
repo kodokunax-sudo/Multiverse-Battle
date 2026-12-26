@@ -19,7 +19,7 @@ const escapeHtml = (value: string) =>
 const isEmail = (value: unknown): value is string =>
   typeof value === "string" &&
   value.length <= 254 &&
-  /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value);
+  /^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(value);
 
 const OTP_MESSAGES: Record<string, { subject: string; heading: string; body: string }> = {
   signup: {
@@ -180,8 +180,8 @@ Deno.serve(async (req: Request) => {
       // Secure Email Change: send one OTP to the current address and another to the new address.
       if (
         isEmail(newEmail) &&
-        /^\\d{6}$/.test(emailData.token ?? "") &&
-        /^\\d{6}$/.test(emailData.token_new ?? "")
+        /^\d{6}$/.test(emailData.token ?? "") &&
+        /^\d{6}$/.test(emailData.token_new ?? "")
       ) {
         await sendEmail(
           to,
@@ -203,7 +203,7 @@ Deno.serve(async (req: Request) => {
       // Without Secure Email Change there is a single OTP for the new address.
       const singleToken = emailData.token_new || emailData.token;
       const recipient = isEmail(newEmail) ? newEmail : to;
-      if (!/^\\d{6}$/.test(singleToken ?? "")) {
+      if (!/^\d{6}$/.test(singleToken ?? "")) {
         return json({ error: "Missing email change code" }, 400);
       }
       await sendEmail(
@@ -217,7 +217,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const template = OTP_MESSAGES[action];
-    if (!template || !/^\\d{6}$/.test(emailData.token ?? "")) {
+    if (!template || !/^\d{6}$/.test(emailData.token ?? "")) {
       console.error("Unsupported or incomplete auth email event", action);
       return json({ error: "Unsupported auth email event" }, 400);
     }
