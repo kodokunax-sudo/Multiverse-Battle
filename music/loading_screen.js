@@ -65,7 +65,6 @@
         "meme_sound/anime-ahh.mp3",
         "meme_sound/baby-laughing-meme_1.mp3",
         "meme_sound/dun-dun-dun-sound-effect-brass_8nFBccR.mp3",
-        "meme_sound/meme-violin-sad-violin.mp3",
         "meme_sound/notification_o14egLP.mp3",
         "meme_sound/perfect-fart.mp3",
         "meme_sound/reload-gun-sound_CpHCnmK.mp3",
