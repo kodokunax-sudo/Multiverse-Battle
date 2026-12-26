@@ -3489,15 +3489,34 @@ function livingStoneRenderLoop() {
                 ctx.strokeStyle = "#ffb08a"; ctx.lineWidth = 2;
                 ctx.beginPath(); ctx.arc(baseX, baseY, 5 + Math.sin(a.warningTimer * 0.25) * 2, 0, Math.PI * 2); ctx.stroke();
             } else if (a.height > 0) {
-                ctx.fillStyle = "#30221b"; ctx.strokeStyle = "#b88b6d"; ctx.lineWidth = 1.8;
+                var spikeWidth = 7 + Math.min(5, a.height * 0.045);
+                ctx.fillStyle = "#211711";
+                ctx.strokeStyle = "#d0a184";
+                ctx.lineWidth = 2.2;
+                ctx.shadowColor = "#ff6b35";
+                ctx.shadowBlur = 7;
                 ctx.beginPath();
-                ctx.moveTo(baseX + perpX * 6, baseY + perpY * 6);
+                ctx.moveTo(baseX + perpX * spikeWidth, baseY + perpY * spikeWidth);
                 ctx.lineTo(tipX, tipY);
-                ctx.lineTo(baseX - perpX * 6, baseY - perpY * 6);
-                ctx.closePath(); ctx.fill(); ctx.stroke();
-                ctx.strokeStyle = "rgba(255,220,190,.72)"; ctx.lineWidth = 1;
-                ctx.beginPath(); ctx.moveTo(baseX + perpX * 2, baseY + perpY * 2);
-                ctx.lineTo(tipX - ux * 3, tipY - uy * 3); ctx.stroke();
+                ctx.lineTo(baseX - perpX * spikeWidth, baseY - perpY * spikeWidth);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+                ctx.strokeStyle = "rgba(255,226,203,.92)";
+                ctx.lineWidth = 1.7;
+                ctx.beginPath();
+                ctx.moveTo(baseX + perpX * 3, baseY + perpY * 3);
+                ctx.lineTo(tipX - ux * 5, tipY - uy * 5);
+                ctx.stroke();
+                ctx.strokeStyle = "rgba(92,55,39,.95)";
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(baseX + ux * a.height * 0.42 + perpX * spikeWidth * 0.55,
+                    baseY + uy * a.height * 0.42 + perpY * spikeWidth * 0.55);
+                ctx.lineTo(baseX + ux * a.height * 0.52 + perpX * 1.5,
+                    baseY + uy * a.height * 0.52 + perpY * 1.5);
+                ctx.stroke();
             }
             ctx.restore();
         } else if (a.type === "spike") {
