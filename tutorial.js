@@ -729,6 +729,9 @@
         const detail = event && event.detail ? event.detail : {};
         pendingBossArena = detail;
 
+        // Mandatory preparation/demo tasks must remain visible inside the arena.
+        if (isOpen && mandatoryTask && mandatoryTask.allowArena) return;
+
         // Не запускаем обучающее окно автоматически во время боя.
         if (isOpen && tourType === "bossNotice") close(true);
         else if (isOpen && tourType !== "bossArena") close(false);
