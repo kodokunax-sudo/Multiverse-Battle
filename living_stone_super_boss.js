@@ -5362,8 +5362,6 @@ n        }
             handX = 216 + Math.sin(frame * .08) * 1.5;
             handY = 250 + Math.sin(frame * .07) * 1.2;
         }
-        ls2DrawSkinStripArm(c, handX, handY, frame);
-
         var machineProgress = ease((frame - 88) / 42);
         if (machineProgress > 0) {
             c.save();
@@ -5401,6 +5399,8 @@ n        }
         if (frame < 201) {
             ls2DrawSkinStripShell(c, skinX, skinY, scene.cardName, skinScale, skinRotation, skinAlpha);
         }
+        // Fingers sit in front of the shell so the grab reads clearly.
+        ls2DrawSkinStripArm(c, handX, handY, frame);
 
         if (frame >= 194 && frame < 255) {
             var burstT = (frame - 194) / 61;
