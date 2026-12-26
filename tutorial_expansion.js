@@ -218,5 +218,526 @@
         }
     }, true);
 
+
+    // ============================================================
+    // ОБЯЗАТЕЛЬНЫЕ ПРАКТИЧЕСКИЕ ЭТАПЫ
+    // ============================================================
+    let latestBossButtonId = null;
+    let weaponTaskStarting = false;
+    let secretMasteryTaskStarting = false;
+    let secretUseTaskStarting = false;
+    let secretArenaStartedForTask = false;
+
+    function hasActiveSlot() {
+        return typeof slotData !== "undefined" && !!slotData &&
+            typeof currentSlot !== "undefined" && currentSlot >= 0;
+    }
+    function saveMandatoryProgress() {
+        try { if (typeof saveAll === "function") saveAll(true); } catch (_error) {}
+    }
+    function getEquippedWeapon() {
+        try {
+            const equipment = typeof window.getEquipmentData === "function" ? window.getEquipmentData() : null;
+            return equipment && equipment.weapon ? equipment.weapon : null;
+        } catch (_error) { return null; }
+    }
+    function getStoredWeapons() {
+        try {
+            const storage = typeof window.getWeaponStorage === "function" ? window.getWeaponStorage() : [];
+            return Array.isArray(storage) ? storage : [];
+        } catch (_error) { return []; }
+    }
+    function clickMainTab(name) {
+        const button = document.querySelector('button.tab-btn[data-tab="' + name + '"]');
+        if (button) button.click();
+    }
+    function clickBattleInventory() {
+        clickMainTab("battle");
+        const inventoryButton = document.querySelector('#battleTab button.sub-tab-btn[data-subtab="inventory"]');
+        if (inventoryButton) inventoryButton.click();
+        if (typeof window.renderInventory === "function") window.renderInventory();
+    }
+    function currentSecretById(id) {
+        if (!Array.isArray(myCards)) return null;
+        return myCards.find(function (card) { return card && String(card.id) === String(id); }) || null;
+    }
+    function secretCanReachMasteryFive(card) {
+        if (!card || card.rarity !== "Секретная" || !card.superAbility) return false;
+        const level = Math.max(1, Math.min(7, Number(card.mastery) || 1));
+        if (level >= 5) return true;
+        if (typeof window.getMasteryMaxUpgradePlan !== "function") return false;
+        try {
+            const plan = window.getMasteryMaxUpgradePlan(card);
+            return !!(plan && Number(plan.targetLevel) >= 5);
+        } catch (_error) { return false; }
+    }
+    function selectSecretCandidate() {
+        if (!Array.isArray(myCards)) return null;
+        const savedId = hasActiveSlot() ? slotData.mbMandatorySecretSuperCardId : null;
+        if (savedId != null) {
+            const savedCard = currentSecretById(savedId);
+            if (secretCanReachMasteryFive(savedCard)) return savedCard;
+            if (hasActiveSlot()) {
+                slotData.mbMandatorySecretSuperCardId = null;
+                slotData.mbMandatorySecretMastery5Complete = false;
+                slotData.mbMandatorySecretSuperUsed = false;
+            }
+        }
+        const candidates = [];
+        myCards.forEach(function (card, index) {
+            if (!secretCanReachMasteryFive(card)) return;
+            candidates.push({
+                card: card,
+                inTeam: Array.isArray(team) && team.indexOf(index) !== -1,
+                level: Math.max(1, Number(card.mastery) || 1)
+            });
+        });
+        candidates.sort(function (a, b) {
+            if (a.inTeam !== b.inTeam) return a.inTeam ? -1 : 1;
+            return b.level - a.level;
+        });
+        return candidates.length ? candidates[0].card : null;
+    }
+    function findSecretIndex(card) {
+        return Array.isArray(myCards) ? myCards.findIndex(function (item) {
+            return item && String(item.id) === String(card.id);
+        }) : -1;
+    }
+    function openSecretCard(card) {
+        clickMainTab("collection");
+        const cardsButton = document.querySelector('#collectionTab button.sub-tab-btn[data-subtab="myCards"]');
+        if (cardsButton) cardsButton.click();
+        const rarity = document.getElementById("cardRarityFilter");
+        if (rarity && rarity.value !== "all") {
+            rarity.value = "all";
+            rarity.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        const search = document.getElementById("cardSearchInput");
+        if (search) {
+            search.value = String(card.name || "");
+            search.dispatchEvent(new Event("input", { bubbles: true }));
+        } else if (typeof window.renderMyCards === "function") {
+            window.renderMyCards();
+        }
+    }
+    function secretCardTile(card) {
+        const index = findSecretIndex(card);
+        if (index < 0) return null;
+        return document.querySelector('#collectionGrid .card-item[onclick="toggleTeam(' + index + ')"]');
+    }
+    function secretMasteryButton(card) {
+        const index = findSecretIndex(card);
+        if (index < 0) return null;
+        return document.querySelector('#collectionGrid .card-item div.remove-icon[onclick="event.stopPropagation();showMasteryModal(' + index + ')"]');
+    }
+    function startWeaponPreparation() {
+        if (!hasActiveSlot() || getEquippedWeapon()) return false;
+        if (weaponTaskStarting) return true;
+        weaponTaskStarting = true;
+        clickBattleInventory();
+
+        const stored = getStoredWeapons();
+        const steps = [];
+        if (stored.length) {
+            steps.push({
+                target: function () {
+                    return document.querySelector('#inventoryContent button[onclick="switchInvTab(\'equipment\')"]');
+                },
+                title: "Открой снаряжение",
+                text: "У тебя уже есть оружие в хранилище. Открой раздел «Снаряжение», чтобы надеть его.",
+                visual: ["🎒 Инвентарь", "⚔️ Снаряжение"],
+                action: "navigate"
+            });
+            steps.push({
+                target: function () {
+                    const box = document.getElementById("inventoryContent");
+                    if (!box) return null;
+                    return Array.from(box.querySelectorAll('button[onclick*="equipFromStorage"]'))
+                        .find(function (button) { return button.getAttribute("onclick").indexOf("'weapon'") !== -1 && !button.disabled; }) || null;
+                },
+                title: "Надень готовое оружие",
+                text: "Нажми «Надеть» у любого оружия в хранилище. Оружие сразу станет активным.",
+                visual: ["⚔️ Надеть", "✅ Подойдёт любое оружие"],
+                action: "navigate",
+                advanceDelay: 350,
+                waitForTarget: true
+            });
+        } else {
+            steps.push({
+                target: function () {
+                    return document.querySelector('#inventoryContent button[onclick="switchInvTab(\'craft\')"]');
+                },
+                title: "Открой ковку",
+                text: "Готового оружия в хранилище нет. Открой «Ковка», чтобы создать его из найденных материалов.",
+                visual: ["🔥 Ковка", "🧱 Материалы"],
+                action: "navigate"
+            });
+            steps.push({
+                target: function () {
+                    return document.querySelector('#inventoryContent button[onclick="switchCraftTab(\'weapons\')"]');
+                },
+                title: "Выбери оружие",
+                text: "Переключись на вкладку «Оружие». Можно создать любой доступный рецепт, редкость не важна.",
+                visual: ["⚔️ Вкладка «Оружие»"],
+                action: "navigate"
+            });
+            steps.push({
+                target: "#inventoryContent",
+                title: "Создай оружие",
+                text: "Найди любой доступный рецепт и нажми «Создать». Если материалов пока не хватает, продолжай обычный фарм и возвращайся сюда. Созданное оружие автоматически экипируется.",
+                visual: ["🔨 Создать", "✅ Любой рецепт"],
+                check: function () { return !!getEquippedWeapon(); },
+                checkLabel: "Проверить оружие ✓",
+                failMessage: "Оружие ещё не создано или не экипировано. Создай любой доступный рецепт и проверь снова."
+            });
+        }
+        steps.push({
+            target: "#inventoryContent",
+            title: "Проверь экипировку",
+            text: "Для битвы с Роджером и Белоусом обязательно должно быть надетое оружие.",
+            visual: ["⚔️ Активное оружие", "✅ Готово к бою"],
+            check: function () { return !!getEquippedWeapon(); },
+            checkLabel: "Проверить экипировку ✓",
+            failMessage: "Экипированное оружие не найдено. Надень его или создай новое."
+        });
+
+        const started = T.startMandatoryTour("weaponPreparationBeforeRoger", steps, {
+            force: true,
+            onComplete: function () {
+                weaponTaskStarting = false;
+                if (hasActiveSlot()) {
+                    slotData.mbMandatoryWeaponBeforeRWBComplete = true;
+                    saveMandatoryProgress();
+                }
+                window.setTimeout(checkSecretMasteryOpportunity, 250);
+                window.setTimeout(startSecretSuperDemonstration, 450);
+            }
+        });
+        if (!started) weaponTaskStarting = false;
+        return started;
+    }
+
+    function startSecretMasteryPreparation(card) {
+        if (!hasActiveSlot() || !card || secretMasteryTaskStarting || T.isMandatory()) return false;
+        const cardIndex = findSecretIndex(card);
+        if (cardIndex < 0) return false;
+        secretMasteryTaskStarting = true;
+        slotData.mbMandatorySecretSuperCardId = card.id;
+        saveMandatoryProgress();
+        openSecretCard(card);
+
+        const steps = [];
+        let currentLevel = Math.max(1, Math.min(7, Number(card.mastery) || 1));
+        for (let targetLevel = currentLevel + 1; targetLevel <= 5; targetLevel++) {
+            steps.push({
+                target: function () { return secretMasteryButton(card); },
+                title: "Открой мастерство секретки",
+                text: "Нажми на значок ⭐ у карты «" + card.name + "», чтобы открыть её мастерство.",
+                visual: ["⭐ Мастерство", "💎 Секретная карта"],
+                action: "navigate",
+                waitForTarget: true
+            });
+            steps.push({
+                target: "#mbMasteryUpgradeButton",
+                title: "Повышение до " + targetLevel + " уровня",
+                text: "Нажми «Прокачать на 1 уровень». На 5-м уровне откроется SUPER этой карты.",
+                visual: ["⬆️ Уровень " + targetLevel + "/5", "🔥 SUPER на 5-м"],
+                action: "navigate",
+                advanceDelay: 650,
+                waitForTarget: true,
+                failMessage: "Кнопка прокачки недоступна. Проверь опыт карты, звёзды и очки Силы."
+            });
+            steps.push({
+                target: "#collectionGrid",
+                title: "Проверь повышение",
+                text: "Игра должна показать новый уровень мастерства. Проверь, что «" + card.name + "» достигла " + targetLevel + " уровня.",
+                visual: ["⭐ Мастерство " + targetLevel + "/5"],
+                check: function () { return Number(card.mastery) >= targetLevel; },
+                checkLabel: "Проверить уровень ✓",
+                failMessage: "Карта ещё не достигла " + targetLevel + " уровня. Открой её мастерство и закончи улучшение."
+            });
+        }
+        if (!steps.length) {
+            steps.push({
+                target: "#collectionGrid",
+                title: "SUPER уже открыт",
+                text: "Эта секретная карта уже достигла 5-го уровня мастерства. Теперь нужно применить её SUPER в настоящей битве с боссом.",
+                visual: ["✅ Мастерство 5+", "🔥 SUPER открыт"],
+                check: function () { return Number(card.mastery) >= 5; },
+                checkLabel: "Продолжить ✓"
+            });
+        }
+
+        const started = T.startMandatoryTour("secretMasteryFivePreparation", steps, {
+            force: true,
+            onComplete: function () {
+                secretMasteryTaskStarting = false;
+                if (hasActiveSlot()) {
+                    slotData.mbMandatorySecretMastery5Complete = true;
+                    slotData.mbMandatorySecretSuperCardId = card.id;
+                    saveMandatoryProgress();
+                }
+                window.setTimeout(startSecretSuperDemonstration, 350);
+            }
+        });
+        if (!started) secretMasteryTaskStarting = false;
+        return started;
+    }
+
+    function secretUseSteps(card, bossButtonId) {
+        const steps = [];
+        const cardIndex = findSecretIndex(card);
+        if (cardIndex < 0) return steps;
+
+        if (!Array.isArray(team) || team.indexOf(cardIndex) < 0) {
+            openSecretCard(card);
+            steps.push({
+                target: function () { return secretCardTile(card); },
+                title: "Добавь секретку в основной отряд",
+                text: "SUPER главного персонажа доступен на арене. Нажми на карточку «" + card.name + "», чтобы добавить её в основной отряд. Если все 6 мест заняты, сначала убери одну карту.",
+                visual: ["👆 Выбери секретку", "👥 Основной отряд: до 6 карт"],
+                check: function () { return Array.isArray(team) && team.indexOf(findSecretIndex(card)) >= 0; },
+                checkLabel: "Проверить отряд ✓",
+                failMessage: "Карта не добавлена в основной отряд. Освободи место, если команда заполнена, и нажми на неё."
+            });
+        }
+        const selectedMain = function () {
+            if (!Array.isArray(team) || typeof mainCardIndex !== "number") return false;
+            return team[mainCardIndex] === findSecretIndex(card);
+        };
+        if (!selectedMain()) {
+            steps.push({
+                target: function () {
+                    const pos = Array.isArray(team) ? team.indexOf(findSecretIndex(card)) : -1;
+                    if (pos < 0) return null;
+                    return document.querySelector('#teamList button[onclick="event.stopPropagation();setMainCard(' + pos + ')"]');
+                },
+                title: "Сделай секретку главной",
+                text: "Нажми на корону рядом с «" + card.name + "». Именно главный персонаж использует свой SUPER.",
+                visual: ["👑 Главная карта", "🔥 SUPER секретки"],
+                action: "navigate",
+                waitForTarget: true
+            });
+        }
+        steps.push({
+            target: 'button.tab-btn[data-tab="battle"]',
+            title: "Перейди в битву",
+            text: "Открой вкладку «Битва», чтобы применить SUPER в настоящей арене босса.",
+            visual: ["⚔️ Битва"],
+            action: "navigate"
+        });
+        steps.push({
+            target: '#battleTab button.sub-tab-btn[data-subtab="fight"]',
+            title: "Открой вкладку боя",
+            text: "Перейди в основную вкладку «Бой». Здесь находится доступная арена.",
+            visual: ["👹 Бой"],
+            action: "navigate",
+            waitForTarget: true
+        });
+        steps.push({
+            target: function () { return document.getElementById(bossButtonId); },
+            title: "Запусти арену",
+            text: "Нажми кнопку доступного босса. После загрузки арены появится кнопка SUPER.",
+            visual: ["⚔️ Начать бой", "🔥 Применить SUPER"],
+            action: "navigate",
+            advanceDelay: 700,
+            waitForTarget: true,
+            failMessage: "Кнопка арены больше недоступна. Дождись следующего доступного босса."
+        });
+        steps.push({
+            target: "#superBtn",
+            title: "Используй SUPER секретки",
+            text: "Нажми «⚡ СУПЕР» на арене. Убедись, что способность активировалась, затем нажми «Проверить».",
+            visual: ["💎 " + card.name, "⭐ Мастерство 5+", "⚡ SUPER"],
+            waitForTarget: true,
+            waitMessage: "Ждём появления кнопки SUPER на арене.",
+            check: function () {
+                return hasActiveSlot() && slotData.mbMandatorySecretSuperUsed === true;
+            },
+            checkLabel: "Проверить SUPER ✓",
+            failMessage: "SUPER ещё не применён. Нажми кнопку «⚡ СУПЕР» на арене, затем проверь снова."
+        });
+        return steps;
+    }
+
+    function startSecretSuperDemonstration() {
+        if (!hasActiveSlot() || slotData.mbMandatorySecretSuperComplete === true ||
+            slotData.mbMandatorySecretMastery5Complete !== true ||
+            secretUseTaskStarting || T.isMandatory() || arenaIsOpen()) return false;
+        const card = currentSecretById(slotData.mbMandatorySecretSuperCardId);
+        if (!card || Number(card.mastery) < 5 || !card.superAbility) return false;
+
+        const button = latestBossButtonId
+            ? document.getElementById(latestBossButtonId)
+            : null;
+        const bossButton = button && visible(button) && !button.disabled ? button :
+            (function () {
+                const ids = ["startArenaBtn","startLivingStoneBtn","startWaystarBtn","startRogerWB","startAntiSpiralBossBtn","startLivingStoneSuperBtn"];
+                for (let i = 0; i < ids.length; i++) {
+                    const candidate = document.getElementById(ids[i]);
+                    if (visible(candidate) && !candidate.disabled) return candidate;
+                }
+                return null;
+            })();
+        if (!bossButton) return false;
+
+        secretUseTaskStarting = true;
+        secretArenaStartedForTask = false;
+        const steps = secretUseSteps(card, bossButton.id);
+        if (!steps.length) {
+            secretUseTaskStarting = false;
+            return false;
+        }
+        const started = T.startMandatoryTour("secretSuperDemonstration", steps, {
+            force: true,
+            allowArena: true,
+            onComplete: function () {
+                secretUseTaskStarting = false;
+                secretArenaStartedForTask = false;
+                if (hasActiveSlot()) {
+                    slotData.mbMandatorySecretSuperComplete = true;
+                    slotData.mbMandatorySecretSuperCardId = null;
+                    slotData.mbMandatorySecretSuperUsed = false;
+                    saveMandatoryProgress();
+                }
+            }
+        });
+        if (!started) secretUseTaskStarting = false;
+        return started;
+    }
+
+    function checkSecretMasteryOpportunity() {
+        if (!hasActiveSlot() || slotData.mbMandatorySecretSuperComplete === true ||
+            slotData.mbMandatorySecretMastery5Complete === true ||
+            T.isOpen() || arenaIsOpen()) return false;
+        const candidate = selectSecretCandidate();
+        if (!candidate) return false;
+        if (slotData.mbMandatorySecretSuperCardId == null) {
+            slotData.mbMandatorySecretSuperCardId = candidate.id;
+            saveMandatoryProgress();
+        }
+        return startSecretMasteryPreparation(currentSecretById(slotData.mbMandatorySecretSuperCardId));
+    }
+
+    function handleBossAvailable(event) {
+        const detail = event && event.detail ? event.detail : {};
+        latestBossButtonId = detail.buttonId || latestBossButtonId;
+
+        if (detail.buttonId === "startRogerWB" &&
+            hasActiveSlot() &&
+            slotData.mbMandatoryWeaponBeforeRWBComplete !== true &&
+            !getEquippedWeapon()) {
+            startWeaponPreparation();
+            return;
+        }
+        window.setTimeout(function () {
+            if (!hasActiveSlot() || T.isMandatory() || T.isOpen()) return;
+            if (slotData.mbMandatorySecretMastery5Complete === true) {
+                startSecretSuperDemonstration();
+            } else {
+                checkSecretMasteryOpportunity();
+            }
+        }, 250);
+    }
+    window.addEventListener("mb:boss-available", handleBossAvailable);
+
+    // The Roger/Whitebeard launch button cannot be used to skip weapon preparation.
+    document.addEventListener("click", function (event) {
+        const button = event.target && event.target.closest ? event.target.closest("#startRogerWB") : null;
+        if (!button || !hasActiveSlot() ||
+            slotData.mbMandatoryWeaponBeforeRWBComplete === true ||
+            getEquippedWeapon()) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        startWeaponPreparation();
+    }, true);
+
+    // A click counts only when the required Secret card is the active main character.
+    document.addEventListener("click", function (event) {
+        const button = event.target && event.target.closest ? event.target.closest("#superBtn") : null;
+        if (!button || button.disabled || !arenaIsOpen() || !hasActiveSlot()) return;
+        const requiredId = slotData.mbMandatorySecretSuperCardId;
+        if (requiredId == null || !Array.isArray(team) || !Array.isArray(myCards)) return;
+        const mainIndex = team[typeof mainCardIndex !== "undefined" ? mainCardIndex : -1];
+        const mainCard = myCards[mainIndex];
+        if (!mainCard || String(mainCard.id) !== String(requiredId) || Number(mainCard.mastery) < 5) return;
+        slotData.mbMandatorySecretSuperUsed = true;
+        saveMandatoryProgress();
+    }, true);
+
+    // If the player leaves an arena before using SUPER, keep the milestone pending for the next boss.
+    window.setInterval(function () {
+        if (!hasActiveSlot()) return;
+
+        if (secretUseTaskStarting && secretArenaStartedForTask &&
+            !arenaIsOpen() && slotData.mbMandatorySecretSuperUsed !== true) {
+            if (T.isMandatory()) T.cancelMandatoryTour();
+            secretUseTaskStarting = false;
+            secretArenaStartedForTask = false;
+            return;
+        }
+
+        if (slotData.mbMandatorySecretSuperUsed === true &&
+            slotData.mbMandatorySecretSuperComplete !== true &&
+            !T.isMandatory()) {
+            slotData.mbMandatorySecretSuperComplete = true;
+            slotData.mbMandatorySecretSuperCardId = null;
+            slotData.mbMandatorySecretSuperUsed = false;
+            saveMandatoryProgress();
+        }
+    }, 900);
+
+    document.addEventListener("click", function (event) {
+        if (!secretUseTaskStarting) return;
+        const button = event.target && event.target.closest
+            ? event.target.closest("#startArenaBtn,#startLivingStoneBtn,#startWaystarBtn,#startRogerWB,#startAntiSpiralBossBtn,#startLivingStoneSuperBtn")
+            : null;
+        if (!button) return;
+        window.setTimeout(function () {
+            secretArenaStartedForTask = arenaIsOpen();
+        }, 500);
+    }, true);
+
+    window.addEventListener("mb:slot-ready", function () {
+        window.setTimeout(function () {
+            if (!hasActiveSlot()) return;
+            if (slotData.mbMandatoryWeaponBeforeRWBComplete !== true &&
+                Number(typeof wave !== "undefined" ? wave : 0) >= 1000 &&
+                !getEquippedWeapon()) {
+                startWeaponPreparation();
+                return;
+            }
+            if (slotData.mbMandatorySecretMastery5Complete === true) {
+                startSecretSuperDemonstration();
+            } else {
+                checkSecretMasteryOpportunity();
+            }
+        }, 800);
+    });
+    window.addEventListener("mb:slot-changing", function () {
+        weaponTaskStarting = false;
+        secretMasteryTaskStarting = false;
+        secretUseTaskStarting = false;
+        secretArenaStartedForTask = false;
+        latestBossButtonId = null;
+    });
+
+    window.setInterval(function () {
+        if (!hasActiveSlot() || T.isMandatory() || T.isOpen() || arenaIsOpen()) return;
+        if (Number(typeof wave !== "undefined" ? wave : 0) >= 1000 &&
+            slotData.mbMandatoryWeaponBeforeRWBComplete !== true &&
+            !getEquippedWeapon()) {
+            const launch = document.getElementById("startRogerWB");
+            if (visible(launch)) startWeaponPreparation();
+            return;
+        }
+        if (slotData.mbMandatorySecretSuperComplete === true) return;
+        if (slotData.mbMandatorySecretMastery5Complete === true) {
+            startSecretSuperDemonstration();
+        } else {
+            checkSecretMasteryOpportunity();
+        }
+    }, 2200);
+
     console.log("[MB tutorial] Core mechanics lessons registered: " + Object.keys(sections).join(", "));
 })();
