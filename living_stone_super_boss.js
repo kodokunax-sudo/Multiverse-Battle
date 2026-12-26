@@ -1670,10 +1670,8 @@ n        }
             return;
         }
 
-        // Replace the battle OST with the origin-story theme as the Prime reaches 5% HP.
-        // Both tracks crossfade over the same ten-second window.
-        ls2BeginBossMusicFadeOut(10000);
-        ls2StartBackstoryMusic(10000);
+        // Keep the Prime battle OST through the escape set-piece and the full chase.
+        // The origin-story theme starts only after the runner returns to phase two.
         ls2EscapeFrame = 0;
         ls2EscapeBurstDone = false;
         ls2EscapeShotFlash = 0;
@@ -2906,6 +2904,9 @@ n        }
             livingStoneBoss.x=200; livingStoneBoss.y=108; livingStoneBoss.vx=ls2ChaseStarAid?-1.25:1.15;
         }
         window.__mbLS2AfterChase = true;
+        // Start the prehistory theme only after the chase is over and phase-two HP is restored.
+        ls2BeginBossMusicFadeOut(10000);
+        ls2StartBackstoryMusic(10000);
         // The spared Waystar returns as a full ally for Prime's second phase.
         if (ls2ChaseStarAid && typeof window.MBStartWaystarCompanionSupport === "function") {
             window.MBStartWaystarCompanionSupport();
