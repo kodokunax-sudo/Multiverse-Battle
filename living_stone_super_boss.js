@@ -20,6 +20,7 @@
     var ls2BossMusic = null, ls2BossMusicRetryBound = false, ls2BossMusicFade = null;
     var ls2BackstoryMusic = null, ls2BackstoryMusicFade = null, ls2BackstoryMusicRetryBound = false;
     var ls2RageMusic = null, ls2RageMusicRetryBound = false, ls2RageFinale = null, ls2RagePointerHandler = null;
+    var ls2SkinStripCinematic = null;
 
     var LS2_CENTER_X = 200, LS2_CENTER_Y = 366;
     var LS2_HEART_X = LS2_CENTER_X, LS2_HEART_Y = LS2_CENTER_Y;
@@ -5076,6 +5077,362 @@ n        }
             if (o.y>535) ls2ChaseObstacles.splice(i,1);
         }
     }
+    function ls2BeginSkinStripCinematic() {
+        var cardName = "";
+        try {
+            if (typeof getSecretHeartMainCardName === "function") {
+                cardName = String(getSecretHeartMainCardName() || "");
+            }
+        } catch (e) {}
+        ls2SkinStripCinematic = {
+            active: true,
+            frame: 0,
+            duration: 318,
+            cardName: cardName,
+            playerX: 112,
+            playerY: 392,
+            grinderX: 307,
+            grinderY: 389
+        };
+        window.__mbLS2SkinStripActive = true;
+        window.__mbLS2SecretSkinStripped = false;
+        window.__mbLS2SkinStripCardName = cardName;
+        window.__mbLS2SkinStripFrame = 0;
+        window.__mbLS2GreenPhase = "skinStrip";
+        window.__mbLS2PhaseFrames = 0;
+        if (typeof livingStonePlayer !== "undefined" && livingStonePlayer) {
+            livingStonePlayer.x = 112;
+            livingStonePlayer.y = 392;
+        }
+        if (typeof livingStoneState !== "undefined") livingStoneState = "skin_strip";
+        if (typeof livingStoneAttacks !== "undefined") livingStoneAttacks.length = 0;
+        if (typeof livingStoneBullets !== "undefined") livingStoneBullets.length = 0;
+        if (typeof livingStoneParticles !== "undefined") livingStoneParticles.length = 0;
+        if (typeof livingStoneTexts !== "undefined") livingStoneTexts.length = 0;
+        if (typeof qteBullets !== "undefined") qteBullets.length = 0;
+        if (typeof qtePunches !== "undefined") qtePunches.length = 0;
+        if (typeof livingStoneShootTimer !== "undefined") livingStoneShootTimer = 0;
+    }
+
+    function ls2UpdateSkinStripCinematic() {
+        var scene = ls2SkinStripCinematic;
+        if (!scene || !scene.active) return;
+        scene.frame = Math.min(scene.duration, scene.frame + 1);
+        window.__mbLS2SkinStripFrame = scene.frame;
+        if (scene.frame >= 49 && window.__mbLS2SecretSkinStripped !== true) {
+            window.__mbLS2SecretSkinStripped = true;
+            if (typeof spawnLivingStoneParticles === "function") {
+                spawnLivingStoneParticles(scene.playerX, scene.playerY, ls2ReduceEffects ? 5 : 14, "#ffbd91", 3);
+            }
+        }
+        if (scene.frame < scene.duration) return;
+
+        scene.active = false;
+        ls2SkinStripCinematic = null;
+        window.__mbLS2SkinStripActive = false;
+        window.__mbLS2SkinStripCardName = "";
+        window.__mbLS2SkinStripFrame = 0;
+        window.__mbLS2GreenPhase = "normal";
+        window.__mbLS2PhaseFrames = 0;
+        window.__mbLS2LastPhaseTime = typeof performance !== "undefined" ? performance.now() : Date.now();
+        if (typeof livingStoneState !== "undefined") livingStoneState = "phase2";
+        if (typeof livingStonePlayer !== "undefined" && livingStonePlayer) {
+            livingStonePlayer.x = 200;
+            livingStonePlayer.y = 400;
+        }
+        if (typeof livingStoneAttackTimer !== "undefined") livingStoneAttackTimer = 0;
+        if (typeof livingStoneTypeTimer !== "undefined") livingStoneTypeTimer = 150;
+        if (typeof livingStoneShootTimer !== "undefined") livingStoneShootTimer = 0;
+        if (typeof livingStoneInvulnTimer !== "undefined") livingStoneInvulnTimer = 45;
+        ls2BossStun = Math.max(ls2BossStun, 80);
+        if (typeof spawnLivingStoneText === "function") {
+            spawnLivingStoneText(200, 320, "ТЕПЕРЬ ТЫ БЕЗ СВОЕЙ ОБОЛОЧКИ.", "#ffbd91", 105);
+        }
+    }
+
+    function ls2DrawSkinStripGrinder(c, x, y, progress, rotation, reduced) {
+        if (progress <= 0) return;
+        c.save();
+        c.translate(x, y + (1 - progress) * 65);
+        c.scale(progress, progress);
+        c.globalAlpha *= Math.min(1, progress * 1.35);
+        if (!reduced) {
+            var glow = c.createRadialGradient(0, 0, 8, 0, 0, 76);
+            glow.addColorStop(0, "rgba(255,104,57,.28)");
+            glow.addColorStop(.58, "rgba(180,58,37,.12)");
+            glow.addColorStop(1, "rgba(20,5,8,0)");
+            c.fillStyle = glow;
+            c.beginPath(); c.ellipse(0, 2, 78, 60, 0, 0, Math.PI * 2); c.fill();
+        }
+
+        // Каменно-металлическая опора и корпус.
+        c.fillStyle = "#19191e"; c.strokeStyle = "#8b7565"; c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(-42, 16); c.lineTo(-34, -27); c.lineTo(-22, -39);
+        c.lineTo(22, -39); c.lineTo(36, -22); c.lineTo(43, 18);
+        c.lineTo(32, 35); c.lineTo(-32, 35); c.closePath();
+        c.fill(); c.stroke();
+
+        c.fillStyle = "#574536"; c.strokeStyle = "#d1b18d"; c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(-31, -42); c.lineTo(-40, -67); c.lineTo(-27, -77);
+        c.lineTo(27, -77); c.lineTo(40, -67); c.lineTo(31, -42); c.closePath();
+        c.fill(); c.stroke();
+        c.fillStyle = "#08090d"; c.beginPath(); c.ellipse(0, -70, 32, 8, 0, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = "#f4d0a6"; c.lineWidth = 2;
+        c.beginPath(); c.ellipse(0, -70, 27, 5.5, 0, 0, Math.PI * 2); c.stroke();
+
+        // Круглая камера с зубчатым режущим диском, без каких-либо графичных деталей.
+        c.fillStyle = "#07090d"; c.strokeStyle = "#bba18a"; c.lineWidth = 4;
+        c.beginPath(); c.arc(0, -5, 28, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.save();
+        c.rotate(rotation);
+        for (var blade = 0; blade < 4; blade++) {
+            c.save(); c.rotate(blade * Math.PI / 2);
+            c.fillStyle = blade % 2 ? "#b9a58f" : "#e2c39e";
+            c.strokeStyle = "#3e3029"; c.lineWidth = 1.5;
+            c.beginPath(); c.moveTo(-5, -25); c.lineTo(7, -13); c.lineTo(2, -2);
+            c.lineTo(-8, -8); c.closePath(); c.fill(); c.stroke();
+            c.restore();
+        }
+        c.restore();
+        c.fillStyle = "#1a1110"; c.strokeStyle = "#f0c89d"; c.lineWidth = 2;
+        c.beginPath(); c.arc(0, -5, 8, 0, Math.PI * 2); c.fill(); c.stroke();
+
+        // Болты и боковые пластины.
+        for (var bolt = 0; bolt < 4; bolt++) {
+            var ba = bolt * Math.PI / 2 + Math.PI / 4;
+            c.fillStyle = "#f2d8b7";
+            c.beginPath(); c.arc(Math.cos(ba) * 35, -5 + Math.sin(ba) * 35, 2.4, 0, Math.PI * 2); c.fill();
+        }
+        c.fillStyle = "#33251f"; c.strokeStyle = "#9e8065"; c.lineWidth = 2;
+        c.fillRect(-28, 31, 56, 13); c.strokeRect(-28, 31, 56, 13);
+        c.fillStyle = "#ff744b";
+        c.fillRect(-14, 35, 28, 3);
+
+        if (!reduced) {
+            c.strokeStyle = "rgba(255,153,95,.82)"; c.lineWidth = 2;
+            for (var spark = 0; spark < 3; spark++) {
+                var a = rotation * 1.4 + spark * 2.1;
+                c.beginPath();
+                c.moveTo(Math.cos(a) * 39, -5 + Math.sin(a) * 39);
+                c.lineTo(Math.cos(a) * 48, -5 + Math.sin(a) * 48 - 5);
+                c.stroke();
+            }
+        }
+        c.restore();
+    }
+
+    function ls2DrawSkinStripArm(c, handX, handY, frame) {
+        var bendX = 201 + (handX - 201) * 0.48;
+        var bendY = 162 + (handY - 162) * 0.42 - 22;
+        c.save();
+        c.lineCap = "round";
+        c.lineJoin = "round";
+        c.strokeStyle = "#241916"; c.lineWidth = 28;
+        c.beginPath(); c.moveTo(222, 138); c.quadraticCurveTo(bendX, bendY, handX, handY); c.stroke();
+        c.strokeStyle = "#76523d"; c.lineWidth = 20;
+        c.beginPath(); c.moveTo(222, 136); c.quadraticCurveTo(bendX - 2, bendY - 3, handX, handY); c.stroke();
+        c.strokeStyle = "rgba(225,183,141,.72)"; c.lineWidth = 3;
+        c.beginPath(); c.moveTo(218, 132); c.quadraticCurveTo(bendX - 3, bendY - 6, handX - 3, handY - 3); c.stroke();
+
+        c.translate(handX, handY);
+        c.rotate(Math.atan2(handY - bendY, handX - bendX) + Math.PI / 2);
+        c.fillStyle = "#8a6348"; c.strokeStyle = "#241916"; c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(-14, -8); c.lineTo(-18, 3); c.lineTo(-10, 13);
+        c.lineTo(9, 14); c.lineTo(18, 3); c.lineTo(13, -10);
+        c.lineTo(3, -15); c.lineTo(-8, -14); c.closePath();
+        c.fill(); c.stroke();
+        for (var finger = -1; finger <= 1; finger++) {
+            c.fillStyle = "#a47b5b"; c.strokeStyle = "#302018"; c.lineWidth = 2;
+            c.beginPath();
+            c.roundRect(finger * 8 - 4, 3, 8, 17 + (finger === 0 ? 3 : 0), 4);
+            c.fill(); c.stroke();
+        }
+        c.restore();
+    }
+
+    function ls2DrawSkinStripDefaultHeart(c, x, y, size, alpha) {
+        if (typeof window.MBDrawLivingStoneDefaultHeart === "function") {
+            window.MBDrawLivingStoneDefaultHeart(c, x, y, size, alpha);
+            return;
+        }
+        c.save(); c.translate(x, y); c.scale(size / 11, size / 11); c.globalAlpha *= alpha == null ? 1 : alpha;
+        c.fillStyle = "#ec1d2c"; c.strokeStyle = "#ffd1d1"; c.lineWidth = 1.5;
+        c.shadowColor = "#ff1b35"; c.shadowBlur = ls2ReduceEffects ? 0 : 14;
+        c.beginPath(); c.moveTo(0, 13);
+        c.bezierCurveTo(-3, 10, -15, 1, -13, -7);
+        c.bezierCurveTo(-12, -16, -3, -17, 0, -9);
+        c.bezierCurveTo(4, -17, 13, -15, 13, -7);
+        c.bezierCurveTo(15, 1, 4, 10, 0, 13);
+        c.closePath(); c.fill(); c.stroke(); c.restore();
+    }
+
+    function ls2DrawSkinStripShell(c, x, y, cardName, scale, rotation, alpha) {
+        c.save();
+        c.translate(x, y);
+        c.rotate(rotation || 0);
+        c.scale(scale || 1, scale || 1);
+        c.globalAlpha *= alpha == null ? 1 : alpha;
+        var rendered = false;
+        try {
+            if (cardName && typeof drawSecretHeartTexture === "function") {
+                rendered = drawSecretHeartTexture(c, 0, 0, 23, cardName, { rotation: 0, damaged: false }) === true;
+            }
+        } catch (e) {}
+        if (!rendered) {
+            c.fillStyle = "#624231"; c.strokeStyle = "#ffcf9c"; c.lineWidth = 2.5;
+            c.shadowColor = "#ff874b"; c.shadowBlur = ls2ReduceEffects ? 0 : 14;
+            c.beginPath(); c.moveTo(0, 24);
+            c.bezierCurveTo(-6, 18, -27, 3, -24, -12);
+            c.bezierCurveTo(-21, -28, -5, -29, 0, -15);
+            c.bezierCurveTo(6, -29, 22, -27, 24, -12);
+            c.bezierCurveTo(27, 3, 6, 18, 0, 24);
+            c.closePath(); c.fill(); c.stroke();
+            c.shadowBlur = 0;
+            c.fillStyle = "#f7e0c3"; c.font = "900 8px Arial,sans-serif";
+            c.textAlign = "center"; c.textBaseline = "middle";
+            c.fillText(cardName ? cardName.slice(0, 13) : "SECRET", 0, 1);
+        }
+        c.restore();
+    }
+
+    function ls2DrawSkinStripCinematic(c) {
+        var scene = ls2SkinStripCinematic;
+        if (!scene || !scene.active || !c) return;
+        var frame = scene.frame;
+        var reduced = ls2ReduceEffects;
+        var now = typeof performance !== "undefined" ? performance.now() : Date.now();
+        var ease = function (t) {
+            t = ls2Clamp(t, 0, 1);
+            return t * t * (3 - 2 * t);
+        };
+
+        c.save();
+        if (typeof c.setTransform === "function") c.setTransform(1, 0, 0, 1, 0, 0);
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = "source-over";
+        c.shadowBlur = 0;
+        c.fillStyle = "rgba(2,4,10,.91)";
+        c.fillRect(0, 0, 400, 500);
+
+        var bg = c.createRadialGradient(205, 250, 12, 205, 250, 310);
+        bg.addColorStop(0, "rgba(84,43,35,.30)");
+        bg.addColorStop(.6, "rgba(20,17,28,.26)");
+        bg.addColorStop(1, "rgba(0,0,0,0)");
+        c.fillStyle = bg; c.fillRect(0, 0, 400, 500);
+        for (var star = 0; star < 18; star++) {
+            var sx = (star * 73 + 19) % 400;
+            var sy = (star * 127 + 31) % 420;
+            c.globalAlpha = .25 + .22 * (0.5 + 0.5 * Math.sin(frame * .035 + star));
+            c.fillStyle = star % 3 === 0 ? "#ffc28e" : "#b7c8e8";
+            c.fillRect(sx, sy, star % 4 === 0 ? 2 : 1, star % 4 === 0 ? 2 : 1);
+        }
+        c.globalAlpha = 1;
+
+        var floor = c.createLinearGradient(0, 438, 0, 500);
+        floor.addColorStop(0, "#211917"); floor.addColorStop(.35, "#100e12"); floor.addColorStop(1, "#05060b");
+        c.fillStyle = floor; c.fillRect(0, 438, 400, 62);
+        c.strokeStyle = "rgba(196,123,83,.52)"; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(0, 442); c.lineTo(400, 442); c.stroke();
+        c.strokeStyle = "rgba(255,111,65,.4)"; c.lineWidth = 1;
+        c.beginPath(); c.moveTo(190, 440); c.lineTo(170, 462); c.lineTo(145, 470);
+        c.moveTo(214, 440); c.lineTo(236, 460); c.lineTo(258, 468); c.stroke();
+
+        c.save();
+        c.translate(0, Math.sin(frame * .045) * 1.5);
+        try {
+            ls2DrawStoneMonster(c, now, frame < 142 ? "laugh" : "idle", .9, false);
+        } catch (stoneDrawError) {
+            ls2DrawStoneFallback(c, 128);
+        }
+        c.restore();
+
+        var handX = 230, handY = 154;
+        if (frame < 54) {
+            var reach = ease(frame / 54);
+            handX = 230 - 108 * reach;
+            handY = 154 + 214 * reach;
+        } else if (frame < 112) {
+            var lift = ease((frame - 54) / 58);
+            handX = 122 + 94 * lift;
+            handY = 368 - 118 * lift;
+        } else {
+            handX = 216 + Math.sin(frame * .08) * 1.5;
+            handY = 250 + Math.sin(frame * .07) * 1.2;
+        }
+        ls2DrawSkinStripArm(c, handX, handY, frame);
+
+        var machineProgress = ease((frame - 88) / 42);
+        if (machineProgress > 0) {
+            c.save();
+            c.strokeStyle = "rgba(255,116,69," + (1 - machineProgress) * .65 + ")";
+            c.lineWidth = 3;
+            c.beginPath();
+            c.ellipse(scene.grinderX, 446, 18 + machineProgress * 61, 4 + machineProgress * 11,
+                0, 0, Math.PI * 2);
+            c.stroke();
+            c.restore();
+        }
+        ls2DrawSkinStripGrinder(c, scene.grinderX, scene.grinderY, machineProgress,
+            frame * (reduced ? .11 : .22), reduced);
+
+        // Default red heart stays behind the lifted secret-card shell.
+        ls2DrawSkinStripDefaultHeart(c, scene.playerX, scene.playerY, 22, 1);
+
+        var skinX, skinY, skinScale = 1.06, skinRotation = Math.sin(frame * .08) * .07, skinAlpha = 1;
+        if (frame < 54) {
+            var pull = ease(frame / 54);
+            skinX = scene.playerX + (handX - scene.playerX) * pull;
+            skinY = scene.playerY + (handY - 25 - scene.playerY) * pull;
+        } else if (frame < 128) {
+            skinX = handX + 2;
+            skinY = handY - 28;
+            skinRotation = Math.sin(frame * .09) * .09;
+        } else {
+            var throwT = ease((frame - 128) / 58);
+            skinX = 218 + (scene.grinderX - 218) * throwT;
+            skinY = 222 + (scene.grinderY - 42 - 222) * throwT - Math.sin(throwT * Math.PI) * 66;
+            skinScale = 1.06 - throwT * .22;
+            skinRotation = throwT * Math.PI * 5.5;
+            if (frame > 174) skinAlpha = 1 - ease((frame - 174) / 22);
+        }
+        if (frame < 201) {
+            ls2DrawSkinStripShell(c, skinX, skinY, scene.cardName, skinScale, skinRotation, skinAlpha);
+        }
+
+        if (frame >= 194 && frame < 255) {
+            var burstT = (frame - 194) / 61;
+            for (var chip = 0; chip < (reduced ? 4 : 9); chip++) {
+                var chipAngle = chip * 2.399 + frame * .09;
+                var chipDistance = 10 + burstT * (22 + (chip % 3) * 8);
+                var chipX = scene.grinderX + Math.cos(chipAngle) * chipDistance;
+                var chipY = scene.grinderY - 42 + Math.sin(chipAngle) * chipDistance * .58;
+                c.save();
+                c.globalAlpha = (1 - burstT) * .85;
+                c.translate(chipX, chipY); c.rotate(chipAngle + frame * .06);
+                c.fillStyle = chip % 2 ? "#ffb27b" : "#e9d8bd";
+                c.fillRect(-2.2, -2.2, 4.4, 4.4);
+                c.restore();
+            }
+        }
+
+        // The caption is part of the cutscene only; it does not change the player's equipped card.
+        c.fillStyle = "rgba(0,0,0,.72)";
+        c.fillRect(18, 18, 364, 28);
+        c.strokeStyle = "rgba(255,160,105,.72)"; c.lineWidth = 1.5;
+        c.strokeRect(18, 18, 364, 28);
+        c.fillStyle = "#ffe5d0"; c.font = "900 11px Arial,sans-serif";
+        c.textAlign = "center"; c.textBaseline = "middle";
+        c.fillText(frame < 90 ? "ПРАЙМ СНИМАЕТ С ТЕБЯ СЕКРЕТНУЮ ОБОЛОЧКУ" :
+            frame < 190 ? "ОН СОЗДАЁТ МЯСОРУБКУ..." : "ОБОЛОЧКА БОЛЬШЕ НЕ ТВОЯ", 200, 32);
+
+        c.fillStyle = "rgba(0,0,0,.58)";
+        c.fillRect(0, 472, 400, 28);
+        c.restore();
+    }
+
     function ls2EndChase() {
         ls2StopChaseMusic(); ls2ChaseObstacles=[];
         ls2ChaseJumpTimer=0; ls2ChaseSlideTimer=0;
@@ -5129,6 +5486,7 @@ n        }
             if (typeof spawnLivingStoneText==="function") spawnLivingStoneText(200,310,"ПУТЕВОДНАЯ ЗВЕЗДА: ТЕПЕРЬ ОН НЕ УЙДЁТ!","#aeeaff",110);
         } else if (typeof spawnLivingStoneText==="function") spawnLivingStoneText(200,310,"ТЫ ЗАГНАЛ МЕНЯ В УГОЛ!","#ff967d",100);
         ls2CombatText(ls2ChaseStarAid?"ПУТЕВОДНАЯ ЗВЕЗДА РАСКОЛОЛА ЕГО БРОНЮ!":"ТЕПЕРЬ ТЕБЕ НЕ СБЕЖАТЬ!",ls2ChaseStarAid?"#aeeaff":"#ffb39d",100);
+        ls2BeginSkinStripCinematic();
     }
     function ls2DoStarAssistStrike() {
         if (!ls2Active || !ls2NativeMode || !ls2StarAssistActive ||
@@ -6547,6 +6905,7 @@ n        }
 
     window.MBUpdateLivingStoneSuperPhase = function() {
         if (!window.livingStoneSuperActive || !ls2NativeMode) return;
+        if (window.__mbLS2SkinStripActive === true) return;
         var phase = window.__mbLS2GreenPhase || "normal";
         var frame = Number(window.__mbLS2PhaseFrames) || 0;
         var now = typeof performance !== "undefined" ? performance.now() : Date.now();
@@ -6873,6 +7232,8 @@ n        }
         if(ls2StarAssistFlash>0){c.save();c.strokeStyle="rgba(158,234,255,.85)";c.lineWidth=3;c.beginPath();c.moveTo(x-12,y+12);c.lineTo(livingStoneBoss.x,livingStoneBoss.y);c.stroke();c.restore();}
         ls2DrawChaseStar(c,x,y,13);
     }
+    window.MBUpdateLivingStoneSuperSkinStrip = ls2UpdateSkinStripCinematic;
+    window.MBDrawLivingStoneSuperSkinStrip = ls2DrawSkinStripCinematic;
     window.MBDrawLivingStoneSuperArena = function(c) {
         if (!window.livingStoneSuperActive || !c) return;
         var phase = window.__mbLS2GreenPhase || "normal";
@@ -7083,6 +7444,11 @@ n        }
         window.__mbLS2RageDialogueActive = false;
         window.__mbLS2RageDialogueText = "";
         window.__mbLS2RagePhase = "stopped";
+        ls2SkinStripCinematic = null;
+        window.__mbLS2SkinStripActive = false;
+        window.__mbLS2SecretSkinStripped = false;
+        window.__mbLS2SkinStripCardName = "";
+        window.__mbLS2SkinStripFrame = 0;
         var preserveBackstoryMusic = window.__mbLS2FinalVictoryInProgress === true;
         if (!preserveBackstoryMusic) ls2StopBackstoryMusic();
         ls2StoneShield = null;
@@ -7208,6 +7574,11 @@ n        }
         ls2EscapeTriggered=false; ls2EscapeFrame=0; ls2EscapeBurstDone=false;
         window.__mbLS2EscapeHeartPos=null;
         window.__mbLS2AfterChase=false;
+        ls2SkinStripCinematic = null;
+        window.__mbLS2SkinStripActive = false;
+        window.__mbLS2SecretSkinStripped = false;
+        window.__mbLS2SkinStripCardName = "";
+        window.__mbLS2SkinStripFrame = 0;
         ls2ChaseObstacles=[]; ls2ChaseSpawnTimer=28; ls2ChaseStarAid=false;
         ls2ChaseGuard=0; ls2ChaseGuardTimer=0; ls2ChaseJumpTimer=0; ls2ChaseSlideTimer=0;
         ls2StarAssistActive=false; ls2StarAssistCooldown=480; ls2StarAssistFlash=0;
