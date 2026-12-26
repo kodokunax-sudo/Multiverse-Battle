@@ -1134,6 +1134,7 @@ function livingStoneSpawnAttack() {
 // ========== ОБНОВЛЕНИЯ ==========
 // ★★★ ФИКС: используем lsSpeedMult как множитель, garouTimeStop блокирует движение ★★★
 function updateLivingStonePlayer() {
+    if (window.__mbLS2RageFinaleActive === true) return;
     if (livingStoneState === "opening_intro" || livingStoneState === "restore" || livingStoneState === "qte_intro" || 
         livingStoneState === "qte_cinematic" || livingStoneState === "qte_punch" || 
         livingStoneState === "qte_finish" || finalSceneActive) return;
@@ -1332,6 +1333,15 @@ function updateLivingStoneBullets() {
         }
 
         if (bulletStopped) continue; // замороженные пули не попадают в босса и не исчезают до возобновления времени
+        if (window.__mbLS2RageFinaleActive === true) {
+            if (typeof window.MBLivingStoneSuperRageReflectBullet === "function") {
+                try { window.MBLivingStoneSuperRageReflectBullet(b); } catch (rageReflectError) {}
+            }
+            if (b.life <= 0 || b.y < -40 || b.y > 540 || b.x < -40 || b.x > 440) {
+                livingStoneBullets.splice(i, 1);
+            }
+            continue;
+        }
         if (typeof window.tryLegendarySwordBlockHit === 'function') {
 
             window.tryLegendarySwordBlockHit(b, livingStoneAttacks,
@@ -2987,7 +2997,7 @@ function livingStoneRenderLoop() {
         var escapeCanShoot = window.livingStoneSuperActive === true &&
             window.__mbLS2GreenPhase === "escape" &&
             (escapeStage === "stoneBarrier" || escapeStage === "blackHole");
-        var stopShooting = lsIsPlayerFrozen() ||
+        var stopShooting = window.__mbLS2RageFinaleActive === true || lsIsPlayerFrozen() ||
             (typeof window !== "undefined" && window.livingStoneSuperActive &&
              window.__mbLS2GreenPhase && window.__mbLS2GreenPhase !== "normal" && !escapeCanShoot);
         if (!stopShooting) {
@@ -3013,7 +3023,7 @@ function livingStoneRenderLoop() {
         
         // ★ ФИКС: таймеры атак не идут при гароу-стопе ★
         var escapeCinematic = window.livingStoneSuperActive === true &&
-            window.__mbLS2GreenPhase === "escape";
+            (window.__mbLS2GreenPhase === "escape" || window.__mbLS2RageFinaleActive === true);
         if (!lsIsTimeStopped() && !escapeCinematic) {
             livingStoneAttackTimer++;
             var primeAfterChase = typeof window !== "undefined" &&
@@ -3678,6 +3688,7 @@ function livingStoneRenderLoop() {
     var primeWaystarSupportReady = typeof window !== "undefined" &&
         window.livingStoneSuperActive === true &&
         window.__mbLS2AfterChase === true &&
+        window.__mbLS2RageFinaleActive !== true &&
         (window.__mbLS2GreenPhase === "normal" || window.__mbLS2GreenPhase === "green");
     if (primeWaystarSupportReady &&
         typeof window.MBDrawWaystarCompanionSupport === "function") {
@@ -3954,7 +3965,11 @@ function livingStoneRenderLoop() {
     if (livingStoneState === "qte_intro" || livingStoneState === "qte_punch" || livingStoneState === "qte_finish") {
         drawQTEOverlay();
     }
-    if (!isQTE && !finalSceneActive) drawLivingStoneHpBars();
+    if (window.livingStoneSuperActive === true &&
+        typeof window.MBDrawLivingStoneSuperRageFinale === "function") {
+        try { window.MBDrawLivingStoneSuperRageFinale(ctx); } catch (rageDrawError) {}
+    }
+    if (!isQTE && !finalSceneActive && window.__mbLS2RageFinaleActive !== true) drawLivingStoneHpBars();
     drawLSActiveModUI();
     if (typeof window !== "undefined" && window.livingStoneSuperActive &&
         typeof window.MBDrawLivingStoneSuperPhaseHud === "function") {
@@ -4207,7 +4222,9 @@ function drawLivingStoneBoss() {
         (typeof window !== "undefined" && window.livingStoneSuperActive === true &&
          window.__mbLS2GreenPhase === "chase");
     var isQTEPunch = (livingStoneState === "qte_punch");
-    var isFinal = finalSceneActive;
+    var isRageFinale = typeof window !== "undefined" &&
+        window.livingStoneSuperActive === true && window.__mbLS2RageFinaleActive === true;
+    var isFinal = finalSceneActive || isRageFinale;
     
     var bossShakeX = 0, bossShakeY = 0;
     if (qteBossShake > 0.5) {
@@ -4411,9 +4428,10 @@ function drawLivingStoneBoss() {
         ctx.beginPath();
         ctx.ellipse(0, size * 0.34, size * 0.055, size * 0.075, 0, 0, Math.PI * 2);
         ctx.fill();
-    } else if (isFinal && finalScenePhase === "talk") {
-        // Во время обычной речи рот открывается и закрывается по слогам.
-        var talkPulse = Math.max(0, Math.sin(finalSceneTimer / 5.4));
+    } else if ((isFinal && finalScenePhase === "talk") ||
+        (isRageFinale && window.__mbLS2RageDialogueActive === true)) {
+        // Во время речи рот открывается и закрывается по слогам.
+        var talkPulse = Math.max(0, Math.sin((isRageFinale ? performance.now() / 16 : finalSceneTimer) / 5.4));
         var talkW = size * (0.19 + talkPulse * 0.045);
         var talkH = size * (0.025 + talkPulse * 0.095);
         ctx.fillStyle = "#1a0808";
@@ -4424,6 +4442,22 @@ function drawLivingStoneBoss() {
             ctx.fillStyle = "rgba(255,235,219,.82)";
             ctx.fillRect(-talkW * .48, size * .3 - talkH * .45, talkW * .96, Math.max(1.2, size * .035));
         }
+    } else if (isRageFinale) {
+        // Tight downturned mouth: Prime stays visibly furious between phrases.
+        ctx.strokeStyle = "#160706";
+        ctx.lineWidth = Math.max(2.5, size * .075);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-size * .25, size * .31);
+        ctx.quadraticCurveTo(0, size * .17, size * .25, size * .31);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(255,95,54,.82)";
+        ctx.lineWidth = Math.max(1, size * .025);
+        ctx.beginPath();
+        ctx.moveTo(-size * .18, size * .36);
+        ctx.lineTo(size * .18, size * .36);
+        ctx.stroke();
+        ctx.lineCap = "butt";
     } else if (isFinal) {
         // В паузах рот закрыт, вместо постоянно открытого овала остаётся тонкая линия.
         ctx.strokeStyle = "#32170f";
