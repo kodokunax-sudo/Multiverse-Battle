@@ -229,6 +229,7 @@
     let secretMasteryTaskStarting = false;
     let secretUseTaskStarting = false;
     let secretArenaStartedForTask = false;
+    let secretCollectionFilterSnapshot = null;
 
     function hasActiveSlot() {
         return typeof slotData !== "undefined" && !!slotData &&
@@ -305,22 +306,122 @@
             return item && String(item.id) === String(card.id);
         }) : -1;
     }
+    function collectionFilterSnapshot() {
+        const search = document.getElementById("cardSearchInput");
+        const rarity = document.getElementById("cardRarityFilter");
+        let searchValue = search ? String(search.value || "") :
+            (typeof cardFilter !== "undefined" ? String(cardFilter.search || "") : "");
+        let rarityValue = rarity ? String(rarity.value || "all") :
+            (typeof cardFilter !== "undefined" ? String(cardFilter.rarity || "all") : "all");
+
+        // Older tutorial builds left the selected Secret card's name in the search field.
+        // Do not preserve that stale tutorial-only filter when migrating an active lesson.
+        const trackedCard = hasActiveSlot()
+            ? currentSecretById(slotData.mbMandatorySecretSuperCardId)
+            : null;
+        if (trackedCard && searchValue.trim().toLowerCase() === String(trackedCard.name || "").trim().toLowerCase()) {
+            searchValue = "";
+            rarityValue = "all";
+        }
+
+        return {
+            search: searchValue,
+            rarity: rarityValue,
+            page: typeof mbCollectionPage === "number" ? mbCollectionPage : 0
+        };
+    }
+
+    function setCollectionFilters(searchValue, rarityValue) {
+        const search = document.getElementById("cardSearchInput");
+        const rarity = document.getElementById("cardRarityFilter");
+        const nextSearch = String(searchValue || "");
+        const nextRarity = String(rarityValue || "all");
+
+        if (typeof cardFilter !== "undefined" && cardFilter) {
+            cardFilter.search = nextSearch;
+            cardFilter.rarity = nextRarity;
+        }
+        if (search) search.value = nextSearch;
+        if (rarity) rarity.value = nextRarity;
+        if (typeof window.renderMyCards === "function") window.renderMyCards();
+    }
+
+    function getCollectionPageForCard(card) {
+        const targetIndex = findSecretIndex(card);
+        if (targetIndex < 0 || !Array.isArray(myCards)) return 0;
+
+        const entries = [];
+        myCards.forEach(function (item, index) {
+            if (item) entries.push({ cd: item, idx: index });
+        });
+
+        const sortMode = typeof cardFilter !== "undefined" && cardFilter
+            ? String(cardFilter.sort || "default")
+            : (document.getElementById("cardSortFilter") || {}).value || "default";
+
+        if (sortMode === "power_desc" || sortMode === "power_asc") {
+            entries.forEach(function (entry) {
+                entry.sortValue = typeof getCardOverallPower === "function"
+                    ? getCardOverallPower(entry.cd) : 0;
+            });
+        } else if (sortMode === "rarity_desc") {
+            const rarityOrder = ["Обычная","Редкая","Сверх редкая","Эпик","Мифическая","Легендарная","Секретная","Звёздная","Эволюционная","Босс"];
+            entries.forEach(function (entry) {
+                entry.sortValue = rarityOrder.indexOf(entry.cd.rarity);
+            });
+        }
+
+        if (sortMode !== "default") {
+            entries.sort(function (a, b) {
+                const ca = a.cd, cb = b.cd;
+                switch (sortMode) {
+                    case "dmg_desc": return cb.damage - ca.damage;
+                    case "dmg_asc": return ca.damage - cb.damage;
+                    case "power_desc": return b.sortValue - a.sortValue;
+                    case "power_asc": return a.sortValue - b.sortValue;
+                    case "hp_desc": return cb.hp - ca.hp;
+                    case "speed_desc": return (cb.speed || 0.5) - (ca.speed || 0.5);
+                    case "rarity_desc": return b.sortValue - a.sortValue;
+                    case "mastery_desc": return (cb.mastery || 1) - (ca.mastery || 1);
+                    case "name_asc": return String(ca.name || "").localeCompare(String(cb.name || ""));
+                    default: return 0;
+                }
+            });
+        }
+
+        const position = entries.findIndex(function (entry) { return entry.idx === targetIndex; });
+        const pageSize = typeof MB_COLLECTION_PAGE_SIZE === "number" && MB_COLLECTION_PAGE_SIZE > 0
+            ? MB_COLLECTION_PAGE_SIZE : 48;
+        return position >= 0 ? Math.floor(position / pageSize) : 0;
+    }
+
+    function restoreSecretCollectionFilters() {
+        if (!secretCollectionFilterSnapshot) return;
+        const snapshot = secretCollectionFilterSnapshot;
+        secretCollectionFilterSnapshot = null;
+        setCollectionFilters(snapshot.search, snapshot.rarity);
+        if (typeof mbCollectionPage === "number") {
+            mbCollectionPage = Math.max(0, Number(snapshot.page) || 0);
+        }
+        if (typeof window.renderMyCards === "function") window.renderMyCards();
+    }
+
     function openSecretCard(card) {
+        if (!secretCollectionFilterSnapshot) {
+            secretCollectionFilterSnapshot = collectionFilterSnapshot();
+        }
+
         clickMainTab("collection");
         const cardsButton = document.querySelector('#collectionTab button.sub-tab-btn[data-subtab="myCards"]');
         if (cardsButton) cardsButton.click();
-        const rarity = document.getElementById("cardRarityFilter");
-        if (rarity && rarity.value !== "all") {
-            rarity.value = "all";
-            rarity.dispatchEvent(new Event("change", { bubbles: true }));
+
+        // Keep the player's full collection and pagination intact. Only move to the page
+        // containing the lesson card instead of filtering the grid down to one result.
+        setCollectionFilters("", "all");
+        if (typeof mbCollectionPage === "number") {
+            mbCollectionPage = getCollectionPageForCard(card);
         }
-        const search = document.getElementById("cardSearchInput");
-        if (search) {
-            search.value = String(card.name || "");
-            search.dispatchEvent(new Event("input", { bubbles: true }));
-        } else if (typeof window.renderMyCards === "function") {
-            window.renderMyCards();
-        }
+        if (typeof window.renderMyCards === "function") window.renderMyCards();
     }
     function secretCardTile(card) {
         const index = findSecretIndex(card);
@@ -484,15 +585,23 @@
             force: true,
             onComplete: function () {
                 secretMasteryTaskStarting = false;
+                restoreSecretCollectionFilters();
                 if (hasActiveSlot()) {
                     slotData.mbMandatorySecretMastery5Complete = true;
                     slotData.mbMandatorySecretSuperCardId = card.id;
                     saveMandatoryProgress();
                 }
                 window.setTimeout(startSecretSuperDemonstration, 350);
+            },
+            onCancel: function () {
+                secretMasteryTaskStarting = false;
+                restoreSecretCollectionFilters();
             }
         });
-        if (!started) secretMasteryTaskStarting = false;
+        if (!started) {
+            secretMasteryTaskStarting = false;
+            restoreSecretCollectionFilters();
+        }
         return started;
     }
 
@@ -622,15 +731,24 @@
             onComplete: function () {
                 secretUseTaskStarting = false;
                 secretArenaStartedForTask = false;
+                restoreSecretCollectionFilters();
                 if (hasActiveSlot()) {
                     slotData.mbMandatorySecretSuperComplete = true;
                     slotData.mbMandatorySecretSuperCardId = null;
                     slotData.mbMandatorySecretSuperUsed = false;
                     saveMandatoryProgress();
                 }
+            },
+            onCancel: function () {
+                secretUseTaskStarting = false;
+                secretArenaStartedForTask = false;
+                restoreSecretCollectionFilters();
             }
         });
-        if (!started) secretUseTaskStarting = false;
+        if (!started) {
+            secretUseTaskStarting = false;
+            restoreSecretCollectionFilters();
+        }
         return started;
     }
 
@@ -825,6 +943,8 @@
         }, 800);
     });
     window.addEventListener("mb:slot-changing", function () {
+        if (T.isMandatory()) T.cancelMandatoryTour();
+        restoreSecretCollectionFilters();
         weaponTaskStarting = false;
         secretMasteryTaskStarting = false;
         secretUseTaskStarting = false;
