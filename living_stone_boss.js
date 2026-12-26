@@ -4477,7 +4477,8 @@ function drawLivingStoneBoss() {
 
 function drawLivingStonePlayer() {
     if (window.__mbGERTrainingMode) return;
-    var gurrenRider = typeof window.MBGurrenGetRiderPosition === "function"
+    var rageHeartSequence = window.__mbLS2RageFinaleActive === true;
+    var gurrenRider = !rageHeartSequence && typeof window.MBGurrenGetRiderPosition === "function"
         ? window.MBGurrenGetRiderPosition(window.livingStoneSuperActive === true ? "stoneSuper" : "stone") : null;
     if (gurrenRider && livingStonePlayer) {
         livingStonePlayer.x = gurrenRider.x;
@@ -4496,7 +4497,7 @@ function drawLivingStonePlayer() {
     }
     ctx.save();
     ctx.translate(p.x, p.y);
-    if (typeof _superState !== "undefined" && _superState.gurrenTransformed) {
+    if (!rageHeartSequence && typeof _superState !== "undefined" && _superState.gurrenTransformed) {
         var gurrenScale = typeof window.MBGurrenGetTransformScale === "function" ? window.MBGurrenGetTransformScale() : 1.5;
         var gurrenLevel = typeof window.MBGurrenGetActiveLevel === "function" ? window.MBGurrenGetActiveLevel() : 1;
         if (gurrenLevel === 2) {
