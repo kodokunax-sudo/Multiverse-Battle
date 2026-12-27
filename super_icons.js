@@ -22,6 +22,28 @@
             image: "SUPER/хилка.png",
             label: "РЕГЕНЕРАЦИЯ"
         },
+        "Сайтама": {
+            buttonId: "superBtn",
+            image: "SUPER/Сайтама.png",
+            label: "ОБЫЧНЫЙ УДАР"
+        },
+        "Всемогущий (прайм)": {
+            buttonId: "superBtn",
+            image: "SUPER/Олмайт урон.png",
+            imageWhenHurricane: "SUPER/Ураган олмайт.png",
+            label: "СИМВОЛ МИРА",
+            labelWhenHurricane: "УРАГАН ВСЕМОГУЩЕГО"
+        },
+        "Зено": {
+            buttonId: "superBtn",
+            image: "SUPER/Зено.png",
+            label: "СТИРАНИЕ"
+        },
+        "Луффи: Ника, Бог Солнца": {
+            buttonId: "superBtn",
+            image: "SUPER/Ника.png",
+            label: "ОСВОБОЖДЕНИЕ"
+        },
         "Космический Гароу": {
             buttonId: "superBtn",
             image: "SUPER/часы.png",
@@ -277,7 +299,14 @@
         "SUPER/деку 100%.png",
         "SUPER/кулаки.png",
         "SUPER/Урон.png",
-        "SUPER/нога.png"
+        "SUPER/нога.png",
+        "SUPER/Сайтама.png",
+        "SUPER/Олмайт урон.png",
+        "SUPER/Ураган олмайт.png",
+        "SUPER/Зено.png",
+        "SUPER/Ника.png",
+        "SUPER/Спидозные ножи.png",
+        "SUPER/Грязные пятки Дио.png"
     ];
     window.MBSuperIconAssets = SUPER_ICON_ASSETS.slice();
     var PRELOADED_IMAGE_URLS = Object.create(null);
@@ -661,7 +690,13 @@
             var isAntiSpiral = characterName === "Антиспиральщик" || characterName === "Анти-спираль";
             button.classList.toggle(ANTI_SPIRAL_ICON_CLASS, isAntiSpiral);
             var isDekuRift = characterName === "Деку (100%)" && /РАЗЛОМ/.test(button.textContent || "");
-            var selectedImage = isDekuRift && buttonConfig.imageWhenRift ? buttonConfig.imageWhenRift : buttonConfig.image;
+            var isAllmightHurricane = characterName === "Всемогущий (прайм)" &&
+                buttonId === BUTTON_ID && /УРАГАН/.test(button.textContent || "");
+            var selectedImage = isDekuRift && buttonConfig.imageWhenRift
+                ? buttonConfig.imageWhenRift
+                : (isAllmightHurricane && buttonConfig.imageWhenHurricane
+                    ? buttonConfig.imageWhenHurricane
+                    : buttonConfig.image);
             var imageUrl = PRELOADED_IMAGE_URLS[selectedImage] || encodeAssetRequestPath(selectedImage);
             button.style.setProperty("--mb-super-icon-image", 'url("' + imageUrl.replace(/"/g, "") + '")');
             if (buttonConfig.backgroundColor) {
