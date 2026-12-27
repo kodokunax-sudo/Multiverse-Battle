@@ -1,3 +1,24 @@
+// Округление индивидуальных характеристик в интерфейсе карточек после всех множителей.
+function mbRoundDisplayedCardStat(value, rarity) {
+    var number = Number(value);
+    if (!Number.isFinite(number) || number <= 0) return value;
+    if (rarity === "Секретная") return Math.max(5, Math.round(number / 5) * 5);
+    if (number % 5 === 0 || number % 2 === 0) return number;
+
+    var candidates = [
+        Math.max(2, Math.floor(number / 2) * 2),
+        Math.max(2, Math.ceil(number / 2) * 2)
+    ];
+    var lowerFive = Math.floor(number / 5) * 5;
+    var upperFive = Math.ceil(number / 5) * 5;
+    if (lowerFive >= 5) candidates.push(lowerFive);
+    if (upperFive >= 5) candidates.push(upperFive);
+    candidates.sort(function(a, b) {
+        return Math.abs(a - number) - Math.abs(b - number) || a - b;
+    });
+    return candidates[0];
+}
+
 // Звёздная карта сохраняет собственную редкость, но участвует в фильтре своей предгруппы.
 function matchesCardRarityFilter(card, selectedRarity) {
     if (!selectedRarity || selectedRarity === "all") return true;
@@ -164,6 +185,8 @@ function renderMyCards() {
         let masteryMult = cd.gurrenCard === true ? 1 : (typeof getMasteryMult === 'function' ? getMasteryMult(cd) : 1);
         let dmg = Math.floor(cd.damage * dmgMult * cvMult * (skFinger ? 1.5 : 1) * masteryMult); 
         let hp = Math.floor(cd.hp * cvHpMult * (skFinger ? 1.4 : 1) * masteryMult); 
+        let displayedDmg = mbRoundDisplayedCardStat(dmg, cd.rarity);
+        let displayedHp = mbRoundDisplayedCardStat(hp, cd.rarity);
         // Показываем арт именно на карточке персонажа, если для него есть запись в images.js.
         let cardImg = typeof getCardImage === "function" ? getCardImage(cd.name) : null; 
         let isDioGift = cd.dioGiftVariant === true;
@@ -206,7 +229,7 @@ function renderMyCards() {
             + '<div class="rarity-tag ' + rarityColors[cd.rarity] + '">' + cd.rarity + '</div>' 
             + (cd.rarity === "Звёздная" ? '<div class="rarity-tag ' + (rarityColors[cd.preGroup || "Секретная"] || rarityColors["Секретная"] || "") + '" style="font-size:9px;padding:3px 7px;margin-top:3px;">Предгруппа: ' + escapeHtml(cd.preGroup || "Секретная") + '</div>' : '')
             + giftEdition
-            + '<div class="card-stats">💪' + dmg + ' ❤️' + hp + ' ⚡' + (cd.speed || 0.5).toFixed(1) + '</div>'
+            + '<div class="card-stats">💪' + displayedDmg + ' ❤️' + displayedHp + ' ⚡' + (cd.speed || 0.5).toFixed(1) + '</div>'
             + '<div style="font-size:10px;color:#9fdcff;margin-top:2px;">⚔️ Общая сила: ' + (typeof getCardOverallPower === 'function' ? getCardOverallPower(cd) : 0) + '</div>'
             + superHTML 
             + sukunaIndicator 
@@ -260,6 +283,8 @@ function renderTeam() {
         if (cd.ability?.type === 'copyEnemyChance' && currentEnemy && Math.random() < cd.ability.chance && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) { 
             cDmg = currentEnemy.damage; cHp = currentEnemy.hp; 
         } 
+        let displayedDmg = mbRoundDisplayedCardStat(cDmg, cd.rarity);
+        let displayedHp = mbRoundDisplayedCardStat(cHp, cd.rarity);
         d += cDmg; h += cHp; 
         let superInfo = '';
         if (cd.superAbility && (cd.gurrenCard === true || (typeof hasMasterySuper === 'function' ? hasMasterySuper(cd) : true))) {
@@ -297,7 +322,7 @@ function renderTeam() {
         html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:rgba(0,0,0,0.3);border:2px solid ' + (isMain ? '#f5af19' : (skFinger ? '#ff4444' : 'rgba(255,255,255,0.08)')) + ';border-radius:12px;margin-bottom:6px;' + (isMain ? 'box-shadow: 0 0 12px rgba(245,175,25,0.4);' : (skFinger ? 'box-shadow: 0 0 12px rgba(255,68,68,0.3);' : '')) + '">' +
             '<div style="flex:1;">' +
                 '<span style="font-weight:800;">' + (isMain ? '👑 ' : '') + escapeHtml(cd.name) + sukunaTag + '</span>' +
-                '<span style="font-size:12px;margin-left:8px;">💪' + cDmg + ' ❤️' + cHp + ' ⚡' + cSpd.toFixed(1) + '</span>' +
+                '<span style="font-size:12px;margin-left:8px;">💪' + displayedDmg + ' ❤️' + displayedHp + ' ⚡' + cSpd.toFixed(1) + '</span>' +
                 superInfo +
                 masteryTeam +
                 expTeam +
@@ -409,7 +434,9 @@ function renderAfkTeam() {
         let cHp = Math.floor(cd.hp * cvHpMult * (skFinger ? 1.4 : 1) * masteryMult); 
         d += cDmg; h += cHp; 
         const afkPowerMultiplier = typeof getAfkTeamPowerMultiplier === 'function' ? getAfkTeamPowerMultiplier() : (typeof afkFarmUpgradeLevel !== 'undefined' && afkFarmUpgradeLevel >= 5 ? 1 : 0.8);
-        html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.05);border-radius:12px;margin-bottom:6px;"><span style="font-weight:800;">' + escapeHtml(cd.name) + (skFinger ? ' 🗿' : '') + '</span><span>💪' + Math.floor(cDmg * afkPowerMultiplier) + ' ❤️' + Math.floor(cHp * afkPowerMultiplier) + '</span><button class="btn" style="padding:4px 10px;background:rgba(231,76,60,0.8);border:none;" onclick="afkTeam.splice(' + s + ',1);renderAll();">X</button></div>'; 
+        let displayedAfkDmg = mbRoundDisplayedCardStat(Math.floor(cDmg * afkPowerMultiplier), cd.rarity);
+        let displayedAfkHp = mbRoundDisplayedCardStat(Math.floor(cHp * afkPowerMultiplier), cd.rarity);
+        html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.05);border-radius:12px;margin-bottom:6px;"><span style="font-weight:800;">' + escapeHtml(cd.name) + (skFinger ? ' 🗿' : '') + '</span><span>💪' + displayedAfkDmg + ' ❤️' + displayedAfkHp + '</span><button class="btn" style="padding:4px 10px;background:rgba(231,76,60,0.8);border:none;" onclick="afkTeam.splice(' + s + ',1);renderAll();">X</button></div>'; 
     }); 
     c.innerHTML = html; 
     const afkPowerMultiplier = typeof getAfkTeamPowerMultiplier === 'function' ? getAfkTeamPowerMultiplier() : (typeof afkFarmUpgradeLevel !== 'undefined' && afkFarmUpgradeLevel >= 5 ? 1 : 0.8);
