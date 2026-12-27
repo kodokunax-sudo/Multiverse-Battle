@@ -4096,7 +4096,8 @@ function livingStoneRenderLoop() {
             var fallbackStarX = Number(fallbackWaystar.x) || 200;
             var fallbackStarY = Number(fallbackWaystar.y) || 350;
             var fallbackStarAlpha = Math.max(0, Math.min(1, Number(fallbackWaystar.alpha)));
-            var fallbackStarAbsorbing = fallbackWaystar.phase === "absorbing";
+            var fallbackStarAbsorbing = fallbackWaystar.phase === "absorbing" ||
+                fallbackWaystar.phase === "holding";
             if (fallbackWaystar.phase === "intercept" || fallbackStarAbsorbing) {
                 if (fallbackWaystar.meteorX !== null && fallbackWaystar.meteorY !== null) {
                     ctx.save();
@@ -4220,8 +4221,11 @@ function livingStoneRenderLoop() {
             var fallbackBoxH = Math.min(128, 28 + fallbackLines.length * 15);
             ctx.fillStyle = "rgba(8,2,4,.97)"; ctx.fillRect(13, 245, 374, fallbackBoxH);
             ctx.strokeStyle = "#ff704c"; ctx.lineWidth = 2; ctx.strokeRect(13, 245, 374, fallbackBoxH);
-            ctx.fillStyle = "#ffb18f"; ctx.font = "900 9px Arial,sans-serif";
-            ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText("ЖИВОЙ КАМЕНЬ ПРАЙМ", 22, 255);
+            var fallbackSpeaker = String(window.__mbLS2RageDialogueSpeaker || "СУПЕР ЖИВОЙ КАМЕНЬ ПРАЙМ");
+            ctx.fillStyle = fallbackSpeaker.indexOf("ЗВЕЗДА") >= 0 ? "#bfeeff" :
+                (fallbackSpeaker === "ГЕРОЙ" ? "#ffe39b" : "#ffb18f");
+            ctx.font = "900 9px Arial,sans-serif";
+            ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(fallbackSpeaker, 22, 255);
             ctx.fillStyle = "#fff0e7"; ctx.font = "900 11px Arial,sans-serif"; ctx.textAlign = "center";
             for (var fli = 0; fli < fallbackLines.length; fli++) {
                 ctx.fillText(fallbackLines[fli], 200, 267 + fli * 15);
@@ -4676,7 +4680,8 @@ function drawLivingStoneBoss() {
         ctx.ellipse(0, size * 0.34, size * 0.055, size * 0.075, 0, 0, Math.PI * 2);
         ctx.fill();
     } else if ((isFinal && finalScenePhase === "talk") ||
-        (isRageFinale && window.__mbLS2RageDialogueActive === true)) {
+        (isRageFinale && window.__mbLS2RageDialogueActive === true &&
+            String(window.__mbLS2RageDialogueSpeaker || "СУПЕР ЖИВОЙ КАМЕНЬ ПРАЙМ").indexOf("КАМЕНЬ") >= 0)) {
         // Во время речи рот открывается и закрывается по слогам.
         var talkPulse = Math.max(0, Math.sin((isRageFinale ? performance.now() / 16 : finalSceneTimer) / 5.4));
         var talkW = size * (0.19 + talkPulse * 0.045);
