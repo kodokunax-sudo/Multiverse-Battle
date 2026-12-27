@@ -1211,6 +1211,7 @@ function updateDioSkillCooldowns(dt) {
         _superState.dioPassiveChargeTimer = 0;
     }
     dioUpdateMudaSkill(dt);
+    updateDioPanel();
 }
 
 function updateDioHistory(ctxB) {
@@ -1365,7 +1366,8 @@ function updateDioPanel() {
     if (hudValue) hudValue.textContent = e + " / 100";
 
     var cd = _superState.dioSkillCooldowns || {};
-    var sig = [e,Math.ceil(cd.timeStop||0),Math.ceil(cd.heal||0),Math.ceil(cd.teleport||0),Math.ceil(cd.aggro||0),Math.ceil(cd.muda||0)].join("|");
+    var mudaIcon = dioGetMudaSkillIcon();
+    var sig = [e,Math.ceil(cd.timeStop||0),Math.ceil(cd.heal||0),Math.ceil(cd.teleport||0),Math.ceil(cd.aggro||0),Math.ceil(cd.muda||0),mudaIcon].join("|");
 
     if (panel._dioSignature === sig && panel.children.length) return;
     panel._dioSignature = sig;
@@ -1373,19 +1375,31 @@ function updateDioPanel() {
     panel.innerHTML =
         '<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;">' +
         dioButton("⏳ ZA", "timeStop", 40, 25, cd.timeStop || 0, 1) +
-        dioButton("💚 HEAL", "heal", 30, 25, cd.heal || 0, 2) +
-        dioButton("🌀 TP", "teleport", 25, 15, cd.teleport || 0, 3) +
+        dioButton("💚 HEAL", "heal", 30, 25, cd.heal || 0, 2, "SUPER/хилка.png") +
+        dioButton("🌀 TP", "teleport", 25, 15, cd.teleport || 0, 3, "SUPER/часы1.png") +
         dioButton("👊 RAGE", "aggro", 40, 30, cd.aggro || 0, 4) +
-        dioButton("🗡️ MUDA", "muda", 40, 30, cd.muda || 0, 5) +
+        dioButton("🗡️ MUDA", "muda", 40, 30, cd.muda || 0, 5, mudaIcon) +
         '</div>';
 }
-function dioButton(label,key,cost,cooldown,cd,slot) {
+function dioGetMudaSkillIcon() {
+    var cb = (typeof getBossContext === "function") ? getBossContext() : null;
+    var target = dioGetUniqueBossTarget(cb);
+    if (!cb || !target) return "SUPER/Спидозные ножи.png";
+    var distance = Math.hypot(target.x - cb.getHeartX(), target.y - cb.getHeartY());
+    // Тот же порог 132px, который выбирает между ближней MUDA и ножами.
+    return distance <= 132 ? "SUPER/Грязные пятки Дио.png" : "SUPER/Спидозные ножи.png";
+}
+
+function dioButton(label,key,cost,cooldown,cd,slot,imagePath) {
     var buttonBossContext = (typeof getBossContext === "function") ? getBossContext() : null;
     var mudaTargetMissing = key === "muda" && !dioGetUniqueBossTarget(buttonBossContext) && !(buttonBossContext && buttonBossContext.type === "arena");
     var disabled = cd > 0 || (_superState.dioEnergy || 0) < cost || !isDioOverHeavenMain() || mudaTargetMissing;
     var textCd = cd > 0 ? " · "+Math.ceil(cd)+"с" : "";
     var hotkey = ({1:"E",2:"R",3:"F",4:"G",5:"C"})[slot] || "";
-    return "<button type='button' data-mb-skill-slot='" + slot + "' title='Клавиша: " + hotkey + "' onclick=\"dioUseSkill('" + key + "')\" " + (disabled ? "disabled" : "") + " style='width:100%;min-width:0;padding:6px 1px;border-radius:9px;border:1px solid #bca5ff;background:" + (disabled ? "#333" : "linear-gradient(135deg,#33214f,#8064a8)") + ";color:white;font-size:10px;font-weight:900;line-height:1.05;touch-action:manipulation;pointer-events:auto;'>" + label + "<br><span style='font-size:9px;'>⚡" + cost + textCd + " · " + hotkey + "</span></button>";
+    var background = imagePath
+        ? "linear-gradient(rgba(12,9,20,.40),rgba(12,9,20,.62)),url('" + encodeURI(imagePath).replace(/'/g, "%27") + "') center/cover no-repeat"
+        : (disabled ? "#333" : "linear-gradient(135deg,#33214f,#8064a8)");
+    return "<button type='button' data-mb-skill-slot='" + slot + "' title='Клавиша: " + hotkey + "' onclick=\"dioUseSkill('" + key + "')\" " + (disabled ? "disabled" : "") + " style='width:100%;min-width:0;padding:6px 1px;border-radius:9px;border:1px solid #bca5ff;background:" + background + ";color:white;font-size:10px;font-weight:900;line-height:1.05;text-shadow:0 1px 3px #000,0 0 5px #000;touch-action:manipulation;pointer-events:auto;'>" + label + "<br><span style='font-size:9px;'>⚡" + cost + textCd + " · " + hotkey + "</span></button>";
 }
 
 function renderDioVisuals(ctxB) {
