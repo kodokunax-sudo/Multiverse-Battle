@@ -1650,12 +1650,16 @@ function waystarDefeat() {
     waystarScreenFlash = 60; waystarScreenFlashColor = "#ff0000";
     for (var i = 0; i < 60; i++) spawnWaystarParticles(waystarPlayer.x, waystarPlayer.y, 1, "#ff3333", 10);
     setTimeout(function() {
-        stopWaystarFight();
-        if (window.MBOnlineWaystar && window.MBOnlineWaystar.active && typeof window.MBOnlineWaystar.onPlayerDefeated === 'function') {
-            window.MBOnlineWaystar.onPlayerDefeated();
-        }
         if (typeof playerHp !== 'undefined') playerHp = 0;
-        if (typeof window.MBMarkBossDeathForCinematic === "function") window.MBMarkBossDeathForCinematic();
+        var cleanupWaystar = function() {
+            stopWaystarFight();
+            if (window.MBOnlineWaystar && window.MBOnlineWaystar.active && typeof window.MBOnlineWaystar.onPlayerDefeated === 'function') {
+                window.MBOnlineWaystar.onPlayerDefeated();
+            }
+        };
+        var deferred = typeof window.MBMarkBossDeathForCinematic === "function"
+            && window.MBMarkBossDeathForCinematic(cleanupWaystar);
+        if (!deferred) cleanupWaystar();
         if (typeof defeat === 'function') defeat();
     }, 2500);
 }
