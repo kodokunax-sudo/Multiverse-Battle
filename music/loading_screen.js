@@ -1386,7 +1386,8 @@
                 "music/minecraft volume alpha - 11 - mice on venus.mp3",
                 "music/c418 sweden minecraft volume alpha.mp3",
                 "music/c418 aria math minecraft volume beta.mp3",
-                "music/[official] celeste original soundtrack - 02 - first steps.mp3"
+                "music/[official] celeste original soundtrack - 02 - first steps.mp3",
+                "music/sneaky-adventure(chosic.com).mp3"
             ];
             return musicPaths.some(function(item) { return path.indexOf(item) !== -1; }) ? "music" : "sounds";
         }
