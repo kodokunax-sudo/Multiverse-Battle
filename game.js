@@ -6066,8 +6066,22 @@ function mbFinishDeathCinematic(state) {
     if (state.body && state.body.style.pointerEvents === "none") {
         state.body.style.pointerEvents = state.previousPointerEvents;
     }
+    if (state.openedArenaOverlay && state.arenaOverlay) {
+        state.arenaOverlay.style.display = state.previousArenaDisplay;
+    }
     _mbDeathCinematicState = null;
     window.__mbDeathCinematicActive = false;
+
+    // Continue the defeat flow only after the arena cinematic has fully finished.
+    var onFinish = state.onFinish;
+    state.onFinish = null;
+    if (typeof onFinish === "function") {
+        window.setTimeout(function() {
+            try { onFinish(); } catch (error) {
+                console.error("[MB DEATH CINEMATIC] Ошибка продолжения поражения:", error);
+            }
+        }, 0);
+    }
 }
 
 function mbShowDeathCinematic(variant) {
@@ -6075,13 +6089,32 @@ function mbShowDeathCinematic(variant) {
         if (!document.body) return false;
         if (window.__mbDeathCinematicActive === true) return true;
 
+        // Boss defeat cinematics belong to the 400x500 battle arena, never the menu.
+        var arenaOverlay = document.getElementById("arenaOverlay");
+        var arenaCanvas = document.getElementById("arenaCanvas");
+        if (!arenaOverlay || !arenaCanvas) return false;
+
+        var previousArenaDisplay = arenaOverlay.style.display;
+        var openedArenaOverlay = false;
+        if (window.getComputedStyle(arenaOverlay).display === "none") {
+            arenaOverlay.style.display = "flex";
+            openedArenaOverlay = true;
+        }
+
+        var arenaRect = arenaCanvas.getBoundingClientRect();
+        if (!arenaRect || arenaRect.width < 20 || arenaRect.height < 20) {
+            if (openedArenaOverlay) arenaOverlay.style.display = previousArenaDisplay;
+            return false;
+        }
+
         if (!document.getElementById("mbDeathCinematicStyle")) {
             var style = document.createElement("style");
             style.id = "mbDeathCinematicStyle";
             style.textContent = [
                 "#mbDeathCinematicOverlay {",
-                " position:fixed;inset:0;z-index:1000002;display:flex;align-items:center;justify-content:center;",
-                " opacity:0;pointer-events:auto;transition:opacity 480ms ease;",
+                " position:fixed;inset:auto;z-index:1000002;display:flex;align-items:center;justify-content:center;",
+                " overflow:hidden;border-radius:12px;box-sizing:border-box;opacity:0;pointer-events:auto;",
+                " transition:opacity 480ms ease;",
                 " }",
                 "#mbDeathCinematicOverlay.mb-visible { opacity:1; }",
                 "#mbDeathCinematicOverlay.mb-hiding { opacity:0; }",
@@ -6094,9 +6127,9 @@ function mbShowDeathCinematic(variant) {
                 " backdrop-filter:grayscale(1) contrast(1.12);",
                 " }",
                 "#mbDeathCinematicOverlay .mb-death-cinematic-title {",
-                " color:#d6ceca;font-family:Georgia,'Times New Roman',serif;font-size:clamp(38px,10vw,82px);",
-                " font-weight:700;letter-spacing:.20em;text-align:center;text-transform:uppercase;",
-                " padding-left:.20em;text-shadow:0 2px 3px #000,0 0 16px rgba(120,0,0,.62),0 0 34px rgba(75,0,0,.55);",
+                " color:#d6ceca;font-family:Georgia,'Times New Roman',serif;font-size:58px;",
+                " font-weight:700;letter-spacing:.14em;text-align:center;text-transform:uppercase;",
+                " padding-left:.14em;max-width:100%;text-shadow:0 2px 3px #000,0 0 16px rgba(120,0,0,.62),0 0 34px rgba(75,0,0,.55);",
                 " }",
                 "#mbDeathCinematicOverlay.mb-monochrome .mb-death-cinematic-title {",
                 " color:#f4f4f4;text-shadow:0 2px 4px #000,0 0 24px rgba(255,255,255,.22);",
@@ -6111,17 +6144,27 @@ function mbShowDeathCinematic(variant) {
         overlay.className = variant === "monochrome" ? "mb-monochrome" : "mb-dark-souls";
         overlay.setAttribute("role", "alert");
         overlay.setAttribute("aria-label", "YOU DIED");
+        overlay.style.left = Math.round(arenaRect.left) + "px";
+        overlay.style.top = Math.round(arenaRect.top) + "px";
+        overlay.style.width = Math.round(arenaRect.width) + "px";
+        overlay.style.height = Math.round(arenaRect.height) + "px";
+
         var title = document.createElement("div");
         title.className = "mb-death-cinematic-title";
         title.textContent = "YOU DIED";
+        title.style.fontSize = Math.round(Math.max(22, Math.min(58, arenaRect.width * 0.135))) + "px";
         overlay.appendChild(title);
 
         var state = {
             body: document.body,
             overlay: overlay,
+            arenaOverlay: arenaOverlay,
+            openedArenaOverlay: openedArenaOverlay,
+            previousArenaDisplay: previousArenaDisplay,
             previousPointerEvents: document.body.style.pointerEvents,
             hideTimer: null,
-            removeTimer: null
+            removeTimer: null,
+            onFinish: null
         };
         _mbDeathCinematicState = state;
         state.body.style.pointerEvents = "none";
@@ -6286,8 +6329,10 @@ window.MBMarkBossDeathForCinematic = function() {
 };
 
 function defeat(isOrdinaryBattle) { 
-    var pendingBossDeathCinematic = window.__mbPendingBossDeathCinematic === true;
-    window.__mbPendingBossDeathCinematic = false;
+    var resumeAfterDeathCinematic = window.__mbDeathCinematicDefeatResume === true;
+    if (resumeAfterDeathCinematic) window.__mbDeathCinematicDefeatResume = false;
+    var pendingBossDeathCinematic = !resumeAfterDeathCinematic && window.__mbPendingBossDeathCinematic === true;
+    if (!resumeAfterDeathCinematic) window.__mbPendingBossDeathCinematic = false;
     var pucciForcedDeath = window.__mbPucciCollapseForcedDeath === true;
     if (pucciForcedDeath) window.__mbPucciCollapseForcedDeath = false;
     if (hpDecayInterval) { clearInterval(hpDecayInterval); hpDecayInterval = null; } 
@@ -6295,7 +6340,7 @@ function defeat(isOrdinaryBattle) {
     if (wave > highestWaveReached) highestWaveReached = wave;
     
     // ★★★ БЕЛОУС: 3% шанс воскрешения ★★★
-    if (!pucciForcedDeath && !resurrectedThisFight) {
+    if (!resumeAfterDeathCinematic && !pucciForcedDeath && !resurrectedThisFight) {
         for (let idx of team) {
             let cd = myCards[idx];
             if (cd?.name === "Белоус" && Math.random() < 0.03) {
@@ -6312,12 +6357,12 @@ function defeat(isOrdinaryBattle) {
         }
     }
     
-    if (!pucciForcedDeath && !resurrectedThisFight) { for (let idx of team) { let cd = myCards[idx]; if (cd?.ability?.type === 'resurrect' && Math.random() < cd.ability.chance * 1 && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) { playerHp = window.playerMaxHp || 100; resurrectedThisFight = true; sfxAbility(); showFloatingText("✨ Воскрешение!", "#2ecc71"); renderEnemy(); updatePlayerStats(); return; } } } 
-    var currentEnemyIsBoss = isOrdinaryBattle === true &&
-        typeof currentEnemy !== "undefined" && currentEnemy && currentEnemy.isBoss === true;
-    var bossDeathCinematicEligible = !pucciForcedDeath && !mbIsDeathCinematicTrainingMode() &&
-        (pendingBossDeathCinematic || currentEnemyIsBoss);
-    var deathCinematicTriggered = false;
+    if (!resumeAfterDeathCinematic && !pucciForcedDeath && !resurrectedThisFight) { for (let idx of team) { let cd = myCards[idx]; if (cd?.ability?.type === 'resurrect' && Math.random() < cd.ability.chance * 1 && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) { playerHp = window.playerMaxHp || 100; resurrectedThisFight = true; sfxAbility(); showFloatingText("✨ Воскрешение!", "#2ecc71"); renderEnemy(); updatePlayerStats(); return; } } } 
+    // Only boss-arena defeat markers may trigger this scene. Ordinary menu-side
+    // defeats must never launch a cinematic over the main game screen.
+    var bossDeathCinematicEligible = !resumeAfterDeathCinematic && !pucciForcedDeath &&
+        !mbIsDeathCinematicTrainingMode() && pendingBossDeathCinematic;
+    var deathCinematicTriggered = resumeAfterDeathCinematic;
     var hasGuaranteedDarkSoulsDeath = Number(darkSoulsGuaranteedDeaths) > 0;
     if (bossDeathCinematicEligible) {
         if (hasGuaranteedDarkSoulsDeath) {
@@ -6340,6 +6385,13 @@ function defeat(isOrdinaryBattle) {
                 catch (monochromeError) {}
             }
         }
+    }
+    if (deathCinematicTriggered && !resumeAfterDeathCinematic && _mbDeathCinematicState) {
+        _mbDeathCinematicState.onFinish = function() {
+            window.__mbDeathCinematicDefeatResume = true;
+            defeat(isOrdinaryBattle);
+        };
+        return;
     }
     if (!deathCinematicTriggered && typeof window.MBPlayRandomDeathSound === "function") {
         try { window.MBPlayRandomDeathSound(); } catch (deathSoundError) {}
