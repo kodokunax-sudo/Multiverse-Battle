@@ -5168,17 +5168,25 @@ function mbScheduleAutoSkipDefeatedBoss(bossWave, isUniqueBoss) {
 }
 
 // Early progression difficulty curve. Returns the remaining enemy strength multiplier.
+// The assistance is strongest on rebirth 0 and fades by 20% of its base effect per rebirth.
+// From rebirth 5 onward, early enemies use their normal strength.
 function getWaveEnemyStrengthMultiplier(targetWave, isBossEncounter) {
     var w = Math.max(1, Math.floor(Number(targetWave) || 1));
+    var rebirths = Math.max(0, Math.floor(Number(rebirthCount) || 0));
+    var assistanceFactor = Math.max(0, 1 - rebirths / 5);
+
     if (w <= 100) {
-        // The two dedicated early arena bosses receive a separate 35% reduction.
-        if (isBossEncounter && (w === 50 || w === 100)) return 0.65;
-        return 0.5;
+        // On rebirth 0 regular enemies are reduced by 80%;
+        // dedicated arena bosses on waves 50 and 100 are reduced by 65%.
+        var baseWeakness = isBossEncounter && (w === 50 || w === 100) ? 0.65 : 0.80;
+        return 1 - baseWeakness * assistanceFactor;
     }
     if (w >= 200) return 1;
-    // Ease the early-game assistance out: wave 150 is exactly 12% weaker than normal.
-    var remainingWeakness = 0.35 * Math.pow(12 / 35, (w - 100) / 50);
-    return 1 - remainingWeakness;
+
+    // Ease the rebirth-scaled early-game assistance out between waves 100 and 200.
+    // On rebirth 0 wave 150 is about 27.4% weaker than normal.
+    var remainingWeakness = 0.80 * Math.pow(12 / 35, (w - 100) / 50);
+    return 1 - remainingWeakness * assistanceFactor;
 }
 window.MBGetWaveEnemyStrengthMultiplier = getWaveEnemyStrengthMultiplier;
 window.MBAdvanceActiveCheckpointToHighest = mbAdvanceActiveCheckpointToHighest;
