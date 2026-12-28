@@ -2066,7 +2066,7 @@ function triggerQTEStart() {
             spawnLivingStoneText(200, 250, "СЛИШКОМ МЕДЛЕННО!", "#ff0000", 180);
             livingStoneScreenFlash = 40; livingStoneScreenFlashColor = "#ff0000";
             if (typeof playArenaSound === 'function') playArenaSound(40, 'sawtooth', 2.0, 0.4);
-            setTimeout(function() { stopLivingStoneFight(); livingStoneDefeat(); }, 1500);
+            setTimeout(function() { livingStoneDefeat(); }, 1500);
             return;
         }
         triggerQTEFinish();
@@ -2295,9 +2295,11 @@ function livingStoneDefeat() {
     livingStoneScreenFlash = 40; livingStoneScreenFlashColor = "#ff0000";
     if (typeof playArenaSound === 'function') playArenaSound(40, 'sawtooth', 2.5, 0.3);
     setTimeout(function() {
-        stopLivingStoneFight();
         if (typeof playerHp !== 'undefined') playerHp = 0;
-        if (typeof window.MBMarkBossDeathForCinematic === "function") window.MBMarkBossDeathForCinematic();
+        var cleanupLivingStone = function() { stopLivingStoneFight(); };
+        var deferred = typeof window.MBMarkBossDeathForCinematic === "function"
+            && window.MBMarkBossDeathForCinematic(cleanupLivingStone);
+        if (!deferred) cleanupLivingStone();
         if (typeof defeat === 'function') defeat();
     }, 2500);
 }
