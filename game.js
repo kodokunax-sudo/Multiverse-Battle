@@ -10,6 +10,7 @@ var MB_DEATH_CINEMATIC_INPUT_EVENTS = [
 if (typeof window !== "undefined") {
     window.__mbDeathCinematicActive = false;
     window.__mbPendingBossDeathCinematic = false;
+    window.__mbPendingBossDeathCleanup = null;
     MB_DEATH_CINEMATIC_INPUT_EVENTS.forEach(function(eventName) {
         window.addEventListener(eventName, function(event) {
             if (window.__mbDeathCinematicActive !== true) return;
@@ -6063,16 +6064,10 @@ var _mbDeathCinematicState = null;
 function mbFinishDeathCinematic(state) {
     if (!state || _mbDeathCinematicState !== state) return;
     if (state.overlay && state.overlay.parentNode) state.overlay.parentNode.removeChild(state.overlay);
-    if (state.body && state.body.style.pointerEvents === "none") {
-        state.body.style.pointerEvents = state.previousPointerEvents;
-    }
-    if (state.openedArenaOverlay && state.arenaOverlay) {
-        state.arenaOverlay.style.display = state.previousArenaDisplay;
-    }
     _mbDeathCinematicState = null;
     window.__mbDeathCinematicActive = false;
 
-    // Continue the defeat flow only after the arena cinematic has fully finished.
+    // Run normal defeat cleanup only after the overlay has faded away.
     var onFinish = state.onFinish;
     state.onFinish = null;
     if (typeof onFinish === "function") {
@@ -6086,26 +6081,15 @@ function mbFinishDeathCinematic(state) {
 
 function mbShowDeathCinematic(variant) {
     try {
-        if (!document.body) return false;
-        if (window.__mbDeathCinematicActive === true) return true;
+        if (!document.body || window.__mbDeathCinematicActive === true) return false;
 
-        // Boss defeat cinematics belong to the 400x500 battle arena, never the menu.
+        // The death screen must sit exactly over the live boss arena.
         var arenaOverlay = document.getElementById("arenaOverlay");
         var arenaCanvas = document.getElementById("arenaCanvas");
-        if (!arenaOverlay || !arenaCanvas) return false;
-
-        var previousArenaDisplay = arenaOverlay.style.display;
-        var openedArenaOverlay = false;
-        if (window.getComputedStyle(arenaOverlay).display === "none") {
-            arenaOverlay.style.display = "flex";
-            openedArenaOverlay = true;
-        }
+        if (!arenaOverlay || !arenaCanvas || window.getComputedStyle(arenaOverlay).display === "none") return false;
 
         var arenaRect = arenaCanvas.getBoundingClientRect();
-        if (!arenaRect || arenaRect.width < 20 || arenaRect.height < 20) {
-            if (openedArenaOverlay) arenaOverlay.style.display = previousArenaDisplay;
-            return false;
-        }
+        if (!arenaRect || arenaRect.width < 40 || arenaRect.height < 60) return false;
 
         if (!document.getElementById("mbDeathCinematicStyle")) {
             var style = document.createElement("style");
@@ -6113,28 +6097,32 @@ function mbShowDeathCinematic(variant) {
             style.textContent = [
                 "#mbDeathCinematicOverlay {",
                 " position:fixed;inset:auto;z-index:1000002;display:flex;align-items:center;justify-content:center;",
-                " overflow:hidden;border-radius:12px;box-sizing:border-box;opacity:0;pointer-events:auto;",
-                " transition:opacity 480ms ease;",
+                " overflow:hidden;border-radius:12px;box-sizing:border-box;opacity:0;pointer-events:none;",
+                " background:rgba(0,0,0,.10);",
+                " -webkit-backdrop-filter:grayscale(.72) brightness(.66) contrast(1.05);",
+                " backdrop-filter:grayscale(.72) brightness(.66) contrast(1.05);",
+                " transition:opacity .82s ease;",
                 " }",
                 "#mbDeathCinematicOverlay.mb-visible { opacity:1; }",
                 "#mbDeathCinematicOverlay.mb-hiding { opacity:0; }",
-                "#mbDeathCinematicOverlay.mb-dark-souls {",
-                " background:radial-gradient(ellipse at center,rgba(62,12,12,.48) 0%,rgba(10,3,3,.92) 62%,#000 100%);",
+                "#mbDeathCinematicOverlay .mb-death-cinematic-band {",
+                " position:absolute;left:0;right:0;top:40%;height:20%;display:flex;align-items:center;justify-content:center;",
+                " background:linear-gradient(90deg,rgba(0,0,0,0),rgba(0,0,0,.72) 12%,rgba(0,0,0,.78) 50%,rgba(0,0,0,.72) 88%,rgba(0,0,0,0));",
+                " opacity:0;transform:scaleY(.88);transition:opacity .9s ease,transform .9s ease;",
                 " }",
-                "#mbDeathCinematicOverlay.mb-monochrome {",
-                " background:rgba(0,0,0,.14);",
-                " -webkit-backdrop-filter:grayscale(1) contrast(1.12);",
-                " backdrop-filter:grayscale(1) contrast(1.12);",
-                " }",
+                "#mbDeathCinematicOverlay.mb-visible .mb-death-cinematic-band { opacity:1;transform:scaleY(1); }",
                 "#mbDeathCinematicOverlay .mb-death-cinematic-title {",
-                " color:#d6ceca;font-family:Georgia,'Times New Roman',serif;font-size:58px;",
-                " font-weight:700;letter-spacing:.14em;text-align:center;text-transform:uppercase;",
-                " padding-left:.14em;max-width:100%;text-shadow:0 2px 3px #000,0 0 16px rgba(120,0,0,.62),0 0 34px rgba(75,0,0,.55);",
+                " margin:0;padding:0 .12em;max-width:100%;box-sizing:border-box;",
+                " color:#a51b26;font-family:Georgia,'Times New Roman',serif;font-weight:500;",
+                " letter-spacing:.12em;text-align:center;white-space:nowrap;text-transform:uppercase;",
+                " text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 12px rgba(95,0,0,.42);",
+                " opacity:0;transform:translateY(5px);transition:opacity .95s ease .12s,transform .95s ease .12s;",
                 " }",
+                "#mbDeathCinematicOverlay.mb-visible .mb-death-cinematic-title { opacity:1;transform:translateY(0); }",
                 "#mbDeathCinematicOverlay.mb-monochrome .mb-death-cinematic-title {",
-                " color:#f4f4f4;text-shadow:0 2px 4px #000,0 0 24px rgba(255,255,255,.22);",
+                " color:#f0f0f0;text-shadow:0 1px 3px #000,0 0 18px rgba(255,255,255,.2);",
                 " }",
-                "@media(prefers-reduced-motion:reduce){#mbDeathCinematicOverlay{transition:none!important;}}"
+                "@media(prefers-reduced-motion:reduce){#mbDeathCinematicOverlay,#mbDeathCinematicOverlay *{transition:none!important;}}"
             ].join("\n");
             (document.head || document.documentElement).appendChild(style);
         }
@@ -6149,27 +6137,24 @@ function mbShowDeathCinematic(variant) {
         overlay.style.width = Math.round(arenaRect.width) + "px";
         overlay.style.height = Math.round(arenaRect.height) + "px";
 
+        var band = document.createElement("div");
+        band.className = "mb-death-cinematic-band";
         var title = document.createElement("div");
         title.className = "mb-death-cinematic-title";
         title.textContent = "YOU DIED";
-        title.style.fontSize = Math.round(Math.max(22, Math.min(58, arenaRect.width * 0.135))) + "px";
-        overlay.appendChild(title);
+        title.style.fontSize = Math.round(Math.max(21, Math.min(52, arenaRect.width * 0.125))) + "px";
+        band.appendChild(title);
+        overlay.appendChild(band);
 
         var state = {
-            body: document.body,
             overlay: overlay,
-            arenaOverlay: arenaOverlay,
-            openedArenaOverlay: openedArenaOverlay,
-            previousArenaDisplay: previousArenaDisplay,
-            previousPointerEvents: document.body.style.pointerEvents,
             hideTimer: null,
             removeTimer: null,
             onFinish: null
         };
         _mbDeathCinematicState = state;
-        state.body.style.pointerEvents = "none";
         window.__mbDeathCinematicActive = true;
-        state.body.appendChild(overlay);
+        document.body.appendChild(overlay);
 
         var revealCinematic = function() {
             if (_mbDeathCinematicState === state) overlay.classList.add("mb-visible");
@@ -6187,11 +6172,86 @@ function mbShowDeathCinematic(variant) {
             overlay.classList.add("mb-hiding");
             state.removeTimer = setTimeout(function() {
                 mbFinishDeathCinematic(state);
-            }, 550);
-        }, 2600);
+            }, 850);
+        }, 3000);
         return true;
     } catch (error) {
         console.warn("[MB DEATH CINEMATIC] Ошибка показа:", error);
+        return false;
+    }
+}
+
+function mbPlayDarkSoulsDeathSound() {
+    try {
+        var soundMaster = typeof arenaSettings !== "undefined" && arenaSettings &&
+            Number.isFinite(Number(arenaSettings.soundVolume))
+            ? Math.max(0, Math.min(1, Number(arenaSettings.soundVolume))) : 1;
+        var globalVolume = typeof arenaSettings !== "undefined" && arenaSettings &&
+            Number.isFinite(Number(arenaSettings.volume))
+            ? Math.max(0, Math.min(1, Number(arenaSettings.volume))) : 0.2;
+        if (soundMaster <= 0.001 || globalVolume <= 0.001) return false;
+
+        var audioContext = null;
+        if (typeof arenaAudioCtx !== "undefined" && arenaAudioCtx) audioContext = arenaAudioCtx;
+        if (!audioContext) {
+            var AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioContextClass) audioContext = new AudioContextClass();
+        }
+        if (!audioContext) return false;
+
+        var play = function() {
+            if (!audioContext || audioContext.state !== "running") return;
+            var now = audioContext.currentTime;
+            var master = audioContext.createGain();
+            master.gain.setValueAtTime(Math.max(0.001, Math.min(1, soundMaster * globalVolume * 0.82)), now);
+            master.connect(audioContext.destination);
+
+            var addVoice = function(type, fromHz, toHz, delay, duration, level) {
+                var oscillator = audioContext.createOscillator();
+                var envelope = audioContext.createGain();
+                var startAt = now + delay;
+                var endAt = startAt + duration;
+                oscillator.type = type;
+                oscillator.frequency.setValueAtTime(fromHz, startAt);
+                oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, toHz), endAt);
+                envelope.gain.setValueAtTime(0.0001, startAt);
+                envelope.gain.exponentialRampToValueAtTime(Math.max(0.0002, level), startAt + Math.min(0.09, duration * 0.18));
+                envelope.gain.exponentialRampToValueAtTime(0.0001, endAt);
+                oscillator.connect(envelope);
+                envelope.connect(master);
+                oscillator.start(startAt);
+                oscillator.stop(endAt + 0.03);
+                oscillator.onended = function() {
+                    try { oscillator.disconnect(); envelope.disconnect(); } catch (e) {}
+                };
+            };
+
+            // Original low, descending death sting. It is generated locally,
+            // so it does not depend on a missing external MP3 asset.
+            addVoice("sawtooth", 92, 38, 0, 1.32, 0.30);
+            addVoice("triangle", 184, 76, 0.04, 1.22, 0.42);
+            addVoice("sine", 276, 138, 0.10, 0.92, 0.30);
+            addVoice("sine", 414, 207, 0.19, 0.64, 0.12);
+            window.setTimeout(function() {
+                try { master.disconnect(); } catch (e) {}
+            }, 1650);
+        };
+
+        if (audioContext.state === "suspended") {
+            var resumeRequest = audioContext.resume();
+            if (resumeRequest && typeof resumeRequest.then === "function") {
+                resumeRequest.then(play).catch(function(error) {
+                    console.warn("[MB DARK SOULS DEATH] Не удалось включить аудио:", error);
+                });
+            } else {
+                play();
+            }
+        } else {
+            play();
+        }
+        return true;
+    } catch (error) {
+        console.warn("[MB DARK SOULS DEATH] Ошибка звука:", error);
         return false;
     }
 }
@@ -6251,9 +6311,7 @@ window.MBShowMonochromeDeath = function() {
 
 window.MBShowDarkSoulsDeath = function() {
     var overlayShown = mbShowDeathCinematic("dark-souls");
-    if (overlayShown) {
-        mbPlayDeathCinematicSound("meme_sound/Dark Souls  You Died  Sound Effect.mp3", "DARK SOULS DEATH");
-    }
+    if (overlayShown) mbPlayDarkSoulsDeathSound();
     return overlayShown;
 };
 
@@ -6322,8 +6380,9 @@ function mbIsDeathCinematicTrainingMode() {
     }
 }
 
-window.MBMarkBossDeathForCinematic = function() {
+window.MBMarkBossDeathForCinematic = function(onCleanup) {
     if (window.__mbPucciCollapseForcedDeath === true || mbIsDeathCinematicTrainingMode()) return false;
+    window.__mbPendingBossDeathCleanup = typeof onCleanup === "function" ? onCleanup : null;
     window.__mbPendingBossDeathCinematic = true;
     return true;
 };
@@ -6332,7 +6391,12 @@ function defeat(isOrdinaryBattle) {
     var resumeAfterDeathCinematic = window.__mbDeathCinematicDefeatResume === true;
     if (resumeAfterDeathCinematic) window.__mbDeathCinematicDefeatResume = false;
     var pendingBossDeathCinematic = !resumeAfterDeathCinematic && window.__mbPendingBossDeathCinematic === true;
-    if (!resumeAfterDeathCinematic) window.__mbPendingBossDeathCinematic = false;
+    var pendingBossDeathCleanup = !resumeAfterDeathCinematic && typeof window.__mbPendingBossDeathCleanup === "function"
+        ? window.__mbPendingBossDeathCleanup : null;
+    if (!resumeAfterDeathCinematic) {
+        window.__mbPendingBossDeathCinematic = false;
+        window.__mbPendingBossDeathCleanup = null;
+    }
     var pucciForcedDeath = window.__mbPucciCollapseForcedDeath === true;
     if (pucciForcedDeath) window.__mbPucciCollapseForcedDeath = false;
     if (hpDecayInterval) { clearInterval(hpDecayInterval); hpDecayInterval = null; } 
@@ -6344,6 +6408,7 @@ function defeat(isOrdinaryBattle) {
         for (let idx of team) {
             let cd = myCards[idx];
             if (cd?.name === "Белоус" && Math.random() < 0.03) {
+                if (pendingBossDeathCleanup) { try { pendingBossDeathCleanup(); } catch (cleanupError) {} pendingBossDeathCleanup = null; }
                 playerHp = window.playerMaxHp || 100;
                 resurrectedThisFight = true;
                 if (typeof sfxAbility === 'function') sfxAbility();
@@ -6357,7 +6422,7 @@ function defeat(isOrdinaryBattle) {
         }
     }
     
-    if (!resumeAfterDeathCinematic && !pucciForcedDeath && !resurrectedThisFight) { for (let idx of team) { let cd = myCards[idx]; if (cd?.ability?.type === 'resurrect' && Math.random() < cd.ability.chance * 1 && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) { playerHp = window.playerMaxHp || 100; resurrectedThisFight = true; sfxAbility(); showFloatingText("✨ Воскрешение!", "#2ecc71"); renderEnemy(); updatePlayerStats(); return; } } } 
+    if (!resumeAfterDeathCinematic && !pucciForcedDeath && !resurrectedThisFight) { for (let idx of team) { let cd = myCards[idx]; if (cd?.ability?.type === 'resurrect' && Math.random() < cd.ability.chance * 1 && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) { if (pendingBossDeathCleanup) { try { pendingBossDeathCleanup(); } catch (cleanupError) {} pendingBossDeathCleanup = null; } playerHp = window.playerMaxHp || 100; resurrectedThisFight = true; sfxAbility(); showFloatingText("✨ Воскрешение!", "#2ecc71"); renderEnemy(); updatePlayerStats(); return; } } } 
     // Only boss-arena defeat markers may trigger this scene. Ordinary menu-side
     // defeats must never launch a cinematic over the main game screen.
     var bossDeathCinematicEligible = !resumeAfterDeathCinematic && !pucciForcedDeath &&
@@ -6388,10 +6453,22 @@ function defeat(isOrdinaryBattle) {
     }
     if (deathCinematicTriggered && !resumeAfterDeathCinematic && _mbDeathCinematicState) {
         _mbDeathCinematicState.onFinish = function() {
+            if (pendingBossDeathCleanup) {
+                try { pendingBossDeathCleanup(); } catch (cleanupError) {
+                    console.error("[MB DEATH CINEMATIC] Ошибка остановки арены:", cleanupError);
+                }
+                pendingBossDeathCleanup = null;
+            }
             window.__mbDeathCinematicDefeatResume = true;
             defeat(isOrdinaryBattle);
         };
         return;
+    }
+    if (pendingBossDeathCleanup) {
+        try { pendingBossDeathCleanup(); } catch (cleanupError) {
+            console.error("[MB DEATH CINEMATIC] Ошибка остановки арены:", cleanupError);
+        }
+        pendingBossDeathCleanup = null;
     }
     if (!deathCinematicTriggered && typeof window.MBPlayRandomDeathSound === "function") {
         try { window.MBPlayRandomDeathSound(); } catch (deathSoundError) {}
