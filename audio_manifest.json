@@ -1,6 +1,6 @@
 {
-  "version": "a0ebc3fc627c7a6779537bca5eb8a66e971b041e",
-  "generatedAt": "2026-12-26T14:08:27.424909+00:00",
+  "version": "42c38c758bf694810b0abc40cd0d9c2373266526",
+  "generatedAt": "2026-12-28T16:43:47.168960+00:00",
   "paths": [
     "kaido/Kaido dragon ost.mp3",
     "kaido/Атака рывок.mp3",
@@ -61,6 +61,7 @@
     "music/Minecraft Volume Alpha - 11 - Mice on Venus.mp3",
     "music/Ost пуччи.mp3",
     "music/shop.mp3",
+    "music/Sneaky-Adventure(chosic.com).mp3",
     "music/Trap.mp3",
     "music/анти спираль.mp3",
     "music/Звезда.mp3",
@@ -140,6 +141,7 @@
     "music/Minecraft Volume Alpha - 11 - Mice on Venus.mp3": "3d484a735c54e05f857f9ea10fa0a356c943f654",
     "music/Ost пуччи.mp3": "a245106e3178b06e08d32a04e89061df3ff4775c",
     "music/shop.mp3": "d2e908c4dde8e995ca2060cd86300b4bb84cf9f8",
+    "music/Sneaky-Adventure(chosic.com).mp3": "5690bf83191883d32f24a009ecf2444bb1d1d2a9",
     "music/Trap.mp3": "319afd1a79c0af1e4b8ef39455d849015fa6e6a5",
     "music/анти спираль.mp3": "3be763ab29a81ce091620ae09f6b22179b7c399f",
     "music/Звезда.mp3": "5273d9c005bfd9f2c2adfb60521071edc21d48a7",
