@@ -6174,7 +6174,7 @@ function mbShowDeathCinematic(variant) {
             state.removeTimer = setTimeout(function() {
                 mbFinishDeathCinematic(state);
             }, 850);
-        }, 3000);
+        }, 5150);
         return true;
     } catch (error) {
         console.warn("[MB DEATH CINEMATIC] Ошибка показа:", error);
@@ -6191,22 +6191,19 @@ function mbPlayDarkSoulsDeathSound() {
             Number.isFinite(Number(arenaSettings.volume))
             ? Math.max(0, Math.min(1, Number(arenaSettings.volume))) : 0.2;
         if (soundMaster <= 0.001 || globalVolume <= 0.001) return false;
-
-        var audioContext = null;
-        if (typeof arenaAudioCtx !== "undefined" && arenaAudioCtx) audioContext = arenaAudioCtx;
-        if (!audioContext) {
-            var AudioContextClass = window.AudioContext || window.webkitAudioContext;
-            if (AudioContextClass) audioContext = new AudioContextClass();
+        var AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return false;
+        var audioContext = (typeof arenaAudioCtx !== "undefined" && arenaAudioCtx &&
+            arenaAudioCtx.state !== "closed") ? arenaAudioCtx : new AudioContextClass();
+        if (typeof arenaAudioCtx !== "undefined" && audioContext !== arenaAudioCtx) {
+            try { arenaAudioCtx = audioContext; } catch (e) {}
         }
-        if (!audioContext) return false;
-
         var play = function() {
-            if (!audioContext || audioContext.state !== "running") return;
+            if (!audioContext || audioContext.state !== "running") return false;
             var now = audioContext.currentTime;
             var master = audioContext.createGain();
-            master.gain.setValueAtTime(Math.max(0.001, Math.min(1, soundMaster * globalVolume * 0.82)), now);
+            master.gain.setValueAtTime(Math.max(0.001, Math.min(1, soundMaster * globalVolume * 2.8)), now);
             master.connect(audioContext.destination);
-
             var addVoice = function(type, fromHz, toHz, delay, duration, level) {
                 var oscillator = audioContext.createOscillator();
                 var envelope = audioContext.createGain();
@@ -6226,30 +6223,26 @@ function mbPlayDarkSoulsDeathSound() {
                     try { oscillator.disconnect(); envelope.disconnect(); } catch (e) {}
                 };
             };
-
-            // Original low, descending death sting. It is generated locally,
-            // so it does not depend on a missing external MP3 asset.
-            addVoice("sawtooth", 92, 38, 0, 1.32, 0.30);
-            addVoice("triangle", 184, 76, 0.04, 1.22, 0.42);
-            addVoice("sine", 276, 138, 0.10, 0.92, 0.30);
-            addVoice("sine", 414, 207, 0.19, 0.64, 0.12);
+            // Distinct, audible descending death sting, generated locally.
+            addVoice("sawtooth", 110, 42, 0, 1.55, 0.62);
+            addVoice("triangle", 220, 84, 0.035, 1.48, 0.72);
+            addVoice("sine", 330, 165, 0.09, 1.12, 0.46);
+            addVoice("sine", 495, 247, 0.18, 0.78, 0.24);
             window.setTimeout(function() {
                 try { master.disconnect(); } catch (e) {}
-            }, 1650);
+            }, 1900);
+            return true;
         };
-
-        if (audioContext.state === "suspended") {
+        if (audioContext.state === "suspended" || audioContext.state === "interrupted") {
             var resumeRequest = audioContext.resume();
             if (resumeRequest && typeof resumeRequest.then === "function") {
-                resumeRequest.then(play).catch(function(error) {
+                resumeRequest.then(function() {
+                    if (!play()) console.warn("[MB DARK SOULS DEATH] AudioContext не перешёл в running.");
+                }).catch(function(error) {
                     console.warn("[MB DARK SOULS DEATH] Не удалось включить аудио:", error);
                 });
-            } else {
-                play();
-            }
-        } else {
-            play();
-        }
+            } else play();
+        } else play();
         return true;
     } catch (error) {
         console.warn("[MB DARK SOULS DEATH] Ошибка звука:", error);
