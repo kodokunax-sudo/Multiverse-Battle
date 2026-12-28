@@ -154,6 +154,12 @@
         "  touch-action:manipulation;",
         "  -webkit-appearance:none;appearance:none;",
         "}",
+        ".btn-super." + ICON_CLASS + " > .mb-super-icon-art, .btn-void." + ICON_CLASS + " > .mb-super-icon-art {",
+        "  position:absolute!important;inset:0!important;width:100%!important;height:100%!important;",
+        "  max-width:none!important;max-height:none!important;object-fit:contain!important;",
+        "  display:block!important;z-index:0!important;pointer-events:none!important;",
+        "}",
+        "}",
         ".btn-super." + ICON_CLASS + ", .btn-void." + ICON_CLASS + " {",
         "  transform-origin:center;will-change:transform,filter;",
         "  transition:transform 150ms cubic-bezier(.2,.8,.2,1),filter 180ms ease;",
@@ -630,6 +636,8 @@
     }
 
     function clearIcon(button) {
+        var oldIconArt = button.querySelector(".mb-super-icon-art");
+        if (oldIconArt) oldIconArt.remove();
         button.classList.remove(ICON_CLASS, COOLDOWN_CLASS, EMPTY_CLASS, READY_CLASS);
         button.style.removeProperty("--mb-super-icon-image");
         button.style.removeProperty("--mb-super-icon-background");
@@ -699,6 +707,18 @@
                     : buttonConfig.image);
             var imageUrl = PRELOADED_IMAGE_URLS[selectedImage] || encodeAssetRequestPath(selectedImage);
             button.style.setProperty("--mb-super-icon-image", 'url("' + imageUrl.replace(/"/g, "") + '")');
+            var iconArt = button.querySelector(".mb-super-icon-art");
+            if (!iconArt) {
+                iconArt = document.createElement("img");
+                iconArt.className = "mb-super-icon-art";
+                iconArt.alt = "";
+                iconArt.setAttribute("aria-hidden", "true");
+                button.insertBefore(iconArt, button.firstChild);
+            }
+            if (iconArt.getAttribute("data-mb-icon-path") !== selectedImage) {
+                iconArt.setAttribute("data-mb-icon-path", selectedImage);
+                iconArt.src = imageUrl;
+            }
             if (buttonConfig.backgroundColor) {
                 button.style.setProperty("--mb-super-icon-background", buttonConfig.backgroundColor);
             } else {
