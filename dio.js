@@ -1330,7 +1330,23 @@ function updateDioAggressiveBlocks(ctxB) {
         }
     }
 }
+function ensureDioSkillIconStyles() {
+    if (document.getElementById("mbDioSkillIconStyles")) return;
+    var style = document.createElement("style");
+    style.id = "mbDioSkillIconStyles";
+    style.textContent = [
+        "#dioOverHeavenPanel .mb-dio-skill-button {position:relative!important;overflow:hidden!important;isolation:isolate;min-height:64px!important;padding:4px 2px!important;display:flex!important;align-items:center!important;justify-content:center!important;}",
+        "#dioOverHeavenPanel .mb-dio-skill-art {position:absolute!important;inset:1px!important;width:calc(100% - 2px)!important;height:calc(100% - 2px)!important;max-width:none!important;max-height:none!important;object-fit:contain!important;display:block!important;z-index:0!important;pointer-events:none!important;}",
+        "#dioOverHeavenPanel .mb-dio-skill-shade {position:absolute!important;inset:0!important;background:linear-gradient(180deg,rgba(8,7,17,.12),rgba(8,7,17,.74))!important;z-index:1!important;pointer-events:none!important;}",
+        "#dioOverHeavenPanel .mb-dio-skill-copy {position:relative!important;z-index:2!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;width:100%!important;color:#fff!important;font-size:10px!important;font-weight:900!important;line-height:1.05!important;text-align:center!important;text-shadow:0 1px 3px #000,0 0 5px #000!important;pointer-events:none!important;}",
+        "#dioOverHeavenPanel .mb-dio-skill-copy small {font-size:9px!important;line-height:1!important;font-weight:900!important;}",
+        "#dioOverHeavenPanel .mb-dio-skill-button:disabled {opacity:.78!important;filter:none!important;}"
+    ].join("\n");
+    (document.head || document.documentElement).appendChild(style);
+}
+
 function ensureDioPanel() {
+    ensureDioSkillIconStyles();
     var panel = document.getElementById("dioOverHeavenPanel");
     if (!panel) {
         panel = document.createElement("div");
@@ -1396,10 +1412,17 @@ function dioButton(label,key,cost,cooldown,cd,slot,imagePath) {
     var disabled = cd > 0 || (_superState.dioEnergy || 0) < cost || !isDioOverHeavenMain() || mudaTargetMissing;
     var textCd = cd > 0 ? " · "+Math.ceil(cd)+"с" : "";
     var hotkey = ({1:"E",2:"R",3:"F",4:"G",5:"C"})[slot] || "";
-    var background = imagePath
-        ? "linear-gradient(rgba(12,9,20,.40),rgba(12,9,20,.62)),url('" + encodeURI(imagePath).replace(/'/g, "%27") + "') center/cover no-repeat"
-        : (disabled ? "#333" : "linear-gradient(135deg,#33214f,#8064a8)");
-    return "<button type='button' data-mb-skill-slot='" + slot + "' title='Клавиша: " + hotkey + "' onclick=\"dioUseSkill('" + key + "')\" " + (disabled ? "disabled" : "") + " style='width:100%;min-width:0;padding:6px 1px;border-radius:9px;border:1px solid #bca5ff;background:" + background + ";color:white;font-size:10px;font-weight:900;line-height:1.05;text-shadow:0 1px 3px #000,0 0 5px #000;touch-action:manipulation;pointer-events:auto;'>" + label + "<br><span style='font-size:9px;'>⚡" + cost + textCd + " · " + hotkey + "</span></button>";
+    var imageMarkup = imagePath
+        ? "<img class='mb-dio-skill-art' alt='' aria-hidden='true' src='" + encodeURI(imagePath).replace(/'/g, "%27") + "'><span class='mb-dio-skill-shade' aria-hidden='true'></span>"
+        : "";
+    var buttonClass = imagePath ? "mb-dio-skill-button" : "";
+    var background = disabled ? "#292536" : "linear-gradient(135deg,#33214f,#8064a8)";
+    return "<button type='button' " + (buttonClass ? "class='" + buttonClass + "' " : "") +
+        "data-mb-skill-slot='" + slot + "' title='Клавиша: " + hotkey + "' onclick=\\\"dioUseSkill('" + key + "')\\\" " +
+        (disabled ? "disabled" : "") +
+        " style='width:100%;min-width:0;min-height:64px;padding:4px 2px;border-radius:9px;border:1px solid #bca5ff;background:" + background + ";color:white;font-size:10px;font-weight:900;line-height:1.05;text-shadow:0 1px 3px #000,0 0 5px #000;touch-action:manipulation;pointer-events:auto;'>" +
+        imageMarkup + "<span class='mb-dio-skill-copy'>" + label +
+        "<small>⚡" + cost + textCd + " · " + hotkey + "</small></span></button>";
 }
 
 function renderDioVisuals(ctxB) {
