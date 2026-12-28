@@ -1418,7 +1418,7 @@ function dioButton(label,key,cost,cooldown,cd,slot,imagePath) {
     var buttonClass = imagePath ? "mb-dio-skill-button" : "";
     var background = disabled ? "#292536" : "linear-gradient(135deg,#33214f,#8064a8)";
     return "<button type='button' " + (buttonClass ? "class='" + buttonClass + "' " : "") +
-        "data-mb-skill-slot='" + slot + "' title='Клавиша: " + hotkey + "' onclick=\\\"dioUseSkill('" + key + "')\\\" " +
+        "data-mb-skill-slot='" + slot + "' title='Клавиша: " + hotkey + "' onclick=\"dioUseSkill('" + key + "')\\\" " +
         (disabled ? "disabled" : "") +
         " style='width:100%;min-width:0;min-height:64px;padding:4px 2px;border-radius:9px;border:1px solid #bca5ff;background:" + background + ";color:white;font-size:10px;font-weight:900;line-height:1.05;text-shadow:0 1px 3px #000,0 0 5px #000;touch-action:manipulation;pointer-events:auto;'>" +
         imageMarkup + "<span class='mb-dio-skill-copy'>" + label +
