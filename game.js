@@ -3869,7 +3869,8 @@ const MENU_MUSIC_TRACKS = [
     "music/Minecraft Volume Alpha - 11 - Mice on Venus.mp3",
     "music/C418 Sweden Minecraft Volume Alpha.mp3",
     "music/C418 Aria Math Minecraft Volume Beta.mp3",
-    "music/[Official] Celeste Original Soundtrack - 02 - First Steps.mp3"
+    "music/[Official] Celeste Original Soundtrack - 02 - First Steps.mp3",
+    "music/Sneaky-Adventure(chosic.com).mp3"
 ];
 
 function shuffleMenuPlaylist() {
