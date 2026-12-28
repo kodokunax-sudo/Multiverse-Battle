@@ -389,47 +389,28 @@ function playArenaSound(frequency, type, duration, volume, detune) {
         ? Math.max(0, Math.min(1, Number(arenaSettings.soundVolume))) : 1;
     let finalVolume = volume * globalVol * soundMaster;
     if (finalVolume <= 0.001) return;
-    if (!arenaAudioCtx || arenaAudioCtx.state === 'closed') {
-        try { initArenaAudio(); } catch(err) { return; }
-    }
+    if (!arenaAudioCtx) { try { initArenaAudio(); } catch(err) { return; } }
     if (!arenaAudioCtx) return;
-    const playNow = function() {
-        if (!arenaAudioCtx || arenaAudioCtx.state !== 'running') return;
-        try {
-            const oscillator = arenaAudioCtx.createOscillator();
-            const gainNode = arenaAudioCtx.createGain();
-            const now = arenaAudioCtx.currentTime;
-            oscillator.type = type || 'sine';
-            oscillator.frequency.setValueAtTime(Math.max(1, Number(frequency) || 1), now);
-            if (detune) oscillator.detune.setValueAtTime(detune, now);
-            gainNode.gain.setValueAtTime(finalVolume, now);
-            gainNode.gain.exponentialRampToValueAtTime(0.001, now + Math.max(0.025, Number(duration) || 0.1));
-            oscillator.connect(gainNode);
-            gainNode.connect(arenaAudioCtx.destination);
-            oscillator.start(now);
-            oscillator.stop(now + Math.max(0.025, Number(duration) || 0.1));
-            oscillator.onended = function() {
-                try { oscillator.disconnect(); gainNode.disconnect(); } catch (e) {}
-            };
-        } catch(err) {}
-    };
-    if (arenaAudioCtx.state === 'suspended' || arenaAudioCtx.state === 'interrupted') {
-        try {
-            const resume = arenaAudioCtx.resume();
-            if (resume && typeof resume.then === 'function') resume.then(playNow).catch(function() {});
-            else playNow();
-        } catch(err) {}
-    } else playNow();
+    try {
+        const oscillator = arenaAudioCtx.createOscillator();
+        const gainNode = arenaAudioCtx.createGain();
+        oscillator.type = type;
+        oscillator.frequency.setValueAtTime(frequency, arenaAudioCtx.currentTime);
+        if (detune) oscillator.detune.setValueAtTime(detune, arenaAudioCtx.currentTime);
+        gainNode.gain.setValueAtTime(finalVolume, arenaAudioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, arenaAudioCtx.currentTime + duration);
+        oscillator.connect(gainNode);
+        gainNode.connect(arenaAudioCtx.destination);
+        oscillator.start(arenaAudioCtx.currentTime);
+        oscillator.stop(arenaAudioCtx.currentTime + duration);
+    } catch(err) {}
 }
 
 function startArenaAmbient() {
+    // The old 3-second ambient timer created a fresh oscillator and GainNode
+    // during every ordinary boss fight. Avoid periodic audio-node allocation
+    // on the render thread; boss music and attack SFX remain unchanged.
     stopArenaAmbient();
-    // Quiet ambient cues return every three seconds, separately from attack SFX.
-    arenaAmbientSoundInterval = setInterval(function() {
-        var overlay = document.getElementById("arenaOverlay");
-        if (document.hidden || !overlay || window.getComputedStyle(overlay).display === "none") return;
-        playArenaSound(72, "sine", 0.42, 0.025);
-    }, 3000);
 }
 
 function stopArenaAmbient() {
