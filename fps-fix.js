@@ -204,22 +204,6 @@
 
     // ========== ГЛАВНЫЙ ЛУП ==========
     function mainLoop(currentTime) {
-        if (window.__mbDeathCinematicActive === true) {
-            // Keep the outer scheduler alive, but do not advance or render gameplay.
-            // Reset the clock so resuming cannot cause a large catch-up simulation.
-            lastTime = currentTime;
-            simulationTime = currentTime;
-            accumulator = 0;
-            lastHybridRenderTime = null;
-            if (hasCallbacks()) {
-                scheduleMainLoop();
-            } else {
-                isRunning = false;
-                mainLoopId = null;
-            }
-            return;
-        }
-
         var shouldRenderThisFrame = false;
 
         // The native RAF loop keeps simulation ticking at 60 Hz. The selected FPS
