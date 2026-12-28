@@ -258,9 +258,10 @@ function passOpenDropLuckChoice(selectionType, multiplier, onSelected) {
     html += '<div id="passDropPotionOptionList" style="max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">';
     options.forEach(function(option, index) {
         const safeName = typeof escapeHtml === "function" ? escapeHtml(option.name) : option.name;
-        const safeRarity = typeof escapeHtml === "function" ? escapeHtml(option.rarity) : option.rarity;
-        const search = typeof escapeHtml === "function" ? escapeHtml((option.name + " " + option.rarity).toLowerCase()) : (option.name + " " + option.rarity).toLowerCase();
-        html += '<button type="button" class="team-select-item mb-drop-potion-option" data-search="' + search + '" onclick="passApplyDropLuckPotion(\'' + selectionType + '\',' + index + ',' + multiplier + ')"><span>' + (isCharacter ? safeName + ' · ' : '') + safeRarity + '</span><b>×' + mult + '</b></button>';
+        const search = typeof escapeHtml === "function" ? escapeHtml(option.name.toLowerCase()) : option.name.toLowerCase();
+        const label = isCharacter ? safeName : (typeof escapeHtml === "function" ? escapeHtml(option.rarity) : option.rarity);
+        const chooseAction = "passApplyDropLuckPotion(" + String.fromCharCode(39) + selectionType + String.fromCharCode(39) + "," + index + "," + multiplier + ")";
+        html += '<button type="button" class="team-select-item mb-drop-potion-option" data-search="' + search + '" onclick="' + chooseAction + '"><span>' + label + '</span>' + (isCharacter ? '' : '<b>×' + mult + '</b>') + '</button>';
     });
     html += '</div><button class="btn" style="width:100%;margin-top:10px;" onclick="closeModal()">Отмена</button>';
     const modal = document.getElementById("modalContent"), overlay = document.getElementById("modalOverlay");
