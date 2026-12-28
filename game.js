@@ -3094,9 +3094,17 @@ let musicEnabled = true;
     window.__mbPageMusicSuspended = !!document.hidden;
     var nativePlay = mediaProto.play;
     var nativePause = mediaProto.pause;
+    var mediaAudios = new Set();
     var musicAudios = new Set();
     var resumeAfterReturn = new Set();
+    var audioContexts = new Set();
+    var contextNativeResume = new WeakMap();
+    var contextNativeSuspend = new WeakMap();
     var suspendingNow = false;
+
+    function pageAudioIsSuspended() {
+        return !!(document.hidden || window.__mbPageMusicSuspended);
+    }
 
     function isBackgroundMusic(audio) {
         if (!audio) return false;
@@ -3114,6 +3122,77 @@ let musicEnabled = true;
         return true;
     }
 
+    function trackAudioContext(context) {
+        if (!context || audioContexts.has(context)) return context;
+        audioContexts.add(context);
+        try {
+            var resumeNative = context.resume.bind(context);
+            var suspendNative = typeof context.suspend === "function" ? context.suspend.bind(context) : null;
+            contextNativeResume.set(context, resumeNative);
+            if (suspendNative) contextNativeSuspend.set(context, suspendNative);
+            context.resume = function() {
+                if (pageAudioIsSuspended()) {
+                    context.__mbResumeAfterPageHidden = true;
+                    return Promise.resolve();
+                }
+                return resumeNative();
+            };
+        } catch (e) {}
+
+        if (pageAudioIsSuspended() && context.state === "running") {
+            context.__mbResumeAfterPageHidden = true;
+            var suspend = contextNativeSuspend.get(context);
+            if (suspend) {
+                try {
+                    var request = suspend();
+                    if (request && typeof request.catch === "function") request.catch(function() {});
+                } catch (e) {}
+            }
+        }
+        return context;
+    }
+
+    function wrapAudioContextConstructor(name) {
+        var NativeContext = window[name];
+        if (typeof NativeContext !== "function" || NativeContext.__mbPageAudioWrapped) return;
+        var WrappedContext;
+        try {
+            WrappedContext = new Proxy(NativeContext, {
+                construct: function(target, args, newTarget) {
+                    var instance = Reflect.construct(target, args, newTarget === WrappedContext ? target : newTarget);
+                    return trackAudioContext(instance);
+                },
+                get: function(target, property) {
+                    return Reflect.get(target, property, target);
+                }
+            });
+            Object.defineProperty(WrappedContext, "__mbPageAudioWrapped", { value: true });
+            window[name] = WrappedContext;
+        } catch (e) {
+            try {
+                WrappedContext = function() {
+                    var instance = Reflect.construct(NativeContext, Array.prototype.slice.call(arguments), NativeContext);
+                    return trackAudioContext(instance);
+                };
+                WrappedContext.prototype = NativeContext.prototype;
+                Object.defineProperty(WrappedContext, "__mbPageAudioWrapped", { value: true });
+                window[name] = WrappedContext;
+            } catch (fallbackError) {}
+        }
+    }
+
+    wrapAudioContextConstructor("AudioContext");
+    wrapAudioContextConstructor("webkitAudioContext");
+
+    function trackExistingMedia() {
+        try {
+            document.querySelectorAll("audio,video").forEach(function(audio) {
+                mediaAudios.add(audio);
+                registerMusic(audio);
+            });
+        } catch (e) {}
+    }
+
     function safelyPauseMusic(audio) {
         try {
             audio.__mbResumeAfterPageHidden = true;
@@ -3123,12 +3202,33 @@ let musicEnabled = true;
     }
 
     function suspendMusic() {
-        if (window.__mbPageMusicSuspended) return;
         window.__mbPageMusicSuspended = true;
         suspendingNow = true;
-        musicAudios.forEach(function(audio) {
+        trackExistingMedia();
+
+        // Останавливаем все HTMLAudioElement/HTMLVideoElement, включая короткие эффекты.
+        // Фоновую музыку запоминаем для продолжения, одноразовые эффекты не возобновляем.
+        mediaAudios.forEach(function(audio) {
             if (!audio) return;
-            if (!audio.paused && !audio.ended) safelyPauseMusic(audio);
+            if (audio.paused || audio.ended) return;
+            if (registerMusic(audio)) {
+                safelyPauseMusic(audio);
+            } else {
+                try { nativePause.call(audio); } catch (e) {}
+                try { audio.currentTime = 0; } catch (e) {}
+            }
+        });
+
+        // Останавливаем также синтезированные звуки арены и других боёв.
+        audioContexts.forEach(function(context) {
+            if (!context || context.state !== "running") return;
+            context.__mbResumeAfterPageHidden = true;
+            var suspend = contextNativeSuspend.get(context);
+            if (!suspend) return;
+            try {
+                var request = suspend();
+                if (request && typeof request.catch === "function") request.catch(function() {});
+            } catch (e) {}
         });
         suspendingNow = false;
     }
@@ -3136,6 +3236,27 @@ let musicEnabled = true;
     function resumeMusic() {
         if (document.hidden) return;
         window.__mbPageMusicSuspended = false;
+
+        audioContexts.forEach(function(context) {
+            if (!context || !context.__mbResumeAfterPageHidden || context.state === "closed") return;
+            var resume = contextNativeResume.get(context);
+            if (!resume) return;
+            try {
+                var request = resume();
+                if (request && typeof request.then === "function") {
+                    request.then(function() {
+                        context.__mbResumeAfterPageHidden = false;
+                    }).catch(function() {
+                        context.__mbResumeAfterPageHidden = true;
+                    });
+                } else {
+                    context.__mbResumeAfterPageHidden = false;
+                }
+            } catch (e) {
+                context.__mbResumeAfterPageHidden = true;
+            }
+        });
+
         var pending = Array.from(resumeAfterReturn);
         pending.forEach(function(audio) {
             if (!audio) {
@@ -3177,9 +3298,15 @@ let musicEnabled = true;
     }
 
     mediaProto.play = function() {
-        if (registerMusic(this) && (document.hidden || window.__mbPageMusicSuspended)) {
+        mediaAudios.add(this);
+        if (registerMusic(this) && pageAudioIsSuspended()) {
             this.__mbResumeAfterPageHidden = true;
             resumeAfterReturn.add(this);
+            return Promise.resolve();
+        }
+        if (pageAudioIsSuspended()) {
+            try { nativePause.call(this); } catch (e) {}
+            try { this.currentTime = 0; } catch (e) {}
             return Promise.resolve();
         }
         return nativePlay.apply(this, arguments);
@@ -3196,6 +3323,7 @@ let musicEnabled = true;
     window.MBRegisterBackgroundMusic = function(audio) {
         if (!audio) return audio;
         audio.__mbBackgroundMusic = true;
+        mediaAudios.add(audio);
         musicAudios.add(audio);
         return audio;
     };
@@ -3212,7 +3340,8 @@ let musicEnabled = true;
         if (!document.hidden) resumeMusic();
     });
 
-    // Повторяем возобновление после реального ввода, если браузер заблокировал autoplay.
+    // Повторяем возобновление музыки и Web Audio после реального ввода,
+    // если мобильный браузер заблокировал autoplay.
     window.addEventListener("pointerdown", resumeMusic, true);
     window.addEventListener("keydown", resumeMusic, true);
     window.addEventListener("touchstart", resumeMusic, { capture: true, passive: true });
