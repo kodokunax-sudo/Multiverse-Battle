@@ -6182,73 +6182,6 @@ function mbShowDeathCinematic(variant) {
     }
 }
 
-function mbPlayDarkSoulsDeathSound() {
-    try {
-        var soundMaster = typeof arenaSettings !== "undefined" && arenaSettings &&
-            Number.isFinite(Number(arenaSettings.soundVolume))
-            ? Math.max(0, Math.min(1, Number(arenaSettings.soundVolume))) : 1;
-        var globalVolume = typeof arenaSettings !== "undefined" && arenaSettings &&
-            Number.isFinite(Number(arenaSettings.volume))
-            ? Math.max(0, Math.min(1, Number(arenaSettings.volume))) : 0.2;
-        if (soundMaster <= 0.001 || globalVolume <= 0.001) return false;
-        var AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextClass) return false;
-        var audioContext = (typeof arenaAudioCtx !== "undefined" && arenaAudioCtx &&
-            arenaAudioCtx.state !== "closed") ? arenaAudioCtx : new AudioContextClass();
-        if (typeof arenaAudioCtx !== "undefined" && audioContext !== arenaAudioCtx) {
-            try { arenaAudioCtx = audioContext; } catch (e) {}
-        }
-        var play = function() {
-            if (!audioContext || audioContext.state !== "running") return false;
-            var now = audioContext.currentTime;
-            var master = audioContext.createGain();
-            master.gain.setValueAtTime(Math.max(0.001, Math.min(1, soundMaster * globalVolume * 2.8)), now);
-            master.connect(audioContext.destination);
-            var addVoice = function(type, fromHz, toHz, delay, duration, level) {
-                var oscillator = audioContext.createOscillator();
-                var envelope = audioContext.createGain();
-                var startAt = now + delay;
-                var endAt = startAt + duration;
-                oscillator.type = type;
-                oscillator.frequency.setValueAtTime(fromHz, startAt);
-                oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, toHz), endAt);
-                envelope.gain.setValueAtTime(0.0001, startAt);
-                envelope.gain.exponentialRampToValueAtTime(Math.max(0.0002, level), startAt + Math.min(0.09, duration * 0.18));
-                envelope.gain.exponentialRampToValueAtTime(0.0001, endAt);
-                oscillator.connect(envelope);
-                envelope.connect(master);
-                oscillator.start(startAt);
-                oscillator.stop(endAt + 0.03);
-                oscillator.onended = function() {
-                    try { oscillator.disconnect(); envelope.disconnect(); } catch (e) {}
-                };
-            };
-            // Distinct, audible descending death sting, generated locally.
-            addVoice("sawtooth", 110, 42, 0, 1.55, 0.62);
-            addVoice("triangle", 220, 84, 0.035, 1.48, 0.72);
-            addVoice("sine", 330, 165, 0.09, 1.12, 0.46);
-            addVoice("sine", 495, 247, 0.18, 0.78, 0.24);
-            window.setTimeout(function() {
-                try { master.disconnect(); } catch (e) {}
-            }, 1900);
-            return true;
-        };
-        if (audioContext.state === "suspended" || audioContext.state === "interrupted") {
-            var resumeRequest = audioContext.resume();
-            if (resumeRequest && typeof resumeRequest.then === "function") {
-                resumeRequest.then(function() {
-                    if (!play()) console.warn("[MB DARK SOULS DEATH] AudioContext не перешёл в running.");
-                }).catch(function(error) {
-                    console.warn("[MB DARK SOULS DEATH] Не удалось включить аудио:", error);
-                });
-            } else play();
-        } else play();
-        return true;
-    } catch (error) {
-        console.warn("[MB DARK SOULS DEATH] Ошибка звука:", error);
-        return false;
-    }
-}
 
 function mbPlayDeathCinematicSound(soundPath, eventLabel) {
     try {
@@ -6268,8 +6201,9 @@ function mbPlayDeathCinematicSound(soundPath, eventLabel) {
             ? window.MBGetAudioPlaybackSource(soundPath) : soundPath;
         source = source || soundPath;
         _mbDarkSoulsDeathAudio.src = source;
-        _mbDarkSoulsDeathAudio.volume = soundMaster;
+        _mbDarkSoulsDeathAudio.volume = Math.min(1, Math.max(0.75, soundMaster));
         _mbDarkSoulsDeathAudio.currentTime = 0;
+        _mbDarkSoulsDeathAudio.load();
 
         var playback = _mbDarkSoulsDeathAudio.play();
         if (playback && typeof playback.catch === "function") {
@@ -6305,7 +6239,9 @@ window.MBShowMonochromeDeath = function() {
 
 window.MBShowDarkSoulsDeath = function() {
     var overlayShown = mbShowDeathCinematic("dark-souls");
-    if (overlayShown) mbPlayDarkSoulsDeathSound();
+    if (overlayShown) {
+        mbPlayDeathCinematicSound("meme_sound/Dark Souls  You Died  Sound Effect.mp3", "DARK SOULS DEATH");
+    }
     return overlayShown;
 };
 
