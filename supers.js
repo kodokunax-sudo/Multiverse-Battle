@@ -5137,6 +5137,13 @@ window.MBGetSuperIconRuntimeState = function (characterName, buttonConfig) {
         }
     }
 
+    // While All Might is in hurricane mode, its icon/button belongs to the
+    // separate 5-second hurricane cooldown, not the 60-second transformation cooldown.
+    if (characterName === "Всемогущий (прайм)" && _allmightHurricaneReady) {
+        cooldownMs = Math.max(0, Number(_allmightHurricaneCooldown) || 0) * 1000;
+        cooldownTotalMs = 5000;
+    }
+
     // These handlers own their cooldowns outside _superCooldowns.
     if (characterName === "Джорно Джованна (Gold Experience)") {
         var geState = window.__mbGoldExperienceState;
@@ -5474,6 +5481,7 @@ function updateSuperButton() {
         }
 
         if (mainCard.name === "Всемогущий (прайм)" && _allmightHurricaneReady) {
+            btn.disabled = _allmightHurricaneCooldown > 0;
             if (_allmightHurricaneCooldown > 0) {
                 btn.textContent = "🌪️ УРАГАН (" + Math.ceil(_allmightHurricaneCooldown) + "с) " + chargesText;
                 btn.style.background = "#555";
@@ -5588,6 +5596,7 @@ function updateSuperButton() {
     if (btnDeact) btnDeact.style.display = "none";
     if (mainCard.name === "Всемогущий (прайм)" && _allmightHurricaneReady) {
         btn.style.display = "block";
+        btn.disabled = _allmightHurricaneCooldown > 0;
         if (_allmightHurricaneCooldown > 0) {
             btn.textContent = "🌪️ УРАГАН (" + Math.ceil(_allmightHurricaneCooldown) + "с)";
             btn.style.background = "#555";
