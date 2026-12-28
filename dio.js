@@ -1391,11 +1391,11 @@ function updateDioPanel() {
 
     panel.innerHTML =
         '<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;">' +
-        dioButton("⏳", "timeStop", 40, 25, cd.timeStop || 0, 1) +
-        dioButton("💚", "heal", 30, 25, cd.heal || 0, 2, "SUPER/хилка.png") +
-        dioButton("🌀", "teleport", 25, 15, cd.teleport || 0, 3, "SUPER/часы1.png") +
-        dioButton("👊", "aggro", 40, 30, cd.aggro || 0, 4) +
-        dioButton("🗡️", "muda", 40, 30, cd.muda || 0, 5, mudaIcon) +
+        dioButton("", "timeStop", 40, 25, cd.timeStop || 0, 1) +
+        dioButton("", "heal", 30, 25, cd.heal || 0, 2, "SUPER/хилка.png") +
+        dioButton("", "teleport", 25, 15, cd.teleport || 0, 3, "SUPER/часы1.png") +
+        dioButton("", "aggro", 40, 30, cd.aggro || 0, 4) +
+        dioButton("", "muda", 40, 30, cd.muda || 0, 5, mudaIcon) +
         '</div>';
 }
 function dioGetMudaSkillIcon() {
