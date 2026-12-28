@@ -3278,6 +3278,7 @@ function winArena() {
 }
 
 function loseArena() {
+    if (window.__mbArenaDeathPending === true) return;
     if (isJoystickTrainingMode()) {
         arenaHP = arenaMaxHP;
         arenaKarma = 0;
@@ -3312,10 +3313,16 @@ function loseArena() {
     if (typeof resetAllSupers === 'function') resetAllSupers();
     sfxArenaDeath(); arenaShake = 25; screenFlash = 25; screenFlashColor = "#ff0000";
     for (var j = 0; j < 60; j++) { var angle = Math.random() * Math.PI * 2; arenaParticles.push({ x: heart.x, y: heart.y, vx: Math.cos(angle) * 12, vy: Math.sin(angle) * 12, life: 40, maxLife: 40, color: "#ff0000", size: 3 + Math.random() * 6 }); }
+    window.__mbArenaDeathPending = true;
     setTimeout(function() {
-        stopArena();
         if (typeof playerHp !== 'undefined') playerHp = 0;
-        if (typeof window.MBMarkBossDeathForCinematic === "function") window.MBMarkBossDeathForCinematic();
+        var cleanupArena = function() {
+            window.__mbArenaDeathPending = false;
+            stopArena();
+        };
+        var deferred = typeof window.MBMarkBossDeathForCinematic === "function"
+            && window.MBMarkBossDeathForCinematic(cleanupArena);
+        if (!deferred) cleanupArena();
         if (typeof defeat === 'function') defeat(true);
     }, 1200);
 }
