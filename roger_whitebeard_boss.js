@@ -3627,6 +3627,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
     }
 
     function stopRogerWhitebeardFight() {
+        window.__mbRWBDeathCinematicPending = false;
         if (typeof window.MBUniqueBossFightFinish === "function") window.MBUniqueBossFightFinish("roger_whitebeard", "abandoned");
         if (typeof window.MBEndBossGraphicsModeForFight === "function") window.MBEndBossGraphicsModeForFight();
         rwbMobileGraphicsCached = null;
@@ -3803,10 +3804,16 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                     rwbDialogTimer = 0;
                 } else {
                     rwbEndTimer++;
-                    if (rwbEndTimer > 180) {
-                        stopRogerWhitebeardFight();
+                    if (rwbEndTimer > 180 && !window.__mbRWBDeathCinematicPending) {
+                        window.__mbRWBDeathCinematicPending = true;
                         if (typeof playerHp !== 'undefined') playerHp = 0;
-                        if (typeof window.MBMarkBossDeathForCinematic === "function") window.MBMarkBossDeathForCinematic();
+                        var cleanupRogerWhitebeard = function() {
+                            window.__mbRWBDeathCinematicPending = false;
+                            stopRogerWhitebeardFight();
+                        };
+                        var deferred = typeof window.MBMarkBossDeathForCinematic === "function"
+                            && window.MBMarkBossDeathForCinematic(cleanupRogerWhitebeard);
+                        if (!deferred) cleanupRogerWhitebeard();
                         if (typeof defeat === 'function') defeat();
                         return;
                     }
