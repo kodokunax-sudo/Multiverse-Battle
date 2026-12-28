@@ -6884,13 +6884,14 @@ function mbGetDropLuckPotionOptions(selectionType) {
         const choices = [];
         const seen = new Set();
         Object.keys(customCardTemplates || {}).forEach(function(rarity) {
-            if (rarity === "Звёздная" || rarity === "Босс") return;
+            // Bosses and Whitebeard are not part of the regular character drop pool.
+            // Show every other character, including Star cards and progression-locked cards.
+            if (rarity === "Босс") return;
             (customCardTemplates[rarity] || []).forEach(function(template) {
-                if (!template || !template.name || template.name === "Белоус" || seen.has(rarity + "|" + template.name)) return;
-                if (template.patchId && !(window.MBPatches && window.MBPatches.isUnlocked(template.patchId))) return;
-                const minRebirth = Number(template.minRebirth || (rarity === "Секретная" ? 1 : 0));
-                if (mode !== "moder" && minRebirth > rebirthCount) return;
-                seen.add(rarity + "|" + template.name);
+                if (!template || !template.name || template.name === "Белоус" || seen.has(template.name)) return;
+                seen.add(template.name);
+                // Keep rarity internally so the chance multiplier targets the right pool.
+                // Rebirth and patch locks still govern when the card can actually drop.
                 choices.push({ name: template.name, rarity: rarity });
             });
         });
@@ -6931,16 +6932,9 @@ function showDropLuckPotionSelection(shopIndex, selectionType) {
             content += '<div class="mb-drop-potion-empty">Нет доступных персонажей.</div>';
         } else {
             options.forEach(function(option, index) {
-                const searchText = option.name + " " + option.rarity;
-                const image = typeof getCardImage === "function" ? getCardImage(option.name) : null;
-                const initial = Array.from(option.name || "🎴")[0] || "🎴";
-                const rarityClass = option.rarity === "Секретная" ? "secret" : (option.rarity === "Легендарная" ? "legendary" : (option.rarity === "Мифическая" ? "mythic" : (option.rarity === "Эпик" ? "epic" : "default")));
                 const chooseAction = "applyDropLuckPotion(" + shopIndex + "," + String.fromCharCode(39) + selectionType + String.fromCharCode(39) + "," + index + ")";
-                content += '<button type="button" class="mb-drop-potion-option" data-search="' + escapeHtml(searchText.toLowerCase()) + '" onclick="' + chooseAction + '">';
-                content += '<span class="mb-drop-potion-option-main"><span class="mb-drop-potion-avatar" data-initial="' + escapeHtml(initial) + '">';
-                if (image) content += '<img src="' + escapeHtml(image) + '" alt="' + escapeHtml(option.name) + '" loading="lazy" onerror="this.remove()">';
-                content += '</span><span class="mb-drop-potion-option-info"><span class="mb-drop-potion-character-name">' + escapeHtml(option.name) + '</span><span class="mb-drop-potion-rarity ' + rarityClass + '">' + escapeHtml(option.rarity) + '</span></span></span>';
-                content += '<span class="mb-drop-potion-pick">Выбрать <b>×' + multiplierLabel + '</b></span></button>';
+                content += '<button type="button" class="mb-drop-potion-option" data-search="' + escapeHtml(option.name.toLowerCase()) + '" onclick="' + chooseAction + '">';
+                content += '<span class="mb-drop-potion-character-name">' + escapeHtml(option.name) + '</span></button>';
             });
         }
         content += '</div><button class="mb-drop-potion-cancel" type="button" onclick="closeModal()">Отмена</button></div>';
