@@ -71,6 +71,9 @@ window.changeCollectionPage = changeCollectionPage;
 
 // ========== ОТРИСОВКА КАРТОЧЕК ==========
 function renderMyCards() {
+    if (typeof window.MBRenderCollectionTimedGachaProgress === "function") {
+        window.MBRenderCollectionTimedGachaProgress();
+    }
     var collectionSortSelect = document.getElementById("cardSortFilter");
     if (collectionSortSelect && typeof window.MBApplySortPreference === "function") {
         cardFilter.sort = window.MBApplySortPreference(collectionSortSelect, "collectionCards", "default", [
@@ -1830,10 +1833,10 @@ function mbRenderCommonGachaProgressPanel() {
         ? "150 / 150 опыта · МАКСИМУМ"
         : state.experience + " / " + state.nextExperience + " опыта";
     const levelDescriptions = {
-        1: "Потрёпанный механизм с базовыми шансами.",
-        2: "Починенная машина с небольшим усилением редких выпадений.",
-        3: "Технологичный механизм с заметно улучшенными шансами.",
-        4: "Совершенная машина. Каждая обычная крутка получает особый эффект."
+        1: "Старая машина для получения карты раз в 2 часа.",
+        2: "Починенный механизм с немного лучшими шансами.",
+        3: "Технологичная машина с заметно улучшенными шансами.",
+        4: "Совершенная машина с особым эффектом при каждом получении."
     };
     const rarities = [
         { key: "Обычная", label: "Обычная" },
@@ -1865,9 +1868,9 @@ function mbRenderCommonGachaProgressPanel() {
 
     return '<section class="mb-common-gacha-panel mb-common-gacha-level-' + state.level + '">' +
         '<div class="mb-common-gacha-heading">' +
-            '<div><div class="mb-common-gacha-kicker">ПОСТОЯННАЯ ПРОКАЧКА</div>' +
-            '<strong>🎰 Машина обычной крутки</strong>' +
-            '<small>Каждая настоящая обычная крутка приближает новое улучшение.</small></div>' +
+            '<div><div class="mb-common-gacha-kicker">ПОЛУЧЕНИЕ КАЖДЫЕ 2 ЧАСА</div>' +
+            '<strong>🎰 Машина коллекционной крутки</strong>' +
+            '<small>Каждое получение карты кнопкой в коллекции даёт опыт машине.</small></div>' +
             '<div class="mb-common-gacha-level-badge">УР. ' + state.level + '<span>' + state.name + '</span></div>' +
         '</div>' +
         '<div class="mb-common-gacha-main">' +
@@ -1878,7 +1881,7 @@ function mbRenderCommonGachaProgressPanel() {
                 '<div class="mb-common-gacha-xp-heading"><b>Опыт машины</b><span>' + experienceText + '</span></div>' +
                 '<div class="mb-common-gacha-xp-track"><div style="width:' + Math.max(0, Math.min(100, Number(state.progressPercent) || 0)) + '%;"></div></div>' +
                 '<div class="mb-common-gacha-next">' + nextText + '</div>' +
-                '<div class="mb-common-gacha-chances-title">Текущие шансы обычной крутки</div>' +
+                '<div class="mb-common-gacha-chances-title">Текущие шансы получения карты (2ч)</div>' +
                 '<div class="mb-common-gacha-chances">' + chancesHTML + '</div>' +
             '</div>' +
         '</div>' +
@@ -1886,9 +1889,14 @@ function mbRenderCommonGachaProgressPanel() {
             '<div class="mb-common-gacha-pity-heading"><b>🛡️ Защита от невезения</b><span>Бонус растёт за каждый промах и сбрасывается при подходящей редкости.</span></div>' +
             '<div class="mb-common-gacha-pity-grid">' + pityHTML + '</div>' +
         '</div>' +
-        '<div class="mb-common-gacha-footnote">Действует только на обычную крутку. Секретные, звёздные и боссовые карточки остаются в отдельных пулах.</div>' +
+        '<div class="mb-common-gacha-footnote">Работает только с кнопкой «Получить карту (2ч)». Платная гача и секретные, звёздные и боссовые пулы не затрагиваются.</div>' +
     '</section>';
 }
+
+window.MBRenderCollectionTimedGachaProgress = function() {
+    const target = document.getElementById("mbCollectionTimedGachaProgress");
+    if (target) target.innerHTML = mbRenderCommonGachaProgressPanel();
+};
 
 // ========== РЕНДЕР ГАЧА ==========
 function renderGachaTab() {
@@ -2001,8 +2009,6 @@ function renderGachaTab() {
         html += '<div style="text-align:center;margin-top:10px;font-weight:600;color:#aaa;font-size:12px;">⏳ Таймер на 12 часов запустится, когда закончится любой лимит.</div>';
     }
     
-    const commonGachaProgressContainer = document.getElementById("mbCommonGachaProgress");
-    if (commonGachaProgressContainer) commonGachaProgressContainer.innerHTML = mbRenderCommonGachaProgressPanel();
     container.innerHTML = html;
     if (typeof window !== 'undefined' && !window._gachaCooldownTicker) {
         window._gachaCooldownTicker = setInterval(function() {
