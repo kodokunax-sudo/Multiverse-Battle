@@ -4089,6 +4089,9 @@ window.normalizeMainCard = normalizeMainCard;
 // A card index may belong to exactly one active squad at a time.
 // preferredSide decides which squad keeps a card if an older save contains an overlap.
 function mbNormalizeExclusiveTeams(preferredSide) {
+    const originalMain = Array.isArray(team) ? team.slice() : [];
+    const originalAfk = Array.isArray(afkTeam) ? afkTeam.slice() : [];
+    const originalMainCardIndex = Number(mainCardIndex);
     const oldSelectedMainCard = Array.isArray(team) && Number.isInteger(Number(mainCardIndex)) &&
         Number(mainCardIndex) >= 0 && Number(mainCardIndex) < team.length
         ? Number(team[Number(mainCardIndex)]) : null;
@@ -4121,6 +4124,10 @@ function mbNormalizeExclusiveTeams(preferredSide) {
     afkTeam = nextAfk.slice(0, 6);
     mainCardIndex = oldSelectedMainCard !== null ? team.indexOf(oldSelectedMainCard) : -1;
     normalizeMainCard();
+    const arraysChanged = JSON.stringify(originalMain) !== JSON.stringify(team) ||
+        JSON.stringify(originalAfk) !== JSON.stringify(afkTeam) ||
+        originalMainCardIndex !== mainCardIndex;
+    if (arraysChanged && typeof window !== "undefined") window._needSave = true;
     return {
         removedFromMain: previousMainCount - team.length,
         removedFromAfk: previousAfkCount - afkTeam.length
