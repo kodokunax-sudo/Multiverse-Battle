@@ -1421,6 +1421,21 @@
         body.phone-graphics .mb-gacha-upgrade-machine { animation:none !important; }
         body.phone-graphics .mb-gacha-perfect-reveal { box-shadow:none !important; }
 
+    
+        /* Compact switcher for the two collection squads */
+        .mb-squad-view-tabs { display:grid; grid-template-columns:1fr 1fr; gap:7px; padding:4px; margin-bottom:13px; border:1px solid rgba(255,255,255,.07); border-radius:12px; background:rgba(0,0,0,.24); }
+        .mb-squad-view-tab { min-height:40px; padding:8px 10px; border:1px solid transparent; border-radius:9px; background:transparent; color:#9da9bd; font:inherit; font-size:13px; font-weight:900; cursor:pointer; transition:background .16s ease,color .16s ease,border-color .16s ease,box-shadow .16s ease; }
+        .mb-squad-view-tab.active { border-color:rgba(118,179,235,.42); background:linear-gradient(135deg,rgba(49,104,161,.34),rgba(92,70,153,.22)); color:#edf6ff; box-shadow:inset 0 0 15px rgba(90,160,230,.08),0 2px 10px rgba(0,0,0,.15); }
+        .mb-squad-view-panel[hidden] { display:none !important; }
+        .mb-squad-view-panel .card-title { min-height:34px; margin-bottom:10px; }
+        .mb-squad-presets { margin-top:12px; padding:10px; border:1px solid rgba(255,255,255,.07); border-radius:11px; background:rgba(0,0,0,.22); }
+        .mb-squad-presets-title { margin-bottom:8px; color:#f5af19; font-size:12px; font-weight:900; }
+        #collectionAfkSquadPanel .mb-squad-presets-title { color:#2ecc71; }
+        @media (max-width:420px) {
+            .mb-squad-view-tab { min-height:38px; padding:7px 6px; font-size:12px; }
+            .mb-squad-view-panel .card-title { font-size:13px; }
+        }
+
     </style>
     <style>
         #mbEpilepsyWarning {
@@ -1755,8 +1770,36 @@
                         <span>Найдено: <span id="shownCards">0</span> / <span id="totalCards">0</span></span>
                     </div>
                 </div>
-                <div class="card"><div class="card-title">⚔️ Отряд (6)<button id="autoBuildStrongTeamBtn" class="btn" onclick="autoBuildStrongTeam()" style="background:#2980b9;border:none;padding:4px 9px;font-size:11px;float:right;margin-left:5px;">⚡ Сильнейшие</button><button id="clearTeamBtn" class="btn" style="background:#e74c3c;border-color:#c0392b;float:right;padding:4px 10px;">Очистить</button></div><div id="teamList"></div><div id="teamStats" class="buff-active">💪 Урон: <span id="totalDamage">0</span> | ❤️ HP: <span id="totalHpBonus">0</span></div><div style="margin-top:12px;padding:10px;background:rgba(0,0,0,0.3);border-radius:12px;"><div style="font-weight:800;font-size:13px;margin-bottom:8px;color:#f5af19;">💾 Пресеты отрядов</div><div id="teamPresetsList"></div></div></div>
-                <div class="card"><div class="card-title">💤 АФК (6)<button id="autoBuildStrongAfkTeamBtn" class="btn" onclick="autoBuildStrongAfkTeam()" style="background:#2980b9;border:none;padding:4px 9px;font-size:11px;float:right;margin-left:5px;">⚡ Сильнейшие</button><button id="clearAfkTeamBtn" class="btn" style="background:#e74c3c;border-color:#c0392b;float:right;padding:4px 10px;">Очистить</button></div><div id="afkTeamList"></div><div id="afkTeamStats" class="buff-active">💪 Урон: <span id="afkTotalDamage">0</span> | ❤️ HP: <span id="afkTotalHpBonus">0</span></div><div style="margin-top:12px;padding:10px;background:rgba(0,0,0,0.3);border-radius:12px;"><div style="font-weight:800;font-size:13px;margin-bottom:8px;color:#2ecc71;">💾 Пресеты АФК-команды</div><div id="afkTeamPresetsList"></div></div></div>
+                <div class="card mb-collection-squads">
+                    <div class="mb-squad-view-tabs" role="tablist" aria-label="Выбор отряда">
+                        <button type="button" id="collectionSquadTabMain" class="mb-squad-view-tab active" role="tab" aria-selected="true" aria-controls="collectionMainSquadPanel" onclick="switchCollectionSquadTab('main')">⚔️ Основная</button>
+                        <button type="button" id="collectionSquadTabAfk" class="mb-squad-view-tab" role="tab" aria-selected="false" aria-controls="collectionAfkSquadPanel" onclick="switchCollectionSquadTab('afk')">💤 АФК</button>
+                    </div>
+                    <section id="collectionMainSquadPanel" class="mb-squad-view-panel" role="tabpanel" aria-labelledby="collectionSquadTabMain">
+                        <div class="card-title">⚔️ Основной отряд (6)
+                            <button id="autoBuildStrongTeamBtn" class="btn" onclick="autoBuildStrongTeam()" style="background:#2980b9;border:none;padding:4px 9px;font-size:11px;float:right;margin-left:5px;">⚡ Сильнейшие</button>
+                            <button id="clearTeamBtn" class="btn" style="background:#e74c3c;border-color:#c0392b;float:right;padding:4px 10px;">Очистить</button>
+                        </div>
+                        <div id="teamList"></div>
+                        <div id="teamStats" class="buff-active">💪 Урон: <span id="totalDamage">0</span> | ❤️ HP: <span id="totalHpBonus">0</span></div>
+                        <div class="mb-squad-presets">
+                            <div class="mb-squad-presets-title">💾 Пресеты основного отряда</div>
+                            <div id="teamPresetsList"></div>
+                        </div>
+                    </section>
+                    <section id="collectionAfkSquadPanel" class="mb-squad-view-panel" role="tabpanel" aria-labelledby="collectionSquadTabAfk" hidden>
+                        <div class="card-title">💤 АФК-отряд (6)
+                            <button id="autoBuildStrongAfkTeamBtn" class="btn" onclick="autoBuildStrongAfkTeam()" style="background:#2980b9;border:none;padding:4px 9px;font-size:11px;float:right;margin-left:5px;">⚡ Сильнейшие</button>
+                            <button id="clearAfkTeamBtn" class="btn" style="background:#e74c3c;border-color:#c0392b;float:right;padding:4px 10px;">Очистить</button>
+                        </div>
+                        <div id="afkTeamList"></div>
+                        <div id="afkTeamStats" class="buff-active">💪 Урон: <span id="afkTotalDamage">0</span> | ❤️ HP: <span id="afkTotalHpBonus">0</span></div>
+                        <div class="mb-squad-presets">
+                            <div class="mb-squad-presets-title">💾 Пресеты АФК-отряда</div>
+                            <div id="afkTeamPresetsList"></div>
+                        </div>
+                    </section>
+                </div>
                 <div class="card"><div class="card-title">🏆 Достижения</div><div id="achievementsList" style="display:flex;flex-wrap:wrap;gap:5px;"></div></div>
                 <button id="claimCardBtn" class="btn btn-primary" style="width:100%;margin-top:10px;font-size:16px;padding:15px;">🎴 Получить карту (2ч)</button>
                 <div id="claimTimer" class="timer-text"></div>
@@ -2715,7 +2758,7 @@
 <script src="daily.js?v=10" defer></script>
 <script src="pass.js?v=20" defer></script>
 <script src="dandy.js?v=9" defer></script>
-<script src="game.js?v=255" defer></script>
+<script src="game.js?v=256" defer></script>
 <script src="battle.js?v=116" defer></script>
 <script src="supers.js?v=191" defer></script>
 <script src="anti_spiral_void_skill.js?v=21" defer></script>
@@ -2735,7 +2778,7 @@
 <script src="cooking_minigame.js?v=6" defer></script>
 <script src="crafting.js?v=9" defer></script>
 <script src="equipment_combat.js?v=15" defer></script>
-<script src="ui.js?v=86" defer></script>
+<script src="ui.js?v=87" defer></script>
 <script src="auto_clicker.js?v=25" defer></script>
 <script src="gurren_progression.js?v=21" defer></script>
 <script src="patches.js?v=10" defer></script>
