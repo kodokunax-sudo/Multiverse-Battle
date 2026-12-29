@@ -2289,7 +2289,7 @@ function loadGameData(d) {
     // Progress from the previous build was incorrectly earned through paid gacha.
     // Start the correctly-scoped collection timer machine at level 1 once per slot.
     if (Number(d.mbCollectionTimedGachaVersion) >= 1) {
-        mbCommonGachaExperience = Math.max(0, Math.min(150, Math.floor(Number(d.mbCommonGachaExperience) || 0)));
+        mbCommonGachaExperience = Math.max(0, Math.min(250, Math.floor(Number(d.mbCommonGachaExperience) || 0)));
         var savedCommonGachaPity = d.mbCommonGachaPity && typeof d.mbCommonGachaPity === "object" ? d.mbCommonGachaPity : {};
         mbCommonGachaPity = {
             rare: Math.max(0, Math.min(10000, Math.floor(Number(savedCommonGachaPity.rare) || 0))),
@@ -2740,7 +2740,7 @@ function saveAll(forceImmediate, isExitSave) {
     slotData.lastGachaReset = lastGachaReset;
     slotData.gachaLimitCooldownAt = gachaLimitCooldownAt;
     slotData.mbCollectionTimedGachaVersion = 1;
-    slotData.mbCommonGachaExperience = Math.max(0, Math.min(150, Math.floor(Number(mbCommonGachaExperience) || 0)));
+    slotData.mbCommonGachaExperience = Math.max(0, Math.min(250, Math.floor(Number(mbCommonGachaExperience) || 0)));
     slotData.mbCommonGachaPity = {
         rare: Math.max(0, Math.min(10000, Math.floor(Number(mbCommonGachaPity && mbCommonGachaPity.rare) || 0))),
         superRare: Math.max(0, Math.min(10000, Math.floor(Number(mbCommonGachaPity && mbCommonGachaPity.superRare) || 0))),
@@ -4925,11 +4925,11 @@ function performGacha(type) {
     startGachaAnimation(card, type, 0, false);
 }
 function mbGetCommonGachaLevelInfo() {
-    const experience = Math.max(0, Math.min(150, Math.floor(Number(mbCommonGachaExperience) || 0)));
-    if (experience < 25) return { level: 1, name: "Старая", experience: experience, levelStart: 0, nextExperience: 25, isMax: false };
-    if (experience < 75) return { level: 2, name: "Улучшенная", experience: experience, levelStart: 25, nextExperience: 75, isMax: false };
-    if (experience < 150) return { level: 3, name: "Продвинутая", experience: experience, levelStart: 75, nextExperience: 150, isMax: false };
-    return { level: 4, name: "Совершенная", experience: 150, levelStart: 150, nextExperience: 150, isMax: true };
+    const experience = Math.max(0, Math.min(250, Math.floor(Number(mbCommonGachaExperience) || 0)));
+    if (experience < 40) return { level: 1, name: "Старая", experience: experience, levelStart: 0, nextExperience: 40, isMax: false };
+    if (experience < 125) return { level: 2, name: "Улучшенная", experience: experience, levelStart: 40, nextExperience: 125, isMax: false };
+    if (experience < 250) return { level: 3, name: "Продвинутая", experience: experience, levelStart: 125, nextExperience: 250, isMax: false };
+    return { level: 4, name: "Совершенная", rarity: "Эпическая", experience: 250, levelStart: 250, nextExperience: 250, isMax: true };
 }
 
 function mbGetCommonGachaPityState() {
@@ -4957,15 +4957,28 @@ function mbRegisterCollectionTimedSpin(card, isDuplicate) {
     if (!card || !card.rarity) return 0;
     const beforeLevel = mbGetCommonGachaLevelInfo().level;
     const pity = mbGetCommonGachaPityState();
-    const ranks = { "Обычная": 0, "Редкая": 1, "Сверх редкая": 2, "Эпик": 3, "Мифическая": 4 };
+    const ranks = { "Обычная": 0, "Редкая": 1, "Сверх редкая": 2, "Эпик": 3, "Мифическая": 4, "Легендарная": 5, "Секретная": 6, "Звёздная": 7 };
     const rank = Object.prototype.hasOwnProperty.call(ranks, card.rarity) ? ranks[card.rarity] : -1;
     const thresholds = { rare: 1, superRare: 2, epic: 3, mythic: 4 };
     Object.keys(thresholds).forEach(function(key) {
         pity[key] = rank >= thresholds[key] ? 0 : Math.min(10000, pity[key] + 1);
     });
 
-    const xpGain = mbGetCommonGachaLevelInfo().isMax ? 0 : (1 + (isDuplicate ? 1 : 0));
-    mbCommonGachaExperience = Math.min(150, mbGetCommonGachaLevelInfo().experience + xpGain);
+    const currentLevelInfo = mbGetCommonGachaLevelInfo();
+    const experienceByRarity = {
+        "Обычная": 5,
+        "Редкая": 4,
+        "Сверх редкая": 3,
+        "Эпик": 3,
+        "Мифическая": 2,
+        "Легендарная": 2,
+        "Секретная": 1
+    };
+    const hasExperienceValue = Object.prototype.hasOwnProperty.call(experienceByRarity, card.rarity);
+    const xpGain = currentLevelInfo.isMax || !hasExperienceValue
+        ? 0
+        : experienceByRarity[card.rarity] + (isDuplicate ? 1 : 0);
+    mbCommonGachaExperience = Math.min(250, currentLevelInfo.experience + xpGain);
     const afterLevel = mbGetCommonGachaLevelInfo().level;
     return afterLevel > beforeLevel ? afterLevel : 0;
 }
@@ -5052,18 +5065,30 @@ function mbGetCollectionTimedGachaWeights() {
         1: { "Обычная": 69, "Редкая": 20, "Сверх редкая": 8, "Эпик": 2, "Мифическая": 1 },
         2: { "Обычная": 60, "Редкая": 23, "Сверх редкая": 10, "Эпик": 5, "Мифическая": 2 },
         3: { "Обычная": 52, "Редкая": 24, "Сверх редкая": 13, "Эпик": 7, "Мифическая": 4 },
-        4: { "Обычная": 45, "Редкая": 25, "Сверх редкая": 15, "Эпик": 10, "Мифическая": 5 }
+        4: { "Эпик": 15, "Мифическая": 50, "Легендарная": 30, "Секретная": 5 }
     };
     const weights = Object.assign({}, levelDistributions[machineLevel] || levelDistributions[1]);
     const bonuses = mbGetCommonGachaPityBonuses();
-    let transferredFromCommon = 0;
-    Object.keys(bonuses).forEach(function(rarity) {
-        const bonus = Number(bonuses[rarity]) || 0;
-        weights[rarity] = (Number(weights[rarity]) || 0) + bonus;
-        transferredFromCommon += bonus;
-    });
-    // Pity only redistributes the existing collection draw pool; total probability remains 100%.
-    weights["Обычная"] = Math.max(0, (Number(weights["Обычная"]) || 0) - transferredFromCommon);
+
+    if (machineLevel < 4) {
+        let transferredFromCommon = 0;
+        Object.keys(bonuses).forEach(function(rarity) {
+            const bonus = Number(bonuses[rarity]) || 0;
+            weights[rarity] = (Number(weights[rarity]) || 0) + bonus;
+            transferredFromCommon += bonus;
+        });
+        // On levels 1-3, existing pity bonuses are transferred from the Common pool.
+        weights["Обычная"] = Math.max(0, (Number(weights["Обычная"]) || 0) - transferredFromCommon);
+    } else {
+        // Level 4 has no Common/Rare/Super Rare results. Epic pity is taken from Mythic,
+        // and Mythic pity is taken from Legendary, keeping the total chance at 100%.
+        const epicBonus = Number(bonuses["Эпик"]) || 0;
+        const mythicBonus = Number(bonuses["Мифическая"]) || 0;
+        weights["Эпик"] += epicBonus;
+        weights["Мифическая"] -= epicBonus;
+        weights["Мифическая"] += mythicBonus;
+        weights["Легендарная"] -= mythicBonus;
+    }
     return weights;
 }
 
