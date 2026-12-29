@@ -1427,13 +1427,46 @@
         .mb-squad-view-tab { min-height:40px; padding:8px 10px; border:1px solid transparent; border-radius:9px; background:transparent; color:#9da9bd; font:inherit; font-size:13px; font-weight:900; cursor:pointer; transition:background .16s ease,color .16s ease,border-color .16s ease,box-shadow .16s ease; }
         .mb-squad-view-tab.active { border-color:rgba(118,179,235,.42); background:linear-gradient(135deg,rgba(49,104,161,.34),rgba(92,70,153,.22)); color:#edf6ff; box-shadow:inset 0 0 15px rgba(90,160,230,.08),0 2px 10px rgba(0,0,0,.15); }
         .mb-squad-view-panel[hidden] { display:none !important; }
-        .mb-squad-view-panel .card-title { min-height:34px; margin-bottom:10px; }
+        .mb-squad-view-panel .card-title.mb-squad-panel-heading {
+            display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+            gap:9px; min-height:0; margin:0 0 12px; padding:0 0 10px;
+            border:0; border-bottom:1px solid rgba(255,255,255,.09);
+            letter-spacing:0; text-transform:none;
+        }
+        .mb-squad-panel-title { min-width:0; font-size:15px; line-height:1.3; }
+        .mb-squad-panel-actions { display:flex; align-items:center; justify-content:flex-end; gap:7px; flex:0 0 auto; }
+        .mb-squad-panel-actions .btn { float:none !important; margin:0 !important; min-height:32px; padding:6px 10px; border-radius:9px; font-size:11px; line-height:1.15; white-space:nowrap; }
+        .mb-squad-strong-btn { background:#2980b9; border:1px solid rgba(104,190,255,.35); color:#fff; }
+        .mb-squad-clear-btn { background:#b93643; border:1px solid rgba(255,130,140,.35); color:#fff; }
+        .mb-squad-panel-heading-afk .mb-squad-panel-title { color:#b9f4d0; }
+        .mb-team-member-row {
+            display:flex; align-items:center; justify-content:space-between; gap:9px;
+            width:100%; min-width:0; box-sizing:border-box; overflow:hidden;
+            padding:8px 10px; margin:0 0 6px; border:1px solid rgba(255,255,255,.08);
+            border-radius:12px; background:rgba(0,0,0,.3);
+        }
+        .mb-team-member-info { flex:1 1 0; min-width:0; overflow:hidden; }
+        .mb-team-member-primary { display:flex; align-items:baseline; flex-wrap:wrap; gap:3px 9px; min-width:0; }
+        .mb-team-member-name { min-width:0; max-width:100%; font-size:13px; font-weight:800; line-height:1.3; overflow-wrap:anywhere; }
+        .mb-team-member-stats { min-width:0; color:#d5d9e3; font-size:11px; line-height:1.35; white-space:normal; overflow-wrap:anywhere; }
+        .mb-team-member-actions { display:flex; flex:0 0 auto; align-items:center; justify-content:flex-end; gap:5px; }
+        .mb-team-main-label { color:#f5af19; font-size:9px; font-weight:900; white-space:nowrap; }
+        .mb-team-member-actions .btn { display:inline-flex; align-items:center; justify-content:center; min-width:30px; min-height:30px; padding:4px 8px; border:1px solid transparent; border-radius:9px; line-height:1; }
+        .mb-team-member-actions .mb-team-set-main { background:rgba(245,175,25,.2); border-color:rgba(245,175,25,.65); color:#ffd56a; }
+        .mb-team-member-actions .mb-team-remove { background:rgba(231,76,60,.78); border-color:rgba(255,140,130,.18); color:#fff; font-size:13px; }
         .mb-squad-presets { margin-top:12px; padding:10px; border:1px solid rgba(255,255,255,.07); border-radius:11px; background:rgba(0,0,0,.22); }
         .mb-squad-presets-title { margin-bottom:8px; color:#f5af19; font-size:12px; font-weight:900; }
         #collectionAfkSquadPanel .mb-squad-presets-title { color:#2ecc71; }
         @media (max-width:420px) {
             .mb-squad-view-tab { min-height:38px; padding:7px 6px; font-size:12px; }
-            .mb-squad-view-panel .card-title { font-size:13px; }
+            .mb-squad-panel-title { font-size:13px; }
+            .mb-squad-panel-actions { width:100%; display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr); }
+            .mb-squad-panel-actions .btn { width:100%; min-width:0; padding:7px 5px; font-size:10px; }
+            .mb-team-member-row { gap:6px; padding:8px; }
+            .mb-team-member-name { font-size:12px; }
+            .mb-team-member-stats { font-size:10px; }
+            .mb-team-main-label { font-size:8px; }
+            .mb-team-member-actions .btn { min-width:28px; min-height:28px; padding:4px 7px; }
         }
 
     </style>
@@ -1776,9 +1809,12 @@
                         <button type="button" id="collectionSquadTabAfk" class="mb-squad-view-tab" role="tab" aria-selected="false" aria-controls="collectionAfkSquadPanel" onclick="switchCollectionSquadTab('afk')">💤 АФК</button>
                     </div>
                     <section id="collectionMainSquadPanel" class="mb-squad-view-panel" role="tabpanel" aria-labelledby="collectionSquadTabMain">
-                        <div class="card-title">⚔️ Основной отряд (6)
-                            <button id="autoBuildStrongTeamBtn" class="btn" onclick="autoBuildStrongTeam()" style="background:#2980b9;border:none;padding:4px 9px;font-size:11px;float:right;margin-left:5px;">⚡ Сильнейшие</button>
-                            <button id="clearTeamBtn" class="btn" style="background:#e74c3c;border-color:#c0392b;float:right;padding:4px 10px;">Очистить</button>
+                        <div class="card-title mb-squad-panel-heading">
+                            <span class="mb-squad-panel-title">⚔️ Основной отряд (6)</span>
+                            <div class="mb-squad-panel-actions">
+                                <button id="autoBuildStrongTeamBtn" type="button" class="btn mb-squad-strong-btn" onclick="autoBuildStrongTeam()">⚡ Сильнейшие</button>
+                                <button id="clearTeamBtn" type="button" class="btn mb-squad-clear-btn">Очистить</button>
+                            </div>
                         </div>
                         <div id="teamList"></div>
                         <div id="teamStats" class="buff-active">💪 Урон: <span id="totalDamage">0</span> | ❤️ HP: <span id="totalHpBonus">0</span></div>
@@ -1788,9 +1824,12 @@
                         </div>
                     </section>
                     <section id="collectionAfkSquadPanel" class="mb-squad-view-panel" role="tabpanel" aria-labelledby="collectionSquadTabAfk" hidden>
-                        <div class="card-title">💤 АФК-отряд (6)
-                            <button id="autoBuildStrongAfkTeamBtn" class="btn" onclick="autoBuildStrongAfkTeam()" style="background:#2980b9;border:none;padding:4px 9px;font-size:11px;float:right;margin-left:5px;">⚡ Сильнейшие</button>
-                            <button id="clearAfkTeamBtn" class="btn" style="background:#e74c3c;border-color:#c0392b;float:right;padding:4px 10px;">Очистить</button>
+                        <div class="card-title mb-squad-panel-heading mb-squad-panel-heading-afk">
+                            <span class="mb-squad-panel-title">💤 АФК-отряд (6)</span>
+                            <div class="mb-squad-panel-actions">
+                                <button id="autoBuildStrongAfkTeamBtn" type="button" class="btn mb-squad-strong-btn" onclick="autoBuildStrongAfkTeam()">⚡ Сильнейшие</button>
+                                <button id="clearAfkTeamBtn" type="button" class="btn mb-squad-clear-btn">Очистить</button>
+                            </div>
                         </div>
                         <div id="afkTeamList"></div>
                         <div id="afkTeamStats" class="buff-active">💪 Урон: <span id="afkTotalDamage">0</span> | ❤️ HP: <span id="afkTotalHpBonus">0</span></div>
