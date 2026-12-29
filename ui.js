@@ -345,19 +345,21 @@ function renderTeam() {
             let expPct = Math.min(100, (currentExp / expNeeded) * 100);
             expTeam = '<div style="margin-top:3px;"><div style="font-size:8px;color:#00d4ff;font-weight:bold;">📊 ' + Math.floor(currentExp) + '/' + expNeeded + '</div><div style="background:rgba(0,0,0,0.5);border-radius:4px;height:3px;margin-top:1px;overflow:hidden;"><div style="width:' + expPct + '%;height:100%;background:linear-gradient(90deg, #00d4ff, #0099ff);"></div></div></div>';
         }
-        html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:rgba(0,0,0,0.3);border:2px solid ' + (isMain ? '#f5af19' : (skFinger ? '#ff4444' : 'rgba(255,255,255,0.08)')) + ';border-radius:12px;margin-bottom:6px;' + (isMain ? 'box-shadow: 0 0 12px rgba(245,175,25,0.4);' : (skFinger ? 'box-shadow: 0 0 12px rgba(255,68,68,0.3);' : '')) + '">' +
-            '<div style="flex:1;">' +
-                '<span style="font-weight:800;">' + (isMain ? '👑 ' : '') + escapeHtml(cd.name) + sukunaTag + '</span>' +
-                '<span style="font-size:12px;margin-left:8px;">💪' + displayedDmg + ' ❤️' + displayedHp + ' ⚡' + cSpd.toFixed(1) + '</span>' +
+        html += '<div class="mb-team-member-row mb-team-member-row-main" style="border-color:' + (isMain ? '#f5af19' : (skFinger ? '#ff4444' : 'rgba(255,255,255,0.08)')) + ';' + (isMain ? 'box-shadow:0 0 12px rgba(245,175,25,0.4);' : (skFinger ? 'box-shadow:0 0 12px rgba(255,68,68,0.3);' : '')) + '">' +
+            '<div class="mb-team-member-info">' +
+                '<div class="mb-team-member-primary">' +
+                    '<span class="mb-team-member-name">' + (isMain ? '👑 ' : '') + escapeHtml(cd.name) + sukunaTag + '</span>' +
+                    '<span class="mb-team-member-stats">💪' + displayedDmg + ' ❤️' + displayedHp + ' ⚡' + cSpd.toFixed(1) + '</span>' +
+                '</div>' +
                 superInfo +
                 masteryTeam +
                 expTeam +
             '</div>' +
-            '<div style="display:flex;gap:4px;align-items:center;">' +
-                (isMain ? '<span style="font-size:10px;color:#f5af19;font-weight:bold;">ГЛАВНЫЙ</span>' : '<button class="btn" style="padding:3px 8px;font-size:10px;background:rgba(245,175,25,0.3);border:1px solid #f5af19;color:#f5af19;border-radius:15px;" onclick="event.stopPropagation();setMainCard(' + s + ')">👑</button>') +
-                '<button class="btn" style="padding:4px 10px;background:rgba(231,76,60,0.8);border:none;font-size:11px;" onclick="event.stopPropagation();team.splice(' + s + ',1);normalizeMainCard();renderAll();updatePlayerStats();">✕</button>' +
+            '<div class="mb-team-member-actions">' +
+                (isMain ? '<span class="mb-team-main-label">ГЛАВНЫЙ</span>' : '<button type="button" class="btn mb-team-set-main" title="Сделать главной картой" aria-label="Сделать главной картой" onclick="event.stopPropagation();setMainCard(' + s + ')">👑</button>') +
+                '<button type="button" class="btn mb-team-remove" title="Убрать из отряда" aria-label="Убрать из отряда" onclick="event.stopPropagation();team.splice(' + s + ',1);normalizeMainCard();renderAll();updatePlayerStats();">✕</button>' +
             '</div>' +
-        '</div>'; 
+        </div>'; 
     }); 
     c.innerHTML = html; 
     document.getElementById("totalDamage").innerText = d; 
@@ -462,7 +464,17 @@ function renderAfkTeam() {
         const afkPowerMultiplier = typeof getAfkTeamPowerMultiplier === 'function' ? getAfkTeamPowerMultiplier() : (typeof afkFarmUpgradeLevel !== 'undefined' && afkFarmUpgradeLevel >= 5 ? 1 : 0.8);
         let displayedAfkDmg = mbRoundDisplayedCardStat(Math.floor(cDmg * afkPowerMultiplier), cd.rarity);
         let displayedAfkHp = mbRoundDisplayedCardStat(Math.floor(cHp * afkPowerMultiplier), cd.rarity);
-        html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.05);border-radius:12px;margin-bottom:6px;"><span style="font-weight:800;">' + escapeHtml(cd.name) + (skFinger ? ' 🗿' : '') + '</span><span>💪' + displayedAfkDmg + ' ❤️' + displayedAfkHp + '</span><button class="btn" style="padding:4px 10px;background:rgba(231,76,60,0.8);border:none;" onclick="afkTeam.splice(' + s + ',1);renderAll();">X</button></div>'; 
+        html += '<div class="mb-team-member-row mb-team-member-row-afk" style="border-color:' + (skFinger ? 'rgba(255,68,68,0.45)' : 'rgba(255,255,255,0.08)') + ';">' +
+            '<div class="mb-team-member-info">' +
+                '<div class="mb-team-member-primary">' +
+                    '<span class="mb-team-member-name">' + escapeHtml(cd.name) + (skFinger ? ' 🗿' : '') + '</span>' +
+                    '<span class="mb-team-member-stats">💪' + displayedAfkDmg + ' ❤️' + displayedAfkHp + '</span>' +
+                '</div>' +
+            '</div>' +
+            '<div class="mb-team-member-actions">' +
+                '<button type="button" class="btn mb-team-remove" title="Убрать из АФК-отряда" aria-label="Убрать из АФК-отряда" onclick="afkTeam.splice(' + s + ',1);renderAll();">✕</button>' +
+            '</div>' +
+        '</div>'; 
     }); 
     c.innerHTML = html; 
     const afkPowerMultiplier = typeof getAfkTeamPowerMultiplier === 'function' ? getAfkTeamPowerMultiplier() : (typeof afkFarmUpgradeLevel !== 'undefined' && afkFarmUpgradeLevel >= 5 ? 1 : 0.8);
