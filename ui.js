@@ -248,6 +248,29 @@ function renderMyCards() {
     }).join(''); 
 }
 
+let mbCollectionSquadTabMode = "main";
+function switchCollectionSquadTab(tab) {
+    mbCollectionSquadTabMode = tab === "afk" ? "afk" : "main";
+    const showAfk = mbCollectionSquadTabMode === "afk";
+    const mainPanel = document.getElementById("collectionMainSquadPanel");
+    const afkPanel = document.getElementById("collectionAfkSquadPanel");
+    const mainButton = document.getElementById("collectionSquadTabMain");
+    const afkButton = document.getElementById("collectionSquadTabAfk");
+    if (mainPanel) mainPanel.hidden = showAfk;
+    if (afkPanel) afkPanel.hidden = !showAfk;
+    if (mainButton) {
+        mainButton.classList.toggle("active", !showAfk);
+        mainButton.setAttribute("aria-selected", showAfk ? "false" : "true");
+    }
+    if (afkButton) {
+        afkButton.classList.toggle("active", showAfk);
+        afkButton.setAttribute("aria-selected", showAfk ? "true" : "false");
+    }
+    return mbCollectionSquadTabMode;
+}
+window.switchCollectionSquadTab = switchCollectionSquadTab;
+window.MBGetCollectionSquadTab = function() { return mbCollectionSquadTabMode; };
+
 function renderTeam() { 
     if (typeof window !== "undefined" && typeof window.MBNormalizeGurrenCollection === "function" && window.MBNormalizeGurrenCollection() && typeof saveAll === "function") saveAll();
     if (typeof window !== "undefined" && typeof window.syncGurrenCardData === "function" && Array.isArray(myCards)) {
