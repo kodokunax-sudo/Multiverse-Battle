@@ -359,7 +359,7 @@ function renderTeam() {
                 (isMain ? '<span class="mb-team-main-label">ГЛАВНЫЙ</span>' : '<button type="button" class="btn mb-team-set-main" title="Сделать главной картой" aria-label="Сделать главной картой" onclick="event.stopPropagation();setMainCard(' + s + ')">👑</button>') +
                 '<button type="button" class="btn mb-team-remove" title="Убрать из отряда" aria-label="Убрать из отряда" onclick="event.stopPropagation();team.splice(' + s + ',1);normalizeMainCard();renderAll();updatePlayerStats();">✕</button>' +
             '</div>' +
-        </div>'; 
+        '</div>'; 
     }); 
     c.innerHTML = html; 
     document.getElementById("totalDamage").innerText = d; 
