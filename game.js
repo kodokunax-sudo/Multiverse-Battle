@@ -2286,6 +2286,14 @@ function loadGameData(d) {
         : (Array.isArray(defeatedBosses) ? defeatedBosses.map(Number).filter(function(w) { return w > 0 && w % 100 === 0; }) : []);
     lastGachaReset = d.lastGachaReset || null;
     gachaLimitCooldownAt = d.gachaLimitCooldownAt || null;
+    mbCommonGachaExperience = Math.max(0, Math.min(150, Math.floor(Number(d.mbCommonGachaExperience) || 0)));
+    var savedCommonGachaPity = d.mbCommonGachaPity && typeof d.mbCommonGachaPity === "object" ? d.mbCommonGachaPity : {};
+    mbCommonGachaPity = {
+        rare: Math.max(0, Math.min(10000, Math.floor(Number(savedCommonGachaPity.rare) || 0))),
+        superRare: Math.max(0, Math.min(10000, Math.floor(Number(savedCommonGachaPity.superRare) || 0))),
+        epic: Math.max(0, Math.min(10000, Math.floor(Number(savedCommonGachaPity.epic) || 0))),
+        mythic: Math.max(0, Math.min(10000, Math.floor(Number(savedCommonGachaPity.mythic) || 0)))
+    };
     challenges = d.challenges || [];
     lastChallengeReset = d.lastChallengeReset || null;
     gachaAnimationActive = false;
@@ -2459,6 +2467,8 @@ function initNewGame() {
     
     gachaDailyLimits = { common:0, rare:0, superRare:0, epic:0, mythic:0, legendary:0, secret:0, star:0 };
     gachaDailyMax = { common:50, rare:35, superRare:25, epic:20, mythic:15, legendary:15, secret:4, star:2 };
+    mbCommonGachaExperience = 0;
+    mbCommonGachaPity = { rare: 0, superRare: 0, epic: 0, mythic: 0 };
     legendaryGachaTokens = 0;
     secretGachaTokens = 0;
     starGachaTokens = 0;
@@ -2720,6 +2730,13 @@ function saveAll(forceImmediate, isExitSave) {
     slotData.starGachaRewardCheckedBosses = starGachaRewardCheckedBosses;
     slotData.lastGachaReset = lastGachaReset;
     slotData.gachaLimitCooldownAt = gachaLimitCooldownAt;
+    slotData.mbCommonGachaExperience = Math.max(0, Math.min(150, Math.floor(Number(mbCommonGachaExperience) || 0)));
+    slotData.mbCommonGachaPity = {
+        rare: Math.max(0, Math.min(10000, Math.floor(Number(mbCommonGachaPity && mbCommonGachaPity.rare) || 0))),
+        superRare: Math.max(0, Math.min(10000, Math.floor(Number(mbCommonGachaPity && mbCommonGachaPity.superRare) || 0))),
+        epic: Math.max(0, Math.min(10000, Math.floor(Number(mbCommonGachaPity && mbCommonGachaPity.epic) || 0))),
+        mythic: Math.max(0, Math.min(10000, Math.floor(Number(mbCommonGachaPity && mbCommonGachaPity.mythic) || 0)))
+    };
     slotData.challenges = challenges;
     slotData.lastChallengeReset = lastChallengeReset;
     slotData.afkActive = afkActive;
@@ -3447,6 +3464,9 @@ let secretGachaTokens = 0;
 let starGachaTokens = 0;
 let starGachaRewardCheckedBosses = [];
 let lastGachaReset = null; let gachaLimitCooldownAt = null;
+// Permanent progression for the ordinary gacha machine. Rebirth deliberately does not reset it.
+let mbCommonGachaExperience = 0;
+let mbCommonGachaPity = { rare: 0, superRare: 0, epic: 0, mythic: 0 };
 let gachaAnimationActive = false;
 let gachaAnimationData = null;
 let lastSaveTime = Date.now();
@@ -4807,7 +4827,14 @@ function performGacha(type) {
         }
     }
 
+    const isDuplicateCommonGachaCard = type === "common" && Array.isArray(myCards) &&
+        myCards.some(function(existingCard) {
+            return existingCard && existingCard.name === card.name && existingCard.rarity === card.rarity;
+        });
     myCards.push(card);
+    const commonGachaLevelUp = type === "common"
+        ? mbRegisterCommonGachaSpin(card, isDuplicateCommonGachaCard)
+        : 0;
     totalCardsObtained++;
     mbRecordChallengeGachaCard(card);
     if (points > maxPoints) maxPoints = points;
@@ -4816,8 +4843,115 @@ function performGacha(type) {
     renderAll();
     if (typeof renderGachaTab === "function") renderGachaTab();
     renderPoints();
-    startGachaAnimation(card, type);
+    startGachaAnimation(card, type, commonGachaLevelUp, type === "common");
 }
+function mbGetCommonGachaLevelInfo() {
+    const experience = Math.max(0, Math.min(150, Math.floor(Number(mbCommonGachaExperience) || 0)));
+    if (experience < 25) return { level: 1, name: "Старая", experience: experience, levelStart: 0, nextExperience: 25, isMax: false };
+    if (experience < 75) return { level: 2, name: "Улучшенная", experience: experience, levelStart: 25, nextExperience: 75, isMax: false };
+    if (experience < 150) return { level: 3, name: "Продвинутая", experience: experience, levelStart: 75, nextExperience: 150, isMax: false };
+    return { level: 4, name: "Совершенная", experience: 150, levelStart: 150, nextExperience: 150, isMax: true };
+}
+
+function mbGetCommonGachaPityState() {
+    if (!mbCommonGachaPity || typeof mbCommonGachaPity !== "object") {
+        mbCommonGachaPity = { rare: 0, superRare: 0, epic: 0, mythic: 0 };
+    }
+    ["rare", "superRare", "epic", "mythic"].forEach(function(key) {
+        mbCommonGachaPity[key] = Math.max(0, Math.min(10000, Math.floor(Number(mbCommonGachaPity[key]) || 0)));
+    });
+    return mbCommonGachaPity;
+}
+
+function mbGetCommonGachaPityBonuses() {
+    const pity = mbGetCommonGachaPityState();
+    return {
+        "Редкая": Math.min(8, pity.rare * 0.2),
+        "Сверх редкая": Math.min(6, pity.superRare * 0.1),
+        "Эпик": Math.min(4, pity.epic * 0.05),
+        "Мифическая": Math.min(2, pity.mythic * 0.02)
+    };
+}
+
+// Called only after a real common-gacha pull succeeds, never by card-reveal animations.
+function mbRegisterCommonGachaSpin(card, isDuplicate) {
+    if (!card || !card.rarity) return 0;
+    const beforeLevel = mbGetCommonGachaLevelInfo().level;
+    const pity = mbGetCommonGachaPityState();
+    const ranks = { "Обычная": 0, "Редкая": 1, "Сверх редкая": 2, "Эпик": 3, "Мифическая": 4 };
+    const rank = Object.prototype.hasOwnProperty.call(ranks, card.rarity) ? ranks[card.rarity] : -1;
+    const thresholds = { rare: 1, superRare: 2, epic: 3, mythic: 4 };
+    Object.keys(thresholds).forEach(function(key) {
+        pity[key] = rank >= thresholds[key] ? 0 : Math.min(10000, pity[key] + 1);
+    });
+
+    const xpGain = mbGetCommonGachaLevelInfo().isMax ? 0 : (1 + (isDuplicate ? 1 : 0));
+    mbCommonGachaExperience = Math.min(150, mbGetCommonGachaLevelInfo().experience + xpGain);
+    const afterLevel = mbGetCommonGachaLevelInfo().level;
+    return afterLevel > beforeLevel ? afterLevel : 0;
+}
+
+window.MBGetCommonGachaProgress = function() {
+    const levelInfo = mbGetCommonGachaLevelInfo();
+    const pity = mbGetCommonGachaPityState();
+    const weights = mbApplyRarityDropPotion(mbGetGachaRarityWeights("common"));
+    const total = Object.keys(weights).reduce(function(sum, rarity) {
+        const value = Number(weights[rarity]);
+        return sum + (Number.isFinite(value) && value > 0 ? value : 0);
+    }, 0);
+    const chances = {};
+    Object.keys(weights).forEach(function(rarity) {
+        const value = Number(weights[rarity]);
+        chances[rarity] = total > 0 && Number.isFinite(value) && value > 0 ? value / total * 100 : 0;
+    });
+    const bonuses = mbGetCommonGachaPityBonuses();
+    const progressPercent = levelInfo.isMax ? 100 :
+        Math.max(0, Math.min(100, (levelInfo.experience - levelInfo.levelStart) /
+            Math.max(1, levelInfo.nextExperience - levelInfo.levelStart) * 100));
+    return {
+        experience: levelInfo.experience,
+        level: levelInfo.level,
+        name: levelInfo.name,
+        nextExperience: levelInfo.nextExperience,
+        isMax: levelInfo.isMax,
+        progressPercent: progressPercent,
+        pity: {
+            rare: pity.rare,
+            superRare: pity.superRare,
+            epic: pity.epic,
+            mythic: pity.mythic
+        },
+        pityBonuses: bonuses,
+        chances: chances
+    };
+};
+
+window.MBFinishCommonGachaSpin = function(level) {
+    const nextLevel = Math.floor(Number(level) || 0);
+    closeModal();
+    if (nextLevel < 2 || nextLevel > 4) return;
+    window.setTimeout(function() {
+        const modal = document.getElementById("modalContent");
+        const overlay = document.getElementById("modalOverlay");
+        if (!modal || !overlay) return;
+        const names = { 2: "Улучшенная", 3: "Продвинутая", 4: "Совершенная" };
+        const visual = typeof window.MBGetCommonGachaMachineHTML === "function"
+            ? window.MBGetCommonGachaMachineHTML(nextLevel)
+            : '<div style="font-size:76px;text-align:center;">🎰</div>';
+        modal.innerHTML =
+            '<div class="mb-gacha-upgrade-scene">' +
+                '<div class="mb-gacha-upgrade-kicker">ЭВОЛЮЦИЯ МЕХАНИЗМА</div>' +
+                '<h2>🎉 КРУТКА УЛУЧШЕНА!</h2>' +
+                '<div class="mb-gacha-upgrade-machine">' + visual + '</div>' +
+                '<div class="mb-gacha-upgrade-level">УРОВЕНЬ ' + nextLevel + ' · ' + names[nextLevel] + '</div>' +
+                '<p>Механизм стал мощнее. Шансы обычной крутки улучшены.</p>' +
+                '<button class="btn btn-primary" style="width:100%;padding:12px;margin-top:14px;" onclick="closeModal()">ПРОДОЛЖИТЬ</button>' +
+            '</div>';
+        overlay.style.display = "flex";
+        if (typeof sfxLevelUp === "function") sfxLevelUp();
+    }, 70);
+};
+
 function mbGetGachaRarityWeights(type) {
     const distributions = {
         common: { "Мифическая": 1, "Эпик": 2, "Сверх редкая": 8, "Редкая": 20, "Обычная": 69 },
@@ -4829,7 +4963,28 @@ function mbGetGachaRarityWeights(type) {
         secret: { "Секретная": 20, "Легендарная": 80 },
         star: { "Звёздная": 10, "Секретная": 90 }
     };
-    return Object.assign({}, distributions[type] || { "Обычная": 100 });
+    const weights = Object.assign({}, distributions[type] || { "Обычная": 100 });
+    if (type !== "common") return weights;
+
+    const machineLevel = mbGetCommonGachaLevelInfo().level;
+    const levelDistributions = {
+        1: { "Обычная": 69, "Редкая": 20, "Сверх редкая": 8, "Эпик": 2, "Мифическая": 1 },
+        2: { "Обычная": 60, "Редкая": 23, "Сверх редкая": 10, "Эпик": 5, "Мифическая": 2 },
+        3: { "Обычная": 52, "Редкая": 24, "Сверх редкая": 13, "Эпик": 7, "Мифическая": 4 },
+        4: { "Обычная": 45, "Редкая": 25, "Сверх редкая": 15, "Эпик": 10, "Мифическая": 5 }
+    };
+    Object.assign(weights, levelDistributions[machineLevel] || levelDistributions[1]);
+
+    const bonuses = mbGetCommonGachaPityBonuses();
+    let transferredFromCommon = 0;
+    Object.keys(bonuses).forEach(function(rarity) {
+        const bonus = Number(bonuses[rarity]) || 0;
+        weights[rarity] = (Number(weights[rarity]) || 0) + bonus;
+        transferredFromCommon += bonus;
+    });
+    // Pity only redistributes the existing common pool; it never creates probability mass.
+    weights["Обычная"] = Math.max(0, (Number(weights["Обычная"]) || 0) - transferredFromCommon);
+    return weights;
 }
 
 // Возвращает точные шансы этой крутки по той же формуле, что использует rollGachaRarity/createCard.
@@ -4952,11 +5107,17 @@ function rollGachaRarity(type) {
 function getRarityColor(rarity) { let colors = { "Обычная": "#ffffff", "Редкая": "#17a2b8", "Сверх редкая": "#28a745", "Эпик": "#9b59b6", "Мифическая": "#e74c3c", "Легендарная": "#ffd700", "Секретная": "#ff6b6b", "Звёздная": "#f3f9ff" }; return colors[rarity] || "#ffffff"; }
 function getRarityEmoji(rarity) { let emojis = { "Обычная": "⚪", "Редкая": "🔵", "Сверх редкая": "🟢", "Эпик": "🟣", "Мифическая": "🔴", "Легендарная": "🟡", "Секретная": "💎", "Звёздная": "🌟" }; return emojis[rarity] || "❓"; }
 function getCardResultHTML(card) { let rarityColor = getRarityColor(card.rarity); let rarityEmoji = getRarityEmoji(card.rarity); let cardImg = typeof getCardImage === 'function' ? getCardImage(card.name) : null; let imgHTML = cardImg ? '<img src="' + cardImg + '" style="width:100px;height:100px;border-radius:12px;object-fit:cover;margin-bottom:10px;">' : ''; return '<div style="text-align:center;">' + '<div style="font-size:64px;margin-bottom:10px;">' + rarityEmoji + '</div>' + imgHTML + '<div style="font-size:32px;font-weight:900;color:' + rarityColor + ';text-shadow: 0 0 30px ' + rarityColor + ';margin-bottom:8px;">' + card.name + '</div>' + '<div class="rarity-tag ' + rarityColors[card.rarity] + '" style="font-size:18px;padding:10px 25px;">' + card.rarity + '</div>' + '<div style="margin-top:15px;font-size:18px;">💪 ' + card.damage + ' ❤️ ' + card.hp + '</div>' + (card.ability ? '<div style="margin-top:10px;color:#f5af19;font-weight:bold;">✨ ' + card.ability.desc + '</div>' : '') + '</div>'; }
-function startGachaAnimation(card, type) {
+function startGachaAnimation(card, type, commonGachaLevelUp, isCommonMachineSpin) {
     if (typeof window.MBCancelModalAnimations === "function") window.MBCancelModalAnimations();
     const token=(Number(window.__mbGachaAnimationToken)||0)+1;
     window.__mbGachaAnimationToken=token;
     window.__mbGachaAnimationTimer=null;
+    const levelUp = Math.floor(Number(commonGachaLevelUp) || 0);
+    const finishAction = levelUp >= 2 && levelUp <= 4
+        ? "window.MBFinishCommonGachaSpin(" + levelUp + ")"
+        : "closeModal()";
+    const perfectCommonReveal = type === "common" && isCommonMachineSpin === true &&
+        mbGetCommonGachaLevelInfo().level === 4;
     const pools={
         common:["Обычная","Редкая","Сверх редкая","Эпик","Мифическая"],
         rare:["Обычная","Редкая","Сверх редкая","Эпик","Мифическая"],
@@ -4984,8 +5145,14 @@ function startGachaAnimation(card, type) {
         if(token!==window.__mbGachaAnimationToken) return;
         window.__mbGachaAnimationTimer=null;
         if(flashes>=24){
-            modal.innerHTML='<h2>🎰 Выпала карта!</h2>'+getCardResultHTML(card)+
-                '<button class="btn btn-primary" style="width:100%;padding:12px;margin-top:15px;" onclick="closeModal()">ЗАБРАТЬ</button>';
+            const resultHeading = perfectCommonReveal
+                ? '<div class="mb-gacha-perfect-caption">✦ СОВЕРШЕННАЯ КРУТКА ✦</div>'
+                : '<h2>🎰 Выпала карта!</h2>';
+            const resultCard = perfectCommonReveal
+                ? '<div class="mb-gacha-perfect-reveal">' + getCardResultHTML(card) + '</div>'
+                : getCardResultHTML(card);
+            modal.innerHTML=resultHeading+resultCard+
+                '<button class="btn btn-primary" style="width:100%;padding:12px;margin-top:15px;" onclick="' + finishAction + '">ЗАБРАТЬ</button>';
             if(typeof sfxCardObtain==="function") sfxCardObtain();
             gachaAnimationActive=false;
             return;
@@ -4998,7 +5165,7 @@ function startGachaAnimation(card, type) {
             escapeHtml(current.name)+'</div><div class="rarity-tag '+rarityColors[current.rarity]+
             '" style="font-size:16px;padding:8px 20px;">'+current.rarity+'</div>'+
             '<div style="margin-top:12px;font-size:16px;">💪 '+current.damage+' ❤️ '+current.hp+'</div></div>'+
-            '<button class="btn" style="width:100%;padding:8px;margin-top:10px;background:#e74c3c;border:none;color:white;font-weight:bold;" onclick="closeModal()">⏭️ ПРОПУСТИТЬ</button>';
+            '<button class="btn" style="width:100%;padding:8px;margin-top:10px;background:#e74c3c;border:none;color:white;font-weight:bold;" onclick="' + finishAction + '">⏭️ ПРОПУСТИТЬ</button>';
         i++;flashes++;
         if(flashes>16) speed+=40; else if(flashes>12) speed+=20; else if(flashes>7) speed+=10;
         window.__mbGachaAnimationTimer=setTimeout(tick,speed);
