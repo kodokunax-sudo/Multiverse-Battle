@@ -1901,7 +1901,7 @@ function mbRenderCommonGachaProgressPanel() {
                 '<div class="mb-common-gacha-xp-heading"><b>Опыт машины</b><span>' + experienceText + '</span></div>' +
                 '<div class="mb-common-gacha-xp-track"><div style="width:' + Math.max(0, Math.min(100, Number(state.progressPercent) || 0)) + '%;"></div></div>' +
                 '<div class="mb-common-gacha-next">' + nextText + '</div>' +
-                '<div class="mb-common-gacha-xp-rules">' + experienceRules + '</div>' +
+                '<div class="mb-common-gacha-xp-rules" style="font-size:11px;color:#aeb3c5;line-height:1.45;margin-top:7px;">' + experienceRules + '</div>' +
                 '<div class="mb-common-gacha-chances-title">Текущие шансы получения карты (2ч)</div>' +
                 '<div class="mb-common-gacha-chances">' + chancesHTML + '</div>' +
             '</div>' +
