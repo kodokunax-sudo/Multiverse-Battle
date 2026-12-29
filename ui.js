@@ -1842,27 +1842,35 @@ function mbRenderCommonGachaProgressPanel() {
         ? "Максимальный уровень достигнут"
         : "До следующего уровня: " + Math.max(0, state.nextExperience - state.experience) + " опыта";
     const experienceText = state.isMax
-        ? "150 / 150 опыта · МАКСИМУМ"
+        ? "250 / 250 опыта · МАКСИМУМ"
         : state.experience + " / " + state.nextExperience + " опыта";
     const levelDescriptions = {
         1: "Старая машина для получения карты раз в 2 часа.",
         2: "Починенный механизм с немного лучшими шансами.",
         3: "Технологичная машина с заметно улучшенными шансами.",
-        4: "Совершенная машина с особым эффектом при каждом получении."
+        4: "Совершенная машина эпического класса: легендарные и секретные карты тоже входят в пул."
     };
+    const machineName = state.level === 4 ? "Совершенная машина" : state.name + " машина";
+    const machineRarityLabel = state.rarity || state.name;
+    const experienceRules = "Опыт за карту: обычная +5, редкая +4, сверх редкая и эпическая +3, мифическая и легендарная +2, секретная +1. Дубликат даёт ещё +1.";
     const rarities = [
         { key: "Обычная", label: "Обычная" },
         { key: "Редкая", label: "Редкая" },
         { key: "Сверх редкая", label: "Сверх редкая" },
         { key: "Эпик", label: "Эпик" },
-        { key: "Мифическая", label: "Мифическая" }
+        { key: "Мифическая", label: "Мифическая" },
+        { key: "Легендарная", label: "Легендарная" },
+        { key: "Секретная", label: "Секретная" }
     ];
     const chancesHTML = rarities.map(function(item) {
         return '<div class="mb-gacha-chance-chip"><span>' + item.label + '</span><b>' +
             numberText(state.chances && state.chances[item.key]) + '%</b></div>';
     }).join("");
 
-    const pityDefinitions = [
+    const pityDefinitions = state.level >= 4 ? [
+        { key: "epic", label: "Эпик+", rarity: "Эпик" },
+        { key: "mythic", label: "Мифическая", rarity: "Мифическая" }
+    ] : [
         { key: "rare", label: "Редкая+", rarity: "Редкая" },
         { key: "superRare", label: "Сверх редкая+", rarity: "Сверх редкая" },
         { key: "epic", label: "Эпик+", rarity: "Эпик" },
@@ -1883,16 +1891,17 @@ function mbRenderCommonGachaProgressPanel() {
             '<div><div class="mb-common-gacha-kicker">ПОЛУЧЕНИЕ КАЖДЫЕ 2 ЧАСА</div>' +
             '<strong>🎰 Машина коллекционной крутки</strong>' +
             '<small>Каждое получение карты кнопкой в коллекции даёт опыт машине.</small></div>' +
-            '<div class="mb-common-gacha-level-badge">УР. ' + state.level + '<span>' + state.name + '</span></div>' +
+            '<div class="mb-common-gacha-level-badge">УР. ' + state.level + '<span>' + machineRarityLabel + '</span></div>' +
         '</div>' +
         '<div class="mb-common-gacha-main">' +
             '<div class="mb-common-gacha-machine-wrap">' + window.MBGetCommonGachaMachineHTML(state.level) + '</div>' +
             '<div class="mb-common-gacha-details">' +
-                '<div class="mb-common-gacha-machine-name">' + state.name + '</div>' +
+                '<div class="mb-common-gacha-machine-name">' + machineName + '</div>' +
                 '<div class="mb-common-gacha-description">' + levelDescriptions[state.level] + '</div>' +
                 '<div class="mb-common-gacha-xp-heading"><b>Опыт машины</b><span>' + experienceText + '</span></div>' +
                 '<div class="mb-common-gacha-xp-track"><div style="width:' + Math.max(0, Math.min(100, Number(state.progressPercent) || 0)) + '%;"></div></div>' +
                 '<div class="mb-common-gacha-next">' + nextText + '</div>' +
+                '<div class="mb-common-gacha-xp-rules">' + experienceRules + '</div>' +
                 '<div class="mb-common-gacha-chances-title">Текущие шансы получения карты (2ч)</div>' +
                 '<div class="mb-common-gacha-chances">' + chancesHTML + '</div>' +
             '</div>' +
@@ -1901,7 +1910,7 @@ function mbRenderCommonGachaProgressPanel() {
             '<div class="mb-common-gacha-pity-heading"><b>🛡️ Защита от невезения</b><span>Бонус растёт за каждый промах и сбрасывается при подходящей редкости.</span></div>' +
             '<div class="mb-common-gacha-pity-grid">' + pityHTML + '</div>' +
         '</div>' +
-        '<div class="mb-common-gacha-footnote">Работает только с кнопкой «Получить карту (2ч)». Платная гача и секретные, звёздные и боссовые пулы не затрагиваются.</div>' +
+        '<div class="mb-common-gacha-footnote">Работает только с кнопкой «Получить карту (2ч)». Платная гача, секретные крутки за разрешения, звёздные и боссовые награды не затрагиваются.</div>' +
     '</section>';
 }
 
