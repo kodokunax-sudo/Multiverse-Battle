@@ -5004,6 +5004,7 @@ window.MBGetCommonGachaProgress = function() {
         experience: levelInfo.experience,
         level: levelInfo.level,
         name: levelInfo.name,
+        rarity: levelInfo.rarity || null,
         nextExperience: levelInfo.nextExperience,
         isMax: levelInfo.isMax,
         progressPercent: progressPercent,
