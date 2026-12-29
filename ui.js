@@ -1777,6 +1777,96 @@ window.showGachaOdds = function(type) {
     if (overlay) overlay.style.display = "flex";
 };
 
+// Visual representation and progress panel for the permanent ordinary-gacha machine.
+window.MBGetCommonGachaMachineHTML = function(level) {
+    const safeLevel = Math.max(1, Math.min(4, Math.floor(Number(level) || 1)));
+    return '<div class="mb-gacha-machine mb-gacha-machine-level-' + safeLevel + '" aria-label="Машина обычной крутки, уровень ' + safeLevel + '">' +
+        '<div class="mb-gacha-machine-top"><span></span><i></i><span></span></div>' +
+        '<div class="mb-gacha-machine-glass">' +
+            '<div class="mb-gacha-machine-capsules"><span>🔴</span><span>🔵</span><span>🟡</span></div>' +
+            '<div class="mb-gacha-machine-core">🎴</div>' +
+        '</div>' +
+        '<div class="mb-gacha-machine-screen"><span>MB GACHA</span><b>LV 0' + safeLevel + '</b></div>' +
+        '<div class="mb-gacha-machine-controls"><span class="mb-gacha-coin">⭐</span><span class="mb-gacha-go">GO</span><span class="mb-gacha-lever"></span></div>' +
+        '<div class="mb-gacha-machine-output"><span>↓</span> ВЫДАЧА КАРТЫ <span>↓</span></div>' +
+    '</div>';
+};
+
+function mbRenderCommonGachaProgressPanel() {
+    if (typeof window.MBGetCommonGachaProgress !== "function") return "";
+    const state = window.MBGetCommonGachaProgress();
+    if (!state) return "";
+
+    const numberText = function(value) {
+        return (Number(value) || 0).toLocaleString("ru-RU", { maximumFractionDigits: 2 });
+    };
+    const nextText = state.isMax
+        ? "Максимальный уровень достигнут"
+        : "До следующего уровня: " + Math.max(0, state.nextExperience - state.experience) + " опыта";
+    const experienceText = state.isMax
+        ? "150 / 150 опыта · МАКСИМУМ"
+        : state.experience + " / " + state.nextExperience + " опыта";
+    const levelDescriptions = {
+        1: "Потрёпанный механизм с базовыми шансами.",
+        2: "Починенная машина с небольшим усилением редких выпадений.",
+        3: "Технологичный механизм с заметно улучшенными шансами.",
+        4: "Совершенная машина. Каждая обычная крутка получает особый эффект."
+    };
+    const rarities = [
+        { key: "Обычная", label: "Обычная" },
+        { key: "Редкая", label: "Редкая" },
+        { key: "Сверх редкая", label: "Сверх редкая" },
+        { key: "Эпик", label: "Эпик" },
+        { key: "Мифическая", label: "Мифическая" }
+    ];
+    const chancesHTML = rarities.map(function(item) {
+        return '<div class="mb-gacha-chance-chip"><span>' + item.label + '</span><b>' +
+            numberText(state.chances && state.chances[item.key]) + '%</b></div>';
+    }).join("");
+
+    const pityDefinitions = [
+        { key: "rare", label: "Редкая+", rarity: "Редкая" },
+        { key: "superRare", label: "Сверх редкая+", rarity: "Сверх редкая" },
+        { key: "epic", label: "Эпик+", rarity: "Эпик" },
+        { key: "mythic", label: "Мифическая", rarity: "Мифическая" }
+    ];
+    const pityHTML = pityDefinitions.map(function(item) {
+        const misses = Math.max(0, Math.floor(Number(state.pity && state.pity[item.key]) || 0));
+        const bonus = Number(state.pityBonuses && state.pityBonuses[item.rarity]) || 0;
+        return '<div class="mb-gacha-pity-item">' +
+            '<span>' + item.label + '</span>' +
+            '<b>' + misses + ' неудач</b>' +
+            '<small>+' + numberText(bonus) + ' п.п.</small>' +
+        '</div>';
+    }).join("");
+
+    return '<section class="mb-common-gacha-panel mb-common-gacha-level-' + state.level + '">' +
+        '<div class="mb-common-gacha-heading">' +
+            '<div><div class="mb-common-gacha-kicker">ПОСТОЯННАЯ ПРОКАЧКА</div>' +
+            '<strong>🎰 Машина обычной крутки</strong>' +
+            '<small>Каждая настоящая обычная крутка приближает новое улучшение.</small></div>' +
+            '<div class="mb-common-gacha-level-badge">УР. ' + state.level + '<span>' + state.name + '</span></div>' +
+        '</div>' +
+        '<div class="mb-common-gacha-main">' +
+            '<div class="mb-common-gacha-machine-wrap">' + window.MBGetCommonGachaMachineHTML(state.level) + '</div>' +
+            '<div class="mb-common-gacha-details">' +
+                '<div class="mb-common-gacha-machine-name">' + state.name + '</div>' +
+                '<div class="mb-common-gacha-description">' + levelDescriptions[state.level] + '</div>' +
+                '<div class="mb-common-gacha-xp-heading"><b>Опыт машины</b><span>' + experienceText + '</span></div>' +
+                '<div class="mb-common-gacha-xp-track"><div style="width:' + Math.max(0, Math.min(100, Number(state.progressPercent) || 0)) + '%;"></div></div>' +
+                '<div class="mb-common-gacha-next">' + nextText + '</div>' +
+                '<div class="mb-common-gacha-chances-title">Текущие шансы обычной крутки</div>' +
+                '<div class="mb-common-gacha-chances">' + chancesHTML + '</div>' +
+            '</div>' +
+        '</div>' +
+        '<div class="mb-common-gacha-pity">' +
+            '<div class="mb-common-gacha-pity-heading"><b>🛡️ Защита от невезения</b><span>Бонус растёт за каждый промах и сбрасывается при подходящей редкости.</span></div>' +
+            '<div class="mb-common-gacha-pity-grid">' + pityHTML + '</div>' +
+        '</div>' +
+        '<div class="mb-common-gacha-footnote">Действует только на обычную крутку. Секретные, звёздные и боссовые карточки остаются в отдельных пулах.</div>' +
+    '</section>';
+}
+
 // ========== РЕНДЕР ГАЧА ==========
 function renderGachaTab() {
     let container = document.getElementById("gachaItems");
@@ -1888,6 +1978,8 @@ function renderGachaTab() {
         html += '<div style="text-align:center;margin-top:10px;font-weight:600;color:#aaa;font-size:12px;">⏳ Таймер на 12 часов запустится, когда закончится любой лимит.</div>';
     }
     
+    const commonGachaProgressContainer = document.getElementById("mbCommonGachaProgress");
+    if (commonGachaProgressContainer) commonGachaProgressContainer.innerHTML = mbRenderCommonGachaProgressPanel();
     container.innerHTML = html;
     if (typeof window !== 'undefined' && !window._gachaCooldownTicker) {
         window._gachaCooldownTicker = setInterval(function() {
