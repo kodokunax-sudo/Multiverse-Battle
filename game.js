@@ -2303,6 +2303,7 @@ function loadGameData(d) {
     lastSaveTime = d.lastSaveTime || Date.now();
     bossSupportUsedThisFight = false;
     mainCardIndex = d.mainCardIndex ?? 0;
+    mbNormalizeExclusiveTeams("main");
     slotData.nickname = d.nickname || loadSlotMeta(currentSlot).nickname;
     if (typeof setPowerPoints === 'function') setPowerPoints(d.powerPoints || 0);
     if (typeof loadInventory === 'function') loadInventory(d.inventory);
@@ -3569,7 +3570,7 @@ function autoBuildStrongTeam() {
     }
     team = strongest;
     mainCardIndex = 0;
-    normalizeMainCard();
+    mbNormalizeExclusiveTeams("main");
     saveAll();
     if (typeof renderAll === 'function') renderAll();
     else { renderTeam(); renderMyCards(); }
@@ -3583,6 +3584,7 @@ function autoBuildStrongAfkTeam() {
         return;
     }
     afkTeam = strongest;
+    mbNormalizeExclusiveTeams("afk");
     saveAll();
     if (typeof renderAll === 'function') renderAll();
     else { renderAfkTeam(); renderMyCards(); }
@@ -3656,17 +3658,28 @@ function saveTeamPreset(slot) {
 function loadTeamPreset(slot) {
     if (slot < 0 || slot >= 5) return;
     let p = teamPresets[slot];
-    if (!p || !p.team || !p.team.length) { if (typeof showFloatingText === 'function') showFloatingText("Пресет пуст!", "#ff3333"); return; }
-    let validTeam = p.team.filter(idx => idx >= 0 && idx < myCards.length);
-    if (!validTeam.length) { if (typeof showFloatingText === 'function') showFloatingText("Карты пресета не найдены!", "#ff3333"); return; }
-    team = validTeam;
-    mainCardIndex = Math.min(p.mainIndex || 0, team.length - 1);
-    normalizeMainCard();
+    if (!p || !Array.isArray(p.team) || !p.team.length) {
+        if (typeof showFloatingText === 'function') showFloatingText("Пресет пуст!", "#ff3333");
+        return;
+    }
+    const rawTeam = p.team.slice();
+    const requestedMainIndex = Math.max(0, Math.min(rawTeam.length - 1, Math.floor(Number(p.mainIndex) || 0)));
+    const requestedMainCard = rawTeam[requestedMainIndex];
+    team = rawTeam;
+    mainCardIndex = rawTeam.indexOf(requestedMainCard);
+    const moved = mbNormalizeExclusiveTeams("main");
+    if (!team.length) {
+        if (typeof showFloatingText === 'function') showFloatingText("Карты пресета не найдены!", "#ff3333");
+        return;
+    }
     saveAll();
     if (typeof renderAll === 'function') renderAll();
     updatePlayerStats();
     if (typeof sfxUIPreset === 'function') sfxUIPreset();
-    if (typeof showFloatingText === 'function') showFloatingText("📥 " + p.name + " загружен!", "#2ecc71");
+    const notice = moved.removedFromAfk > 0
+        ? " загружен! Пересекающиеся карты перенесены из АФК."
+        : " загружен!";
+    if (typeof showFloatingText === 'function') showFloatingText("📥 " + p.name + notice, "#2ecc71");
 }
 
 function deleteTeamPreset(slot) {
@@ -3710,7 +3723,8 @@ function loadAfkTeamPreset(slot) {
         if (typeof showFloatingText === 'function') showFloatingText("АФК-пресет пуст!", "#ff6666");
         return;
     }
-    afkTeam = preset.team.filter(index => Number.isInteger(index) && index >= 0 && index < myCards.length).slice(0, 6);
+    afkTeam = preset.team.slice();
+    const moved = mbNormalizeExclusiveTeams("afk");
     if (!afkTeam.length) {
         if (typeof showFloatingText === 'function') showFloatingText("Карты из пресета не найдены!", "#ff6666");
         return;
@@ -3718,7 +3732,10 @@ function loadAfkTeamPreset(slot) {
     saveAll();
     if (typeof renderAll === 'function') renderAll();
     else if (typeof renderAfkTeam === 'function') renderAfkTeam();
-    if (typeof showFloatingText === 'function') showFloatingText("📥 " + preset.name + " загружен!", "#2ecc71");
+    const notice = moved.removedFromMain > 0
+        ? " загружен! Пересекающиеся карты перенесены из основного отряда."
+        : " загружен!";
+    if (typeof showFloatingText === 'function') showFloatingText("📥 " + preset.name + notice, "#2ecc71");
 }
 function deleteAfkTeamPreset(slot) {
     if (slot < 0 || slot >= 5) return;
@@ -4068,6 +4085,48 @@ function getStarMult() {
 }
 function normalizeMainCard() { if (team.length === 0) { mainCardIndex = -1; } else { if (mainCardIndex < 0 || mainCardIndex >= team.length) { mainCardIndex = 0; } } }
 window.normalizeMainCard = normalizeMainCard;
+
+// A card index may belong to exactly one active squad at a time.
+// preferredSide decides which squad keeps a card if an older save contains an overlap.
+function mbNormalizeExclusiveTeams(preferredSide) {
+    const oldSelectedMainCard = Array.isArray(team) && Number.isInteger(Number(mainCardIndex)) &&
+        Number(mainCardIndex) >= 0 && Number(mainCardIndex) < team.length
+        ? Number(team[Number(mainCardIndex)]) : null;
+    const cleanIndexes = function(source) {
+        const seen = new Set();
+        const result = [];
+        (Array.isArray(source) ? source : []).forEach(function(value) {
+            const index = typeof value === "number" ? value :
+                (value !== null && value !== undefined && String(value).trim() !== "" ? Number(value) : NaN);
+            if (!Number.isInteger(index) || index < 0 || index >= myCards.length || !myCards[index] || seen.has(index)) return;
+            seen.add(index);
+            result.push(index);
+        });
+        return result.slice(0, 6);
+    };
+
+    let nextMain = cleanIndexes(team);
+    let nextAfk = cleanIndexes(afkTeam);
+    const previousMainCount = nextMain.length;
+    const previousAfkCount = nextAfk.length;
+    if (preferredSide === "afk") {
+        const afkSet = new Set(nextAfk);
+        nextMain = nextMain.filter(function(index) { return !afkSet.has(index); });
+    } else {
+        const mainSet = new Set(nextMain);
+        nextAfk = nextAfk.filter(function(index) { return !mainSet.has(index); });
+    }
+
+    team = nextMain.slice(0, 6);
+    afkTeam = nextAfk.slice(0, 6);
+    mainCardIndex = oldSelectedMainCard !== null ? team.indexOf(oldSelectedMainCard) : -1;
+    normalizeMainCard();
+    return {
+        removedFromMain: previousMainCount - team.length,
+        removedFromAfk: previousAfkCount - afkTeam.length
+    };
+}
+window.MBNormalizeExclusiveTeams = mbNormalizeExclusiveTeams;
 function setMainCard(idxInTeam) { if (idxInTeam >= 0 && idxInTeam < team.length) { mainCardIndex = idxInTeam; saveAll(); renderTeam(); showFloatingText("👑 Главный выбран!", "#f5af19"); } }
 window.setMainCard = setMainCard;
 
