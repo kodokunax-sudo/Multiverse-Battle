@@ -7916,7 +7916,7 @@ function switchTab(tabName) {
     document.querySelectorAll(".tab-content").forEach(t => t.classList.remove("active")); 
     let tab = document.getElementById(tabName + "Tab"); 
     if (tab) tab.classList.add("active"); 
-    if (tabName === "collection") { renderPass(); renderDailyRewards(); } 
+    if (tabName === "collection") { renderPass(); renderDailyRewards(); if (typeof window.MBRenderCollectionTimedGachaProgress === "function") window.MBRenderCollectionTimedGachaProgress(); } 
     if (tabName === "battle") { startBattleMusic(); } 
     else if (tabName === "shop") { 
         startShopMusic(); 
