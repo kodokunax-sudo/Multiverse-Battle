@@ -4475,6 +4475,11 @@ function renderArena() {
         ctx.translate(drawHeartX, drawHeartY - 2);
         ctx.rotate(heartRotation * 0.3);
         var dioMainHeart = arenaCurrentWave !== 1500 && typeof isDioOverHeavenMain === "function" && isDioOverHeavenMain();
+        var johnnyMainHeartCard = typeof getMainCard === "function" ? getMainCard() : null;
+        var johnnyAct4MainHeartName = johnnyMainHeartCard && johnnyMainHeartCard.name
+            ? johnnyMainHeartCard.name
+            : (typeof getSecretHeartMainCardName === "function" ? getSecretHeartMainCardName() : "");
+        var johnnyAct4MainHeart = johnnyAct4MainHeartName === "Джонни Джостар (Tusk Act 4)";
         var borosMainHeartCard = typeof getMainCard === "function" ? getMainCard() : null;
         var borosMainHeartName = borosMainHeartCard && borosMainHeartCard.name
             ? borosMainHeartCard.name
@@ -4597,6 +4602,17 @@ function renderArena() {
                     -heart.size * 0.35,
                     Math.max(8, heart.size * 0.72)
                 );
+            }
+        } else if (johnnyAct4MainHeart) {
+            // Отдельная ветка для секретного Tusk Act 4: не даём арене заменить его модель обычным сердцем.
+            if (typeof window.drawSecretHeartTexture === "function") {
+                window.drawSecretHeartTexture(
+                    ctx, 0, 0, heart.size, "Джонни Джостар (Tusk Act 4)",
+                    {rotation: 0, movementRotation: heartRotation, moving: heartWasMoving, facingRight: heartFacingRight, damaged: invulnTimer > 0}
+                );
+            } else {
+                ctx.fillStyle = "#e8edf2";
+                ctx.beginPath(); ctx.arc(0, 0, Math.max(4, heart.size), 0, Math.PI * 2); ctx.fill();
             }
         } else if (arenaCurrentWave === 1500 &&
             getSecretHeartMainCardName() !== "Антиспиральщик" &&
