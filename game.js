@@ -1484,9 +1484,14 @@ function finishSlotLoad(slot) {
             });
         }
     }, 1200);
-    team = team.filter(i => myCards[i]); if (team.length > 6) team = team.slice(0, 6);
-    afkTeam = afkTeam.filter(i => myCards[i]); if (afkTeam.length > 6) afkTeam = afkTeam.slice(0, 6);
-    normalizeMainCard();
+    team = Array.isArray(team) ? team.filter(function(i) { return Number.isInteger(i) && i >= 0 && i < myCards.length && myCards[i]; }).slice(0, 6) : [];
+    afkTeam = Array.isArray(afkTeam) ? afkTeam.filter(function(i) { return Number.isInteger(i) && i >= 0 && i < myCards.length && myCards[i]; }).slice(0, 6) : [];
+    try { normalizeMainCard(); } catch (error) {
+        console.error("[MB startup] Не удалось нормализовать основной отряд:", error);
+        team = [];
+        afkTeam = [];
+        mainCardIndex = -1;
+    }
     if (!shopRefreshTime || (Date.now() - shopRefreshTime) > 3600000) {
         try { refreshShop(); } catch (error) { console.error("[MB startup] refreshShop:", error); }
     } else {
@@ -2292,8 +2297,21 @@ function loadGameData(d) {
         });
     }
 
-    team = d.team || []; 
-    afkTeam = d.afkTeam || []; 
+    // Corrupt legacy saves may contain non-array team fields or invalid card indexes.
+    function mbNormalizeSavedTeamIndexes(savedTeam) {
+        if (!Array.isArray(savedTeam)) return [];
+        var seen = Object.create(null);
+        return savedTeam.reduce(function(result, rawIndex) {
+            if (rawIndex === null || rawIndex === "" || typeof rawIndex === "boolean") return result;
+            var index = Number(rawIndex);
+            if (!Number.isInteger(index) || index < 0 || index >= myCards.length || seen[index]) return result;
+            seen[index] = true;
+            if (result.length < 6) result.push(index);
+            return result;
+        }, []);
+    }
+    team = mbNormalizeSavedTeamIndexes(d.team);
+    afkTeam = mbNormalizeSavedTeamIndexes(d.afkTeam); 
     points = d.points || 100; 
     wave = d.wave || 1; 
     playerHp = d.playerHp || 100; 
@@ -9307,7 +9325,7 @@ document.addEventListener("DOMContentLoaded", mbInstallMainNavigationHandlers, {
 document.addEventListener("DOMContentLoaded", function () {
     if (window.__mbEssentialHudTicker) return;
     window.__mbEssentialHudTicker = window.setInterval(function () {
-        if (typeof currentSlot === "undefined" || currentSlot < 0) return;
+        if (typeof currentSlot === "undefined" || currentSlot < 0 || window.__mbMainPeriodicTicker === true) return;
         try {
             if (typeof updateClaimTimer === "function") updateClaimTimer();
         } catch (error) {
@@ -9419,6 +9437,7 @@ document.addEventListener("DOMContentLoaded", function () {
     let goWaveBtn = document.getElementById("goWaveBtn"); if (goWaveBtn) goWaveBtn.addEventListener("click", goToWave);
     let moderEl = document.querySelector('.toggle span[data-mode="moder"]'); if (moderEl && !moderUnlocked) moderEl.style.display = "none";
     setTimeout(hideFreeSpinsUI, 100);
+    window.__mbMainPeriodicTicker = true;
     setInterval(function () { 
         if (currentSlot >= 0) { 
             updatePlayerStats();
