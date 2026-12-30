@@ -798,6 +798,20 @@ function mbPutCloudSaveInLocalSlot(saveData, userId, cloudRow, targetSlot, allow
             try { localStorage.removeItem(mbCheckpointSnapshotKey(targetSlot)); } catch (_error) {}
         }
     }
+    // One-time cleanup of PELMESHKA's independent local checkpoint journal.
+    // The cloud copy is authoritative for this account's corrected 2,000-wave record.
+    if (userId === 'c9d226b1-632b-4776-8cf2-0ab2547386af') {
+        var waveCleanupKey = 'mb_pelm_wave_record_cleanup_v1:' + encodeURIComponent(userId) + ':' + targetSlot;
+        if (localStorage.getItem(waveCleanupKey) !== '1') {
+            localStorage.setItem(mbCheckpointSnapshotKey(targetSlot), JSON.stringify({
+                rebirthCount: Math.max(0, Math.floor(Number(copy.rebirthCount) || 0)),
+                highestCheckpoint: Math.min(2000, Math.max(1, Math.floor(Number(copy.highestCheckpoint) || 1))),
+                highestWaveReached: Math.min(2000, Math.max(1, Math.floor(Number(copy.highestWaveReached) || Number(copy.wave) || 1))),
+                savedAt: Date.now()
+            }));
+            localStorage.setItem(waveCleanupKey, '1');
+        }
+    }
     localStorage.setItem(getSlotKey(targetSlot), JSON.stringify(copy));
     var meta = loadSlotMeta(targetSlot);
     meta.exists = true;
