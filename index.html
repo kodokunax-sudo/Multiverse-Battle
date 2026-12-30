@@ -933,6 +933,21 @@
     .global-chat-author:hover { text-decoration:underline; color:#fff; }
     .global-chat-author:focus-visible { outline:2px solid #f6b51b; outline-offset:2px; border-radius:3px; }
     .clan-chat-meta time { flex:0 0 auto; color:#888; font-size:10px; }
+    .clan-chat-edited { flex:0 0 auto; color:#d5b66e; font-size:9px; white-space:nowrap; }
+    .clan-chat-reply-quote { display:flex; flex-direction:column; gap:2px; margin:0 0 7px; padding:6px 8px; border-left:3px solid rgba(115,170,255,.7); border-radius:5px; background:rgba(95,145,220,.09); color:#c6d9f4; font-size:10px; min-width:0; }
+    .clan-chat-reply-quote strong { font-size:10px; }
+    .clan-chat-reply-quote span { overflow-wrap:anywhere; white-space:pre-wrap; opacity:.9; }
+    .clan-chat-message-actions { display:flex; flex-wrap:wrap; gap:5px; margin-top:7px; }
+    .clan-chat-action { padding:3px 7px; border:1px solid rgba(255,255,255,.1); border-radius:7px; background:rgba(255,255,255,.045); color:#bfcbe0; font:800 9px Nunito,sans-serif; cursor:pointer; }
+    .clan-chat-action:hover { border-color:rgba(245,175,25,.45); color:#fff; }
+    .clan-chat-action-danger { color:#ffaaa3; }
+    .clan-chat-action-danger:hover { border-color:rgba(255,105,95,.5); }
+    .clan-chat-message.deleted .clan-chat-body { opacity:.72; }
+    .clan-chat-text.deleted { color:#999; font-style:italic; }
+    .clan-chat-reply-preview { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px; padding:7px 9px; border:1px solid rgba(110,160,255,.25); border-radius:9px; background:rgba(75,125,205,.1); color:#d2e3ff; font-size:11px; }
+    .clan-chat-reply-preview[hidden] { display:none !important; }
+    .clan-chat-reply-preview-label { min-width:0; overflow-wrap:anywhere; }
+    .clan-chat-reply-cancel { flex:0 0 auto; padding:4px 8px; border:1px solid rgba(255,255,255,.15); border-radius:7px; background:rgba(0,0,0,.2); color:#ddd; font:800 10px Nunito,sans-serif; cursor:pointer; }
     .clan-chat-text { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; line-height:1.4; user-select:text; }
     .clan-chat-form { display:flex; gap:7px; margin-top:8px; }
     .clan-chat-form input { flex:1; min-width:0; width:0; padding:10px; color:#fff; background:rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.18); border-radius:10px; font:inherit; }
@@ -2591,6 +2606,7 @@
                         <p class="clan-muted">Общайся со всеми игроками Multiverse Battle, даже если вы в разных кланах. Сообщения обновляются без перезагрузки.</p>
                         <div id="globalChatState" class="clan-chat-state" role="status" aria-live="polite">Подключаем общий чат…</div>
                         <div id="globalChatMessages" class="clan-chat-messages" role="log" aria-live="polite" aria-relevant="additions text"><div class="clan-chat-empty">Загрузка сообщений…</div></div>
+                        <div id="globalChatReplyPreview" class="clan-chat-reply-preview" hidden></div>
                         <form id="globalChatForm" class="clan-chat-form">
                             <input id="globalChatInput" type="text" maxlength="300" placeholder="Напиши всем игрокам…" autocomplete="off" required>
                             <button id="globalChatSendBtn" class="btn btn-primary" type="submit">Отправить</button>
@@ -2610,6 +2626,7 @@
                     <div class="clan-chat">
                         <div id="clanChatState" class="clan-chat-state">Подключаем чат…</div>
                         <div id="clanChatMessages" class="clan-chat-messages" role="log" aria-live="polite"><div class="clan-chat-empty">Загрузка сообщений…</div></div>
+                        <div id="clanChatReplyPreview" class="clan-chat-reply-preview" hidden></div>
                         <form id="clanChatForm" class="clan-chat-form">
                             <input id="clanChatInput" type="text" maxlength="500" placeholder="Написать соклановцам…" autocomplete="off" required>
                             <button id="clanChatSendBtn" class="btn btn-primary" type="submit">Отправить</button>
@@ -2846,7 +2863,7 @@
 <script src="boss_test_mode.js?v=25" defer></script>
 <script src="ger_training_arena.js?v=8" defer></script>
 <script src="pucci_made_in_heaven.js?v=11" defer></script>
-    <script src="optional-integrations.js?v=32" defer></script>
+    <script src="optional-integrations.js?v=33" defer></script>
     <script src="hitbox_debug.js?v=13" defer></script>
 <script src="kaido_boss.js?v=51" defer></script>
 <script src="super_icons.js?v=30" defer></script>
