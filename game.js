@@ -1957,6 +1957,7 @@ function mbAdvanceActiveCheckpointToHighest() {
 }
 
 function loadGameData(d) {
+    mbClearFireCharges();
     if (!d || typeof d !== "object" || Array.isArray(d)) d = {};
     // Restore the complete slot payload, including persistent mercy flags used by boss encounters.
     Object.keys(slotData).forEach(function (key) { delete slotData[key]; });
@@ -2004,6 +2005,7 @@ function loadGameData(d) {
 
         if (fireTemplate.statusAbility && fireTemplate.statusAbility.type === "fire") {
             card.statusAbility = Object.assign({}, card.statusAbility || {}, fireTemplate.statusAbility);
+            delete card.statusAbility.damage;
             window._needSave = true;
         }
 
@@ -2020,6 +2022,7 @@ function loadGameData(d) {
                 var savedIndex = savedFireIndexes[fireIndex];
                 if (savedIndex !== undefined) {
                     savedStatuses[savedIndex] = Object.assign({}, savedStatuses[savedIndex], templateStatus);
+                    delete savedStatuses[savedIndex].damage;
                 } else {
                     savedStatuses.push(Object.assign({}, templateStatus));
                 }
