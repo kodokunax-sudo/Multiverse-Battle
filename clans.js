@@ -2752,12 +2752,31 @@
     async function loadClanChatMessages(clanId) {
         if (!db || !currentUser || !clanId) return;
         var result = await db.from('clan_messages')
-            .select('id, clan_id, user_id, message, created_at, reply_to_id, edited_at, edit_count, deleted_at, profiles(display_name, avatar_name), reply_to:clan_messages!clan_messages_reply_to_id_fkey(id, user_id, message, deleted_at, profiles(display_name))')
+            .select('id, clan_id, user_id, message, created_at, reply_to_id, edited_at, edit_count, deleted_at, profiles(display_name, avatar_name)')
             .eq('clan_id', clanId)
             .order('created_at', { ascending: false })
             .limit(140);
         if (result.error) throw result.error;
-        renderChatMessages((result.data || []).slice().reverse());
+
+        var messages = result.data || [];
+        var parentsById = Object.create(null);
+        messages.forEach(function (item) { parentsById[String(item.id)] = item; });
+        var missingReplyIds = Array.from(new Set(messages
+            .map(function (item) { return item.reply_to_id === null || item.reply_to_id === undefined ? '' : String(item.reply_to_id); })
+            .filter(function (id) { return id && !parentsById[id]; })));
+        if (missingReplyIds.length) {
+            var parentsResult = await db.from('clan_messages')
+                .select('id, user_id, message, deleted_at, profiles(display_name)')
+                .eq('clan_id', clanId)
+                .in('id', missingReplyIds);
+            if (parentsResult.error) throw parentsResult.error;
+            (parentsResult.data || []).forEach(function (parent) { parentsById[String(parent.id)] = parent; });
+        }
+        messages.forEach(function (item) {
+            item.reply_to = item.reply_to_id === null || item.reply_to_id === undefined
+                ? null : (parentsById[String(item.reply_to_id)] || null);
+        });
+        renderChatMessages(messages.slice().reverse());
     }
 
     async function ensureClanChat(clanId) {
@@ -2900,13 +2919,31 @@
         if (!db || !currentUser) return;
         var userId = currentUser.id;
         var result = await db.from('global_chat_messages')
-            .select('id, user_id, sender_name, avatar_name, message, created_at, reply_to_id, edited_at, edit_count, deleted_at, reply_to:global_chat_messages!global_chat_messages_reply_to_id_fkey(id, user_id, sender_name, message, deleted_at)')
+            .select('id, user_id, sender_name, avatar_name, message, created_at, reply_to_id, edited_at, edit_count, deleted_at')
             .order('created_at', { ascending: false })
             .order('id', { ascending: false })
             .limit(50);
         if (result.error) throw result.error;
         if (!currentUser || currentUser.id !== userId) return;
-        mergeGlobalChatMessages((result.data || []).slice().reverse());
+
+        var messages = result.data || [];
+        var parentsById = Object.create(null);
+        messages.forEach(function (item) { parentsById[String(item.id)] = item; });
+        var missingReplyIds = Array.from(new Set(messages
+            .map(function (item) { return item.reply_to_id === null || item.reply_to_id === undefined ? '' : String(item.reply_to_id); })
+            .filter(function (id) { return id && !parentsById[id]; })));
+        if (missingReplyIds.length) {
+            var parentsResult = await db.from('global_chat_messages')
+                .select('id, user_id, sender_name, message, deleted_at')
+                .in('id', missingReplyIds);
+            if (parentsResult.error) throw parentsResult.error;
+            (parentsResult.data || []).forEach(function (parent) { parentsById[String(parent.id)] = parent; });
+        }
+        messages.forEach(function (item) {
+            item.reply_to = item.reply_to_id === null || item.reply_to_id === undefined
+                ? null : (parentsById[String(item.reply_to_id)] || null);
+        });
+        mergeGlobalChatMessages(messages.slice().reverse());
         renderGlobalChatMessages(globalChatMessages, true);
     }
 
