@@ -6148,7 +6148,7 @@ function drawJohnnyGroundHeartImage(targetCtx, size) {
 }
 
 function isJohnnyHorseHeartCardName(name) {
-    return /^Джонни Джостар \(Tusk Act [1-4]\)$/.test(String(name || ""));
+    return String(name || "") === "Джонни Джостар (Tusk Act 4)";
 }
 
 // Общая анимация движения для пользовательских PNG/GIF-моделей в разных аренах.
@@ -6232,8 +6232,7 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
         "Сайтама":1, "Борос":1, "Бог Усопп":1, "Зено":1, "Анти-спираль":1, "Антиспиральщик":1,
         "Молодой Гарп":1, "Им (Правитель)":1, "Космический Дэнди":1, "Кайдо":1,
         "Император Марк":1, "Деку (100%)":1, "Всемогущий (прайм)":1, "Белоус":1, "ДИО Over Heaven":1, "ДИО (кастрированный)":1,
-        "Джонни Джостар (Tusk Act 1)":1, "Джонни Джостар (Tusk Act 2)":1,
-        "Джонни Джостар (Tusk Act 3)":1, "Джонни Джостар (Tusk Act 4)":1
+        "Джонни Джостар (Tusk Act 4)":1
     };
     if (!known[n]) return false;
 
@@ -6476,13 +6475,22 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
         if (typeof window.drawMarkPixelHeart === "function") window.drawMarkPixelHeart(ctx0, s);
         else fillHeart(ctx0, s, "#d92e42", "#671a2c", 1.8, "#ff4c4c");
     } else if (isJohnnyHorseHeartCardName(n)) {
-        // На земле Джонни использует указанную модель. Разворот совпадает с логикой Деку.
-        ctx0.save();
-        if (!(options && options.facingRight)) ctx0.scale(-1, 1);
-        if (!drawJohnnyGroundHeartImage(ctx0, s)) {
-            fillHeart(ctx0, s, "#e8edf2", "#b99d54", 1.6, "#8fc6ed");
+        var johnnyHorseState = typeof window !== "undefined" ? window.__mbStandUserState : null;
+        var johnnyMounted = !!(johnnyHorseState &&
+            johnnyHorseState.johnnyHorseCardName === n &&
+            johnnyHorseState.johnnyHorseMounted === true);
+        if (johnnyMounted) {
+            // Отдельную модель верхом добавим позже; пока не используем пеший спрайт.
+            fillHeart(ctx0, s, "#e8edf2", "#b99d54", 1.6, "#d4bd73");
+        } else {
+            // На земле Джонни использует указанную модель. Разворот совпадает с логикой Деку.
+            ctx0.save();
+            if (!(options && options.facingRight)) ctx0.scale(-1, 1);
+            if (!drawJohnnyGroundHeartImage(ctx0, s)) {
+                fillHeart(ctx0, s, "#e8edf2", "#b99d54", 1.6, "#8fc6ed");
+            }
+            ctx0.restore();
         }
-        ctx0.restore();
     } else if (n === "Деку (100%)") {
         // Без походки Усоппа: только разворот модели в противоположную
         // сторону относительно горизонтального направления движения.
