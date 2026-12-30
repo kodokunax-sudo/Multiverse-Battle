@@ -1185,6 +1185,59 @@
 .showcase-pick-card .showcase-card-no-art{margin:0 auto 0}
 
 
+/* Compact profile editor and swipeable pickers */
+#clanProfileForm{gap:9px}
+#clanProfileForm .clan-profile-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+#clanProfileForm .clan-profile-fields>div{grid-column:auto;min-width:0}
+#clanProfileForm .clan-profile-fields label{font-size:11px!important}
+#clanProfileForm #clanProfileName,#clanProfileForm #clanProfileDescription{margin:5px 0 9px;padding:8px 10px;border-radius:9px}
+#clanProfileForm #clanProfileDescription{min-height:64px;max-height:110px;resize:vertical;line-height:1.4}
+#clanProfileForm .avatar-editor-heading{margin:8px 0 10px;padding:10px 12px;border-radius:13px;gap:10px}
+#clanProfileForm .avatar-editor-heading h3{margin:3px 0;font-size:17px}
+#clanProfileForm .avatar-editor-heading p{font-size:10px;line-height:1.35}
+#clanProfileForm .avatar-preview-wrap{gap:3px}
+#clanProfileForm .avatar-preview-wrap .clan-profile-avatar{width:60px;height:60px;border-radius:15px}
+#clanProfileForm .avatar-choice-tabs{margin-bottom:8px;padding:3px;gap:4px}
+#clanProfileForm .avatar-choice-tab{padding:8px 6px;font-size:11px}
+#clanProfileForm .avatar-search-label{gap:7px;margin-bottom:7px;font-size:10px}
+#clanProfileForm .avatar-search-label input{padding:8px 9px!important}
+#clanProfileForm .avatar-choice-grid{max-height:230px;gap:6px}
+#clanProfileForm .avatar-choice-grid .clan-avatar-option{min-height:82px;padding:6px 4px;gap:4px;border-radius:10px}
+#clanProfileForm .avatar-choice-grid .clan-avatar-option img{width:44px;height:44px;border-radius:8px}
+#clanProfileForm .avatar-choice-grid .clan-avatar-option span{font-size:9px}
+#clanProfileForm .avatar-selection-hint{margin:6px 0 0;padding-top:5px;font-size:10px}
+#clanProfileForm .online-feature-section{padding:10px;margin:8px 0;border-radius:12px}
+#clanProfileForm .online-feature-heading{margin-bottom:6px}
+#clanProfileForm .online-feature-heading h3{font-size:14px}
+#clanProfileForm .online-feature-heading>span{font-size:9px}
+#clanProfileForm .clan-muted{margin:5px 0 7px;font-size:10px;line-height:1.4}
+#clanProfileForm .online-field-label{margin:8px 0 5px;font-size:10px}
+#clanProfileForm .online-title-select{padding:8px 10px;font-size:11px}
+#clanProfileForm .clan-form-row{margin-top:8px}
+#clanProfileShowcaseChoices.showcase-picker-viewport{display:flex;flex-wrap:nowrap;align-items:stretch;gap:9px;overflow-x:auto;overflow-y:hidden;max-width:100%;margin:8px 0 3px;padding:2px 2px 9px;scroll-snap-type:x mandatory;scroll-padding:2px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scrollbar-width:thin}
+.showcase-picker-page{display:grid;flex:0 0 100%;min-width:0;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(108px,auto));gap:7px;scroll-snap-align:start;scroll-snap-stop:always}
+.showcase-picker-page .showcase-pick-card{width:100%;min-height:0;box-sizing:border-box;padding:6px 4px;gap:4px;border-radius:10px}
+.showcase-picker-page .showcase-pick-card img,.showcase-picker-page .showcase-card-no-art{width:48px;height:48px}
+.showcase-picker-page .showcase-pick-card strong{font-size:9px;line-height:1.2}
+.showcase-picker-page .showcase-pick-card small{font-size:8px;line-height:1.2;text-align:center}
+.profile-picker-hint{margin:4px 0 0;color:#9691a8;font-size:9px;line-height:1.4}
+#clanProfileBadges.profile-badges-viewport{display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;margin-top:8px;padding:2px 2px 9px;scroll-snap-type:x mandatory;scroll-padding:2px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scrollbar-width:thin}
+#clanProfileBadges .profile-badges-track{display:flex;gap:9px;width:100%;min-width:100%}
+#clanProfileBadges .profile-badges-page{display:grid;flex:0 0 100%;min-width:0;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(52px,auto));gap:6px;scroll-snap-align:start;scroll-snap-stop:always}
+#clanProfileBadges .achievement-badge{display:flex;width:100%;min-width:0;min-height:52px;box-sizing:border-box;flex-direction:column;justify-content:center;gap:3px;padding:5px 4px;border-radius:9px;text-align:center;font-size:9px;line-height:1.15}
+#clanProfileBadges .achievement-badge-icon{font-size:15px;line-height:1}
+#clanProfileBadges .achievement-badge-label{display:-webkit-box;max-width:100%;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;font-size:8px;line-height:1.15}
+#clanProfileBadges .profile-badges-track>.clan-muted{flex:0 0 100%}
+@media(max-width:620px){
+ #clanProfileForm .clan-profile-fields{grid-template-columns:minmax(0,1fr);gap:0}
+ #clanProfileForm .avatar-preview-wrap .clan-profile-avatar{width:56px;height:56px}
+ #clanProfileForm .avatar-choice-grid{max-height:205px}
+ .showcase-picker-page{grid-template-rows:repeat(2,minmax(96px,auto));gap:6px}
+ .showcase-picker-page .showcase-pick-card img,.showcase-picker-page .showcase-card-no-art{width:42px;height:42px}
+ #clanProfileBadges .profile-badges-page{grid-template-rows:repeat(3,minmax(48px,auto));gap:5px}
+ #clanProfileBadges .achievement-badge{min-height:48px;padding:4px 3px}
+}
+ 
 /* Expanded current-rebirth and all-time profile stats */
 .stats-mode-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
 .stats-mode-button{min-width:0;padding:9px 7px;border:1px solid rgba(155,121,255,.18);border-radius:10px;background:rgba(10,11,18,.65);color:#aaa5be;font:inherit;font-size:11px;font-weight:850;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
@@ -2530,10 +2583,12 @@
                     <form id="clanProfileForm" class="clan-form">
                         <div class="clan-profile-fields">
                             <div>
-                                <label for="clanProfileName" style="font-size:12px;font-weight:800;">Игровое имя (1–24 символа)</label>
+                                <label for="clanProfileName" style="font-size:11px;font-weight:800;">Игровое имя</label>
                                 <input id="clanProfileName" type="text" maxlength="24" minlength="1" placeholder="Имя игрока" required>
-                                <label for="clanProfileDescription" style="font-size:12px;font-weight:800;">Описание (до 280 символов)</label>
-                                <textarea id="clanProfileDescription" maxlength="280" rows="3" placeholder="Расскажи о себе и любимых персонажах…"></textarea>
+                            </div>
+                            <div>
+                                <label for="clanProfileDescription" style="font-size:11px;font-weight:800;">Описание</label>
+                                <textarea id="clanProfileDescription" maxlength="280" rows="2" placeholder="Расскажи о себе…"></textarea>
                             </div>
                         </div>
                         <div class="avatar-editor-heading">
@@ -2550,7 +2605,7 @@
                         <div class="online-feature-divider"></div>
                         <section class="online-feature-section">
                             <div class="online-feature-heading"><div><span>COLLECTION DISPLAY</span><h3>🎴 Витрина коллекции</h3></div><span class="online-feature-counter">до 3 карт</span></div>
-                            <p class="clan-muted">Выбери до трёх любимых карт из текущего сохранения. Они появятся в твоём публичном профиле.</p>
+                            <p class="clan-muted">Выбери до трёх карт для публичного профиля. Показаны 6 за раз, листай свайпом.</p>
                             <label class="avatar-search-label" for="clanShowcaseSearch">Найти карту <input id="clanShowcaseSearch" type="search" placeholder="Название карты…" autocomplete="off"></label>
                             <div id="clanProfileShowcaseChoices" class="showcase-pick-grid"></div>
                             <div id="clanProfileShowcaseStatus" class="online-inline-status" role="status">Выбрано 0 из 3 карт</div>
@@ -2561,6 +2616,7 @@
                             <select id="clanProfileTitle" class="online-title-select"></select>
                             <p class="clan-muted">Титулы открываются за игровой прогресс. Разблокированные значки отображаются в публичном профиле.</p>
                             <div id="clanProfileBadges" class="achievement-badges-grid"></div>
+                            <p class="profile-picker-hint">Показаны 12 значков за раз. Свайпай в сторону, чтобы увидеть остальные.</p>
                         </section>
                         <div class="clan-form-row">
                             <button id="clansProfileSaveBtn" class="btn btn-primary" type="submit">💾 Сохранить профиль</button>
@@ -2873,7 +2929,7 @@
 <script src="boss_test_mode.js?v=25" defer></script>
 <script src="ger_training_arena.js?v=8" defer></script>
 <script src="pucci_made_in_heaven.js?v=11" defer></script>
-    <script src="optional-integrations.js?v=38" defer></script>
+    <script src="optional-integrations.js?v=39" defer></script>
     <script src="hitbox_debug.js?v=13" defer></script>
 <script src="kaido_boss.js?v=51" defer></script>
 <script src="super_icons.js?v=30" defer></script>
