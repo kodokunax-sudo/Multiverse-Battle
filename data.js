@@ -1998,7 +1998,7 @@ const customCardTemplates = {
             masteryTitle: "Заблудился даже в собственном доме", masteryTitleId: "mastery_character_9c5fbdcb", masteryTitleIcon: "✦"},
         {"name":"Чёрная Борода (Два дьявольских плода)","universe":"One Piece","patchId":"one_piece","damage":280,"hp":310,"speed":2.5,"ability":{"type":"damageAura","value":0.12,"desc":"+12% урона команде"},"statusAbility":{"type":"shock","chance":0.12,"desc":"12% шанс сотрясающего шока"},"desc":"Тич сочетает тьму Ями-Ями и разрушительную силу Гура-Гура. Отдельная версия после получения второго плода.",
             masteryTitle: "Два фрукта, ноль мозгов", masteryTitleId: "mastery_character_7f0673ab", masteryTitleIcon: "✦"},
-        {"name":"Гол Д. Роджер (Камусари)","universe":"One Piece","patchId":"one_piece","damage":265,"hp":275,"speed":3.1,"ability":{"type":"bossDamage","value":0.3,"desc":"+30% урона боссам"},"statusAbility":{"type":"bleed","value":0.08,"desc":"+8% урона через хаки"},"desc":"Роджер выпускает Камусари — стремительный удар хаки, прославивший Короля пиратов.",
+        {"name":"Гол Д. Роджер","universe":"One Piece","patchId":"one_piece","damage":265,"hp":275,"speed":3.1,"ability":{"type":"bossDamage","value":0.3,"desc":"+30% урона боссам"},"statusAbility":{"type":"bleed","value":0.08,"desc":"+8% урона через хаки"},"desc":"Роджер выпускает Камусари — стремительный удар хаки, прославивший Короля пиратов.",
             masteryTitle: "Король пиратов и безработных", masteryTitleId: "mastery_character_8062e6f3", masteryTitleIcon: "✦"},
                 
         {
