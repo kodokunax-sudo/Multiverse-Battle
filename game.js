@@ -4688,8 +4688,8 @@ function mbUpdateFireChargeStatus() {
         return charge && charge.enemy === currentEnemy && charge.ticksRemaining > 0 &&
             currentEnemy && currentEnemy.hp > 0;
     });
-    enemyStatuses.fireTicks = active.reduce(function(max, charge) {
-        return Math.max(max, charge.ticksRemaining);
+    enemyStatuses.fireTicks = active.reduce(function(total, charge) {
+        return total + Math.max(0, charge.ticksRemaining);
     }, 0);
     enemyStatuses.fireCharges = active.length;
 }
@@ -4713,28 +4713,29 @@ function mbTickFireCharges() {
         return;
     }
 
-    fireBurnCharges = fireBurnCharges.filter(function(charge) {
-        return charge && charge.enemy === currentEnemy && charge.ticksRemaining > 0;
-    });
+    while (fireBurnCharges.length &&
+        (!fireBurnCharges[0] || fireBurnCharges[0].enemy !== currentEnemy ||
+            fireBurnCharges[0].ticksRemaining <= 0 || fireBurnCharges[0].remainingDamage <= 0)) {
+        fireBurnCharges.shift();
+    }
+
     var totalDamage = 0;
-    fireBurnCharges.forEach(function(charge) {
+    var charge = fireBurnCharges[0];
+    if (charge) {
         var ticksLeft = Math.max(1, charge.ticksRemaining);
         var tickDamage = ticksLeft <= 1 ? charge.remainingDamage : charge.remainingDamage / ticksLeft;
-        var availableHp = Math.max(0, currentEnemy.hp - totalDamage);
-        var appliedDamage = Math.min(availableHp, Math.max(0, tickDamage));
+        var appliedDamage = Math.min(Math.max(0, currentEnemy.hp), Math.max(0, tickDamage));
         charge.remainingDamage = Math.max(0, charge.remainingDamage - appliedDamage);
         charge.ticksRemaining -= 1;
-        totalDamage += appliedDamage;
-    });
+        totalDamage = appliedDamage;
+        if (charge.ticksRemaining <= 0 || charge.remainingDamage <= 0) fireBurnCharges.shift();
+    }
 
     if (totalDamage > 0) {
         currentEnemy.hp = Math.max(0, currentEnemy.hp - totalDamage);
         showFloatingText("🔥 -" + Math.max(1, Math.floor(totalDamage)), "#ff6b6b");
         renderEnemy();
     }
-    fireBurnCharges = fireBurnCharges.filter(function(charge) {
-        return charge && charge.ticksRemaining > 0 && charge.remainingDamage > 0;
-    });
     mbUpdateFireChargeStatus();
     if (typeof updateStatusDisplay === "function") updateStatusDisplay();
 
