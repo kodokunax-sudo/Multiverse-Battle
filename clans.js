@@ -837,6 +837,7 @@
     function renderShowcasePicker() {
         var container = byId('clanProfileShowcaseChoices');
         if (!container) return;
+        var previousScrollLeft = container.scrollLeft;
         container.replaceChildren();
         container.classList.add('showcase-picker-viewport');
 
@@ -931,6 +932,7 @@
                 (filtered.length > 120 ? ' · первые 120, уточни поиск' : '') +
                 (selectedNames.length ? ' · ' + selectedNames.join(' · ') : '');
         }
+        container.scrollLeft = previousScrollLeft;
     }
     function selectedShowcaseSnapshots() {
         var all = localShowcaseOptions();
