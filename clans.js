@@ -41,6 +41,7 @@
     var globalChatUserId = null;
     var globalChatMessages = [];
     var globalChatSending = false;
+    var chatActionMenuEscapeHandler = null;
     var clanChatReplyTarget = null;
     var globalChatReplyTarget = null;
     var lastStatsFingerprint = '';
@@ -2646,6 +2647,10 @@
     function closeChatMessageActionMenu() {
         var overlay = byId('mbChatMessageActionOverlay');
         if (overlay) overlay.remove();
+        if (chatActionMenuEscapeHandler) {
+            document.removeEventListener('keydown', chatActionMenuEscapeHandler);
+            chatActionMenuEscapeHandler = null;
+        }
     }
 
     function showChatMessageActionMenu(kind, item) {
@@ -2680,11 +2685,10 @@
         overlay.addEventListener('click', function (event) {
             if (event.target === overlay) closeChatMessageActionMenu();
         });
-        document.addEventListener('keydown', function onEscape(event) {
-            if (event.key !== 'Escape') return;
-            closeChatMessageActionMenu();
-            document.removeEventListener('keydown', onEscape);
-        });
+        chatActionMenuEscapeHandler = function (event) {
+            if (event.key === 'Escape') closeChatMessageActionMenu();
+        };
+        document.addEventListener('keydown', chatActionMenuEscapeHandler);
         document.body.appendChild(overlay);
         cancelButton.focus();
     }
