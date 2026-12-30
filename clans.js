@@ -31,6 +31,8 @@
     var globalChatUserId = null;
     var globalChatMessages = [];
     var globalChatSending = false;
+    var clanChatReplyTarget = null;
+    var globalChatReplyTarget = null;
     var lastStatsFingerprint = '';
     var lastStatsSyncAt = 0;
     var lastPhoneStatsSnapshotAt = 0;
@@ -125,6 +127,14 @@
             profile_name_invalid: 'Имя профиля должно содержать от 1 до 24 символов.',
             profile_description_too_long: 'Описание профиля не должно превышать 280 символов.',
             clan_chat_empty: 'Сообщение не может быть пустым.',
+            clan_chat_too_long: 'Сообщение в чате клана слишком длинное: максимум 500 символов.',
+            clan_chat_auth_required: 'Войди в аккаунт, чтобы писать в чат клана.',
+            clan_chat_reply_invalid: 'Нельзя ответить на это сообщение: оно недоступно или относится к другому чату.',
+            clan_chat_message_not_editable: 'Это сообщение нельзя изменить. Возможно, оно уже удалено.',
+            clan_chat_message_not_deletable: 'Это сообщение нельзя удалить. Возможно, оно уже удалено.',
+            global_chat_message_not_editable: 'Это сообщение нельзя изменить. Возможно, оно уже удалено.',
+            global_chat_message_not_deletable: 'Это сообщение нельзя удалить. Возможно, оно уже удалено.',
+            global_chat_reply_invalid: 'Нельзя ответить на это сообщение: оно уже недоступно.',
             global_chat_auth_required: 'Войди в аккаунт, чтобы писать в общий чат.',
             global_chat_empty: 'Напиши сообщение перед отправкой.',
             global_chat_too_long: 'Сообщение слишком длинное: максимум 300 символов.',
@@ -2522,10 +2532,165 @@
         document.body.classList.remove('clan-profile-modal-open');
     }
 
-        function setChatState(message, failed) {
+        function fullChatTimestamp(value) {
+        var date = new Date(value);
+        if (Number.isNaN(date.getTime())) return '';
+        return date.toLocaleString('ru-RU', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+        });
+    }
+
+    function chatEditLabel(count) {
+        var amount = Math.max(0, Number(count) || 0);
+        var mod10 = amount % 10;
+        var mod100 = amount % 100;
+        var word = mod10 === 1 && mod100 !== 11 ? 'раз' :
+            (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? 'раза' : 'раз');
+        return 'Изменено ' + amount + ' ' + word;
+    }
+
+    function chatReplyParent(item) {
+        var parent = item && item.reply_to;
+        if (Array.isArray(parent)) parent = parent[0];
+        return parent || null;
+    }
+
+    function chatReplyAuthor(parent, kind) {
+        if (kind === 'global') return parent.sender_name || 'Игрок';
+        var relation = parent.profiles;
+        if (Array.isArray(relation)) relation = relation[0];
+        return relation && relation.display_name ? relation.display_name : 'Игрок';
+    }
+
+    function appendChatReplyQuote(body, item, kind) {
+        var parent = chatReplyParent(item);
+        if (!parent) return;
+        var quote = node('div', 'clan-chat-reply-quote');
+        var author = chatReplyAuthor(parent, kind);
+        var excerpt = parent.deleted_at ? 'Сообщение удалено' : String(parent.message || '');
+        if (excerpt.length > 110) excerpt = excerpt.slice(0, 107) + '…';
+        quote.appendChild(node('strong', '', '↪ Ответ ' + author));
+        quote.appendChild(node('span', '', excerpt));
+        body.appendChild(quote);
+    }
+
+    function renderChatReplyPreview(kind) {
+        var target = kind === 'global' ? globalChatReplyTarget : clanChatReplyTarget;
+        var element = byId(kind === 'global' ? 'globalChatReplyPreview' : 'clanChatReplyPreview');
+        if (!element) return;
+        element.replaceChildren();
+        element.hidden = !target;
+        if (!target) return;
+        var label = node('span', 'clan-chat-reply-preview-label',
+            'Ответ на ' + target.name + ': ' + (target.message.length > 90 ? target.message.slice(0, 87) + '…' : target.message));
+        element.appendChild(label);
+        element.appendChild(actionButton('Отмена', 'clan-chat-reply-cancel', function () {
+            clearChatReplyTarget(kind);
+        }));
+    }
+
+    function setChatReplyTarget(kind, item) {
+        var relation = item.profiles;
+        if (Array.isArray(relation)) relation = relation[0];
+        var target = {
+            id: item.id,
+            name: kind === 'global' ? (item.sender_name || 'Игрок') :
+                (relation && relation.display_name ? relation.display_name : 'Игрок'),
+            message: item.deleted_at ? 'Сообщение удалено' : String(item.message || '')
+        };
+        if (kind === 'global') globalChatReplyTarget = target;
+        else clanChatReplyTarget = target;
+        renderChatReplyPreview(kind);
+        var input = byId(kind === 'global' ? 'globalChatInput' : 'clanChatInput');
+        if (input) input.focus();
+    }
+
+    function clearChatReplyTarget(kind) {
+        if (kind === 'global') globalChatReplyTarget = null;
+        else clanChatReplyTarget = null;
+        renderChatReplyPreview(kind);
+    }
+
+    async function editChatMessage(kind, item) {
+        if (!currentUser || String(item.user_id) !== String(currentUser.id) || item.deleted_at) return;
+        var original = String(item.message || '');
+        var nextMessage = window.prompt('Измени своё сообщение:', original);
+        if (nextMessage === null) return;
+        nextMessage = nextMessage.trim();
+        if (!nextMessage || nextMessage === original) return;
+        var maxLength = kind === 'global' ? 300 : 500;
+        if (nextMessage.length > maxLength) {
+            var limitText = 'Максимум ' + maxLength + ' символов.';
+            if (kind === 'global') setGlobalChatState(limitText, true);
+            else setNotice(limitText, 'error');
+            return;
+        }
+        try {
+            var result = await db.rpc(kind === 'global' ? 'mb_edit_global_chat_message' : 'mb_edit_clan_chat_message', {
+                p_message_id: item.id,
+                p_message: nextMessage
+            });
+            if (result.error) throw result.error;
+            if (kind === 'global') {
+                await loadGlobalChatMessages();
+                setGlobalChatState('Сообщение изменено.', false);
+            } else {
+                await loadClanChatMessages(currentClan.id);
+                setChatState('Сообщение изменено.');
+            }
+        } catch (error) {
+            if (kind === 'global') setGlobalChatState(friendlyError(error), true);
+            else setChatState(friendlyError(error), true);
+        }
+    }
+
+    async function deleteChatMessage(kind, item) {
+        if (!currentUser || String(item.user_id) !== String(currentUser.id) || item.deleted_at) return;
+        if (!window.confirm('Удалить это сообщение? Вместо текста появится отметка об удалении.')) return;
+        try {
+            var result = await db.rpc(kind === 'global' ? 'mb_delete_global_chat_message' : 'mb_delete_clan_chat_message', {
+                p_message_id: item.id
+            });
+            if (result.error) throw result.error;
+            if (kind === 'global') {
+                await loadGlobalChatMessages();
+                setGlobalChatState('Сообщение удалено.', false);
+            } else {
+                await loadClanChatMessages(currentClan.id);
+                setChatState('Сообщение удалено.');
+            }
+        } catch (error) {
+            if (kind === 'global') setGlobalChatState(friendlyError(error), true);
+            else setChatState(friendlyError(error), true);
+        }
+    }
+
+    function appendChatMessageActions(body, item, kind, mine) {
+        if (item.deleted_at) return;
+        var actions = node('div', 'clan-chat-message-actions');
+        actions.appendChild(actionButton('↩ Ответить', 'clan-chat-action', function () {
+            setChatReplyTarget(kind, item);
+        }));
+        if (mine) {
+            actions.appendChild(actionButton('✎ Изменить', 'clan-chat-action', function () {
+                editChatMessage(kind, item);
+            }));
+            actions.appendChild(actionButton('Удалить', 'clan-chat-action clan-chat-action-danger', function () {
+                deleteChatMessage(kind, item);
+            }));
+        }
+        body.appendChild(actions);
+    }
+
+    function setChatState(message, failed) {
         var el = byId('clanChatState');
         if (!el) return;
-        el.textContent = message;
+        el.textContent = message || '';
         el.style.color = failed ? '#ff9c9c' : '#9be7b0';
     }
 
@@ -2533,6 +2698,8 @@
         var oldChannel = chatChannel;
         chatChannel = null;
         chatClanId = null;
+        clanChatReplyTarget = null;
+        renderChatReplyPreview('clan');
         if (oldChannel && db) {
             return db.removeChannel(oldChannel).catch(function () {});
         }
@@ -2542,6 +2709,8 @@
     function renderChatMessages(messages) {
         var container = byId('clanChatMessages');
         if (!container) return;
+        var oldScrollTop = container.scrollTop;
+        var nearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 90;
         container.replaceChildren();
         if (!messages || !messages.length) {
             container.appendChild(node('div', 'clan-chat-empty', 'Сообщений пока нет. Начни разговор!'));
@@ -2551,7 +2720,8 @@
             var relation = item.profiles;
             if (Array.isArray(relation)) relation = relation[0];
             var name = relation && relation.display_name ? relation.display_name : 'Игрок';
-            var messageRow = node('div', 'clan-chat-message' + (currentUser && item.user_id === currentUser.id ? ' mine' : ''));
+            var mine = currentUser && String(item.user_id) === String(currentUser.id);
+            var messageRow = node('div', 'clan-chat-message' + (mine ? ' mine' : '') + (item.deleted_at ? ' deleted' : ''));
             var avatar = node('img', 'clan-chat-avatar');
             avatar.src = avatarPathForName(relation && relation.avatar_name) || 'images/Super_Dio_2.gif';
             avatar.alt = name;
@@ -2560,21 +2730,29 @@
             var meta = node('div', 'clan-chat-meta');
             meta.appendChild(node('strong', '', name));
             var date = new Date(item.created_at);
-            var time = node('time', '', Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }));
+            var time = node('time', 'clan-chat-time', fullChatTimestamp(item.created_at));
+            if (!Number.isNaN(date.getTime())) time.dateTime = date.toISOString();
             meta.appendChild(time);
+            if (Number(item.edit_count) > 0) {
+                var edited = node('span', 'clan-chat-edited', chatEditLabel(item.edit_count));
+                if (item.edited_at) edited.title = 'Последнее изменение: ' + fullChatTimestamp(item.edited_at);
+                meta.appendChild(edited);
+            }
             body.appendChild(meta);
-            body.appendChild(node('div', 'clan-chat-text', item.message));
+            appendChatReplyQuote(body, item, 'clan');
+            body.appendChild(node('div', 'clan-chat-text' + (item.deleted_at ? ' deleted' : ''), item.deleted_at ? 'Сообщение удалено' : (item.message || '')));
+            appendChatMessageActions(body, item, 'clan', mine);
             messageRow.appendChild(avatar);
             messageRow.appendChild(body);
             container.appendChild(messageRow);
         });
-        container.scrollTop = container.scrollHeight;
+        container.scrollTop = nearBottom ? container.scrollHeight : oldScrollTop;
     }
 
     async function loadClanChatMessages(clanId) {
         if (!db || !currentUser || !clanId) return;
         var result = await db.from('clan_messages')
-            .select('id, clan_id, user_id, message, created_at, profiles(display_name, avatar_name)')
+            .select('id, clan_id, user_id, message, created_at, reply_to_id, edited_at, edit_count, deleted_at, profiles(display_name, avatar_name), reply_to:clan_messages!clan_messages_reply_to_id_fkey(id, user_id, message, deleted_at, profiles(display_name))')
             .eq('clan_id', clanId)
             .order('created_at', { ascending: false })
             .limit(60);
@@ -2590,12 +2768,12 @@
             setChatState('Подключаемся к чату…');
             chatChannel = db.channel('mb-clan-chat-' + clanId)
                 .on('postgres_changes', {
-                    event: 'INSERT',
+                    event: '*',
                     schema: 'public',
                     table: 'clan_messages',
                     filter: 'clan_id=eq.' + clanId
                 }, function (payload) {
-                    if (payload && payload.new && chatClanId === clanId) {
+                    if (payload && chatClanId === clanId) {
                         loadClanChatMessages(clanId).catch(function (error) {
                             setChatState(friendlyError(error), true);
                         });
@@ -2623,13 +2801,16 @@
         var sendButton = byId('clanChatSendBtn');
         if (sendButton) sendButton.disabled = true;
         try {
-            var result = await db.from('clan_messages').insert({
+            var insertPayload = {
                 clan_id: currentClan.id,
                 user_id: currentUser.id,
                 message: message
-            }).select('id').single();
+            };
+            if (clanChatReplyTarget) insertPayload.reply_to_id = clanChatReplyTarget.id;
+            var result = await db.from('clan_messages').insert(insertPayload).select('id').single();
             if (result.error) throw result.error;
             input.value = '';
+            clearChatReplyTarget('clan');
             await loadClanChatMessages(currentClan.id);
         } catch (error) {
             setNotice(friendlyError(error), 'error');
@@ -2640,7 +2821,6 @@
         }
     }
 
-
     function setGlobalChatState(message, failed) {
         var el = byId('globalChatState');
         if (!el) return;
@@ -2650,7 +2830,7 @@
 
     function globalChatMessageElement(item) {
         var mine = currentUser && String(item.user_id) === String(currentUser.id);
-        var row = node('div', 'clan-chat-message' + (mine ? ' mine' : ''));
+        var row = node('div', 'clan-chat-message' + (mine ? ' mine' : '') + (item.deleted_at ? ' deleted' : ''));
         var senderName = item.sender_name || 'Игрок';
         var avatar = node('img', 'clan-chat-avatar');
         avatar.src = avatarPathForName(item.avatar_name) || 'images/Super_Dio_2.gif';
@@ -2667,11 +2847,18 @@
         meta.appendChild(author);
 
         var date = new Date(item.created_at);
-        var time = node('time', '', Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }));
+        var time = node('time', 'clan-chat-time', fullChatTimestamp(item.created_at));
         if (!Number.isNaN(date.getTime())) time.dateTime = date.toISOString();
         meta.appendChild(time);
+        if (Number(item.edit_count) > 0) {
+            var edited = node('span', 'clan-chat-edited', chatEditLabel(item.edit_count));
+            if (item.edited_at) edited.title = 'Последнее изменение: ' + fullChatTimestamp(item.edited_at);
+            meta.appendChild(edited);
+        }
         body.appendChild(meta);
-        body.appendChild(node('div', 'clan-chat-text', item.message || ''));
+        appendChatReplyQuote(body, item, 'global');
+        body.appendChild(node('div', 'clan-chat-text' + (item.deleted_at ? ' deleted' : ''), item.deleted_at ? 'Сообщение удалено' : (item.message || '')));
+        appendChatMessageActions(body, item, 'global', mine);
         row.appendChild(avatar);
         row.appendChild(body);
         return row;
@@ -2713,13 +2900,12 @@
         if (!db || !currentUser) return;
         var userId = currentUser.id;
         var result = await db.from('global_chat_messages')
-            .select('id, user_id, sender_name, avatar_name, message, created_at')
+            .select('id, user_id, sender_name, avatar_name, message, created_at, reply_to_id, edited_at, edit_count, deleted_at, reply_to:global_chat_messages!global_chat_messages_reply_to_id_fkey(id, user_id, sender_name, message, deleted_at)')
             .order('created_at', { ascending: false })
             .order('id', { ascending: false })
             .limit(80);
         if (result.error) throw result.error;
         if (!currentUser || currentUser.id !== userId) return;
-        // Merge instead of replacing: a Realtime event might arrive while this query is running.
         mergeGlobalChatMessages((result.data || []).slice().reverse());
         renderGlobalChatMessages(globalChatMessages, true);
     }
@@ -2738,6 +2924,8 @@
         globalChatChannel = null;
         globalChatUserId = null;
         globalChatMessages = [];
+        globalChatReplyTarget = null;
+        renderChatReplyPreview('global');
         var container = byId('globalChatMessages');
         if (container) {
             container.replaceChildren(node('div', 'clan-chat-empty', 'Войди в аккаунт, чтобы читать общий чат.'));
@@ -2763,13 +2951,15 @@
         setGlobalChatState('Подключаем общий чат…', false);
         globalChatChannel = db.channel('mb-global-chat-' + userId)
             .on('postgres_changes', {
-                event: 'INSERT',
+                event: '*',
                 schema: 'public',
                 table: 'global_chat_messages'
             }, function (payload) {
                 if (!payload || !payload.new || globalChatUserId !== userId ||
                     !currentUser || currentUser.id !== userId) return;
-                addGlobalChatMessage(payload.new);
+                loadGlobalChatMessages().catch(function (error) {
+                    setGlobalChatState(friendlyError(error), true);
+                });
             })
             .subscribe(function (status, error) {
                 if (globalChatUserId !== userId || !currentUser || currentUser.id !== userId) return;
@@ -2795,13 +2985,13 @@
         var sendButton = byId('globalChatSendBtn');
         if (sendButton) sendButton.disabled = true;
         try {
-            var result = await db.rpc('mb_send_global_chat_message', { p_message: message });
+            var result = globalChatReplyTarget ?
+                await db.rpc('mb_send_global_chat_reply', { p_message: message, p_reply_to_id: globalChatReplyTarget.id }) :
+                await db.rpc('mb_send_global_chat_message', { p_message: message });
             if (result.error) throw result.error;
             input.value = '';
-            var sent = result.data;
-            if (Array.isArray(sent)) sent = sent[0];
-            if (sent && sent.id !== undefined) addGlobalChatMessage(sent);
-            else await loadGlobalChatMessages();
+            clearChatReplyTarget('global');
+            await loadGlobalChatMessages();
             setGlobalChatState('● Сообщение отправлено', false);
         } catch (error) {
             setGlobalChatState(friendlyError(error), true);
