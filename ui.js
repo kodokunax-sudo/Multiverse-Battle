@@ -72,7 +72,16 @@ window.changeCollectionPage = changeCollectionPage;
 // ========== ОТРИСОВКА КАРТОЧЕК ==========
 function renderMyCards() {
     if (typeof window.MBRenderCollectionTimedGachaProgress === "function") {
-        window.MBRenderCollectionTimedGachaProgress();
+        try {
+            window.MBRenderCollectionTimedGachaProgress();
+        } catch (error) {
+            console.error("[MB collection] Не удалось отрисовать панель машины:", error);
+            var progressPanel = document.getElementById("mbCollectionTimedGachaProgress");
+            if (progressPanel) {
+                progressPanel.style.display = "block";
+                progressPanel.innerHTML = '<div style="padding:12px;border:1px solid rgba(245,175,25,.25);border-radius:12px;color:#d8d2c5;background:rgba(0,0,0,.18);">⚠️ Панель прогресса машины временно недоступна. Таймер получения карты продолжает работать.</div>';
+            }
+        }
     }
     var collectionSortSelect = document.getElementById("cardSortFilter");
     if (collectionSortSelect && typeof window.MBApplySortPreference === "function") {
@@ -175,6 +184,7 @@ function renderMyCards() {
 
     // Build rich card markup only for the current page, not for the whole inventory.
     c.innerHTML = pageCards.map(({ cd, idx }) => {
+        try {
         if (typeof window.MBEnsureFiniteCardStats === "function") window.MBEnsureFiniteCardStats(cd);
         let isSeven = cd.name === "Семёрка"; 
         let cvMult = isSeven && hasCompoundV[cd.name] ? 3 : (hasCompoundV[cd.name] ? 1.2 : 1); 
@@ -255,7 +265,14 @@ function renderMyCards() {
             + '<div class="remove-icon" onclick="event.stopPropagation();toggleTeam(' + idx + ')" style="background:#f5af19;color:#000;">⚔️</div>' 
             + '<div class="remove-icon" onclick="event.stopPropagation();toggleAfk(' + idx + ')" style="background:#2ecc71;color:#000;">💤</div>' 
             + (!cd.unsellable ? '<div class="remove-icon" onclick="event.stopPropagation();sellCard(' + idx + ')">💰</div>' : '') 
-            + '</div></div>'; 
+            + '</div></div>';
+        } catch (cardRenderError) {
+            console.error("[MB collection] Ошибка отрисовки карточки #" + idx + ":", cardRenderError);
+            return '<div class="card-item" style="border:1px solid rgba(255,120,120,.35);">' +
+                '<div class="card-name">⚠️ ' + escapeHtml(String(cd && cd.name || "Повреждённая карта")) + '</div>' +
+                '<div style="font-size:10px;color:#ffaaaa;">Не удалось отобразить характеристики этой карты.</div>' +
+            '</div>';
+        }
     }).join(''); 
 }
 
@@ -298,6 +315,7 @@ function renderTeam() {
     team.forEach((idx, s) => {
         let cd = myCards[idx];
         if (!cd) return;
+        try {
         if (typeof window.MBEnsureFiniteCardStats === "function") window.MBEnsureFiniteCardStats(cd); 
         let isMain = (s === mainCardIndex);
         let isSeven = cd.name === "Семёрка"; 
@@ -370,8 +388,11 @@ function renderTeam() {
                 (isMain ? '<span class="mb-team-main-label">ГЛАВНЫЙ</span>' : '<button type="button" class="btn mb-team-set-main" title="Сделать главной картой" aria-label="Сделать главной картой" onclick="event.stopPropagation();setMainCard(' + s + ')">👑</button>') +
                 '<button type="button" class="btn mb-team-remove" title="Убрать из отряда" aria-label="Убрать из отряда" onclick="event.stopPropagation();team.splice(' + s + ',1);normalizeMainCard();renderAll();updatePlayerStats();">✕</button>' +
             '</div>' +
-        '</div>'; 
-    }); 
+        '</div>';
+        } catch (cardRenderError) {
+            console.error("[MB team] Ошибка отрисовки участника #" + idx + ":", cardRenderError);
+        }
+    });
     c.innerHTML = html; 
     if (!Number.isFinite(d)) d = 0;
     if (!Number.isFinite(h)) h = 0;
@@ -458,6 +479,7 @@ function renderAfkTeam() {
     afkTeam.forEach((idx, s) => {
         let cd = myCards[idx];
         if (!cd) return;
+        try {
         if (typeof window.MBEnsureFiniteCardStats === "function") window.MBEnsureFiniteCardStats(cd); 
         let isSeven = cd.name === "Семёрка"; 
         let cvMult = isSeven && hasCompoundV[cd.name] ? 3 : (hasCompoundV[cd.name] ? 1.2 : 1); 
@@ -490,8 +512,11 @@ function renderAfkTeam() {
             '<div class="mb-team-member-actions">' +
                 '<button type="button" class="btn mb-team-remove" title="Убрать из АФК-отряда" aria-label="Убрать из АФК-отряда" onclick="afkTeam.splice(' + s + ',1);renderAll();">✕</button>' +
             '</div>' +
-        '</div>'; 
-    }); 
+        '</div>';
+        } catch (cardRenderError) {
+            console.error("[MB AFK team] Ошибка отрисовки участника #" + idx + ":", cardRenderError);
+        }
+    });
     c.innerHTML = html;
     if (!Number.isFinite(d)) d = 0;
     if (!Number.isFinite(h)) h = 0;
@@ -1943,7 +1968,15 @@ function mbRenderCommonGachaProgressPanel() {
 
 window.MBRenderCollectionTimedGachaProgress = function() {
     const target = document.getElementById("mbCollectionTimedGachaProgress");
-    if (target) target.innerHTML = mbRenderCommonGachaProgressPanel();
+    if (!target) return;
+    target.style.display = "block";
+    try {
+        const html = mbRenderCommonGachaProgressPanel();
+        target.innerHTML = html || '<div class="mb-common-gacha-footnote">Данные машины пока не готовы.</div>';
+    } catch (error) {
+        console.error("[MB collection] Ошибка панели прогресса машины:", error);
+        target.innerHTML = '<div class="mb-common-gacha-footnote">⚠️ Не удалось отрисовать прогресс машины. Обнови коллекцию.</div>';
+    }
 };
 
 function mbEnsureCollectionTimedXpAnimationStyles() {
