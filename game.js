@@ -6508,6 +6508,10 @@ function handleClick() {
         }
         return;
     }
+    if (!Number.isFinite(Number(playerHp))) {
+        const fallbackHp = Number(window.playerMaxHp);
+        playerHp = Number.isFinite(fallbackHp) && fallbackHp > 0 ? fallbackHp : 100;
+    }
     if (playerHp <= 0) { resetGame(); return; } 
     if (!currentEnemy || currentEnemy.hp <= 0) return; 
     if (deathNoteTarget && wave === deathNoteTarget && !skipUsed) { currentEnemy.hp = 0; skipUsed = true; deathNoteTarget = null; victory(); return; } 
@@ -6589,7 +6593,30 @@ function handleClick() {
     if (currentEnemy && currentEnemy.hp > 0) mbApplyFireCharge();
     if (typeof grantMasteryExpFromFight === 'function') grantMasteryExpFromFight(dmg, 0);
     updateChallengeProgress("bigDamage", dmg); 
-    team.forEach(idx => { let cd = myCards[idx]; if (cd?.ability?.type === 'clickDmgSelf' && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) { let hpLoss = Math.max(1, Math.floor(playerHp * cd.ability.value)); playerHp -= hpLoss; showClickCombatText("💔 -" + hpLoss + " HP", "#ff4444"); } if (cd?.statusAbility?.type === 'clickDmgSelf' && (typeof hasMasteryStatus === 'function' ? hasMasteryStatus(cd) : true)) { let hpLoss = Math.max(1, Math.floor(playerHp * cd.statusAbility.value)); playerHp -= hpLoss; showClickCombatText("💔 -" + hpLoss + " HP", "#ff4444"); } }); 
+    team.forEach(idx => {
+        let cd = myCards[idx];
+        if (!cd) return;
+        const applySelfDamage = function(rawValue) {
+            const ratio = Number(rawValue);
+            if (!Number.isFinite(ratio) || ratio <= 0) return;
+            if (!Number.isFinite(Number(playerHp))) {
+                const fallbackHp = Number(window.playerMaxHp);
+                playerHp = Number.isFinite(fallbackHp) && fallbackHp > 0 ? fallbackHp : 100;
+            }
+            const hpLoss = Math.max(1, Math.floor(playerHp * ratio));
+            if (!Number.isFinite(hpLoss)) return;
+            playerHp = Math.max(0, playerHp - hpLoss);
+            showClickCombatText("💔 -" + hpLoss + " HP", "#ff4444");
+        };
+        if (cd.ability?.type === "clickDmgSelf" &&
+            (typeof hasMasteryAbility !== "function" || hasMasteryAbility(cd))) {
+            applySelfDamage(cd.ability.value);
+        }
+        if (cd.statusAbility?.type === "clickDmgSelf" &&
+            (typeof hasMasteryStatus !== "function" || hasMasteryStatus(cd))) {
+            applySelfDamage(cd.statusAbility.value);
+        }
+    }); 
     if (playerHp <= 0) { defeat(true); return; } 
     if (currentEnemy.hp <= 0) { victory(); return; } 
     clicksSinceLastCounter++; 
@@ -6619,7 +6646,11 @@ function handleClick() {
 // ============================================================
 // ПОБЕДА — с абилкой Белоуса (+1% HP за волну)
 // ============================================================
-function victory() { 
+function victory() {
+    const victoryMaxHp = Number(window.playerMaxHp);
+    if (!Number.isFinite(Number(playerHp))) {
+        playerHp = Number.isFinite(victoryMaxHp) && victoryMaxHp > 0 ? victoryMaxHp : 100;
+    }
     mbClearFireCharges();
     let isBoss = wave % 10 === 0; 
     let karsEvolutionChanged = false;
@@ -6812,8 +6843,13 @@ function victory() {
     team.forEach(idx => {
         let cd = myCards[idx];
         let passive = cd && (cd.passiveAbility || cd.ability);
-        if (passive?.type === 'healOnWin' && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) {
-            playerHp = Math.min(window.playerMaxHp, playerHp + window.playerMaxHp * passive.percent);
+        if (passive?.type === "healOnWin" && (typeof hasMasteryAbility !== "function" || hasMasteryAbility(cd))) {
+            const healPercent = Number(passive.percent);
+            const maxHp = Number(window.playerMaxHp);
+            if (Number.isFinite(healPercent) && healPercent > 0 && Number.isFinite(maxHp) && maxHp > 0) {
+                if (!Number.isFinite(Number(playerHp))) playerHp = maxHp;
+                playerHp = Math.min(maxHp, playerHp + maxHp * healPercent);
+            }
         }
     }); 
     checkAutoSell(); 
@@ -7430,7 +7466,9 @@ function startAfk() { if (afkActive || !afkTeam.length) return; afkActive = true
 function stopAfk() { afkActive = false; if (afkTimer) clearTimeout(afkTimer); let el = document.getElementById("afkStatus"); if (el) { el.innerText = "Неактивен"; el.className = "afk-inactive"; } el = document.getElementById("toggleAfkBtn"); if (el) el.innerText = "▶ Запустить"; saveAll(); }
 function runAfkTick() {
     if (!afkActive) return;
-    const baseAfkDamage = (5 + getUpgradeTotalValue('damage')) * 0.8 + (window.afkTeamDamage || 0);
+    const afkTeamDamageBonus = Number(window.afkTeamDamage);
+    const safeAfkDamageBonus = Number.isFinite(afkTeamDamageBonus) ? afkTeamDamageBonus : 0;
+    const baseAfkDamage = (5 + (Number(getUpgradeTotalValue("damage")) || 0)) * 0.8 + safeAfkDamageBonus;
     let ehp = 50 + afkCurrentWave * 12;
     let edmg = 15 + afkCurrentWave * 6;
     if (afkCurrentWave % 10 === 0) { ehp *= 4; edmg *= 3; }
@@ -7467,9 +7505,19 @@ function runAfkTick() {
         if (el) el.innerText = afkCurrentWave; 
         el = document.getElementById("afkWavesCompleted"); 
         if (el) el.innerText = afkWavesCompleted; 
-        const baseAfkHeal = Math.floor((50 + upgrades.hp.level * upgrades.hp.increment) * 0.8 * 0.2 + (window.afkTeamHpBonus || 0) * 0.2);
-        const abilityAfkHeal = Math.floor((window.playerMaxHp || 100) * getAfkTeamWinHealPercent());
-        playerHp = Math.min(window.playerMaxHp, playerHp + baseAfkHeal + abilityAfkHeal); 
+        const afkHpLevel = Number(upgrades && upgrades.hp && upgrades.hp.level);
+        const afkHpIncrement = Number(upgrades && upgrades.hp && upgrades.hp.increment);
+        const safeAfkHpLevel = Number.isFinite(afkHpLevel) && afkHpLevel >= 0 ? afkHpLevel : 0;
+        const safeAfkHpIncrement = Number.isFinite(afkHpIncrement) && afkHpIncrement >= 0 ? afkHpIncrement : 5;
+        const afkHpBonus = Number(window.afkTeamHpBonus);
+        const safeAfkHpBonus = Number.isFinite(afkHpBonus) ? afkHpBonus : 0;
+        const baseAfkHeal = Math.floor((50 + safeAfkHpLevel * safeAfkHpIncrement) * 0.8 * 0.2 + safeAfkHpBonus * 0.2);
+        const playerMaxHpSafe = Number(window.playerMaxHp);
+        const safePlayerMaxHp = Number.isFinite(playerMaxHpSafe) && playerMaxHpSafe > 0 ? playerMaxHpSafe : 100;
+        const afkHealPercent = Number(getAfkTeamWinHealPercent());
+        const abilityAfkHeal = Math.floor(safePlayerMaxHp * (Number.isFinite(afkHealPercent) && afkHealPercent > 0 ? afkHealPercent : 0));
+        if (!Number.isFinite(Number(playerHp))) playerHp = safePlayerMaxHp;
+        playerHp = Math.min(safePlayerMaxHp, playerHp + baseAfkHeal + abilityAfkHeal); 
         // AFK farming does not consume or restore the player's combat fatigue.
         renderPoints(); 
         updatePlayerStats(); 
@@ -7478,7 +7526,16 @@ function runAfkTick() {
         if (afkFarmUpgradeLevel >= 3 && typeof renderAfkTeam === "function") renderAfkTeam(); 
     } else { 
         if (Math.random() < 0.33) { 
-            let takenDmg = Math.floor(edmg * 0.9 * getAfkIncomingDamageMultiplier(afkCurrentWave));
+            const afkEnemyDamage = Number(edmg);
+            const afkIncomingMultiplier = Number(getAfkIncomingDamageMultiplier(afkCurrentWave));
+            let takenDmg = Number.isFinite(afkEnemyDamage) && afkEnemyDamage > 0
+                ? Math.floor(afkEnemyDamage * 0.9 * (Number.isFinite(afkIncomingMultiplier) && afkIncomingMultiplier >= 0 ? afkIncomingMultiplier : 1))
+                : 0;
+            if (!Number.isFinite(takenDmg) || takenDmg < 0) takenDmg = 0;
+            if (!Number.isFinite(Number(playerHp))) {
+                const fallbackHp = Number(window.playerMaxHp);
+                playerHp = Number.isFinite(fallbackHp) && fallbackHp > 0 ? fallbackHp : 100;
+            }
             playerHp -= takenDmg; 
             if (typeof grantMasteryExpFromFight === 'function') grantMasteryExpFromFight(0, takenDmg);
             if (playerHp <= 0) {
