@@ -2747,6 +2747,85 @@
         c.fillText("КАМЕНЬ ПРОХОДИТ ЧЕРЕЗ НЕВОЗМОЖНЫЕ ИЗМЕРЕНИЯ", 500, 68); c.restore();
     }
 
+    function drawAbsorptionCelestialStar(c, x, y, radius, rotation, color, alpha, time, reduced) {
+        c.save();
+        c.translate(x, y);
+        c.rotate(rotation || 0);
+        c.globalAlpha *= Math.max(0, Math.min(1, alpha == null ? 1 : alpha));
+
+        // Большая мягкая корона отделяет звезду от фоновых пылинок.
+        var corona = c.createRadialGradient(0, 0, radius * 0.06, 0, 0, radius * 3.25);
+        corona.addColorStop(0, "rgba(255,255,255,.92)");
+        corona.addColorStop(.16, color);
+        corona.addColorStop(.48, color.replace(")", ",.28)").replace("rgb", "rgba"));
+        corona.addColorStop(1, "rgba(40,55,100,0)");
+        c.fillStyle = corona;
+        c.beginPath();
+        c.arc(0, 0, radius * 3.25, 0, Math.PI * 2);
+        c.fill();
+
+        // Четыре длинных луча дают звезде читаемый силуэт даже на маленьком экране.
+        if (!reduced) {
+            c.strokeStyle = color;
+            c.lineWidth = Math.max(1.1, radius * .075);
+            c.shadowColor = color;
+            c.shadowBlur = 12;
+            c.globalAlpha *= .56;
+            c.beginPath();
+            c.moveTo(-radius * 1.85, 0); c.lineTo(radius * 1.85, 0);
+            c.moveTo(0, -radius * 1.85); c.lineTo(0, radius * 1.85);
+            c.moveTo(-radius * 1.05, -radius * 1.05); c.lineTo(radius * 1.05, radius * 1.05);
+            c.moveTo(radius * 1.05, -radius * 1.05); c.lineTo(-radius * 1.05, radius * 1.05);
+            c.stroke();
+            c.globalAlpha /= .56;
+            c.shadowBlur = 0;
+        }
+
+        // Основная пятиконечная форма с белой окантовкой и цветной сердцевиной.
+        var body = c.createRadialGradient(-radius * .24, -radius * .32, radius * .04,
+            0, 0, radius * 1.08);
+        body.addColorStop(0, "#ffffff");
+        body.addColorStop(.28, "#fffdf2");
+        body.addColorStop(.62, color);
+        body.addColorStop(1, color);
+        c.beginPath();
+        for (var point = 0; point < 10; point++) {
+            var angle = -Math.PI / 2 + point * Math.PI / 5;
+            var pointRadius = point % 2 === 0 ? radius : radius * .46;
+            var px = Math.cos(angle) * pointRadius;
+            var py = Math.sin(angle) * pointRadius;
+            if (point === 0) c.moveTo(px, py);
+            else c.lineTo(px, py);
+        }
+        c.closePath();
+        c.fillStyle = body;
+        c.strokeStyle = "rgba(255,255,255,.96)";
+        c.lineWidth = Math.max(1.3, radius * .095);
+        c.shadowColor = color;
+        c.shadowBlur = reduced ? 4 : 16;
+        c.fill();
+        c.stroke();
+
+        // Маленькое белое ядро и внутренний блик делают это именно светящейся звездой.
+        c.shadowBlur = reduced ? 2 : 10;
+        c.fillStyle = "#ffffff";
+        c.beginPath();
+        c.arc(0, 0, radius * .2, 0, Math.PI * 2);
+        c.fill();
+        if (!reduced) {
+            c.globalAlpha *= .78;
+            c.strokeStyle = "rgba(255,255,255,.9)";
+            c.lineWidth = Math.max(.8, radius * .045);
+            c.beginPath();
+            c.moveTo(-radius * .42, -radius * .13);
+            c.lineTo(-radius * .13, -radius * .42);
+            c.moveTo(radius * .16, radius * .34);
+            c.lineTo(radius * .38, radius * .12);
+            c.stroke();
+        }
+        c.restore();
+    }
+
     function drawStellarAbsorption(c, elapsed, time) {
         var p=clamp(elapsed/10000,0,1),charge=clamp((p-.06)/.94,0,1);
         var reduced=finaleFxReduced(),cx=500,cy=325,pulse=.5+.5*Math.sin(time*.0042+charge*4);
@@ -2758,23 +2837,58 @@
         aura.addColorStop(.48,"rgba(78,123,193,.13)");aura.addColorStop(1,"rgba(24,22,58,0)");
         c.fillStyle=aura;c.fillRect(cx-radius-12,cy-radius-12,(radius+12)*2,(radius+12)*2);
 
-        // Множество источников энергии со всех сторон кадра.
-        for(var source=0;source<(reduced?10:22);source++){
-            var angle=source*(Math.PI*2/(reduced?10:22))+Math.sin(time*.00017+source)*.08;
-            var sx=cx+Math.cos(angle)*(420+(source%4)*18),sy=cy+Math.sin(angle)*(250+(source%3)*16);
-            var sourcePulse=.5+.5*Math.sin(time*.0017+source*1.8);
-            c.save();c.globalAlpha=.28+sourcePulse*.48;c.fillStyle=source%2?"#fff0c8":"#d7dcff";
-            c.shadowColor=c.fillStyle;c.shadowBlur=reduced?4:18;c.beginPath();c.arc(sx,sy,2+(source%4)*1.1,0,Math.PI*2);c.fill();c.restore();
-            var flow=(time*(.00016+(source%5)*.000025)+source*.117)%1;
-            var pull=clamp(flow*.62+charge*.48,0,1),bend=Math.sin(time*.0013+source*2)*42;
-            var bx=sx+(cx-sx)*pull,by=sy+(cy-sy)*pull,tangent=Math.sin(pull*Math.PI)*bend;
-            c.save();c.globalAlpha=(.16+.58*charge)*(1-pull*.22);
-            c.strokeStyle=source%2?"rgba(255,228,175,.86)":"rgba(172,185,255,.88)";
-            c.lineWidth=1.2+(source%4)*.55;c.shadowColor=c.strokeStyle;c.shadowBlur=reduced?3:16;
-            c.beginPath();c.moveTo(sx,sy);
-            c.bezierCurveTo((sx+cx)*.5+tangent,(sy+cy)*.5-tangent*.45,
-                cx+Math.cos(angle+1.4)*70,cy+Math.sin(angle+1.4)*42,bx,by);
-            c.stroke();c.fillStyle="#fff5da";c.beginPath();c.arc(bx,by,1.5+(source%3)*.65,0,Math.PI*2);c.fill();c.restore();
+        // Теперь это полноценные звёзды, а не крошечные точки на концах энергетических дуг.
+        var absorptionStarCount = reduced ? 10 : 18;
+        var absorptionStarColors = [
+            "#78e5ff", "#b6a2ff", "#ffe29a", "#ff9fbd", "#9cebc9", "#d9d7ff"
+        ];
+        for (var source = 0; source < absorptionStarCount; source++) {
+            var angle = source * (Math.PI * 2 / absorptionStarCount) -
+                Math.PI / 2 + Math.sin(time * .00017 + source) * .045;
+            var sx = cx + Math.cos(angle) * (405 + (source % 4) * 17);
+            var sy = cy + Math.sin(angle) * (232 + (source % 3) * 15);
+            var color = absorptionStarColors[source % absorptionStarColors.length];
+            var sourcePulse = .78 + .22 * Math.sin(time * .0017 + source * 1.8);
+
+            // Каждая звезда входит в сцену с края, изгибается вокруг Камня и постепенно исчезает в ядре.
+            var delay = (source % 6) * .075;
+            var pull = clamp(p * 1.16 - delay, 0, 1);
+            var easedPull = pull * pull * (3 - 2 * pull);
+            var bend = Math.sin(time * .0013 + source * 2) * 46;
+            var tangent = Math.sin(easedPull * Math.PI) * bend;
+            var bx = sx + (cx - sx) * easedPull + Math.cos(angle + Math.PI / 2) * tangent;
+            var by = sy + (cy - sy) * easedPull + Math.sin(angle + Math.PI / 2) * tangent;
+            var starRadius = (13 + (source % 4) * 2.2) * (1 - easedPull * .24);
+            var starAlpha = sourcePulse * (1 - Math.max(0, easedPull - .78) * 3.6);
+
+            // Длинный световой след идёт от самой звезды к точке её появления.
+            if (pull > .025) {
+                c.save();
+                c.globalAlpha = (.18 + .62 * charge) * (1 - easedPull * .18);
+                c.strokeStyle = color;
+                c.lineWidth = 2.2 + (source % 3) * .6;
+                c.shadowColor = color;
+                c.shadowBlur = reduced ? 3 : 15;
+                c.beginPath();
+                c.moveTo(sx, sy);
+                c.bezierCurveTo(
+                    (sx + cx) * .5 + tangent,
+                    (sy + cy) * .5 - tangent * .45,
+                    cx + Math.cos(angle + 1.4) * 70,
+                    cy + Math.sin(angle + 1.4) * 42,
+                    bx, by
+                );
+                c.stroke();
+                c.restore();
+            }
+
+            if (starAlpha > .025) {
+                drawAbsorptionCelestialStar(
+                    c, bx, by, starRadius,
+                    time * (.00018 + (source % 4) * .000035) + source * .71,
+                    color, starAlpha, time, reduced
+                );
+            }
         }
 
         // Энергетические пояса вращаются в разных плоскостях.
