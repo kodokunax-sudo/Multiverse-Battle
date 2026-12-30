@@ -7,6 +7,19 @@
     var currentClan = null;
     var currentProfile = null;
     var profileAvatarName = 'Дио';
+    var profileAvatarUnlocks = [];
+    var UNIQUE_BOSS_AVATAR_UNLOCKS = {
+        anti_spiral: {
+            key: 'anti_spiral_1500',
+            name: 'avatar:anti_spiral_1500',
+            label: 'Антиспиральщик · победа на 1500-й волне'
+        },
+        living_stone_super: {
+            key: 'living_stone_super_2000',
+            name: 'avatar:living_stone_super_2000',
+            label: 'Супер Живой Камень · победа на 2000-й волне'
+        }
+    };
     var initialized = false;
     var busy = false;
     var pendingAuthStep = null;
@@ -1436,6 +1449,13 @@
                     p_outcome: outcome
                 });
                 if (result.error) throw result.error;
+                if (outcome === 'win' && UNIQUE_BOSS_AVATAR_UNLOCKS[attempt.bossKey]) {
+                    try {
+                        await refreshProfileAvatarUnlocks(attempt.client, attempt.userId, true);
+                    } catch (unlockError) {
+                        console.warn('[MB profile avatars] Не удалось обновить постоянные разблокировки:', unlockError && (unlockError.message || unlockError));
+                    }
+                }
                 return result.data;
             } catch (error) {
                 console.warn('[MB unique boss stats] Не удалось сохранить результат боя:', error && (error.message || error));
@@ -2038,6 +2058,41 @@
         return found ? found.path : null;
     }
 
+    function getProfileAvatarOption(name) {
+        var list = Array.isArray(window.MBAvatarOptions) ? window.MBAvatarOptions : [];
+        return list.find(function (item) { return item && item.name === name; }) || null;
+    }
+
+    function getProfileAvatarLockedMessage(name) {
+        var option = getProfileAvatarOption(name);
+        if (option && typeof option.lockHint === 'string' && option.lockHint) return option.lockHint;
+        return 'Чтобы поставить карту на аватар, сначала получи её — она должна появиться в книге.';
+    }
+
+    async function refreshProfileAvatarUnlocks(client, userId, notifyNewUnlocks) {
+        if (!client || !userId) return [];
+        var result = await client.rpc('mb_get_profile_avatar_unlocks');
+        if (result.error) throw result.error;
+        var next = Array.isArray(result.data)
+            ? result.data.filter(function (key) { return typeof key === 'string'; })
+            : [];
+        if (db === client && currentUser && currentUser.id === userId) {
+            var previous = profileAvatarUnlocks.slice();
+            profileAvatarUnlocks = next;
+            if (byId('clanAvatarChoices')) renderAvatarPicker(profileAvatarName);
+            if (notifyNewUnlocks) {
+                var newlyUnlocked = Object.keys(UNIQUE_BOSS_AVATAR_UNLOCKS).filter(function (bossKey) {
+                    var item = UNIQUE_BOSS_AVATAR_UNLOCKS[bossKey];
+                    return next.indexOf(item.key) !== -1 && previous.indexOf(item.key) === -1;
+                }).map(function (bossKey) { return UNIQUE_BOSS_AVATAR_UNLOCKS[bossKey].label; });
+                if (newlyUnlocked.length) {
+                    setNotice('🏆 Открыт постоянный аватар: ' + newlyUnlocked.join(', ') + '. Он останется доступен после ребирта.', 'success');
+                }
+            }
+        }
+        return next;
+    }
+
     function getDiscoveredCardNamesForAvatar() {
         var api = window.MBGameCards;
         if (!api || typeof api.getDiscoveredCardNames !== 'function') return [];
@@ -2049,6 +2104,8 @@
 
     function isProfileAvatarUnlocked(name) {
         if (typeof name === 'string' && name.indexOf('sticker:') === 0) return !!avatarPathForName(name);
+        var option = getProfileAvatarOption(name);
+        if (option && option.unlockKey) return profileAvatarUnlocks.indexOf(option.unlockKey) !== -1;
         return getDiscoveredCardNamesForAvatar().indexOf(name) !== -1;
     }
 
@@ -2061,7 +2118,7 @@
     function chooseAvatar(name) {
         if (!avatarPathForName(name)) return;
         if (!isProfileAvatarUnlocked(name)) {
-            setNotice('Чтобы поставить карту на аватар, сначала получи её — она должна появиться в книге.', 'warning');
+            setNotice(getProfileAvatarLockedMessage(name), 'warning');
             return;
         }
         profileAvatarName = name;
@@ -2079,10 +2136,19 @@
         var query = (search ? search.value : '').trim().toLocaleLowerCase('ru');
         var options = activeAvatarKind === 'stickers'
             ? PROFILE_STICKERS.map(function (item) { return { name: 'sticker:' + item[0], label: item[1], path: avatarPathForName('sticker:' + item[0]), sticker: true, unlocked: true }; })
-            : list.map(function (item) { return { name: item.name, label: item.name, path: item.path, sticker: false, unlocked: isProfileAvatarUnlocked(item.name) }; });
+            : list.map(function (item) {
+                return {
+                    name: item.name,
+                    label: item.label || item.name,
+                    path: item.path,
+                    sticker: false,
+                    unlocked: isProfileAvatarUnlocked(item.name),
+                    lockHint: item.lockHint || 'Сначала получи эту карту, чтобы открыть аватар.'
+                };
+            });
         options = options.filter(function (item) { return !query || item.label.toLocaleLowerCase('ru').indexOf(query) !== -1; });
         if (activeAvatarKind === 'images') {
-            var hint = node('p', 'avatar-locked-hint', '🔒 Чтобы выбрать карту аватаром, сначала получи её. Открытые карты отмечены без замка; продажа карты не убирает её из книги.');
+            var hint = node('p', 'avatar-locked-hint', '🔒 Аватары карт открываются через книгу. Особые аватары открываются навсегда после победы над Антиспиральщиком на 1500-й волне или Супер Живым Камнем на 2000-й волне.');
             hint.style.gridColumn = '1 / -1';
             container.appendChild(hint);
         }
@@ -2096,8 +2162,8 @@
             button.type = 'button';
             button.disabled = !item.unlocked;
             button.setAttribute('aria-pressed', selected ? 'true' : 'false');
-            button.setAttribute('aria-label', item.label + (item.unlocked ? '' : ' — сначала открой карту в книге'));
-            button.title = item.unlocked ? item.label : 'Сначала получи эту карту, чтобы открыть аватар';
+            button.setAttribute('aria-label', item.label + (item.unlocked ? '' : ' — ' + item.lockHint));
+            button.title = item.unlocked ? item.label : item.lockHint;
             var img = node('img');
             img.src = item.path;
             img.alt = item.label;
@@ -2318,6 +2384,8 @@
         if (result.error) throw result.error;
         if (!result.data) throw new Error('profile_not_found');
 
+        await refreshProfileAvatarUnlocks(context.client, context.userId, false);
+        if (!isStatsSyncContextCurrent(context)) return;
         currentProfile = result.data;
         byId('clanProfileName').value = result.data.display_name || '';
         byId('clanProfileDescription').value = result.data.description || '';
@@ -2347,7 +2415,7 @@
         if (name.length < 1 || name.length > 24) return setNotice('Имя профиля должно содержать от 1 до 24 символов.', 'error');
         if (description.length > 280) return setNotice('Описание профиля не должно превышать 280 символов.', 'error');
         if (!avatarPathForName(profileAvatarName)) return setNotice('Выбери аватар из списка персонажей.', 'error');
-        if (!isProfileAvatarUnlocked(profileAvatarName)) return setNotice('Сначала получи эту карту — она должна появиться в книге, и только потом её можно поставить на аватар.', 'warning');
+        if (!isProfileAvatarUnlocked(profileAvatarName)) return setNotice(getProfileAvatarLockedMessage(profileAvatarName), 'warning');
         var titleStats = Object.assign({}, currentProfile || {}, readLocalGameStats() || {});
         var activeTitle = byId('clanProfileTitle') ? byId('clanProfileTitle').value : '';
         if (!isTitleUnlocked(activeTitle, titleStats)) return setNotice('Этот титул ещё не открыт.', 'warning');
@@ -3570,6 +3638,7 @@
 
     function notifyCloudSaveAuthChanged() {
         if (!currentUser) {
+            profileAvatarUnlocks = [];
             currentFriends = [];
             currentFriendRequests = [];
             currentClanInvites = [];
