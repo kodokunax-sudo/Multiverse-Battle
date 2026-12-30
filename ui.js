@@ -1568,6 +1568,10 @@ window.bookGet = function(r, n) {
     if (!Array.isArray(discoveredCards)) discoveredCards = [];
     if (!discoveredCards.includes(t.name)) discoveredCards.push(t.name);
     myCards.push(c);
+    if (c.gurrenCard === true && typeof window !== "undefined" &&
+        typeof window.MBNotifyGurrenAvatarObtained === "function") {
+        window.MBNotifyGurrenAvatarObtained();
+    }
     saveAll();
     renderMyCards();
     renderBook();
