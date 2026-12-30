@@ -1990,6 +1990,44 @@ function loadGameData(d) {
             card.name = "Антиспиральщик";
         }
     });
+    myCards.forEach(function(card) {
+        if (!card || typeof customCardTemplates === "undefined") return;
+        var fireTemplate = null;
+        Object.keys(customCardTemplates).some(function(rarity) {
+            var match = (customCardTemplates[rarity] || []).find(function(template) {
+                return template && template.name === card.name;
+            });
+            if (match) { fireTemplate = match; return true; }
+            return false;
+        });
+        if (!fireTemplate) return;
+
+        if (fireTemplate.statusAbility && fireTemplate.statusAbility.type === "fire") {
+            card.statusAbility = Object.assign({}, card.statusAbility || {}, fireTemplate.statusAbility);
+            window._needSave = true;
+        }
+
+        var templateFireStatuses = (fireTemplate.extraStatus || []).filter(function(status) {
+            return status && status.type === "fire";
+        });
+        if (templateFireStatuses.length) {
+            var savedStatuses = Array.isArray(card.extraStatus) ? card.extraStatus.slice() : [];
+            templateFireStatuses.forEach(function(templateStatus, fireIndex) {
+                var savedFireIndexes = [];
+                savedStatuses.forEach(function(status, statusIndex) {
+                    if (status && status.type === "fire") savedFireIndexes.push(statusIndex);
+                });
+                var savedIndex = savedFireIndexes[fireIndex];
+                if (savedIndex !== undefined) {
+                    savedStatuses[savedIndex] = Object.assign({}, savedStatuses[savedIndex], templateStatus);
+                } else {
+                    savedStatuses.push(Object.assign({}, templateStatus));
+                }
+                window._needSave = true;
+            });
+            card.extraStatus = savedStatuses;
+        }
+    });
     // Миграция обычной формы Карса на пассивку клинков света.
     // Существующие экземпляры получают новую способность без сброса характеристик.
     myCards.forEach(function(card) {
@@ -3102,7 +3140,7 @@ const REBIRTH_REQUIREMENTS = [
     { wave: 1000, bossName: "Император Хаоса" }
 ];
 
-let enemyStatuses = { fireTicks:0, fireDamage:0, poisonDamage:0, bleedMult:1.0, freezeStacks:0, shockChance:0, blindStacks:0 };
+let enemyStatuses = { fireTicks:0, fireCharges:0, firePercent:0, fireDamage:0, poisonDamage:0, bleedMult:1.0, freezeStacks:0, shockChance:0, blindStacks:0 };
 let hasFireArtifact = false, hasCompoundV = {}, skipUsed = false, dekusNerfWaves = 0, currentDialog = null;
 let challenges = [], lastChallengeReset = null;
 const MB_CHALLENGE_VERSION = 7;
@@ -3376,6 +3414,8 @@ let musicEnabled = true;
 })();
 let newcomerBonus = false, newcomerBonusEnd = 0, newcomerDamageBonusEnd = 0;
 let fireInterval = null;
+let fireBurnInterval = null;
+let fireBurnCharges = [];
 let totalClicks = 0, totalCardsObtained = 0, maxPoints = 100;
 
 /* Expanded per-rebirth and lifetime stats. defeatHistory remains a capped battle-log, not a death counter. */
@@ -4576,31 +4616,165 @@ function toggleAfk(idx) { let p = afkTeam.indexOf(idx); if (p !== -1) afkTeam.sp
 function countTeamDuplicates() { let counts = {}; team.forEach(idx => { let cd = myCards[idx]; if (cd) { counts[cd.name] = (counts[cd.name] || 0) + 1; } }); return counts; }
 
 // ========== СТАТУС-ЭФФЕКТЫ ==========
-function getStatusEffects() { 
-    let bleed = 1.0, freeze = 0, shock = 0, blind = 0, fireDmg = 0, fireDur = 0, poisonDmg = 0; 
-    let dupes = countTeamDuplicates(); 
-    let dupMult = {}; 
-    for (let name in dupes) { if (dupes[name] >= 3) dupMult[name] = Math.floor(dupes[name] / 2); else dupMult[name] = 1; } 
-    team.forEach(idx => { 
-        let cd = myCards[idx]; 
-        if (!cd) return; 
-        let mult = dupMult[cd.name] || 1; 
-        let statuses = []; 
-        if (typeof hasMasteryStatus === 'function' && !hasMasteryStatus(cd)) statuses = [];
-        else statuses = [cd?.statusAbility, cd?.ability?.type === 'sevenSpecial' ? { type: 'blind', value: 2 } : null, ...(cd?.extraStatus || [])].filter(Boolean);
-        statuses.forEach(sa => { 
-            if (sa.type === 'bleed') bleed += sa.value * mult; 
-            if (sa.type === 'freezeStacks') freeze += sa.value * mult; 
-            if (sa.type === 'shock') shock += sa.chance * mult; 
-            if (sa.type === 'blind') blind += sa.value * mult; 
-            if (sa.type === 'fire') { fireDmg += sa.damage * mult; fireDur = Math.max(fireDur, sa.duration); } 
-            if (sa.type === 'poison') poisonDmg += sa.damage * mult; 
-        }); 
-    }); 
-    return { bleed, freeze, shock, blind, fireDmg, fireDur, poisonDmg }; 
+function mbGetFirePercentForCard(card, status) {
+    var percent = Number(status && status.percent);
+    if (!(percent > 0) && card && typeof customCardTemplates !== "undefined") {
+        Object.keys(customCardTemplates).some(function(rarity) {
+            var template = (customCardTemplates[rarity] || []).find(function(entry) {
+                return entry && entry.name === card.name;
+            });
+            if (!template) return false;
+            var sources = [template.statusAbility].concat(template.extraStatus || []);
+            var fireTemplate = sources.find(function(entry) { return entry && entry.type === "fire"; });
+            if (fireTemplate) percent = Number(fireTemplate.percent) || 0;
+            return true;
+        });
+    }
+    return Number.isFinite(percent) && percent > 0 ? Math.min(8, percent) : 0;
 }
 
-function applyStatusEffects() { let eff = getStatusEffects(); enemyStatuses.bleedMult = eff.bleed; enemyStatuses.freezeStacks = eff.freeze; enemyStatuses.shockChance = eff.shock; enemyStatuses.blindStacks = eff.blind; enemyStatuses.fireTicks = Math.floor(eff.fireDur / 1000); enemyStatuses.fireDamage = eff.fireDmg; enemyStatuses.poisonDamage = eff.poisonDmg; }
+function getStatusEffects() {
+    let bleed = 1.0, freeze = 0, shock = 0, blind = 0, poisonDmg = 0;
+    let dupes = countTeamDuplicates();
+    let dupMult = {};
+    for (let name in dupes) { if (dupes[name] >= 3) dupMult[name] = Math.floor(dupes[name] / 2); else dupMult[name] = 1; }
+
+    var fireByName = Object.create(null);
+    var fireCountByName = Object.create(null);
+    team.forEach(idx => {
+        let cd = myCards[idx];
+        if (!cd) return;
+        let mult = dupMult[cd.name] || 1;
+        let statuses = [];
+        if (typeof hasMasteryStatus === 'function' && !hasMasteryStatus(cd)) statuses = [];
+        else statuses = [cd?.statusAbility, cd?.ability?.type === 'sevenSpecial' ? { type: 'blind', value: 2 } : null, ...(cd?.extraStatus || [])].filter(Boolean);
+
+        var cardFirePercent = 0;
+        statuses.forEach(sa => {
+            if (sa.type === 'bleed') bleed += sa.value * mult;
+            if (sa.type === 'freezeStacks') freeze += sa.value * mult;
+            if (sa.type === 'shock') shock += sa.chance * mult;
+            if (sa.type === 'blind') blind += sa.value * mult;
+            if (sa.type === 'fire') cardFirePercent = Math.max(cardFirePercent, mbGetFirePercentForCard(cd, sa));
+            if (sa.type === 'poison') poisonDmg += sa.damage * mult;
+        });
+        if (cardFirePercent > 0) {
+            fireByName[cd.name] = Math.max(fireByName[cd.name] || 0, cardFirePercent);
+            fireCountByName[cd.name] = (fireCountByName[cd.name] || 0) + 1;
+        }
+    });
+
+    var firePercent = Object.keys(fireByName).reduce(function(total, name) {
+        var copies = Math.max(1, fireCountByName[name] || 1);
+        return total + fireByName[name] * (1 + (copies - 1) / 3);
+    }, 0);
+    return { bleed, freeze, shock, blind, firePercent, poisonDmg };
+}
+
+function mbUpdateFireChargeStatus() {
+    if (!enemyStatuses) return;
+    var active = fireBurnCharges.filter(function(charge) {
+        return charge && charge.enemy === currentEnemy && charge.ticksRemaining > 0 &&
+            currentEnemy && currentEnemy.hp > 0;
+    });
+    enemyStatuses.fireTicks = active.reduce(function(max, charge) {
+        return Math.max(max, charge.ticksRemaining);
+    }, 0);
+    enemyStatuses.fireCharges = active.length;
+}
+
+function mbClearFireCharges() {
+    if (fireBurnInterval) {
+        clearInterval(fireBurnInterval);
+        fireBurnInterval = null;
+    }
+    fireBurnCharges = [];
+    if (typeof enemyStatuses !== "undefined" && enemyStatuses) {
+        enemyStatuses.fireTicks = 0;
+        enemyStatuses.fireCharges = 0;
+    }
+}
+
+function mbTickFireCharges() {
+    if (!currentEnemy || currentEnemy.hp <= 0 ||
+        (typeof mbIsWaystarChallengeLocked === "function" && mbIsWaystarChallengeLocked())) {
+        mbClearFireCharges();
+        return;
+    }
+
+    fireBurnCharges = fireBurnCharges.filter(function(charge) {
+        return charge && charge.enemy === currentEnemy && charge.ticksRemaining > 0;
+    });
+    var totalDamage = 0;
+    fireBurnCharges.forEach(function(charge) {
+        var ticksLeft = Math.max(1, charge.ticksRemaining);
+        var tickDamage = ticksLeft <= 1 ? charge.remainingDamage : charge.remainingDamage / ticksLeft;
+        var availableHp = Math.max(0, currentEnemy.hp - totalDamage);
+        var appliedDamage = Math.min(availableHp, Math.max(0, tickDamage));
+        charge.remainingDamage = Math.max(0, charge.remainingDamage - appliedDamage);
+        charge.ticksRemaining -= 1;
+        totalDamage += appliedDamage;
+    });
+
+    if (totalDamage > 0) {
+        currentEnemy.hp = Math.max(0, currentEnemy.hp - totalDamage);
+        showFloatingText("🔥 -" + Math.max(1, Math.floor(totalDamage)), "#ff6b6b");
+        renderEnemy();
+    }
+    fireBurnCharges = fireBurnCharges.filter(function(charge) {
+        return charge && charge.ticksRemaining > 0 && charge.remainingDamage > 0;
+    });
+    mbUpdateFireChargeStatus();
+    if (typeof updateStatusDisplay === "function") updateStatusDisplay();
+
+    if (currentEnemy.hp <= 0) {
+        mbClearFireCharges();
+        victory();
+        return;
+    }
+    if (!fireBurnCharges.length && fireBurnInterval) {
+        clearInterval(fireBurnInterval);
+        fireBurnInterval = null;
+    }
+}
+
+function mbApplyFireCharge() {
+    if (!currentEnemy || currentEnemy.hp <= 0 ||
+        (typeof mbIsWaystarChallengeLocked === "function" && mbIsWaystarChallengeLocked())) return;
+    var activeForEnemy = fireBurnCharges.filter(function(charge) {
+        return charge && charge.enemy === currentEnemy && charge.ticksRemaining > 0;
+    });
+    if (activeForEnemy.length >= 3) return;
+
+    var effect = getStatusEffects();
+    var percent = Math.max(0, Number(effect.firePercent) || 0);
+    var maxHp = Number(currentEnemy.maxHp) > 0 ? Number(currentEnemy.maxHp) : Number(currentEnemy.hp);
+    if (!(percent > 0) || !(maxHp > 0)) return;
+
+    var totalDamage = maxHp * percent / 100;
+    fireBurnCharges.push({
+        enemy: currentEnemy,
+        percent: percent,
+        remainingDamage: totalDamage,
+        ticksRemaining: 5
+    });
+    mbUpdateFireChargeStatus();
+    if (!fireBurnInterval) fireBurnInterval = setInterval(mbTickFireCharges, 1000);
+    if (typeof updateStatusDisplay === "function") updateStatusDisplay();
+}
+
+function applyStatusEffects() {
+    let eff = getStatusEffects();
+    enemyStatuses.bleedMult = eff.bleed;
+    enemyStatuses.freezeStacks = eff.freeze;
+    enemyStatuses.shockChance = eff.shock;
+    enemyStatuses.blindStacks = eff.blind;
+    enemyStatuses.firePercent = eff.firePercent;
+    enemyStatuses.fireTicks = 0;
+    enemyStatuses.fireCharges = 0;
+    enemyStatuses.fireDamage = 0;
+    enemyStatuses.poisonDamage = eff.poisonDmg;
+}
 
 // ========== ПАССИВНЫЕ МОДИФИКАТОРЫ ==========
 function getPassiveModifiers() { 
@@ -5628,6 +5802,7 @@ function generateEnemy() {
     bossSupportUsedThisFight = false; 
     if (hpDecayInterval) { clearInterval(hpDecayInterval); hpDecayInterval = null; } 
     if (fireInterval) { clearInterval(fireInterval); fireInterval = null; } 
+    mbClearFireCharges();
     el = document.getElementById("dialogBox"); if (el) el.style.display = "none"; 
     currentDialog = null; 
     let world = getCurrentWorld(); 
@@ -5668,7 +5843,7 @@ function generateEnemy() {
     if ((isBoss || isUniqueBoss) && !arenaWaves.includes(wave)) {
         name = isUniqueBoss ? "⚔️ МИНИ-БОСС: " + name : "⚔️ МИНИ-БОСС";
     }
-    enemyStatuses = { fireTicks:0, fireDamage:0, poisonDamage:0, bleedMult:1.0, freezeStacks:0, shockChance:0, blindStacks:0 }; 
+    enemyStatuses = { fireTicks:0, fireCharges:0, firePercent:0, fireDamage:0, poisonDamage:0, bleedMult:1.0, freezeStacks:0, shockChance:0, blindStacks:0 }; 
     if (enemyStat) { 
         if (enemyStat.type === "freezeStacks") enemyStatuses.freezeStacks = enemyStat.value; 
         if (enemyStat.type === "bleed") enemyStatuses.bleedMult = 1 + enemyStat.value; 
@@ -6234,11 +6409,11 @@ function handleClick() {
     });
     
     if (oneShotChance > 0 && Math.random() < oneShotChance) { dmg = currentEnemy.hp; if (team.some(idx => myCards[idx]?.name === "Сайтама") && team.some(idx => myCards[idx]?.name === "Космический Гароу")) { evoProgress.oneShotCount++; } sfxCrit(); showClickCombatText("💀 ВАНШОТ!", "#ff0000"); } else { dmg = Math.floor(dmg * comboMultiplier); if (Math.random() < cc) { dmg = Math.floor(dmg * 2); updateChallengeProgress("criticalHits", 1); sfxCrit(); showClickCombatText("💥 КРИТ! x2", "#feca57"); } else { sfxClick(); showClickCombatText("-" + dmg, "#fff"); } dmg = Math.floor(dmg * enemyStatuses.bleedMult); } 
-    if (enemyStatuses.fireTicks > 0 && enemyStatuses.fireDamage > 0) { startFireEffectPassive(enemyStatuses.fireDamage, enemyStatuses.fireTicks * 1000); enemyStatuses.fireTicks = 0; } 
     currentEnemy.hp -= dmg; 
     if (wave === 500 && typeof waystarActive !== 'undefined' && waystarActive && typeof waystarState !== 'undefined' && waystarState === "phase1" && typeof damageWaystarBoss === 'function') {
         damageWaystarBoss(dmg);
     }
+    if (currentEnemy && currentEnemy.hp > 0) mbApplyFireCharge();
     if (typeof grantMasteryExpFromFight === 'function') grantMasteryExpFromFight(dmg, 0);
     updateChallengeProgress("bigDamage", dmg); 
     team.forEach(idx => { let cd = myCards[idx]; if (cd?.ability?.type === 'clickDmgSelf' && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) { let hpLoss = Math.max(1, Math.floor(playerHp * cd.ability.value)); playerHp -= hpLoss; showClickCombatText("💔 -" + hpLoss + " HP", "#ff4444"); } if (cd?.statusAbility?.type === 'clickDmgSelf' && (typeof hasMasteryStatus === 'function' ? hasMasteryStatus(cd) : true)) { let hpLoss = Math.max(1, Math.floor(playerHp * cd.statusAbility.value)); playerHp -= hpLoss; showClickCombatText("💔 -" + hpLoss + " HP", "#ff4444"); } }); 
@@ -6267,6 +6442,7 @@ function handleClick() {
 // ПОБЕДА — с абилкой Белоуса (+1% HP за волну)
 // ============================================================
 function victory() { 
+    mbClearFireCharges();
     let isBoss = wave % 10 === 0; 
     let karsEvolutionChanged = false;
     if (currentEnemy && mbLastRecordedVictoryEnemy !== currentEnemy) {
@@ -6758,6 +6934,7 @@ window.MBMarkBossDeathForCinematic = function(onCleanup) {
 };
 
 function defeat(isOrdinaryBattle) { 
+    mbClearFireCharges();
     var resumeAfterDeathCinematic = window.__mbDeathCinematicDefeatResume === true;
     if (resumeAfterDeathCinematic) window.__mbDeathCinematicDefeatResume = false;
     var pendingBossDeathCinematic = !resumeAfterDeathCinematic && window.__mbPendingBossDeathCinematic === true;
