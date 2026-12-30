@@ -43,6 +43,7 @@
     STAND_PROFILES["Нарцисо Анасуй (Diver Down)"] = { stand: "Diver Down", color: "#f0a4aa", speed: 1.16, damageFactor: 0.21, arenaDamageMult: 0.92, radius: 12, trait: "Внутренний удар: плотный защитный контур" };
     STAND_PROFILES["Диего Брандо (Scary Monsters)"] = { stand: "Scary Monsters", color: "#e0c27b", speed: 1.23, damageFactor: 0.3, arenaDamageMult: 0.95, radius: 11, trait: "Динозавр: высокая скорость" };
     STAND_PROFILES["Винегар Доппио"] = { stand: "Epitaph", color: "#bc8fff", speed: 1.12, damageFactor: 0.2, arenaDamageMult: 0.92, radius: 12, trait: "Предвидение: снижает получаемый урон" };
+    STAND_PROFILES["Джонни Джостар (Tusk Act 2)"] = { stand: "Tusk ACT 2", color: "#87c4ff", speed: 1.14, damageFactor: 0.24, arenaDamageMult: 0.94, radius: 11, trait: "Спираль: быстрый и плотный хитбокс" };
     STAND_PROFILES["Рай Маме́дзуку (Doggy Style)"] = { stand: "Doggy Style", color: "#a6c1a0", speed: 1.09, damageFactor: 0.27, arenaDamageMult: 0.95, radius: 13, trait: "Разделение тела: широкий защитный контур" };
     STAND_PROFILES["Пако Лабурентес (The Hustle)"] = { stand: "The Hustle", color: "#e7b36d", speed: 1.12, damageFactor: 0.22, arenaDamageMult: 0.93, radius: 11, trait: "Мышечная броня: стенд хорошо гасит удары" };
     STAND_PROFILES["Джодио Джостар (November Rain)"] = { stand: "November Rain", color: "#9a9eea", speed: 1.18, damageFactor: 0.25, arenaDamageMult: 0.94, radius: 12, trait: "Тяжёлые капли: большая зона перехвата" };
@@ -59,11 +60,13 @@
     STAND_PROFILES["Уэзер Репорт (часть 6)"] = { stand: "Weather Report", color: "#9de8ef", speed: 1.13, damageFactor: 0.22, arenaDamageMult: 0.93, radius: 13, trait: "Погода: расширенная область перехвата" };
     STAND_PROFILES["Энрико Пуччи (Whitesnake)"] = { stand: "Whitesnake", color: "#d1c8ff", speed: 1.1, damageFactor: 0.19, arenaDamageMult: 0.91, radius: 12, trait: "Извлечение дисков: сильная защита" };
     STAND_PROFILES["Джироламо Джеппели (Gyro Zeppeli)"] = { stand: "Ball Breaker", color: "#d8c08a", speed: 1.2, damageFactor: 0.29, arenaDamageMult: 0.95, radius: 10, trait: "Золотое вращение: высокая скорость" };
+    STAND_PROFILES["Джонни Джостар (Tusk Act 3)"] = { stand: "Tusk ACT 3", color: "#8ac4ff", speed: 1.18, damageFactor: 0.22, arenaDamageMult: 0.92, radius: 12, trait: "Пространственные отверстия: защита + скорость" };
     STAND_PROFILES["Фанни Валентайн (D4C)"] = { stand: "Dirty Deeds Done Dirt Cheap", color: "#e7a8b7", speed: 1.13, damageFactor: 0.18, arenaDamageMult: 0.91, radius: 13, trait: "Параллельные миры: очень крепкий стенд" };
     STAND_PROFILES["Джоске Хигашиката (JoJolion: Soft & Wet)"] = { stand: "Soft & Wet", color: "#91c9e8", speed: 1.17, damageFactor: 0.21, arenaDamageMult: 0.92, radius: 12, trait: "Пузырьки: снижение урона и разгон" };
     STAND_PROFILES["Джобин Хигашиката (Speed King)"] = { stand: "Speed King", color: "#f59b5f", speed: 1.22, damageFactor: 0.27, arenaDamageMult: 0.94, radius: 10, trait: "Тепло: скоростной стенд" };
     STAND_PROFILES["Диего Брандо (The World)"] = { stand: "The World (Diego)", color: "#e5edff", speed: 1.25, damageFactor: 0.23, arenaDamageMult: 0.92, radius: 11, trait: "Альтернативная остановка: высокий разгон" };
     STAND_PROFILES["Энрико Пуччи (C-Moon)"] = { stand: "C-Moon", color: "#99c9ff", speed: 1.17, damageFactor: 0.19, arenaDamageMult: 0.91, radius: 13, trait: "Гравитация: широкая зона и мощный блок" };
+    STAND_PROFILES["Джонни Джостар (Tusk Act 1)"] = { stand: "Tusk ACT 1", color: "#9dbdfd", speed: 1.08, damageFactor: 0.31, arenaDamageMult: 0.96, radius: 10, trait: "Спираль I: лёгкое ускорение" };
     // GER uses its own permanent Golden Heart AI in gold_experience.js, not the generic stand toggle.
     STAND_PROFILES["Тору (Wonder of U)"] = { stand: "Wonder of U", color: "#c8b2e6", speed: 1.07, damageFactor: 0.17, arenaDamageMult: 0.9, radius: 14, trait: "Катастрофа: защита и максимальный радиус" };
 
@@ -93,7 +96,7 @@
     }
 
     function isJohnnyHorseCard(card) {
-        return !!(card && /^Джонни Джостар \(Tusk Act [1-4]\)$/.test(String(card.name || "")));
+        return !!(card && String(card.name || "") === "Джонни Джостар (Tusk Act 4)");
     }
 
     function deactivateJohnnyHorse() {
