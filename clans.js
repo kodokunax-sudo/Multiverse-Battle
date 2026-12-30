@@ -18,6 +18,16 @@
             key: 'living_stone_super_2000',
             name: 'avatar:living_stone_super_2000',
             label: 'Супер Живой Камень · победа на 2000-й волне'
+        },
+        wave_750: {
+            key: 'wave_750',
+            name: 'avatar:kaido_dragon_750',
+            label: 'Кайдо · достижение 750-й волны'
+        },
+        gurren_card: {
+            key: 'gurren_obtained',
+            name: 'avatar:gurren_obtained',
+            label: 'Гуррен · получение карты'
         }
     };
     var initialized = false;
@@ -2104,6 +2114,23 @@
         return next;
     }
 
+    // Called at the exact moment the special Gurren card is obtained.
+    // Cloud-save and server-inventory triggers provide a second durable path.
+    window.MBNotifyGurrenAvatarObtained = function () {
+        var client = db;
+        var userId = currentUser && currentUser.id;
+        if (!client || !userId) return Promise.resolve(false);
+        return client.rpc('mb_claim_gurren_profile_avatar_unlock').then(function (result) {
+            if (result.error) throw result.error;
+            return refreshProfileAvatarUnlocks(client, userId, true);
+        }).then(function () {
+            return true;
+        }).catch(function (error) {
+            console.warn('[MB online] Не удалось сохранить разблокировку аватара Гуррена:', error && error.message ? error.message : error);
+            return false;
+        });
+    };
+
     function getDiscoveredCardNamesForAvatar() {
         var api = window.MBGameCards;
         if (!api || typeof api.getDiscoveredCardNames !== 'function') return [];
@@ -2159,7 +2186,7 @@
             });
         options = options.filter(function (item) { return !query || item.label.toLocaleLowerCase('ru').indexOf(query) !== -1; });
         if (activeAvatarKind === 'images') {
-            var hint = node('p', 'avatar-locked-hint', '🔒 Аватары карт открываются через книгу. Особые аватары открываются навсегда после победы над Антиспиральщиком на 1500-й волне или Супер Живым Камнем на 2000-й волне.');
+            var hint = node('p', 'avatar-locked-hint', '🔒 Аватары карт открываются через книгу. Особые аватары: Антиспиральщик за победу на 1500-й волне, Кайдо за достижение 750-й волны, Гуррен за получение карты, Супер Живой Камень за победу на 2000-й волне. Все разблокировки постоянные.');
             hint.style.gridColumn = '1 / -1';
             container.appendChild(hint);
         }
