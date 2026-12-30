@@ -292,7 +292,7 @@ const customCardTemplates = {
             masteryTitle: "Дай поспать...", masteryTitleId: "mastery_character_e0836c1f", masteryTitleIcon: "✦"},
         {"name":"Бепо","universe":"One Piece","patchId":"one_piece","damage":18,"hp":34,"speed":1.05,"ability":{"type":"damageReduction","value":0.06,"desc":"−6% получаемого урона"},"desc":"Навигатор Сердечных пиратов и сильный боец-минк, особенно опасный в ближнем бою.",
             masteryTitle: "Разумный", masteryTitleId: "mastery_character_c5b2d466", masteryTitleIcon: "✦"},
-        {"name":"Кинъэмон","universe":"One Piece","patchId":"one_piece","damage":20,"hp":32,"speed":1,"statusAbility":{"type":"fire","damage":4,"duration":2500,"desc":"Стиль лисьего огня: 4 урона в секунду"},"desc":"Самурай Вано, владеющий стилем лисьего огня и умеющий рассекать пламя.",
+        {"name":"Кинъэмон","universe":"One Piece","patchId":"one_piece","damage":20,"hp":32,"speed":1,"statusAbility":{"type":"fire",percent: 1,duration: 5000,desc: "Огонь: 1% от максимального HP противника за 5 секунд"},"desc":"Самурай Вано, владеющий стилем лисьего огня и умеющий рассекать пламя.",
             masteryTitle: "Прямо как ниндзя", masteryTitleId: "mastery_character_33b91d74", masteryTitleIcon: "✦"},
         {"name":"Арлонг","universe":"One Piece","patchId":"one_piece","damage":32,"hp":45,"speed":1.1,"ability":{"type":"damageReduction","value":0.06,"desc":"−6% получаемого урона"},"desc":"Жестокий рыбочеловек с огромной физической силой и мощной челюстью.",
             masteryTitle: "Ты хоть видел мой нос?", masteryTitleId: "mastery_character_e0e2bb18", masteryTitleIcon: "✦"},
@@ -536,7 +536,7 @@ const customCardTemplates = {
             masteryTitle: "Настолько красивая, что окаменеешь", masteryTitleId: "mastery_character_97686caf", masteryTitleIcon: "✦"},
         {"name":"Крокодайл","universe":"One Piece","patchId":"one_piece","damage":40,"hp":60,"speed":1.2,"ability":{"type":"damageReduction","value":0.06,"desc":"−6% получаемого урона"},"desc":"Бывший сичибукай и хозяин песчаного фрукта. Песчаная броня помогает переживать удары.",
             masteryTitle: "Мать Луффи", masteryTitleId: "mastery_character_acb88227", masteryTitleIcon: "✦"},
-        {"name":"Сабо (без фрукта)","universe":"One Piece","patchId":"one_piece","damage":42,"hp":52,"speed":1.7,"statusAbility":{"type":"fire","damage":5,"duration":3000,"desc":"Пламя: 5 урона в секунду"},"desc":"Начальник штаба Революционной армии. Настолько горячий парень, что прожигает врагов своей крутостью.",
+        {"name":"Сабо (без фрукта)","universe":"One Piece","patchId":"one_piece","damage":42,"hp":52,"speed":1.7,"statusAbility":{"type":"fire",percent: 2,duration: 5000,desc: "Огонь: 2% от максимального HP противника за 5 секунд"},"desc":"Начальник штаба Революционной армии. Настолько горячий парень, что прожигает врагов своей крутостью.",
             masteryTitle: "Революционер без огненного дара", masteryTitleId: "mastery_character_f355b7a0", masteryTitleIcon: "✦"},
         {"name":"Перона","universe":"One Piece","patchId":"one_piece","damage":26,"hp":42,"speed":1.2,"statusAbility":{"type":"blind","value":2,"desc":"Призраки: +2 клика до контратаки"},"desc":"Королева призраков. Её негативные полые призраки подавляют боевой дух врагов.",
             masteryTitle: "Принцесса негативных призраков", masteryTitleId: "mastery_character_345a146a", masteryTitleIcon: "✦"},
@@ -560,7 +560,7 @@ const customCardTemplates = {
             masteryTitle: "Страж рассвета", masteryTitleId: "mastery_character_65eb2e79", masteryTitleIcon: "✦"},
         {"name":"Каррот (Сулонг)","universe":"One Piece","patchId":"one_piece","damage":65,"hp":78,"speed":2.5,"ability":{"type":"damageMultChance","chance":0.2,"mult":1.3,"desc":"20% шанс нанести ×1,3 урона"},"statusAbility":{"type":"shock","chance":0.08,"desc":"8% шанс электрического шока"},"desc":"Каррот под полной луной входит в форму Сулонг: скорость и электрические атаки резко возрастают.",
             masteryTitle: "Белая луна Минков", masteryTitleId: "mastery_character_b3c6b2dd", masteryTitleIcon: "✦"},
-        { name: "Генос", universe: "OPM", patchId: "one_punch_man", damage: 36, hp: 46, speed: 1.6, statusAbility: { type: "fire", damage: 4, duration: 2500, desc: "Взрывные руки: 4 урона в секунду" }, desc: "Демон-киборг постоянно модернизирует тело. Его энергетические выстрелы наносят дополнительный огненный урон.",
+        { name: "Генос", universe: "OPM", patchId: "one_punch_man", damage: 36, hp: 46, speed: 1.6, statusAbility: { type: "fire", percent: 1.5, duration: 5000, desc: "Огонь: 1,5% от максимального HP противника за 5 секунд" }, desc: "Демон-киборг постоянно модернизирует тело. Его энергетические выстрелы наносят дополнительный огненный урон.",
             masteryTitle: "Демон-киборг", masteryTitleId: "mastery_character_1adb6e29", masteryTitleIcon: "✦" },
         { name: "Соник (Скорость звука)", universe: "OPM", patchId: "one_punch_man", damage: 35, hp: 42, speed: 1.9, ability: { type: "critChance", value: 0.05, desc: "+5% к шансу критического удара" }, desc: "Ниндзя-убийца, делающий ставку на скорость и точность. Быстрые атаки чаще попадают в уязвимые места.",
             masteryTitle: "Ниндзя скорости звука", masteryTitleId: "mastery_character_1e32e5b8", masteryTitleIcon: "✦" },
@@ -707,9 +707,9 @@ const customCardTemplates = {
             "speed": 1.05,
             "statusAbility": {
                 "type": "fire",
-                "damage": 5,
-                "duration": 3000,
-                "desc": "Пламя наносит 5 урона за тик"
+                percent: 2.5,
+                duration: 5000,
+                desc: "Огонь: 2,5% от максимального HP противника за 5 секунд"
             },
             "desc": "Пользователь огненного стенда Magician's Red. Стенд: Magician's Red. Способность стенда: Пламя: усиленное поглощение урона. Бафф при призыве: скорость +8%; хитбокс-сердечко радиусом 12 перехватывает атаки и принимает на себя 77% урона; на обычной арене получаемый урон снижен на 8% пока стенд активен."
         ,
@@ -1056,7 +1056,7 @@ const customCardTemplates = {
             masteryTitle: "Ниндзя, подписанный на жабью мудрость", masteryTitleId: "mastery_character_1f64ba4a", masteryTitleIcon: "✦" },
         { name: "Гоку (SSJ)", universe: "DB", damage: 60, hp: 70, speed: 2.2, ability: { type: "bossDamage", value: 0.10, desc: "+10% боссам" }, desc: "Супер Сайян. +10% урона боссам.",
             masteryTitle: "Волосы пожелтели, враги посинели", masteryTitleId: "mastery_character_19876178", masteryTitleIcon: "✦" },
-        { name: "Эйс", universe: "One Piece", damage: 70, hp: 46, speed: 2.1, statusAbility: { type: "fire", damage: 5, duration: 5000, desc: "Огонь 5/сек" }, desc: "Огненный кулак. Поджигает врага — 5 урона каждые 2 секунды.",
+        { name: "Эйс", universe: "One Piece", damage: 70, hp: 46, speed: 2.1, statusAbility: { type: "fire", percent: 3.5, duration: 5000, desc: "Огонь: 3,5% от максимального HP противника за 5 секунд" }, desc: "Огненный кулак. Поджигает врага — 5 урона каждые 2 секунды.",
             masteryTitle: "Горячий парень", masteryTitleId: "mastery_character_67c9bd96", masteryTitleIcon: "✦" },
         { name: "Дедушка Гарп", universe: "One Piece", damage: 55, hp: 90, speed: 1.2, ability: { type: "damageAura", value: 0.10, desc: "+10% урона" }, desc: "Герой морпехов. +10% урона всей команде.",
             masteryTitle: "Внуков воспитывает кулаком", masteryTitleId: "mastery_character_0c506253", masteryTitleIcon: "✦" },
@@ -1064,7 +1064,7 @@ const customCardTemplates = {
             masteryTitle: "Много друзей", masteryTitleId: "mastery_character_48e22fbf", masteryTitleIcon: "✦" },
         { name: "Бог Скайпии Энель", universe: "One Piece", damage: 68, hp: 72, speed: 2.8, statusAbility: { type: "shock", chance: 0.12, desc: "Шок 12%" }, desc: "Бог молний. 12% шанс шокнуть врага.",
             masteryTitle: "Слишком сильный для начало", masteryTitleId: "mastery_character_b344b258", masteryTitleIcon: "✦" },
-        { name: "Альбер (Кинг)", universe: "One Piece", damage: 72, hp: 68, speed: 2.3, statusAbility: { type: "fire", damage: 8, duration: 4000, desc: "Огонь 8/сек" }, desc: "Правая рука Кайдо. Поджигает врага — 8 урона каждые 2 секунды.",
+        { name: "Альбер (Кинг)", universe: "One Piece", damage: 72, hp: 68, speed: 2.3, statusAbility: { type: "fire", percent: 4, duration: 5000, desc: "Огонь: 4% от максимального HP противника за 5 секунд" }, desc: "Правая рука Кайдо. Поджигает врага — 8 урона каждые 2 секунды.",
             masteryTitle: "Рожденный в огне", masteryTitleId: "mastery_character_766bbf4b", masteryTitleIcon: "✦" },
         { name: "Виктория Ньюман", universe: "The Boys", damage: 65, hp: 85, speed: 1.6, statusAbility: { type: "bleed", value: 0.20, desc: "Кровотечение +20%" }, desc: "Глава секретного отдела. +20% урона через кровотечение (взрыв головы).",
             masteryTitle: "Не смотри мне в глаза", masteryTitleId: "mastery_character_ed7a6a00", masteryTitleIcon: "✦" },
@@ -1081,9 +1081,9 @@ const customCardTemplates = {
         { name: "Деку: полное покрытие (20%)", universe: "MHA", damage: 58, hp: 68, speed: 1.3, ability: { type: "desperateStrike", value: 0.15, threshold: 0.30, desc: "+15% урона при HP ниже 30%" }, statusAbility: { type: "dmgTakenIncrease", value: 0.10, desc: "+10% получ. урона" }, desc: "20% One For All. Получаемый урон увеличен на 10%, зато при критически низком HP атаки становятся сильнее.",
             masteryTitle: "20% силы, 80% переломов", masteryTitleId: "mastery_character_ccba91c0", masteryTitleIcon: "✦" }
 ,
-{ name: "Билли Бутчер (V24)", universe: "The Boys", patchId: "the_boys", damage: 70, hp: 85, speed: 1.5, ability: { type: "bossDamage", value: 0.08, desc: "+8% урона боссам" }, statusAbility: { type: "fire", damage: 7, duration: 3500, desc: "Тепловое зрение: 7 урона/сек" }, desc: "Бутчер под временным V24 получает силу, выносливость, тепловое зрение и щупальца симбионта. Препарат крайне опасен для его здоровья.",
+{ name: "Билли Бутчер (V24)", universe: "The Boys", patchId: "the_boys", damage: 70, hp: 85, speed: 1.5, ability: { type: "bossDamage", value: 0.08, desc: "+8% урона боссам" }, statusAbility: { type: "fire", percent: 4.5, duration: 5000, desc: "Огонь: 4,5% от максимального HP противника за 5 секунд" }, desc: "Бутчер под временным V24 получает силу, выносливость, тепловое зрение и щупальца симбионта. Препарат крайне опасен для его здоровья.",
             masteryTitle: "Отец года", masteryTitleId: "mastery_character_c23e88c3", masteryTitleIcon: "✦" },
-        { name: "Взрослый Райан ", universe: "The Boys", patchId: "the_boys", damage: 65, hp: 80, speed: 1.8, ability: { type: "critChance", value: 0.09, desc: "+9% шанс критического удара" }, statusAbility: { type: "fire", damage: 8, duration: 3000, desc: "Тепловое зрение: 8 урона/сек" }, desc: "Райан унаследовал полёт, сверхсилу, прочность и тепловое зрение, но ещё уступает Хоумлендеру в опыте и контроле.",
+        { name: "Взрослый Райан ", universe: "The Boys", patchId: "the_boys", damage: 65, hp: 80, speed: 1.8, ability: { type: "critChance", value: 0.09, desc: "+9% шанс критического удара" }, statusAbility: { type: "fire", percent: 6.5, duration: 5000, desc: "Огонь: 6,5% от максимального HP противника за 5 секунд" }, desc: "Райан унаследовал полёт, сверхсилу, прочность и тепловое зрение, но ещё уступает Хоумлендеру в опыте и контроле.",
             masteryTitle: "Глаза отца, воспитание спорное", masteryTitleId: "mastery_character_1c7733ba", masteryTitleIcon: "✦" },
         { name: "Сестра Сейдж (Гений)", universe: "The Boys", patchId: "the_boys", damage: 45, hp: 80, speed: 1.1, ability: { type: "damageAura", value: 0.06, desc: "+6% урона всей команде" }, desc: "Самый умный человек в мире. Её главная сила — гиперинтеллект, анализ, наука и манипуляция, а не грубая физическая мощь.",
             masteryTitle: "Гений, который буквально выносит себе мозг", masteryTitleId: "mastery_character_bf8b6f04", masteryTitleIcon: "✦" },
@@ -1091,7 +1091,7 @@ const customCardTemplates = {
             masteryTitle: "Обнимается только с ударом", masteryTitleId: "mastery_character_a74c3cd9", masteryTitleIcon: "✦" },
         {"name":"Кинг (Пламя угасло)","universe":"One Piece","patchId":"one_piece","damage":68,"hp":80,"speed":2.6,"ability":{"type":"damageMultChance","chance":0.18,"mult":1.3,"desc":"18% шанс нанести ×1,3 урона"},"desc":"Кинг гасит пламя на спине, жертвуя частью защиты ради взрывного роста скорости и силы атак.",
             masteryTitle: "Огненный режим: батарейка села", masteryTitleId: "mastery_character_b2621cc1", masteryTitleIcon: "✦"},
-        {"name":"Санджи (Ифрит Джамбе)","universe":"One Piece","patchId":"one_piece","damage":70,"hp":72,"speed":2.2,"statusAbility":{"type":"fire","damage":8,"duration":3000,"desc":"Пылающие удары: 8 урона в секунду"},"desc":"Продвинутая техника Чёрной ноги: раскалённые удары становятся ещё быстрее и мощнее.",
+        {"name":"Санджи (Ифрит Джамбе)","universe":"One Piece","patchId":"one_piece","damage":70,"hp":72,"speed":2.2,"statusAbility":{"type":"fire",percent: 6,duration: 5000,desc: "Огонь: 6% от максимального HP противника за 5 секунд"},"desc":"Продвинутая техника Чёрной ноги: раскалённые удары становятся ещё быстрее и мощнее.",
             masteryTitle: "Синяя нога", masteryTitleId: "mastery_character_e0b71638", masteryTitleIcon: "✦"},
         {"name":"Луффи (Гир 4: Снейкмен)","universe":"One Piece","patchId":"one_piece","damage":72,"hp":85,"speed":2.4,"ability":{"type":"damageMultChance","chance":0.28,"mult":1.35,"desc":"28% шанс нанести ×1,35 урона"},"desc":"Отдельная форма Четвёртого Гира: Снейкмен делает резиновые удары непредсказуемыми и быстрыми.",
             masteryTitle: "Язык змеи", masteryTitleId: "mastery_character_40b84fe3", masteryTitleIcon: "✦"},
@@ -1151,9 +1151,9 @@ const customCardTemplates = {
             "speed": 1.2,
             "statusAbility": {
                 "type": "fire",
-                "damage": 9,
-                "duration": 3500,
-                "desc": "Пламя наносит 9 урона за тик"
+                percent: 7,
+                duration: 5000,
+                desc: "Огонь: 7% от максимального HP противника за 5 секунд"
             },
             "desc": "Человек из колонны, использующий собственную перегретую кровь как оружие.",
             masteryTitle: "Пылающая ярость столпа", masteryTitleId: "mastery_character_8ca9d7e7", masteryTitleIcon: "✦"
@@ -1459,7 +1459,7 @@ const customCardTemplates = {
             masteryTitle: "Ушёл за мороженым и заморозил карьеру", masteryTitleId: "mastery_character_4781ff88", masteryTitleIcon: "✦" },
         { name: "Йонко Шанкс", universe: "One Piece", damage: 95, hp: 90, speed: 3.0, ability: { type: "critChance", value: 0.15, desc: "+15% крит" }, desc: "Рыжеволосый император. +15% к шансу крита.",
             masteryTitle: "Рыжий, чьё хаки глушит море", masteryTitleId: "mastery_character_7169cf8f", masteryTitleIcon: "✦" },
-        { name: "Хоумлендер", universe: "The Boys", damage: 115, hp: 125, speed: 2.5, ability: { type: "bossDamage", value: 0.18, desc: "+18% боссам" }, statusAbility: { type: "fire", damage: 10, duration: 3000, desc: "Лазеры 10/сек" }, desc: "Лидер Семёрки. +18% урона боссам и поджигает врага лазерами — 10 урона/2 сек.",
+        { name: "Хоумлендер", universe: "The Boys", damage: 115, hp: 125, speed: 2.5, ability: { type: "bossDamage", value: 0.18, desc: "+18% боссам" }, statusAbility: { type: "fire", percent: 7.5, duration: 5000, desc: "Огонь: 7,5% от максимального HP противника за 5 секунд" }, desc: "Лидер Семёрки. +18% урона боссам и поджигает врага лазерами — 10 урона/2 сек.",
             masteryTitle: "Мам, я правда хороший", masteryTitleId: "mastery_character_ec0b8151", masteryTitleIcon: "✦" },
         { name: "Наруто (Барион)", universe: "Naruto", damage: 100, hp: 120, speed: 2.8, ability: { type: "damageAura", value: 0.10, desc: "+10% урона" }, statusAbility: { type: "bleed", value: 0.1, desc: "Кровотечение +10%" }, desc: "Режим Бариона. +10% урона команде и +10% урона через кровотечение.",
             masteryTitle: "Лис на последнем проценте батареи", masteryTitleId: "mastery_character_b787d3c8", masteryTitleIcon: "✦" },
@@ -1526,7 +1526,7 @@ const customCardTemplates = {
             masteryTitle: "Чемпион чудовищного турнира", masteryTitleId: "mastery_character_edc471d6", masteryTitleIcon: "✦" },
         { name: "Старшая Многоножка", universe: "OPM", patchId: "one_punch_man", damage: 100, hp: 190, speed: 1.35, ability: { type: "damageReduction", value: 0.09, desc: "−9% получаемого урона" }, desc: "Гигантский драконий монстр с несколькими прочными панцирями. Его специализация — выдерживать тяжёлые атаки.",
             masteryTitle: "Сантоножка, тысяча ботинок не включена", masteryTitleId: "mastery_character_dccfdb22", masteryTitleIcon: "✦" },
-        { name: "Орочи (Король монстров)", universe: "OPM", patchId: "one_punch_man", damage: 120, hp: 170, speed: 1.85, statusAbility: { type: "fire", damage: 6, duration: 3000, desc: "Поток энергии: 6 урона в секунду" }, desc: "Король монстров обладает огромной мощью и энергетическими атаками. Сильная легендарная карта, но без божественной формы.",
+        { name: "Орочи (Король монстров)", universe: "OPM", patchId: "one_punch_man", damage: 120, hp: 170, speed: 1.85, statusAbility: { type: "fire", percent: 3, duration: 5000, desc: "Огонь: 3% от максимального HP противника за 5 секунд" }, desc: "Король монстров обладает огромной мощью и энергетическими атаками. Сильная легендарная карта, но без божественной формы.",
             masteryTitle: "Шеф монстров, который сам боится меню", masteryTitleId: "mastery_character_4215e144", masteryTitleIcon: "✦" },
         { name: "Платиновый Сперм", universe: "OPM", patchId: "one_punch_man", damage: 118, hp: 145, speed: 2.8, ability: { type: "critChance", value: 0.08, desc: "+8% к шансу критического удара" }, desc: "Слияние огромного числа клеток создаёт невероятно быстрого монстра драконьего уровня. Его скорость повышает вероятность критических ударов.",
             masteryTitle: "Слияние, не прошедшее проверку качества", masteryTitleId: "mastery_character_164d49cd", masteryTitleIcon: "✦" },
@@ -1600,9 +1600,9 @@ const customCardTemplates = {
             },
             "statusAbility": {
                 "type": "fire",
-                "damage": 10,
-                "duration": 3000,
-                "desc": "Взрыв наносит 10 урона за тик"
+                percent: 5,
+                duration: 5000,
+                desc: "Огонь: 5% от максимального HP противника за 5 секунд"
             },
             "minRebirth": 2,
             "desc": "Серийный убийца Морио, превращающий прикоснувшиеся объекты в бомбы с помощью Killer Queen. Стенд: Killer Queen. Способность стенда: Первая бомба: очень сильный блок урона. Бафф при призыве: скорость +13%; хитбокс-сердечко радиусом 12 перехватывает атаки и принимает на себя 82% урона; на обычной арене получаемый урон снижен на 9% пока стенд активен."
@@ -1769,9 +1769,9 @@ const customCardTemplates = {
             },
             "statusAbility": {
                 "type": "fire",
-                "damage": 12,
-                "duration": 3000,
-                "desc": "Нагрев наносит 12 урона за тик"
+                percent: 5.5,
+                duration: 5000,
+                desc: "Огонь: 5,5% от максимального HP противника за 5 секунд"
             },
             "minRebirth": 3,
             "desc": "Амбициозный член семьи Хигашиката, способный накапливать тепло в предметах и людях. Стенд: Speed King. Способность стенда: Тепло: скоростной стенд. Бафф при призыве: скорость +22%; хитбокс-сердечко радиусом 10 перехватывает атаки и принимает на себя 73% урона; на обычной арене получаемый урон снижен на 6% пока стенд активен."
@@ -2131,7 +2131,7 @@ const customCardTemplates = {
             masteryTitle: "Один бьёт с одного удара, второй ищет патч", masteryTitleId: "mastery_character_73126a34", masteryTitleIcon: "✦" },
         { name: "Гарп/Кудзан", universe: "Эволюция", damage: 1400, hp: 2200, speed: 3.5, minRebirth: 5, ability: { type: "damageAura", value: 0.40, desc: "+40% урона" }, statusAbility: { type: "absoluteFreeze", value: 0.5, desc: "-50% урона" }, unsellable: true, desc: "Учитель и ученик. +40% урона команде и -50% получаемого урона. Чтобы получить: накопите 1 000 000 000 урона (Молодой Гарп + Кудзан в команде).",
             masteryTitle: "Дедушкин кулак против кондиционера", masteryTitleId: "mastery_character_a219f9e1", masteryTitleIcon: "✦" },
-        { name: "Семёрка", universe: "The Boys", damage: 1600, hp: 2600, speed: 4.0, minRebirth: 5, ability: { type: "sevenSpecial", desc: "V x3, хил 5%/волна", healOnWave: 0.05, damageReduction: 0.10 }, statusAbility: { type: "blind", value: 2, desc: "Ослепление +2" }, extraStatus: [{ type: "fire", damage: 10, duration: 3000 }, { type: "shock", chance: 0.15 }], unsellable: true, desc: "Вся Семёрка вместе. Препарат V утраивает баффы, хил 5% за волну, ослепление, лазеры и электричество. Чтобы получить: Хоумлендер, Звёздочка, Мреющий, Чёрный Нуар, Пучино, Королева Мэйв с V и 20 ур.",
+        { name: "Семёрка", universe: "The Boys", damage: 1600, hp: 2600, speed: 4.0, minRebirth: 5, ability: { type: "sevenSpecial", desc: "V x3, хил 5%/волна", healOnWave: 0.05, damageReduction: 0.10 }, statusAbility: { type: "blind", value: 2, desc: "Ослепление +2" }, extraStatus: [{ type: "fire", percent: 8, duration: 5000, desc: "Огонь: 8% от максимального HP противника за 5 секунд"}, { type: "shock", chance: 0.15 }], unsellable: true, desc: "Вся Семёрка вместе. Препарат V утраивает баффы, хил 5% за волну, ослепление, лазеры и электричество. Чтобы получить: Хоумлендер, Звёздочка, Мреющий, Чёрный Нуар, Пучино, Королева Мэйв с V и 20 ур.",
             masteryTitle: "Семь супергероев, ноль моральных ориентиров", masteryTitleId: "mastery_character_451350ae", masteryTitleIcon: "✦" },
         { name: "Уильям Фрэнсис", universe: "Invincible", damage: 800, hp: 1200, speed: 3.0, minRebirth: 5, ability: { type: "copyEnemyChance", chance: 0.15, desc: "15% копирует врага" }, unsellable: true, desc: "Копирует характеристики врага с шансом 15%. Чтобы получить: победите босса 2000 волны только с обычными картами (6 шт).",
             masteryTitle: "Супергерой с арендованной личностью", masteryTitleId: "mastery_character_2d8fe918", masteryTitleIcon: "✦" }
