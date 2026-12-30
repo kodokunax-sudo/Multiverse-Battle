@@ -5163,11 +5163,11 @@ window.MBFinishCommonGachaSpin = function(level) {
                 '<div class="mb-gacha-upgrade-machine">' + visual + '</div>' +
                 '<div class="mb-gacha-upgrade-level">УРОВЕНЬ ' + nextLevel + ' · ' + names[nextLevel] + '</div>' +
                 '<p>Механизм стал мощнее. Шансы получения карты раз в 2 часа улучшены.</p>' +
-                '<button class="btn btn-primary" style="width:100%;padding:12px;margin-top:14px;" onclick="closeModal()">ПРОДОЛЖИТЬ</button>' +
+                '<button class="btn btn-primary" style="width:100%;padding:12px;margin-top:14px;" onclick="closeModal()" style="pointer-events:auto;">ПРОДОЛЖИТЬ</button>' +
             '</div>';
         overlay.style.display = "flex";
         overlay.style.pointerEvents = "none";
-        modal.style.pointerEvents = "auto";
+        modal.style.pointerEvents = "none";
         window.__mbGachaRevealOpen = true;
         if (typeof sfxLevelUp === "function") sfxLevelUp();
     }, 70);
@@ -5376,7 +5376,7 @@ function startGachaAnimation(card, type, collectionMachineLevelUp, isCollectionT
     window.__mbGachaRevealOpen = true;
     overlay.style.display="flex";
     overlay.style.pointerEvents="none";
-    modal.style.pointerEvents="auto";
+    modal.style.pointerEvents="none";
     let i=0,flashes=0,speed=80;
     function tick(){
         if(token!==window.__mbGachaAnimationToken) return;
@@ -5389,7 +5389,7 @@ function startGachaAnimation(card, type, collectionMachineLevelUp, isCollectionT
                 ? '<div class="mb-gacha-perfect-reveal">' + getCardResultHTML(card) + '</div>'
                 : getCardResultHTML(card);
             modal.innerHTML=resultHeading+resultCard+
-                '<button class="btn btn-primary" style="width:100%;padding:12px;margin-top:15px;" onclick="' + finishAction + '">ЗАБРАТЬ</button>';
+                '<button class="btn btn-primary" style="width:100%;padding:12px;margin-top:15px;" onclick="' + finishAction + '" style="pointer-events:auto;">ЗАБРАТЬ</button>';
             if(typeof sfxCardObtain==="function") sfxCardObtain();
             gachaAnimationActive=false;
             return;
@@ -5402,7 +5402,7 @@ function startGachaAnimation(card, type, collectionMachineLevelUp, isCollectionT
             escapeHtml(current.name)+'</div><div class="rarity-tag '+rarityColors[current.rarity]+
             '" style="font-size:16px;padding:8px 20px;">'+current.rarity+'</div>'+
             '<div style="margin-top:12px;font-size:16px;">💪 '+current.damage+' ❤️ '+current.hp+'</div></div>'+
-            '<button class="btn" style="width:100%;padding:8px;margin-top:10px;background:#e74c3c;border:none;color:white;font-weight:bold;" onclick="' + finishAction + '">⏭️ ПРОПУСТИТЬ</button>';
+            '<button class="btn" style="width:100%;padding:8px;margin-top:10px;background:#e74c3c;border:none;color:white;font-weight:bold;" onclick="' + finishAction + '" style="pointer-events:auto;">⏭️ ПРОПУСТИТЬ</button>';
         i++;flashes++;
         if(flashes>16) speed+=40; else if(flashes>12) speed+=20; else if(flashes>7) speed+=10;
         window.__mbGachaAnimationTimer=setTimeout(tick,speed);
