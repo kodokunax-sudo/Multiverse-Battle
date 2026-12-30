@@ -4542,58 +4542,45 @@ function claimCardByTimer() {
             console.error("[MB collection card] Не удалось обновить коллекцию:", renderError);
         }
 
-        // The XP particles travel from the claim button into the machine's progress bar.
-        // The card is already added and saved; the reveal starts after the short XP animation.
+        // Keep the XP delta pending until the player has finished the card reveal.
+        // The card is already saved; only its visual XP feedback is delayed.
+        window.__mbPendingCollectionTimedGachaXP = collectionMachineXpGained > 0
+            ? {
+                amount: collectionMachineXpGained,
+                fromExperience: machineInfoBefore.experience,
+                toExperience: machineInfoAfter.experience,
+                fromLevel: machineInfoBefore.level,
+                toLevel: machineInfoAfter.level,
+                fromProgress: machineProgressBefore.progressPercent,
+                toProgress: machineProgressAfter.progressPercent,
+                levelUp: collectionMachineLevelUp > 0,
+                duplicate: isDuplicateCollectionCard,
+                rarity: card.rarity
+            }
+            : null;
+
+        if (window.__mbPendingCollectionCardRevealTimer) {
+            clearTimeout(window.__mbPendingCollectionCardRevealTimer);
+            window.__mbPendingCollectionCardRevealTimer = null;
+        }
+
         try {
-            const xpAnimationStarted = collectionMachineXpGained > 0 &&
-                typeof window.MBAnimateCollectionTimedGachaXP === "function" &&
-                window.MBAnimateCollectionTimedGachaXP({
-                    amount: collectionMachineXpGained,
-                    fromExperience: machineInfoBefore.experience,
-                    toExperience: machineInfoAfter.experience,
-                    fromLevel: machineInfoBefore.level,
-                    toLevel: machineInfoAfter.level,
-                    fromProgress: machineProgressBefore.progressPercent,
-                    toProgress: machineProgressAfter.progressPercent,
-                    levelUp: collectionMachineLevelUp > 0,
-                    duplicate: isDuplicateCollectionCard,
-                    rarity: card.rarity
-                });
-
-            const beginCardReveal = function() {
-                try {
-                    if (typeof startGachaAnimation === "function") {
-                        startGachaAnimation(card, "common", collectionMachineLevelUp, true);
-                    } else if (typeof sfxCardObtain === "function") {
-                        sfxCardObtain();
-                    }
-                } catch (animationError) {
-                    console.error("[MB collection card] Ошибка анимации получения:", animationError);
-                    if (typeof showFloatingText === "function") {
-                        showFloatingText("🎴 Карта получена: " + card.name, "#2ecc71");
-                    }
-                }
-            };
-
-            if (xpAnimationStarted) {
-                if (window.__mbPendingCollectionCardRevealTimer) {
-                    clearTimeout(window.__mbPendingCollectionCardRevealTimer);
-                }
-                window.__mbPendingCollectionCardRevealTimer = window.setTimeout(function() {
-                    window.__mbPendingCollectionCardRevealTimer = null;
-                    const collectionTab = document.getElementById("collectionTab");
-                    if (collectionTab && !collectionTab.classList.contains("active")) return;
-                    beginCardReveal();
-                }, 1150);
+            if (typeof startGachaAnimation === "function") {
+                // Start revealing the card immediately. XP animation runs after "ЗАБРАТЬ".
+                startGachaAnimation(card, "common", collectionMachineLevelUp, true);
             } else {
-                beginCardReveal();
+                if (typeof sfxCardObtain === "function") sfxCardObtain();
+                if (typeof window.MBCompleteCollectionTimedGachaReward === "function") {
+                    window.MBCompleteCollectionTimedGachaReward();
+                }
             }
         } catch (animationError) {
-            console.error("[MB collection card] Ошибка визуального эффекта опыта:", animationError);
-            if (typeof startGachaAnimation === "function") {
-                startGachaAnimation(card, "common", collectionMachineLevelUp, true);
-            } else if (typeof sfxCardObtain === "function") {
-                sfxCardObtain();
+            console.error("[MB collection card] Ошибка анимации получения:", animationError);
+            if (typeof showFloatingText === "function") {
+                showFloatingText("🎴 Карта получена: " + card.name, "#2ecc71");
+            }
+            if (typeof window.MBCompleteCollectionTimedGachaReward === "function") {
+                window.MBCompleteCollectionTimedGachaReward();
             }
         }
     } catch (error) {
@@ -4943,6 +4930,20 @@ function showModal(title, content) {
     el = document.getElementById("modalOverlay"); 
     if (el) el.style.display = "flex"; 
 }
+window.MBCompleteCollectionTimedGachaReward = function() {
+    const pendingXp = window.__mbPendingCollectionTimedGachaXP;
+    window.__mbPendingCollectionTimedGachaXP = null;
+
+    closeModal();
+
+    if (!pendingXp || typeof window.MBAnimateCollectionTimedGachaXP !== "function") return;
+    window.requestAnimationFrame(function() {
+        const collectionTab = document.getElementById("collectionTab");
+        if (collectionTab && !collectionTab.classList.contains("active")) return;
+        window.MBAnimateCollectionTimedGachaXP(pendingXp);
+    });
+};
+
 function closeModal() {
     if (typeof window.MBCancelModalAnimations === "function") window.MBCancelModalAnimations();
     if (typeof window.MBClearPassSelectionCallbacks === "function") window.MBClearPassSelectionCallbacks();
@@ -5352,7 +5353,7 @@ window.MBFinishCommonGachaSpin = function(level) {
                 '<div class="mb-gacha-upgrade-machine">' + visual + '</div>' +
                 '<div class="mb-gacha-upgrade-level">УРОВЕНЬ ' + nextLevel + ' · ' + names[nextLevel] + '</div>' +
                 '<p>Механизм стал мощнее. Шансы получения карты раз в 2 часа улучшены.</p>' +
-                '<button class="btn btn-primary" style="width:100%;padding:12px;margin-top:14px;pointer-events:auto;" onclick="closeModal()">ПРОДОЛЖИТЬ</button>' +
+                '<button class="btn btn-primary" style="width:100%;padding:12px;margin-top:14px;pointer-events:auto;" onclick="window.MBCompleteCollectionTimedGachaReward()">ПРОДОЛЖИТЬ</button>' +
             '</div>';
         overlay.style.display = "flex";
         mbSetGachaRevealPointerMode();
@@ -5549,7 +5550,7 @@ function startGachaAnimation(card, type, collectionMachineLevelUp, isCollectionT
     const levelUp = Math.floor(Number(collectionMachineLevelUp) || 0);
     const finishAction = levelUp >= 2 && levelUp <= 4
         ? "window.MBFinishCommonGachaSpin(" + levelUp + ")"
-        : "closeModal()";
+        : "window.MBCompleteCollectionTimedGachaReward()";
     const perfectCommonReveal = isCollectionTimedSpin === true &&
         mbGetCommonGachaLevelInfo().level === 4;
     const pools={
@@ -8273,7 +8274,10 @@ function mbCloseGachaRevealForNavigation() {
         clearTimeout(window.__mbPendingCollectionCardRevealTimer);
         window.__mbPendingCollectionCardRevealTimer = null;
     }
-    if (window.__mbGachaRevealOpen === true) closeModal();
+    if (window.__mbGachaRevealOpen === true) {
+        closeModal();
+        window.__mbPendingCollectionTimedGachaXP = null;
+    }
 }
 
 function mbInstallGachaRevealNavigationFallback() {
