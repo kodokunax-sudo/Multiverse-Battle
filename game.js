@@ -4458,9 +4458,23 @@ function claimCardByTimer() {
         const isDuplicateCollectionCard = Array.isArray(myCards) && myCards.some(function(existingCard) {
             return existingCard && existingCard.name === card.name && existingCard.rarity === card.rarity;
         });
+        const machineInfoBefore = typeof mbGetCommonGachaLevelInfo === "function"
+            ? mbGetCommonGachaLevelInfo()
+            : { experience: 0, level: 1, progressPercent: 0 };
+        const machineProgressBefore = typeof window.MBGetCommonGachaProgress === "function"
+            ? window.MBGetCommonGachaProgress()
+            : { progressPercent: 0 };
         const collectionMachineLevelUp = typeof mbRegisterCollectionTimedSpin === "function"
             ? mbRegisterCollectionTimedSpin(card, isDuplicateCollectionCard)
             : 0;
+        const machineInfoAfter = typeof mbGetCommonGachaLevelInfo === "function"
+            ? mbGetCommonGachaLevelInfo()
+            : { experience: machineInfoBefore.experience, level: machineInfoBefore.level };
+        const machineProgressAfter = typeof window.MBGetCommonGachaProgress === "function"
+            ? window.MBGetCommonGachaProgress()
+            : { progressPercent: 0 };
+        const collectionMachineXpGained = Math.max(0,
+            Number(machineInfoAfter.experience) - Number(machineInfoBefore.experience));
 
         myCards.push(card);
         cardAdded = true;
@@ -4474,17 +4488,47 @@ function claimCardByTimer() {
             console.error("[MB collection card] Не удалось обновить коллекцию:", renderError);
         }
 
-        // The reveal is presentation only; the card is already added and saved above.
+        // The XP particles travel from the claim button into the machine's progress bar.
+        // The card is already added and saved; the reveal starts after the short XP animation.
         try {
+            const xpAnimationStarted = collectionMachineXpGained > 0 &&
+                typeof window.MBAnimateCollectionTimedGachaXP === "function" &&
+                window.MBAnimateCollectionTimedGachaXP({
+                    amount: collectionMachineXpGained,
+                    fromExperience: machineInfoBefore.experience,
+                    toExperience: machineInfoAfter.experience,
+                    fromLevel: machineInfoBefore.level,
+                    toLevel: machineInfoAfter.level,
+                    fromProgress: machineProgressBefore.progressPercent,
+                    toProgress: machineProgressAfter.progressPercent,
+                    levelUp: collectionMachineLevelUp > 0,
+                    duplicate: isDuplicateCollectionCard,
+                    rarity: card.rarity
+                });
+
+            const beginCardReveal = function() {
+                try {
+                    if (typeof startGachaAnimation === "function") {
+                        startGachaAnimation(card, "common", collectionMachineLevelUp, true);
+                    } else if (typeof sfxCardObtain === "function") {
+                        sfxCardObtain();
+                    }
+                } catch (animationError) {
+                    console.error("[MB collection card] Ошибка анимации получения:", animationError);
+                    if (typeof showFloatingText === "function") {
+                        showFloatingText("🎴 Карта получена: " + card.name, "#2ecc71");
+                    }
+                }
+            };
+
+            if (xpAnimationStarted) window.setTimeout(beginCardReveal, 1050);
+            else beginCardReveal();
+        } catch (animationError) {
+            console.error("[MB collection card] Ошибка визуального эффекта опыта:", animationError);
             if (typeof startGachaAnimation === "function") {
                 startGachaAnimation(card, "common", collectionMachineLevelUp, true);
             } else if (typeof sfxCardObtain === "function") {
                 sfxCardObtain();
-            }
-        } catch (animationError) {
-            console.error("[MB collection card] Ошибка анимации получения:", animationError);
-            if (typeof showFloatingText === "function") {
-                showFloatingText("🎴 Карта получена: " + card.name, "#2ecc71");
             }
         }
     } catch (error) {
