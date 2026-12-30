@@ -6121,6 +6121,36 @@ function drawDeku100HeartImage(targetCtx, size) {
     }
 }
 
+// Джонни использует отдельную PNG-модель; направление меняется по той же схеме, что у Деку.
+var mbJohnnyGroundHeartImage = null;
+function drawJohnnyGroundHeartImage(targetCtx, size) {
+    if (!targetCtx || typeof Image === "undefined") return false;
+    try {
+        if (!mbJohnnyGroundHeartImage) {
+            mbJohnnyGroundHeartImage = new Image();
+            mbJohnnyGroundHeartImage.src = "Model/Без названия27_20261230201734.png";
+        }
+        var image = mbJohnnyGroundHeartImage;
+        if (!image.complete || !image.naturalWidth || !image.naturalHeight) return false;
+        var imageHeight = Math.max(9, Math.max(4, Number(size) || 11) * 2.35);
+        var imageWidth = imageHeight * (image.naturalWidth / image.naturalHeight);
+        targetCtx.save();
+        try {
+            targetCtx.shadowBlur = 0;
+            targetCtx.drawImage(image, -imageWidth / 2, -imageHeight / 2, imageWidth, imageHeight);
+        } finally {
+            targetCtx.restore();
+        }
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
+function isJohnnyHorseHeartCardName(name) {
+    return /^Джонни Джостар \(Tusk Act [1-4]\)$/.test(String(name || ""));
+}
+
 // Общая анимация движения для пользовательских PNG/GIF-моделей в разных аренах.
 // Каждая canvas-арена хранит собственную последнюю позицию игрока.
 var mbSecretHeartMotionByCanvas = typeof WeakMap !== "undefined" ? new WeakMap() : null;
@@ -6201,7 +6231,9 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
         "Такаба":1, "Луффи: Ника, Бог Солнца":1, "Космический Гароу":1,
         "Сайтама":1, "Борос":1, "Бог Усопп":1, "Зено":1, "Анти-спираль":1, "Антиспиральщик":1,
         "Молодой Гарп":1, "Им (Правитель)":1, "Космический Дэнди":1, "Кайдо":1,
-        "Император Марк":1, "Деку (100%)":1, "Всемогущий (прайм)":1, "Белоус":1, "ДИО Over Heaven":1, "ДИО (кастрированный)":1
+        "Император Марк":1, "Деку (100%)":1, "Всемогущий (прайм)":1, "Белоус":1, "ДИО Over Heaven":1, "ДИО (кастрированный)":1,
+        "Джонни Джостар (Tusk Act 1)":1, "Джонни Джостар (Tusk Act 2)":1,
+        "Джонни Джостар (Tusk Act 3)":1, "Джонни Джостар (Tusk Act 4)":1
     };
     if (!known[n]) return false;
 
@@ -6443,6 +6475,14 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
         if (typeof window.drawMarkWingsOverlay === "function") window.drawMarkWingsOverlay(ctx0, s);
         if (typeof window.drawMarkPixelHeart === "function") window.drawMarkPixelHeart(ctx0, s);
         else fillHeart(ctx0, s, "#d92e42", "#671a2c", 1.8, "#ff4c4c");
+    } else if (isJohnnyHorseHeartCardName(n)) {
+        // На земле Джонни использует указанную модель. Разворот совпадает с логикой Деку.
+        ctx0.save();
+        if (!(options && options.facingRight)) ctx0.scale(-1, 1);
+        if (!drawJohnnyGroundHeartImage(ctx0, s)) {
+            fillHeart(ctx0, s, "#e8edf2", "#b99d54", 1.6, "#8fc6ed");
+        }
+        ctx0.restore();
     } else if (n === "Деку (100%)") {
         // Без походки Усоппа: только разворот модели в противоположную
         // сторону относительно горизонтального направления движения.
