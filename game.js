@@ -4521,8 +4521,19 @@ function claimCardByTimer() {
                 }
             };
 
-            if (xpAnimationStarted) window.setTimeout(beginCardReveal, 1150);
-            else beginCardReveal();
+            if (xpAnimationStarted) {
+                if (window.__mbPendingCollectionCardRevealTimer) {
+                    clearTimeout(window.__mbPendingCollectionCardRevealTimer);
+                }
+                window.__mbPendingCollectionCardRevealTimer = window.setTimeout(function() {
+                    window.__mbPendingCollectionCardRevealTimer = null;
+                    const collectionTab = document.getElementById("collectionTab");
+                    if (collectionTab && !collectionTab.classList.contains("active")) return;
+                    beginCardReveal();
+                }, 1150);
+            } else {
+                beginCardReveal();
+            }
         } catch (animationError) {
             console.error("[MB collection card] Ошибка визуального эффекта опыта:", animationError);
             if (typeof startGachaAnimation === "function") {
@@ -4746,9 +4757,20 @@ function showModal(title, content) {
 function closeModal() {
     if (typeof window.MBCancelModalAnimations === "function") window.MBCancelModalAnimations();
     if (typeof window.MBClearPassSelectionCallbacks === "function") window.MBClearPassSelectionCallbacks();
+    if (window.__mbPendingCollectionCardRevealTimer) {
+        clearTimeout(window.__mbPendingCollectionCardRevealTimer);
+        window.__mbPendingCollectionCardRevealTimer = null;
+    }
+    window.__mbGachaRevealOpen = false;
+    window.__mbGachaUpgradeModalToken = (Number(window.__mbGachaUpgradeModalToken) || 0) + 1;
     if (typeof sfxUIModalClose === "function") sfxUIModalClose();
     const overlay = document.getElementById("modalOverlay");
-    if (overlay) overlay.style.display = "none";
+    const modal = document.getElementById("modalContent");
+    if (overlay) {
+        overlay.style.display = "none";
+        overlay.style.pointerEvents = "";
+    }
+    if (modal) modal.style.pointerEvents = "";
     if (typeof passHandleBatchFollowupModalClosed === "function") passHandleBatchFollowupModalClosed();
 }
 function startFireEffectPassive(damage, durationMs) { if (fireInterval) { clearInterval(fireInterval); fireInterval = null; } let elapsed = 0; fireInterval = setInterval(() => { if (!currentEnemy || currentEnemy.hp <= 0 || (typeof mbIsWaystarChallengeLocked === "function" && mbIsWaystarChallengeLocked())) { if (fireInterval) { clearInterval(fireInterval); fireInterval = null; } return; } currentEnemy.hp -= damage; showFloatingText("🔥 -" + damage, "#ff6b6b"); renderEnemy(); elapsed += 2000; if (elapsed >= durationMs || currentEnemy.hp <= 0) { if (fireInterval) { clearInterval(fireInterval); fireInterval = null; } if (currentEnemy && currentEnemy.hp <= 0) victory(); } }, 2000); }
@@ -5121,7 +5143,12 @@ window.MBFinishCommonGachaSpin = function(level) {
     const nextLevel = Math.floor(Number(level) || 0);
     closeModal();
     if (nextLevel < 2 || nextLevel > 4) return;
+    window.__mbGachaRevealOpen = true;
+    const upgradeModalToken = (Number(window.__mbGachaUpgradeModalToken) || 0) + 1;
+    window.__mbGachaUpgradeModalToken = upgradeModalToken;
     window.setTimeout(function() {
+        if (window.__mbGachaRevealOpen !== true ||
+            window.__mbGachaUpgradeModalToken !== upgradeModalToken) return;
         const modal = document.getElementById("modalContent");
         const overlay = document.getElementById("modalOverlay");
         if (!modal || !overlay) return;
@@ -5139,6 +5166,9 @@ window.MBFinishCommonGachaSpin = function(level) {
                 '<button class="btn btn-primary" style="width:100%;padding:12px;margin-top:14px;" onclick="closeModal()">ПРОДОЛЖИТЬ</button>' +
             '</div>';
         overlay.style.display = "flex";
+        overlay.style.pointerEvents = "none";
+        modal.style.pointerEvents = "auto";
+        window.__mbGachaRevealOpen = true;
         if (typeof sfxLevelUp === "function") sfxLevelUp();
     }, 70);
 };
@@ -5343,7 +5373,10 @@ function startGachaAnimation(card, type, collectionMachineLevelUp, isCollectionT
     const modal=document.getElementById("modalContent");
     const overlay=document.getElementById("modalOverlay");
     if(!modal||!overlay){gachaAnimationActive=false;return;}
+    window.__mbGachaRevealOpen = true;
     overlay.style.display="flex";
+    overlay.style.pointerEvents="none";
+    modal.style.pointerEvents="auto";
     let i=0,flashes=0,speed=80;
     function tick(){
         if(token!==window.__mbGachaAnimationToken) return;
@@ -8031,7 +8064,16 @@ function doRebirth() {
     alert(rebirthMsg);
 }
 
-function switchTab(tabName) { 
+function mbCloseGachaRevealForNavigation() {
+    if (window.__mbPendingCollectionCardRevealTimer) {
+        clearTimeout(window.__mbPendingCollectionCardRevealTimer);
+        window.__mbPendingCollectionCardRevealTimer = null;
+    }
+    if (window.__mbGachaRevealOpen === true) closeModal();
+}
+
+function switchTab(tabName) {
+    mbCloseGachaRevealForNavigation();
     if (tabName === "gerTraining" && !moderUnlocked) return;
     if (typeof sfxUITab === 'function') sfxUITab(); 
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active")); 
@@ -8055,7 +8097,8 @@ function switchTab(tabName) {
         window.dispatchEvent(new CustomEvent("mb:tab-changed", { detail: { tab: tabName } }));
     }
 }
-function switchSubTab(subtabName, parentTabId) { 
+function switchSubTab(subtabName, parentTabId) {
+    mbCloseGachaRevealForNavigation();
     if (typeof sfxUITab === 'function') sfxUITab(); 
     let parent = document.getElementById(parentTabId); 
     if (!parent) return; 
