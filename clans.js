@@ -2701,7 +2701,7 @@
 
     function showChatMessageActionMenu(kind, item) {
         if (!currentUser || !item || String(item.user_id) !== String(currentUser.id) || item.deleted_at) return;
-        closeChatMessageActionMenu();
+        closeChatMessageActionMenu(true);
 
         var overlay = node('div', 'mb-chat-action-overlay');
         overlay.id = 'mbChatMessageActionOverlay';
