@@ -2872,18 +2872,24 @@
 
     async function deleteChatMessage(kind, item) {
         if (!currentUser || String(item.user_id) !== String(currentUser.id) || item.deleted_at) return;
-        if (!window.confirm('Удалить это сообщение? Вместо текста появится отметка об удалении.')) return;
+        if (!window.confirm('Удалить это сообщение навсегда? Оно исчезнет у всех участников чата.')) return;
         try {
             var result = await db.rpc(kind === 'global' ? 'mb_delete_global_chat_message' : 'mb_delete_clan_chat_message', {
                 p_message_id: item.id
             });
             if (result.error) throw result.error;
             if (kind === 'global') {
+                if (globalChatReplyTarget && String(globalChatReplyTarget.id) === String(item.id)) {
+                    clearChatReplyTarget('global');
+                }
                 await loadGlobalChatMessages();
-                setGlobalChatState('Сообщение удалено.', false);
+                setGlobalChatState('', false);
             } else {
+                if (clanChatReplyTarget && String(clanChatReplyTarget.id) === String(item.id)) {
+                    clearChatReplyTarget('clan');
+                }
                 await loadClanChatMessages(currentClan.id);
-                setChatState('Сообщение удалено.');
+                setChatState('');
             }
         } catch (error) {
             if (kind === 'global') setGlobalChatState(friendlyError(error), true);
@@ -3152,7 +3158,9 @@
             item.reply_to = item.reply_to_id === null || item.reply_to_id === undefined
                 ? null : (parentsById[String(item.reply_to_id)] || null);
         });
-        mergeGlobalChatMessages(messages.slice().reverse());
+        // This is a complete server snapshot, so replace the cache instead of
+        // merging. Deleted rows must disappear rather than linger in memory.
+        globalChatMessages = messages.slice().reverse().slice(-50);
         renderGlobalChatMessages(globalChatMessages, true);
     }
 
@@ -3201,7 +3209,7 @@
                 schema: 'public',
                 table: 'global_chat_messages'
             }, function (payload) {
-                if (!payload || !payload.new || globalChatUserId !== userId ||
+                if (!payload || globalChatUserId !== userId ||
                     !currentUser || currentUser.id !== userId) return;
                 loadGlobalChatMessages().catch(function (error) {
                     setGlobalChatState(friendlyError(error), true);
