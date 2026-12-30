@@ -737,8 +737,13 @@
         var container = byId(containerId);
         if (!container) return;
         var currentStats = stats || {};
+        var isProfileEditor = containerId === 'clanProfileBadges';
         container.replaceChildren();
-        var unlockedCount = 0;
+        if (isProfileEditor) container.classList.add('profile-badges-viewport');
+        var badgeTrack = isProfileEditor ? node('div', 'profile-badges-track') : null;
+        if (badgeTrack) container.appendChild(badgeTrack);
+        var badgePage = null;
+        var badgesInPage = 0;
         var visibleCount = 0;
         var titlesToRender = ACHIEVEMENT_TITLES.slice();
         if (typeof window.MBGetMasteryTitleCatalog === 'function') {
@@ -748,7 +753,6 @@
         }
         titlesToRender.forEach(function (title) {
             var unlocked = titleIsUnlocked(title, currentStats);
-            if (unlocked) unlockedCount++;
             if (!unlocked && !includeLocked) return;
             visibleCount++;
             var badge = node('button', 'achievement-badge' + (unlocked ? '' : ' locked') + (title.isMasteryTitle ? ' mastery-character-badge' : ''));
@@ -760,12 +764,23 @@
             badge.appendChild(node('span', 'achievement-badge-icon', title.icon));
             badge.appendChild(node('span', 'achievement-badge-label', title.label + (unlocked ? '' : ' · закрыто')));
             badge.addEventListener('click', function () {
-                showAchievementTitleDetails(null, title, currentStats, containerId === 'clanProfileBadges');
+                showAchievementTitleDetails(null, title, currentStats, isProfileEditor);
             });
-            container.appendChild(badge);
+            if (isProfileEditor) {
+                if (!badgePage || badgesInPage >= 12) {
+                    badgePage = node('div', 'profile-badges-page');
+                    badgeTrack.appendChild(badgePage);
+                    badgesInPage = 0;
+                }
+                badgePage.appendChild(badge);
+                badgesInPage++;
+            } else {
+                container.appendChild(badge);
+            }
         });
         if (!visibleCount) {
-            container.appendChild(node('p', 'clan-muted', 'Титулы пока не открыты — выполняй испытания, чтобы получить первый.'));
+            var empty = node('p', 'clan-muted', 'Титулы пока не открыты — выполняй испытания, чтобы получить первый.');
+            (badgeTrack || container).appendChild(empty);
         }
     }
 
@@ -823,68 +838,86 @@
         var container = byId('clanProfileShowcaseChoices');
         if (!container) return;
         container.replaceChildren();
+        container.classList.add('showcase-picker-viewport');
+
         var all = localShowcaseOptions();
         var search = byId('clanShowcaseSearch');
         var query = (search ? search.value : '').trim().toLocaleLowerCase('ru');
         var filtered = all.filter(function (card) {
-            return !query || card.name.toLocaleLowerCase('ru').indexOf(query) !== -1 || card.rarity.toLocaleLowerCase('ru').indexOf(query) !== -1;
+            return !query || card.name.toLocaleLowerCase('ru').indexOf(query) !== -1 ||
+                card.rarity.toLocaleLowerCase('ru').indexOf(query) !== -1;
         });
         var missingSaved = profileShowcaseSavedCards.filter(function (saved) {
             return saved && saved.uid !== undefined &&
                 profileShowcaseSelection.indexOf(String(saved.uid)) !== -1 &&
                 !all.some(function (card) { return card.uid === String(saved.uid); });
         });
-        missingSaved.forEach(function (saved) {
-            var button = node('button', 'showcase-pick-card selected');
-            button.type = 'button';
-            button.setAttribute('aria-pressed', 'true');
-            button.title = 'Эта карта сохранена в витрине, но не найдена в текущем локальном слоте. Нажми, чтобы убрать её.';
-            var savedArt = cardArtPathForName(saved.name);
-            if (savedArt) {
-                var img = node('img'); img.src = savedArt; img.alt = saved.name || 'Карта'; img.loading = 'lazy';
-                button.appendChild(img);
-            } else {
-                button.appendChild(node('div', 'showcase-card-no-art', ''));
-            }
-            button.appendChild(node('strong', '', saved.name || 'Карта'));
-            button.appendChild(node('small', '', (saved.rarity || 'Редкость неизвестна') + ' · сохранена ранее'));
-            button.appendChild(node('span', 'showcase-check', '×'));
-            button.addEventListener('click', function () {
-                profileShowcaseSelection = profileShowcaseSelection.filter(function (uid) { return uid !== String(saved.uid); });
-                profileShowcaseSavedCards = profileShowcaseSavedCards.filter(function (item) { return String(item.uid) !== String(saved.uid); });
-                renderShowcasePicker();
-            });
-            container.appendChild(button);
-        });
-        var shown = filtered.slice(0, 120);
-        if (!shown.length && !missingSaved.length) {
-            container.appendChild(node('div', 'online-empty-state', all.length ? 'По этому запросу карты не найдены.' : 'Сначала открой игровой слот с коллекцией карт.'));
-        } else shown.forEach(function (card) {
-            var selected = profileShowcaseSelection.indexOf(card.uid) !== -1;
-            var button = node('button', 'showcase-pick-card' + (selected ? ' selected' : ''));
-            button.type = 'button';
-            button.setAttribute('aria-pressed', selected ? 'true' : 'false');
-            button.title = card.name + ' · ' + card.rarity + ' · мастерство ' + card.mastery;
-            if (card.image) {
-                var img = node('img'); img.src = card.image; img.alt = card.name; img.loading = 'lazy';
-                button.appendChild(img);
-            } else {
-                button.appendChild(node('div', 'showcase-card-no-art', ''));
-            }
-            button.appendChild(node('strong', '', card.name));
-            button.appendChild(node('small', '', card.rarity + ' · ' + card.mastery + '★'));
-            if (selected) button.appendChild(node('span', 'showcase-check', '✓'));
-            button.addEventListener('click', function () {
-                var at = profileShowcaseSelection.indexOf(card.uid);
-                if (at >= 0) profileShowcaseSelection.splice(at, 1);
-                else {
-                    if (profileShowcaseSelection.length >= 3) { setNotice('В витрину можно добавить максимум 3 карты.', 'warning'); return; }
-                    profileShowcaseSelection.push(card.uid);
+        var entries = missingSaved.map(function (saved) {
+            return { saved: saved, card: null, uid: String(saved.uid) };
+        }).concat(filtered.slice(0, 120).map(function (card) {
+            return { saved: null, card: card, uid: card.uid };
+        }));
+
+        if (!entries.length) {
+            container.appendChild(node('div', 'online-empty-state',
+                all.length ? 'По этому запросу карты не найдены.' : 'Сначала открой игровой слот с коллекцией карт.'));
+        } else {
+            var page = null;
+            var pageCount = 0;
+            entries.forEach(function (entry) {
+                if (!page || pageCount >= 6) {
+                    page = node('div', 'showcase-picker-page');
+                    container.appendChild(page);
+                    pageCount = 0;
                 }
-                renderShowcasePicker();
+
+                var saved = entry.saved;
+                var card = entry.card;
+                var selected = !!saved || profileShowcaseSelection.indexOf(entry.uid) !== -1;
+                var name = saved ? String(saved.name || 'Карта') : card.name;
+                var rarity = saved ? String(saved.rarity || 'Редкость неизвестна') : card.rarity;
+                var mastery = saved ? safeCount(saved.mastery, 7) : card.mastery;
+                var image = saved ? cardArtPathForName(name) : card.image;
+                var button = node('button', 'showcase-pick-card' + (selected ? ' selected' : ''));
+                button.type = 'button';
+                button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+                button.title = saved
+                    ? 'Эта карта сохранена в витрине, но не найдена в текущем локальном слоте. Нажми, чтобы убрать её.'
+                    : name + ' · ' + rarity + ' · мастерство ' + mastery;
+                if (image) {
+                    var img = node('img');
+                    img.src = image;
+                    img.alt = name;
+                    img.loading = 'lazy';
+                    button.appendChild(img);
+                } else {
+                    button.appendChild(node('div', 'showcase-card-no-art', ''));
+                }
+                button.appendChild(node('strong', '', name));
+                button.appendChild(node('small', '', saved ? rarity + ' · сохранена ранее' : rarity + ' · ' + mastery + '★'));
+                if (selected) button.appendChild(node('span', 'showcase-check', saved ? '×' : '✓'));
+                button.addEventListener('click', function () {
+                    if (saved) {
+                        profileShowcaseSelection = profileShowcaseSelection.filter(function (uid) { return uid !== String(saved.uid); });
+                        profileShowcaseSavedCards = profileShowcaseSavedCards.filter(function (item) { return String(item.uid) !== String(saved.uid); });
+                    } else {
+                        var at = profileShowcaseSelection.indexOf(card.uid);
+                        if (at >= 0) profileShowcaseSelection.splice(at, 1);
+                        else {
+                            if (profileShowcaseSelection.length >= 3) {
+                                setNotice('В витрину можно добавить максимум 3 карты.', 'warning');
+                                return;
+                            }
+                            profileShowcaseSelection.push(card.uid);
+                        }
+                    }
+                    renderShowcasePicker();
+                });
+                page.appendChild(button);
+                pageCount++;
             });
-            container.appendChild(button);
-        });
+        }
+
         var status = byId('clanProfileShowcaseStatus');
         if (status) {
             var selectedNames = profileShowcaseSelection.map(function (uid) {
@@ -892,8 +925,10 @@
                     profileShowcaseSavedCards.find(function (card) { return card && String(card.uid) === uid; });
                 return item ? item.name : null;
             }).filter(Boolean);
+            var totalVisible = entries.length;
             status.textContent = 'Выбрано ' + profileShowcaseSelection.length + ' из 3 карт' +
-                (filtered.length > 120 ? ' · показаны первые 120, используй поиск' : '') +
+                (totalVisible > 6 ? ' · свайпай, чтобы листать' : '') +
+                (filtered.length > 120 ? ' · первые 120, уточни поиск' : '') +
                 (selectedNames.length ? ' · ' + selectedNames.join(' · ') : '');
         }
     }
