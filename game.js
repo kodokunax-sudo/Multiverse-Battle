@@ -2247,6 +2247,12 @@ function loadGameData(d) {
         window._needSave = true;
     });
 
+    if (Array.isArray(myCards)) {
+        myCards.forEach(function(card) {
+            if (typeof mbEnsureFiniteCardStats === "function") mbEnsureFiniteCardStats(card);
+        });
+    }
+
     team = d.team || []; 
     afkTeam = d.afkTeam || []; 
     points = d.points || 100; 
@@ -4794,45 +4800,154 @@ function applyStatusEffects() {
 }
 
 // ========== ПАССИВНЫЕ МОДИФИКАТОРЫ ==========
-function getPassiveModifiers() { 
-    let dm = 1.0, tm = 1.0, bb = 0, hm = 1.0; 
-    let ab = 1; 
-    let dupes = countTeamDuplicates(); 
-    let dupMult = {}; 
-    for (let name in dupes) { if (dupes[name] >= 3) dupMult[name] = Math.floor(dupes[name] / 2); else dupMult[name] = 1; } 
-    team.forEach(idx => { 
-        let cd = myCards[idx]; 
-        if (!cd) return; 
-        let mult = dupMult[cd.name] || 1; 
-        let a = cd.ability; 
-        if (a && typeof hasMasteryAbility === 'function' && !hasMasteryAbility(cd)) a = null;
-        if (a) { 
-            if (a.type === 'damageAura') dm += a.value * ab * mult; 
-            if (a.type === 'bossDamage') bb += a.value * ab * mult; 
-            if (a.type === 'damageReduction') tm -= a.value * ab * mult;
+function mbEnsureFiniteCardStats(card) {
+    if (!card || typeof card !== "object") return false;
+    var changed = false;
 
-            if (a.type === 'hpBuff') hm += a.value * ab * mult; 
-            if (a.type === 'bossSupport' && currentEnemy?.isBoss) { if (!bossSupportUsedThisFight) { fatigue = Math.max(0, fatigue - 50); bossSupportUsedThisFight = true; } bb += 0.15 * ab * mult; } 
-            if (a.type === 'bossDoubleSelf' && currentEnemy?.isBoss) dm += 1.0 * ab * mult; 
-            if (a.type === 'bossDouble' && currentEnemy?.isBoss) dm += 1.0 * ab * mult; 
-            if (a.type === 'sevenSpecial') { tm -= (a.damageReduction || 0.10) * ab * mult; } 
-            if (a.type === 'bossDamage' && a.bossReduction && currentEnemy?.isBoss) tm -= a.bossReduction * ab * mult; 
-            if (a.type === 'bossDamage' && a.damageReduction && !currentEnemy?.isBoss) tm -= a.damageReduction * ab * mult; 
-            if (a.type === 'damageAura' && a.damageTakenMod) tm += a.damageTakenMod * ab * mult; 
-            if (a.type === 'dmgTakenIncrease') tm += a.value * ab * mult; 
-            if (a.type === 'desperateStrike' && playerHp <= (window.playerMaxHp || 100) * (a.threshold || 0.30)) dm += a.value * ab * mult; 
-            if (a.type === 'zenoCheckpoint') { window.hasZenoInTeam = true; } 
-            if (a.type === 'whitebeardSpecial') { /* обрабатывается в defeat() */ } 
-            if (a.type === 'takabaConfidence') { /* обрабатывается в supers.js */ } 
-        } 
-        if (cd.statusAbility?.type === 'absoluteFreeze' && (typeof hasMasteryStatus === 'function' ? hasMasteryStatus(cd) : true)) tm -= cd.statusAbility.value * ab * mult; 
-        if (cd.statusAbility?.type === 'bossDamageAura' && currentEnemy?.isBoss && (typeof hasMasteryStatus === 'function' ? hasMasteryStatus(cd) : true)) bb += cd.statusAbility.value * ab * mult; 
-    }); 
-    if (dekusNerfWaves > 0) dm -= 0.30; 
-    if (hasSukunaFingers && sukunaTarget && sukunaExpireTime > Date.now()) dm += 0.5; 
-    dm *= getRebirthMult(); 
+    // Gurren's progression owns its stats. Sync it before using any rarity fallback.
+    if (card.gurrenCard === true &&
+        typeof window !== "undefined" &&
+        typeof window.syncGurrenCardData === "function") {
+        try {
+            if (window.syncGurrenCardData(card)) changed = true;
+        } catch (error) {
+            console.warn("[MB stats] Не удалось синхронизировать Гуррена:", error);
+        }
+    }
 
-    return { dmgMult: dm, takenMult: Math.max(0.01, tm), bossBonus: bb, hpMult: hm }; 
+    var template = null;
+    var cardName = typeof card.name === "string" ? card.name : "";
+    var pools = typeof customCardTemplates !== "undefined" && customCardTemplates
+        ? customCardTemplates : {};
+    if (cardName) {
+        var preferredRarity = typeof card.rarity === "string" ? card.rarity : "";
+        if (preferredRarity && Array.isArray(pools[preferredRarity])) {
+            template = pools[preferredRarity].find(function(item) {
+                return item && item.name === cardName;
+            }) || null;
+        }
+        if (!template) {
+            Object.keys(pools).some(function(rarity) {
+                var entries = Array.isArray(pools[rarity]) ? pools[rarity] : [];
+                var match = entries.find(function(item) {
+                    return item && item.name === cardName;
+                });
+                if (match) {
+                    template = match;
+                    return true;
+                }
+                return false;
+            });
+        }
+    }
+
+    var rarityStats = typeof cardStats !== "undefined" && cardStats
+        ? cardStats[card.rarity] : null;
+
+    ["damage","hp","speed"].forEach(function(stat) {
+        var current = Number(card[stat]);
+        if (Number.isFinite(current) && current > 0) {
+            if (typeof card[stat] !== "number") {
+                card[stat] = current;
+                changed = true;
+            }
+            return;
+        }
+
+        var templateValue = template ? Number(template[stat]) : NaN;
+        var fallbackValue = rarityStats ? Number(rarityStats[stat]) : NaN;
+        var recovered = Number.isFinite(templateValue) && templateValue > 0
+            ? templateValue
+            : (Number.isFinite(fallbackValue) && fallbackValue > 0
+                ? fallbackValue
+                : (stat === "speed" ? 0.4 : 1));
+        card[stat] = recovered;
+        changed = true;
+        console.warn("[MB stats] Восстановлена характеристика карты:", cardName || "(без имени)", stat, recovered);
+    });
+
+    if (changed && typeof window !== "undefined") window._needSave = true;
+    return changed;
+}
+window.MBEnsureFiniteCardStats = mbEnsureFiniteCardStats;
+
+function getPassiveModifiers() {
+    let dm = 1.0, tm = 1.0, bb = 0, hm = 1.0;
+    let ab = 1;
+    const finiteValue = function(value, fallback) {
+        const number = Number(value);
+        return Number.isFinite(number) ? number : fallback;
+    };
+    let dupes = countTeamDuplicates();
+    let dupMult = {};
+    for (let name in dupes) {
+        dupMult[name] = dupes[name] >= 3 ? Math.floor(dupes[name] / 2) : 1;
+    }
+    team.forEach(idx => {
+        let cd = myCards[idx];
+        if (!cd) return;
+        let mult = finiteValue(dupMult[cd.name], 1);
+        let a = cd.ability;
+        if (a && typeof hasMasteryAbility === "function" && !hasMasteryAbility(cd)) a = null;
+        if (a) {
+            const value = finiteValue(a.value, 0);
+            if (a.type === "damageAura") dm += value * ab * mult;
+            if (a.type === "bossDamage") bb += value * ab * mult;
+            if (a.type === "damageReduction") tm -= value * ab * mult;
+            if (a.type === "hpBuff") hm += value * ab * mult;
+            if (a.type === "bossSupport" && currentEnemy?.isBoss) {
+                if (!bossSupportUsedThisFight) {
+                    fatigue = Math.max(0, finiteValue(fatigue, 0) - 50);
+                    bossSupportUsedThisFight = true;
+                }
+                bb += 0.15 * ab * mult;
+            }
+            if (a.type === "bossDoubleSelf" && currentEnemy?.isBoss) dm += 1.0 * ab * mult;
+            if (a.type === "bossDouble" && currentEnemy?.isBoss) dm += 1.0 * ab * mult;
+            if (a.type === "sevenSpecial") tm -= finiteValue(a.damageReduction, 0.10) * ab * mult;
+            if (a.type === "bossDamage" && currentEnemy?.isBoss) {
+                tm -= finiteValue(a.bossReduction, 0) * ab * mult;
+            }
+            if (a.type === "bossDamage" && !currentEnemy?.isBoss) {
+                tm -= finiteValue(a.damageReduction, 0) * ab * mult;
+            }
+            if (a.type === "damageAura") tm += finiteValue(a.damageTakenMod, 0) * ab * mult;
+            if (a.type === "dmgTakenIncrease") tm += value * ab * mult;
+            if (a.type === "desperateStrike") {
+                const threshold = finiteValue(a.threshold, 0.30);
+                if (playerHp <= finiteValue(window.playerMaxHp, 100) * threshold) {
+                    dm += value * ab * mult;
+                }
+            }
+            if (a.type === "zenoCheckpoint") window.hasZenoInTeam = true;
+            if (a.type === "whitebeardSpecial") { /* обрабатывается в defeat() */ }
+            if (a.type === "takabaConfidence") { /* обрабатывается в supers.js */ }
+        }
+        const status = cd.statusAbility;
+        if (status && (typeof hasMasteryStatus !== "function" || hasMasteryStatus(cd))) {
+            if (status.type === "absoluteFreeze") tm -= finiteValue(status.value, 0) * ab * mult;
+            if (status.type === "bossDamageAura" && currentEnemy?.isBoss) {
+                bb += finiteValue(status.value, 0) * ab * mult;
+            }
+        }
+    });
+    if (dekusNerfWaves > 0) dm -= 0.30;
+    if (hasSukunaFingers && sukunaTarget && sukunaExpireTime > Date.now()) dm += 0.5;
+
+    const rebirthMultiplier = finiteValue(getRebirthMult(), 1);
+    dm *= rebirthMultiplier;
+
+    if (!Number.isFinite(dm)) dm = 1;
+    if (!Number.isFinite(tm)) tm = 1;
+    if (!Number.isFinite(bb)) bb = 0;
+    if (!Number.isFinite(hm) || hm <= 0) hm = 1;
+
+    return {
+        dmgMult: dm,
+        takenMult: Math.max(0.01, tm),
+        bossBonus: bb,
+        hpMult: hm
+    };
 }
 
 function updatePlayerStats() {
@@ -4858,7 +4973,10 @@ function updatePlayerStats() {
     else if (activeBuffs["dmg15"] && activeBuffs["dmg15"] > buffNow) db = 1.5;
     else if (activeBuffs["dmg13"] && activeBuffs["dmg13"] > buffNow) db = 1.3;
     else if (activeBuffs["dmg115"] && activeBuffs["dmg115"] > buffNow) db = 1.15; 
-    let fd = Math.floor(total * m.dmgMult * db);
+    let safeDamageMultiplier = Number(m.dmgMult);
+    if (!Number.isFinite(safeDamageMultiplier)) safeDamageMultiplier = 1;
+    let fd = Math.floor(total * safeDamageMultiplier * db);
+    if (!Number.isFinite(fd)) fd = Math.floor(Math.max(1, Number(base) || 5) * db);
     let newcomerDamageBonusActive = typeof newcomerDamageBonusEnd === "number" &&
         newcomerDamageBonusEnd > Date.now() && currentSlot >= 0;
     if (newcomerDamageBonusActive) fd = Math.floor(fd * 2);
@@ -6477,7 +6595,12 @@ function handleClick() {
     clicksSinceLastCounter++; 
     let maxClicks = Math.max(1, 3 + enemyStatuses.freezeStacks + enemyStatuses.blindStacks); 
     if (clicksSinceLastCounter >= maxClicks) { 
-        let takenDmg = Math.floor(currentEnemy.damage * m.takenMult);
+        let enemyDamage = Number(currentEnemy.damage);
+        let incomingMultiplier = Number(m.takenMult);
+        if (!Number.isFinite(enemyDamage) || enemyDamage < 0) enemyDamage = 0;
+        if (!Number.isFinite(incomingMultiplier) || incomingMultiplier < 0) incomingMultiplier = 1;
+        let takenDmg = Math.floor(enemyDamage * incomingMultiplier);
+        if (!Number.isFinite(takenDmg) || takenDmg < 0) takenDmg = 0;
         if (typeof window.gojoTryNegateIncoming === "function" && window.gojoTryNegateIncoming(takenDmg, "clicker")) takenDmg = 0;
         playerHp -= takenDmg; 
         if (typeof grantMasteryExpFromFight === 'function') grantMasteryExpFromFight(0, takenDmg);
