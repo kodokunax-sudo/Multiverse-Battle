@@ -147,11 +147,30 @@ function getCharacterImage(characterKey) {
 window.characterImages = characterImages;
 window.getCharacterImage = getCharacterImage;
 
-// Aвaтaры для онлайн-профилей — только изображения, реально заданные в реестре игры.
-window.MBAvatarOptions = Object.keys(cardImages)
+// Аватары для онлайн-профилей: изображения карт и отдельные наградные аватары.
+var mbCardAvatarOptions = Object.keys(cardImages)
     .filter(function (name) {
         return typeof cardImages[name] === "string" && cardImages[name].indexOf("images/") === 0;
     })
     .map(function (name) {
         return { name: name, path: cardImages[name] };
     });
+
+var mbPermanentBossAvatarOptions = [
+    {
+        name: "avatar:anti_spiral_1500",
+        label: "Антиспиральщик · победа на 1500-й волне",
+        path: "Model/20261218_231100.gif",
+        unlockKey: "anti_spiral_1500",
+        lockHint: "Победи Антиспиральщика на 1500-й волне. Аватар откроется навсегда и не сбросится после ребирта."
+    },
+    {
+        name: "avatar:living_stone_super_2000",
+        label: "Супер Живой Камень · победа на 2000-й волне",
+        path: "images/Без названия26_20261230163959.png",
+        unlockKey: "living_stone_super_2000",
+        lockHint: "Победи Супер Живой Камень на 2000-й волне. Аватар откроется навсегда и не сбросится после ребирта."
+    }
+];
+
+window.MBAvatarOptions = mbCardAvatarOptions.concat(mbPermanentBossAvatarOptions);
