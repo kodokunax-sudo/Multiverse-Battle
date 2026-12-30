@@ -2027,9 +2027,15 @@ window.MBAnimateCollectionTimedGachaXP = function(details) {
             });
             animations.push(animation);
             animation.onfinish = function() { orb.remove(); };
+        } else if (!reducedMotion) {
+            orb.style.transition = "transform 760ms cubic-bezier(.18,.72,.24,1), opacity 760ms ease-out";
+            window.requestAnimationFrame(function() {
+                orb.style.opacity = ".12";
+                orb.style.transform = "translate3d(" + dx + "px," + dy + "px,0) scale(.16)";
+            });
+            window.setTimeout(function() { orb.remove(); }, 820);
         } else {
             orb.style.opacity = "1";
-            orb.style.transition = "opacity .18s ease-out";
             window.setTimeout(function() { orb.style.opacity = "0"; }, 90);
             window.setTimeout(function() { orb.remove(); }, 260);
         }
