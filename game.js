@@ -4419,32 +4419,86 @@ function updateRestBtn() { let el = document.getElementById("restCost"); if (el)
 function checkAutoRest() { if (!autoRest.active || !autoRest.purchased || rebirthCount < 3) return; if (fatigue >= autoRest.threshold) { let cost = getRestCost(); if (mode !== "moder" && points < cost) return; if (mode !== "moder") points -= cost; let oldFatigue = fatigue; fatigue = Math.max(0, fatigue - 40); updateFatigue(); updateRestBtn(); renderPoints(); if (fatigue <= 0 && oldFatigue > 0) updateChallengeProgress("fatigueZero", 1); } }
 function checkAchievements() { if (totalWins >= 10 && !achievements.win10) { achievements.win10 = true; points += Math.floor(100 * getStarMult()); } if (totalWins >= 50 && !achievements.win50) { achievements.win50 = true; points += Math.floor(500 * getStarMult()); } if (totalWins >= 100 && !achievements.win100) { achievements.win100 = true; points += Math.floor(1000 * getStarMult()); } if (totalWins >= 500 && !achievements.win500) { achievements.win500 = true; points += Math.floor(5000 * getStarMult()); } if (totalWins >= 1000 && !achievements.win1000) { achievements.win1000 = true; points += Math.floor(10000 * getStarMult()); } if (rebirthCount >= 3 && !achievements.rebirth3) { achievements.rebirth3 = true; points += Math.floor(3000 * getStarMult()); } if (rebirthCount >= 5 && !achievements.rebirth5) { achievements.rebirth5 = true; points += Math.floor(5000 * getStarMult()); } if (maxPoints >= 10000 && !achievements.points10k) { achievements.points10k = true; points += Math.floor(1000 * getStarMult()); } if (maxPoints >= 50000 && !achievements.points50k) { achievements.points50k = true; points += Math.floor(3000 * getStarMult()); } if (maxPoints >= 100000 && !achievements.points100k) { achievements.points100k = true; points += Math.floor(5000 * getStarMult()); } if (totalClicks >= 1000 && !achievements.totalClicks1k) { achievements.totalClicks1k = true; points += Math.floor(500 * getStarMult()); } if (totalClicks >= 10000 && !achievements.totalClicks10k) { achievements.totalClicks10k = true; points += Math.floor(3000 * getStarMult()); } let al = team.length === 6 && team.every(i => myCards[i]?.rarity === "Легендарная"); if (al && !achievements.legendaryTeam) { achievements.legendaryTeam = true; points += Math.floor(1000 * getStarMult()); } let as = team.length === 6 && team.every(i => myCards[i]?.rarity === "Секретная"); if (as && !achievements.secretTeam) { achievements.secretTeam = true; points += Math.floor(5000 * getStarMult()); } let allCommonCheck = team.length === 6 && team.every(i => myCards[i]?.rarity === "Обычная"); if (allCommonCheck && !achievements.allCommon) { achievements.allCommon = true; points += Math.floor(100 * getStarMult()); } let allRareCheck = team.length === 6 && team.every(i => myCards[i]?.rarity === "Редкая"); if (allRareCheck && !achievements.allRare) { achievements.allRare = true; points += Math.floor(200 * getStarMult()); } saveAll(); renderAchievements(); }
 function claimCardByTimer() {
-    let n = Date.now();
-    if (mode !== "moder" && lastCardClaimTime && (n - lastCardClaimTime) < 7200000) return;
+    if (window.__mbCollectionCardClaimInProgress === true) return;
+    const now = Date.now();
+    const cooldownMs = 7200000;
+    const lastClaimAt = Number(lastCardClaimTime) || 0;
+    const remaining = mode === "moder" || !lastClaimAt
+        ? 0
+        : Math.max(0, cooldownMs - (now - lastClaimAt));
 
-    // This is the ONLY source that levels the collection's two-hour ordinary card draw.
-    const rarity = mbRollWeightedRarity(mbGetCollectionTimedGachaWeights());
-    let c = createCard(rarity);
-    if (!c) return;
+    if (remaining > 0) {
+        updateClaimTimer();
+        const totalMinutes = Math.ceil(remaining / 60000);
+        const hours = Math.floor(totalMinutes / 60);
+        const minutes = totalMinutes % 60;
+        const waitText = hours > 0 ? hours + "ч " + minutes + "м" : minutes + "м";
+        if (typeof showFloatingText === "function") {
+            showFloatingText("⏳ Следующая карта будет доступна через " + waitText, "#f5af19");
+        }
+        return;
+    }
 
-    const isDuplicateCollectionCard = Array.isArray(myCards) && myCards.some(function(existingCard) {
-        return existingCard && existingCard.name === c.name && existingCard.rarity === c.rarity;
-    });
-    const collectionMachineLevelUp = mbRegisterCollectionTimedSpin(c, isDuplicateCollectionCard);
+    window.__mbCollectionCardClaimInProgress = true;
+    let cardAdded = false;
+    try {
+        if (typeof mbGetCollectionTimedGachaWeights !== "function" ||
+            typeof mbRollWeightedRarity !== "function" ||
+            typeof createCard !== "function") {
+            throw new Error("Система выдачи карт ещё не загрузилась.");
+        }
 
-    myCards.push(c);
-    lastCardClaimTime = n;
-    saveAll();
-    renderMyCards();
-    updateClaimTimer();
+        // This is the ONLY source that levels the collection's two-hour reward machine.
+        const rarity = mbRollWeightedRarity(mbGetCollectionTimedGachaWeights());
+        const card = createCard(rarity);
+        if (!card) {
+            throw new Error("Не удалось создать карту редкости «" + rarity + "».");
+        }
 
-    // The collection draw keeps the roulette reveal, plus its own machine-upgrade presentation.
-    if (typeof startGachaAnimation === "function") {
-        startGachaAnimation(c, "common", collectionMachineLevelUp, true);
-    } else if (typeof sfxCardObtain === "function") {
-        sfxCardObtain();
+        const isDuplicateCollectionCard = Array.isArray(myCards) && myCards.some(function(existingCard) {
+            return existingCard && existingCard.name === card.name && existingCard.rarity === card.rarity;
+        });
+        const collectionMachineLevelUp = typeof mbRegisterCollectionTimedSpin === "function"
+            ? mbRegisterCollectionTimedSpin(card, isDuplicateCollectionCard)
+            : 0;
+
+        myCards.push(card);
+        cardAdded = true;
+        lastCardClaimTime = now;
+        saveAll();
+        updateClaimTimer();
+
+        try {
+            if (typeof renderMyCards === "function") renderMyCards();
+        } catch (renderError) {
+            console.error("[MB collection card] Не удалось обновить коллекцию:", renderError);
+        }
+
+        // The reveal is presentation only; the card is already added and saved above.
+        try {
+            if (typeof startGachaAnimation === "function") {
+                startGachaAnimation(card, "common", collectionMachineLevelUp, true);
+            } else if (typeof sfxCardObtain === "function") {
+                sfxCardObtain();
+            }
+        } catch (animationError) {
+            console.error("[MB collection card] Ошибка анимации получения:", animationError);
+            if (typeof showFloatingText === "function") {
+                showFloatingText("🎴 Карта получена: " + card.name, "#2ecc71");
+            }
+        }
+    } catch (error) {
+        console.error("[MB collection card] Ошибка получения карты:", error);
+        const message = cardAdded
+            ? "Карта добавлена, но произошла ошибка при сохранении или отображении."
+            : "Не удалось получить карту: " + (error && error.message ? error.message : "неизвестная ошибка");
+        if (typeof showFloatingText === "function") showFloatingText(message, "#ff7777");
+        else if (typeof alert === "function") alert(message);
+    } finally {
+        window.__mbCollectionCardClaimInProgress = false;
     }
 }
+window.claimCardByTimer = claimCardByTimer;
 function updateClaimTimer() { let n = Date.now(), r = (mode !== "moder" && lastCardClaimTime) ? Math.max(0, 7200000 - (n - lastCardClaimTime)) : 0; let d = document.getElementById("claimTimer"); if (d) { if (r <= 0) d.innerHTML = "✅ Можно получать!"; else { let h = Math.floor(r / 3600000), m = Math.floor((r % 3600000) / 60000); d.innerHTML = '⏳ Доступно через: ' + h + 'ч ' + m + 'м'; } } }
 function checkFreeSpinReset() { let n = Date.now(); if (!lastFreeSpinReset) { lastFreeSpinReset = n; saveAll(); return; } let p = (n - lastFreeSpinReset) / 3600000; if (p >= 24) { let rs = Math.floor(p / 24); freeSpins += rs * 3; lastFreeSpinReset += rs * 86400000; saveAll(); } }
 function useFreeSpin() { if (freeSpins <= 0) return; let c = createCard(getRandomRarity()); if (!c) return; myCards.push(c); freeSpins--; mbRecordChallengeGachaCard(c); saveAll(); renderMyCards(); renderFreeSpins(); sfxCardObtain(); }
@@ -8657,7 +8711,7 @@ document.addEventListener("DOMContentLoaded", function () {
     let clearAfkTeamBtn = document.getElementById("clearAfkTeamBtn"); if (clearAfkTeamBtn) clearAfkTeamBtn.addEventListener("click", function () { afkTeam = []; saveAll(); renderAll(); });
     let useFreeSpinBtn = document.getElementById("useFreeSpinBtn"); if (useFreeSpinBtn) useFreeSpinBtn.addEventListener("click", useFreeSpin);
     let buySpinBtn = document.getElementById("buySpinBtn"); if (buySpinBtn) buySpinBtn.addEventListener("click", buySpin);
-    let claimCardBtn = document.getElementById("claimCardBtn"); if (claimCardBtn) claimCardBtn.addEventListener("click", claimCardByTimer);
+    let claimCardBtn = document.getElementById("claimCardBtn"); if (claimCardBtn) claimCardBtn.onclick = claimCardByTimer;
     let restBtn = document.getElementById("restBtn"); if (restBtn) restBtn.addEventListener("click", rest);
     let toggleAfkBtn = document.getElementById("toggleAfkBtn"); if (toggleAfkBtn) toggleAfkBtn.addEventListener("click", function () { afkActive ? stopAfk() : startAfk(); });
     let submitCodeBtn = document.getElementById("submitCodeBtn"); if (submitCodeBtn) submitCodeBtn.addEventListener("click", submitCode);
