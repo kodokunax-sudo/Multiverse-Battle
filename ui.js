@@ -1898,8 +1898,8 @@ function mbRenderCommonGachaProgressPanel() {
             '<div class="mb-common-gacha-details">' +
                 '<div class="mb-common-gacha-machine-name">' + machineName + '</div>' +
                 '<div class="mb-common-gacha-description">' + levelDescriptions[state.level] + '</div>' +
-                '<div class="mb-common-gacha-xp-heading"><b>Опыт машины</b><span>' + experienceText + '</span></div>' +
-                '<div class="mb-common-gacha-xp-track"><div style="width:' + Math.max(0, Math.min(100, Number(state.progressPercent) || 0)) + '%;"></div></div>' +
+                '<div class="mb-common-gacha-xp-heading"><b>Опыт машины</b><span class="mb-common-gacha-xp-value" data-xp-value="true">' + experienceText + '</span></div>' +
+                '<div class="mb-common-gacha-xp-track" data-xp-track="true"><div class="mb-common-gacha-xp-fill" data-xp-fill="true" style="width:' + Math.max(0, Math.min(100, Number(state.progressPercent) || 0)) + '%;"></div></div>' +
                 '<div class="mb-common-gacha-next">' + nextText + '</div>' +
                 '<div class="mb-common-gacha-xp-rules" style="font-size:11px;color:#aeb3c5;line-height:1.45;margin-top:7px;">' + experienceRules + '</div>' +
                 '<div class="mb-common-gacha-chances-title">Текущие шансы получения карты (2ч)</div>' +
@@ -1917,6 +1917,185 @@ function mbRenderCommonGachaProgressPanel() {
 window.MBRenderCollectionTimedGachaProgress = function() {
     const target = document.getElementById("mbCollectionTimedGachaProgress");
     if (target) target.innerHTML = mbRenderCommonGachaProgressPanel();
+};
+
+function mbEnsureCollectionTimedXpAnimationStyles() {
+    if (document.getElementById("mbCollectionTimedXpAnimationStyles")) return;
+    const style = document.createElement("style");
+    style.id = "mbCollectionTimedXpAnimationStyles";
+    style.textContent = [
+        ".mb-common-gacha-panel.mb-xp-receiving .mb-common-gacha-machine-wrap{animation:mbXpMachinePulse .95s ease-in-out 1;}",
+        ".mb-common-gacha-xp-track.mb-xp-pulse{animation:mbXpTrackPulse .72s ease-out 1;}",
+        ".mb-common-gacha-xp-value.mb-xp-value-pulse{color:#fff3a6;text-shadow:0 0 12px rgba(255,215,100,.9);}",
+        "@keyframes mbXpMachinePulse{0%{filter:drop-shadow(0 0 0 rgba(255,211,91,0));transform:scale(1)}38%{filter:drop-shadow(0 0 18px rgba(255,211,91,.9));transform:scale(1.035)}100%{filter:drop-shadow(0 0 0 rgba(255,211,91,0));transform:scale(1)}}",
+        "@keyframes mbXpTrackPulse{0%{box-shadow:0 0 0 rgba(255,219,109,0)}45%{box-shadow:0 0 19px rgba(255,219,109,.95),0 0 7px rgba(255,255,255,.8)}100%{box-shadow:0 0 0 rgba(255,219,109,0)}}",
+        "@media(prefers-reduced-motion:reduce){.mb-common-gacha-panel.mb-xp-receiving .mb-common-gacha-machine-wrap,.mb-common-gacha-xp-track.mb-xp-pulse{animation:none!important}}"
+    ].join("");
+    document.head.appendChild(style);
+}
+
+window.MBAnimateCollectionTimedGachaXP = function(details) {
+    const data = details && typeof details === "object" ? details : {};
+    const amount = Math.max(0, Math.floor(Number(data.amount) || 0));
+    if (!amount || typeof document === "undefined" || !document.body) return false;
+
+    const panel = document.querySelector(".mb-common-gacha-panel");
+    const source = document.getElementById("claimCardBtn");
+    const track = panel && panel.querySelector("[data-xp-track]");
+    const fill = panel && panel.querySelector("[data-xp-fill]");
+    const value = panel && panel.querySelector("[data-xp-value]");
+    if (!panel || !source || !track || !fill) return false;
+
+    mbEnsureCollectionTimedXpAnimationStyles();
+    const sourceRect = source.getBoundingClientRect();
+    const targetRect = track.getBoundingClientRect();
+    if (!sourceRect.width || !targetRect.width) return false;
+
+    const reducedMotion = !!(window.matchMedia &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const fromProgress = Math.max(0, Math.min(100, Number(data.fromProgress) || 0));
+    const toProgress = Math.max(0, Math.min(100, Number(data.toProgress) || 0));
+    const fromLevel = Math.max(1, Math.floor(Number(data.fromLevel) || 1));
+    const didLevelUp = data.levelUp === true && fromLevel < 4;
+
+    panel.classList.remove("mb-xp-receiving");
+    track.classList.remove("mb-xp-pulse");
+    if (value) value.classList.remove("mb-xp-value-pulse");
+    void panel.offsetWidth;
+    panel.classList.add("mb-xp-receiving");
+    track.classList.add("mb-xp-pulse");
+    if (value) value.classList.add("mb-xp-value-pulse");
+
+    window.setTimeout(function() {
+        panel.classList.remove("mb-xp-receiving");
+        track.classList.remove("mb-xp-pulse");
+        if (value) value.classList.remove("mb-xp-value-pulse");
+    }, 1200);
+
+    if (typeof source.animate === "function" && !reducedMotion) {
+        source.animate([
+            { transform: "scale(1)", filter: "brightness(1)" },
+            { transform: "scale(1.035)", filter: "brightness(1.45)" },
+            { transform: "scale(1)", filter: "brightness(1)" }
+        ], { duration: 420, easing: "ease-out" });
+    }
+
+    const layer = document.createElement("div");
+    layer.setAttribute("aria-hidden", "true");
+    layer.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:100500;overflow:hidden;";
+    document.body.appendChild(layer);
+
+    const originX = sourceRect.left + sourceRect.width * 0.5;
+    const originY = sourceRect.top + sourceRect.height * 0.5;
+    const particleCount = reducedMotion ? 1 : Math.min(18, Math.max(9, amount * 2 + 5));
+    const animations = [];
+
+    for (let i = 0; i < particleCount; i++) {
+        const orb = document.createElement("span");
+        const size = 5 + Math.random() * 5;
+        const startX = originX + (Math.random() - 0.5) * sourceRect.width * 0.72;
+        const startY = originY + (Math.random() - 0.5) * 13;
+        const destinationX = targetRect.left + targetRect.width * (0.08 + Math.random() * 0.84);
+        const destinationY = targetRect.top + targetRect.height * 0.5;
+        const dx = destinationX - startX;
+        const dy = destinationY - startY;
+        const delay = reducedMotion ? 0 : i * 27 + Math.random() * 90;
+        orb.style.cssText = [
+            "position:fixed",
+            "left:" + startX + "px",
+            "top:" + startY + "px",
+            "width:" + size + "px",
+            "height:" + size + "px",
+            "border-radius:50%",
+            "background:radial-gradient(circle at 32% 28%,#fff 0%,#fff0a6 28%,#ffb52e 68%,#ff7b24 100%)",
+            "box-shadow:0 0 7px 2px rgba(255,199,73,.8),0 0 17px rgba(255,151,35,.58)",
+            "opacity:0",
+            "will-change:transform,opacity"
+        ].join(";");
+        layer.appendChild(orb);
+
+        if (typeof orb.animate === "function" && !reducedMotion) {
+            const animation = orb.animate([
+                { transform: "translate3d(0,0,0) scale(.25)", opacity: 0 },
+                { transform: "translate3d(" + (dx * 0.42) + "px," + (dy - 28 - Math.random() * 42) + "px,0) scale(1.12)", opacity: 1, offset: 0.48 },
+                { transform: "translate3d(" + dx + "px," + dy + "px,0) scale(.16)", opacity: 0.08 }
+            ], {
+                duration: 650 + Math.random() * 210,
+                delay: delay,
+                easing: "cubic-bezier(.18,.72,.24,1)",
+                fill: "forwards"
+            });
+            animations.push(animation);
+            animation.onfinish = function() { orb.remove(); };
+        } else {
+            orb.style.opacity = "1";
+            orb.style.transition = "opacity .18s ease-out";
+            window.setTimeout(function() { orb.style.opacity = "0"; }, 90);
+            window.setTimeout(function() { orb.remove(); }, 260);
+        }
+    }
+
+    const finalWidth = toProgress + "%";
+    const animateFill = function(start, end, duration) {
+        fill.style.width = start + "%";
+        if (typeof fill.animate === "function" && !reducedMotion) {
+            const animation = fill.animate(
+                [{ width: start + "%" }, { width: end + "%" }],
+                { duration: duration, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" }
+            );
+            animation.onfinish = function() { fill.style.width = end + "%"; };
+        } else {
+            fill.style.transition = "width " + duration + "ms ease-out";
+            window.requestAnimationFrame(function() { fill.style.width = end + "%"; });
+        }
+    };
+
+    if (didLevelUp) {
+        animateFill(fromProgress, 100, reducedMotion ? 180 : 520);
+        window.setTimeout(function() {
+            fill.style.width = "0%";
+            window.requestAnimationFrame(function() {
+                animateFill(0, toProgress, reducedMotion ? 180 : 440);
+            });
+        }, reducedMotion ? 190 : 540);
+    } else {
+        animateFill(fromProgress, toProgress, reducedMotion ? 180 : 760);
+    }
+
+    const xpFloat = document.createElement("div");
+    xpFloat.textContent = "+" + amount + " XP" + (data.duplicate ? " · ДУБЛИКАТ" : "");
+    xpFloat.style.cssText = [
+        "position:fixed",
+        "left:" + (targetRect.left + targetRect.width * 0.5) + "px",
+        "top:" + (targetRect.top - 8) + "px",
+        "transform:translate(-50%,0)",
+        "padding:5px 9px",
+        "border-radius:20px",
+        "border:1px solid rgba(255,220,130,.65)",
+        "background:rgba(38,25,11,.94)",
+        "color:#ffe49a",
+        "font:900 12px Arial,sans-serif",
+        "letter-spacing:.3px",
+        "box-shadow:0 0 15px rgba(255,185,55,.35)",
+        "white-space:nowrap"
+    ].join(";");
+    layer.appendChild(xpFloat);
+    if (typeof xpFloat.animate === "function" && !reducedMotion) {
+        const floatAnimation = xpFloat.animate([
+            { opacity: 0, transform: "translate(-50%,8px) scale(.8)" },
+            { opacity: 1, transform: "translate(-50%,-7px) scale(1.08)", offset: 0.28 },
+            { opacity: 0, transform: "translate(-50%,-29px) scale(.94)" }
+        ], { duration: 1050, easing: "ease-out", fill: "forwards" });
+        floatAnimation.onfinish = function() { xpFloat.remove(); };
+    } else {
+        window.setTimeout(function() { xpFloat.remove(); }, 700);
+    }
+
+    window.setTimeout(function() {
+        if (layer.parentNode) layer.remove();
+    }, reducedMotion ? 900 : 1550);
+
+    return true;
 };
 
 // ========== РЕНДЕР ГАЧА ==========
