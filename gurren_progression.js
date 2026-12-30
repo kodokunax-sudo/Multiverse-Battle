@@ -85,14 +85,19 @@
         const unlocked = getUnlockedLevel(card);
         const selected = Math.min(unlocked, clampLevel(card.gurrenLevel));
         const config = getConfig(selected);
-        const stats = GURREN_RARITY_STATS[config.rarity] ||
+        // Level 1 remains the original starter-form statline even though its drop tier is Secret.
+        const stats = selected === 1
+            ? { damage: 2, hp: 5, speed: 0.4, sellPrice: 20 }
+            : (GURREN_RARITY_STATS[config.rarity] ||
             ((typeof cardStats !== "undefined" && cardStats && cardStats[config.rarity])
                 ? cardStats[config.rarity]
-                : { damage: card.damage || 3, hp: card.hp || 5, speed: card.speed || 0.4, sellPrice: 0 });
+                : { damage: card.damage || 3, hp: card.hp || 5, speed: card.speed || 0.4, sellPrice: 0 }));
 
-        const selectedSpeed = Object.prototype.hasOwnProperty.call(GURREN_SPEED_BY_RARITY, config.rarity)
-            ? GURREN_SPEED_BY_RARITY[config.rarity]
-            : (Number(stats.speed) || 0.4);
+        const selectedSpeed = selected === 1
+            ? 0.4
+            : (Object.prototype.hasOwnProperty.call(GURREN_SPEED_BY_RARITY, config.rarity)
+                ? GURREN_SPEED_BY_RARITY[config.rarity]
+                : (Number(stats.speed) || 0.4));
 
         const values = {
             gurrenUnlockedLevel: unlocked,
