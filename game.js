@@ -1546,7 +1546,10 @@ function finishSlotLoad(slot) {
     try { updateRestBtn(); } catch (error) { console.error("[MB startup] updateRestBtn:", error); }
     try { setMode(mode); } catch (error) { console.error("[MB startup] setMode:", error); }
     try { updateClaimTimer(); } catch (error) { console.error("[MB startup] final claim timer:", error); }
-    try { updatePlayerStats(); } catch (error) { console.error("[MB startup] final player stats:", error); }
+    try { updatePlayerStats(); } catch (error) {
+        console.error("[MB startup] final player stats:", error);
+        mbShowSafePlayerStatsFallback();
+    }
     try { updateStatusDisplay(); } catch (error) { console.error("[MB startup] updateStatusDisplay:", error); }
     el = document.getElementById("waveNumber"); if (el) el.innerText = wave;
     el = document.getElementById("afkWave"); if (el) el.innerText = wave;
@@ -4673,6 +4676,22 @@ function claimCardByTimer() {
     }
 }
 window.claimCardByTimer = claimCardByTimer;
+function mbShowSafePlayerStatsFallback() {
+    var damage = Number(window.playerFinalDamage);
+    var maxHp = Number(window.playerMaxHp);
+    if (!Number.isFinite(damage) || damage < 1) damage = 5;
+    if (!Number.isFinite(maxHp) || maxHp < 1) maxHp = 100;
+    window.playerFinalDamage = Math.floor(damage);
+    window.playerMaxHp = Math.floor(maxHp);
+    if (!Number.isFinite(Number(playerHp))) playerHp = maxHp;
+    var damageElement = document.getElementById("playerDamage");
+    var hpElement = document.getElementById("playerHp");
+    var maxHpElement = document.getElementById("playerMaxHp");
+    if (damageElement) damageElement.textContent = Math.floor(damage);
+    if (hpElement) hpElement.textContent = Math.floor(Number(playerHp) || maxHp);
+    if (maxHpElement) maxHpElement.textContent = Math.floor(maxHp);
+}
+
 function updateClaimTimer() {
     var display = document.getElementById("claimTimer");
     if (!display) return;
@@ -5040,10 +5059,23 @@ function updatePlayerStats() {
         fatigue = 0;
     }
     safeFatigue = Math.max(0, Math.min(100, safeFatigue));
-    let m = getPassiveModifiers();
+    let m;
+    try {
+        m = getPassiveModifiers();
+    } catch (error) {
+        console.error("[MB stats] Ошибка пассивных модификаторов, использую базовые значения:", error);
+        m = { dmgMult: 1, hpMult: 1 };
+    }
     if (!m || typeof m !== "object") m = {};
     let fm = 1 - safeFatigue / 100;
-    let base = 5 + getUpgradeTotalValue('damage');
+    let damageUpgrade = 0;
+    try {
+        damageUpgrade = Number(getUpgradeTotalValue("damage"));
+    } catch (error) {
+        console.error("[MB stats] Не удалось прочитать улучшение урона:", error);
+    }
+    if (!Number.isFinite(damageUpgrade) || damageUpgrade < 0) damageUpgrade = 0;
+    let base = 5 + damageUpgrade;
     let teamDamageBonus = Number(window.teamDamage);
     if (!Number.isFinite(teamDamageBonus)) teamDamageBonus = 0;
     let total = (base + teamDamageBonus) * fm; 
@@ -5081,7 +5113,12 @@ function updatePlayerStats() {
     else if (activeBuffs["doubleHp"] && activeBuffs["doubleHp"] > buffNow) hb = 2.0;
     else if (activeBuffs["hp150"] && activeBuffs["hp150"] > buffNow) hb = 1.5;
     else if (activeBuffs["hp125"] && activeBuffs["hp125"] > buffNow) hb = 1.25; 
-    let hungerMult = (typeof getHungerHpMult === 'function') ? Number(getHungerHpMult()) : 1.0;
+    let hungerMult = 1.0;
+    try {
+        hungerMult = (typeof getHungerHpMult === "function") ? Number(getHungerHpMult()) : 1.0;
+    } catch (error) {
+        console.error("[MB stats] Ошибка множителя голода:", error);
+    }
     if (!Number.isFinite(hungerMult) || hungerMult <= 0) hungerMult = 1.0;
     let maxHp = Math.floor(totalHp * hb * hungerMult);
     if (!Number.isFinite(maxHp) || maxHp < 1) maxHp = 1;
@@ -9335,19 +9372,7 @@ document.addEventListener("DOMContentLoaded", function () {
             if (typeof updatePlayerStats === "function") updatePlayerStats();
         } catch (error) {
             console.error("[MB HUD] Не удалось обновить характеристики игрока:", error);
-            var damageElement = document.getElementById("playerDamage");
-            var hpElement = document.getElementById("playerHp");
-            var maxHpElement = document.getElementById("playerMaxHp");
-            var fallbackDamage = Number(window.playerFinalDamage);
-            var fallbackMaxHp = Number(window.playerMaxHp);
-            if (!Number.isFinite(fallbackDamage) || fallbackDamage < 1) fallbackDamage = 5;
-            if (!Number.isFinite(fallbackMaxHp) || fallbackMaxHp < 1) fallbackMaxHp = 100;
-            if (damageElement) damageElement.textContent = Math.floor(fallbackDamage);
-            if (maxHpElement) maxHpElement.textContent = Math.floor(fallbackMaxHp);
-            if (hpElement && !Number.isFinite(Number(playerHp))) {
-                playerHp = fallbackMaxHp;
-                hpElement.textContent = Math.floor(playerHp);
-            }
+            mbShowSafePlayerStatsFallback();
         }
     }, 1000);
 }, { once: true });
@@ -9439,12 +9464,17 @@ document.addEventListener("DOMContentLoaded", function () {
     setTimeout(hideFreeSpinsUI, 100);
     window.__mbMainPeriodicTicker = true;
     setInterval(function () { 
-        if (currentSlot >= 0) { 
-            updatePlayerStats();
-            if (typeof updateStatusDisplay === 'function') updateStatusDisplay();
+        if (currentSlot >= 0) {
+            // The countdown must never be blocked by a failed stat or status calculation.
+            try { updateClaimTimer(); } catch (timerError) { console.error("[MB HUD] Timer update:", timerError); }
+            try { updatePlayerStats(); } catch (statsError) {
+                console.error("[MB HUD] Player stats update:", statsError);
+                mbShowSafePlayerStatsFallback();
+            }
+            try { if (typeof updateStatusDisplay === "function") updateStatusDisplay(); }
+            catch (statusError) { console.error("[MB HUD] Status display update:", statusError); }
             if (typeof tickHunger === 'function') tickHunger(1);
-            if (typeof tickPoison === 'function') tickPoison(1);
-            updateClaimTimer(); 
+            if (typeof tickPoison === 'function') tickPoison(1); 
             checkFreeSpinReset(); 
             checkGachaReset(); 
             if (!challenges.length || !challenges.every(function (challenge) { return challenge && challenge.questVersion === MB_CHALLENGE_VERSION; }) ||
