@@ -531,7 +531,9 @@ function updateStatusDisplay() {
     let html = ''; 
     
     // Вражеские статусы
-    if (enemyStatuses.fireTicks > 0) html += '<span class="status-effect">🔥 Горит (' + enemyStatuses.fireTicks + ')</span>'; 
+    if (enemyStatuses.fireTicks > 0) html += '<span class="status-effect">🔥 Горит (' +
+        (enemyStatuses.fireCharges > 0 ? enemyStatuses.fireCharges + ' зар. · ' : '') +
+        enemyStatuses.fireTicks + 'с)</span>'; 
     if (enemyStatuses.poisonDamage > 0) html += '<span class="status-effect">🌀 Яд: ' + enemyStatuses.poisonDamage + '</span>'; 
     if (enemyStatuses.bleedMult > 1.0) html += '<span class="status-effect">🩸 Кровотечение: x' + enemyStatuses.bleedMult.toFixed(2) + '</span>'; 
     if (enemyStatuses.freezeStacks > 0) html += '<span class="status-effect">❄️ Обледенение: +' + enemyStatuses.freezeStacks + '</span>'; 
