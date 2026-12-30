@@ -4521,7 +4521,7 @@ function claimCardByTimer() {
                 }
             };
 
-            if (xpAnimationStarted) window.setTimeout(beginCardReveal, 1050);
+            if (xpAnimationStarted) window.setTimeout(beginCardReveal, 1150);
             else beginCardReveal();
         } catch (animationError) {
             console.error("[MB collection card] Ошибка визуального эффекта опыта:", animationError);
