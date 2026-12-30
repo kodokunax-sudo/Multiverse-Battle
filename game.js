@@ -4835,11 +4835,21 @@ function getPassiveModifiers() {
     return { dmgMult: dm, takenMult: Math.max(0.01, tm), bossBonus: bb, hpMult: hm }; 
 }
 
-function updatePlayerStats() { 
-    let m = getPassiveModifiers(); 
-    let fm = 1 - fatigue / 100; 
-    let base = 5 + getUpgradeTotalValue('damage'); 
-    let total = (base + (window.teamDamage || 0)) * fm; 
+function updatePlayerStats() {
+    // Guard against corrupted/undefined save values propagating into player HP and damage.
+    var safeFatigue = Number(fatigue);
+    if (!Number.isFinite(safeFatigue)) {
+        safeFatigue = 0;
+        fatigue = 0;
+    }
+    safeFatigue = Math.max(0, Math.min(100, safeFatigue));
+    let m = getPassiveModifiers();
+    if (!m || typeof m !== "object") m = {};
+    let fm = 1 - safeFatigue / 100;
+    let base = 5 + getUpgradeTotalValue('damage');
+    let teamDamageBonus = Number(window.teamDamage);
+    if (!Number.isFinite(teamDamageBonus)) teamDamageBonus = 0;
+    let total = (base + teamDamageBonus) * fm; 
     let db = 1.0;
     const buffNow = Date.now();
     if (activeBuffs["quadDamage"] && activeBuffs["quadDamage"] > buffNow) db = 4.0;
@@ -4854,16 +4864,28 @@ function updatePlayerStats() {
     if (newcomerDamageBonusActive) fd = Math.floor(fd * 2);
     let el = document.getElementById("playerDamage"); if (el) el.innerText = fd; 
     window.playerFinalDamage = fd; 
-    let baseHp = 50 + upgrades.hp.level * upgrades.hp.increment; 
-    let totalHp = (baseHp + (window.teamHpBonus || 0)) * fm * m.hpMult; 
+    let hpUpgrade = upgrades && upgrades.hp ? upgrades.hp : { level: 0, increment: 5 };
+    let hpLevel = Number(hpUpgrade.level);
+    let hpIncrement = Number(hpUpgrade.increment);
+    if (!Number.isFinite(hpLevel) || hpLevel < 0) hpLevel = 0;
+    if (!Number.isFinite(hpIncrement) || hpIncrement < 0) hpIncrement = 5;
+    let baseHp = 50 + hpLevel * hpIncrement;
+    let teamHpBonus = Number(window.teamHpBonus);
+    if (!Number.isFinite(teamHpBonus)) teamHpBonus = 0;
+    let hpMult = Number(m.hpMult);
+    if (!Number.isFinite(hpMult) || hpMult <= 0) hpMult = 1;
+    let totalHp = (baseHp + teamHpBonus) * fm * hpMult;
     if (hasSukunaFingers && sukunaTarget && sukunaExpireTime > Date.now()) totalHp *= 1.4; 
     let hb = 1.0;
     if (activeBuffs["tripleHp"] && activeBuffs["tripleHp"] > buffNow) hb = 3.0;
     else if (activeBuffs["doubleHp"] && activeBuffs["doubleHp"] > buffNow) hb = 2.0;
     else if (activeBuffs["hp150"] && activeBuffs["hp150"] > buffNow) hb = 1.5;
     else if (activeBuffs["hp125"] && activeBuffs["hp125"] > buffNow) hb = 1.25; 
-    let hungerMult = (typeof getHungerHpMult === 'function') ? getHungerHpMult() : 1.0;
-    let maxHp = Math.floor(totalHp * hb * hungerMult); 
+    let hungerMult = (typeof getHungerHpMult === 'function') ? Number(getHungerHpMult()) : 1.0;
+    if (!Number.isFinite(hungerMult) || hungerMult <= 0) hungerMult = 1.0;
+    let maxHp = Math.floor(totalHp * hb * hungerMult);
+    if (!Number.isFinite(maxHp) || maxHp < 1) maxHp = 1;
+    if (!Number.isFinite(Number(playerHp))) playerHp = maxHp;
     if (playerHp > maxHp && !hpDecayInterval) { 
         hpDecayInterval = setInterval(() => { 
             if (playerHp > maxHp) { 
@@ -4876,8 +4898,8 @@ function updatePlayerStats() {
             } 
         }, 1000); 
     } 
-    el = document.getElementById("playerHp"); if (el) el.innerText = Math.floor(playerHp); 
-    el = document.getElementById("playerMaxHp"); if (el) el.innerText = maxHp; 
+    el = document.getElementById("playerHp"); if (el) el.innerText = Math.floor(playerHp);
+    el = document.getElementById("playerMaxHp"); if (el) el.innerText = maxHp;
     window.playerMaxHp = maxHp; 
 }
 
