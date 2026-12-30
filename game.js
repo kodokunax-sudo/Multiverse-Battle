@@ -2027,6 +2027,17 @@ function loadGameData(d) {
             });
             card.extraStatus = savedStatuses;
         }
+
+        var fireDescriptionMigration = {
+            "Эйс": ["Поджигает врага — 5 урона каждые 2 секунды.", "Поджигает врага: 3,5% от максимального HP за 5 секунд."],
+            "Альбер (Кинг)": ["Поджигает врага — 8 урона каждые 2 секунды.", "Поджигает врага: 4% от максимального HP за 5 секунд."],
+            "Хоумлендер": ["поджигает врага лазерами — 10 урона/2 сек.", "поджигает врага лазерами: 7,5% от максимального HP за 5 секунд."]
+        };
+        var descriptionChange = fireDescriptionMigration[card.name];
+        if (descriptionChange && typeof card.desc === "string" && card.desc.indexOf(descriptionChange[0]) !== -1) {
+            card.desc = card.desc.replace(descriptionChange[0], descriptionChange[1]);
+            window._needSave = true;
+        }
     });
     // Миграция обычной формы Карса на пассивку клинков света.
     // Существующие экземпляры получают новую способность без сброса характеристик.
