@@ -924,14 +924,20 @@
     .clan-chat-state { margin-bottom:7px; font-size:11px; color:#9be7b0; }
     .clan-chat-messages { height:260px; overflow:auto; display:flex; flex-direction:column; gap:9px; padding:9px; border:1px solid rgba(255,255,255,.08); border-radius:12px; background:rgba(0,0,0,.24); overscroll-behavior:contain; }
     .clan-chat-empty { margin:auto; padding:18px 8px; text-align:center; color:#888; font-size:12px; }
-    .clan-chat-message { display:flex; gap:8px; align-items:flex-start; min-width:0; border-radius:11px; will-change:transform; }
-    .clan-chat-message.chat-swipe-replied .clan-chat-body { border-color:rgba(115,170,255,.6); background:rgba(75,125,205,.14); }
+    .clan-chat-message { display:flex; gap:8px; align-items:stretch; min-width:0; min-height:70px; padding:4px 5px; margin:-2px -5px; border-radius:13px; will-change:transform; }
+    .clan-chat-message.chat-swipe-replied .clan-chat-body { border-color:rgba(115,170,255,.75); background:rgba(75,125,205,.18); }
+    .clan-chat-message.mine .clan-chat-body { min-height:62px; }
+    .clan-chat-message .clan-chat-avatar { align-self:center; flex:0 0 42px; width:42px; height:42px; }
+    .clan-chat-message .clan-chat-body { display:flex; flex-direction:column; justify-content:center; min-height:62px; padding:10px 12px; cursor:default; }
+    .clan-chat-message .clan-chat-text { display:flex; align-items:center; min-height:30px; padding:3px 1px; line-height:1.45; }
+    .clan-chat-message .global-chat-author { min-height:25px; padding:3px 5px 3px 0; margin:-3px -5px -3px 0; }
     .mb-chat-action-overlay { position:fixed; inset:0; z-index:100000; display:flex; align-items:center; justify-content:center; padding:18px; background:rgba(0,0,0,.72); backdrop-filter:blur(5px); }
     .mb-chat-action-dialog { width:min(360px,100%); display:flex; flex-direction:column; gap:10px; padding:18px; border:1px solid rgba(255,255,255,.14); border-radius:16px; background:linear-gradient(145deg,#24263a,#151722); box-shadow:0 18px 60px rgba(0,0,0,.55); color:#fff; }
     .mb-chat-action-dialog > strong { font-size:16px; }
     .mb-chat-action-dialog > p { margin:0 0 3px; color:#aeb5c8; font-size:12px; }
     .mb-chat-action-choice, .mb-chat-action-cancel { width:100%; min-height:42px; padding:10px 12px; border:1px solid rgba(255,255,255,.12); border-radius:10px; background:rgba(255,255,255,.06); color:#f0f3ff; font:800 13px Nunito,sans-serif; text-align:left; cursor:pointer; }
-    .mb-chat-action-choice:hover, .mb-chat-action-cancel:hover { border-color:rgba(245,175,25,.5); background:rgba(255,255,255,.1); }
+    .mb-chat-action-choice:hover:not(:disabled), .mb-chat-action-cancel:hover:not(:disabled) { border-color:rgba(245,175,25,.5); background:rgba(255,255,255,.1); }
+    .mb-chat-action-choice:disabled, .mb-chat-action-cancel:disabled { opacity:.42; cursor:wait; }
     .mb-chat-action-choice.danger { color:#ffaaa3; }
     .mb-chat-action-choice.danger:hover { border-color:rgba(255,105,95,.55); }
     .mb-chat-action-cancel { text-align:center; color:#aeb5c8; }
@@ -2929,7 +2935,7 @@
 <script src="boss_test_mode.js?v=25" defer></script>
 <script src="ger_training_arena.js?v=8" defer></script>
 <script src="pucci_made_in_heaven.js?v=11" defer></script>
-    <script src="optional-integrations.js?v=39" defer></script>
+    <script src="optional-integrations.js?v=40" defer></script>
     <script src="hitbox_debug.js?v=13" defer></script>
 <script src="kaido_boss.js?v=51" defer></script>
 <script src="super_icons.js?v=30" defer></script>
