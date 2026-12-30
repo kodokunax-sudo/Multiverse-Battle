@@ -4768,9 +4768,9 @@ function closeModal() {
     const modal = document.getElementById("modalContent");
     if (overlay) {
         overlay.style.display = "none";
-        overlay.style.pointerEvents = "";
+        overlay.style.removeProperty("pointer-events");
     }
-    if (modal) modal.style.pointerEvents = "";
+    if (modal) modal.style.removeProperty("pointer-events");
     if (typeof passHandleBatchFollowupModalClosed === "function") passHandleBatchFollowupModalClosed();
 }
 function startFireEffectPassive(damage, durationMs) { if (fireInterval) { clearInterval(fireInterval); fireInterval = null; } let elapsed = 0; fireInterval = setInterval(() => { if (!currentEnemy || currentEnemy.hp <= 0 || (typeof mbIsWaystarChallengeLocked === "function" && mbIsWaystarChallengeLocked())) { if (fireInterval) { clearInterval(fireInterval); fireInterval = null; } return; } currentEnemy.hp -= damage; showFloatingText("🔥 -" + damage, "#ff6b6b"); renderEnemy(); elapsed += 2000; if (elapsed >= durationMs || currentEnemy.hp <= 0) { if (fireInterval) { clearInterval(fireInterval); fireInterval = null; } if (currentEnemy && currentEnemy.hp <= 0) victory(); } }, 2000); }
@@ -5166,8 +5166,7 @@ window.MBFinishCommonGachaSpin = function(level) {
                 '<button class="btn btn-primary" style="width:100%;padding:12px;margin-top:14px;pointer-events:auto;" onclick="closeModal()">ПРОДОЛЖИТЬ</button>' +
             '</div>';
         overlay.style.display = "flex";
-        overlay.style.pointerEvents = "none";
-        modal.style.pointerEvents = "none";
+        mbSetGachaRevealPointerMode();
         window.__mbGachaRevealOpen = true;
         if (typeof sfxLevelUp === "function") sfxLevelUp();
     }, 70);
@@ -5341,6 +5340,18 @@ function rollGachaRarity(type) {
 function getRarityColor(rarity) { let colors = { "Обычная": "#ffffff", "Редкая": "#17a2b8", "Сверх редкая": "#28a745", "Эпик": "#9b59b6", "Мифическая": "#e74c3c", "Легендарная": "#ffd700", "Секретная": "#ff6b6b", "Звёздная": "#f3f9ff" }; return colors[rarity] || "#ffffff"; }
 function getRarityEmoji(rarity) { let emojis = { "Обычная": "⚪", "Редкая": "🔵", "Сверх редкая": "🟢", "Эпик": "🟣", "Мифическая": "🔴", "Легендарная": "🟡", "Секретная": "💎", "Звёздная": "🌟" }; return emojis[rarity] || "❓"; }
 function getCardResultHTML(card) { let rarityColor = getRarityColor(card.rarity); let rarityEmoji = getRarityEmoji(card.rarity); let cardImg = typeof getCardImage === 'function' ? getCardImage(card.name) : null; let imgHTML = cardImg ? '<img src="' + cardImg + '" style="width:100px;height:100px;border-radius:12px;object-fit:cover;margin-bottom:10px;">' : ''; return '<div style="text-align:center;">' + '<div style="font-size:64px;margin-bottom:10px;">' + rarityEmoji + '</div>' + imgHTML + '<div style="font-size:32px;font-weight:900;color:' + rarityColor + ';text-shadow: 0 0 30px ' + rarityColor + ';margin-bottom:8px;">' + card.name + '</div>' + '<div class="rarity-tag ' + rarityColors[card.rarity] + '" style="font-size:18px;padding:10px 25px;">' + card.rarity + '</div>' + '<div style="margin-top:15px;font-size:18px;">💪 ' + card.damage + ' ❤️ ' + card.hp + '</div>' + (card.ability ? '<div style="margin-top:10px;color:#f5af19;font-weight:bold;">✨ ' + card.ability.desc + '</div>' : '') + '</div>'; }
+function mbSetGachaRevealPointerMode() {
+    const overlay = document.getElementById("modalOverlay");
+    const modal = document.getElementById("modalContent");
+    if (overlay) overlay.style.setProperty("pointer-events", "none", "important");
+    if (modal) {
+        modal.style.setProperty("pointer-events", "none", "important");
+        modal.querySelectorAll("button, a, input, select, textarea").forEach(function(element) {
+            element.style.setProperty("pointer-events", "auto", "important");
+        });
+    }
+}
+
 function startGachaAnimation(card, type, collectionMachineLevelUp, isCollectionTimedSpin) {
     if (typeof window.MBCancelModalAnimations === "function") window.MBCancelModalAnimations();
     const token=(Number(window.__mbGachaAnimationToken)||0)+1;
@@ -5375,8 +5386,7 @@ function startGachaAnimation(card, type, collectionMachineLevelUp, isCollectionT
     if(!modal||!overlay){gachaAnimationActive=false;return;}
     window.__mbGachaRevealOpen = true;
     overlay.style.display="flex";
-    overlay.style.pointerEvents="none";
-    modal.style.pointerEvents="none";
+    mbSetGachaRevealPointerMode();
     let i=0,flashes=0,speed=80;
     function tick(){
         if(token!==window.__mbGachaAnimationToken) return;
@@ -5390,6 +5400,7 @@ function startGachaAnimation(card, type, collectionMachineLevelUp, isCollectionT
                 : getCardResultHTML(card);
             modal.innerHTML=resultHeading+resultCard+
                 '<button class="btn btn-primary" style="width:100%;padding:12px;margin-top:15px;pointer-events:auto;" onclick="' + finishAction + '">ЗАБРАТЬ</button>';
+            mbSetGachaRevealPointerMode();
             if(typeof sfxCardObtain==="function") sfxCardObtain();
             gachaAnimationActive=false;
             return;
@@ -5403,6 +5414,7 @@ function startGachaAnimation(card, type, collectionMachineLevelUp, isCollectionT
             '" style="font-size:16px;padding:8px 20px;">'+current.rarity+'</div>'+
             '<div style="margin-top:12px;font-size:16px;">💪 '+current.damage+' ❤️ '+current.hp+'</div></div>'+
             '<button class="btn" style="width:100%;padding:8px;margin-top:10px;background:#e74c3c;border:none;color:white;font-weight:bold;pointer-events:auto;" onclick="' + finishAction + '">⏭️ ПРОПУСТИТЬ</button>';
+        mbSetGachaRevealPointerMode();
         i++;flashes++;
         if(flashes>16) speed+=40; else if(flashes>12) speed+=20; else if(flashes>7) speed+=10;
         window.__mbGachaAnimationTimer=setTimeout(tick,speed);
@@ -8071,6 +8083,54 @@ function mbCloseGachaRevealForNavigation() {
     }
     if (window.__mbGachaRevealOpen === true) closeModal();
 }
+
+function mbInstallGachaRevealNavigationFallback() {
+    if (window.__mbGachaRevealNavigationFallbackInstalled) return;
+    window.__mbGachaRevealNavigationFallbackInstalled = true;
+
+    document.addEventListener("click", function(event) {
+        if (window.__mbGachaRevealOpen !== true ||
+            !Number.isFinite(event.clientX) || !Number.isFinite(event.clientY)) return;
+
+        const candidates = document.querySelectorAll(".tab-btn, .sub-tab-btn, #modeToggle > span");
+        let control = null;
+        for (let i = 0; i < candidates.length; i++) {
+            const element = candidates[i];
+            if (!element || element.getClientRects().length === 0) continue;
+            const rect = element.getBoundingClientRect();
+            if (event.clientX >= rect.left && event.clientX <= rect.right &&
+                event.clientY >= rect.top && event.clientY <= rect.bottom) {
+                control = element;
+                break;
+            }
+        }
+        if (!control) return;
+
+        // Native events that already reached the intended control must run normally.
+        if (event.target === control || (event.target && control.contains(event.target))) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+
+        if (control.classList.contains("tab-btn")) {
+            switchTab(control.dataset.tab);
+            return;
+        }
+        if (control.classList.contains("sub-tab-btn")) {
+            let parent = control.parentElement;
+            while (parent && !parent.classList.contains("tab-content")) parent = parent.parentElement;
+            if (parent) switchSubTab(control.dataset.subtab, parent.id);
+            return;
+        }
+        if (control.matches("#modeToggle > span")) {
+            mbCloseGachaRevealForNavigation();
+            setMode(control.dataset.mode);
+        }
+    }, true);
+}
+
+mbInstallGachaRevealNavigationFallback();
 
 function switchTab(tabName) {
     mbCloseGachaRevealForNavigation();
