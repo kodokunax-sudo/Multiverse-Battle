@@ -1487,23 +1487,62 @@ function finishSlotLoad(slot) {
     team = team.filter(i => myCards[i]); if (team.length > 6) team = team.slice(0, 6);
     afkTeam = afkTeam.filter(i => myCards[i]); if (afkTeam.length > 6) afkTeam = afkTeam.slice(0, 6);
     normalizeMainCard();
-    if (!shopRefreshTime || (Date.now() - shopRefreshTime) > 3600000) { refreshShop(); } else { renderShop(); }
-    loadArenaSettings();
-    generateEnemy(); saveAll();
-    processOfflineProgress();
+    if (!shopRefreshTime || (Date.now() - shopRefreshTime) > 3600000) {
+        try { refreshShop(); } catch (error) { console.error("[MB startup] refreshShop:", error); }
+    } else {
+        try { renderShop(); } catch (error) { console.error("[MB startup] renderShop:", error); }
+    }
+    try { loadArenaSettings(); } catch (error) { console.error("[MB startup] loadArenaSettings:", error); }
+    try { generateEnemy(); } catch (error) { console.error("[MB startup] generateEnemy:", error); }
+    try { saveAll(); } catch (error) { console.error("[MB startup] saveAll:", error); }
+    try { processOfflineProgress(); } catch (error) { console.error("[MB startup] processOfflineProgress:", error); }
     if (!challenges.length || !challenges.every(function (challenge) { return challenge && challenge.questVersion === MB_CHALLENGE_VERSION; }) ||
         Date.now() - (lastChallengeReset || 0) >= MB_CHALLENGE_INTERVAL_MS) genChallenges();
-    renderMyCards(); renderTeam(); renderAfkTeam(); renderEnemy(); renderPoints(); renderShop();
-    renderUpgrades(); renderActiveBuffs(); renderDefeatHistory(); renderFreeSpins(); renderAchievements();
-    renderChallenges(); renderBook(); renderCheckpoints(); renderRebirthInfo(); renderRebirthStats();
-    renderEvoTab(); renderGlobalStats(); renderModerControls(); renderSettings(); renderSlotsInGame();
-    renderDailyRewards(); renderPass();
-    if (typeof renderGachaTab === 'function') renderGachaTab();
-    if (typeof renderPowerPoints === 'function') renderPowerPoints();
-    if (typeof renderInventory === 'function') renderInventory();
-    if (typeof renderTeamPresets === 'function') renderTeamPresets();
-    updateLevelDisplay(); updateFatigue(); updateRestBtn(); updateClaimTimer(); setMode(mode);
-    updatePlayerStats(); updateStatusDisplay();
+    // Keep essential HUD elements independent from optional collection/card renderers.
+    try { updateClaimTimer(); } catch (error) { console.error("[MB startup] initial claim timer:", error); }
+    try { renderMyCards(); } catch (error) { console.error("[MB startup] renderMyCards:", error); }
+    try { renderTeam(); } catch (error) {
+        console.error("[MB startup] renderTeam:", error);
+        window.teamDamage = 0;
+        window.teamHpBonus = 0;
+    }
+    try { renderAfkTeam(); } catch (error) { console.error("[MB startup] renderAfkTeam:", error); }
+    try { renderEnemy(); } catch (error) { console.error("[MB startup] renderEnemy:", error); }
+    [
+        ["renderPoints", renderPoints],
+        ["renderShop", renderShop],
+        ["renderUpgrades", renderUpgrades],
+        ["renderActiveBuffs", renderActiveBuffs],
+        ["renderDefeatHistory", renderDefeatHistory],
+        ["renderFreeSpins", renderFreeSpins],
+        ["renderAchievements", renderAchievements],
+        ["renderChallenges", renderChallenges],
+        ["renderBook", renderBook],
+        ["renderCheckpoints", renderCheckpoints],
+        ["renderRebirthInfo", renderRebirthInfo],
+        ["renderRebirthStats", renderRebirthStats],
+        ["renderEvoTab", renderEvoTab],
+        ["renderGlobalStats", renderGlobalStats],
+        ["renderModerControls", renderModerControls],
+        ["renderSettings", renderSettings],
+        ["renderSlotsInGame", renderSlotsInGame],
+        ["renderDailyRewards", renderDailyRewards],
+        ["renderPass", renderPass]
+    ].forEach(function(step) {
+        try { if (typeof step[1] === "function") step[1](); }
+        catch (error) { console.error("[MB startup] " + step[0] + ":", error); }
+    });
+    try { if (typeof renderGachaTab === "function") renderGachaTab(); } catch (error) { console.error("[MB startup] renderGachaTab:", error); }
+    try { if (typeof renderPowerPoints === "function") renderPowerPoints(); } catch (error) { console.error("[MB startup] renderPowerPoints:", error); }
+    try { if (typeof renderInventory === "function") renderInventory(); } catch (error) { console.error("[MB startup] renderInventory:", error); }
+    try { if (typeof renderTeamPresets === "function") renderTeamPresets(); } catch (error) { console.error("[MB startup] renderTeamPresets:", error); }
+    try { updateLevelDisplay(); } catch (error) { console.error("[MB startup] updateLevelDisplay:", error); }
+    try { updateFatigue(); } catch (error) { console.error("[MB startup] updateFatigue:", error); }
+    try { updateRestBtn(); } catch (error) { console.error("[MB startup] updateRestBtn:", error); }
+    try { setMode(mode); } catch (error) { console.error("[MB startup] setMode:", error); }
+    try { updateClaimTimer(); } catch (error) { console.error("[MB startup] final claim timer:", error); }
+    try { updatePlayerStats(); } catch (error) { console.error("[MB startup] final player stats:", error); }
+    try { updateStatusDisplay(); } catch (error) { console.error("[MB startup] updateStatusDisplay:", error); }
     el = document.getElementById("waveNumber"); if (el) el.innerText = wave;
     el = document.getElementById("afkWave"); if (el) el.innerText = wave;
     el = document.getElementById("playerHp"); if (el) el.innerText = Math.floor(playerHp);
@@ -4616,7 +4655,32 @@ function claimCardByTimer() {
     }
 }
 window.claimCardByTimer = claimCardByTimer;
-function updateClaimTimer() { let n = Date.now(), r = (mode !== "moder" && lastCardClaimTime) ? Math.max(0, 7200000 - (n - lastCardClaimTime)) : 0; let d = document.getElementById("claimTimer"); if (d) { if (r <= 0) d.innerHTML = "✅ Можно получать!"; else { let h = Math.floor(r / 3600000), m = Math.floor((r % 3600000) / 60000); d.innerHTML = '⏳ Доступно через: ' + h + 'ч ' + m + 'м'; } } }
+function updateClaimTimer() {
+    var display = document.getElementById("claimTimer");
+    if (!display) return;
+    var now = Date.now();
+    var lastClaim = Number(lastCardClaimTime) || 0;
+    var remaining = mode === "moder" || !lastClaim
+        ? 0
+        : Math.max(0, 7200000 - (now - lastClaim));
+    display.style.display = "block";
+    display.style.visibility = "visible";
+    display.style.minHeight = "20px";
+    display.setAttribute("role", "status");
+    display.setAttribute("aria-live", "polite");
+    if (remaining <= 0) {
+        display.textContent = "✅ Можно получать!";
+        return;
+    }
+    var totalSeconds = Math.ceil(remaining / 1000);
+    var hours = Math.floor(totalSeconds / 3600);
+    var minutes = Math.floor((totalSeconds % 3600) / 60);
+    var seconds = totalSeconds % 60;
+    display.textContent = "⏳ Доступно через: " +
+        String(hours).padStart(2, "0") + ":" +
+        String(minutes).padStart(2, "0") + ":" +
+        String(seconds).padStart(2, "0");
+}
 function checkFreeSpinReset() { let n = Date.now(); if (!lastFreeSpinReset) { lastFreeSpinReset = n; saveAll(); return; } let p = (n - lastFreeSpinReset) / 3600000; if (p >= 24) { let rs = Math.floor(p / 24); freeSpins += rs * 3; lastFreeSpinReset += rs * 86400000; saveAll(); } }
 function useFreeSpin() { if (freeSpins <= 0) return; let c = createCard(getRandomRarity()); if (!c) return; myCards.push(c); freeSpins--; mbRecordChallengeGachaCard(c); saveAll(); renderMyCards(); renderFreeSpins(); sfxCardObtain(); }
 function buySpin() { if (mode !== "moder" && points < 150) return; if (mode !== "moder") points -= 150; let c = createCard(getRandomRarity()); if (!c) return; myCards.push(c); mbRecordChallengeGachaCard(c); saveAll(); renderMyCards(); renderPoints(); sfxCardObtain(); }
@@ -9239,6 +9303,36 @@ function mbInstallMainNavigationHandlers() {
 // Install independently of the large game-startup callback below.
 // An unrelated startup error must not disable navigation controls.
 document.addEventListener("DOMContentLoaded", mbInstallMainNavigationHandlers, { once: true });
+
+document.addEventListener("DOMContentLoaded", function () {
+    if (window.__mbEssentialHudTicker) return;
+    window.__mbEssentialHudTicker = window.setInterval(function () {
+        if (typeof currentSlot === "undefined" || currentSlot < 0) return;
+        try {
+            if (typeof updateClaimTimer === "function") updateClaimTimer();
+        } catch (error) {
+            console.error("[MB HUD] Не удалось обновить таймер получения карты:", error);
+        }
+        try {
+            if (typeof updatePlayerStats === "function") updatePlayerStats();
+        } catch (error) {
+            console.error("[MB HUD] Не удалось обновить характеристики игрока:", error);
+            var damageElement = document.getElementById("playerDamage");
+            var hpElement = document.getElementById("playerHp");
+            var maxHpElement = document.getElementById("playerMaxHp");
+            var fallbackDamage = Number(window.playerFinalDamage);
+            var fallbackMaxHp = Number(window.playerMaxHp);
+            if (!Number.isFinite(fallbackDamage) || fallbackDamage < 1) fallbackDamage = 5;
+            if (!Number.isFinite(fallbackMaxHp) || fallbackMaxHp < 1) fallbackMaxHp = 100;
+            if (damageElement) damageElement.textContent = Math.floor(fallbackDamage);
+            if (maxHpElement) maxHpElement.textContent = Math.floor(fallbackMaxHp);
+            if (hpElement && !Number.isFinite(Number(playerHp))) {
+                playerHp = fallbackMaxHp;
+                hpElement.textContent = Math.floor(playerHp);
+            }
+        }
+    }, 1000);
+}, { once: true });
 
 document.addEventListener("DOMContentLoaded", function () {
     // Keep every visible slot-delete button in sync with the shared cooldown.
