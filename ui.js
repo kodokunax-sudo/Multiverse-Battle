@@ -455,9 +455,10 @@ function renderAfkTeam() {
         if (typeof renderAfkTeamPresets === 'function') renderAfkTeamPresets();
         return;
     } 
-    afkTeam.forEach((idx, s) => { 
-        let cd = myCards[idx]; 
-        if (!cd) return; 
+    afkTeam.forEach((idx, s) => {
+        let cd = myCards[idx];
+        if (!cd) return;
+        if (typeof window.MBEnsureFiniteCardStats === "function") window.MBEnsureFiniteCardStats(cd); 
         let isSeven = cd.name === "Семёрка"; 
         let cvMult = isSeven && hasCompoundV[cd.name] ? 3 : (hasCompoundV[cd.name] ? 1.2 : 1); 
         let cvHpMult = isSeven && hasCompoundV[cd.name] ? 3 : (hasCompoundV[cd.name] ? 1.3 : 1); 
@@ -471,8 +472,10 @@ function renderAfkTeam() {
             if (cd.statusAbility?.type === 'scaleWithWins' && (typeof hasMasteryStatus === 'function' ? hasMasteryStatus(cd) : true)) dmgMult *= (1 + growthBonusFor(cd.statusAbility.value));
         } 
         let masteryMult = cd.gurrenCard === true ? 1 : (typeof getMasteryMult === 'function' ? getMasteryMult(cd) : 1); 
-        let cDmg = Math.floor(cd.damage * dmgMult * cvMult * (skFinger ? 1.5 : 1) * masteryMult); 
-        let cHp = Math.floor(cd.hp * cvHpMult * (skFinger ? 1.4 : 1) * masteryMult); 
+        let cDmg = Math.floor(Number(cd.damage) * dmgMult * cvMult * (skFinger ? 1.5 : 1) * masteryMult);
+        let cHp = Math.floor(Number(cd.hp) * cvHpMult * (skFinger ? 1.4 : 1) * masteryMult);
+        if (!Number.isFinite(cDmg)) cDmg = 0;
+        if (!Number.isFinite(cHp)) cHp = 0;
         d += cDmg; h += cHp; 
         const afkPowerMultiplier = typeof getAfkTeamPowerMultiplier === 'function' ? getAfkTeamPowerMultiplier() : (typeof afkFarmUpgradeLevel !== 'undefined' && afkFarmUpgradeLevel >= 5 ? 1 : 0.8);
         let displayedAfkDmg = mbRoundDisplayedCardStat(Math.floor(cDmg * afkPowerMultiplier), cd.rarity);
@@ -489,8 +492,10 @@ function renderAfkTeam() {
             '</div>' +
         '</div>'; 
     }); 
-    c.innerHTML = html; 
-    const afkPowerMultiplier = typeof getAfkTeamPowerMultiplier === 'function' ? getAfkTeamPowerMultiplier() : (typeof afkFarmUpgradeLevel !== 'undefined' && afkFarmUpgradeLevel >= 5 ? 1 : 0.8);
+    c.innerHTML = html;
+    if (!Number.isFinite(d)) d = 0;
+    if (!Number.isFinite(h)) h = 0;
+    const afkPowerMultiplier = typeof getAfkTeamPowerMultiplier === "function" ? getAfkTeamPowerMultiplier() : (typeof afkFarmUpgradeLevel !== "undefined" && afkFarmUpgradeLevel >= 5 ? 1 : 0.8);
     document.getElementById("afkTotalDamage").innerText = Math.floor(d * afkPowerMultiplier);
     document.getElementById("afkTotalHpBonus").innerText = Math.floor(h * afkPowerMultiplier);
     window.afkTeamDamage = Math.floor(d * afkPowerMultiplier);
