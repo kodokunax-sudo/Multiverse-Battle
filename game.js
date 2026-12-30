@@ -4418,6 +4418,7 @@ function createCard(r, options) {
     let templates = (customCardTemplates[r] || []).filter(function(t) {
         if (!t || t.name === "Белоус") return false;
         if (t.patchId && !(window.MBPatches && window.MBPatches.isUnlocked(t.patchId))) return false;
+        if (t.minWave && mode !== "moder" && (Number(wave) || 1) < Number(t.minWave)) return false;
         if (t.gurrenCard === true && !isPreviewCard && mbHasGurrenCard()) return false;
         if (r === "Звёздная" && !isPreviewCard && mbHasDuplicateStarCharacter(t.name)) return false;
         return true;
@@ -5441,6 +5442,7 @@ window.MBGetGachaOdds = function(type) {
         let templates = (customCardTemplates[rarity] || []).filter(function(template) {
             if (!template || !template.name || template.name === "Белоус") return false;
             if (template.patchId && !(window.MBPatches && window.MBPatches.isUnlocked(template.patchId))) return false;
+            if (template.minWave && mode !== "moder" && (Number(wave) || 1) < Number(template.minWave)) return false;
             if (template.gurrenCard === true && mbHasGurrenCard()) return false;
             if (rarity === "Звёздная" && mbHasDuplicateStarCharacter(template.name)) return false;
             return true;
@@ -6075,6 +6077,7 @@ function skipArenaFight() {
 }
 function createCardFromTemplate(tm, r, options) {
     if (!tm) return null;
+    if (tm.minWave && mode !== "moder" && (Number(wave) || 1) < Number(tm.minWave) && !(options && options.allowExistingGurren === true)) return null;
     if (tm.gurrenCard === true && mbHasGurrenCard() && !(options && options.allowExistingGurren === true)) return null;
     if (r === "Звёздная" && mbHasOwnedStarCharacter()) return null;
     if (tm.patchId && !(window.MBPatches && window.MBPatches.isUnlocked(tm.patchId))) return null;
@@ -7876,9 +7879,9 @@ function submitCode() {
             break;
 
         case "gurrenReplace": {
-            const ordinaryTemplates = customCardTemplates && customCardTemplates["Обычная"];
-            const gurrenTemplate = Array.isArray(ordinaryTemplates)
-                ? ordinaryTemplates.find(function(item) {
+            const secretTemplates = customCardTemplates && customCardTemplates["Секретная"];
+            const gurrenTemplate = Array.isArray(secretTemplates)
+                ? secretTemplates.find(function(item) {
                     return item && item.name === "Гуррен" && item.gurrenCard === true;
                 })
                 : null;
@@ -7895,7 +7898,7 @@ function submitCode() {
             // Разрешено создать новую копию только для замены уже существующего экземпляра.
             const freshGurren = createCardFromTemplate(
                 gurrenTemplate,
-                "Обычная",
+                "Секретная",
                 { allowExistingGurren: existingIndex >= 0 }
             );
             if (!freshGurren) {
