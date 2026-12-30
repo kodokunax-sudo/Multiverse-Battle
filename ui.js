@@ -1999,7 +1999,7 @@ window.MBAnimateCollectionTimedGachaXP = function(details) {
         const destinationY = targetRect.top + targetRect.height * 0.5;
         const dx = destinationX - startX;
         const dy = destinationY - startY;
-        const delay = reducedMotion ? 0 : i * 27 + Math.random() * 90;
+        const delay = reducedMotion ? 0 : i * 17 + Math.random() * 65;
         orb.style.cssText = [
             "position:fixed",
             "left:" + startX + "px",
@@ -2020,7 +2020,7 @@ window.MBAnimateCollectionTimedGachaXP = function(details) {
                 { transform: "translate3d(" + (dx * 0.42) + "px," + (dy - 28 - Math.random() * 42) + "px,0) scale(1.12)", opacity: 1, offset: 0.48 },
                 { transform: "translate3d(" + dx + "px," + dy + "px,0) scale(.16)", opacity: 0.08 }
             ], {
-                duration: 650 + Math.random() * 210,
+                duration: 580 + Math.random() * 150,
                 delay: delay,
                 easing: "cubic-bezier(.18,.72,.24,1)",
                 fill: "forwards"
