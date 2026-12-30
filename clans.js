@@ -2755,7 +2755,7 @@
             .select('id, clan_id, user_id, message, created_at, reply_to_id, edited_at, edit_count, deleted_at, profiles(display_name, avatar_name), reply_to:clan_messages!clan_messages_reply_to_id_fkey(id, user_id, message, deleted_at, profiles(display_name))')
             .eq('clan_id', clanId)
             .order('created_at', { ascending: false })
-            .limit(60);
+            .limit(140);
         if (result.error) throw result.error;
         renderChatMessages((result.data || []).slice().reverse());
     }
@@ -2893,7 +2893,7 @@
             var delta = new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
             return delta || String(a.id).localeCompare(String(b.id), 'en', { numeric: true });
         });
-        globalChatMessages = merged.slice(-80);
+        globalChatMessages = merged.slice(-50);
     }
 
     async function loadGlobalChatMessages() {
@@ -2903,7 +2903,7 @@
             .select('id, user_id, sender_name, avatar_name, message, created_at, reply_to_id, edited_at, edit_count, deleted_at, reply_to:global_chat_messages!global_chat_messages_reply_to_id_fkey(id, user_id, sender_name, message, deleted_at)')
             .order('created_at', { ascending: false })
             .order('id', { ascending: false })
-            .limit(80);
+            .limit(50);
         if (result.error) throw result.error;
         if (!currentUser || currentUser.id !== userId) return;
         mergeGlobalChatMessages((result.data || []).slice().reverse());
