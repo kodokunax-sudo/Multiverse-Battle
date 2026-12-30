@@ -174,7 +174,8 @@ function renderMyCards() {
     mbRenderCollectionPagination(filtered.length);
 
     // Build rich card markup only for the current page, not for the whole inventory.
-    c.innerHTML = pageCards.map(({ cd, idx }) => { 
+    c.innerHTML = pageCards.map(({ cd, idx }) => {
+        if (typeof window.MBEnsureFiniteCardStats === "function") window.MBEnsureFiniteCardStats(cd);
         let isSeven = cd.name === "Семёрка"; 
         let cvMult = isSeven && hasCompoundV[cd.name] ? 3 : (hasCompoundV[cd.name] ? 1.2 : 1); 
         let cvHpMult = isSeven && hasCompoundV[cd.name] ? 3 : (hasCompoundV[cd.name] ? 1.3 : 1); 
@@ -186,8 +187,10 @@ function renderMyCards() {
         if (cd.ability?.type === 'scaleWithWins' && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) dmgMult *= (1 + growthBonusFor(cd.ability.value)); 
         if (cd.statusAbility?.type === 'scaleWithWins' && (typeof hasMasteryStatus === 'function' ? hasMasteryStatus(cd) : true)) dmgMult *= (1 + growthBonusFor(cd.statusAbility.value)); 
         let masteryMult = cd.gurrenCard === true ? 1 : (typeof getMasteryMult === 'function' ? getMasteryMult(cd) : 1);
-        let dmg = Math.floor(cd.damage * dmgMult * cvMult * (skFinger ? 1.5 : 1) * masteryMult); 
-        let hp = Math.floor(cd.hp * cvHpMult * (skFinger ? 1.4 : 1) * masteryMult); 
+        let dmg = Math.floor(Number(cd.damage) * dmgMult * cvMult * (skFinger ? 1.5 : 1) * masteryMult);
+        let hp = Math.floor(Number(cd.hp) * cvHpMult * (skFinger ? 1.4 : 1) * masteryMult);
+        if (!Number.isFinite(dmg)) dmg = 0;
+        if (!Number.isFinite(hp)) hp = 0; 
         let displayedDmg = mbRoundDisplayedCardStat(dmg, cd.rarity);
         let displayedHp = mbRoundDisplayedCardStat(hp, cd.rarity);
         // Показываем арт именно на карточке персонажа, если для него есть запись в images.js.
@@ -292,9 +295,10 @@ function renderTeam() {
         if (typeof renderTeamPresets === 'function') renderTeamPresets();
         return; 
     } 
-    team.forEach((idx, s) => { 
-        let cd = myCards[idx]; 
-        if (!cd) return; 
+    team.forEach((idx, s) => {
+        let cd = myCards[idx];
+        if (!cd) return;
+        if (typeof window.MBEnsureFiniteCardStats === "function") window.MBEnsureFiniteCardStats(cd); 
         let isMain = (s === mainCardIndex);
         let isSeven = cd.name === "Семёрка"; 
         let cvMult = isSeven && hasCompoundV[cd.name] ? 3 : (hasCompoundV[cd.name] ? 1.2 : 1); 
@@ -307,9 +311,11 @@ function renderTeam() {
         if (cd.ability?.type === 'scaleWithWins' && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) dmgMult *= (1 + growthBonusFor(cd.ability.value)); 
         if (cd.statusAbility?.type === 'scaleWithWins' && (typeof hasMasteryStatus === 'function' ? hasMasteryStatus(cd) : true)) dmgMult *= (1 + growthBonusFor(cd.statusAbility.value)); 
         let masteryMult = cd.gurrenCard === true ? 1 : (typeof getMasteryMult === 'function' ? getMasteryMult(cd) : 1);
-        let cDmg = Math.floor(cd.damage * dmgMult * cvMult * (skFinger ? 1.5 : 1) * masteryMult); 
+        let cDmg = Math.floor(Number(cd.damage) * dmgMult * cvMult * (skFinger ? 1.5 : 1) * masteryMult);
         // Keep fractional HP internally so small per-win growth is not discarded per card.
-        let cHp = cd.hp * cvHpMult * (skFinger ? 1.4 : 1) * masteryMult; 
+        let cHp = Number(cd.hp) * cvHpMult * (skFinger ? 1.4 : 1) * masteryMult;
+        if (!Number.isFinite(cDmg)) cDmg = 0;
+        if (!Number.isFinite(cHp)) cHp = 0; 
         let cSpd = cd.speed || 0.5;
         if (cd.ability?.type === 'copyEnemyChance' && currentEnemy && Math.random() < cd.ability.chance && (typeof hasMasteryAbility === 'function' ? hasMasteryAbility(cd) : true)) { 
             cDmg = currentEnemy.damage; cHp = currentEnemy.hp; 
@@ -367,8 +373,10 @@ function renderTeam() {
         '</div>'; 
     }); 
     c.innerHTML = html; 
-    document.getElementById("totalDamage").innerText = d; 
-    document.getElementById("totalHpBonus").innerText = Math.floor(h); 
+    if (!Number.isFinite(d)) d = 0;
+    if (!Number.isFinite(h)) h = 0;
+    document.getElementById("totalDamage").innerText = d;
+    document.getElementById("totalHpBonus").innerText = Math.floor(h);
     window.teamDamage = d; window.teamHpBonus = h; 
     
     if (team.length > 0 && mainCardIndex >= 0 && mainCardIndex < team.length) {
