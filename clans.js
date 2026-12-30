@@ -2643,6 +2643,124 @@
         renderChatReplyPreview(kind);
     }
 
+    function closeChatMessageActionMenu() {
+        var overlay = byId('mbChatMessageActionOverlay');
+        if (overlay) overlay.remove();
+    }
+
+    function showChatMessageActionMenu(kind, item) {
+        if (!currentUser || !item || String(item.user_id) !== String(currentUser.id) || item.deleted_at) return;
+        closeChatMessageActionMenu();
+
+        var overlay = node('div', 'mb-chat-action-overlay');
+        overlay.id = 'mbChatMessageActionOverlay';
+        overlay.setAttribute('role', 'presentation');
+        var dialog = node('section', 'mb-chat-action-dialog');
+        dialog.setAttribute('role', 'dialog');
+        dialog.setAttribute('aria-modal', 'true');
+        dialog.setAttribute('aria-labelledby', 'mbChatMessageActionTitle');
+        var title = node('strong', '', 'Действия с сообщением');
+        title.id = 'mbChatMessageActionTitle';
+        var caption = node('p', '', 'Что сделать с этим сообщением?');
+        var editButton = actionButton('✎ Изменить сообщение', 'mb-chat-action-choice', function () {
+            closeChatMessageActionMenu();
+            editChatMessage(kind, item);
+        });
+        var deleteButton = actionButton('Удалить сообщение', 'mb-chat-action-choice danger', function () {
+            closeChatMessageActionMenu();
+            deleteChatMessage(kind, item);
+        });
+        var cancelButton = actionButton('Отмена', 'mb-chat-action-cancel', closeChatMessageActionMenu);
+        dialog.appendChild(title);
+        dialog.appendChild(caption);
+        dialog.appendChild(editButton);
+        dialog.appendChild(deleteButton);
+        dialog.appendChild(cancelButton);
+        overlay.appendChild(dialog);
+        overlay.addEventListener('click', function (event) {
+            if (event.target === overlay) closeChatMessageActionMenu();
+        });
+        document.addEventListener('keydown', function onEscape(event) {
+            if (event.key !== 'Escape') return;
+            closeChatMessageActionMenu();
+            document.removeEventListener('keydown', onEscape);
+        });
+        document.body.appendChild(overlay);
+        cancelButton.focus();
+    }
+
+    function attachChatMessageGestures(row, item, kind, mine) {
+        if (!row) return;
+        row.style.touchAction = 'pan-y';
+        row.style.transition = 'transform 150ms ease';
+        var startX = 0;
+        var startY = 0;
+        var pointerActive = false;
+        var lastTapAt = 0;
+        var lastTapX = 0;
+        var lastTapY = 0;
+
+        row.addEventListener('pointerdown', function (event) {
+            if (event.isPrimary === false || (event.pointerType === 'mouse' && event.button !== 0)) return;
+            if (event.target && event.target.closest && event.target.closest('button, a, input, textarea')) return;
+            startX = event.clientX;
+            startY = event.clientY;
+            pointerActive = true;
+        }, { passive: true });
+
+        row.addEventListener('pointermove', function (event) {
+            if (!pointerActive) return;
+            var dx = event.clientX - startX;
+            var dy = event.clientY - startY;
+            if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+                pointerActive = false;
+                row.style.transform = '';
+                return;
+            }
+            if (dx > 8) {
+                row.style.transition = 'none';
+                row.style.transform = 'translateX(' + Math.min(82, dx) + 'px)';
+            }
+        }, { passive: true });
+
+        function finishPointer(event, cancelled) {
+            if (!pointerActive) return;
+            pointerActive = false;
+            var dx = event.clientX - startX;
+            var dy = event.clientY - startY;
+            row.style.transition = 'transform 150ms ease';
+            row.style.transform = '';
+
+            if (cancelled) return;
+            if (dx >= 58 && dx > Math.abs(dy) * 1.3) {
+                row.classList.add('chat-swipe-replied');
+                window.setTimeout(function () { row.classList.remove('chat-swipe-replied'); }, 360);
+                setChatReplyTarget(kind, item);
+                return;
+            }
+            if (Math.abs(dx) > 12 || Math.abs(dy) > 12) return;
+
+            var now = Date.now();
+            var closeToLastTap = Math.hypot(event.clientX - lastTapX, event.clientY - lastTapY) <= 38;
+            if (mine && !item.deleted_at && now - lastTapAt <= 420 && closeToLastTap) {
+                lastTapAt = 0;
+                showChatMessageActionMenu(kind, item);
+                return;
+            }
+            lastTapAt = now;
+            lastTapX = event.clientX;
+            lastTapY = event.clientY;
+        }
+
+        row.addEventListener('pointerup', function (event) { finishPointer(event, false); }, { passive: true });
+        row.addEventListener('pointercancel', function (event) { finishPointer(event, true); }, { passive: true });
+        row.addEventListener('lostpointercapture', function () {
+            pointerActive = false;
+            row.style.transition = 'transform 150ms ease';
+            row.style.transform = '';
+        });
+    }
+
     async function editChatMessage(kind, item) {
         if (!currentUser || String(item.user_id) !== String(currentUser.id) || item.deleted_at) return;
         var original = String(item.message || '');
@@ -2695,23 +2813,6 @@
             if (kind === 'global') setGlobalChatState(friendlyError(error), true);
             else setChatState(friendlyError(error), true);
         }
-    }
-
-    function appendChatMessageActions(body, item, kind, mine) {
-        if (item.deleted_at) return;
-        var actions = node('div', 'clan-chat-message-actions');
-        actions.appendChild(actionButton('↩ Ответить', 'clan-chat-action', function () {
-            setChatReplyTarget(kind, item);
-        }));
-        if (mine) {
-            actions.appendChild(actionButton('✎ Изменить', 'clan-chat-action', function () {
-                editChatMessage(kind, item);
-            }));
-            actions.appendChild(actionButton('Удалить', 'clan-chat-action clan-chat-action-danger', function () {
-                deleteChatMessage(kind, item);
-            }));
-        }
-        body.appendChild(actions);
     }
 
     function setChatState(message, failed) {
@@ -2768,9 +2869,9 @@
             body.appendChild(meta);
             appendChatReplyQuote(body, item, 'clan');
             body.appendChild(node('div', 'clan-chat-text' + (item.deleted_at ? ' deleted' : ''), item.deleted_at ? 'Сообщение удалено' : (item.message || '')));
-            appendChatMessageActions(body, item, 'clan', mine);
             messageRow.appendChild(avatar);
             messageRow.appendChild(body);
+            attachChatMessageGestures(messageRow, item, 'clan', mine);
             container.appendChild(messageRow);
         });
         container.scrollTop = nearBottom ? container.scrollHeight : oldScrollTop;
@@ -2904,9 +3005,9 @@
         body.appendChild(meta);
         appendChatReplyQuote(body, item, 'global');
         body.appendChild(node('div', 'clan-chat-text' + (item.deleted_at ? ' deleted' : ''), item.deleted_at ? 'Сообщение удалено' : (item.message || '')));
-        appendChatMessageActions(body, item, 'global', mine);
         row.appendChild(avatar);
         row.appendChild(body);
+        attachChatMessageGestures(row, item, 'global', mine);
         return row;
     }
 
