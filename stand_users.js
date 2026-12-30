@@ -130,7 +130,7 @@
             state.johnnyHorseSetSpeed = ctxB.setHeartSpeed;
             state.johnnyHorseMounted = false;
         }
-        var wantedSpeed = state.johnnyHorseMounted ? 3 : 1;
+        var wantedSpeed = state.johnnyHorseMounted ? 5 : 1;
         var currentSpeed = Number(ctxB.getHeartSpeed());
         if (!Number.isFinite(currentSpeed) || Math.abs(currentSpeed - wantedSpeed) > 0.001) {
             try { ctxB.setHeartSpeed(wantedSpeed); } catch (e) { return null; }
@@ -164,11 +164,11 @@
             return;
         }
         state.johnnyHorseMounted = !state.johnnyHorseMounted;
-        var speed = state.johnnyHorseMounted ? 3 : 1;
+        var speed = state.johnnyHorseMounted ? 5 : 1;
         ctxB.setHeartSpeed(speed);
         if (typeof window.showFloatingText === "function") {
             window.showFloatingText(
-                state.johnnyHorseMounted ? "🐎 ДЖОННИ СЕЛ НА ЛОШАДЬ · СКОРОСТЬ 3" : "🚶 ДЖОННИ СПЕШИЛСЯ · СКОРОСТЬ 1",
+                state.johnnyHorseMounted ? "🐎 ДЖОННИ СЕЛ НА ЛОШАДЬ · СКОРОСТЬ 5" : "🚶 ДЖОННИ СПЕШИЛСЯ · СКОРОСТЬ 1",
                 state.johnnyHorseMounted ? "#d9bd69" : "#b9d8f3"
             );
         }
@@ -435,13 +435,13 @@
                 var horseMounted = state.johnnyHorseMounted === true;
                 btn.style.display = "block";
                 btn.disabled = false;
-                btn.textContent = horseMounted ? "🐎 СПЕШИТЬСЯ · ×3" : "🐎 ОСЕДЛАТЬ ЛОШАДЬ · ×1";
+                btn.textContent = horseMounted ? "🐎 СПЕШИТЬСЯ · ×5" : "🐎 ОСЕДЛАТЬ ЛОШАДЬ · ×1";
                 btn.title = horseMounted
-                    ? "Джонни верхом. Скорость: 3. Нажми SUPER, чтобы спешиться."
+                    ? "Джонни верхом. Скорость: 5. Нажми SUPER, чтобы спешиться."
                     : "Джонни пешком. Скорость: 1. Нажми SUPER, чтобы сесть на лошадь.";
                 if (buffStatus) {
                     buffStatus.style.display = "block";
-                    buffStatus.textContent = horseMounted ? "🐎 ВЕРХОМ · СКОРОСТЬ 3" : "🚶 ПЕШКОМ · СКОРОСТЬ 1";
+                    buffStatus.textContent = horseMounted ? "🐎 ВЕРХОМ · СКОРОСТЬ 5" : "🚶 ПЕШКОМ · СКОРОСТЬ 1";
                     buffStatus.style.borderColor = "#c5a75d";
                 }
                 btn.style.background = horseMounted
