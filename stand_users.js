@@ -43,7 +43,6 @@
     STAND_PROFILES["Нарцисо Анасуй (Diver Down)"] = { stand: "Diver Down", color: "#f0a4aa", speed: 1.16, damageFactor: 0.21, arenaDamageMult: 0.92, radius: 12, trait: "Внутренний удар: плотный защитный контур" };
     STAND_PROFILES["Диего Брандо (Scary Monsters)"] = { stand: "Scary Monsters", color: "#e0c27b", speed: 1.23, damageFactor: 0.3, arenaDamageMult: 0.95, radius: 11, trait: "Динозавр: высокая скорость" };
     STAND_PROFILES["Винегар Доппио"] = { stand: "Epitaph", color: "#bc8fff", speed: 1.12, damageFactor: 0.2, arenaDamageMult: 0.92, radius: 12, trait: "Предвидение: снижает получаемый урон" };
-    STAND_PROFILES["Джонни Джостар (Tusk Act 2)"] = { stand: "Tusk ACT 2", color: "#87c4ff", speed: 1.14, damageFactor: 0.24, arenaDamageMult: 0.94, radius: 11, trait: "Спираль: быстрый и плотный хитбокс" };
     STAND_PROFILES["Рай Маме́дзуку (Doggy Style)"] = { stand: "Doggy Style", color: "#a6c1a0", speed: 1.09, damageFactor: 0.27, arenaDamageMult: 0.95, radius: 13, trait: "Разделение тела: широкий защитный контур" };
     STAND_PROFILES["Пако Лабурентес (The Hustle)"] = { stand: "The Hustle", color: "#e7b36d", speed: 1.12, damageFactor: 0.22, arenaDamageMult: 0.93, radius: 11, trait: "Мышечная броня: стенд хорошо гасит удары" };
     STAND_PROFILES["Джодио Джостар (November Rain)"] = { stand: "November Rain", color: "#9a9eea", speed: 1.18, damageFactor: 0.25, arenaDamageMult: 0.94, radius: 12, trait: "Тяжёлые капли: большая зона перехвата" };
@@ -60,15 +59,12 @@
     STAND_PROFILES["Уэзер Репорт (часть 6)"] = { stand: "Weather Report", color: "#9de8ef", speed: 1.13, damageFactor: 0.22, arenaDamageMult: 0.93, radius: 13, trait: "Погода: расширенная область перехвата" };
     STAND_PROFILES["Энрико Пуччи (Whitesnake)"] = { stand: "Whitesnake", color: "#d1c8ff", speed: 1.1, damageFactor: 0.19, arenaDamageMult: 0.91, radius: 12, trait: "Извлечение дисков: сильная защита" };
     STAND_PROFILES["Джироламо Джеппели (Gyro Zeppeli)"] = { stand: "Ball Breaker", color: "#d8c08a", speed: 1.2, damageFactor: 0.29, arenaDamageMult: 0.95, radius: 10, trait: "Золотое вращение: высокая скорость" };
-    STAND_PROFILES["Джонни Джостар (Tusk Act 3)"] = { stand: "Tusk ACT 3", color: "#8ac4ff", speed: 1.18, damageFactor: 0.22, arenaDamageMult: 0.92, radius: 12, trait: "Пространственные отверстия: защита + скорость" };
     STAND_PROFILES["Фанни Валентайн (D4C)"] = { stand: "Dirty Deeds Done Dirt Cheap", color: "#e7a8b7", speed: 1.13, damageFactor: 0.18, arenaDamageMult: 0.91, radius: 13, trait: "Параллельные миры: очень крепкий стенд" };
     STAND_PROFILES["Джоске Хигашиката (JoJolion: Soft & Wet)"] = { stand: "Soft & Wet", color: "#91c9e8", speed: 1.17, damageFactor: 0.21, arenaDamageMult: 0.92, radius: 12, trait: "Пузырьки: снижение урона и разгон" };
     STAND_PROFILES["Джобин Хигашиката (Speed King)"] = { stand: "Speed King", color: "#f59b5f", speed: 1.22, damageFactor: 0.27, arenaDamageMult: 0.94, radius: 10, trait: "Тепло: скоростной стенд" };
     STAND_PROFILES["Диего Брандо (The World)"] = { stand: "The World (Diego)", color: "#e5edff", speed: 1.25, damageFactor: 0.23, arenaDamageMult: 0.92, radius: 11, trait: "Альтернативная остановка: высокий разгон" };
     STAND_PROFILES["Энрико Пуччи (C-Moon)"] = { stand: "C-Moon", color: "#99c9ff", speed: 1.17, damageFactor: 0.19, arenaDamageMult: 0.91, radius: 13, trait: "Гравитация: широкая зона и мощный блок" };
-    STAND_PROFILES["Джонни Джостар (Tusk Act 1)"] = { stand: "Tusk ACT 1", color: "#9dbdfd", speed: 1.08, damageFactor: 0.31, arenaDamageMult: 0.96, radius: 10, trait: "Спираль I: лёгкое ускорение" };
     // GER uses its own permanent Golden Heart AI in gold_experience.js, not the generic stand toggle.
-    STAND_PROFILES["Джонни Джостар (Tusk Act 4)"] = { stand: "Tusk ACT 4", color: "#8ea8ff", speed: 1.21, damageFactor: 0.17, arenaDamageMult: 0.9, radius: 13, trait: "Бесконечное вращение: высокий блок урона" };
     STAND_PROFILES["Тору (Wonder of U)"] = { stand: "Wonder of U", color: "#c8b2e6", speed: 1.07, damageFactor: 0.17, arenaDamageMult: 0.9, radius: 14, trait: "Катастрофа: защита и максимальный радиус" };
 
     var state = window.__mbStandUserState || {
@@ -78,12 +74,102 @@
         restoreSpeed: null,
         originalSpeed: null,
         contextType: null,
-        lastRegenAt: 0
+        lastRegenAt: 0,
+        johnnyHorseMounted: false,
+        johnnyHorseCardName: null,
+        johnnyHorseContextType: null,
+        johnnyHorseOriginalSpeed: null,
+        johnnyHorseSetSpeed: null
     };
     window.__mbStandUserState = state;
+    if (typeof state.johnnyHorseMounted !== "boolean") state.johnnyHorseMounted = false;
+    if (typeof state.johnnyHorseCardName === "undefined") state.johnnyHorseCardName = null;
+    if (typeof state.johnnyHorseContextType === "undefined") state.johnnyHorseContextType = null;
+    if (typeof state.johnnyHorseOriginalSpeed === "undefined") state.johnnyHorseOriginalSpeed = null;
+    if (typeof state.johnnyHorseSetSpeed === "undefined") state.johnnyHorseSetSpeed = null;
 
     function mainCard() {
         return typeof window.getMainCard === "function" ? window.getMainCard() : null;
+    }
+
+    function isJohnnyHorseCard(card) {
+        return !!(card && /^Джонни Джостар \(Tusk Act [1-4]\)$/.test(String(card.name || "")));
+    }
+
+    function deactivateJohnnyHorse() {
+        var setSpeed = state.johnnyHorseSetSpeed;
+        var originalSpeed = Number(state.johnnyHorseOriginalSpeed);
+        if (typeof setSpeed === "function" && Number.isFinite(originalSpeed) && originalSpeed > 0) {
+            try { setSpeed(originalSpeed); } catch (e) {}
+        }
+        state.johnnyHorseMounted = false;
+        state.johnnyHorseCardName = null;
+        state.johnnyHorseContextType = null;
+        state.johnnyHorseOriginalSpeed = null;
+        state.johnnyHorseSetSpeed = null;
+    }
+
+    function syncJohnnyHorse(card) {
+        if (!isJohnnyHorseCard(card)) return null;
+        var ctxB = currentContext();
+        if (!ctxB || typeof ctxB.getHeartSpeed !== "function" || typeof ctxB.setHeartSpeed !== "function") return null;
+        var contextType = String(ctxB.type || "unknown");
+        if (state.johnnyHorseCardName &&
+            (state.johnnyHorseCardName !== card.name || state.johnnyHorseContextType !== contextType)) {
+            deactivateJohnnyHorse();
+        }
+        if (!state.johnnyHorseCardName) {
+            var originalSpeed = Number(ctxB.getHeartSpeed());
+            if (!Number.isFinite(originalSpeed) || originalSpeed <= 0) return null;
+            state.johnnyHorseCardName = card.name;
+            state.johnnyHorseContextType = contextType;
+            state.johnnyHorseOriginalSpeed = originalSpeed;
+            state.johnnyHorseSetSpeed = ctxB.setHeartSpeed;
+            state.johnnyHorseMounted = false;
+        }
+        var wantedSpeed = state.johnnyHorseMounted ? 3 : 1;
+        var currentSpeed = Number(ctxB.getHeartSpeed());
+        if (!Number.isFinite(currentSpeed) || Math.abs(currentSpeed - wantedSpeed) > 0.001) {
+            try { ctxB.setHeartSpeed(wantedSpeed); } catch (e) { return null; }
+        }
+        return ctxB;
+    }
+
+    function toggleJohnnyHorse() {
+        var card = mainCard();
+        var combat = inCombat();
+        if (!combat.active || !isJohnnyHorseCard(card)) return;
+        if (combat.arena && typeof arenaPhase !== "undefined" && arenaPhase === "attack") {
+            if (typeof window.showFloatingText === "function") window.showFloatingText("⚔️ СНАЧАЛА ЗАКОНЧИ АТАКУ!", "#ffdd00");
+            return;
+        }
+        var bossTestUltimate = !!(window.__mbBossTestMode && window.__mbBossTestAbilityMode === "ultimate");
+        if (!bossTestUltimate) {
+            var hasMastery = combat.unique
+                ? (typeof window.hasMasteryUniqueSuper !== "function" || window.hasMasteryUniqueSuper(card))
+                : (typeof window.hasMasterySuper !== "function" || window.hasMasterySuper(card));
+            if (!hasMastery) {
+                if (typeof window.showFloatingText === "function") {
+                    window.showFloatingText(combat.unique ? "Нужно мастерство 6★ для уникального босса!" : "Нужно мастерство 5★!", "#ff3333");
+                }
+                return;
+            }
+        }
+        var ctxB = syncJohnnyHorse(card);
+        if (!ctxB) {
+            if (typeof window.showFloatingText === "function") window.showFloatingText("Не удалось переключить режим лошади.", "#ff7777");
+            return;
+        }
+        state.johnnyHorseMounted = !state.johnnyHorseMounted;
+        var speed = state.johnnyHorseMounted ? 3 : 1;
+        ctxB.setHeartSpeed(speed);
+        if (typeof window.showFloatingText === "function") {
+            window.showFloatingText(
+                state.johnnyHorseMounted ? "🐎 ДЖОННИ СЕЛ НА ЛОШАДЬ · СКОРОСТЬ 3" : "🚶 ДЖОННИ СПЕШИЛСЯ · СКОРОСТЬ 1",
+                state.johnnyHorseMounted ? "#d9bd69" : "#b9d8f3"
+            );
+        }
+        if (typeof window.updateSuperButton === "function") window.updateSuperButton();
     }
 
     function isStandUser(card) {
@@ -96,10 +182,11 @@
             card.dioGiftVariant === true) return false;
         var isJoJo = String(card.universe || "").toLowerCase() === "jojo" ||
             String(card.patchId || "").toLowerCase() === "jojo";
-        return isJoJo && !!STAND_PROFILES[String(card.name || "")];
+        return isJoJo && (isJohnnyHorseCard(card) || !!STAND_PROFILES[String(card.name || "")]);
     }
 
     function getStandInfo(card) {
+        if (isJohnnyHorseCard(card)) return null;
         var profile = card && STAND_PROFILES[String(card.name || "")];
         if (!profile) return null;
         return profile;
@@ -130,7 +217,7 @@
 
     function isActiveForCurrentCard() {
         var card = mainCard();
-        return !!(state.active && card && isStandUser(card) && card.name === state.cardName);
+        return !!(state.active && card && !isJohnnyHorseCard(card) && isStandUser(card) && card.name === state.cardName);
     }
 
     function deactivateStand() {
@@ -153,6 +240,10 @@
         var card = mainCard();
         var combat = inCombat();
         if (!combat.active || !isStandUser(card)) return;
+        if (isJohnnyHorseCard(card)) {
+            toggleJohnnyHorse();
+            return;
+        }
 
         if (combat.arena && typeof arenaPhase !== "undefined" && arenaPhase === "attack") {
             if (typeof window.showFloatingText === "function") window.showFloatingText("⚔️ СНАЧАЛА ЗАКОНЧИ АТАКУ!", "#ffdd00");
@@ -275,8 +366,12 @@
         return Math.max(1, Math.floor(base * factor));
     };
     window.toggleStandUser = toggleStand;
+    window.toggleJohnnyHorse = toggleJohnnyHorse;
     window.renderStandUser = renderStand;
-    window.resetStandUser = deactivateStand;
+    window.resetStandUser = function () {
+        deactivateJohnnyHorse();
+        deactivateStand();
+    };
     window.MBIsStandUserCard = isStandUser;
     window.MBGetStandUserInfo = getStandInfo;
 
@@ -307,6 +402,11 @@
             var result = originalUpdateSuperButton.apply(this, arguments);
             var card = mainCard();
             var combat = inCombat();
+            if (state.johnnyHorseCardName &&
+                (!combat.active || !isJohnnyHorseCard(card) || card.name !== state.johnnyHorseCardName)) {
+                deactivateJohnnyHorse();
+            }
+            if (combat.active && isJohnnyHorseCard(card)) syncJohnnyHorse(card);
             var btn = document.getElementById("superBtn");
             var buffStatus = document.getElementById("standBuffStatus");
             if (!btn || !isStandUser(card) || !combat.active) { if (buffStatus) buffStatus.style.display = "none"; return result; }
@@ -319,6 +419,36 @@
             if (!hasMastery) {
                 btn.style.display = "none";
                 if (buffStatus) buffStatus.style.display = "none";
+                return result;
+            }
+
+            if (isJohnnyHorseCard(card)) {
+                var horseReadyContext = syncJohnnyHorse(card);
+                if (!horseReadyContext) {
+                    btn.style.display = "none";
+                    if (buffStatus) buffStatus.style.display = "none";
+                    return result;
+                }
+                var horseMounted = state.johnnyHorseMounted === true;
+                btn.style.display = "block";
+                btn.disabled = false;
+                btn.textContent = horseMounted ? "🐎 СПЕШИТЬСЯ · ×3" : "🐎 ОСЕДЛАТЬ ЛОШАДЬ · ×1";
+                btn.title = horseMounted
+                    ? "Джонни верхом. Скорость: 3. Нажми SUPER, чтобы спешиться."
+                    : "Джонни пешком. Скорость: 1. Нажми SUPER, чтобы сесть на лошадь.";
+                if (buffStatus) {
+                    buffStatus.style.display = "block";
+                    buffStatus.textContent = horseMounted ? "🐎 ВЕРХОМ · СКОРОСТЬ 3" : "🚶 ПЕШКОМ · СКОРОСТЬ 1";
+                    buffStatus.style.borderColor = "#c5a75d";
+                }
+                btn.style.background = horseMounted
+                    ? "linear-gradient(135deg,#d4bd73,#7b6333)"
+                    : "linear-gradient(135deg,#8ab9df,#365d89)";
+                btn.style.animation = horseMounted ? "none" : "superPulse 2s infinite";
+                var horseBtn2 = document.getElementById("superBtn2");
+                var horseBtnDeactivate = document.getElementById("superBtnDeactivate");
+                if (horseBtn2) horseBtn2.style.display = "none";
+                if (horseBtnDeactivate) horseBtnDeactivate.style.display = "none";
                 return result;
             }
 
@@ -346,6 +476,7 @@
     var originalResetAllSupers = window.resetAllSupers;
     if (typeof originalResetAllSupers === "function") {
         window.resetAllSupers = function () {
+            deactivateJohnnyHorse();
             deactivateStand();
             return originalResetAllSupers.apply(this, arguments);
         };
