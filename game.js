@@ -8781,6 +8781,50 @@ window.MBGameCards = {
     }
 };
 
+function mbInstallMainNavigationHandlers() {
+    if (window.__mbMainNavigationHandlersInstalled) return;
+    window.__mbMainNavigationHandlersInstalled = true;
+
+    // Delegate navigation from document so a failure elsewhere in startup
+    // cannot leave the main tabs and mode switch without handlers.
+    document.addEventListener("click", function(event) {
+        var target = event.target;
+        if (!(target instanceof Element)) target = target && target.parentElement;
+        if (!target) return;
+
+        var tabButton = target.closest(".tab-btn");
+        if (tabButton) {
+            if (tabButton.disabled) return;
+            event.preventDefault();
+            switchTab(tabButton.dataset.tab);
+            return;
+        }
+
+        var subTabButton = target.closest(".sub-tab-btn");
+        if (subTabButton) {
+            var parent = subTabButton.parentElement;
+            while (parent && !parent.classList.contains("tab-content")) {
+                parent = parent.parentElement;
+            }
+            if (!parent || subTabButton.disabled) return;
+            event.preventDefault();
+            switchSubTab(subTabButton.dataset.subtab, parent.id);
+            return;
+        }
+
+        var modeButton = target.closest("#modeToggle > span");
+        if (modeButton) {
+            event.preventDefault();
+            mbCloseGachaRevealForNavigation();
+            setMode(modeButton.dataset.mode);
+        }
+    }, true);
+}
+
+// Install independently of the large game-startup callback below.
+// An unrelated startup error must not disable navigation controls.
+document.addEventListener("DOMContentLoaded", mbInstallMainNavigationHandlers, { once: true });
+
 document.addEventListener("DOMContentLoaded", function () {
     // Keep every visible slot-delete button in sync with the shared cooldown.
     mbRefreshSlotDeleteButtons();
@@ -8864,9 +8908,6 @@ document.addEventListener("DOMContentLoaded", function () {
     let submitCodeBtn = document.getElementById("submitCodeBtn"); if (submitCodeBtn) submitCodeBtn.addEventListener("click", submitCode);
     let doRebirthBtn = document.getElementById("doRebirthBtn"); if (doRebirthBtn) doRebirthBtn.addEventListener("click", doRebirth);
     let goWaveBtn = document.getElementById("goWaveBtn"); if (goWaveBtn) goWaveBtn.addEventListener("click", goToWave);
-    document.querySelectorAll(".tab-btn").forEach(function (btn) { btn.addEventListener("click", function () { switchTab(this.dataset.tab); }); });
-    document.querySelectorAll(".sub-tab-btn").forEach(function (btn) { btn.addEventListener("click", function () { var parent = this.parentElement; while (parent && !parent.classList.contains("tab-content")) { parent = parent.parentElement; } if (!parent) return; switchSubTab(this.dataset.subtab, parent.id); }); });
-    document.querySelectorAll(".toggle span").forEach(function (s) { s.addEventListener("click", function () { setMode(this.dataset.mode); }); });
     let moderEl = document.querySelector('.toggle span[data-mode="moder"]'); if (moderEl && !moderUnlocked) moderEl.style.display = "none";
     setTimeout(hideFreeSpinsUI, 100);
     setInterval(function () { 
