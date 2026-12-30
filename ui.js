@@ -202,6 +202,10 @@ function renderMyCards() {
         let giftRibbon = isDioGift ? '<div class="dio-gift-ribbon">✦ ПЕРСОНАЛЬНЫЙ ПОДАРОК ✦</div>' : '';
         let giftEdition = isDioGift ? '<div class="dio-gift-edition">ОСЛАБЛЕННАЯ ВЕРСИЯ</div>' : '';
         let giftSeal = isDioGift ? '<div class="dio-gift-seal">🔒 НЕ ПРОДАЁТСЯ</div>' : ''; 
+        let extraFireStatus = Array.isArray(cd.extraStatus) ? cd.extraStatus.find(function(status) { return status && status.type === "fire"; }) : null;
+        let extraFireStatusHTML = extraFireStatus && extraFireStatus.desc
+            ? '<div style="font-size:9px;color:#ff8a45;margin-top:2px;">' + escapeHtml(extraFireStatus.desc) + '</div>'
+            : '';
         let superHTML = '';
         if (cd.superAbility && (cd.gurrenCard === true || (typeof hasMasterySuper === 'function' ? hasMasterySuper(cd) : true))) {
             superHTML = '<div style="font-size:9px;color:#ffd700;font-weight:bold;margin-top:3px;text-align:center;line-height:1.2;background:rgba(0,0,0,0.3);border-radius:8px;padding:2px 4px;">' + cd.superAbility.name + '</div>';
@@ -239,6 +243,7 @@ function renderMyCards() {
             + masteryHTML 
             + (cd.ability ? '<div style="font-size:10px;color:#f5af19;font-weight:bold;margin-top:2px;">✨ ' + cd.ability.desc + '</div>' : '') 
             + (cd.statusAbility ? '<div style="font-size:9px;color:#f5af19;margin-top:2px;">' + cd.statusAbility.desc + '</div>' : '') 
+            + extraFireStatusHTML
             + giftSeal
             + '<div style="display:flex;gap:4px;justify-content:center;margin-top:6px;flex-wrap:wrap;">' 
             + (cd.gurrenCard === true
@@ -922,6 +927,9 @@ window.showShopCardInfo = function(rarity, name) {
     if (template.desc) info += "\n📝 Описание:\n" + template.desc + "\n";
     if (template.ability) info += "\n✨ Способность (ур.4): " + (template.ability.desc || template.ability.name || "") + "\n";
     if (template.statusAbility) info += "\n🌀 Статус-эффект (ур.3): " + (template.statusAbility.desc || template.statusAbility.name || "") + "\n";
+    (template.extraStatus || []).forEach(function(status) {
+        if (status && status.type === "fire" && status.desc) info += "\n🔥 Дополнительный огонь: " + status.desc + "\n";
+    });
     if (template.superAbility) info += "\n⚡ " + template.superAbility.name + " (ур.5)\n" + (template.superAbility.desc || "") + "\n";
     showModal("📄 Информация о карте", info);
 };
