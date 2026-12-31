@@ -594,12 +594,6 @@ function drawThirdPhaseScene(now){
   if(st==="breath"||st==="knockback"||st==="struggleIntro"||st==="struggle"){
     showGif("breath",S.boss.x-145,S.boss.y+18,290,340,1);
   }
-  if((st==="opening"&&now-S.thirdPhaseAt>=1700)||st==="breath"||st==="knockback"||st==="struggleIntro"||st==="struggle"){
-    var sw=p.size*2.5;
-    // Скрещённые мечи в положении активного парирования: остаются так до 50-го нажатия.
-    image("sword1",p.x-sw*.8,p.y-sw/2,sw,sw,1,-Math.PI/2);
-    image("sword2",p.x-sw*.2,p.y-sw/2,sw,sw,1,Math.PI/2);
-  }
   if(st==="struggle"||st==="failed"){
     if(st==="struggle"){
       var progress=S.thirdPhaseClicks/50,shake=Math.sin(now*.07)*2.5;
@@ -763,9 +757,9 @@ function drawArtifactSkillDots(){
 
 function drawArtifactSwords(p){
   var sw=S.swordSwing,elapsed=sw?S.now-sw.start:9999;
-  if(!S.artifactEquipped||S.thirdPhaseStage||!sw||elapsed<0||elapsed>sw.duration)return;
-  var z=p.size*2.15;
-  function swing(side){if(!sw||elapsed<0||elapsed>sw.duration||!(sw.type==="both"||sw.type===side))return 0;var peak=side==="left"?Math.PI/2:-Math.PI/2,t=clamp(elapsed/180,0,1);if(elapsed>180)t=1-clamp((elapsed-180)/300,0,1);return peak*t;}
+  if(!S.artifactEquipped)return;
+  var z=p.size*2.15,activeSwing=!!(sw&&elapsed>=0&&elapsed<=sw.duration&&!S.thirdPhaseStage);
+  function swing(side){if(!activeSwing||!(sw.type==="both"||sw.type===side))return 0;var peak=side==="left"?Math.PI/2:-Math.PI/2,t=clamp(elapsed/180,0,1);if(elapsed>180)t=1-clamp((elapsed-180)/300,0,1);return peak*t;}
   image("sword1",-p.size*2.65,-z*.52,z,z,1,swing("left"));image("sword2",p.size*.5,-z*.52,z,z,1,swing("right"));
 }
 function drawArtifactOden(p){
@@ -1021,7 +1015,7 @@ function resolveBeastWillMark(a,mark,now){
     S.stunUntil=Math.max(S.stunUntil||0,now+200);
     player().vx+=(Math.random()<.5?-1:1)*8;player().vy*=.35;
   }
-  var fireChance=S.thirdPhaseHybrid?.75:(S.artifactEquipped?.50:1);
+  var fireChance=S.thirdPhaseHybrid?.50:(S.artifactEquipped?.50:1);
   if(Math.random()<fireChance){mark.fireAt=now+300;mark.fireDuration=(2+Math.floor(Math.random()*4))*1000;}
   else{mark.fireAt=0;mark.fireDuration=0;}
   var bolt={x:mark.x,y:mark.y,at:now,seed:Math.random()};
