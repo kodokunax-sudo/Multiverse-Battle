@@ -2,7 +2,6 @@
 (function () {
 "use strict";
 var S = null, images = {}, sounds = {}, originalWin = null, frameId = null, frameUsesHybridFPS = false;
-var mediaLoaded = false;
 var touchId = null, touchPoint = null, touchStartPoint = null, touchStartedAt = 0, touchDragged = false, controlsLocked = null;
 var canvas = null, ctx = null, gifNodes = {}, gifLayer = null, fireGifNodes = [];
 var ASSET = "kaido/";
@@ -67,8 +66,6 @@ function hideGif(k){if(gifNodes[k])gifNodes[k].style.display="none";if(k==="bite
 function restartGif(k){var im=gifNodes[k];if(!im)return;im.style.display="none";im.removeAttribute("src");im.src=ASSET+imageNames[k];}
 function hideGifs(){Object.keys(gifNodes).forEach(hideGif);}
 function loadMedia() {
-  if(mediaLoaded)return;
-  mediaLoaded=true;
   Object.keys(imageNames).forEach(function(k) {
     var im = new Image(); im.decoding = "async"; im.src = imagePaths[k] || ASSET + imageNames[k]; images[k] = im;
     im.onerror = function(){ console.warn("[KAIDO] Не удалось загрузить изображение:", im.src); };
@@ -161,7 +158,6 @@ function setSkillControlsLocked(locked){if(controlsLocked===locked)return;contro
 function beginPhase2(skipFirstPhaseIntro) {
   if(active()||!phaseOne())return;
   canvas=document.getElementById("arenaCanvas");if(!canvas)return;
-  loadMedia();
   ctx=canvas.getContext("2d");if(!ctx)return;ensureGifNodes();
   var inheritedHp=Math.max(1,Number(arenaHP)||1), inheritedMax=Math.max(1,Number(arenaMaxHP)||1);
   var inheritedSize=heart.size, inheritedHitbox=heart.hitbox;
@@ -1596,7 +1592,7 @@ function unbindInput(){
   canvas.removeEventListener("touchcancel",touchEnd);
 }
 function install() {
-  originalWin=window.winArena;
+  loadMedia();originalWin=window.winArena;
   window.winArena=function(){if(phaseOne()){beginPhase2();return;}if(active()){if(S.phase==="won")finishBoss();return;}if(originalWin)return originalWin.apply(this,arguments);};
   var oldStart=window.startArena,oldStop=window.stopArena,oldToggle=window.toggleSuper;
   if(oldStop)window.stopArena=function(){
@@ -1612,7 +1608,6 @@ function install() {
     if(active())window.stopArena();
     var r=oldStart.apply(this,arguments);
     if(phaseOne()){
-      loadMedia();
       var skipFirstPhaseIntro=false;
       try{skipFirstPhaseIntro=window.localStorage.getItem("mbKaidoPhase2ReplaySkip")==="1";}catch(e){}
       if(!skipFirstPhaseIntro){try{window.localStorage.setItem("mbKaidoPhase2ReplaySkip","1");}catch(e){}}
