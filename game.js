@@ -1376,12 +1376,15 @@ document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'hidden') return;
     // The localStorage write is synchronous and always happens before cloud work.
     var localSaved = mbSaveLocalOnExit();
+    var backgroundSaveHandedOff = false;
     if (typeof window.MBSendBackgroundCloudSave === 'function') {
         // The Service Worker owns the request lifetime; Safari may freeze this page
         // immediately after visibility becomes hidden.
-        window.MBSendBackgroundCloudSave(localSaved === true);
-    } else {
-        // Compatibility fallback for a page where the online module has not loaded.
+        backgroundSaveHandedOff = window.MBSendBackgroundCloudSave(localSaved === true) === true;
+    }
+    if (!backgroundSaveHandedOff && typeof mbFlushCloudSave === 'function') {
+        // Keep the normal sync as a fallback if the authenticated worker handoff
+        // was unavailable (for example during the first account initialization).
         mbFlushCloudSave().catch(function (error) {
             console.warn('[MB cloud] Background sync fallback failed:', error && error.message ? error.message : error);
         });
