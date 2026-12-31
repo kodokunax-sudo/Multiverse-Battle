@@ -18,20 +18,43 @@
                 });
             window.MBCloudSaveWorkerReadyPromise =
                 window.MBCloudSaveWorkerRegistrationPromise.then(function (registration) {
-                    var worker = registration.installing || registration.waiting || registration.active;
-                    if (!worker || worker.state === "activated") return registration;
+                    var expectedWorkerUrl = new URL("./mb-cloud-save-sw.js?v=4", document.baseURI).href;
                     return new Promise(function (resolve, reject) {
-                        var onStateChange = function () {
-                            if (worker.state === "activated") {
-                                worker.removeEventListener("statechange", onStateChange);
+                        var settled = false;
+                        var watchedWorker = null;
+                        var onWorkerStateChange = function () {
+                            if (!watchedWorker) return;
+                            if (watchedWorker.state === "activated") {
+                                settled = true;
+                                watchedWorker.removeEventListener("statechange", onWorkerStateChange);
+                                registration.removeEventListener("updatefound", onUpdateFound);
                                 resolve(registration);
-                            } else if (worker.state === "redundant") {
-                                worker.removeEventListener("statechange", onStateChange);
-                                navigator.serviceWorker.ready.then(resolve, reject);
+                            } else if (watchedWorker.state === "redundant") {
+                                watchedWorker.removeEventListener("statechange", onWorkerStateChange);
+                                watchedWorker = null;
+                                try { registration.update().catch(function () {}); } catch (_error) {}
                             }
                         };
-                        worker.addEventListener("statechange", onStateChange);
-                        onStateChange();
+                        var onUpdateFound = function () {
+                            var candidate = registration.installing;
+                            if (!candidate || candidate.scriptURL !== expectedWorkerUrl) return;
+                            if (watchedWorker) watchedWorker.removeEventListener("statechange", onWorkerStateChange);
+                            watchedWorker = candidate;
+                            watchedWorker.addEventListener("statechange", onWorkerStateChange);
+                            onWorkerStateChange();
+                        };
+
+                        registration.addEventListener("updatefound", onUpdateFound);
+                        var candidate = registration.installing || registration.waiting || registration.active;
+                        if (candidate && candidate.scriptURL === expectedWorkerUrl) {
+                            watchedWorker = candidate;
+                            watchedWorker.addEventListener("statechange", onWorkerStateChange);
+                            onWorkerStateChange();
+                        }
+                        if (!settled) {
+                            try { registration.update().catch(function () {}); } catch (_error) {}
+                            onUpdateFound();
+                        }
                     });
                 });
             window.MBCloudSaveWorkerReadyPromise.catch(function (error) {
