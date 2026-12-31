@@ -2807,6 +2807,27 @@ window.MBJohnnyTuskGuideProjectile = function(projectile, deltaSeconds, options)
     return true;
 };
 
+window.MBJohnnyTuskBoostMarkedDamage = function(bossType, targetId, rawDamage) {
+    var damage = Math.max(0, Number(rawDamage) || 0);
+    var mark = _superState && _superState.johnnyTuskMark;
+    if (!(damage > 0) || !mark) return damage;
+    if (Date.now() >= Number(mark.expiresAt || 0)) {
+        _superState.johnnyTuskMark = null;
+        return damage;
+    }
+    var ctxB = typeof getBossContext === "function" ? getBossContext() : null;
+    var type = String(bossType || (ctxB && ctxB.type) || "");
+    if (!ctxB || type !== mark.bossType || String(ctxB.type || "") !== mark.bossType) return damage;
+
+    var id = targetId == null ? "" : String(targetId);
+    if (!id && type !== "rwb") {
+        var currentTarget = mbJohnnyTuskGetBossTarget(ctxB, mark.targetId);
+        id = currentTarget && currentTarget.id != null ? String(currentTarget.id) : "";
+    }
+    if (mark.targetId && id !== String(mark.targetId)) return damage;
+    return Math.max(damage, Math.round(damage * 1.15));
+};
+
 window.MBKarsApplyDamageBonus = function(rawDamage) {
     var damage = Math.max(0, Number(rawDamage) || 0);
     if (damage <= 0 || typeof _superState === "undefined") return damage;
@@ -2814,6 +2835,12 @@ window.MBKarsApplyDamageBonus = function(rawDamage) {
         var ctxB = typeof getBossContext === "function" ? getBossContext() : null;
         tickKarsAdaptation(ctxB);
         damage = _superState.karsDamageBonusActive ? Math.max(1, Math.floor(damage * 1.5)) : damage;
+    }
+    if (_superState.johnnyTuskMark && typeof window.MBJohnnyTuskBoostMarkedDamage === "function") {
+        var markContext = typeof getBossContext === "function" ? getBossContext() : null;
+        if (markContext && markContext.type !== "rwb" && markContext.type !== "kaido") {
+            damage = window.MBJohnnyTuskBoostMarkedDamage(markContext.type, null, damage);
+        }
     }
     return damage;
 };
