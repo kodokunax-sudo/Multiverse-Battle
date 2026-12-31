@@ -4306,11 +4306,12 @@
             window.location.hostname !== 'localhost') return;
 
         try {
-            // index.html starts this registration before optional online scripts load.
-            // Reuse it here rather than starting a competing registration during boot.
-            var registrationPromise = window.MBCloudSaveWorkerRegistrationPromise;
+            // index.html registers the worker early and resolves this promise only
+            // after the current script version is activated.
+            var registrationPromise = window.MBCloudSaveWorkerReadyPromise ||
+                window.MBCloudSaveWorkerRegistrationPromise;
             if (!registrationPromise) {
-                registrationPromise = navigator.serviceWorker.register('./mb-cloud-save-sw.js?v=3', {
+                registrationPromise = navigator.serviceWorker.register('./mb-cloud-save-sw.js?v=4', {
                     scope: './',
                     updateViaCache: 'none'
                 });
@@ -4322,18 +4323,19 @@
                 return navigator.serviceWorker.ready;
             }).then(function (registration) {
                 cloudSaveWorkerRegistration = registration || cloudSaveWorkerRegistration;
-                console.info('[MB cloud] Exit-save worker is ready.');
+                console.info('[MB cloud] Lifecycle save worker is active.');
             }).catch(function (error) {
-                console.warn('[MB cloud] Exit-save worker unavailable:', error && error.message ? error.message : error);
+                console.warn('[MB cloud] Lifecycle save worker unavailable:', error && error.message ? error.message : error);
             });
         } catch (error) {
-            console.warn('[MB cloud] Exit-save worker registration failed:', error && error.message ? error.message : error);
+            console.warn('[MB cloud] Lifecycle save worker registration failed:', error && error.message ? error.message : error);
         }
     }
 
     registerCloudSaveWorker();
 
-    function sendFinalCloudSaveAndRelease(snapshot, closingUserId) {
+
+        function sendFinalCloudSaveAndRelease(snapshot, closingUserId) {
         if (!snapshot || !snapshot.saveData ||
             (snapshot.expectedUpdatedAt != null &&
                 (typeof snapshot.expectedUpdatedAt !== 'string' || !snapshot.expectedUpdatedAt)) ||
@@ -4361,7 +4363,9 @@
             sessionId: activeAccountSessionId,
             slotIndex: slotIndex,
             expectedUpdatedAt: snapshot.expectedUpdatedAt || null,
-            saveData: snapshot.saveData
+            saveData: snapshot.saveData,
+            fingerprint: snapshot.fingerprint || null,
+            userId: closingUserId
         };
 
         var worker = cloudSaveWorkerRegistration && cloudSaveWorkerRegistration.active;
@@ -4431,6 +4435,138 @@
             } catch (_releaseError) {}
         });
         return true;
+    }
+
+
+    function sendBackgroundCloudSave(snapshot, targetUserId) {
+        if (!snapshot || !snapshot.saveData || snapshot.hasChanges !== true ||
+            !currentUser || currentUser.id !== targetUserId ||
+            accountSessionBlocked ||
+            activeAccountSessionUserId !== targetUserId ||
+            !activeAccountSessionId || !activeAccountAuthSessionId) return false;
+
+        var config = window.MB_SUPABASE_CONFIG || {};
+        var url = typeof config.url === 'string' ? config.url : '';
+        while (url && url.charAt(url.length - 1) === '/') url = url.slice(0, -1);
+        var slotIndex = Number(snapshot.slotIndex);
+        if (!url || !config.anonKey || typeof window.fetch !== 'function' ||
+            !Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex > 4) return false;
+
+        var storedSession = null;
+        try {
+            storedSession = JSON.parse(localStorage.getItem(authStorageKeyForSlot(slotIndex)) || 'null');
+        } catch (_error) {}
+        var accessToken = storedSession && storedSession.access_token;
+        if (!accessToken) return false;
+
+        var payload = {
+            url: url,
+            anonKey: config.anonKey,
+            accessToken: accessToken,
+            sessionId: activeAccountSessionId,
+            slotIndex: slotIndex,
+            saveData: snapshot.saveData,
+            fingerprint: snapshot.fingerprint,
+            userId: targetUserId
+        };
+
+        function sendSmallKeepaliveFallback() {
+            var body = JSON.stringify({
+                p_save_data: payload.saveData,
+                p_session_id: payload.sessionId,
+                p_slot_index: payload.slotIndex
+            });
+            var bodyBytes = typeof Blob !== 'undefined' ? new Blob([body]).size : body.length * 3;
+            // Keepalive requests are limited to roughly 64 KiB. Large game saves
+            // must go through the Service Worker, never a page-unload fetch.
+            if (bodyBytes > 60 * 1024) {
+                console.warn('[MB cloud] Background save is waiting for the active Service Worker; snapshot exceeds keepalive limit.');
+                return false;
+            }
+            try {
+                window.fetch(url + '/rest/v1/rpc/write_player_cloud_save_latest', {
+                    method: 'POST',
+                    keepalive: true,
+                    headers: {
+                        'apikey': payload.anonKey,
+                        'Authorization': 'Bearer ' + payload.accessToken,
+                        'Content-Type': 'application/json'
+                    },
+                    body: body
+                }).then(function (response) {
+                    if (!response.ok) return response.text().then(function (message) {
+                        throw new Error('HTTP ' + response.status + ': ' + message.slice(0, 300));
+                    });
+                }).catch(function (error) {
+                    console.warn('[MB cloud] Small background keepalive failed:', error && error.message ? error.message : error);
+                });
+                return true;
+            } catch (error) {
+                console.warn('[MB cloud] Background keepalive could not start:', error && error.message ? error.message : error);
+                return false;
+            }
+        }
+
+        function postToWorker(registration) {
+            if (registration) cloudSaveWorkerRegistration = registration;
+            var worker = cloudSaveWorkerRegistration && cloudSaveWorkerRegistration.active;
+            if (!worker && navigator.serviceWorker) worker = navigator.serviceWorker.controller;
+            if (!worker || worker.state !== 'activated' || typeof worker.postMessage !== 'function') {
+                return sendSmallKeepaliveFallback();
+            }
+            try {
+                worker.postMessage({ type: 'MB_BACKGROUND_CLOUD_SAVE', payload: payload });
+                return true;
+            } catch (error) {
+                console.warn('[MB cloud] Background save handoff failed:', error && error.message ? error.message : error);
+                return sendSmallKeepaliveFallback();
+            }
+        }
+
+        var readyPromise = window.MBCloudSaveWorkerReadyPromise;
+        if (readyPromise && typeof readyPromise.then === 'function') {
+            var activeWorker = cloudSaveWorkerRegistration && cloudSaveWorkerRegistration.active;
+            if (activeWorker && activeWorker.state === 'activated') {
+                return postToWorker(cloudSaveWorkerRegistration);
+            }
+            // Registration starts in <head>; by gameplay time this should already be
+            // resolved. A small keepalive is retained for unusually slow first loads.
+            readyPromise.then(postToWorker).catch(function (error) {
+                console.warn('[MB cloud] Worker activation did not finish before backgrounding:', error && error.message ? error.message : error);
+                sendSmallKeepaliveFallback();
+            });
+            return true;
+        }
+
+        return postToWorker(null);
+    }
+
+    window.MBSendBackgroundCloudSave = function (localSaveAlreadyCompleted) {
+        var userId = currentUser && currentUser.id;
+        if (!userId || typeof window.MBBuildCloudExitSnapshot !== 'function') return false;
+        var snapshot = window.MBBuildCloudExitSnapshot(localSaveAlreadyCompleted === true);
+        if (!snapshot) return false;
+        return sendBackgroundCloudSave(snapshot, userId);
+    };
+
+    if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
+        navigator.serviceWorker.addEventListener('message', function (event) {
+            var data = event && event.data;
+            if (!data || (data.type !== 'MB_BACKGROUND_CLOUD_SAVE_RESULT' &&
+                data.type !== 'MB_FINAL_CLOUD_SAVE_RESULT')) return;
+            if (data.success) {
+                if (typeof window.MBUpdateCloudMarkerFromWorker === 'function') {
+                    window.MBUpdateCloudMarkerFromWorker(
+                        data.slotIndex, data.userId, data.fingerprint, data.result
+                    );
+                }
+                if (data.type === 'MB_BACKGROUND_CLOUD_SAVE_RESULT') {
+                    console.info('[MB cloud] Background save completed in Service Worker.');
+                }
+            } else {
+                console.warn('[MB cloud] Service Worker save failed:', data.error || 'unknown_error');
+            }
+        });
     }
 
     function migrateLegacyAuthSession() {
