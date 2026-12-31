@@ -2220,12 +2220,49 @@
                 <div class="card"><div class="card-title">💾 Слоты сохранений</div><div id="slotsListInGame"></div></div>
             </div>
             <div id="settingsSubTab" class="sub-tab-content">
+                <style id="mbSettingsCompactStyles">
+                    #settingsSubTab > .card{padding:clamp(10px,2.5vw,16px)}
+                    #settingsSubTab .mb-settings-intro{margin:-3px 0 12px;color:#aeb5c9;font-size:11px;line-height:1.45}
+                    #settingsSubTab .mb-settings-group{margin:8px 0;border:1px solid rgba(255,255,255,.075);border-radius:14px;overflow:hidden;background:linear-gradient(145deg,rgba(23,25,42,.92),rgba(14,16,29,.92))}
+                    #settingsSubTab .mb-settings-group>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:10px 13px;cursor:pointer;list-style:none;font-size:13px;font-weight:900;color:#f5f6ff;user-select:none}
+                    #settingsSubTab .mb-settings-group>summary::-webkit-details-marker,#settingsSubTab .mb-settings-subgroup>summary::-webkit-details-marker{display:none}
+                    #settingsSubTab .mb-settings-group>summary::after{content:"＋";flex:0 0 auto;color:#f5af19;font-size:17px;font-weight:900}
+                    #settingsSubTab .mb-settings-group[open]>summary::after{content:"−"}
+                    #settingsSubTab .mb-settings-group>summary small{display:block;margin-left:auto;color:#929bb3;font-size:10px;font-weight:600;text-align:right}
+                    #settingsSubTab .mb-settings-group-body{display:grid;gap:7px;padding:8px;border-top:1px solid rgba(255,255,255,.06)}
+                    #settingsSubTab .mb-settings-group-body>.shop-item{min-width:0;gap:8px;padding:10px 11px;border-radius:11px;box-shadow:none}
+                    #settingsSubTab .mb-settings-group-body>.shop-item:hover{transform:none}
+                    #settingsSubTab .mb-settings-group-body>.shop-item>div:first-child{min-width:0;flex:1 1 145px}
+                    #settingsSubTab .mb-settings-group-body>.shop-item>div:last-child{min-width:0;max-width:100%;flex:0 1 auto}
+                    #settingsSubTab .mb-settings-group-body .shop-item strong{font-size:12px;line-height:1.3}
+                    #settingsSubTab .mb-settings-group-body .shop-item>div>div[style*="font-size"]{font-size:10px!important;line-height:1.35}
+                    #settingsSubTab .mb-settings-group-body select{max-width:min(100%,260px);min-width:0}
+                    #settingsSubTab .mb-settings-group-body input[type="range"]{width:min(120px,38vw)!important}
+                    #settingsSubTab .mb-settings-subgroup{border:1px solid rgba(125,170,230,.16);border-radius:11px;background:rgba(7,12,24,.34);overflow:hidden}
+                    #settingsSubTab .mb-settings-subgroup>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 12px;cursor:pointer;list-style:none;color:#cfe7ff;font-size:12px;font-weight:900}
+                    #settingsSubTab .mb-settings-subgroup>summary::after{content:"＋";color:#77c9ff;font-size:16px}
+                    #settingsSubTab .mb-settings-subgroup[open]>summary::after{content:"−"}
+                    #settingsSubTab .mb-settings-subgroup-body{display:grid;gap:7px;padding:8px;border-top:1px solid rgba(125,170,230,.12)}
+                    #settingsSubTab #mbJoystickSettingsPreview{margin:3px 0 4px}
+                    #settingsSubTab #mbStartJoystickTrainingBtn{font-size:12px}
+                    #settingsSubTab .mb-settings-reset{width:100%;margin-top:12px;padding:11px 14px}
+                    @media(max-width:520px){
+                        #settingsSubTab .mb-settings-group>summary{min-height:44px;padding:9px 11px;font-size:12px}
+                        #settingsSubTab .mb-settings-group>summary small{font-size:9px}
+                        #settingsSubTab .mb-settings-group-body{padding:6px;gap:6px}
+                        #settingsSubTab .mb-settings-group-body>.shop-item{padding:9px;gap:7px;border-radius:10px}
+                        #settingsSubTab .mb-settings-group-body>.shop-item>div:first-child{flex-basis:125px}
+                        #settingsSubTab .mb-settings-group-body>.shop-item>div:last-child{flex-basis:auto}
+                        #settingsSubTab .mb-settings-group-body label{font-size:11px}
+                    }
+                </style>
                 <div class="card">
                     <div class="card-title">⚙️ Настройки игры</div>
-                    <div class="shop-item" id="mbSpeedrunStartRow" style="display:none;">
-                        <div><strong>🏁 Учёт времени спидрана</strong><div id="mbSpeedrunStatus" style="font-size:12px;color:#aaa;margin-top:4px;">До запуска время не записывается.</div></div>
-                        <div><button type="button" class="btn btn-primary" id="mbSpeedrunStartBtn" style="padding:10px 14px;white-space:nowrap;">🏁 Начать спидран!</button></div>
-                    </div>
+                    <div class="mb-settings-intro">Параметры собраны по категориям. Открой только нужный раздел, а тонкая настройка управления скрыта отдельно.</div>
+
+                    <details class="mb-settings-group" open>
+                        <summary><span>🎨 Графика и производительность</span><small>FPS · качество · эффекты</small></summary>
+                        <div class="mb-settings-group-body">
                     <div class="shop-item">
                         <div><strong>🎨 Режим графики</strong><div style="font-size:12px;color:#aaa;margin-top:4px;">На ПК доступны все эффекты. На телефоне используется оптимизированная графика.</div></div>
                         <div>
@@ -2282,6 +2319,16 @@
                         </div>
                     </div>
                     <div class="shop-item">
+                        <div><strong>✨ Прозрачность эффектов</strong></div>
+                        <div><input type="range" id="arenaEffectsSlider" min="20" max="100" value="100" style="width:120px;" oninput="changeArenaEffects(this.value)"> <span id="arenaEffectsValue">100%</span></div>
+                    </div>
+                        </div>
+                    </details>
+
+                    <details class="mb-settings-group" open>
+                        <summary><span>🔊 Звук</span><small>Музыка · эффекты</small></summary>
+                        <div class="mb-settings-group-body">
+                    <div class="shop-item">
                         <div><strong>🎵 Музыка игры</strong><div style="font-size:12px;color:#aaa;margin-top:4px;">Полностью останавливает музыку меню, обычных боёв и всех боссов. Звуковые эффекты остаются включёнными.</div></div>
                         <div>
                             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
@@ -2302,9 +2349,15 @@
                         <div><strong>🔊 Громкость эффектов арены</strong></div>
                         <div><input type="range" id="arenaVolumeSlider" min="0" max="100" value="20" style="width:120px;" oninput="changeArenaVolume(this.value)"> <span id="arenaVolumeValue">20%</span></div>
                     </div>
-                    <div class="shop-item">
-                        <div><strong>✨ Прозрачность эффектов</strong></div>
-                        <div><input type="range" id="arenaEffectsSlider" min="20" max="100" value="100" style="width:120px;" oninput="changeArenaEffects(this.value)"> <span id="arenaEffectsValue">100%</span></div>
+                        </div>
+                    </details>
+
+                    <details class="mb-settings-group">
+                        <summary><span>⚔️ Игровой процесс</span><small>SUPER · боссы · интерфейс</small></summary>
+                        <div class="mb-settings-group-body">
+                    <div class="shop-item" id="mbSpeedrunStartRow" style="display:none;">
+                        <div><strong>🏁 Учёт времени спидрана</strong><div id="mbSpeedrunStatus" style="font-size:12px;color:#aaa;margin-top:4px;">До запуска время не записывается.</div></div>
+                        <div><button type="button" class="btn btn-primary" id="mbSpeedrunStartBtn" style="padding:10px 14px;white-space:nowrap;">🏁 Начать спидран!</button></div>
                     </div>
                     <div class="shop-item">
                         <div>
@@ -2347,7 +2400,12 @@
                             </label>
                         </div>
                     </div>
+                        </div>
+                    </details>
 
+                    <details class="mb-settings-group">
+                        <summary><span>🎮 Управление</span><small>Режим боя · тип джойстика</small></summary>
+                        <div class="mb-settings-group-body">
                     <!-- ★★★ НОВЫЙ БЛОК: ДЖОЙСТИК ★★★ -->
                     <div class="shop-item">
                         <div><strong>🎮 Управление на арене</strong></div>
@@ -2408,6 +2466,9 @@
                         <div class="mbjsp-stage"><div id="joystickSelectedPreview" aria-label="Предпросмотр выбранного джойстика"></div></div>
                         <div id="joystickSelectedPreviewNote"></div>
                     </div>
+                            <details class="mb-settings-subgroup">
+                                <summary>🕹️ Дополнительные настройки джойстика</summary>
+                                <div class="mb-settings-subgroup-body">
                     <div class="shop-item" id="joystickBehaviorRow" style="display:none;">
                         <div>
                             <strong>🕹️ Тип аналогового джойстика</strong>
@@ -2488,8 +2549,12 @@
                         <button type="button" class="btn btn-primary" id="mbStartJoystickTrainingBtn" style="width:100%;margin-top:9px;padding:12px;font-weight:900;">🕹️ Открыть тренировочный бой и настройку</button>
                     </div>
                     <!-- ★★★ КОНЕЦ БЛОКА ДЖОЙСТИКА ★★★ -->
+                                </div>
+                            </details>
+                        </div>
+                    </details>
 
-                    <button class="btn" style="width:100%;margin-top:10px;" onclick="resetArenaSettings()">🔄 Сбросить настройки</button>
+                    <button class="btn mb-settings-reset" onclick="resetArenaSettings()">🔄 Сбросить настройки</button>
                 </div>
             </div>
         </div>
