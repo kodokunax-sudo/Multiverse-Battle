@@ -4306,12 +4306,19 @@
             window.location.hostname !== 'localhost') return;
 
         try {
-            navigator.serviceWorker.register('./mb-cloud-save-sw.js?v=2', {
-                scope: './',
-                updateViaCache: 'none'
-            }).then(function (registration) {
-                cloudSaveWorkerRegistration = registration;
-                if (registration.active && registration.active.state === 'activated') return registration;
+            // index.html starts this registration before optional online scripts load.
+            // Reuse it here rather than starting a competing registration during boot.
+            var registrationPromise = window.MBCloudSaveWorkerRegistrationPromise;
+            if (!registrationPromise) {
+                registrationPromise = navigator.serviceWorker.register('./mb-cloud-save-sw.js?v=3', {
+                    scope: './',
+                    updateViaCache: 'none'
+                });
+                window.MBCloudSaveWorkerRegistrationPromise = registrationPromise;
+            }
+            registrationPromise.then(function (registration) {
+                cloudSaveWorkerRegistration = registration || cloudSaveWorkerRegistration;
+                if (registration && registration.active && registration.active.state === 'activated') return registration;
                 return navigator.serviceWorker.ready;
             }).then(function (registration) {
                 cloudSaveWorkerRegistration = registration || cloudSaveWorkerRegistration;
