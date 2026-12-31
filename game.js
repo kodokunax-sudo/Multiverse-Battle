@@ -3565,6 +3565,11 @@ let musicEnabled = true;
         audio.__mbBackgroundMusic = true;
         mediaAudios.add(audio);
         musicAudios.add(audio);
+        if (typeof window.MBMarkAudioAsMusic === "function") {
+            window.MBMarkAudioAsMusic(audio);
+        } else {
+            audio.__mbForceMusicCategory = true;
+        }
         return audio;
     };
     window.MBResumeBackgroundMusic = resumeMusic;
