@@ -3357,8 +3357,8 @@
         }
         c.scale(asPlayer.size/12,asPlayer.size/12);
         const markCardName = typeof window.getSecretHeartMainCardName === "function" ? window.getSecretHeartMainCardName() : "";
-        if ((markCardName === "Император Марк" || markCardName === "Антиспиральщик" || markCardName === "Анти-спираль" || markCardName === "Такаба" || markCardName === "Бог Усопп" || markCardName === "Деку (100%)") && typeof window.drawSecretHeartTexture === "function" &&
-            window.drawSecretHeartTexture(c, 0, 0, 12, markCardName, {rotation:0, damaged: asClockNow() < asHeartDamageFlashUntil})) {
+        if ((markCardName === "Император Марк" || markCardName === "Антиспиральщик" || markCardName === "Анти-спираль" || markCardName === "Такаба" || markCardName === "Бог Усопп" || markCardName === "Деку (100%)" || markCardName === "Джонни Джостар (Tusk Act 4)") && typeof window.drawSecretHeartTexture === "function" &&
+            window.drawSecretHeartTexture(c, 0, 0, 12, markCardName, {rotation:0, facingRight:asPlayer.vx >= 0, moving:Math.abs(asPlayer.vx)+Math.abs(asPlayer.vy)>0.2, damaged: asClockNow() < asHeartDamageFlashUntil})) {
             c.restore();
             return;
         }
