@@ -23,7 +23,7 @@
             window.location.hostname !== "localhost") return;
 
         try {
-            navigator.serviceWorker.register("./mb-cloud-save-sw.js?v=2", {
+            navigator.serviceWorker.register("./mb-cloud-save-sw.js?v=4", {
                 scope: "./",
                 updateViaCache: "none"
             }).then(function () {
