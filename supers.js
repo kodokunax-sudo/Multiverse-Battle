@@ -154,7 +154,8 @@ let _superState = {
     gurrenDrill: null, gurrenTrailStones: [], gurrenDigParticles: [], gurrenInputKeys: {}, gurrenInputBound: false,
     gurrenAutoDrills: [], gurrenAutoDrillReadyAt: 0,
     gurrenDrillCharge: null, gurrenThrownDrill: null, gurrenDrillVisual: null, gurrenDrillImpact: null, gurrenDrillJet: null, gurrenThrowReadyAt: 0,
-    gurrenArkShip: null, gurrenArkShots: [], gurrenArkReadyAt: 0, gurrenArkPilotMode: false
+    gurrenArkShip: null, gurrenArkShots: [], gurrenArkReadyAt: 0, gurrenArkPilotMode: false,
+    johnnyTuskProjectile: null, johnnyTuskMark: null, johnnyTuskCooldownUntil: 0
 };
 
 window.MBGurrenGetRiderPosition = function(contextType) {
@@ -2753,12 +2754,37 @@ window.MBKarsProcessIncomingDamage = function(rawDamage) {
     return _superState.karsAdaptationActive ? Math.max(1, Math.floor(damage * 0.65)) : damage;
 };
 
+window.MBJohnnyTuskBoostMarkedDamage = function(bossType, targetId, rawDamage) {
+    var damage = Math.max(0, Number(rawDamage) || 0);
+    var mark = _superState && _superState.johnnyTuskMark;
+    if (!(damage > 0) || !mark) return damage;
+    if (Date.now() >= Number(mark.expiresAt || 0)) { _superState.johnnyTuskMark = null; return damage; }
+    var ctxB = typeof getBossContext === "function" ? getBossContext() : null;
+    var type = String(bossType || (ctxB && ctxB.type) || "");
+    if (!ctxB || type !== mark.bossType || String(ctxB.type || "") !== mark.bossType) return damage;
+    var id = targetId == null ? "" : String(targetId);
+    if (!id && type !== "rwb") {
+        var currentTarget = mbJohnnyTuskGetBossTarget(ctxB, mark.targetId);
+        id = currentTarget && currentTarget.id != null ? String(currentTarget.id) : "";
+    }
+    if (mark.targetId && id !== String(mark.targetId)) return damage;
+    return Math.max(damage, Math.round(damage * 1.15));
+};
+
 window.MBKarsApplyDamageBonus = function(rawDamage) {
     var damage = Math.max(0, Number(rawDamage) || 0);
-    if (damage <= 0 || !isKarsSupremeMainActive() || typeof _superState === "undefined") return damage;
-    var ctxB = typeof getBossContext === "function" ? getBossContext() : null;
-    tickKarsAdaptation(ctxB);
-    return _superState.karsDamageBonusActive ? Math.max(1, Math.floor(damage * 1.5)) : damage;
+    if (damage <= 0 || typeof _superState === "undefined") return damage;
+    if (isKarsSupremeMainActive()) {
+        var ctxB = typeof getBossContext === "function" ? getBossContext() : null;
+        tickKarsAdaptation(ctxB);
+        damage = _superState.karsDamageBonusActive ? Math.max(1, Math.floor(damage * 1.5)) : damage;
+    }
+    var markContext = typeof getBossContext === "function" ? getBossContext() : null;
+    if (markContext && markContext.type !== "rwb" && markContext.type !== "kaido" &&
+        typeof window.MBJohnnyTuskBoostMarkedDamage === "function") {
+        damage = window.MBJohnnyTuskBoostMarkedDamage(markContext.type, null, damage);
+    }
+    return damage;
 };
 
 // Компактная панель пассивки Карса. Используется в обычной арене и в рендерах уникальных боссов.
@@ -5630,6 +5656,9 @@ function updateSuperButton() {
 }
 
 function resetAllSupers() {
+    _superState.johnnyTuskProjectile = null;
+    _superState.johnnyTuskMark = null;
+    _superState.johnnyTuskCooldownUntil = 0;
     if (typeof window.gojoReset === "function") window.gojoReset();
     var ctxB = getBossContext();
     deactivateGurrenForm(ctxB, true);
@@ -6595,6 +6624,393 @@ function mbUsoppTickReflectedProjectiles(ctxB) {
     }
 }
 
+
+function mbJohnnyTuskGetBossTarget(ctxB, preferredId) {
+    if (!ctxB) return null;
+    if (ctxB.type === "kaido") {
+        var kaidoPos = typeof ctxB.getBossPosition === "function" ? ctxB.getBossPosition() : null;
+        if (!kaidoPos) return null;
+        return {
+            type: "kaido",
+            id: "kaido",
+            x: Number(kaidoPos.x) || 200,
+            y: Number(kaidoPos.y) || 120,
+            size: Number(kaidoPos.radius) || 42,
+            hp: typeof ctxB.getBossHp === "function" ? Number(ctxB.getBossHp()) || 0 : 0,
+            maxHp: typeof ctxB.getBossMaxHp === "function" ? Number(ctxB.getBossMaxHp()) || 1 : 1,
+            ref: kaidoPos
+        };
+    }
+    if (typeof window.getDioUniqueBossTarget === "function") {
+        try {
+            var uniqueTarget = window.getDioUniqueBossTarget(ctxB, preferredId);
+            if (uniqueTarget) return uniqueTarget;
+        } catch (e) {}
+    }
+    if (typeof ctxB.getBossPosition === "function") {
+        var bossPos = ctxB.getBossPosition();
+        if (bossPos) return {
+            type: ctxB.type,
+            id: String(bossPos.id || ctxB.type || "boss"),
+            x: Number(bossPos.x) || 200,
+            y: Number(bossPos.y) || 120,
+            size: Number(bossPos.radius || bossPos.size) || 34,
+            hp: typeof ctxB.getBossHp === "function" ? Number(ctxB.getBossHp()) || 0 : 0,
+            maxHp: typeof ctxB.getBossMaxHp === "function" ? Number(ctxB.getBossMaxHp()) || 1 : 1,
+            ref: bossPos
+        };
+    }
+    return null;
+}
+
+function mbJohnnyTuskDistanceToSegment(px, py, x1, y1, x2, y2) {
+    var dx = x2 - x1, dy = y2 - y1;
+    var lengthSq = dx * dx + dy * dy;
+    if (lengthSq <= 0.0001) return Math.hypot(px - x1, py - y1);
+    var t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lengthSq));
+    return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
+}
+
+var mbJohnnyTuskAimKeys = Object.create(null);
+var mbJohnnyTuskPointerAim = null;
+if (!window.__mbJohnnyTuskAimInputInstalled) {
+    window.__mbJohnnyTuskAimInputInstalled = true;
+    window.addEventListener("keydown", function (ev) {
+        var key = String(ev && ev.key || "").toLowerCase();
+        if (key === "arrowup" || key === "arrowdown" || key === "arrowleft" || key === "arrowright" ||
+            key === "w" || key === "a" || key === "s" || key === "d") mbJohnnyTuskAimKeys[key] = true;
+    }, true);
+    window.addEventListener("keyup", function (ev) {
+        var key = String(ev && ev.key || "").toLowerCase();
+        if (key in mbJohnnyTuskAimKeys) mbJohnnyTuskAimKeys[key] = false;
+    }, true);
+    window.addEventListener("blur", function () {
+        Object.keys(mbJohnnyTuskAimKeys).forEach(function (key) { mbJohnnyTuskAimKeys[key] = false; });
+    });
+    function rememberJohnnyPointerAim(ev) {
+        var target = ev && ev.target;
+        var canvas = target && target.tagName === "CANVAS" ? target :
+            (target && typeof target.closest === "function" ? target.closest("canvas") : null);
+        if (!canvas || typeof canvas.getBoundingClientRect !== "function") return;
+        var rect = canvas.getBoundingClientRect();
+        if (!(rect.width > 0) || !(rect.height > 0)) return;
+        var logicalWidth = Number(canvas.width) || 400;
+        var logicalHeight = Number(canvas.height) || 500;
+        mbJohnnyTuskPointerAim = {
+            x: (Number(ev.clientX) - rect.left) * logicalWidth / rect.width,
+            y: (Number(ev.clientY) - rect.top) * logicalHeight / rect.height,
+            at: Date.now()
+        };
+    }
+    window.addEventListener("pointermove", rememberJohnnyPointerAim, true);
+    window.addEventListener("pointerdown", rememberJohnnyPointerAim, true);
+}
+
+function mbJohnnyTuskGetAimDirection(ctxB, projectile) {
+    var x = Number(ctxB.getHeartX()) || 0;
+    var y = Number(ctxB.getHeartY()) || 0;
+    var keyX = (mbJohnnyTuskAimKeys.arrowright || mbJohnnyTuskAimKeys.d ? 1 : 0) -
+        (mbJohnnyTuskAimKeys.arrowleft || mbJohnnyTuskAimKeys.a ? 1 : 0);
+    var keyY = (mbJohnnyTuskAimKeys.arrowdown || mbJohnnyTuskAimKeys.s ? 1 : 0) -
+        (mbJohnnyTuskAimKeys.arrowup || mbJohnnyTuskAimKeys.w ? 1 : 0);
+    if (keyX || keyY) {
+        var keyLength = Math.hypot(keyX, keyY) || 1;
+        return { x: keyX / keyLength, y: keyY / keyLength };
+    }
+    if (mbJohnnyTuskPointerAim && Date.now() - mbJohnnyTuskPointerAim.at < 2800) {
+        var pointerDx = mbJohnnyTuskPointerAim.x - x;
+        var pointerDy = mbJohnnyTuskPointerAim.y - y;
+        var pointerLength = Math.hypot(pointerDx, pointerDy);
+        if (pointerLength > 4) return { x: pointerDx / pointerLength, y: pointerDy / pointerLength };
+    }
+    if (projectile && Number.isFinite(Number(projectile.dirX)) && Number.isFinite(Number(projectile.dirY))) {
+        return { x: Number(projectile.dirX), y: Number(projectile.dirY) };
+    }
+    var boss = mbJohnnyTuskGetBossTarget(ctxB);
+    if (boss) {
+        var dx = Number(boss.x) - x, dy = Number(boss.y) - y;
+        var length = Math.hypot(dx, dy) || 1;
+        return { x: dx / length, y: dy / length };
+    }
+    return { x: 0, y: -1 };
+}
+
+function mbJohnnyTuskSpawnImpact(ctxB, x, y, color, count) {
+    if (!ctxB || typeof ctxB.getParticles !== "function") return;
+    var particles = ctxB.getParticles();
+    if (!Array.isArray(particles)) return;
+    var total = Math.max(4, Math.min(14, Number(count) || 8));
+    for (var i = 0; i < total; i++) {
+        var angle = Math.PI * 2 * i / total + Math.random() * 0.18;
+        var speed = 1.8 + Math.random() * 3.8;
+        particles.push({
+            x: x, y: y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+            life: 22 + Math.floor(Math.random() * 12), maxLife: 34,
+            color: color || "#f6d46f", size: 2 + Math.random() * 2
+        });
+    }
+}
+
+function mbJohnnyTuskDestroyOnPath(ctxB, list, x1, y1, x2, y2, projectile) {
+    if (!Array.isArray(list)) return 0;
+    var destroyed = 0;
+    for (var i = list.length - 1; i >= 0; i--) {
+        var hazard = list[i];
+        if (!hazard || typeof hazard !== "object") continue;
+        var hx = Number(hazard.x), hy = Number(hazard.y);
+        if (!Number.isFinite(hx) || !Number.isFinite(hy)) continue;
+        var radius = Math.max(4, Math.min(42, Number(hazard.size || hazard.radius || hazard.width) || 8));
+        if (mbJohnnyTuskDistanceToSegment(hx, hy, x1, y1, x2, y2) > projectile.radius + radius) continue;
+        list.splice(i, 1);
+        mbJohnnyTuskSpawnImpact(ctxB, hx, hy, hazard.color || "#f6d46f", 6);
+        destroyed++;
+    }
+    return destroyed;
+}
+
+function mbJohnnyTuskApplyBossHit(ctxB, target) {
+    if (!ctxB || !target) return false;
+    var bossType = String(ctxB.type || "");
+    var isUnique = typeof isUniqueBossActive === "function" && isUniqueBossActive() !== null;
+    var maxHp = Number(target.maxHp);
+    if (!Number.isFinite(maxHp) || maxHp <= 0) {
+        maxHp = typeof ctxB.getBossMaxHp === "function" ? Number(ctxB.getBossMaxHp()) : 0;
+    }
+    if (!Number.isFinite(maxHp) || maxHp <= 0) return false;
+    var damage = Math.max(1, Math.floor(maxHp * 0.05));
+    var beforeHp = Number(target.hp);
+    if (!Number.isFinite(beforeHp) && typeof ctxB.getBossHp === "function") beforeHp = Number(ctxB.getBossHp());
+    if (bossType === "kaido" && typeof ctxB.damageBoss === "function") {
+        ctxB.damageBoss(damage);
+    } else if (bossType === "arena" && typeof window.MBApplyBossDamage === "function") {
+        window.MBApplyBossDamage(ctxB, damage, "Johnny Tusk Act 4");
+    } else if (typeof window.MBDioApplyBossDamage === "function") {
+        window.MBDioApplyBossDamage(bossType, target.id, damage);
+    } else if (target.ref && typeof target.ref.hp === "number") {
+        target.ref.hp = Math.max(0, target.ref.hp - damage);
+    } else {
+        return false;
+    }
+    var afterTarget = mbJohnnyTuskGetBossTarget(ctxB, target.id);
+    var afterHp = afterTarget ? Number(afterTarget.hp) : NaN;
+    if (!Number.isFinite(afterHp) && typeof ctxB.getBossHp === "function") afterHp = Number(ctxB.getBossHp());
+    var applied = Number.isFinite(beforeHp) && Number.isFinite(afterHp) && afterHp < beforeHp - 0.01;
+    if (applied && isUnique) {
+        _superState.johnnyTuskMark = {
+            bossType: bossType,
+            targetId: String(target.id || bossType),
+            expiresAt: Date.now() + 10000
+        };
+        if (typeof showFloatingText === "function") showFloatingText("∞ МЕТКА БЕСКОНЕЧНОГО ВРАЩЕНИЯ · +15% УРОНА", "#f7d56d");
+    }
+    return applied;
+}
+
+function useJohnnyTuskAct4() {
+    var card = typeof getMainCard === "function" ? getMainCard() : null;
+    if (!card || String(card.name || "") !== "Джонни Джостар (Tusk Act 4)") return false;
+    var bossType = typeof isUniqueBossActive === "function" ? isUniqueBossActive() : null;
+    var isUnique = bossType !== null && bossType !== "kaido";
+    var testUltimate = !!(window.__mbBossTestMode && window.__mbBossTestAbilityMode === "ultimate");
+    var ctxB = typeof getBossContext === "function" ? getBossContext() : null;
+    if (!ctxB) return false;
+    if (typeof arenaActive !== "undefined" && arenaActive &&
+        typeof arenaPhase !== "undefined" && arenaPhase === "attack" && !testUltimate) {
+        if (typeof showFloatingText === "function") showFloatingText("⚔️ СНАЧАЛА ЗАКОНЧИ АТАКУ!", "#ffdd00");
+        return false;
+    }
+    if (!testUltimate) {
+        var hasMastery = isUnique
+            ? (typeof hasMasteryUniqueSuper !== "function" || hasMasteryUniqueSuper(card))
+            : (typeof hasMasterySuper !== "function" || hasMasterySuper(card));
+        if (!hasMastery) {
+            if (typeof showFloatingText === "function") showFloatingText(isUnique ? "Нужно мастерство 6★ для уникального босса!" : "Нужно мастерство 5★!", "#ff3333");
+            return false;
+        }
+    }
+    var now = Date.now();
+    var cooldownRemaining = Math.max(0, Number(_superState.johnnyTuskCooldownUntil) - now);
+    if (cooldownRemaining > 0) {
+        if (typeof showFloatingText === "function") showFloatingText("Ноготь перезаряжается: " + Math.ceil(cooldownRemaining / 1000) + "с", "#f2cd72");
+        return false;
+    }
+    if (_superState.johnnyTuskProjectile) {
+        if (typeof showFloatingText === "function") showFloatingText("Бесконечное вращение уже летит!", "#f2cd72");
+        return false;
+    }
+    if (isUnique && !testUltimate) {
+        ensureUniqueSuperChargesForBoss(bossType);
+        if (!canConsumeUniqueSuperCharge(card.name, bossType, false)) return false;
+        if (!consumeUniqueSuperCharge(card.name, bossType)) return false;
+    }
+    var x = Number(ctxB.getHeartX()) || 200;
+    var y = Number(ctxB.getHeartY()) || 400;
+    var direction = mbJohnnyTuskGetAimDirection(ctxB, null);
+    _superState.johnnyTuskProjectile = {
+        x: x, y: y, previousX: x, previousY: y,
+        dirX: direction.x, dirY: direction.y,
+        speed: 560, radius: 11, distance: 0, maxDistance: 760,
+        contextType: ctxB.type, trail: [], rotation: 0, destroyed: 0
+    };
+    _superState.johnnyTuskCooldownUntil = now + 18000;
+    if (typeof ctxB.addShake === "function") ctxB.addShake(7);
+    if (typeof ctxB.addFlash === "function") ctxB.addFlash(3, "#f5d477");
+    if (typeof ctxB.spawnFloatingText === "function") ctxB.spawnFloatingText(x, y - 34, "∞ БЕСКОНЕЧНОЕ ВРАЩЕНИЕ!", "#f4d36f");
+    if (typeof playArenaSound === "function") {
+        playArenaSound(190, "sawtooth", 0.22, 0.11);
+        playArenaSound(420, "triangle", 0.3, 0.09);
+    }
+    if (typeof updateSuperButton === "function") updateSuperButton();
+    return true;
+}
+window.MBUseJohnnyTuskAct4 = useJohnnyTuskAct4;
+window.MBGetJohnnyTuskCooldownRemaining = function () {
+    return Math.max(0, Number(_superState.johnnyTuskCooldownUntil) - Date.now());
+};
+
+function tickJohnnyTuskProjectile(ctxB, dt) {
+    var mark = _superState.johnnyTuskMark;
+    if (mark && Date.now() >= Number(mark.expiresAt || 0)) _superState.johnnyTuskMark = null;
+    var projectile = _superState.johnnyTuskProjectile;
+    if (!projectile) return;
+    if (!ctxB || ctxB.type !== projectile.contextType ||
+        !isJohnnyAct4CurrentMain()) {
+        _superState.johnnyTuskProjectile = null;
+        return;
+    }
+    var desired = mbJohnnyTuskGetAimDirection(ctxB, projectile);
+    var blend = Math.min(1, Math.max(0, dt) * 5.5);
+    var nextX = projectile.dirX + (desired.x - projectile.dirX) * blend;
+    var nextY = projectile.dirY + (desired.y - projectile.dirY) * blend;
+    var directionLength = Math.hypot(nextX, nextY) || 1;
+    projectile.dirX = nextX / directionLength;
+    projectile.dirY = nextY / directionLength;
+    var step = Math.max(0, Math.min(0.06, Number(dt) || 0)) * projectile.speed;
+    projectile.previousX = projectile.x;
+    projectile.previousY = projectile.y;
+    projectile.x += projectile.dirX * step;
+    projectile.y += projectile.dirY * step;
+    projectile.distance += step;
+    projectile.rotation += dt * 24;
+    projectile.trail.push({ x: projectile.x, y: projectile.y });
+    if (projectile.trail.length > 12) projectile.trail.shift();
+
+    var attacks = typeof ctxB.getAttacks === "function" ? ctxB.getAttacks() : [];
+    var blasters = typeof ctxB.getBlasters === "function" ? ctxB.getBlasters() : [];
+    projectile.destroyed += mbJohnnyTuskDestroyOnPath(ctxB, attacks,
+        projectile.previousX, projectile.previousY, projectile.x, projectile.y, projectile);
+    projectile.destroyed += mbJohnnyTuskDestroyOnPath(ctxB, blasters,
+        projectile.previousX, projectile.previousY, projectile.x, projectile.y, projectile);
+
+    var boss = mbJohnnyTuskGetBossTarget(ctxB);
+    if (boss && projectile.distance > 34) {
+        var bossRadius = Math.max(16, Math.min(76, Number(boss.size || boss.radius) || 32));
+        var distanceToBoss = mbJohnnyTuskDistanceToSegment(
+            Number(boss.x) || 0, Number(boss.y) || 0,
+            projectile.previousX, projectile.previousY, projectile.x, projectile.y
+        );
+        if (distanceToBoss <= projectile.radius + bossRadius * 0.72) {
+            var bossHit = mbJohnnyTuskApplyBossHit(ctxB, boss);
+            if (bossHit) {
+                mbJohnnyTuskSpawnImpact(ctxB, Number(boss.x) || projectile.x, Number(boss.y) || projectile.y, "#ffe18a", 14);
+                if (typeof ctxB.addShake === "function") ctxB.addShake(13);
+                if (typeof ctxB.addFlash === "function") ctxB.addFlash(7, "#fff0a8");
+            } else {
+                mbJohnnyTuskSpawnImpact(ctxB, projectile.x, projectile.y, "#f4d36f", 8);
+                if (typeof ctxB.spawnFloatingText === "function") ctxB.spawnFloatingText(projectile.x, projectile.y - 22, "ВРАЩЕНИЕ ОТБИТО!", "#e3d5a5");
+            }
+            _superState.johnnyTuskProjectile = null;
+            if (typeof updateSuperButton === "function") updateSuperButton();
+            return;
+        }
+    }
+    if (projectile.distance >= projectile.maxDistance ||
+        projectile.x < -24 || projectile.x > 424 || projectile.y < -24 || projectile.y > 524) {
+        _superState.johnnyTuskProjectile = null;
+    }
+}
+
+function isJohnnyAct4CurrentMain() {
+    var card = typeof getMainCard === "function" ? getMainCard() : null;
+    return !!(card && String(card.name || "") === "Джонни Джостар (Tusk Act 4)");
+}
+
+function renderJohnnyTuskEffects(targetCtx, ctxB) {
+    if (!targetCtx || !ctxB) return;
+    var projectile = _superState.johnnyTuskProjectile;
+    if (projectile && projectile.contextType === ctxB.type) {
+        targetCtx.save();
+        targetCtx.globalCompositeOperation = "lighter";
+        for (var i = 1; i < projectile.trail.length; i++) {
+            var alpha = i / projectile.trail.length;
+            targetCtx.globalAlpha = alpha * 0.52;
+            targetCtx.strokeStyle = "#f4d36f";
+            targetCtx.lineWidth = 2 + alpha * 5;
+            targetCtx.beginPath();
+            targetCtx.moveTo(projectile.trail[i - 1].x, projectile.trail[i - 1].y);
+            targetCtx.lineTo(projectile.trail[i].x, projectile.trail[i].y);
+            targetCtx.stroke();
+        }
+        targetCtx.globalAlpha = 1;
+        targetCtx.save();
+        targetCtx.translate(projectile.x, projectile.y);
+        targetCtx.rotate(Math.atan2(projectile.dirY, projectile.dirX) + Math.PI / 2);
+        targetCtx.rotate(projectile.rotation);
+        targetCtx.shadowColor = "#ffe68d";
+        targetCtx.shadowBlur = 16;
+        var nailGradient = targetCtx.createLinearGradient(-5, 0, 5, 0);
+        nailGradient.addColorStop(0, "#73502a");
+        nailGradient.addColorStop(0.45, "#fff2b0");
+        nailGradient.addColorStop(1, "#b98236");
+        targetCtx.fillStyle = nailGradient;
+        targetCtx.strokeStyle = "#fff9d6";
+        targetCtx.lineWidth = 1.4;
+        targetCtx.beginPath();
+        targetCtx.moveTo(0, -22);
+        targetCtx.lineTo(5, -5);
+        targetCtx.lineTo(3.5, 14);
+        targetCtx.lineTo(-3.5, 14);
+        targetCtx.lineTo(-5, -5);
+        targetCtx.closePath();
+        targetCtx.fill();
+        targetCtx.stroke();
+        targetCtx.strokeStyle = "#d89b3e";
+        targetCtx.lineWidth = 2;
+        targetCtx.beginPath();
+        targetCtx.moveTo(-4, 9);
+        targetCtx.quadraticCurveTo(4, 4, -2, -2);
+        targetCtx.quadraticCurveTo(4, -8, 0, -18);
+        targetCtx.stroke();
+        targetCtx.restore();
+        targetCtx.restore();
+    }
+    var mark = _superState.johnnyTuskMark;
+    if (mark && mark.bossType === ctxB.type && Date.now() < Number(mark.expiresAt || 0)) {
+        var markedBoss = mbJohnnyTuskGetBossTarget(ctxB, mark.targetId);
+        if (markedBoss) {
+            var pulse = 1 + Math.sin(performance.now() / 90) * 0.08;
+            var radius = Math.max(20, Math.min(80, Number(markedBoss.size || markedBoss.radius) || 34)) * pulse;
+            targetCtx.save();
+            targetCtx.globalCompositeOperation = "lighter";
+            targetCtx.strokeStyle = "#ffe48a";
+            targetCtx.shadowColor = "#ffca52";
+            targetCtx.shadowBlur = 13;
+            targetCtx.lineWidth = 2.5;
+            targetCtx.globalAlpha = 0.88;
+            targetCtx.beginPath();
+            targetCtx.arc(Number(markedBoss.x) || 0, Number(markedBoss.y) || 0, radius + 8, 0, Math.PI * 2);
+            targetCtx.stroke();
+            targetCtx.globalAlpha = 0.6;
+            targetCtx.setLineDash([6, 4]);
+            targetCtx.beginPath();
+            targetCtx.arc(Number(markedBoss.x) || 0, Number(markedBoss.y) || 0, radius + 15, -performance.now() / 380, -performance.now() / 380 + Math.PI * 1.6);
+            targetCtx.stroke();
+            targetCtx.setLineDash([]);
+            targetCtx.restore();
+        }
+    }
+}
+
 function tickSupers(deltaSeconds) {
     var ctxB = getBossContext();
     if (!ctxB) {
@@ -6625,6 +7041,7 @@ function tickSupers(deltaSeconds) {
     tickGurrenArkShip(ctxB, dt);
     tickGurrenAutoDrills(ctxB, dt);
     tickGurrenThrownDrill(ctxB, dt);
+    tickJohnnyTuskProjectile(ctxB, dt);
 
     // ★ DIO OVER HEAVEN: энергия, кулдауны, время, история позиции.
     updateDioSkillCooldowns(dt);
@@ -7729,6 +8146,7 @@ function renderSuperVisuals(renderContext) {
     var hx = ctxB.getHeartX();
     var hy = ctxB.getHeartY();
     var hSize = ctxB.getHeartSize();
+    renderJohnnyTuskEffects(drillDrawContext, ctxB);
 
     // Рисуем эффекты Гуррена на canvas текущего боя, в том числе в уникальных аренах.
     renderGurrenBurrowVisuals(drillDrawContext,ctxB);
@@ -8773,6 +9191,12 @@ setInterval(patchSuperButtons, 1000);
             ? window.MBGetPhysicalKey(ev) : String(ev.key || "").toLowerCase();
         var button = null;
         if (key === "q") {
+            var qMainCard = typeof getMainCard === "function" ? getMainCard() : null;
+            if (qMainCard && qMainCard.name === "Джонни Джостар (Tusk Act 4)" && typeof window.toggleJohnnyHorse === "function") {
+                if (ev.cancelable) ev.preventDefault();
+                window.toggleJohnnyHorse();
+                return;
+            }
             button = getToggleButton();
         } else {
             var slot = 0;
