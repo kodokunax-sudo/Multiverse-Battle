@@ -2779,10 +2779,11 @@ window.MBKarsApplyDamageBonus = function(rawDamage) {
         tickKarsAdaptation(ctxB);
         damage = _superState.karsDamageBonusActive ? Math.max(1, Math.floor(damage * 1.5)) : damage;
     }
-    var markContext = typeof getBossContext === "function" ? getBossContext() : null;
-    if (markContext && markContext.type !== "rwb" && markContext.type !== "kaido" &&
-        typeof window.MBJohnnyTuskBoostMarkedDamage === "function") {
-        damage = window.MBJohnnyTuskBoostMarkedDamage(markContext.type, null, damage);
+    if (_superState.johnnyTuskMark && typeof window.MBJohnnyTuskBoostMarkedDamage === "function") {
+        var markContext = typeof getBossContext === "function" ? getBossContext() : null;
+        if (markContext && markContext.type !== "rwb" && markContext.type !== "kaido") {
+            damage = window.MBJohnnyTuskBoostMarkedDamage(markContext.type, null, damage);
+        }
     }
     return damage;
 };
@@ -6780,7 +6781,9 @@ function mbJohnnyTuskApplyBossHit(ctxB, target) {
     var damage = Math.max(1, Math.floor(maxHp * 0.05));
     var beforeHp = Number(target.hp);
     if (!Number.isFinite(beforeHp) && typeof ctxB.getBossHp === "function") beforeHp = Number(ctxB.getBossHp());
-    if (bossType === "kaido" && typeof ctxB.damageBoss === "function") {
+    if (bossType === "kaido" && typeof window.MBKaidoApplyJohnnyTuskDamage === "function") {
+        window.MBKaidoApplyJohnnyTuskDamage(damage);
+    } else if (bossType === "kaido" && typeof ctxB.damageBoss === "function") {
         ctxB.damageBoss(damage);
     } else if (bossType === "arena" && typeof window.MBApplyBossDamage === "function") {
         window.MBApplyBossDamage(ctxB, damage, "Johnny Tusk Act 4");
