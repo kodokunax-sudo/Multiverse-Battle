@@ -369,13 +369,12 @@ function attackVortexSlash(now) {
   startSlashSound(now);
 }
 function attackRoar(now) {
-  S.attack={type:"roar",start:now,end:now+5000,nextShot:now};
-  S.cooldowns.roar=now+6000; S.boss.shakeUntil=now+5000;
+  var duration=S.thirdPhaseHybrid?3000:5000;
+  S.attack={type:"roar",start:now,end:now+duration,nextShot:now};
+  S.cooldowns.roar=now+6000; S.boss.shakeUntil=now+duration;
 }
 function attackBeastWill(now){
-  // 5–10 отметок появляются в нижней полосе арены (последние 15%).
-  // Ограниченный поиск сохраняет стабильную длительность игрового кадра.
-  var marks=[],MARK_RADIUS=35,MARK_SPACING=50;
+  var thirdPhase=!!S.thirdPhaseHybrid,marks=[],MARK_RADIUS=35,MARK_SPACING=50;
   function canPlace(x,y,minY,maxY,damage){
     x=clamp(x,MARK_RADIUS,400-MARK_RADIUS);y=clamp(y,minY,maxY);
     for(var i=0;i<marks.length;i++){var dx=x-marks[i].x,dy=y-marks[i].y;if(dx*dx+dy*dy<MARK_SPACING*MARK_SPACING)return null;}
@@ -388,11 +387,11 @@ function attackBeastWill(now){
       if(placed)marks.push(placed);
     }
   }
-  fillMarkRow(5+Math.floor(Math.random()*6),425,465,.03);
-  if(S.artifactEquipped)fillMarkRow(3+Math.floor(Math.random()*3),285,340,.02);
+  fillMarkRow(5+Math.floor(Math.random()*6),thirdPhase?300:425,thirdPhase?490:465,thirdPhase?.05:.03);
+  if(S.artifactEquipped)fillMarkRow(3+Math.floor(Math.random()*3),285,340,thirdPhase?.04:.02);
   S.attack={type:"beastWill",start:now,end:now+marks.length*250+500,marks:marks,
     warningUntil:now+250,nextStrikeAt:now+250,nextWaveAt:now,strikeCount:0,
-    lightning:null,lastLightningAt:0};
+    lightning:null,lightnings:[],lastLightningAt:0};
   S.cooldowns.beastWill=now+(S.artifactEquipped?4000:BEAST_WILL_COOLDOWN);
   S.boss.shakeUntil=S.attack.end;play("rumble",true);
 }
@@ -840,17 +839,19 @@ function chooseAttack(now) {
     if(!canUse(firstType))firstType=firstType==="roar"?"vortexSlash":"roar";
     start(firstType,firstType==="roar"?attackRoar:attackVortexSlash);return;
   }
-  var inBottomTriggerZone=(S.bottomPresenceMs||0)>=1500;
+  // В третьей фазе Рёв с ударными волнами гарантированно следующий,
+  // когда закончилась текущая атака и игрок находится на верхней половине.
+  if(thirdPhase&&player().y<250){start("rumble",attackRumble);return;}
+  var inBottomTriggerZone=(S.bottomPresenceMs||0)>=(thirdPhase?700:1500);
   var baseBeastWillChance=S.artifactEquipped?BEAST_WILL_BASE_CHANCE:BEAST_WILL_BASE_CHANCE_BEFORE_ARTIFACT;
-  var bottomBoost=inBottomTriggerZone?(S.artifactEquipped?2:3):1;
+  var bottomBoost=inBottomTriggerZone?(thirdPhase?3:(S.artifactEquipped?2:3)):1;
   var beastWillChance=baseBeastWillChance*bottomBoost;
   if(now<(S.beastWillChanceBoostUntil||0))beastWillChance=Math.max(beastWillChance,baseBeastWillChance*(S.beastWillChanceBoostMultiplier||1));
   if(S.forceBeastWill&&canUse("beastWill")&&now>=(S.cooldowns.beastWill||0)){S.forceBeastWill=false;start("beastWill",attackBeastWill);return;}
   if(beastWillChance>=1&&canUse("beastWill")&&now>=(S.cooldowns.beastWill||0)){start("beastWill",attackBeastWill);return;}
   if(!thirdPhase&&noDamage&&canUse("grab")&&now>=(S.cooldowns.grab||0)){start("grab",attackGrab);return;}
   if(canUse("beastWill")&&now>=(S.cooldowns.beastWill||0)&&Math.random()<beastWillChance){start("beastWill",attackBeastWill);return;}
-  // Рев выбирается с отдельным шансом 50%, только пока игрок находится сверху.
-  if(canUse("rumble")&&player().y<250&&now>=(S.cooldowns.rumble||0)&&now>=(S.rumbleRollAfter||0)){
+  if(!thirdPhase&&canUse("rumble")&&player().y<250&&now>=(S.cooldowns.rumble||0)&&now>=(S.rumbleRollAfter||0)){
     if(Math.random()<.5){start("rumble",attackRumble);return;}
     S.rumbleRollAfter=now+1000;
   }
@@ -970,6 +971,26 @@ function drawDodgeTrails(){
   ctx.restore();
 }
 
+function resolveBeastWillMark(a,mark,now){
+  mark.struck=true;mark.lightningAt=now;
+  var lightningParried=!!(S.artifactEquipped&&tryArtifactParry(mark.x,mark.y,mark,"lightning",now));
+  var lightningTouchesPlayer=Math.hypot(player().x-mark.x,player().y-mark.y)<=mark.radius+Math.max(4,typeof window.MBGurrenGetHitboxRadius==="function"?window.MBGurrenGetHitboxRadius(player().hitbox):player().hitbox);
+  if(lightningParried){
+    if(S.superParryUntil>now)S.superParryNextSlash={source:"purple-lightning",at:now};
+    player().vx+=(Math.random()<.5?-1:1)*8;player().vy*=.35;
+  }else if(lightningTouchesPlayer){
+    damagePlayer(player().maxHp*(mark.damage||.03),false,true,mark);
+    S.stunUntil=Math.max(S.stunUntil||0,now+200);
+    player().vx+=(Math.random()<.5?-1:1)*8;player().vy*=.35;
+  }
+  var fireChance=S.thirdPhaseHybrid?.75:(S.artifactEquipped?.50:1);
+  if(Math.random()<fireChance){mark.fireAt=now+300;mark.fireDuration=(2+Math.floor(Math.random()*4))*1000;}
+  else{mark.fireAt=0;mark.fireDuration=0;}
+  var bolt={x:mark.x,y:mark.y,at:now,seed:Math.random()};
+  if(S.thirdPhaseHybrid){if(!Array.isArray(a.lightnings))a.lightnings=[];a.lightnings.push(bolt);}
+  else a.lightning=bolt;
+  a.lastLightningAt=now;
+}
 function updateAttack(now,dt) {
   var a=S.attack;if(!a)return;
   if(a.type==="vortexSlash") {
@@ -999,42 +1020,25 @@ function updateAttack(now,dt) {
       a.nextWaveAt+=1000;
     }
     if(a.strikeCount<a.marks.length&&now>=a.nextStrikeAt){
-      var available=[],trajectoryMarks=[];
-      // Сначала случайно поражаются обычные отметки, затем три отметки,
-      // поставленные по прогнозируемой траектории сердца. Так прицельная
-      // часть атаки действительно завершает серию, а не теряется в случайном порядке.
-      for(var mi=0;mi<a.marks.length;mi++)if(!a.marks[mi].struck){
-        if(a.marks[mi].trajectory)trajectoryMarks.push(a.marks[mi]);
-        else available.push(a.marks[mi]);
-      }
-      var mark=null;
-      if(available.length)mark=available[Math.floor(Math.random()*available.length)];
-      else if(trajectoryMarks.length)mark=trajectoryMarks[0];
-      if(mark){
-        mark.struck=true;mark.lightningAt=now;
-        var lightningParried=!!(S.artifactEquipped&&tryArtifactParry(mark.x,mark.y,mark,"lightning",now));
-        var lightningTouchesPlayer=Math.hypot(player().x-mark.x,player().y-mark.y)<=mark.radius+Math.max(4,typeof window.MBGurrenGetHitboxRadius==="function"?window.MBGurrenGetHitboxRadius(player().hitbox):player().hitbox);
-        if(lightningParried){
-          // Только суперпэрри усиливает следующий разрез; обычное парирование
-          // молнии защищает от урона и оглушения, но не даёт усиление.
-          if(S.superParryUntil>now)S.superParryNextSlash={source:"purple-lightning",at:now};
-          // Отбрасывание сохраняется даже при успешном парировании.
-          player().vx+=(Math.random()<.5?-1:1)*8;
-          player().vy*=.35;
-        }else if(lightningTouchesPlayer){
-          damagePlayer(player().maxHp*(mark.damage||.03),false,true,mark);S.stunUntil=Math.max(S.stunUntil||0,now+200);
-          // При обычном попадании молния наносит урон, оглушает и отбрасывает сердце.
-          player().vx+=(Math.random()<.5?-1:1)*8;
-          player().vy*=.35;
+      if(S.thirdPhaseHybrid){
+        var remainingMarks=a.marks.filter(function(m){return !m.struck;});
+        var simultaneousCount=Math.min(remainingMarks.length,1+Math.floor(Math.random()*4));
+        for(var batchIndex=0;batchIndex<simultaneousCount;batchIndex++){
+          var pickedIndex=Math.floor(Math.random()*remainingMarks.length);
+          var pickedMark=remainingMarks.splice(pickedIndex,1)[0];
+          resolveBeastWillMark(a,pickedMark,now);a.strikeCount++;
         }
-        // После артефакта огонь появляется только в половине попаданий; до него поведение прежнее.
-        if(!S.artifactEquipped||Math.random()<.5){
-          mark.fireAt=now+300;mark.fireDuration=(2+Math.floor(Math.random()*4))*1000;
-        }else{
-          mark.fireAt=0;mark.fireDuration=0;
+        if(simultaneousCount>0){a.nextStrikeAt=now+250;play("beastLightning",true);}
+      }else{
+        var available=[],trajectoryMarks=[];
+        for(var mi=0;mi<a.marks.length;mi++)if(!a.marks[mi].struck){
+          if(a.marks[mi].trajectory)trajectoryMarks.push(a.marks[mi]);
+          else available.push(a.marks[mi]);
         }
-        a.lightning={x:mark.x,y:mark.y,at:now,seed:Math.random()};a.lastLightningAt=now;play("beastLightning",true);
-        a.strikeCount++;a.nextStrikeAt=now+250;
+        var mark=null;
+        if(available.length)mark=available[Math.floor(Math.random()*available.length)];
+        else if(trajectoryMarks.length)mark=trajectoryMarks[0];
+        if(mark){resolveBeastWillMark(a,mark,now);a.strikeCount++;a.nextStrikeAt=now+250;play("beastLightning",true);}
       }
     }
     for(var fi=0;fi<a.marks.length;fi++){
@@ -1044,7 +1048,7 @@ function updateAttack(now,dt) {
         S.beastFires.push({x:fm.x,y:fm.y,radius:fm.radius,spawnAt:fm.fireAt,endAt:fm.fireAt+fm.fireDuration,spawned:false,nextDamageAt:fm.fireAt});
       }
     }
-    if(a.strikeCount>=a.marks.length&&now>=(a.lastLightningAt||0)+320){S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
+    if(a.strikeCount>=a.marks.length&&now>=(a.lastLightningAt||0)+320){S.attack=null;S.nextAttackAt=now+(S.thirdPhaseHybrid?0:ATTACK_PAUSE);}
   } else if(a.type==="roar") {
     S.boss.shakeUntil=a.end;
     aimBossAt(player().x,player().y,dt);
@@ -1054,9 +1058,9 @@ function updateAttack(now,dt) {
       var rowSpeed=[185,240.5,277.5][Math.floor(Math.random()*3)];
       var centerAngle=Math.atan2(player().y-S.boss.y,player().x-S.boss.x);
       for(var j=0;j<slashCount;j++)addSlash(S.boss.x,S.boss.y,centerAngle+(j-(slashCount-1)/2)*spread,rowSpeed,21,"roar");
-      a.nextShot+=1000;startSlashSound(now);
+      a.nextShot+=S.thirdPhaseHybrid?600:1000;startSlashSound(now);
     }
-    if(now>=a.end){S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
+    if(now>=a.end){S.attack=null;S.nextAttackAt=now+(S.thirdPhaseHybrid?0:ATTACK_PAUSE);}
   } else if(a.type==="rumble") {
     S.boss.shakeUntil=a.end;
     if(now<a.moveEnd){var moveT=clamp((now-a.start)/300,0,1);S.boss.x=a.fromX+(a.toX-a.fromX)*moveT;S.boss.y=a.fromY+(a.toY-a.fromY)*moveT;}
@@ -1088,7 +1092,7 @@ function updateAttack(now,dt) {
       S.cooldowns.beastWill=Math.max(now,beastWillReadyAt-3000);
       S.beastWillChanceBoostUntil=now+3000;
       S.beastWillChanceBoostMultiplier=S.artifactEquipped?3:5;
-      S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;
+      S.attack=null;S.nextAttackAt=now+(S.thirdPhaseHybrid?0:ATTACK_PAUSE);
     }
   } else if(a.type==="breath") {
     if(now>=a.end){S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
@@ -1214,7 +1218,7 @@ function updateProjectiles(now,dt) {
     var a=S.attacks[i];a.x+=(Number(a.vx)||0)*dt;a.y+=(Number(a.vy)||0)*dt;a.life+=dt;
     if(S.artifactEquipped&&!a.parried&&tryArtifactParry(a.x,a.y,a,"slash",now)){a.vx=-a.vx;a.vy=-a.vy;a.parried=true;a.hit=false;continue;}
     if(hitCheck(a.x,a.y,a.hitRadius||a.size*.5)&&!a.hit&&!a.parried){
-      a.hit=true;var slashDamageRate=a.kind==="roar"?.007:(a.kind==="vortexSlash"?.01:.005);damagePlayer(player().maxHp*slashDamageRate,true,false,a);
+      a.hit=true;var slashDamageRate=a.kind==="roar"?(S.thirdPhaseHybrid?.01:.007):(a.kind==="vortexSlash"?.01:.005);damagePlayer(player().maxHp*slashDamageRate,true,false,a);
     }
     if(a.hit||a.life>12||a.x<-30||a.x>430||a.y<-30||a.y>530)S.attacks.splice(i,1);
   }
@@ -1319,39 +1323,29 @@ function drawOwnEffects(dt){
 function drawBeastWillEffects(now){
   var a=S.attack;if(!a||a.type!=="beastWill")return;
   a.marks.forEach(function(m){if(!m.struck){ctx.save();ctx.fillStyle="rgba(255,35,48,.28)";ctx.strokeStyle="rgba(255,75,85,.78)";ctx.lineWidth=2;ctx.beginPath();ctx.arc(m.x,m.y,m.radius,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}});
-  if(a.lightning&&now-a.lightning.at<260){
-    var m=a.lightning,seed=Math.floor(m.seed*100000),points=[],segments=13;
+  var activeLightnings=(Array.isArray(a.lightnings)&&a.lightnings.length)?a.lightnings:(a.lightning?[a.lightning]:[]);
+  activeLightnings.forEach(function(m){
+    if(now-m.at>=260)return;
+    var seed=Math.floor(m.seed*100000),points=[],segments=13;
     for(var li=0;li<=segments;li++){
       var t=li/segments;
       var bend=li===0?Math.sin(seed*.013)*10:(li===segments?0:(Math.sin(seed*.013+li*2.21)*19+Math.sin(seed*.003+li*4.7)*7)*(0.35+0.65*t));
       points.push({x:m.x+bend,y:m.y*t});
     }
-    function boltPath(path){
-      ctx.beginPath();ctx.moveTo(path[0].x,path[0].y);
-      for(var pi=1;pi<path.length;pi++)ctx.lineTo(path[pi].x,path[pi].y);
-    }
+    function boltPath(path){ctx.beginPath();ctx.moveTo(path[0].x,path[0].y);for(var pi=1;pi<path.length;pi++)ctx.lineTo(path[pi].x,path[pi].y);}
     ctx.save();ctx.globalAlpha=clamp(1-(now-m.at)/260,0,1);ctx.lineCap="round";ctx.lineJoin="round";
-    // Wide violet glow, a bright lavender body, and a narrow white-hot core.
     boltPath(points);ctx.strokeStyle="#7130ff";ctx.shadowColor="#8b35ff";ctx.shadowBlur=24;ctx.lineWidth=11;ctx.stroke();
     boltPath(points);ctx.strokeStyle="#c58aff";ctx.shadowColor="#d7aaff";ctx.shadowBlur=13;ctx.lineWidth=5.5;ctx.stroke();
     boltPath(points);ctx.strokeStyle="#fff7ff";ctx.shadowColor="#ffffff";ctx.shadowBlur=5;ctx.lineWidth=2;ctx.stroke();
-    // Forked side branches make the strike visibly irregular instead of a single zigzag.
     [4,7,10].forEach(function(anchor,index){
       var base=points[anchor],dir=index%2===0?-1:1;
-      var branch=[
-        {x:base.x,y:base.y},
-        {x:base.x+dir*10,y:base.y+7},
-        {x:base.x+dir*(20+index*3),y:base.y+13},
-        {x:base.x+dir*(27+index*3)+Math.sin(seed+index)*5,y:base.y+23}
-      ];
+      var branch=[{x:base.x,y:base.y},{x:base.x+dir*10,y:base.y+7},{x:base.x+dir*(20+index*3),y:base.y+13},{x:base.x+dir*(27+index*3)+Math.sin(seed+index)*5,y:base.y+23}];
       boltPath(branch);ctx.strokeStyle="#b77aff";ctx.shadowColor="#a74dff";ctx.shadowBlur=12;ctx.lineWidth=3.2;ctx.stroke();
       boltPath(branch);ctx.strokeStyle="#f2e7ff";ctx.shadowBlur=4;ctx.lineWidth=1.1;ctx.stroke();
     });
-    // Small impact flare at the marked strike point.
     ctx.fillStyle="rgba(245,225,255,.95)";ctx.shadowColor="#a64dff";ctx.shadowBlur=20;
-    ctx.beginPath();ctx.arc(m.x,m.y,5+(1-(now-m.at)/260)*5,0,Math.PI*2);ctx.fill();
-    ctx.restore();
-  }
+    ctx.beginPath();ctx.arc(m.x,m.y,5+(1-(now-m.at)/260)*5,0,Math.PI*2);ctx.fill();ctx.restore();
+  });
 }
 function drawBeastFireGifs(now){
   if(!canvas||!gifLayer)return;var scale=syncGifLayer();if(!scale)return;var fires=S.beastFires||[];
@@ -1417,7 +1411,7 @@ function render(timestamp) {
   if(S.phase==="won"){finishBoss();return;}
   if(S.phase==="lost"||player().hp<=0){finishLoss();return;}
   var fighting=["combat","bite","grabSpin","grabBreath"].indexOf(S.phase)>=0;
-  if(combat()&&!S.artifactStage){if(player().y>=BEAST_WILL_TRIGGER_Y)S.bottomPresenceMs=Math.min(5000,(S.bottomPresenceMs||0)+dt*1000);else S.bottomPresenceMs=Math.max(0,(S.bottomPresenceMs||0)-dt*1800);}
+  if(combat()&&!S.artifactStage){var bottomZoneY=S.thirdPhaseHybrid?300:BEAST_WILL_TRIGGER_Y;if(player().y>=bottomZoneY)S.bottomPresenceMs=Math.min(5000,(S.bottomPresenceMs||0)+dt*1000);else S.bottomPresenceMs=Math.max(0,(S.bottomPresenceMs||0)-dt*1800);}
   var frozen=fighting&&!S.thirdPhaseStage&&freezeBoss();
   if(!frozen)S.now+=dt*1000;
   var now=S.now;if(S.parryActive&&now>=S.parryActiveUntil)S.parryActive=false;if(!frozen&&combat()&&!S.artifactStage&&S.artifactEquipped&&!(S.superParryUntil>now)){S.superParryChargeMs=(S.superParryChargeMs||0)+dt*1000;if(S.superParryChargeMs>=6000){S.superParryChargeMs=0;S.superParryUntil=now+4000;}}if(now<S.stunUntil){touchPoint=null;player().vx=0;player().vy=0;}updateKenCharges(now);updatePhaseMusic(timestamp);updateBeastFires(now);updateVortexHazards(now,dt);
