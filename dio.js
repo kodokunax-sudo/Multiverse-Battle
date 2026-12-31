@@ -511,7 +511,7 @@ function dioApplyBossDamageNow(type,id,amount){
   : Math.max(1,Math.round(amount));if(type==="rwb"&&window.__mbBossTestMode&&typeof window.MBBossTestModifyOutgoingDamage==="function"){try{dmg=Math.max(0,Number(window.MBBossTestModifyOutgoingDamage(dmg,1))||0)}catch(e){}}if(!dmg)return;
  if(type==="waystar"){
   if(typeof waystarState!=="undefined"&&waystarState==="phase1"&&typeof window.damageWaystarBoss==="function")window.damageWaystarBoss(dmg);
-  else if(t.ref&&typeof t.ref.hp==="number"){var waystarMarkedDamage=typeof window.MBJohnnyTuskBoostMarkedDamage==="function"?window.MBJohnnyTuskBoostMarkedDamage("waystar",id,dmg):dmg;t.ref.hp=Math.max(0,t.ref.hp-waystarMarkedDamage);if(typeof t.ref.hitFlash!=="undefined")t.ref.hitFlash=10;}
+  else if(t.ref&&typeof t.ref.hp==="number"){t.ref.hp=Math.max(0,t.ref.hp-dmg);if(typeof t.ref.hitFlash!=="undefined")t.ref.hitFlash=10;}
   if(typeof waystarBossFlash!=="undefined")waystarBossFlash=10;if(typeof spawnWaystarParticles==="function")spawnWaystarParticles(t.x,t.y,18,"#fff0a0",5);if(typeof addWaystarFlash==="function")addWaystarFlash(t.x,t.y,26);if(typeof addWaystarSlash==="function")addWaystarSlash(t.x,t.y,Math.random()*Math.PI*2,45,4);}
  else if(type==="stone"){if(typeof damageLivingStone==="function")damageLivingStone(dmg);if(typeof spawnLivingStoneParticles==="function")spawnLivingStoneParticles(t.x,t.y,18,"#fff",5);if(typeof spawnLivingStoneText==="function")spawnLivingStoneText(t.x,t.y-22,"-"+dmg+" DIO","#fff0a0",55);}
  else if(type==="stoneSuper"){if(typeof window.damageLivingStoneSuperBoss==="function")window.damageLivingStoneSuperBoss(dmg);if(typeof window.rwbAddFlashWhite==="function")window.rwbAddFlashWhite(2);}
