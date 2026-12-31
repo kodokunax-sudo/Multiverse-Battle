@@ -387,7 +387,7 @@ function attackBeastWill(now){
       if(placed)marks.push(placed);
     }
   }
-  fillMarkRow(5+Math.floor(Math.random()*6),thirdPhase?300:425,thirdPhase?490:465,thirdPhase?.05:.03);
+  fillMarkRow(5+Math.floor(Math.random()*6),425,465,thirdPhase?.05:.03);
   if(S.artifactEquipped)fillMarkRow(3+Math.floor(Math.random()*3),285,340,thirdPhase?.04:.02);
   S.attack={type:"beastWill",start:now,end:now+marks.length*250+500,marks:marks,
     warningUntil:now+250,nextStrikeAt:now+250,nextWaveAt:now,strikeCount:0,
@@ -580,7 +580,7 @@ function updateThirdPhaseSequence(now,dt){
     /* Диалог ждёт явного нажатия игрока. */
   }else if(stage==="reveal2"){
     if(S.thirdPhaseContinueAt&&now>=S.thirdPhaseContinueAt){
-      S.thirdPhaseStage=null;S.thirdPhaseAt=now;S.dialogue="";S.phase="combat";S.stunUntil=0;S.parryActive=false;S.parryActiveUntil=0;S.lastKenTapAt=0;S.lastKenTapPoint=null;releaseThirdPhaseControlLocks();S.hp=S.maxHp*.50;S.dragon=false;S.boss.angle=0;S.boss.scale=1;S.thirdPhaseHybrid=true;S.thirdPhaseComplete=true;S.artifactNextSlashAt=now+1500;S.nextAttackAt=now;S.nextShotAt=now+240;S.invulnerable=false;S.thirdPhaseBreathStarted=false;hideGif("breath");setSkillControlsLocked(false);
+      S.thirdPhaseStage=null;S.thirdPhaseAt=now;S.dialogue="";S.phase="combat";S.stunUntil=0;S.parryActive=false;S.parryActiveUntil=0;S.lastKenTapAt=0;S.lastKenTapPoint=null;S.bottomPresenceMs=0;S.beastWillChanceBoostUntil=0;S.beastWillChanceBoostMultiplier=1;S.forceBeastWill=false;releaseThirdPhaseControlLocks();S.hp=S.maxHp*.50;S.dragon=false;S.boss.angle=0;S.boss.scale=1;S.thirdPhaseHybrid=true;S.thirdPhaseComplete=true;S.artifactNextSlashAt=now+1500;S.nextAttackAt=now;S.nextShotAt=now+240;S.invulnerable=false;S.thirdPhaseBreathStarted=false;hideGif("breath");setSkillControlsLocked(false);
     }
   }
 }
@@ -1411,7 +1411,7 @@ function render(timestamp) {
   if(S.phase==="won"){finishBoss();return;}
   if(S.phase==="lost"||player().hp<=0){finishLoss();return;}
   var fighting=["combat","bite","grabSpin","grabBreath"].indexOf(S.phase)>=0;
-  if(combat()&&!S.artifactStage){var bottomZoneY=S.thirdPhaseHybrid?300:BEAST_WILL_TRIGGER_Y;if(player().y>=bottomZoneY)S.bottomPresenceMs=Math.min(5000,(S.bottomPresenceMs||0)+dt*1000);else S.bottomPresenceMs=Math.max(0,(S.bottomPresenceMs||0)-dt*1800);}
+  if(combat()&&!S.artifactStage&&!S.thirdPhaseStage){var bottomZoneY=S.thirdPhaseHybrid?300:BEAST_WILL_TRIGGER_Y;if(player().y>=bottomZoneY)S.bottomPresenceMs=Math.min(5000,(S.bottomPresenceMs||0)+dt*1000);else S.bottomPresenceMs=Math.max(0,(S.bottomPresenceMs||0)-dt*1800);}
   var frozen=fighting&&!S.thirdPhaseStage&&freezeBoss();
   if(!frozen)S.now+=dt*1000;
   var now=S.now;if(S.parryActive&&now>=S.parryActiveUntil)S.parryActive=false;if(!frozen&&combat()&&!S.artifactStage&&S.artifactEquipped&&!(S.superParryUntil>now)){S.superParryChargeMs=(S.superParryChargeMs||0)+dt*1000;if(S.superParryChargeMs>=6000){S.superParryChargeMs=0;S.superParryUntil=now+4000;}}if(now<S.stunUntil){touchPoint=null;player().vx=0;player().vy=0;}updateKenCharges(now);updatePhaseMusic(timestamp);updateBeastFires(now);updateVortexHazards(now,dt);
