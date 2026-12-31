@@ -130,8 +130,14 @@ self.addEventListener("fetch", function (event) {
 
 self.addEventListener("message", function (event) {
     var message = event.data;
-    if (!message || message.type !== "MB_FINAL_CLOUD_SAVE" || !message.payload) return;
+    if (!message ||
+        (message.type !== "MB_FINAL_CLOUD_SAVE" && message.type !== "MB_BACKGROUND_CLOUD_SAVE") ||
+        !message.payload) return;
 
+    var isFinalSave = message.type === "MB_FINAL_CLOUD_SAVE";
+    var resultMessageType = isFinalSave
+        ? "MB_FINAL_CLOUD_SAVE_RESULT"
+        : "MB_BACKGROUND_CLOUD_SAVE_RESULT";
     var payload = message.payload;
     var task = (async function () {
         var baseUrl = String(payload.url || "").replace(/\/+$/, "");
@@ -146,66 +152,86 @@ self.addEventListener("message", function (event) {
             typeof accessToken !== "string" || !accessToken ||
             typeof anonKey !== "string" || !anonKey ||
             typeof sessionId !== "string" || !sessionId ||
-            (expectedUpdatedAt != null &&
+            (isFinalSave && expectedUpdatedAt != null &&
                 (typeof expectedUpdatedAt !== "string" || !expectedUpdatedAt)) ||
             !Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex > 4 ||
             !saveData || typeof saveData !== "object" || Array.isArray(saveData) ||
             !Array.isArray(saveData.myCards)) {
-            throw new Error("invalid_final_cloud_save_payload");
+            throw new Error("invalid_cloud_lifecycle_save_payload");
         }
 
-        var response = await fetch(baseUrl + "/rest/v1/rpc/write_player_cloud_save_and_release_session", {
+        var endpoint = isFinalSave
+            ? "write_player_cloud_save_and_release_session"
+            : "write_player_cloud_save_latest";
+        var body = isFinalSave
+            ? {
+                p_save_data: saveData,
+                p_expected_updated_at: expectedUpdatedAt == null ? null : expectedUpdatedAt,
+                p_session_id: sessionId,
+                p_slot_index: slotIndex
+            }
+            : {
+                p_save_data: saveData,
+                p_session_id: sessionId,
+                p_slot_index: slotIndex
+            };
+
+        var response = await fetch(baseUrl + "/rest/v1/rpc/" + endpoint, {
             method: "POST",
             headers: {
                 "apikey": anonKey,
                 "Authorization": "Bearer " + accessToken,
                 "Content-Type": "application/json"
             },
-            body: JSON.stringify({
-                p_save_data: saveData,
-                p_expected_updated_at: expectedUpdatedAt,
-                p_session_id: sessionId,
-                p_slot_index: slotIndex
-            })
+            body: JSON.stringify(body)
         });
 
         if (!response.ok) {
             var responseText = await response.text();
-            throw new Error("final_cloud_save_http_" + response.status + ": " + responseText.slice(0, 300));
+            throw new Error("cloud_lifecycle_save_http_" + response.status + ": " + responseText.slice(0, 300));
+        }
+
+        var result = null;
+        try { result = await response.json(); } catch (_jsonError) {}
+        var clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+        clients.forEach(function (client) {
+            client.postMessage({
+                type: resultMessageType,
+                success: true,
+                slotIndex: slotIndex,
+                result: result
+            });
+        });
+    })().catch(async function (error) {
+        console.warn("[MB cloud worker] " + (isFinalSave ? "Final" : "Background") +
+            " save failed:", error && error.message ? error.message : error);
+
+        // Only a true page exit releases the account lease. A background save
+        // must leave the session alive so the player can return to the game.
+        if (isFinalSave) {
+            try {
+                var baseUrl = String(payload.url || "").replace(/\/+$/, "");
+                if (/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(baseUrl) &&
+                    payload.anonKey && payload.accessToken && payload.sessionId) {
+                    await fetch(baseUrl + "/rest/v1/rpc/mb_release_active_account_session", {
+                        method: "POST",
+                        headers: {
+                            "apikey": payload.anonKey,
+                            "Authorization": "Bearer " + payload.accessToken,
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({ p_session_id: payload.sessionId })
+                    });
+                }
+            } catch (_releaseError) {}
         }
 
         var clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
         clients.forEach(function (client) {
             client.postMessage({
-                type: "MB_FINAL_CLOUD_SAVE_RESULT",
-                success: true,
-                slotIndex: slotIndex
-            });
-        });
-    })().catch(async function (error) {
-        console.warn("[MB cloud worker] Final save failed:", error && error.message ? error.message : error);
-        // A failed save must not leave the account lease stuck. The local
-        // browser save remains available for the next reconciliation attempt.
-        try {
-            var baseUrl = String(payload.url || "").replace(/\/+$/, "");
-            if (/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(baseUrl) &&
-                payload.anonKey && payload.accessToken && payload.sessionId) {
-                await fetch(baseUrl + "/rest/v1/rpc/mb_release_active_account_session", {
-                    method: "POST",
-                    headers: {
-                        "apikey": payload.anonKey,
-                        "Authorization": "Bearer " + payload.accessToken,
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({ p_session_id: payload.sessionId })
-                });
-            }
-        } catch (_releaseError) {}
-        var clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-        clients.forEach(function (client) {
-            client.postMessage({
-                type: "MB_FINAL_CLOUD_SAVE_RESULT",
+                type: resultMessageType,
                 success: false,
+                slotIndex: Number(payload.slotIndex),
                 error: String(error && error.message ? error.message : error)
             });
         });
