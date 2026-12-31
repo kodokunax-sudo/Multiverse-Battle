@@ -7286,7 +7286,6 @@ function tickSupers(deltaSeconds) {
     tickGurrenArkShip(ctxB, dt);
     tickGurrenAutoDrills(ctxB, dt);
     tickGurrenThrownDrill(ctxB, dt);
-    tickJohnnyTuskAimMode(ctxB);
     tickJohnnyTuskProjectile(ctxB, dt);
 
     // ★ DIO OVER HEAVEN: энергия, кулдауны, время, история позиции.
