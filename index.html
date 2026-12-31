@@ -2,6 +2,29 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
+    <script>
+    (function () {
+        if (typeof navigator === "undefined" || !navigator.serviceWorker ||
+            (!window.isSecureContext && window.location.protocol !== "https:" &&
+             window.location.hostname !== "localhost")) return;
+        try {
+            // Start the large-payload exit-save worker before game and optional
+            // online scripts load. Mobile browsers may suspend the page quickly.
+            window.MBCloudSaveWorkerRegistrationPromise =
+                navigator.serviceWorker.register("./mb-cloud-save-sw.js?v=3", {
+                    scope: "./",
+                    updateViaCache: "none"
+                });
+            window.MBCloudSaveWorkerRegistrationPromise.catch(function (error) {
+                console.warn("[MB cloud] Early exit-save worker registration failed:",
+                    error && error.message ? error.message : error);
+            });
+        } catch (error) {
+            console.warn("[MB cloud] Early exit-save worker registration failed:",
+                error && error.message ? error.message : error);
+        }
+    })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Multiverse Battle (BETA)</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2887,7 +2910,7 @@
 <script src="daily.js?v=10" defer></script>
 <script src="pass.js?v=20" defer></script>
 <script src="dandy.js?v=9" defer></script>
-<script src="game.js?v=275" defer></script>
+<script src="game.js?v=276" defer></script>
 <script src="battle.js?v=117" defer></script>
 <script src="supers.js?v=209" defer></script>
 <script src="anti_spiral_void_skill.js?v=21" defer></script>
@@ -2936,7 +2959,7 @@
 <script src="boss_test_mode.js?v=25" defer></script>
 <script src="ger_training_arena.js?v=8" defer></script>
 <script src="pucci_made_in_heaven.js?v=11" defer></script>
-    <script src="optional-integrations.js?v=42" defer></script>
+    <script src="optional-integrations.js?v=43" defer></script>
     <script src="hitbox_debug.js?v=13" defer></script>
 <script src="kaido_boss.js?v=71" defer></script>
 <script src="super_icons.js?v=30" defer></script>
