@@ -4335,7 +4335,8 @@
 
     function sendFinalCloudSaveAndRelease(snapshot, closingUserId) {
         if (!snapshot || !snapshot.saveData ||
-            typeof snapshot.expectedUpdatedAt !== 'string' || !snapshot.expectedUpdatedAt ||
+            (snapshot.expectedUpdatedAt != null &&
+                (typeof snapshot.expectedUpdatedAt !== 'string' || !snapshot.expectedUpdatedAt)) ||
             !currentUser || currentUser.id !== closingUserId ||
             accountSessionBlocked ||
             activeAccountSessionUserId !== closingUserId ||
@@ -4359,7 +4360,7 @@
             accessToken: accessToken,
             sessionId: activeAccountSessionId,
             slotIndex: slotIndex,
-            expectedUpdatedAt: snapshot.expectedUpdatedAt,
+            expectedUpdatedAt: snapshot.expectedUpdatedAt || null,
             saveData: snapshot.saveData
         };
 
