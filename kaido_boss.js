@@ -503,7 +503,7 @@ function beginThirdPhaseSequence(now){
   if(S.thirdPhaseStage)return;
   S.thirdPhaseStage="opening";S.thirdPhaseAt=now;S.thirdPhaseClicks=0;S.thirdPhaseClickDeadline=0;S.stunUntil=0;S.parryActive=false;S.parryActiveUntil=0;S.lastKenTapAt=0;S.lastKenTapPoint=null;
   S.attack=null;S.attacks.length=0;S.bullets.length=0;S.vortexHazards.length=0;S.beastFires.length=0;S.artifactSlashes.length=0;S.swordSwing=null;S.dodge=null;S.kenDash=null;
-  S.nextAttackAt=Infinity;S.nextShotAt=Infinity;S.player.vx=0;S.player.vy=0;touchPoint=null;
+  S.nextAttackAt=Infinity;S.nextShotAt=Infinity;S.player.vx=0;S.player.vy=0;resetKaidoPlayerInput();
   S.boss.x=200;S.boss.y=105;S.boss.angle=0;S.boss.moveUntil=0;S.boss.shakeUntil=0;
   S.thirdPhaseBossStartX=S.boss.x;S.thirdPhaseBossStartY=S.boss.y;
   S.thirdPhasePlayerStartX=S.player.x;S.thirdPhasePlayerStartY=S.player.y;
@@ -520,7 +520,7 @@ function registerThirdPhaseClick(pos,now){
   if(S.thirdPhaseStage!=="struggle"||now>S.thirdPhaseClickDeadline)return;
   S.thirdPhaseClicks=Math.min(50,S.thirdPhaseClicks+1);S.thirdPhaseLastClickAt=now;S.thirdPhaseCounterUntil=now+750;
   S.thirdPhaseSparks.push({x:pos.x,y:pos.y,at:now,seed:Math.random()*6.28});
-  if(typeof playArenaSound==="function")playArenaSound(620+Math.floor(Math.random()*4)*55,"square",.035,.018);
+  if(typeof playArenaSound==="function"){playArenaSound(620+Math.floor(Math.random()*4)*55,"square",.060,.18);playArenaSound(1050,"square",.025,.055);}
   if(S.thirdPhaseClicks>=50){
     hideGif("breath");S.thirdPhaseStage="dash";S.thirdPhaseAt=now;S.thirdPhaseImpactAt=0;S.thirdPhaseCrossed=false;S.thirdPhaseCrossAt=0;S.thirdPhaseHurtUntil=0;
     S.thirdPhasePlayerStartX=S.player.x;S.thirdPhasePlayerStartY=S.player.y;
@@ -579,7 +579,7 @@ function updateThirdPhaseSequence(now,dt){
     /* Диалог ждёт явного нажатия игрока. */
   }else if(stage==="reveal2"){
     if(S.thirdPhaseContinueAt&&now>=S.thirdPhaseContinueAt){
-      S.thirdPhaseStage=null;S.thirdPhaseAt=now;S.dialogue="";S.stunUntil=0;S.parryActive=false;S.parryActiveUntil=0;S.lastKenTapAt=0;S.lastKenTapPoint=null;S.hp=S.maxHp*.50;S.dragon=false;S.boss.angle=0;S.boss.scale=1;S.thirdPhaseHybrid=true;S.thirdPhaseComplete=true;S.artifactNextSlashAt=now+1500;S.nextAttackAt=now;S.nextShotAt=now+240;S.invulnerable=false;S.thirdPhaseBreathStarted=false;hideGif("breath");setSkillControlsLocked(false);
+      S.thirdPhaseStage=null;S.thirdPhaseAt=now;S.dialogue="";S.phase="combat";S.stunUntil=0;S.parryActive=false;S.parryActiveUntil=0;S.lastKenTapAt=0;S.lastKenTapPoint=null;resetKaidoPlayerInput();S.hp=S.maxHp*.50;S.dragon=false;S.boss.angle=0;S.boss.scale=1;S.thirdPhaseHybrid=true;S.thirdPhaseComplete=true;S.artifactNextSlashAt=now+1500;S.nextAttackAt=now;S.nextShotAt=now+240;S.invulnerable=false;S.thirdPhaseBreathStarted=false;hideGif("breath");setSkillControlsLocked(false);
     }
   }
 }
@@ -1419,7 +1419,7 @@ function render(timestamp) {
   var frozen=fighting&&freezeBoss();
   if(!frozen)S.now+=dt*1000;
   var now=S.now;if(S.parryActive&&now>=S.parryActiveUntil)S.parryActive=false;if(!frozen&&combat()&&!S.artifactStage&&S.artifactEquipped&&!(S.superParryUntil>now)){S.superParryChargeMs=(S.superParryChargeMs||0)+dt*1000;if(S.superParryChargeMs>=6000){S.superParryChargeMs=0;S.superParryUntil=now+4000;}}if(now<S.stunUntil){touchPoint=null;player().vx=0;player().vy=0;}updateKenCharges(now);updatePhaseMusic(timestamp);updateBeastFires(now);updateVortexHazards(now,dt);
-  if(combat()&&!S.artifactStage&&!S.artifactTriggered&&S.firstAttackAt&&(now-S.firstAttackAt>=90000||player().hp<player().maxHp*.5||S.hp<S.maxHp*.75))beginArtifactSequence(now,timestamp);
+  if(combat()&&!S.artifactStage&&!S.artifactTriggered&&S.firstAttackAt&&(now-S.firstAttackAt>=45000||player().hp<player().maxHp*.5||S.hp<S.maxHp*.75))beginArtifactSequence(now,timestamp);
   if(S.artifactStage)updateArtifactSequence(now,dt);
   if(S.thirdPhaseStage)updateThirdPhaseSequence(now,dt);
   if(fighting){
@@ -1580,6 +1580,16 @@ function touchEnd(e){
     }
     break;
   }}
+}
+function resetKaidoPlayerInput(){
+  touchId=null;touchPoint=null;touchStartPoint=null;touchStartedAt=0;touchDragged=false;
+  if(typeof keys!=="undefined"&&keys)Object.keys(keys).forEach(function(k){keys[k]=false;});
+  var j=window._joystick;
+  if(j){
+    j.active=false;j.touchId=null;j.targetVectorX=0;j.targetVectorY=0;j.currentVectorX=0;j.currentVectorY=0;j.vectorX=0;j.vectorY=0;
+    if(Number.isFinite(j.baseX))j.knobX=j.baseX;
+    if(Number.isFinite(j.baseY))j.knobY=j.baseY;
+  }
 }
 function bindInput(){
   canvas.addEventListener("click",click);canvas.addEventListener("touchstart",touchStart,{passive:false});
