@@ -528,7 +528,7 @@ function registerThirdPhaseClick(pos,now){
     hideGif("breath");S.thirdPhaseStage="dash";S.thirdPhaseAt=now;S.thirdPhaseImpactAt=0;S.thirdPhaseCrossed=false;S.thirdPhaseCrossAt=0;S.thirdPhaseHurtUntil=0;
     S.thirdPhasePlayerStartX=S.player.x;S.thirdPhasePlayerStartY=S.player.y;
     S.thirdPhaseBossStartX=S.boss.x;S.thirdPhaseBossStartY=S.boss.y;
-    S.dialogue="";S.thirdPhaseTextUntil=0;hideGif("breath");
+    S.dialogue="";S.thirdPhaseTextUntil=0;
   }
 }
 function updateThirdPhaseSequence(now,dt){
@@ -581,7 +581,7 @@ function updateThirdPhaseSequence(now,dt){
   }else if(stage==="reveal1"){
     /* Диалог ждёт явного нажатия игрока. */
   }else if(stage==="reveal2"){
-    if((S.thirdPhaseContinueAt&&now>=S.thirdPhaseContinueAt)||now-S.thirdPhaseAt>=5000){
+    if(S.thirdPhaseContinueAt&&now>=S.thirdPhaseContinueAt){
       S.thirdPhaseStage=null;S.thirdPhaseAt=now;S.dialogue="";S.hp=S.maxHp*.50;S.dragon=false;S.boss.angle=0;S.boss.scale=1;S.thirdPhaseHybrid=true;S.thirdPhaseComplete=true;S.artifactNextSlashAt=now+1500;S.nextAttackAt=now;S.nextShotAt=now+240;S.invulnerable=false;S.thirdPhaseBreathStarted=false;hideGif("breath");setSkillControlsLocked(false);
     }
   }
@@ -835,7 +835,8 @@ function chooseAttack(now) {
   function canUse(type){return S.lastAttackType!==type;}
   function start(type,fn){fn(now);S.lastAttackType=type;S.attackCount++;if(!S.firstAttackAt)S.firstAttackAt=now;}
   if(S.attackCount===0){
-    var firstType=thirdPhase?"roar":(Math.random()<.5?"vortexSlash":"roar");
+    if(thirdPhase){start("roar",attackRoar);return;}
+    var firstType=Math.random()<.5?"vortexSlash":"roar";
     if(!canUse(firstType))firstType=firstType==="roar"?"vortexSlash":"roar";
     start(firstType,firstType==="roar"?attackRoar:attackVortexSlash);return;
   }
