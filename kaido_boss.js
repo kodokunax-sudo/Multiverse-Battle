@@ -151,7 +151,7 @@ function updateHud() {
   var timer=document.getElementById("arenaTimer"); if(timer) timer.innerText="∞";
   var hp=document.getElementById("arenaHP"); if(hp) hp.innerText=Math.max(0,Math.ceil(player().hp));
   var speed=document.getElementById("arenaSpeedDisplay");if(speed)speed.innerText=player().speed.toFixed(2);
-  var boost=document.getElementById("kaidoSlashBoostBtn");if(boost){var available=active()&&S.artifactEquipped&&S.phase==="combat"&&!S.thirdPhaseStage;boost.style.display=available?"inline-flex":"none";var remaining=Math.max(0,(S.testSlashBoostReadyAt||0)-S.now);boost.disabled=remaining>0;boost.style.opacity=remaining>0?".55":"1";boost.textContent=remaining>0?"⚔️ ПЕРЕЗАРЯДКА "+(remaining/1000).toFixed(1)+"с":"⚔️ УСИЛИТЬ РАЗРЕЗЫ";}
+  var boost=document.getElementById("kaidoSlashBoostBtn");if(boost){var available=active()&&S.artifactEquipped&&S.phase==="combat"&&!S.thirdPhaseStage;boost.style.display=available?"inline-flex":"none";var remaining=Math.max(0,(S.testSlashBoostReadyAt||0)-S.now);boost.disabled=remaining>0;boost.style.opacity=remaining>0?".55":"1";boost.textContent=remaining>0?"УронТест · "+(remaining/1000).toFixed(1)+"с":"УронТест";}
 }
 function setSkillControlsLocked(locked){if(controlsLocked===locked)return;controlsLocked=locked;["superBtn","superBtn2","superBtnDeactivate","whitebeardSkillBtn","antiSpiralVoidSkillBtn","gurrenToggleBtn","gurrenBackBtn","gurrenDrillBtn"].forEach(function(id){var el=document.getElementById(id);if(!el)return;el.style.opacity=locked?".35":"";el.style.pointerEvents=locked?"none":"";});}
 function beginPhase2() {
