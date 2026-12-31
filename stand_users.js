@@ -473,16 +473,11 @@
                 var nailCooldown = typeof window.MBGetJohnnyTuskCooldownRemaining === "function"
                     ? Math.max(0, Number(window.MBGetJohnnyTuskCooldownRemaining()) || 0) : 0;
                 btn.style.display = "block";
-                var nailAiming = typeof window.MBIsJohnnyTuskAiming === "function" && window.MBIsJohnnyTuskAiming();
-                btn.disabled = !nailAiming && nailCooldown > 0;
-                btn.textContent = nailAiming
-                    ? "🎯 ПРИЦЕЛ · ОТМЕНИТЬ"
-                    : (nailCooldown > 0
-                        ? "🌀 НОГОТЬ · " + Math.ceil(nailCooldown / 1000) + "с"
-                        : "🌀 БЕСКОНЕЧНОЕ ВРАЩЕНИЕ");
-                btn.title = nailAiming
-                    ? "Время замедлено на 1,5 секунды. Первое нажатие по арене выбирает точку, второе стреляет. Стрелки/WASD двигают прицел, Enter подтверждает дважды, Esc отменяет."
-                    : "SUPER включает обычный режим прицеливания. Первое нажатие по арене выбирает точку, второе запускает ноготь. Лошадь переключается клавишей Q или отдельной кнопкой."; 
+                btn.disabled = nailCooldown > 0;
+                btn.textContent = nailCooldown > 0
+                    ? "🌀 НОГОТЬ · " + Math.ceil(nailCooldown / 1000) + "с"
+                    : "🌀 БЕСКОНЕЧНОЕ ВРАЩЕНИЕ";
+                btn.title = "SUPER сразу запускает ноготь в выбранном направлении. Перед нажатием коснись/кликни по арене в нужную сторону или удерживай WASD/стрелку. После запуска ноготь летит прямо. При попадании по уникальному боссу на 10 секунд помечает его: твои пули доворачивают к метке на 30%. Лошадь переключается клавишей Q или отдельной кнопкой.";
                 if (buffStatus) {
                     buffStatus.style.display = "block";
                     buffStatus.textContent = (horseMounted ? "🐎 ВЕРХОМ · СКОРОСТЬ 5" : "🚶 ПЕШКОМ · СКОРОСТЬ 1") +
@@ -490,7 +485,7 @@
                     buffStatus.style.borderColor = "#c5a75d";
                 }
                 btn.style.background = "linear-gradient(135deg,#d4bd73,#7b6333)";
-                btn.style.animation = (nailCooldown > 0 || nailAiming) ? "none" : "superPulse 2s infinite";
+                btn.style.animation = nailCooldown > 0 ? "none" : "superPulse 2s infinite";
                 var horseBtn2 = document.getElementById("superBtn2");
                 var horseBtnDeactivate = document.getElementById("superBtnDeactivate");
                 if (horseBtn2) horseBtn2.style.display = "none";
