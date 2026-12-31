@@ -20,7 +20,7 @@ var imageNames = {
   artifact:"Артефакт.PNG", playerSlash:"Атака игрока.PNG", sword1:"Меч 1.PNG", sword2:"Меч 2.PNG", oden:"оден.png", parryFlash:"Парирование.PNG", will:"Воля.PNG", nitoryu:"Ниторию.PNG", hybrid:"Гибрид.PNG", hybridHurt:"Гибрид урон.PNG"
 };
 var imagePaths = {oden:"Model/оден.png"};
-var soundNames = { danger:"Опасность.mp3", boom:"Бум 1.mp3", slash:"Слеш 1.mp3", beastLightning:"Слеш.mp3", rumble:"Рев.mp3", phaseStart:"Начинается в начале второй фазы.mp3", phaseOst:"Kaido dragon ost.mp3", impact:"Удар.mp3", loot:"Лут.mp3", parry1:"Пери 1.mp3", parry3:"Пери 3.mp3", parry2:"Пари 2.mp3", transitionFlame:"Пламя переход.mp3", critical:"Крит .mp3" };
+var soundNames = { danger:"Опасность.mp3", boom:"Бум 1.mp3", slash:"Слеш 1.mp3", beastLightning:"Слеш.mp3", rumble:"Рев.mp3", rumble2:"Рев 2.mp3", phaseStart:"Начинается в начале второй фазы.mp3", phaseOst:"Kaido dragon ost.mp3", impact:"Удар.mp3", loot:"Лут.mp3", parry1:"Пери 1.mp3", parry3:"Пери 3.mp3", parry2:"Пари 2.mp3", transitionFlame:"Пламя переход.mp3", critical:"Крит .mp3" };
 function ensureGifNodes(){
   if(!canvas||!canvas.parentElement)return;
   if(!gifLayer){
@@ -124,7 +124,7 @@ function makeState() {
     motionVX:0,motionVY:0,motionSampleX:200,motionSampleY:410,
     dodge:null, dodgeCooldownUntil:0, dodgeTrails:[],
     playerHpLast:0, slashAudioAt:0, dragon:false, invulnerable:false, biteAt:0, breathAt:0,
-    lastDamageAt:0, attackCount:0, forceBeastWill:false, firstAttackTimerStarted:false, firstAttackTimerAt:0, firstAttackAt:0, artifactTriggered:false, artifactStage:null, artifactStageAt:0, artifactSpawnAt:0, artifactReadyAt:0, artifactAutoEquipAt:0, artifactEquipped:false, artifactSlashes:[], artifactNextSlashAt:0, artifactSlashIndex:0, artifactOdenUntil:0, artifactBurstAt:0, artifactMusicFadeOutAt:0, artifactMusicPaused:false, artifactMusicResumeAt:0, artifactMusicFadeInAt:0, kenDashes:0,kenRechargeAt:[],kenDashReadyAt:0,kenDash:null,kenTrail:[],lastKenTapAt:0,lastKenTapPoint:null,suppressKenClickUntil:0,parryCharges:0,parryRechargeAt:[],parryReadyAt:0,superParryChargeMs:0,superParryUntil:0,superParryNextSlash:null,parryActive:false,parryActiveUntil:0,parryAnimUntil:0,parryFlashX:200,parryFlashY:410,swordSwing:null,lastAttackType:null, successfulGrab:false, deathDone:false, clickCount:0, movePhase:0, thirdPhaseStage:null, thirdPhaseAt:0, thirdPhaseClicks:0, thirdPhaseClickDeadline:0, thirdPhaseTextUntil:0, thirdPhaseLastClickAt:0, thirdPhaseCounterUntil:0, thirdPhaseSparks:[], thirdPhaseCrossAt:0, thirdPhaseImpactAt:0, thirdPhaseReturnAt:0, thirdPhaseDialogueAt:0, thirdPhaseNextAt:0, thirdPhaseRetryAt:0, thirdPhaseDashFromX:200, thirdPhaseDashFromY:410, thirdPhaseBossStartX:200, thirdPhaseBossStartY:115, thirdPhaseDialogueIndex:0, thirdPhaseComplete:false, thirdPhaseHurtUntil:0, testSlashBoostUntil:0, testSlashBoostReadyAt:0
+    lastDamageAt:0, attackCount:0, forceBeastWill:false, firstAttackTimerStarted:false, firstAttackTimerAt:0, firstAttackAt:0, artifactTriggered:false, artifactStage:null, artifactStageAt:0, artifactSpawnAt:0, artifactReadyAt:0, artifactAutoEquipAt:0, artifactEquipped:false, artifactSlashes:[], artifactNextSlashAt:0, artifactSlashIndex:0, artifactOdenUntil:0, artifactBurstAt:0, artifactMusicFadeOutAt:0, artifactMusicPaused:false, artifactMusicResumeAt:0, artifactMusicFadeInAt:0, kenDashes:0,kenRechargeAt:[],kenDashReadyAt:0,kenDash:null,kenTrail:[],lastKenTapAt:0,lastKenTapPoint:null,suppressKenClickUntil:0,parryCharges:0,parryMaxCharges:3,parryRechargeAt:[],parryReadyAt:0,superParryChargeMs:0,superParryUntil:0,superParryNextSlash:null,parryActive:false,parryActiveUntil:0,parryAnimUntil:0,parryFlashX:200,parryFlashY:410,swordSwing:null,lastAttackType:null, successfulGrab:false, deathDone:false, clickCount:0, movePhase:0, thirdPhaseStage:null, thirdPhaseAt:0, thirdPhaseClicks:0, thirdPhaseClickDeadline:0, thirdPhaseTextUntil:0, thirdPhaseLastClickAt:0, thirdPhaseCounterUntil:0, thirdPhaseSparks:[], thirdPhaseCrossAt:0, thirdPhaseImpactAt:0, thirdPhaseReturnAt:0, thirdPhaseDialogueAt:0, thirdPhaseNextAt:0, thirdPhaseRetryAt:0, thirdPhaseDashFromX:200, thirdPhaseDashFromY:410, thirdPhaseBossStartX:200, thirdPhaseBossStartY:115, thirdPhaseDialogueIndex:0, thirdPhaseComplete:false, thirdPhaseHurtUntil:0, testSlashBoostUntil:0, testSlashBoostReadyAt:0
   };
 }
 function active(){return !!(S&&S.active);}
@@ -371,7 +371,7 @@ function attackVortexSlash(now) {
 function attackRoar(now) {
   var duration=S.thirdPhaseHybrid?3000:5000;
   S.attack={type:"roar",start:now,end:now+duration,nextShot:now};
-  S.cooldowns.roar=now+6000; S.boss.shakeUntil=now+duration;
+  S.cooldowns.roar=now+(S.thirdPhaseHybrid?4000:6000); S.boss.shakeUntil=now+duration;
 }
 function attackBeastWill(now){
   var thirdPhase=!!S.thirdPhaseHybrid,marks=[],MARK_RADIUS=35,MARK_SPACING=50;
@@ -393,7 +393,7 @@ function attackBeastWill(now){
     warningUntil:now+250,nextStrikeAt:now+250,nextWaveAt:now,strikeCount:0,
     lightning:null,lightnings:[],lastLightningAt:0};
   S.cooldowns.beastWill=now+(S.artifactEquipped?4000:BEAST_WILL_COOLDOWN);
-  S.boss.shakeUntil=S.attack.end;play("rumble",true);
+  S.boss.shakeUntil=S.attack.end;play(thirdPhase?(Math.random()<.5?"rumble":"rumble2"):"rumble",true);
 }
 function attackRumble(now){
   S.attack={type:"rumble",start:now,moveEnd:now+300,roarStart:now+300,end:now+3300,fromX:S.boss.x,fromY:S.boss.y,toX:200,toY:125,roarStarted:false,waveIndex:0,waves:[]};
@@ -494,7 +494,7 @@ function equipArtifact(now){
   if((S.cooldowns.grab||0)>now)S.cooldowns.grab=Math.min(S.cooldowns.grab,now+6000);
   if((S.cooldowns.breath||0)>now)S.cooldowns.breath=Math.min(S.cooldowns.breath,now+4000);
   S.artifactOdenUntil=now+1500;S.artifactBurstAt=now;
-  S.artifactSlashIndex=0;S.artifactNextSlashAt=now+1500;S.kenDashes=2;S.kenRechargeAt=[];S.kenDashReadyAt=0;S.kenDash=null;S.kenTrail=[];S.lastKenTapAt=0;S.lastKenTapPoint=null;S.parryCharges=3;S.parryRechargeAt=[];S.parryReadyAt=0;S.superParryChargeMs=0;S.superParryUntil=0;S.superParryNextSlash=null;S.parryActive=false;S.parryActiveUntil=0;S.swordSwing=null;
+  S.artifactSlashIndex=0;S.artifactNextSlashAt=now+1500;S.kenDashes=2;S.kenRechargeAt=[];S.kenDashReadyAt=0;S.kenDash=null;S.kenTrail=[];S.lastKenTapAt=0;S.lastKenTapPoint=null;S.parryCharges=3;S.parryMaxCharges=3;S.parryRechargeAt=[];S.parryReadyAt=0;S.superParryChargeMs=0;S.superParryUntil=0;S.superParryNextSlash=null;S.parryActive=false;S.parryActiveUntil=0;S.swordSwing=null;
   S.nextAttackAt=now+1000;S.nextShotAt=now+1240;
   S.artifactMusicResumeAt=performance.now()+5000;play("loot",true);
 }
@@ -519,7 +519,7 @@ function registerThirdPhaseClick(pos,now){
   if(S.thirdPhaseStage!=="struggle"||now>S.thirdPhaseClickDeadline)return;
   S.thirdPhaseClicks=Math.min(50,S.thirdPhaseClicks+1);S.thirdPhaseLastClickAt=now;S.thirdPhaseCounterUntil=now+750;
   S.thirdPhaseSparks.push({x:pos.x,y:pos.y,at:now,seed:Math.random()*6.28});
-  if(typeof playArenaSound==="function"){playArenaSound(620+Math.floor(Math.random()*4)*55,"square",.075,.45);playArenaSound(1050,"square",.035,.16);}
+  if(typeof playArenaSound==="function"){playArenaSound(620+Math.floor(Math.random()*4)*55,"square",.09,.85);playArenaSound(1050,"square",.055,.32);}
   if(S.thirdPhaseClicks>=50){
     hideGif("breath");S.thirdPhaseStage="dash";S.thirdPhaseAt=now;S.thirdPhaseImpactAt=0;S.thirdPhaseCrossed=false;S.thirdPhaseCrossAt=0;S.thirdPhaseHurtUntil=0;
     S.thirdPhasePlayerStartX=S.player.x;S.thirdPhasePlayerStartY=S.player.y;
@@ -572,15 +572,15 @@ function updateThirdPhaseSequence(now,dt){
     }
   }else if(stage==="fall"){
     var fallProgress=clamp((now-S.thirdPhaseAt)/380,0,1),fallEase=fallProgress*fallProgress*(3-2*fallProgress);
-    S.boss.x=(S.thirdPhaseFallStartX||200)+12*fallEase;S.boss.angle=(Math.PI/2)*fallEase;
-    if(now-S.thirdPhaseAt>=3000){S.thirdPhaseStage="transform";S.thirdPhaseAt=now;S.boss.angle=0;S.boss.x=200;S.boss.y=105;S.boss.scale=1;S.dragon=false;S.thirdPhaseHybrid=true;restartGif("transform");}
+    S.boss.x=(S.thirdPhaseFallStartX||200)+42*fallEase;S.boss.angle=(Math.PI/2)*fallEase;
+    if(now-S.thirdPhaseAt>=3000){S.thirdPhaseStage="transform";S.thirdPhaseAt=now;S.boss.angle=0;S.boss.y=105;S.boss.scale=1;S.dragon=false;S.thirdPhaseHybrid=true;restartGif("transform");}
   }else if(stage==="transform"){
     if(now-S.thirdPhaseAt>=1000){hideGif("transform");S.thirdPhaseStage="reveal1";S.thirdPhaseAt=now;S.dialogue="Ты меня развеселил. Но пора тебе узнать";S.dialogueAt=now;S.dialogueIndex=0;}
   }else if(stage==="reveal1"){
     /* Диалог ждёт явного нажатия игрока. */
   }else if(stage==="reveal2"){
     if(S.thirdPhaseContinueAt&&now>=S.thirdPhaseContinueAt){
-      S.thirdPhaseStage=null;S.thirdPhaseAt=now;S.dialogue="";S.phase="combat";S.stunUntil=0;S.parryActive=false;S.parryActiveUntil=0;S.lastKenTapAt=0;S.lastKenTapPoint=null;S.bottomPresenceMs=0;S.beastWillChanceBoostUntil=0;S.beastWillChanceBoostMultiplier=1;S.forceBeastWill=false;releaseThirdPhaseControlLocks();S.hp=S.maxHp*.50;S.dragon=false;S.boss.angle=0;S.boss.scale=1;S.thirdPhaseHybrid=true;S.thirdPhaseComplete=true;S.artifactNextSlashAt=now+1500;S.nextAttackAt=now;S.nextShotAt=now+240;S.invulnerable=false;S.thirdPhaseBreathStarted=false;hideGif("breath");setSkillControlsLocked(false);
+      S.thirdPhaseStage=null;S.thirdPhaseAt=now;S.dialogue="";S.parryMaxCharges=4;S.phase="combat";S.stunUntil=0;S.parryActive=false;S.parryActiveUntil=0;S.lastKenTapAt=0;S.lastKenTapPoint=null;S.bottomPresenceMs=0;S.beastWillChanceBoostUntil=0;S.beastWillChanceBoostMultiplier=1;S.forceBeastWill=false;releaseThirdPhaseControlLocks();S.hp=S.maxHp*.50;S.dragon=false;S.boss.angle=0;S.boss.scale=1;S.thirdPhaseHybrid=true;S.thirdPhaseComplete=true;S.artifactNextSlashAt=now+1500;S.nextAttackAt=now;S.nextShotAt=now+240;S.invulnerable=false;S.thirdPhaseBreathStarted=false;hideGif("breath");setSkillControlsLocked(false);
     }
   }
 }
@@ -631,7 +631,7 @@ function advanceThirdPhaseDialogue(now){
   if(S.thirdPhaseStage==="reveal1"){
     S.thirdPhaseStage="reveal2";S.thirdPhaseAt=now;S.dialogue="Узнать почему меня называют Король зверей.";S.dialogueAt=now;S.dialogueIndex=0;S.thirdPhaseContinueAt=0;
   }else if(S.thirdPhaseStage==="reveal2"){
-    S.thirdPhaseContinueAt=now+1000;
+    S.thirdPhaseContinueAt=now;
   }
 }
 function drawThirdDialogue(value,now){
@@ -697,7 +697,7 @@ function drawArtifactScene(now){
 function updateKenCharges(now){
   if(!S.artifactEquipped)return;
   for(var i=S.kenRechargeAt.length-1;i>=0;i--)if(now>=S.kenRechargeAt[i]){S.kenDashes=Math.min(2,S.kenDashes+1);S.kenRechargeAt.splice(i,1);}
-  for(var j=S.parryRechargeAt.length-1;j>=0;j--)if(now>=S.parryRechargeAt[j]){S.parryCharges=Math.min(3,S.parryCharges+1);S.parryRechargeAt.splice(j,1);}
+  for(var j=S.parryRechargeAt.length-1;j>=0;j--)if(now>=S.parryRechargeAt[j]){S.parryCharges=Math.min(S.parryMaxCharges||3,S.parryCharges+1);S.parryRechargeAt.splice(j,1);}
 }
 function startKenDash(target,now){
   if(!S.artifactEquipped||S.artifactStage||S.parryActive||S.kenDashes<=0||S.kenDash||now<S.kenDashReadyAt||now<S.stunUntil)return false;
@@ -730,11 +730,11 @@ function tryArtifactParry(x,y,source,kind,now){
   source.parryChecked=true;
   // Суперпэрри: фиксированное окно повышенного шанса; успешные парирования продлевают его.
   var superParry=S.superParryUntil>now;
-  var parryChance=S.testSlashBoostUntil>now?1:(superParry?.50:.15);
+  var parryChance=S.testSlashBoostUntil>now?1:(superParry?(S.thirdPhaseHybrid?.80:.50):.15);
   if(Math.random()>=parryChance)return false;
   S.parryCharges--;
   // Каждый успешный парри начинает восстановление потраченного заряда.
-  S.parryRechargeAt.push(now+7000);
+  S.parryRechargeAt.push(now+(S.thirdPhaseHybrid?4000:7000));
   if(superParry){
     S.superParryUntil+=kind==="lightning"?2000:1500;
     // Ускоряем ближайший по времени восстанавливающийся заряд на 2 секунды.
@@ -757,11 +757,13 @@ function drawKenTrail(){
 function drawArtifactSkillDots(){
   if(!S.artifactEquipped)return;var p=S.player,x=p.x,y=p.y+p.size+8;
   function dots(count,max,color,yy){for(var i=0;i<max;i++){ctx.save();ctx.fillStyle=i<count?color:"rgba(80,80,90,.32)";ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=.7;ctx.beginPath();ctx.arc(x+(i-(max-1)/2)*7,yy,2.4,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}}
-  dots(S.parryCharges,3,S.superParryUntil>S.now?"#a855f7":"#35aaff",y);dots(S.kenDashes,2,"#ff394b",y+7);
+  dots(S.parryCharges,S.parryMaxCharges||3,S.superParryUntil>S.now?"#a855f7":"#35aaff",y);dots(S.kenDashes,2,"#ff394b",y+7);
 }
 
 function drawArtifactSwords(p){
-  if(!S.artifactEquipped)return;var z=p.size*2.15,sw=S.swordSwing,elapsed=sw?S.now-sw.start:9999;
+  var sw=S.swordSwing,elapsed=sw?S.now-sw.start:9999;
+  if(!S.artifactEquipped||S.thirdPhaseStage||!sw||elapsed<0||elapsed>sw.duration)return;
+  var z=p.size*2.15;
   function swing(side){if(!sw||elapsed<0||elapsed>sw.duration||!(sw.type==="both"||sw.type===side))return 0;var peak=side==="left"?Math.PI/2:-Math.PI/2,t=clamp(elapsed/180,0,1);if(elapsed>180)t=1-clamp((elapsed-180)/300,0,1);return peak*t;}
   image("sword1",-p.size*2.65,-z*.52,z,z,1,swing("left"));image("sword2",p.size*.5,-z*.52,z,z,1,swing("right"));
 }
@@ -949,8 +951,8 @@ function updateBossDodge(now){
   var t=clamp((now-d.start)/600,0,1),e=t*t*(3-2*t);
   S.boss.x=d.fromX+(d.toX-d.fromX)*e;
   S.boss.y=d.fromY+(d.toY-d.fromY)*e;
-  S.dodgeTrails.push({x:S.boss.x,y:S.boss.y,life:360});
-  if(S.dodgeTrails.length>26)S.dodgeTrails.shift();
+  S.dodgeTrails.push({x:S.boss.x,y:S.boss.y,life:520});
+  if(S.dodgeTrails.length>42)S.dodgeTrails.shift();
 }
 function updateDodgeTrails(dt){
   for(var i=S.dodgeTrails.length-1;i>=0;i--){
@@ -962,10 +964,13 @@ function drawDodgeTrails(){
   var a=S.dodgeTrails;if(!a||a.length<2)return;
   ctx.save();ctx.lineCap="round";ctx.lineJoin="round";
   for(var i=1;i<a.length;i++){
-    var alpha=Math.max(0,Math.min(a[i-1].life,a[i].life)/360);
+    var alpha=Math.max(0,Math.min(a[i-1].life,a[i].life)/520);
     if(alpha<=0)continue;
-    ctx.globalAlpha=alpha*.82;ctx.strokeStyle="#0061FF";ctx.shadowColor="#0061FF";
-    ctx.shadowBlur=12;ctx.lineWidth=2+7*alpha;
+    ctx.globalAlpha=alpha*.95;ctx.strokeStyle="#0061FF";ctx.shadowColor="#168cff";
+    ctx.shadowBlur=24;ctx.lineWidth=5+12*alpha;
+    ctx.beginPath();ctx.moveTo(a[i-1].x,a[i-1].y);ctx.lineTo(a[i].x,a[i].y);ctx.stroke();
+    ctx.globalAlpha=alpha*.9;ctx.strokeStyle="#c9efff";ctx.shadowColor="#8bd5ff";
+    ctx.shadowBlur=8;ctx.lineWidth=1.5+3*alpha;
     ctx.beginPath();ctx.moveTo(a[i-1].x,a[i-1].y);ctx.lineTo(a[i].x,a[i].y);ctx.stroke();
   }
   ctx.restore();
@@ -1414,7 +1419,7 @@ function render(timestamp) {
   if(combat()&&!S.artifactStage&&!S.thirdPhaseStage){var bottomZoneY=S.thirdPhaseHybrid?300:BEAST_WILL_TRIGGER_Y;if(player().y>=bottomZoneY)S.bottomPresenceMs=Math.min(5000,(S.bottomPresenceMs||0)+dt*1000);else S.bottomPresenceMs=S.thirdPhaseHybrid?0:Math.max(0,(S.bottomPresenceMs||0)-dt*1800);}
   var frozen=fighting&&!S.thirdPhaseStage&&freezeBoss();
   if(!frozen)S.now+=dt*1000;
-  var now=S.now;if(S.parryActive&&now>=S.parryActiveUntil)S.parryActive=false;if(!frozen&&combat()&&!S.artifactStage&&S.artifactEquipped&&!(S.superParryUntil>now)){S.superParryChargeMs=(S.superParryChargeMs||0)+dt*1000;if(S.superParryChargeMs>=6000){S.superParryChargeMs=0;S.superParryUntil=now+4000;}}if(now<S.stunUntil){touchPoint=null;player().vx=0;player().vy=0;}updateKenCharges(now);updatePhaseMusic(timestamp);updateBeastFires(now);updateVortexHazards(now,dt);
+  var now=S.now;if(S.parryActive&&now>=S.parryActiveUntil)S.parryActive=false;if(!frozen&&combat()&&!S.artifactStage&&S.artifactEquipped&&!(S.superParryUntil>now)){S.superParryChargeMs=(S.superParryChargeMs||0)+dt*1000;var superParryChargeDuration=S.thirdPhaseHybrid?4000:6000;if(S.superParryChargeMs>=superParryChargeDuration){S.superParryChargeMs=0;S.superParryUntil=now+(S.thirdPhaseHybrid?5000:4000);}}if(now<S.stunUntil){touchPoint=null;player().vx=0;player().vy=0;}updateKenCharges(now);updatePhaseMusic(timestamp);updateBeastFires(now);updateVortexHazards(now,dt);
   if(combat()&&!S.artifactStage&&!S.artifactTriggered&&S.firstAttackAt&&(now-S.firstAttackAt>=45000||player().hp<player().maxHp*.5||S.hp<S.maxHp*.75))beginArtifactSequence(now,timestamp);
   if(S.artifactStage)updateArtifactSequence(now,dt);
   if(S.thirdPhaseStage)updateThirdPhaseSequence(now,dt);
