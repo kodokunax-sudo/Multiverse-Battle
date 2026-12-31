@@ -901,8 +901,9 @@ function damagePlayer(amount, antiHeal, ignoreStun, source) {
 }
 function hitCheck(x,y,r) {
   var p=player();
-  if(typeof window.MBGurrenHitboxTouchesCircle==="function")return window.MBGurrenHitboxTouchesCircle(p.x,p.y,x,y,r,p.hitbox);
-  return Math.hypot(p.x-x,p.y-y)<r+Math.max(4,p.hitbox);
+  var playerHitbox=typeof window.MBGurrenGetHitboxRadius==="function"?window.MBGurrenGetHitboxRadius(p.hitbox):p.hitbox;
+  if(typeof window.MBGurrenHitboxTouchesCircle==="function")return window.MBGurrenHitboxTouchesCircle(p.x,p.y,x,y,r,playerHitbox);
+  return Math.hypot(p.x-x,p.y-y)<r+Math.max(4,playerHitbox);
 }
 function chooseBossDodgeSegment(d,now){
   var x=S.boss.x,dir;
@@ -1013,7 +1014,7 @@ function updateAttack(now,dt) {
       if(mark){
         mark.struck=true;mark.lightningAt=now;
         var lightningParried=!!(S.artifactEquipped&&tryArtifactParry(mark.x,mark.y,mark,"lightning",now));
-        var lightningTouchesPlayer=Math.hypot(player().x-mark.x,player().y-mark.y)<=mark.radius+Math.max(4,player().hitbox);
+        var lightningTouchesPlayer=Math.hypot(player().x-mark.x,player().y-mark.y)<=mark.radius+Math.max(4,typeof window.MBGurrenGetHitboxRadius==="function"?window.MBGurrenGetHitboxRadius(player().hitbox):player().hitbox);
         if(lightningParried){
           // Только суперпэрри усиливает следующий разрез; обычное парирование
           // молнии защищает от урона и оглушения, но не даёт усиление.
