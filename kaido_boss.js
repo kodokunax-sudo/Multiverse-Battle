@@ -748,8 +748,8 @@ function spawnArtifactSlash(type){
 }
 function applyArtifactDamage(amount){
   if(!S.artifactEquipped||S.dodge||S.invulnerable||S.phase!=="combat"||S.parryActive||S.kenDash)return false;
-  S.hp=Math.max(0,S.hp-Math.max(1,Math.floor(amount)));S.lastDamageAt=S.now;S.shake=Math.max(S.shake||0,5);
-  if(S.hp<=0){S.hp=0;S.phase="won";}return true;
+  var oldHp=S.hp;S.hp=Math.max(S.maxHp*.10,oldHp-Math.max(1,Math.floor(amount)));S.lastDamageAt=S.now;S.shake=Math.max(S.shake||0,5);
+  if(S.hp<=S.maxHp*.10+0.001&&!S.thirdPhaseStage){S.hp=S.maxHp*.10;beginThirdPhaseSequence(S.now);}return true;
 }
 function updateArtifactSlashes(now,dt){
   if(!S.artifactEquipped||S.artifactStage||S.parryActive||S.kenDash)return;
