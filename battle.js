@@ -377,7 +377,12 @@ if (typeof window._armorSpeedApplied === 'undefined') window._armorSpeedApplied 
 let arenaAudioCtx = null;
 
 function initArenaAudio() {
-    if (arenaAudioCtx) { if (arenaAudioCtx.state === 'suspended') arenaAudioCtx.resume(); return; }
+    if (arenaAudioCtx) {
+        if (arenaAudioCtx.state === 'suspended') {
+            try { var resumePromise=arenaAudioCtx.resume(); if(resumePromise&&resumePromise.catch)resumePromise.catch(function(){}); } catch(err) {}
+        }
+        return;
+    }
     try { arenaAudioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(err) {}
 }
 
@@ -389,7 +394,7 @@ function playArenaSound(frequency, type, duration, volume, detune) {
         ? Math.max(0, Math.min(1, Number(arenaSettings.soundVolume))) : 1;
     let finalVolume = volume * globalVol * soundMaster;
     if (finalVolume <= 0.001) return;
-    if (!arenaAudioCtx) { try { initArenaAudio(); } catch(err) { return; } }
+    try { initArenaAudio(); } catch(err) { return; }
     if (!arenaAudioCtx) return;
     try {
         const oscillator = arenaAudioCtx.createOscillator();

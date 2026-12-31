@@ -520,7 +520,7 @@ function registerThirdPhaseClick(pos,now){
   if(S.thirdPhaseStage!=="struggle"||now>S.thirdPhaseClickDeadline)return;
   S.thirdPhaseClicks=Math.min(50,S.thirdPhaseClicks+1);S.thirdPhaseLastClickAt=now;S.thirdPhaseCounterUntil=now+750;
   S.thirdPhaseSparks.push({x:pos.x,y:pos.y,at:now,seed:Math.random()*6.28});
-  if(typeof playArenaSound==="function"){playArenaSound(620+Math.floor(Math.random()*4)*55,"square",.060,.18);playArenaSound(1050,"square",.025,.055);}
+  if(typeof playArenaSound==="function"){playArenaSound(620+Math.floor(Math.random()*4)*55,"square",.075,.45);playArenaSound(1050,"square",.035,.16);}
   if(S.thirdPhaseClicks>=50){
     hideGif("breath");S.thirdPhaseStage="dash";S.thirdPhaseAt=now;S.thirdPhaseImpactAt=0;S.thirdPhaseCrossed=false;S.thirdPhaseCrossAt=0;S.thirdPhaseHurtUntil=0;
     S.thirdPhasePlayerStartX=S.player.x;S.thirdPhasePlayerStartY=S.player.y;
@@ -558,7 +558,7 @@ function updateThirdPhaseSequence(now,dt){
   }else if(stage==="failed"){
     if(now-S.thirdPhaseAt>=1200){
       S.thirdPhaseStage=null;S.invulnerable=false;S.attack=null;S.nextAttackAt=now+500;S.nextShotAt=now+240;
-      S.artifactNextSlashAt=now+1500;S.thirdPhaseBreathStarted=false;S.dialogue="";hideGif("breath");setSkillControlsLocked(false);
+      S.artifactNextSlashAt=now+1500;S.thirdPhaseBreathStarted=false;S.dialogue="";hideGif("breath");releaseThirdPhaseControlLocks();setSkillControlsLocked(false);
     }
   }else if(stage==="dash"){
     var travel=clamp((now-S.thirdPhaseAt)/650,0,1),ease=travel*travel*(3-2*travel),previousY=p.y;
@@ -568,10 +568,12 @@ function updateThirdPhaseSequence(now,dt){
       play("critical",true);
     }
     if(S.thirdPhaseCrossed&&now>=S.thirdPhaseImpactAt&&!S.thirdPhaseNitoryuAt)S.thirdPhaseNitoryuAt=now;
-    if(S.thirdPhaseNitoryuAt&&now-S.thirdPhaseCrossAt>=5000){
-      S.thirdPhaseStage="fall";S.thirdPhaseAt=now;S.thirdPhaseNitoryuAt=0;p.x=200;p.y=405;S.boss.angle=Math.PI/2;S.boss.shakeUntil=now+500;
+    if(S.thirdPhaseNitoryuAt&&now-S.thirdPhaseCrossAt>=2500){
+      S.thirdPhaseStage="fall";S.thirdPhaseAt=now;S.thirdPhaseFallStartX=S.boss.x;S.thirdPhaseNitoryuAt=0;p.x=200;p.y=405;S.boss.shakeUntil=now+500;
     }
   }else if(stage==="fall"){
+    var fallProgress=clamp((now-S.thirdPhaseAt)/380,0,1),fallEase=fallProgress*fallProgress*(3-2*fallProgress);
+    S.boss.x=(S.thirdPhaseFallStartX||200)+12*fallEase;S.boss.angle=(Math.PI/2)*fallEase;
     if(now-S.thirdPhaseAt>=3000){S.thirdPhaseStage="transform";S.thirdPhaseAt=now;S.boss.angle=0;S.boss.x=200;S.boss.y=105;S.boss.scale=1;S.dragon=false;S.thirdPhaseHybrid=true;restartGif("transform");}
   }else if(stage==="transform"){
     if(now-S.thirdPhaseAt>=1000){hideGif("transform");S.thirdPhaseStage="reveal1";S.thirdPhaseAt=now;S.dialogue="Ты меня развеселил. Но пора тебе узнать";S.dialogueAt=now;S.dialogueIndex=0;}
@@ -579,7 +581,7 @@ function updateThirdPhaseSequence(now,dt){
     /* Диалог ждёт явного нажатия игрока. */
   }else if(stage==="reveal2"){
     if(S.thirdPhaseContinueAt&&now>=S.thirdPhaseContinueAt){
-      S.thirdPhaseStage=null;S.thirdPhaseAt=now;S.dialogue="";S.phase="combat";S.stunUntil=0;S.parryActive=false;S.parryActiveUntil=0;S.lastKenTapAt=0;S.lastKenTapPoint=null;resetKaidoPlayerInput();S.hp=S.maxHp*.50;S.dragon=false;S.boss.angle=0;S.boss.scale=1;S.thirdPhaseHybrid=true;S.thirdPhaseComplete=true;S.artifactNextSlashAt=now+1500;S.nextAttackAt=now;S.nextShotAt=now+240;S.invulnerable=false;S.thirdPhaseBreathStarted=false;hideGif("breath");setSkillControlsLocked(false);
+      S.thirdPhaseStage=null;S.thirdPhaseAt=now;S.dialogue="";S.phase="combat";S.stunUntil=0;S.parryActive=false;S.parryActiveUntil=0;S.lastKenTapAt=0;S.lastKenTapPoint=null;releaseThirdPhaseControlLocks();S.hp=S.maxHp*.50;S.dragon=false;S.boss.angle=0;S.boss.scale=1;S.thirdPhaseHybrid=true;S.thirdPhaseComplete=true;S.artifactNextSlashAt=now+1500;S.nextAttackAt=now;S.nextShotAt=now+240;S.invulnerable=false;S.thirdPhaseBreathStarted=false;hideGif("breath");setSkillControlsLocked(false);
     }
   }
 }
@@ -1416,7 +1418,7 @@ function render(timestamp) {
   if(S.phase==="lost"||player().hp<=0){finishLoss();return;}
   var fighting=["combat","bite","grabSpin","grabBreath"].indexOf(S.phase)>=0;
   if(combat()&&!S.artifactStage){if(player().y>=BEAST_WILL_TRIGGER_Y)S.bottomPresenceMs=Math.min(5000,(S.bottomPresenceMs||0)+dt*1000);else S.bottomPresenceMs=Math.max(0,(S.bottomPresenceMs||0)-dt*1800);}
-  var frozen=fighting&&freezeBoss();
+  var frozen=fighting&&!S.thirdPhaseStage&&freezeBoss();
   if(!frozen)S.now+=dt*1000;
   var now=S.now;if(S.parryActive&&now>=S.parryActiveUntil)S.parryActive=false;if(!frozen&&combat()&&!S.artifactStage&&S.artifactEquipped&&!(S.superParryUntil>now)){S.superParryChargeMs=(S.superParryChargeMs||0)+dt*1000;if(S.superParryChargeMs>=6000){S.superParryChargeMs=0;S.superParryUntil=now+4000;}}if(now<S.stunUntil){touchPoint=null;player().vx=0;player().vy=0;}updateKenCharges(now);updatePhaseMusic(timestamp);updateBeastFires(now);updateVortexHazards(now,dt);
   if(combat()&&!S.artifactStage&&!S.artifactTriggered&&S.firstAttackAt&&(now-S.firstAttackAt>=45000||player().hp<player().maxHp*.5||S.hp<S.maxHp*.75))beginArtifactSequence(now,timestamp);
@@ -1590,6 +1592,16 @@ function resetKaidoPlayerInput(){
     if(Number.isFinite(j.baseX))j.knobX=j.baseX;
     if(Number.isFinite(j.baseY))j.knobY=j.baseY;
   }
+}
+function releaseThirdPhaseControlLocks(){
+  S.stunUntil=0;
+  if(typeof _superState!=="undefined"&&_superState){
+    _superState.takabaTimeStop=false;
+    _superState.garouTimeStop=false;
+    _superState.usoppStunTimer=0;
+    _superState.dioTimeStopWindupUntil=0;
+  }
+  resetKaidoPlayerInput();
 }
 function bindInput(){
   canvas.addEventListener("click",click);canvas.addEventListener("touchstart",touchStart,{passive:false});
