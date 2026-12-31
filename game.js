@@ -1614,6 +1614,234 @@ window.MBSkipIOSPageExitConfirmationOnce = function () {
     window.__MBSkipPhoneExitConfirmation = true;
 };
 
+/* iPhone-only restart control.
+   iOS browsers do not reliably support beforeunload confirmation, so this
+   in-game control asks first, commits the local save synchronously, then waits
+   for the normal cloud-save pipeline before reloading. */
+(function installIOSRestartControl() {
+    var userAgent = typeof navigator !== "undefined" ? String(navigator.userAgent || "") : "";
+    if (!/iPhone/i.test(userAgent)) return;
+
+    var restartButton = null;
+    var restartOverlay = null;
+    var restartStatus = null;
+    var restartConfirm = null;
+    var restartCancel = null;
+    var operationId = 0;
+    var cloudSyncFailed = false;
+    var busy = false;
+
+    function setRestartStatus(message, isError) {
+        if (!restartStatus) return;
+        restartStatus.textContent = message;
+        restartStatus.style.color = isError ? "#ffb2a8" : "#cbd2e2";
+    }
+
+    function canRestartCurrentSlot() {
+        return typeof currentSlot === "number" &&
+            currentSlot >= 0 && currentSlot < MB_SAVE_SLOT_COUNT &&
+            !mbSlotDeleteInProgress &&
+            mbCloudRecoveryPendingSlot !== currentSlot &&
+            typeof mbIsSlotWriteAllowed === "function" &&
+            mbIsSlotWriteAllowed(currentSlot);
+    }
+
+    function syncRestartButtonVisibility() {
+        if (!restartButton) return;
+        restartButton.style.display = canRestartCurrentSlot() ? "inline-flex" : "none";
+    }
+
+    function closeRestartDialog() {
+        operationId++;
+        busy = false;
+        cloudSyncFailed = false;
+        if (restartOverlay) restartOverlay.style.display = "none";
+        if (restartConfirm) {
+            restartConfirm.disabled = false;
+            restartConfirm.textContent = "Сохранить и перезапустить";
+        }
+        if (restartCancel) restartCancel.disabled = false;
+    }
+
+    function reloadAfterSave() {
+        setRestartStatus("Прогресс сохранён. Перезагружаю игру…", false);
+        if (restartConfirm) restartConfirm.disabled = true;
+        if (restartCancel) restartCancel.disabled = true;
+        window.MBSkipIOSPageExitConfirmationOnce();
+        window.setTimeout(function () {
+            window.location.reload();
+        }, 350);
+    }
+
+    async function confirmAndSaveRestart() {
+        if (busy) return;
+
+        if (cloudSyncFailed) {
+            reloadAfterSave();
+            return;
+        }
+
+        if (!canRestartCurrentSlot()) {
+            setRestartStatus("Активный слот сейчас недоступен. Перезагрузка отменена.", true);
+            return;
+        }
+
+        busy = true;
+        var thisOperation = ++operationId;
+        restartConfirm.disabled = true;
+        restartCancel.disabled = false;
+        setRestartStatus("Сохраняю прогресс на устройстве…", false);
+
+        var localSaved = false;
+        try {
+            localSaved = mbSaveLocalOnExit() === true;
+        } catch (error) {
+            console.error("[MB iPhone restart] Ошибка локального сохранения:", error);
+        }
+
+        if (thisOperation !== operationId) return;
+
+        if (!localSaved) {
+            busy = false;
+            restartConfirm.disabled = false;
+            setRestartStatus("Локальное сохранение не подтвердилось. Перезагрузка отменена, попробуй ещё раз.", true);
+            return;
+        }
+
+        setRestartStatus("Локально сохранено. Проверяю облачную синхронизацию…", false);
+
+        var cloudResult = { ok: true };
+        if (typeof mbFlushCloudSave === "function") {
+            var timeoutHandle = null;
+            try {
+                cloudResult = await Promise.race([
+                    Promise.resolve().then(function () {
+                        return mbFlushCloudSave();
+                    }).then(function (value) {
+                        return { ok: value === true };
+                    }).catch(function (error) {
+                        console.warn("[MB iPhone restart] Облачная синхронизация не завершилась:", error);
+                        return { ok: false, error: true };
+                    }),
+                    new Promise(function (resolve) {
+                        timeoutHandle = window.setTimeout(function () {
+                            resolve({ ok: false, timeout: true });
+                        }, 15000);
+                    })
+                ]);
+            } finally {
+                if (timeoutHandle !== null) window.clearTimeout(timeoutHandle);
+            }
+        }
+
+        if (thisOperation !== operationId) return;
+
+        if (cloudResult.ok) {
+            reloadAfterSave();
+            return;
+        }
+
+        busy = false;
+        cloudSyncFailed = true;
+        restartConfirm.disabled = false;
+        restartConfirm.textContent = "Перезагрузить всё равно";
+        setRestartStatus(
+            cloudResult.timeout
+                ? "Локальный прогресс сохранён, но облако не ответило за 15 секунд. Можно остаться или перезагрузить с локальной копией."
+                : "Локальный прогресс сохранён, но облачная синхронизация не подтвердилась. Можно остаться или перезагрузить с локальной копией.",
+            true
+        );
+    }
+
+    function installControls() {
+        if (!document.body || document.getElementById("mbIOSRestartButton")) return;
+
+        var style = document.createElement("style");
+        style.id = "mb-ios-restart-style";
+        style.textContent = [
+            "#mbIOSRestartButton{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:calc(env(safe-area-inset-right,0px) + 10px);z-index:70000;display:none;align-items:center;gap:6px;padding:8px 11px;border:1px solid rgba(255,255,255,.2);border-radius:999px;background:rgba(18,20,34,.92);color:#fff;font:700 12px/1.1 Arial,sans-serif;box-shadow:0 3px 14px rgba(0,0,0,.35);-webkit-tap-highlight-color:transparent;touch-action:manipulation;}",
+            "#mbIOSRestartButton:active{transform:scale(.97);}",
+            "#mbIOSRestartOverlay{position:fixed;inset:0;z-index:999990;display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 18px) calc(env(safe-area-inset-right,0px) + 16px) calc(env(safe-area-inset-bottom,0px) + 18px) calc(env(safe-area-inset-left,0px) + 16px);background:rgba(3,5,14,.82);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);font-family:Arial,sans-serif;color:#f5f6fb;}",
+            "#mbIOSRestartOverlay .mb-ios-restart-card{width:min(420px,100%);padding:21px;border:1px solid rgba(255,255,255,.14);border-radius:18px;background:linear-gradient(155deg,#20243a,#111321);box-shadow:0 18px 55px rgba(0,0,0,.55);}",
+            "#mbIOSRestartOverlay h2{margin:0 0 10px;font-size:20px;line-height:1.25;color:#fff;}",
+            "#mbIOSRestartOverlay p{margin:0 0 15px;font-size:13px;line-height:1.5;color:#cbd2e2;}",
+            "#mbIOSRestartOverlay .mb-ios-restart-status{min-height:18px;margin:0 0 15px;font-size:12px;line-height:1.45;}",
+            "#mbIOSRestartOverlay .mb-ios-restart-actions{display:grid;grid-template-columns:1fr 1.35fr;gap:9px;}",
+            "#mbIOSRestartOverlay button{min-height:43px;padding:10px 9px;border:0;border-radius:11px;font:700 13px Arial,sans-serif;touch-action:manipulation;}",
+            "#mbIOSRestartOverlay button:disabled{opacity:.55;}",
+            "#mbIOSRestartCancel{background:#34394c;color:#fff;}",
+            "#mbIOSRestartConfirm{background:#f5b52e;color:#171717;}"
+        ].join("\n");
+        document.head.appendChild(style);
+
+        restartButton = document.createElement("button");
+        restartButton.id = "mbIOSRestartButton";
+        restartButton.type = "button";
+        restartButton.setAttribute("aria-label", "Сохранить прогресс и перезапустить игру");
+        restartButton.innerHTML = "<span aria-hidden='true'>↻</span><span>Перезапуск</span>";
+        document.body.appendChild(restartButton);
+
+        restartOverlay = document.createElement("div");
+        restartOverlay.id = "mbIOSRestartOverlay";
+        restartOverlay.setAttribute("role", "dialog");
+        restartOverlay.setAttribute("aria-modal", "true");
+        restartOverlay.setAttribute("aria-labelledby", "mbIOSRestartTitle");
+        restartOverlay.innerHTML =
+            "<div class='mb-ios-restart-card'>" +
+                "<h2 id='mbIOSRestartTitle'>Сохранить и перезапустить?</h2>" +
+                "<p>Игра сначала сохранит прогресс на этом устройстве, затем проверит облачную синхронизацию и перезагрузит страницу.</p>" +
+                "<p class='mb-ios-restart-status' id='mbIOSRestartStatus' role='status' aria-live='polite'>После подтверждения текущий прогресс будет записан.</p>" +
+                "<div class='mb-ios-restart-actions'>" +
+                    "<button type='button' id='mbIOSRestartCancel'>Отмена</button>" +
+                    "<button type='button' id='mbIOSRestartConfirm'>Сохранить и перезапустить</button>" +
+                "</div>" +
+            "</div>";
+        document.body.appendChild(restartOverlay);
+
+        restartStatus = document.getElementById("mbIOSRestartStatus");
+        restartConfirm = document.getElementById("mbIOSRestartConfirm");
+        restartCancel = document.getElementById("mbIOSRestartCancel");
+
+        restartButton.addEventListener("click", function () {
+            if (!canRestartCurrentSlot()) {
+                syncRestartButtonVisibility();
+                return;
+            }
+            cloudSyncFailed = false;
+            restartConfirm.textContent = "Сохранить и перезапустить";
+            restartConfirm.disabled = false;
+            restartCancel.disabled = false;
+            setRestartStatus("После подтверждения текущий прогресс будет записан.", false);
+            restartOverlay.style.display = "flex";
+        });
+
+        restartConfirm.addEventListener("click", confirmAndSaveRestart);
+        restartCancel.addEventListener("click", closeRestartDialog);
+        restartOverlay.addEventListener("click", function (event) {
+            if (event.target === restartOverlay && !busy) closeRestartDialog();
+        });
+        document.addEventListener("keydown", function (event) {
+            if (event.key === "Escape" && restartOverlay.style.display === "flex" && !busy) {
+                closeRestartDialog();
+            }
+        });
+
+        window.addEventListener("mb:slot-ready", syncRestartButtonVisibility);
+        window.addEventListener("mb:slot-changing", function () {
+            if (restartOverlay) closeRestartDialog();
+            if (restartButton) restartButton.style.display = "none";
+        });
+        syncRestartButtonVisibility();
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", installControls, { once: true });
+    } else {
+        installControls();
+    }
+})();
+
+
 // Prepare one final, account-matched local snapshot for the Service Worker.
 // It is uploaded by a single server transaction when the page is actually closed.
 window.MBIsCloudSyncBusy = function () { return mbCloudSyncBusy; };
