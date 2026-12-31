@@ -6794,9 +6794,11 @@ function mbJohnnyTuskApplyBossHit(ctxB, target) {
     } else {
         return false;
     }
-    var afterTarget = mbJohnnyTuskGetBossTarget(ctxB, target.id);
-    var afterHp = afterTarget ? Number(afterTarget.hp) :
-        (target.ref && typeof target.ref.hp === "number" ? Number(target.ref.hp) : NaN);
+    var afterHp = target.ref && typeof target.ref.hp === "number" ? Number(target.ref.hp) : NaN;
+    if (!Number.isFinite(afterHp)) {
+        var afterTarget = mbJohnnyTuskGetBossTarget(ctxB, target.id);
+        afterHp = afterTarget ? Number(afterTarget.hp) : NaN;
+    }
     if (!Number.isFinite(afterHp) && typeof ctxB.getBossHp === "function") afterHp = Number(ctxB.getBossHp());
     var applied = Number.isFinite(beforeHp) && Number.isFinite(afterHp) && afterHp < beforeHp - 0.01;
     if (applied && isUnique) {
