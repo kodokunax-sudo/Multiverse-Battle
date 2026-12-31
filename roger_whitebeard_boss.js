@@ -3349,6 +3349,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         for (let i = rwbPlayerBullets.length - 1; i >= 0; i--) {
             let b = rwbPlayerBullets[i];
             if (!stopAll) {
+                if (typeof window.MBJohnnyTuskGuideProjectile === "function") window.MBJohnnyTuskGuideProjectile(b, 1 / 60);
                 b.x += b.vx; b.y += b.vy; b.life--;
             }
             let destroyed = false;
