@@ -1333,8 +1333,7 @@ window.MBBuildCloudExitSnapshot = function () {
         !mbIsSlotWriteAllowed(targetSlot)) return null;
 
     var marker = mbReadCloudMarker(targetSlot);
-    if (!marker || marker.userId !== userId ||
-        typeof marker.updatedAt !== 'string' || !marker.updatedAt) return null;
+    if (!marker || marker.userId !== userId) return null;
 
     try {
         if (typeof saveAll === 'function') {
@@ -1353,7 +1352,11 @@ window.MBBuildCloudExitSnapshot = function () {
     return {
         saveData: saveData,
         slotIndex: targetSlot,
-        expectedUpdatedAt: marker.updatedAt
+        // The exit RPC now reads the latest revision under the server lock.
+        // Keep the marker for account ownership, but do not require its timestamp.
+        expectedUpdatedAt: typeof marker.updatedAt === "string" && marker.updatedAt
+            ? marker.updatedAt
+            : null
     };
 };
 
