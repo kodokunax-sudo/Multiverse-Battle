@@ -192,20 +192,23 @@ function stopFight() {
   if(window.__mbExclusiveBossMusicOwner==="kaido")window.__mbExclusiveBossMusicOwner=null;
   if(window._uniqueSuperBossId==="kaido")window._uniqueSuperBossId=null;
 }
-function setPhaseHp(v,source) {
+function setPhaseHp(v,source,exactDamage) {
   if(!combat())return 0;
   if(S.invulnerable||S.dodge)return 0;
   if(S.thirdPhaseStage)return 0;
-  var old=S.hp, requested=Math.max(0,Number(v)||0);
-  if(requested>=old)return 0;
-  var raw=old-requested;
-  if(typeof window.MBJohnnyTuskBoostMarkedDamage==="function")raw=window.MBJohnnyTuskBoostMarkedDamage("kaido","kaido",raw);
-  if(S.attack){
+  var old=S.hp, exactJohnnyTusk=source==="johnnyTuskExact";
+  var requested=exactJohnnyTusk?old:Math.max(0,Number(v)||0);
+  if(!exactJohnnyTusk&&requested>=old)return 0;
+  var raw=exactJohnnyTusk?Math.max(0,Number(exactDamage)||0):old-requested;
+  if(!exactJohnnyTusk&&typeof window.MBJohnnyTuskBoostMarkedDamage==="function")raw=window.MBJohnnyTuskBoostMarkedDamage("kaido","kaido",raw);
+  if(!exactJohnnyTusk&&S.attack){
     var reducedDuringAttack=S.attack.type==="rumble"||S.attack.type==="vortex"||S.attack.type==="vortexSlash"||
       (S.attack.type==="bite"||S.attack.type==="grabSpin"||S.attack.type==="grabBreath");
     if(reducedDuringAttack)raw*=.90;
   }
-  var allowed=Math.min(Math.max(1,Math.floor(raw*.30)),Math.max(1,Math.floor((old-1)*.25)),Math.max(1,Math.floor(S.maxHp*.13)));
+  var allowed=exactJohnnyTusk
+    ? Math.min(Math.max(1,Math.floor(raw)),Math.max(1,Math.floor((old-1)*.25)),Math.max(1,Math.floor(S.maxHp*.13)))
+    : Math.min(Math.max(1,Math.floor(raw*.30)),Math.max(1,Math.floor((old-1)*.25)),Math.max(1,Math.floor(S.maxHp*.13)));
   S.hp=Math.max(S.maxHp*.10,old-allowed);
   if(S.hp<=S.maxHp*.10+0.001&&!S.thirdPhaseStage){S.hp=S.maxHp*.10;beginThirdPhaseSequence(S.now);}
   S.lastDamageAt=S.now;
@@ -214,6 +217,11 @@ function setPhaseHp(v,source) {
   if(S.hp<=1){S.hp=0;S.phase="won";} // Завершение в цикле, не внутри callback SUPER.
   return dealt;
 }
+window.MBKaidoApplyJohnnyTuskDamage = function(amount) {
+  var exactAmount=Math.max(1,Math.floor(Number(amount)||1));
+  if(!combat())return 0;
+  return setPhaseHp(S.hp,"johnnyTuskExact",exactAmount);
+};
 function finishBoss() {
   if(!active()||S.deathDone)return;
   S.deathDone=true;
