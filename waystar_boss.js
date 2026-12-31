@@ -944,7 +944,9 @@ function updateWaystarSpaceInvaders() {
         if (waystarInvaderShootTimer >= shootRate) { waystarInvaderShootTimer = 0; var shooter = alivePieces[Math.floor(Math.random() * alivePieces.length)]; waystarEnemyBullets.push({ x: shooter.x, y: shooter.y + 15, vy: 3.5 + Math.random() * 2, size: 8, life: 300, trail: [] }); wsPlaySound(400, 'sawtooth', 0.1, 0.1); }
     }
     for (var i = waystarPlayerBullets.length - 1; i >= 0; i--) {
-        var b = waystarPlayerBullets[i]; b.y += b.vy; b.x += (b.vx || 0); b.life--;
+        var b = waystarPlayerBullets[i];
+        if (typeof window.MBJohnnyTuskGuideProjectile === "function") window.MBJohnnyTuskGuideProjectile(b, 1 / 60);
+        b.y += b.vy; b.x += (b.vx || 0); b.life--;
         if (typeof window.tryLegendarySwordBlockHit === 'function') {
 
             window.tryLegendarySwordBlockHit(b, waystarAttacks,
