@@ -4523,19 +4523,16 @@
             }
         }
 
-        var readyPromise = window.MBCloudSaveWorkerReadyPromise;
-        if (readyPromise && typeof readyPromise.then === 'function') {
-            var activeWorker = cloudSaveWorkerRegistration && cloudSaveWorkerRegistration.active;
-            if (activeWorker && activeWorker.state === 'activated') {
-                return postToWorker(cloudSaveWorkerRegistration);
-            }
-            // Registration starts in <head>; by gameplay time this should already be
-            // resolved. A small keepalive is retained for unusually slow first loads.
-            readyPromise.then(postToWorker).catch(function (error) {
-                console.warn('[MB cloud] Worker activation did not finish before backgrounding:', error && error.message ? error.message : error);
-                sendSmallKeepaliveFallback();
-            });
-            return true;
+        var activeWorker = cloudSaveWorkerRegistration && cloudSaveWorkerRegistration.active;
+        if (activeWorker && activeWorker.state === 'activated') {
+            return postToWorker(cloudSaveWorkerRegistration);
+        }
+
+        // Do not report a successful handoff when activation is still pending.
+        // The visibility handler will use the normal cloud-flush fallback instead.
+        if (window.MBCloudSaveWorkerReadyPromise) {
+            console.warn('[MB cloud] Save worker is not active yet; lifecycle handoff was not accepted.');
+            return false;
         }
 
         return postToWorker(null);
