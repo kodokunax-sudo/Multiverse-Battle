@@ -473,11 +473,16 @@
                 var nailCooldown = typeof window.MBGetJohnnyTuskCooldownRemaining === "function"
                     ? Math.max(0, Number(window.MBGetJohnnyTuskCooldownRemaining()) || 0) : 0;
                 btn.style.display = "block";
-                btn.disabled = nailCooldown > 0;
-                btn.textContent = nailCooldown > 0
-                    ? "🌀 НОГОТЬ · " + Math.ceil(nailCooldown / 1000) + "с"
-                    : "🌀 БЕСКОНЕЧНОЕ ВРАЩЕНИЕ";
-                btn.title = "SUPER: запустить управляемый ноготь. Наводи мышью или касанием по арене; во время полёта можно корректировать направление стрелками/WASD. Лошадь переключается клавишей Q или отдельной кнопкой."; 
+                var nailAiming = typeof window.MBIsJohnnyTuskAiming === "function" && window.MBIsJohnnyTuskAiming();
+                btn.disabled = !nailAiming && nailCooldown > 0;
+                btn.textContent = nailAiming
+                    ? "🎯 ПРИЦЕЛ · ОТМЕНИТЬ"
+                    : (nailCooldown > 0
+                        ? "🌀 НОГОТЬ · " + Math.ceil(nailCooldown / 1000) + "с"
+                        : "🌀 БЕСКОНЕЧНОЕ ВРАЩЕНИЕ");
+                btn.title = nailAiming
+                    ? "ВРЕМЯ ЗАМЕДЛЕНО ×0,5. Наведи мышью/касанием и нажми для выстрела. Стрелки/WASD двигают прицел, Enter стреляет, Esc отменяет."
+                    : "SUPER: включить замедленное прицеливание ногтем. Наведи мышью или касанием по арене и нажми для выстрела. Лошадь переключается клавишей Q или отдельной кнопкой."; 
                 if (buffStatus) {
                     buffStatus.style.display = "block";
                     buffStatus.textContent = (horseMounted ? "🐎 ВЕРХОМ · СКОРОСТЬ 5" : "🚶 ПЕШКОМ · СКОРОСТЬ 1") +
@@ -485,7 +490,7 @@
                     buffStatus.style.borderColor = "#c5a75d";
                 }
                 btn.style.background = "linear-gradient(135deg,#d4bd73,#7b6333)";
-                btn.style.animation = nailCooldown > 0 ? "none" : "superPulse 2s infinite";
+                btn.style.animation = (nailCooldown > 0 || nailAiming) ? "none" : "superPulse 2s infinite";
                 var horseBtn2 = document.getElementById("superBtn2");
                 var horseBtnDeactivate = document.getElementById("superBtnDeactivate");
                 if (horseBtn2) horseBtn2.style.display = "none";
