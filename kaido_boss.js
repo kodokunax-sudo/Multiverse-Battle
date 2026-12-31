@@ -489,7 +489,7 @@ function updateArtifactSequence(now,dt){
 function beginThirdPhaseSequence(now){
   if(S.thirdPhaseStage)return;
   S.thirdPhaseStage="opening";S.thirdPhaseAt=now;S.thirdPhaseClicks=0;S.thirdPhaseClickDeadline=0;
-  S.attack=null;S.attacks.length=0;S.bullets.length=0;S.vortexHazards.length=0;S.beastFires.length=0;S.dodge=null;S.kenDash=null;
+  S.attack=null;S.attacks.length=0;S.bullets.length=0;S.vortexHazards.length=0;S.beastFires.length=0;S.artifactSlashes.length=0;S.swordSwing=null;S.dodge=null;S.kenDash=null;
   S.nextAttackAt=Infinity;S.nextShotAt=Infinity;S.player.vx=0;S.player.vy=0;touchPoint=null;
   S.boss.x=200;S.boss.y=105;S.boss.angle=0;S.boss.moveUntil=0;S.boss.shakeUntil=0;
   S.thirdPhaseBossStartX=S.boss.x;S.thirdPhaseBossStartY=S.boss.y;
@@ -585,7 +585,7 @@ function drawThirdPhaseScene(now){
       var clickAge=now-(S.thirdPhaseLastClickAt||0),wobble=Math.sin(now*.045)*3+(clickAge<220?Math.sin(clickAge*.12)*7:0);
       ctx.save();ctx.translate(wobble,0);text("БОРИСЬ",200,190+Math.sin(now*.04)*3,34,"#fff");ctx.restore();
       if(now<S.thirdPhaseTextUntil)text("нажми на экран 50 раз",200,218,13,"rgba(255,255,255,.55)");
-      if(S.thirdPhaseClicks>0&&S.thirdPhaseClicks%10===0){ctx.save();ctx.translate(Math.sin(now*.09)*3,Math.sin(now*.12)*2);text(String(S.thirdPhaseClicks)+"/50",38,260,18,"#fff");ctx.restore();}
+      var clickMilestone=Math.floor(S.thirdPhaseClicks/10)*10;if(clickMilestone>0){ctx.save();ctx.translate(Math.sin(now*.09)*3,Math.sin(now*.12)*2);text(String(clickMilestone)+"/50",38,260,18,"#fff");ctx.restore();}
       S.thirdPhaseSparks=S.thirdPhaseSparks.filter(function(q){return now-q.at<360;});
       S.thirdPhaseSparks.forEach(function(q){var age=(now-q.at)/360,rad=4+age*7;ctx.save();ctx.globalAlpha=1-age;ctx.strokeStyle="#fff4a8";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(q.x-rad,q.y);ctx.lineTo(q.x+rad,q.y);ctx.moveTo(q.x,q.y-rad);ctx.lineTo(q.x,q.y+rad);ctx.stroke();ctx.restore();});
     }else{text("КАЙДО ВОССТАНАВЛИВАЕТ СИЛЫ",200,235,16,"#ffb35a");}
