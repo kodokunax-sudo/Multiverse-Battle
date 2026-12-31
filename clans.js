@@ -62,6 +62,8 @@
     var activeAccountAuthSessionId = null;
     var activeAccountSessionUserId = null;
     var activeAccountSessionHeartbeatTimer = null;
+    var activeAccountSessionResumePromise = null;
+    var activeAccountSessionResumeInProgress = false;
     var cloudSaveWorkerRegistration = null;
     var clientTabSessionId = null;
     var accountSessionBlocked = false;
@@ -4782,11 +4784,17 @@
     function startActiveAccountSessionHeartbeat(userId, clientSessionId, authSessionId) {
         stopActiveAccountSessionHeartbeat();
         activeAccountSessionHeartbeatTimer = window.setInterval(async function () {
-            if (!db || !currentUser || currentUser.id !== userId || activeAccountSessionUserId !== userId || accountSessionBlocked) return;
+            if (!db || !currentUser || currentUser.id !== userId ||
+                activeAccountSessionUserId !== userId || accountSessionBlocked ||
+                activeAccountSessionResumeInProgress) return;
             var client = db;
             try {
                 var result = await client.rpc('mb_heartbeat_active_account_session', { p_session_id: clientSessionId });
-                if (db !== client || !currentUser || currentUser.id !== userId) return;
+                // A foreground resume may have reclaimed this lease while this
+                // heartbeat was in flight. Its stale response must not clear the new lease.
+                if (activeAccountSessionResumeInProgress ||
+                    db !== client || !currentUser || currentUser.id !== userId ||
+                    activeAccountSessionId !== clientSessionId) return;
                 if (result.error) {
                     console.warn('[MB account session] Heartbeat failed:', result.error.message);
                     return;
@@ -4858,6 +4866,86 @@
     async function validateAndClaimAccountSession(user) {
         if (!user || !user.id) return null;
         return await claimActiveAccountSession(user);
+    }
+
+    function resumeActiveAccountSession(reason) {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            return Promise.resolve(false);
+        }
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+            return Promise.resolve(false);
+        }
+        var requestedSlot = getCurrentGameSlot();
+        var client = db;
+        var initialUser = currentUser;
+        if (!client || !initialUser || !initialUser.id ||
+            activeAuthSlot !== requestedSlot) return Promise.resolve(false);
+        if (activeAccountSessionResumePromise) return activeAccountSessionResumePromise;
+
+        var task = authSwitchChain.then(async function () {
+            if (requestedSlot !== getCurrentGameSlot() || db !== client ||
+                !currentUser || currentUser.id !== initialUser.id) return false;
+
+            activeAccountSessionResumeInProgress = true;
+            stopActiveAccountSessionHeartbeat();
+            activeAccountSessionUserId = null;
+            activeAccountSessionId = null;
+            activeAccountAuthSessionId = null;
+
+            try {
+                // Refresh the persisted Supabase session first. iOS may have frozen
+                // the tab long enough for the server-side 90-second lease to expire.
+                var sessionResult = await client.auth.getSession();
+                if (requestedSlot !== getCurrentGameSlot() || db !== client) return false;
+                if (sessionResult.error) throw sessionResult.error;
+
+                var session = sessionResult.data && sessionResult.data.session;
+                var refreshedUser = session && session.user ? session.user : null;
+                if (!refreshedUser || refreshedUser.id !== initialUser.id) {
+                    currentUser = refreshedUser;
+                    currentClan = null;
+                    currentProfile = null;
+                    showAuthState();
+                    notifyCloudSaveAuthChanged();
+                    return false;
+                }
+
+                currentUser = refreshedUser;
+                var bindingError = await validateAndClaimAccountSession(refreshedUser);
+                if (requestedSlot !== getCurrentGameSlot() || db !== client) return false;
+                if (bindingError) {
+                    await rejectAccountForSlot(client, requestedSlot, bindingError);
+                    setCloudSaveStatus(
+                        'Локальная копия сохранена. Облачная сессия пока не восстановлена: ' + bindingError,
+                        'warning'
+                    );
+                    return false;
+                }
+
+                showAuthState();
+                await touchCurrentPresence();
+                notifyCloudSaveAuthChanged();
+                console.info('[MB account session] Игровая сессия восстановлена после возврата страницы:',
+                    reason || 'page-resume');
+                return true;
+            } catch (error) {
+                console.warn('[MB account session] Не удалось восстановить lease после возврата страницы:',
+                    error && error.message ? error.message : error);
+                setCloudSaveStatus(
+                    'Локальная копия сохранена. Не удалось проверить облачную сессию; повторная проверка произойдёт при восстановлении соединения.',
+                    'warning'
+                );
+                return false;
+            } finally {
+                activeAccountSessionResumeInProgress = false;
+            }
+        });
+
+        authSwitchChain = task.then(function () {}, function () {});
+        activeAccountSessionResumePromise = task.finally(function () {
+            activeAccountSessionResumePromise = null;
+        });
+        return activeAccountSessionResumePromise;
     }
 
     async function refreshModeratorAccess(client) {
@@ -5164,6 +5252,11 @@
             return currentUser && !accountSessionBlocked && activeAccountSessionUserId === currentUser.id
                 ? currentUser.id : null;
         },
+        getAuthenticatedUserId: function () {
+            return currentUser && currentUser.id && activeAuthSlot === getCurrentGameSlot()
+                ? currentUser.id : null;
+        },
+        resumeActiveAccountSession: resumeActiveAccountSession,
         getArenaContext: function () {
             return {
                 client: db,
