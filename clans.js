@@ -4081,6 +4081,37 @@
         el.className = 'clan-notice' + (kind ? ' clan-notice-' + kind : '');
     }
 
+    function renderBrowserStorageDiagnostics() {
+        var el = byId('mbBrowserStorageStatus');
+        if (!el) return;
+        var info = typeof window.MBGetBrowserStorageDiagnostics === 'function'
+            ? window.MBGetBrowserStorageDiagnostics()
+            : null;
+        if (!info || info.apiAvailable !== true) {
+            el.textContent = 'Браузер не предоставил Storage API для проверки постоянного хранения. Локальное сохранение продолжает работать.';
+            return;
+        }
+
+        var message;
+        if (info.persistent === true) {
+            message = '✅ Браузер подтвердил постоянное хранение данных сайта.';
+        } else if (info.persistent === false) {
+            message = '⚠️ Постоянное хранение не подтверждено. Локальные сохранения работают, но браузер может удалить данные сайта при очистке хранилища.';
+        } else {
+            message = 'Проверяем, может ли браузер защитить данные сайта от автоматической очистки…';
+        }
+
+        if (Number.isFinite(info.usage) && Number.isFinite(info.quota) && info.quota > 0) {
+            var usedMb = (info.usage / 1048576).toFixed(1);
+            var quotaMb = (info.quota / 1048576).toFixed(1);
+            message += ' Оценка хранилища сайта: ' + usedMb + ' МБ из ' + quotaMb + ' МБ.';
+        }
+        el.textContent = message;
+    }
+
+    window.addEventListener('mb:browser-storage-diagnostics', renderBrowserStorageDiagnostics);
+    renderBrowserStorageDiagnostics();
+
     function notifyCloudSaveAuthChanged() {
         if (!currentUser) {
             profileAvatarUnlocks = [];
@@ -4586,6 +4617,15 @@
                 }
             } else {
                 console.warn('[MB cloud] Service Worker save failed:', data.error || 'unknown_error');
+                if (data.type === 'MB_BACKGROUND_CLOUD_SAVE_RESULT') {
+                    setCloudSaveStatus(
+                        'Фоновая отправка в облако не подтвердилась. Локальная копия сохранена; повторная проверка запустится при возвращении сети или открытии страницы.',
+                        'warning'
+                    );
+                    window.dispatchEvent(new CustomEvent('mb:cloud-save-worker-failed', {
+                        detail: { error: data.error || 'unknown_error', slotIndex: data.slotIndex }
+                    }));
+                }
             }
         });
     }
