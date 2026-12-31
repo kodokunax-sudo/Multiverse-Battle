@@ -2589,9 +2589,9 @@ function checkLivingStoneCollisions() {
     if (lsIsTimeStopped()) return;
     
     var px=livingStonePlayer.x,py=livingStonePlayer.y,ph=typeof window.MBGurrenGetHitboxRadius==="function"?window.MBGurrenGetHitboxRadius(6):6;
-    function lsTouchesCircle(x,y,r){return typeof window.MBGurrenHitboxTouchesCircle==="function"?window.MBGurrenHitboxTouchesCircle(px,py,x,y,r,6):Math.hypot(px-x,py-y)<r+ph;}
-    function lsTouchesRing(x,y,r,t){return typeof window.MBGurrenHitboxTouchesRing==="function"?window.MBGurrenHitboxTouchesRing(px,py,x,y,r,t,6):Math.abs(Math.hypot(px-x,py-y)-r)<t/2+ph;}
-    function lsTouchesRect(x,y,w,h){return typeof window.MBGurrenHitboxTouchesRect==="function"?window.MBGurrenHitboxTouchesRect(px,py,x,y,w,h,6):(px>=x-ph&&px<=x+w+ph&&py>=y-ph&&py<=y+h+ph);}
+    function lsTouchesCircle(x,y,r){return typeof window.MBGurrenHitboxTouchesCircle==="function"?window.MBGurrenHitboxTouchesCircle(px,py,x,y,r,ph):Math.hypot(px-x,py-y)<r+ph;}
+    function lsTouchesRing(x,y,r,t){return typeof window.MBGurrenHitboxTouchesRing==="function"?window.MBGurrenHitboxTouchesRing(px,py,x,y,r,t,ph):Math.abs(Math.hypot(px-x,py-y)-r)<t/2+ph;}
+    function lsTouchesRect(x,y,w,h){return typeof window.MBGurrenHitboxTouchesRect==="function"?window.MBGurrenHitboxTouchesRect(px,py,x,y,w,h,ph):(px>=x-ph&&px<=x+w+ph&&py>=y-ph&&py<=y+h+ph);}
     var dioStoneCtx=(typeof getBossContext==="function")?getBossContext():null;
     var dioStoneStand=(typeof window.getDioStandPosition==="function")?window.getDioStandPosition(dioStoneCtx):null;
     var shieldActive = lsActiveMod && lsActiveMod.type === 4;
@@ -4806,7 +4806,7 @@ function drawLivingStonePlayer() {
         ctx.scale(gurrenScale, gurrenScale);
     }
     var markCardName = typeof getSecretHeartMainCardName === "function" ? getSecretHeartMainCardName() : "";
-    if ((markCardName === "Император Марк" || markCardName === "Антиспиральщик" || markCardName === "Анти-спираль" || markCardName === "Такаба" || markCardName === "Бог Усопп" || markCardName === "Деку (100%)") && typeof drawSecretHeartTexture === "function" &&
+    if ((markCardName === "Император Марк" || markCardName === "Антиспиральщик" || markCardName === "Анти-спираль" || markCardName === "Такаба" || markCardName === "Бог Усопп" || markCardName === "Деку (100%)" || markCardName === "Джонни Джостар (Tusk Act 4)") && typeof drawSecretHeartTexture === "function" &&
         drawSecretHeartTexture(ctx, 0, 0, 12, markCardName, {rotation:0, damaged: Date.now() < livingStoneHeartDamageFlashUntil})) {
         if (typeof window.MBDrawGurrenHeadDrill === "function") window.MBDrawGurrenHeadDrill(ctx, 0, 0, 1);
         ctx.restore();
