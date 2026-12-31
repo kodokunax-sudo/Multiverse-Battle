@@ -32,7 +32,11 @@
                             } else if (watchedWorker.state === "redundant") {
                                 watchedWorker.removeEventListener("statechange", onWorkerStateChange);
                                 watchedWorker = null;
-                                try { registration.update().catch(function () {}); } catch (_error) {}
+                                try {
+                                    registration.update().catch(reject);
+                                } catch (updateError) {
+                                    reject(updateError);
+                                }
                             }
                         };
                         var onUpdateFound = function () {
