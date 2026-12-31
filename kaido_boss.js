@@ -72,7 +72,7 @@ function loadMedia() {
   });
   Object.keys(soundNames).forEach(function(k) {
     var au = new Audio(); au.preload = "auto"; if(k==="phaseOst")au.loop=true; au.src = ASSET + soundNames[k]; sounds[k] = au;
-    au.onerror = function(){ console.warn("[KAIDO] Не удалось загрузить звук:", au.src); };
+    au.onerror = function(){ console.warn("[KAIDO] Не удалось загрузить звук:", au.src); if(k==="rumble2"&&sounds.rumble)sounds.rumble2=sounds.rumble; };
   });
 }
 function play(k, restart) {
