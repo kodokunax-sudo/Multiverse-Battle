@@ -557,7 +557,7 @@ function dioUpdateMudaSkill(dt){
    else if(k.life<=0||k.x<-40||k.x>440||k.y<-40||k.y>540)knives.splice(i,1);
    continue;
   }
-  var t=dioGetUniqueBossTarget(cb,k.targetId);if(!t){knives.splice(i,1);continue;}var a=Math.atan2(t.y-k.y,t.x-k.x),sp=Math.hypot(k.vx,k.vy)||9.5;k.angle=a;k.vx=Math.cos(a)*sp;k.vy=Math.sin(a)*sp;k.x+=k.vx*frames;k.y+=k.vy*frames;k.life-=frames;if(Math.hypot(t.x-k.x,t.y-k.y)<t.size+10){dioQueueOrApplyBossDamage(t,k.damage);knives.splice(i,1);}else if(k.life<=0||k.x<-40||k.x>440||k.y<-40||k.y>540)knives.splice(i,1);
+  var t=dioGetUniqueBossTarget(cb,k.targetId);if(!t){knives.splice(i,1);continue;}var a=Math.atan2(t.y-k.y,t.x-k.x),sp=Math.hypot(k.vx,k.vy)||9.5;k.angle=a;k.vx=Math.cos(a)*sp;k.vy=Math.sin(a)*sp;if(typeof window.MBJohnnyTuskGuideProjectile==="function")window.MBJohnnyTuskGuideProjectile(k,(Number(dt)||.016));k.angle=Math.atan2(k.vy,k.vx);k.x+=k.vx*frames;k.y+=k.vy*frames;k.life-=frames;if(Math.hypot(t.x-k.x,t.y-k.y)<t.size+10){dioQueueOrApplyBossDamage(t,k.damage);knives.splice(i,1);}else if(k.life<=0||k.x<-40||k.x>440||k.y<-40||k.y>540)knives.splice(i,1);
  }}
 }
 function dioLaunchArenaKnifeVolley(cb){
