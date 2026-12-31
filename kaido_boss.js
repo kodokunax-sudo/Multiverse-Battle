@@ -499,17 +499,17 @@ function beginThirdPhaseSequence(now){
   S.invulnerable=true;setSkillControlsLocked(true);
 }
 function startThirdPhaseClicks(now){
-  S.thirdPhaseStage="struggle";S.thirdPhaseAt=now;S.thirdPhaseClicks=0;S.thirdPhaseClickDeadline=now+7000;S.thirdPhaseSuppressClickUntil=0;
+  S.thirdPhaseStage="struggle";S.thirdPhaseAt=now;S.thirdPhaseClicks=0;S.thirdPhaseClickDeadline=now+7000;S.thirdPhaseSuppressClickUntil=0;S.thirdPhaseLastClickAt=0;
   S.thirdPhaseTextUntil=now+3000;S.thirdPhaseSparks=[];S.dialogue="";
   S.player.x=200;S.player.y=405;S.player.vx=0;S.player.vy=0;
 }
 function registerThirdPhaseClick(pos,now){
   if(S.thirdPhaseStage!=="struggle"||now>S.thirdPhaseClickDeadline)return;
-  S.thirdPhaseClicks=Math.min(50,S.thirdPhaseClicks+1);
+  S.thirdPhaseClicks=Math.min(50,S.thirdPhaseClicks+1);S.thirdPhaseLastClickAt=now;
   S.thirdPhaseSparks.push({x:pos.x,y:pos.y,at:now,seed:Math.random()*6.28});
   if(typeof playArenaSound==="function")playArenaSound(620+Math.floor(Math.random()*4)*55,"square",.035,.018);
   if(S.thirdPhaseClicks>=50){
-    S.thirdPhaseStage="dash";S.thirdPhaseAt=now;S.thirdPhaseImpactAt=now+650;
+    S.thirdPhaseStage="dash";S.thirdPhaseAt=now;S.thirdPhaseImpactAt=0;S.thirdPhaseCrossed=false;
     S.thirdPhasePlayerStartX=S.player.x;S.thirdPhasePlayerStartY=S.player.y;
     S.thirdPhaseBossStartX=S.boss.x;S.thirdPhaseBossStartY=S.boss.y;
     S.dialogue="";S.thirdPhaseTextUntil=0;play("critical",true);
@@ -535,7 +535,9 @@ function updateThirdPhaseSequence(now,dt){
     }
   }else if(stage==="knockback"){
     var t=clamp((now-S.thirdPhaseAt)/350,0,1);p.x=200;p.y=300+115*t;p.vx=0;p.vy=0;
-    if(now-S.thirdPhaseAt>=1400){S.dialogue="";S.thirdPhaseStage="struggle";startThirdPhaseClicks(now);}
+    if(now-S.thirdPhaseAt>=1000){S.dialogue="";S.thirdPhaseStage="struggleIntro";S.thirdPhaseAt=now;}
+  }else if(stage==="struggleIntro"){
+    p.vx=0;p.vy=0;if(now-S.thirdPhaseAt>=1000)startThirdPhaseClicks(now);
   }else if(stage==="struggle"){
     p.vx=0;p.vy=0;
     if(now>=S.thirdPhaseClickDeadline&&S.thirdPhaseClicks<50){
@@ -547,9 +549,10 @@ function updateThirdPhaseSequence(now,dt){
       S.thirdPhaseBreathStarted=false;S.dialogue="";setSkillControlsLocked(false);
     }
   }else if(stage==="dash"){
-    var travel=clamp((now-S.thirdPhaseAt)/1200,0,1),ease=travel*travel*(3-2*travel);
-    p.x=200;p.y=S.thirdPhasePlayerStartY+( -115-S.thirdPhasePlayerStartY)*ease;p.vx=0;p.vy=0;
-    if(now>=S.thirdPhaseImpactAt&&!S.thirdPhaseNitoryuAt){S.thirdPhaseNitoryuAt=now;S.lastDamageAt=now;play("critical",true);}
+    var travel=clamp((now-S.thirdPhaseAt)/650,0,1),ease=travel*travel*(3-2*travel),previousY=p.y;
+    p.x=200;p.y=S.thirdPhasePlayerStartY+(-115-S.thirdPhasePlayerStartY)*ease;p.vx=0;p.vy=0;
+    if(!S.thirdPhaseCrossed&&previousY>S.boss.y&&p.y<=S.boss.y){S.thirdPhaseCrossed=true;S.lastDamageAt=now;S.thirdPhaseImpactAt=now+500;}
+    if(S.thirdPhaseCrossed&&now>=S.thirdPhaseImpactAt&&!S.thirdPhaseNitoryuAt){S.thirdPhaseNitoryuAt=now;play("critical",true);}
     if(S.thirdPhaseNitoryuAt&&now-S.thirdPhaseNitoryuAt>=5000){
       S.thirdPhaseStage="fall";S.thirdPhaseAt=now;S.thirdPhaseNitoryuAt=0;p.x=200;p.y=405;S.boss.angle=Math.PI/2;S.boss.shakeUntil=now+500;
     }
@@ -572,16 +575,17 @@ function drawThirdPhaseScene(now){
     if(S.dialogue&&now-S.dialogueAt<5000)drawThirdDialogue(S.dialogue,now);
     if(st==="breath"){showGif("breath",S.boss.x-115,S.boss.y+15,230,300,1);}
     if(st==="knockback"&&now<S.parryAnimUntil){var z=p.size*5.2;image("parryFlash",p.x-z/2,p.y-z/2,z,z,1);}
+    if(st==="knockback"){var sw=p.size*2.5;image("sword1",p.x-sw*.8,p.y-sw/2,sw,sw,-0.0, -Math.PI/4);image("sword2",p.x-sw*.2,p.y-sw/2,sw,sw,1,Math.PI/4);}
   }
   if(st==="struggle"||st==="failed"){
     if(st==="struggle"){
       var progress=S.thirdPhaseClicks/50,scale=1+progress*3.5,shake=Math.sin(now*.07)*2.5;
       var willSize=p.size*scale;
       image("will",p.x-willSize/2+shake,p.y-willSize/2,willSize,willSize,1);
-      var wobble=Math.sin(now*.045)*3;
+      var clickAge=now-(S.thirdPhaseLastClickAt||0),wobble=Math.sin(now*.045)*3+(clickAge<220?Math.sin(clickAge*.12)*7:0);
       ctx.save();ctx.translate(wobble,0);text("БОРИСЬ",200,190+Math.sin(now*.04)*3,34,"#fff");ctx.restore();
       if(now<S.thirdPhaseTextUntil)text("нажми на экран 50 раз",200,218,13,"rgba(255,255,255,.55)");
-      text(String(S.thirdPhaseClicks)+"/50",32,260,18,"#fff");
+      if(S.thirdPhaseClicks>0&&S.thirdPhaseClicks%10===0){ctx.save();ctx.translate(Math.sin(now*.09)*3,Math.sin(now*.12)*2);text(String(S.thirdPhaseClicks)+"/50",38,260,18,"#fff");ctx.restore();}
       S.thirdPhaseSparks=S.thirdPhaseSparks.filter(function(q){return now-q.at<360;});
       S.thirdPhaseSparks.forEach(function(q){var age=(now-q.at)/360,rad=4+age*7;ctx.save();ctx.globalAlpha=1-age;ctx.strokeStyle="#fff4a8";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(q.x-rad,q.y);ctx.lineTo(q.x+rad,q.y);ctx.moveTo(q.x,q.y-rad);ctx.lineTo(q.x,q.y+rad);ctx.stroke();ctx.restore();});
     }else{text("КАЙДО ВОССТАНАВЛИВАЕТ СИЛЫ",200,235,16,"#ffb35a");}
