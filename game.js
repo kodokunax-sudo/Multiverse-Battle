@@ -2081,7 +2081,10 @@ function resetArenaSettings() {
         showFPS: false
     }; 
     saveArenaSettings(); 
-    applyArenaSettings(); 
+    applyArenaSettings();
+    // Reset restores the default music-on preference as well, without starting
+    // the menu playlist over an active unique-boss soundtrack.
+    if (typeof toggleGameMusicDisabled === "function") toggleGameMusicDisabled(false);
     if (typeof window.MBRenderJoystickPresets === 'function') window.MBRenderJoystickPresets();
     if (typeof showFloatingText === 'function') showFloatingText("🔄 Настройки сброшены", "#f5af19");
 }
