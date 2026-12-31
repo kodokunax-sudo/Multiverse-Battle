@@ -2807,23 +2807,6 @@ window.MBJohnnyTuskGuideProjectile = function(projectile, deltaSeconds, options)
     return true;
 };
 
-window.MBJohnnyTuskBoostMarkedDamage = function(bossType, targetId, rawDamage) {
-    var damage = Math.max(0, Number(rawDamage) || 0);
-    var mark = _superState && _superState.johnnyTuskMark;
-    if (!(damage > 0) || !mark) return damage;
-    if (Date.now() >= Number(mark.expiresAt || 0)) { _superState.johnnyTuskMark = null; return damage; }
-    var ctxB = typeof getBossContext === "function" ? getBossContext() : null;
-    var type = String(bossType || (ctxB && ctxB.type) || "");
-    if (!ctxB || type !== mark.bossType || String(ctxB.type || "") !== mark.bossType) return damage;
-    var id = targetId == null ? "" : String(targetId);
-    if (!id && type !== "rwb") {
-        var currentTarget = mbJohnnyTuskGetBossTarget(ctxB, mark.targetId);
-        id = currentTarget && currentTarget.id != null ? String(currentTarget.id) : "";
-    }
-    if (mark.targetId && id !== String(mark.targetId)) return damage;
-    return Math.max(damage, Math.round(damage * 1.15));
-};
-
 window.MBKarsApplyDamageBonus = function(rawDamage) {
     var damage = Math.max(0, Number(rawDamage) || 0);
     if (damage <= 0 || typeof _superState === "undefined") return damage;
@@ -2831,12 +2814,6 @@ window.MBKarsApplyDamageBonus = function(rawDamage) {
         var ctxB = typeof getBossContext === "function" ? getBossContext() : null;
         tickKarsAdaptation(ctxB);
         damage = _superState.karsDamageBonusActive ? Math.max(1, Math.floor(damage * 1.5)) : damage;
-    }
-    if (_superState.johnnyTuskMark && typeof window.MBJohnnyTuskBoostMarkedDamage === "function") {
-        var markContext = typeof getBossContext === "function" ? getBossContext() : null;
-        if (markContext && markContext.type !== "rwb" && markContext.type !== "kaido") {
-            damage = window.MBJohnnyTuskBoostMarkedDamage(markContext.type, null, damage);
-        }
     }
     return damage;
 };
@@ -6952,7 +6929,7 @@ function mbJohnnyTuskApplyBossHit(ctxB, target) {
             targetId: String(target.id || bossType),
             expiresAt: Date.now() + 10000
         };
-        if (typeof showFloatingText === "function") showFloatingText("∞ МЕТКА БЕСКОНЕЧНОГО ВРАЩЕНИЯ · +15% УРОНА", "#f7d56d");
+        if (typeof showFloatingText === "function") showFloatingText("∞ МЕТКА · ПУЛИ ДОВОРАЧИВАЮТ К БОССУ НА 30%", "#f7d56d");
     }
     return applied;
 }
@@ -7030,7 +7007,6 @@ function confirmJohnnyTuskAim(targetX, targetY) {
 function useJohnnyTuskAct4() {
     var card = typeof getMainCard === "function" ? getMainCard() : null;
     if (!card || String(card.name || "") !== "Джонни Джостар (Tusk Act 4)") return false;
-    if (_superState.johnnyTuskAim) return cancelJohnnyTuskAim(true);
     var bossType = typeof isUniqueBossActive === "function" ? isUniqueBossActive() : null;
     var isUnique = bossType !== null && bossType !== "kaido";
     var testUltimate = !!(window.__mbBossTestMode && window.__mbBossTestAbilityMode === "ultimate");
@@ -7062,29 +7038,29 @@ function useJohnnyTuskAct4() {
     }
     if (isUnique && !testUltimate) {
         ensureUniqueSuperChargesForBoss(bossType);
-        if (!canConsumeUniqueSuperCharge(card.name, bossType, false)) return false;
+        if (!consumeUniqueSuperCharge(card.name, bossType)) return false;
     }
-    var boss = mbJohnnyTuskGetBossTarget(ctxB);
+
     var x = Number(ctxB.getHeartX()) || 200;
     var y = Number(ctxB.getHeartY()) || 400;
-    var startX = boss ? Number(boss.x) : x;
-    var startY = boss ? Number(boss.y) : y - 120;
-    if (mbJohnnyTuskPointerAim && now - mbJohnnyTuskPointerAim.at < 1600) {
-        startX = mbJohnnyTuskPointerAim.x;
-        startY = mbJohnnyTuskPointerAim.y;
-    }
-    _superState.johnnyTuskAim = {
-        x: Math.max(0, Math.min(400, startX)),
-        y: Math.max(45, Math.min(500, startY)),
-        contextType: ctxB.type,
-        bossType: bossType,
-        testUltimate: testUltimate,
-        startedAt: now,
-        slowUntil: now + 1500,
-        targetSelected: false
+    var direction = mbJohnnyTuskGetAimDirection(ctxB);
+    var directionLength = Math.hypot(Number(direction.x) || 0, Number(direction.y) || 0) || 1;
+    var dirX = (Number(direction.x) || 0) / directionLength;
+    var dirY = (Number(direction.y) || 0) / directionLength;
+    _superState.johnnyTuskProjectile = {
+        x: x, y: y, previousX: x, previousY: y,
+        dirX: dirX, dirY: dirY,
+        speed: 560, radius: 11, distance: 0, maxDistance: 760,
+        contextType: ctxB.type, trail: [], rotation: 0, destroyed: 0
     };
-    if (typeof ctxB.spawnFloatingText === "function") ctxB.spawnFloatingText(x, y - 34, "🎯 ВРЕМЯ ЗАМЕДЛЕНО · ВЫБЕРИ ТОЧКУ", "#7ef3ff");
-    if (typeof playArenaSound === "function") playArenaSound(620, "sine", 0.16, 0.06);
+    _superState.johnnyTuskCooldownUntil = Date.now() + 18000;
+    if (typeof ctxB.addShake === "function") ctxB.addShake(7);
+    if (typeof ctxB.addFlash === "function") ctxB.addFlash(3, "#f5d477");
+    if (typeof ctxB.spawnFloatingText === "function") ctxB.spawnFloatingText(x, y - 34, "∞ БЕСКОНЕЧНОЕ ВРАЩЕНИЕ!", "#f4d36f");
+    if (typeof playArenaSound === "function") {
+        playArenaSound(190, "sawtooth", 0.22, 0.11);
+        playArenaSound(420, "triangle", 0.3, 0.09);
+    }
     if (typeof updateSuperButton === "function") updateSuperButton();
     return true;
 }
@@ -7092,16 +7068,6 @@ window.MBUseJohnnyTuskAct4 = useJohnnyTuskAct4;
 window.MBGetJohnnyTuskCooldownRemaining = function () {
     return Math.max(0, Number(_superState.johnnyTuskCooldownUntil) - Date.now());
 };
-
-function tickJohnnyTuskAimMode(ctxB) {
-    var aim = _superState && _superState.johnnyTuskAim;
-    if (!aim) return;
-    if (!ctxB || ctxB.type !== aim.contextType || !isJohnnyAct4CurrentMain()) {
-        cancelJohnnyTuskAim(false);
-        return;
-    }
-    // Прицел остаётся открытым после окончания замедления до выстрела или отмены.
-}
 
 function tickJohnnyTuskProjectile(ctxB, dt) {
     var mark = _superState.johnnyTuskMark;
@@ -7113,13 +7079,6 @@ function tickJohnnyTuskProjectile(ctxB, dt) {
         _superState.johnnyTuskProjectile = null;
         return;
     }
-    var desired = mbJohnnyTuskGetAimDirection(ctxB, projectile);
-    var blend = Math.min(1, Math.max(0, dt) * 5.5);
-    var nextX = projectile.dirX + (desired.x - projectile.dirX) * blend;
-    var nextY = projectile.dirY + (desired.y - projectile.dirY) * blend;
-    var directionLength = Math.hypot(nextX, nextY) || 1;
-    projectile.dirX = nextX / directionLength;
-    projectile.dirY = nextY / directionLength;
     var step = Math.max(0, Math.min(0.06, Number(dt) || 0)) * projectile.speed;
     projectile.previousX = projectile.x;
     projectile.previousY = projectile.y;
