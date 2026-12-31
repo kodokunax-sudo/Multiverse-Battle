@@ -1318,6 +1318,7 @@ function updateLivingStoneBullets() {
         }
         var bulletStopped = stopAll || (typeof dioShouldFreezeEntity === 'function' && dioShouldFreezeEntity(b));
         if (!bulletStopped) {
+            if (typeof window.MBJohnnyTuskGuideProjectile === "function") window.MBJohnnyTuskGuideProjectile(b, 1 / 60);
             if (b.homing && b.homingSpeed) {
                 var dxH = livingStoneBoss.x - b.x;
                 var dyH = livingStoneBoss.y - b.y;
