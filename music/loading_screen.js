@@ -645,7 +645,7 @@
             <div id="loadingStatus">Автоматически загружаю музыку и изображения...</div>
             <div id="loadingLog"></div>
             <button id="continueBtn" style="display:inline-block;">▶ ИГРАТЬ, ЗАГРУЗКА В ФОНЕ</button>
-            <div id="loadingHint">🎵 Музыка включена постоянно. Громкость музыки и звуков регулируется в настройках игры.</div>
+            <div id="loadingHint">🎵 Музыка и звуки игры настраиваются отдельно в параметрах.</div>
         `;
 
         if (document.body) document.body.insertBefore(screenElement, document.body.firstChild);
@@ -1292,7 +1292,7 @@
         loadingStarted = true;
         loadingFinished = false;
         includeMusic = true;
-        window.__disableGameMusic = false;
+        window.__disableGameMusic = window.__mbMusicDisabled === true;
         window.__musicSkipped = false;
         window.__musicBackgroundLoading = false;
         silentStartupMode = false;
@@ -1360,9 +1360,17 @@
         const mediaPrototype = window.HTMLMediaElement && window.HTMLMediaElement.prototype;
         const volumeDescriptor = mediaPrototype && Object.getOwnPropertyDescriptor(mediaPrototype, "volume");
         const srcDescriptor = mediaPrototype && Object.getOwnPropertyDescriptor(mediaPrototype, "src");
+        var savedMusicDisabled = false;
+        try {
+            var storedArenaSettings = JSON.parse(localStorage.getItem("arenaSettings") || "null");
+            savedMusicDisabled = !!(storedArenaSettings && storedArenaSettings.musicDisabled === true);
+        } catch (_error) {}
+        window.__mbMusicDisabled = window.__mbMusicDisabled === true || savedMusicDisabled;
+        window.__disableGameMusic = window.__mbMusicDisabled;
         const audioVolumeState = window.__mbAudioVolumeState = window.__mbAudioVolumeState || {
-            music: 0.20, sounds: 1, instances: new Set()
+            music: 0.20, sounds: 1, musicDisabled: window.__mbMusicDisabled === true, instances: new Set()
         };
+        audioVolumeState.musicDisabled = window.__mbMusicDisabled === true;
         function resolvePath(source) {
             var value = String(source || "");
             var loaded = window.__loadedMusic || {};
@@ -1374,6 +1382,9 @@
         }
         function classify(source) {
             var path = resolvePath(source).toLowerCase();
+            if (/^music\//i.test(path) ||
+                path.indexOf("kaido/kaido dragon ost.mp3") !== -1 ||
+                path.indexOf("супер-живой-камень-ost") !== -1) return "music";
             var musicPaths = [
                 "music/main.mp3", "music/меню.mp3", "music/звезда.mp3",
                 "music/помощь звезды.mp3", "music/стендзи хер ай реалзайз.mp3",
@@ -1399,11 +1410,14 @@
             var baseVolume = volumeDescriptor ? volumeDescriptor.get.call(audio) : Number(audio.volume) || 1;
             function refreshCategory() {
                 var currentSource = source || (audio.getAttribute && audio.getAttribute("src")) || audio.currentSrc || audio.src || "";
-                category = classify(currentSource);
+                category = (audio.__mbForceMusicCategory === true || audio.__mbBackgroundMusic === true)
+                    ? "music" : classify(currentSource);
             }
             function applyVolume() {
                 refreshCategory();
-                var scale = category === "music" ? audioVolumeState.music : audioVolumeState.sounds;
+                var scale = category === "music"
+                    ? (audioVolumeState.musicDisabled ? 0 : audioVolumeState.music)
+                    : audioVolumeState.sounds;
                 var effective = Math.max(0, Math.min(1, baseVolume * scale));
                 if (volumeDescriptor) volumeDescriptor.set.call(audio, effective);
                 else audio.volume = effective;
@@ -1443,6 +1457,62 @@
                 catch (e) { audioVolumeState.instances.delete(audio); }
             });
         };
+        window.MBSetMusicDisabled = function(disabled) {
+            audioVolumeState.musicDisabled = !!disabled;
+            window.__mbMusicDisabled = !!disabled;
+            window.__disableGameMusic = !!disabled;
+            audioVolumeState.instances.forEach(function(audio) {
+                if (!audio) return;
+                try {
+                    var category = audio.__mbGetAudioCategory
+                        ? audio.__mbGetAudioCategory()
+                        : classify(audio.currentSrc || audio.src || (audio.getAttribute && audio.getAttribute("src")) || "");
+                    if (audio.__mbForceMusicCategory === true || audio.__mbBackgroundMusic === true) category = "music";
+                    if (category === "music" && disabled) {
+                        audio.__mbResumeAfterPageHidden = false;
+                        try { audio.pause(); } catch (_pauseError) {}
+                        try { audio.currentTime = 0; } catch (_timeError) {}
+                    }
+                    if (audio.__mbApplyMasterVolume) audio.__mbApplyMasterVolume();
+                } catch (_error) {
+                    audioVolumeState.instances.delete(audio);
+                }
+            });
+            return audioVolumeState.musicDisabled;
+        };
+        window.MBMarkAudioAsMusic = function(audio) {
+            if (!audio) return audio;
+            audio.__mbForceMusicCategory = true;
+            audioVolumeState.instances.add(audio);
+            if (audio.__mbApplyMasterVolume) audio.__mbApplyMasterVolume();
+            if (audioVolumeState.musicDisabled) {
+                audio.__mbResumeAfterPageHidden = false;
+                try { audio.pause(); } catch (_error) {}
+                try { audio.currentTime = 0; } catch (_error) {}
+            }
+            return audio;
+        };
+
+        // Block every HTML media playback attempt when the user has muted music.
+        if (mediaPrototype && !mediaPrototype.__mbMusicHardMuteInstalled) {
+            var nativeMediaPlay = mediaPrototype.play;
+            var nativeMediaPause = mediaPrototype.pause;
+            mediaPrototype.play = function() {
+                var category = this.__mbForceMusicCategory === true || this.__mbBackgroundMusic === true
+                    ? "music"
+                    : (this.__mbGetAudioCategory
+                        ? this.__mbGetAudioCategory()
+                        : classify(this.currentSrc || this.src || (this.getAttribute && this.getAttribute("src")) || ""));
+                if (category === "music" &&
+                    (audioVolumeState.musicDisabled === true || window.__mbMusicDisabled === true)) {
+                    try { nativeMediaPause.call(this); } catch (_error) {}
+                    try { this.currentTime = 0; } catch (_timeError) {}
+                    return Promise.resolve();
+                }
+                return nativeMediaPlay.apply(this, arguments);
+            };
+            mediaPrototype.__mbMusicHardMuteInstalled = true;
+        }
         window.Audio = function(src) {
             var resolvedSource = src;
             if (typeof src === "string" && window.__loadedMusic) {
@@ -1529,7 +1599,7 @@
             loadingFinished = false;
             backgroundLoadingMode = false;
             silentStartupMode = true;
-            window.__disableGameMusic = false;
+            window.__disableGameMusic = window.__mbMusicDisabled === true;
             window.__musicSkipped = false;
             window.__musicBackgroundLoading = true;
 
