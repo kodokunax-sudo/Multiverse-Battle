@@ -2789,20 +2789,23 @@ window.MBJohnnyTuskGuideProjectile = function(projectile, deltaSeconds, options)
     var frameScale = Number(deltaSeconds);
     if (!Number.isFinite(frameScale) || frameScale <= 0) frameScale = 1 / 60;
     frameScale = Math.min(0.05, frameScale);
-    // 30% of the remaining direction error per 60 FPS frame.
+    // Turn 30% of the remaining angular error per 60 FPS frame.
     var frameCount = Math.max(0, Math.min(3, frameScale * 60));
     var steer = 1 - Math.pow(0.70, frameCount);
     if (!(steer > 0)) return false;
 
-    var dirX = vx / speed, dirY = vy / speed;
-    var aimX = toX / distance, aimY = toY / distance;
-    var nextX = dirX * (1 - steer) + aimX * steer;
-    var nextY = dirY * (1 - steer) + aimY * steer;
-    var nextLength = Math.hypot(nextX, nextY);
-    if (!(nextLength > 0.0001)) return false;
-
-    projectile.vx = nextX / nextLength * speed;
-    projectile.vy = nextY / nextLength * speed;
+    var currentAngle = Math.atan2(vy, vx);
+    var targetAngle = Math.atan2(toY, toX);
+    var angleError = Math.atan2(
+        Math.sin(targetAngle - currentAngle),
+        Math.cos(targetAngle - currentAngle)
+    );
+    var nextAngle = currentAngle + angleError * steer;
+    projectile.vx = Math.cos(nextAngle) * speed;
+    projectile.vy = Math.sin(nextAngle) * speed;
+    if ("angle" in projectile) projectile.angle = nextAngle;
+    if ("dirX" in projectile) projectile.dirX = Math.cos(nextAngle);
+    if ("dirY" in projectile) projectile.dirY = Math.sin(nextAngle);
     projectile.__mbJohnnyTuskGuided = true;
     return true;
 };
@@ -6793,10 +6796,18 @@ if (!window.__mbJohnnyTuskAimInputInstalled) {
                 if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
                 return;
             }
-                if (key === "enter" || key === " ") {
+            if (key === "enter" || key === " ") {
                 if (ev.preventDefault) ev.preventDefault();
                 if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
                 if (ev.repeat) return;
+                if (!aim.targetSelected) {
+                    aim.targetSelected = true;
+                    if (typeof showFloatingText === "function") {
+                        showFloatingText("🎯 ЦЕЛЬ ВЫБРАНА · НАЖМИ ENTER ЕЩЁ РАЗ ДЛЯ ВЫСТРЕЛА", "#7ef3ff");
+                    }
+                    if (typeof updateSuperButton === "function") updateSuperButton();
+                    return;
+                }
                 confirmJohnnyTuskAim(aim.x, aim.y);
                 return;
             }
@@ -6836,6 +6847,14 @@ if (!window.__mbJohnnyTuskAimInputInstalled) {
             if (ev.type === "pointerdown") {
                 if (ev.cancelable && ev.preventDefault) ev.preventDefault();
                 if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+                if (!activeAim.targetSelected) {
+                    activeAim.targetSelected = true;
+                    if (typeof showFloatingText === "function") {
+                        showFloatingText("🎯 ЦЕЛЬ ВЫБРАНА · НАЖМИ ЕЩЁ РАЗ ДЛЯ ВЫСТРЕЛА", "#7ef3ff");
+                    }
+                    if (typeof updateSuperButton === "function") updateSuperButton();
+                    return;
+                }
                 confirmJohnnyTuskAim(activeAim.x, activeAim.y);
             }
         }
@@ -6960,11 +6979,18 @@ function cancelJohnnyTuskAim(showMessage) {
 window.MBCancelJohnnyTuskAim = cancelJohnnyTuskAim;
 window.MBIsJohnnyTuskAiming = function () { return !!(_superState && _superState.johnnyTuskAim); };
 // Прицел больше не замедляет бой.
-window.MBJohnnyTuskAimSlowActive = function () { return false; };
+window.MBJohnnyTuskAimSlowActive = function () {
+    var aim = _superState && _superState.johnnyTuskAim;
+    return !!(aim && Date.now() < Number(aim.slowUntil || 0));
+};
 var mbJohnnyTuskSlowFrameFlip = false;
 window.MBJohnnyTuskShouldSkipSimulationFrame = function () {
-    mbJohnnyTuskSlowFrameFlip = false;
-    return false;
+    if (!window.MBJohnnyTuskAimSlowActive()) {
+        mbJohnnyTuskSlowFrameFlip = false;
+        return false;
+    }
+    mbJohnnyTuskSlowFrameFlip = !mbJohnnyTuskSlowFrameFlip;
+    return mbJohnnyTuskSlowFrameFlip;
 };
 
 function confirmJohnnyTuskAim(targetX, targetY) {
@@ -7064,15 +7090,24 @@ function useJohnnyTuskAct4() {
         if (!canConsumeUniqueSuperCharge(card.name, bossType, false)) return false;
     }
 
+    var boss = mbJohnnyTuskGetBossTarget(ctxB);
     var x = Number(ctxB.getHeartX()) || 200;
     var y = Number(ctxB.getHeartY()) || 400;
+    var startX = boss ? Number(boss.x) : x;
+    var startY = boss ? Number(boss.y) : y - 120;
+    if (mbJohnnyTuskPointerAim && now - mbJohnnyTuskPointerAim.at < 1600) {
+        startX = mbJohnnyTuskPointerAim.x;
+        startY = mbJohnnyTuskPointerAim.y;
+    }
     _superState.johnnyTuskAim = {
-        x: x,
-        y: Math.max(0, y - 120),
+        x: Math.max(0, Math.min(400, startX)),
+        y: Math.max(45, Math.min(500, startY)),
         contextType: ctxB.type,
         bossType: bossType,
         testUltimate: testUltimate,
-        startedAt: now
+        startedAt: now,
+        slowUntil: now + 1500,
+        targetSelected: false
     };
     if (typeof ctxB.spawnFloatingText === "function") {
         ctxB.spawnFloatingText(x, y - 34, "🎯 КОСНИСЬ АРЕНЫ, ЧТОБЫ ВЫБРАТЬ НАПРАВЛЕНИЕ", "#7ef3ff");
@@ -7085,6 +7120,14 @@ window.MBUseJohnnyTuskAct4 = useJohnnyTuskAct4;
 window.MBGetJohnnyTuskCooldownRemaining = function () {
     return Math.max(0, Number(_superState.johnnyTuskCooldownUntil) - Date.now());
 };
+
+function tickJohnnyTuskAimMode(ctxB) {
+    var aim = _superState && _superState.johnnyTuskAim;
+    if (!aim) return;
+    if (!ctxB || ctxB.type !== aim.contextType || !isJohnnyAct4CurrentMain()) {
+        cancelJohnnyTuskAim(false);
+    }
+}
 
 function tickJohnnyTuskProjectile(ctxB, dt) {
     var mark = _superState.johnnyTuskMark;
@@ -7186,7 +7229,10 @@ function renderJohnnyTuskEffects(targetCtx, ctxB) {
         targetCtx.fillStyle = "#c4fbff";
         targetCtx.font = "bold 10px monospace";
         targetCtx.textAlign = "center";
-        var aimHint = "КАСАНИЕ / КЛИК — ВЫСТРЕЛ · WASD / СТРЕЛКИ + ENTER";
+        var slowActive = Date.now() < Number(aim.slowUntil || 0);
+        var aimHint = aim.targetSelected
+            ? "ЦЕЛЬ ВЫБРАНА · НАЖМИ ЕЩЁ РАЗ ДЛЯ ВЫСТРЕЛА"
+            : (slowActive ? "ЗАМЕДЛЕНИЕ ×0,5 · ВЫБЕРИ ЦЕЛЬ" : "ПРИЦЕЛ · ВЫБЕРИ ТОЧКУ ВЫСТРЕЛА");
         targetCtx.fillText(aimHint, 200, 91);
         targetCtx.fillStyle = "rgba(118,244,255,.32)";
         targetCtx.fillRect(92, 100, 216 * progress, 2);
@@ -7300,6 +7346,7 @@ function tickSupers(deltaSeconds) {
     tickGurrenArkShip(ctxB, dt);
     tickGurrenAutoDrills(ctxB, dt);
     tickGurrenThrownDrill(ctxB, dt);
+    tickJohnnyTuskAimMode(ctxB);
     tickJohnnyTuskProjectile(ctxB, dt);
 
     // ★ DIO OVER HEAVEN: энергия, кулдауны, время, история позиции.
