@@ -3430,6 +3430,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                         if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") dmg=window.MBBossTestModifyOutgoingDamage(dmg,1);
                         if (typeof window.MBKarsApplyDamageBonus === "function") dmg = window.MBKarsApplyDamageBonus(dmg);
                         if (typeof window.MBGurrenBoostOutgoingDamage === "function") dmg = window.MBGurrenBoostOutgoingDamage(dmg);
+                        if (typeof window.MBJohnnyTuskBoostMarkedDamage === "function") dmg = window.MBJohnnyTuskBoostMarkedDamage("rwb", boss.id, dmg);
                         var rwbHpBeforeHit = Math.max(0, Number(boss.hp) || 0);
                         boss.hp = Math.max(0, boss.hp - dmg);
                         var rwbAppliedHitDamage = Math.max(0, rwbHpBeforeHit - Math.max(0, Number(boss.hp) || 0));
@@ -6823,6 +6824,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
     window.rwbApplySuperDamage = function(amount, source) {
         var target=rwbActiveBoss;
         if(!window.rwbActive || !target || rwbState!=="fight2" || !(Number(target.hp)>0)) return 0;
+        if(typeof window.MBJohnnyTuskBoostMarkedDamage==="function")amount=window.MBJohnnyTuskBoostMarkedDamage("rwb",target.id,amount);
         var dealt=Math.min(Number(target.hp),window.__mbGERTrainingSwarmActive===true
             ? Math.max(0,Number(amount)||0)
             : Math.max(1,Math.floor(Number(amount)||1)));
@@ -6847,6 +6849,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         var dioDamage=window.__mbGERTrainingSwarmActive===true
             ? Math.max(0,Number(amount)||0)
             : Math.max(1,Math.floor(Number(amount)||1));
+        if(typeof window.MBJohnnyTuskBoostMarkedDamage==="function")dioDamage=window.MBJohnnyTuskBoostMarkedDamage("rwb",target.id,dioDamage);
         var takabaRwbBeforeDio = Math.max(0, Number(target.hp) || 0);
         target.hp=Math.max(0,target.hp-dioDamage);
         var takabaRwbAppliedDio = Math.max(0, takabaRwbBeforeDio - Math.max(0, Number(target.hp) || 0));
