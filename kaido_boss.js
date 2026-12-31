@@ -575,7 +575,7 @@ function drawThirdPhaseScene(now){
     if(S.dialogue&&now-S.dialogueAt<5000)drawThirdDialogue(S.dialogue,now);
     if(st==="breath"){showGif("breath",S.boss.x-115,S.boss.y+15,230,300,1);}
     if(st==="knockback"&&now<S.parryAnimUntil){var z=p.size*5.2;image("parryFlash",p.x-z/2,p.y-z/2,z,z,1);}
-    if(st==="knockback"){var sw=p.size*2.5;image("sword1",p.x-sw*.8,p.y-sw/2,sw,sw,-0.0, -Math.PI/4);image("sword2",p.x-sw*.2,p.y-sw/2,sw,sw,1,Math.PI/4);}
+    if(st==="knockback"){var sw=p.size*2.5;image("sword1",p.x-sw*.8,p.y-sw/2,sw,sw,1,-Math.PI/4);image("sword2",p.x-sw*.2,p.y-sw/2,sw,sw,1,Math.PI/4);}
   }
   if(st==="struggle"||st==="failed"){
     if(st==="struggle"){
@@ -590,10 +590,8 @@ function drawThirdPhaseScene(now){
       S.thirdPhaseSparks.forEach(function(q){var age=(now-q.at)/360,rad=4+age*7;ctx.save();ctx.globalAlpha=1-age;ctx.strokeStyle="#fff4a8";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(q.x-rad,q.y);ctx.lineTo(q.x+rad,q.y);ctx.moveTo(q.x,q.y-rad);ctx.lineTo(q.x,q.y+rad);ctx.stroke();ctx.restore();});
     }else{text("КАЙДО ВОССТАНАВЛИВАЕТ СИЛЫ",200,235,16,"#ffb35a");}
   }
-  if(st==="dash"||st==="fall"){
-    var t=st==="dash"?clamp((now-S.thirdPhaseAt)/1200,0,1):1;
-    var z=p.size*2,alpha=.25;
-    image("oden",p.x-z/2,p.y-z/2,z,z,alpha);
+  if(st==="dash"){
+    var z=p.size*2;image("oden",p.x-z/2,p.y-z/2,z,z,.25);
     var w=p.size*(1+Math.min(3.5,S.thirdPhaseClicks/50*3.5));
     var wob=Math.sin(now*.09)*3;image("will",p.x-w/2+wob,p.y-w/2,w,w,1);
     if(S.thirdPhaseNitoryuAt){var ns=p.size*(8+Math.sin(now*.04)*.35);image("nitoryu",S.boss.x-ns/2,S.boss.y-ns/2,ns,ns,1);}
