@@ -2754,6 +2754,59 @@ window.MBKarsProcessIncomingDamage = function(rawDamage) {
     return _superState.karsAdaptationActive ? Math.max(1, Math.floor(damage * 0.65)) : damage;
 };
 
+
+window.MBJohnnyTuskGuideProjectile = function(projectile, deltaSeconds, options) {
+    var mark = _superState && _superState.johnnyTuskMark;
+    if (!mark || !projectile || typeof projectile !== "object") return false;
+    if (Date.now() >= Number(mark.expiresAt || 0)) {
+        _superState.johnnyTuskMark = null;
+        return false;
+    }
+    if ((options && options.skip === true) ||
+        projectile.reflected === true || projectile.isReflected === true ||
+        projectile.isEnemy === true || projectile.isBossProjectile === true ||
+        projectile.targetType === "seal" || projectile.targetSeal === true ||
+        projectile.noBossHoming === true) return false;
+
+    var ctxB = typeof getBossContext === "function" ? getBossContext() : null;
+    if (!ctxB || String(ctxB.type || "") !== String(mark.bossType || "")) return false;
+    var target = mbJohnnyTuskGetBossTarget(ctxB, mark.targetId);
+    if (!target || (mark.targetId && String(target.id || "") !== String(mark.targetId))) return false;
+
+    var x = Number(projectile.x), y = Number(projectile.y);
+    var vx = Number(projectile.vx), vy = Number(projectile.vy);
+    if (!Number.isFinite(x) || !Number.isFinite(y) ||
+        !Number.isFinite(vx) || !Number.isFinite(vy)) return false;
+    var speed = Math.hypot(vx, vy);
+    if (!(speed > 0.001)) return false;
+
+    var targetX = Number(target.x), targetY = Number(target.y);
+    if (!Number.isFinite(targetX) || !Number.isFinite(targetY)) return false;
+    var toX = targetX - x, toY = targetY - y;
+    var distance = Math.hypot(toX, toY);
+    if (!(distance > Math.max(5, Number(target.size || target.radius) || 10))) return false;
+
+    var frameScale = Number(deltaSeconds);
+    if (!Number.isFinite(frameScale) || frameScale <= 0) frameScale = 1 / 60;
+    frameScale = Math.min(0.05, frameScale);
+    // 30% of the remaining direction error per 60 FPS frame.
+    var frameCount = Math.max(0, Math.min(3, frameScale * 60));
+    var steer = 1 - Math.pow(0.70, frameCount);
+    if (!(steer > 0)) return false;
+
+    var dirX = vx / speed, dirY = vy / speed;
+    var aimX = toX / distance, aimY = toY / distance;
+    var nextX = dirX * (1 - steer) + aimX * steer;
+    var nextY = dirY * (1 - steer) + aimY * steer;
+    var nextLength = Math.hypot(nextX, nextY);
+    if (!(nextLength > 0.0001)) return false;
+
+    projectile.vx = nextX / nextLength * speed;
+    projectile.vy = nextY / nextLength * speed;
+    projectile.__mbJohnnyTuskGuided = true;
+    return true;
+};
+
 window.MBJohnnyTuskBoostMarkedDamage = function(bossType, targetId, rawDamage) {
     var damage = Math.max(0, Number(rawDamage) || 0);
     var mark = _superState && _superState.johnnyTuskMark;
