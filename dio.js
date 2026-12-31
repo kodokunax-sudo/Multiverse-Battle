@@ -342,7 +342,7 @@ function dioSyncAudioMix() {
     }
 }
 window.preloadDioSounds = preloadDioSounds;
-preloadDioSounds();
+// Sound files are prepared by dioPrepareSound() when a DIO/Gurren ability first uses them.
 
 // Красное сердце DIO и маленькое декоративное сердце THE WORLD.
 // Декоративный элемент не участвует в хитбоксах, уроне или управлении.
