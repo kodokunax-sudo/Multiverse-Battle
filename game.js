@@ -1575,8 +1575,44 @@ window.MBSaveLocalOnExit = mbSaveLocalOnExit;
 // Use multiple lifecycle hooks. All are synchronous and local-first, so the save
 // does not depend on the network, account state, or an unfinished timeout.
 window.addEventListener('pagehide', mbSaveLocalOnExit);
-window.addEventListener('beforeunload', mbSaveLocalOnExit);
 window.addEventListener('freeze', mbSaveLocalOnExit);
+
+// iOS browsers can show only their own generic beforeunload confirmation.
+// Save the active slot synchronously BEFORE triggering that confirmation. If
+// the player chooses to stay, the local save is still safe; if they choose to
+// reload/leave, pagehide then hands the final cloud snapshot to the Service Worker.
+function mbIsIOSBrowserForExitPrompt() {
+    var ua = typeof navigator !== 'undefined' ? String(navigator.userAgent || '') : '';
+    var platform = typeof navigator !== 'undefined' ? String(navigator.platform || '') : '';
+    var touchPoints = typeof navigator !== 'undefined' ? Number(navigator.maxTouchPoints) || 0 : 0;
+    return /iPad|iPhone|iPod/i.test(ua) ||
+        (platform === 'MacIntel' && touchPoints > 1);
+}
+
+function mbHandleIOSPageExitConfirmation(event) {
+    if (!mbIsIOSBrowserForExitPrompt() ||
+        window.__MBSkipPhoneExitConfirmation === true ||
+        mbSlotDeleteInProgress ||
+        currentSlot < 0 || currentSlot >= MB_SAVE_SLOT_COUNT ||
+        !slotData || !mbIsSlotWriteAllowed(currentSlot)) return;
+
+    // This write is synchronous. The browser cannot start navigation until
+    // this handler returns and displays its confirmation UI.
+    var localSaved = mbSaveLocalOnExit();
+    if (localSaved !== true) {
+        console.warn('[MB save] Не удалось подтвердить локальную запись перед перезагрузкой iPhone.');
+    }
+
+    if (event && typeof event.preventDefault === 'function') event.preventDefault();
+    if (event) event.returnValue = ' ';
+}
+
+window.removeEventListener('beforeunload', mbSaveLocalOnExit);
+window.addEventListener('beforeunload', mbHandleIOSPageExitConfirmation);
+
+window.MBSkipIOSPageExitConfirmationOnce = function () {
+    window.__MBSkipPhoneExitConfirmation = true;
+};
 
 // Prepare one final, account-matched local snapshot for the Service Worker.
 // It is uploaded by a single server transaction when the page is actually closed.
@@ -1677,6 +1713,8 @@ function mbRestoreLatestLocalRecoveryBackup() {
     localStorage.removeItem(mbCloudMarkerKey(currentSlot));
     mbCloudSyncReadyForUser = null;
     mbCloudStatus('Локальная копия восстановлена. После перезапуска сравни её с облаком.', 'success');
+    // The player has already confirmed this in-game recovery/reload action.
+    window.MBSkipIOSPageExitConfirmationOnce();
     window.setTimeout(function () { window.location.reload(); }, 250);
 }
 
