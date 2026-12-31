@@ -3095,6 +3095,9 @@
         const reduceGraphics = !!(asFrameReduceGraphics || asFramePhoneGraphics);
         for (let i = asDrillShots.length - 1; i >= 0; i--) {
             const shot = asDrillShots[i];
+            if (shot.targetType !== "seal" && typeof window.MBJohnnyTuskGuideProjectile === "function") {
+                window.MBJohnnyTuskGuideProjectile(shot, asTimeScale / 60);
+            }
             const speed = Math.max(.01, Math.hypot(shot.vx, shot.vy));
             const remaining = Math.max(0, (shot.distanceMax || 0) - (shot.travelled || 0));
             const step = Math.min(speed * asTimeScale, remaining);
