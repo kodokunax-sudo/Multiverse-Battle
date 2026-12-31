@@ -147,7 +147,7 @@ function say(value, now){S.dialogue=value;S.dialogueAt=now;S.dialogueIndex=0;}
 function updateHud() {
   if(!active())return;
   var name=document.getElementById("arenaBossName");
-  if(name) name.innerText="МОЛОДОЙ КАЙДО · "+(S.dragon?"ДРАКОНЬЯ ФОРМА":"ВТОРАЯ ФАЗА");
+  if(name) name.innerText="МОЛОДОЙ КАЙДО · "+(S.thirdPhaseHybrid?"ГИБРИДНАЯ ФОРМА":(S.dragon?"ДРАКОНЬЯ ФОРМА":"ВТОРАЯ ФАЗА"));
   var timer=document.getElementById("arenaTimer"); if(timer) timer.innerText="∞";
   var hp=document.getElementById("arenaHP"); if(hp) hp.innerText=Math.max(0,Math.ceil(player().hp));
   var speed=document.getElementById("arenaSpeedDisplay");if(speed)speed.innerText=player().speed.toFixed(2);
@@ -499,7 +499,7 @@ function beginThirdPhaseSequence(now){
   S.invulnerable=true;setSkillControlsLocked(true);
 }
 function startThirdPhaseClicks(now){
-  S.thirdPhaseStage="struggle";S.thirdPhaseAt=now;S.thirdPhaseClicks=0;S.thirdPhaseClickDeadline=now+7000;
+  S.thirdPhaseStage="struggle";S.thirdPhaseAt=now;S.thirdPhaseClicks=0;S.thirdPhaseClickDeadline=now+7000;S.thirdPhaseSuppressClickUntil=0;
   S.thirdPhaseTextUntil=now+3000;S.thirdPhaseSparks=[];S.dialogue="";
   S.player.x=200;S.player.y=405;S.player.vx=0;S.player.vy=0;
 }
@@ -549,24 +549,19 @@ function updateThirdPhaseSequence(now,dt){
   }else if(stage==="dash"){
     var travel=clamp((now-S.thirdPhaseAt)/1200,0,1),ease=travel*travel*(3-2*travel);
     p.x=200;p.y=S.thirdPhasePlayerStartY+( -115-S.thirdPhasePlayerStartY)*ease;p.vx=0;p.vy=0;
-    if(now>=S.thirdPhaseImpactAt&&!S.thirdPhaseNitoryuAt){S.thirdPhaseNitoryuAt=now;}
+    if(now>=S.thirdPhaseImpactAt&&!S.thirdPhaseNitoryuAt){S.thirdPhaseNitoryuAt=now;S.lastDamageAt=now;play("critical",true);}
     if(S.thirdPhaseNitoryuAt&&now-S.thirdPhaseNitoryuAt>=5000){
-      S.thirdPhaseStage="fall";S.thirdPhaseAt=now;S.thirdPhaseNitoryuAt=0;p.x=200;p.y=405;
+      S.thirdPhaseStage="fall";S.thirdPhaseAt=now;S.thirdPhaseNitoryuAt=0;p.x=200;p.y=405;S.boss.angle=Math.PI/2;S.boss.shakeUntil=now+500;
     }
   }else if(stage==="fall"){
-    if(now-S.thirdPhaseAt>=500){S.boss.angle=Math.PI/2;S.boss.shakeUntil=now+500;}
-    if(now-S.thirdPhaseAt>=3500){S.thirdPhaseStage="transform";S.thirdPhaseAt=now;S.boss.angle=0;S.boss.x=200;S.boss.y=105;S.dragon=false;restartGif("transform");}
+    if(now-S.thirdPhaseAt>=3000){S.thirdPhaseStage="transform";S.thirdPhaseAt=now;S.boss.angle=0;S.boss.x=200;S.boss.y=105;S.boss.scale=1;S.dragon=false;S.thirdPhaseHybrid=true;restartGif("transform");}
   }else if(stage==="transform"){
     if(now-S.thirdPhaseAt>=1000){hideGif("transform");S.thirdPhaseStage="reveal1";S.thirdPhaseAt=now;S.dialogue="Ты меня развеселил. Но пора тебе узнать";S.dialogueAt=now;S.dialogueIndex=0;}
   }else if(stage==="reveal1"){
-    if(now-S.thirdPhaseAt>=1500){S.thirdPhaseStage="reveal2";S.thirdPhaseAt=now;S.dialogue="Узнать почему меня называют Король зверей.";S.dialogueAt=now;S.dialogueIndex=0;}
+    if(now-S.thirdPhaseAt>=500){S.thirdPhaseStage="reveal2";S.thirdPhaseAt=now;S.dialogue="Узнать почему меня называют Король зверей.";S.dialogueAt=now;S.dialogueIndex=0;}
   }else if(stage==="reveal2"){
-    if(now-S.thirdPhaseAt>=5000||S.thirdPhaseContinue){
-      S.thirdPhaseStage="phase3ready";S.thirdPhaseAt=now;S.dialogue="";S.hp=S.maxHp*.50;S.dragon=false;S.boss.angle=0;S.boss.scale=1;S.nextAttackAt=now+5000;S.nextShotAt=now+240;
-    }
-  }else if(stage==="phase3ready"){
-    if(now-S.thirdPhaseAt>=5000){
-      S.thirdPhaseStage=null;S.invulnerable=false;S.thirdPhaseBreathStarted=false;S.nextAttackAt=now;S.dialogue="";setSkillControlsLocked(false);
+    if((S.thirdPhaseContinueAt&&now>=S.thirdPhaseContinueAt)||now-S.thirdPhaseAt>=5000){
+      S.thirdPhaseStage=null;S.thirdPhaseAt=now;S.dialogue="";S.hp=S.maxHp*.50;S.dragon=false;S.boss.angle=0;S.boss.scale=1;S.thirdPhaseHybrid=true;S.nextAttackAt=now;S.nextShotAt=now+240;S.invulnerable=false;S.thirdPhaseBreathStarted=false;setSkillControlsLocked(false);
     }
   }
 }
@@ -597,7 +592,7 @@ function drawThirdPhaseScene(now){
     image("oden",p.x-z/2,p.y-z/2,z,z,alpha);
     var w=p.size*(1+Math.min(3.5,S.thirdPhaseClicks/50*3.5));
     var wob=Math.sin(now*.09)*3;image("will",p.x-w/2+wob,p.y-w/2,w,w,1);
-    if(S.thirdPhaseNitoryuAt){var nt=now-S.thirdPhaseNitoryuAt,ns=p.size*(8+Math.sin(now*.04)*.35);image("nitoryu",S.boss.x-ns/2,S.boss.y-ns/2,ns,ns,1);}
+    if(S.thirdPhaseNitoryuAt){var ns=p.size*(8+Math.sin(now*.04)*.35);image("nitoryu",S.boss.x-ns/2,S.boss.y-ns/2,ns,ns,1);}
   }
   if(st==="reveal1"||st==="reveal2"){drawThirdDialogue(S.dialogue,now);}
   if(st==="phase3ready"){text(" ",200,200,1);}
@@ -1438,7 +1433,7 @@ function render(timestamp) {
           S.dragon=transformElapsed>=1000;
         }
       }
-      var bossKey=S.dragon?((now-(S.lastDamageAt||0)<260&&images.dragonHurt&&images.dragonHurt.complete&&images.dragonHurt.naturalWidth)?"dragonHurt":"dragon"):"base",size=S.dragon?132:70;
+      var bossKey=S.thirdPhaseHybrid?((now-(S.lastDamageAt||0)<260&&images.hybridHurt&&images.hybridHurt.complete&&images.hybridHurt.naturalWidth)?"hybridHurt":"hybrid"):(S.dragon?((now-(S.lastDamageAt||0)<260&&images.dragonHurt&&images.dragonHurt.complete&&images.dragonHurt.naturalWidth)?"dragonHurt":"dragon"):"base"),size=S.thirdPhaseHybrid?70:(S.dragon?132:70);
       var drawBossX=S.boss.x+(now<(S.boss.shakeUntil||0)?(Math.random()-.5)*8:0)+(S.shake>0?(Math.random()-.5)*S.shake:0);S.shake=Math.max(0,S.shake-dt*30);
       if(S.crackAt&&now-S.crackAt<1800)image("crack",drawBossX-52,S.boss.y-5,104,104,now-S.crackAt<900?1:clamp(2-(now-S.crackAt)/900,0,1));
       if(!(S.phase==="transform"&&transformElapsed>=0&&transformElapsed<1000)){
@@ -1468,13 +1463,13 @@ function render(timestamp) {
   if(now<S.antiHealUntil)text("АНТИХИЛ "+Math.ceil((S.antiHealUntil-now)/1000)+"с",200,420,12,"#ff7777");
   if(now<S.stunUntil)text("ОГЛУШЕНИЕ",200,400,12,"#ff7777");
   drawOwnEffects(dt);drawPlayerBar();
-  setSkillControlsLocked(locked()||!!S.artifactStage);updateHud();
+  setSkillControlsLocked(locked()||!!S.artifactStage||!!S.thirdPhaseStage);updateHud();
   if(!hybridLoopActive&&active())frameId=requestAnimationFrame(render);
 }
 function click(ev) {
   if(!active())return;
-  if(S.thirdPhaseStage==="struggle"&&ev&&ev.clientX!==undefined){registerThirdPhaseClick(point(ev),S.now);return;}
-  if(S.thirdPhaseStage){if(S.thirdPhaseStage==="reveal2")S.thirdPhaseContinue=true;return;}
+  if(S.thirdPhaseStage==="struggle"&&ev&&ev.clientX!==undefined){if(performance.now()<S.thirdPhaseSuppressClickUntil)return;registerThirdPhaseClick(point(ev),S.now);return;}
+  if(S.thirdPhaseStage){if(S.thirdPhaseStage==="reveal2")S.thirdPhaseContinueAt=S.now+1000;return;}
   if(S.artifactStage==="ready"&&ev&&ev.clientX!==undefined){touchPoint=point(ev);return;}
   if(S.artifactEquipped&&ev&&ev.clientX!==undefined){
     // Синтетический click после touchend не должен снова задавать цель движения или считаться вторым тапом.
@@ -1511,8 +1506,8 @@ function touchMove(e){
 }
 function touchEnd(e){
   if(!active())return;
-  if(S.thirdPhaseStage==="struggle"&&e.type!=="touchcancel"&&e.changedTouches.length){registerThirdPhaseClick(point(e.changedTouches[0]),S.now);return;}
-  if(S.thirdPhaseStage){if(S.thirdPhaseStage==="reveal2"&&e.type!=="touchcancel")S.thirdPhaseContinue=true;return;}
+  if(S.thirdPhaseStage==="struggle"&&e.type!=="touchcancel"&&e.changedTouches.length){registerThirdPhaseClick(point(e.changedTouches[0]),S.now);S.thirdPhaseSuppressClickUntil=performance.now()+450;return;}
+  if(S.thirdPhaseStage){if(S.thirdPhaseStage==="reveal2"&&e.type!=="touchcancel")S.thirdPhaseContinueAt=S.now+1000;return;}
   if(locked()&&e.type!=="touchcancel")click(e);
   if(S.artifactEquipped)S.suppressKenClickUntil=performance.now()+450;
   for(var i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===touchId){
