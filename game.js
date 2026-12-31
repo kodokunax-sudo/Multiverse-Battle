@@ -131,6 +131,7 @@ let mbSlotSwitchInProgress = false;
 let arenaSettings = {
     volume: 0.20,
     musicVolume: 0.20,
+    musicDisabled: false,
     soundVolume: 1.0,
     effectsOpacity: 1.0,
     graphics: (typeof navigator !== "undefined" && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) ? "phone" : "pc",
@@ -1625,6 +1626,7 @@ function loadArenaSettings() {
             var savedMusicVolume = Number(s.musicVolume);
             var savedSoundVolume = Number(s.soundVolume);
             arenaSettings.musicVolume = Number.isFinite(savedMusicVolume) ? Math.max(0, Math.min(1, savedMusicVolume)) : 0.20;
+            arenaSettings.musicDisabled = s.musicDisabled === true;
             arenaSettings.soundVolume = Number.isFinite(savedSoundVolume) ? Math.max(0, Math.min(1, savedSoundVolume)) : 1.0;
             arenaSettings.effectsOpacity = s.effectsOpacity ?? 1.0;
             arenaSettings.graphics = (s.graphics === "phone" || s.graphics === "pc") ? s.graphics : arenaSettings.graphics;
@@ -1733,6 +1735,14 @@ function applyArenaSettings() {
     let showFPSCheckbox = document.getElementById("showFPSCheckbox");
     if (showFPSCheckbox) showFPSCheckbox.checked = !!arenaSettings.showFPS;
     if (typeof window.MBSetFPSCounterVisible === "function") window.MBSetFPSCounterVisible(!!arenaSettings.showFPS);
+    let musicDisabledCheck = document.getElementById("disableGameMusicCheckbox");
+    if (musicDisabledCheck) musicDisabledCheck.checked = !!arenaSettings.musicDisabled;
+    musicEnabled = !arenaSettings.musicDisabled;
+    window.__mbMusicDisabled = !!arenaSettings.musicDisabled;
+    window.__mbChaseMusicMuted = !!arenaSettings.musicDisabled;
+    if (typeof window.MBSetMusicDisabled === "function") {
+        window.MBSetMusicDisabled(!!arenaSettings.musicDisabled);
+    }
     let musicSlider = document.getElementById("musicVolumeSlider");
     let musicValue = document.getElementById("musicVolumeValue");
     if (musicSlider) musicSlider.value = Math.floor(arenaSettings.musicVolume * 100);
@@ -1853,6 +1863,33 @@ function changeMusicVolume(val) {
     if (typeof window.MBSetAudioVolumes === "function") window.MBSetAudioVolumes(arenaSettings.musicVolume, arenaSettings.soundVolume);
     saveArenaSettings();
 }
+function toggleGameMusicDisabled(disabled) {
+    arenaSettings.musicDisabled = !!disabled;
+    musicEnabled = !arenaSettings.musicDisabled;
+    window.__mbMusicDisabled = arenaSettings.musicDisabled;
+    window.__mbChaseMusicMuted = arenaSettings.musicDisabled;
+
+    if (typeof window.MBSetMusicDisabled === "function") {
+        window.MBSetMusicDisabled(arenaSettings.musicDisabled);
+    }
+    if (arenaSettings.musicDisabled) {
+        if (typeof stopAllMusic === "function") stopAllMusic();
+    } else {
+        var specialBossActive = !!(window.__mbExclusiveBossMusicOwner ||
+            window.antiSpiralBossActive || window.livingStoneSuperActive ||
+            window.livingStoneActive || window.waystarActive || window.rwbActive);
+        if (!specialBossActive && typeof startMainMusic === "function") {
+            startMainMusic();
+        } else if (typeof window.MBRetryPendingChaseMusic === "function") {
+            try { window.MBRetryPendingChaseMusic(); } catch (_error) {}
+        }
+    }
+
+    var checkbox = document.getElementById("disableGameMusicCheckbox");
+    if (checkbox) checkbox.checked = arenaSettings.musicDisabled;
+    saveArenaSettings();
+}
+window.toggleGameMusicDisabled = toggleGameMusicDisabled;
 function changeSoundVolume(val) {
     arenaSettings.soundVolume = Math.max(0, Math.min(100, Number(val) || 0)) / 100;
     var label = document.getElementById("soundVolumeValue");
@@ -2017,6 +2054,7 @@ function resetArenaSettings() {
     arenaSettings = { 
         volume: 0.20, 
         musicVolume: 0.20,
+        musicDisabled: false,
         soundVolume: 1.0,
         effectsOpacity: 1.0, 
         graphics: (typeof navigator !== "undefined" && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) ? "phone" : "pc",
@@ -4114,7 +4152,7 @@ function shuffleMenuPlaylist() {
 }
 
 function playMenuPlaylistTrack() {
-    if (!menuPlaylistActive) return;
+    if (!menuPlaylistActive || window.__mbMusicDisabled === true || arenaSettings.musicDisabled === true) return;
     var attempts = 0;
     while (attempts < MENU_MUSIC_TRACKS.length) {
         if (menuPlaylistCursor >= menuPlaylistQueue.length) shuffleMenuPlaylist();
@@ -4191,7 +4229,7 @@ function initMusic() {
         musicLoadedCallbackBound = true;
         window.onMusicLoaded(function() {
             window.__mbMusicLoaderReady = true;
-            if (musicEnabled) startMainMusic();
+            if (musicEnabled && window.__mbMusicDisabled !== true) startMainMusic();
         });
     }
 }
@@ -4205,6 +4243,13 @@ function stopAllMusic() {
 }
 
 function startMainMusic() {
+    // The Settings mute is a hard playback lock, not a zero-volume preference.
+    if (window.__mbMusicDisabled === true || arenaSettings.musicDisabled === true) {
+        musicEnabled = false;
+        window.__mbChaseMusicMuted = true;
+        stopAllMusic();
+        return;
+    }
     // Не возобновляем общий плейлист, пока уникальный босс владеет музыкальным каналом.
     if (window.__mbExclusiveBossMusicOwner) return;
     musicEnabled = true;
@@ -4240,10 +4285,7 @@ function startShopMusic() {
 }
 
 function toggleMusic() {
-    // Музыка всегда включена. Громкость настраивается в меню настроек.
-    musicEnabled = true;
-    window.__mbChaseMusicMuted = false;
-    startMainMusic();
+    toggleGameMusicDisabled(!arenaSettings.musicDisabled);
 }
 
 window.startMainMusic = startMainMusic;
