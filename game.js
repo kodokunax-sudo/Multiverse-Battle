@@ -1,12 +1,48 @@
-// Ask WebKit (including Orion on iOS) to keep this origin's game data persistent.
-// The request is made on the first real user gesture, when browser heuristics
-// are most likely to accept it. A denial does not interrupt normal saving.
-(function mbRequestPersistentGameStorage() {
-    if (typeof window === "undefined" || typeof navigator === "undefined" ||
-        !navigator.storage || typeof navigator.storage.persist !== "function") return;
+// Ask WebKit (including Orion on iOS) for persistent origin storage.
+// The result is recorded and exposed to the save UI; a refusal never disables local saves.
+(function mbInitBrowserStorageDiagnostics() {
+    if (typeof window === "undefined" || typeof navigator === "undefined") return;
 
+    var storage = navigator.storage || null;
+    var state = {
+        apiAvailable: !!storage,
+        persistAvailable: !!(storage && typeof storage.persist === "function"),
+        persistedAvailable: !!(storage && typeof storage.persisted === "function"),
+        estimateAvailable: !!(storage && typeof storage.estimate === "function"),
+        persistent: null,
+        checked: false,
+        requestAttempted: false,
+        usage: null,
+        quota: null,
+        lastCheckedAt: 0
+    };
     var attempted = false;
     var events = ["pointerdown", "touchstart", "keydown"];
+
+    function snapshot() {
+        return {
+            apiAvailable: state.apiAvailable,
+            persistAvailable: state.persistAvailable,
+            persistedAvailable: state.persistedAvailable,
+            estimateAvailable: state.estimateAvailable,
+            persistent: state.persistent,
+            checked: state.checked,
+            requestAttempted: state.requestAttempted,
+            usage: state.usage,
+            quota: state.quota,
+            lastCheckedAt: state.lastCheckedAt
+        };
+    }
+
+    window.MBGetBrowserStorageDiagnostics = snapshot;
+
+    function publish() {
+        try {
+            window.dispatchEvent(new CustomEvent("mb:browser-storage-diagnostics", {
+                detail: snapshot()
+            }));
+        } catch (_error) {}
+    }
 
     function removeListeners() {
         events.forEach(function (name) {
@@ -14,34 +50,105 @@
         });
     }
 
-    function requestPersistence() {
-        if (attempted) return;
-        attempted = true;
-        removeListeners();
-
+    function refreshEstimate() {
+        if (!storage || typeof storage.estimate !== "function") return Promise.resolve(null);
         try {
-            // Call immediately inside the user gesture; do not await persisted()
-            // first, because that would consume the activation window.
-            Promise.resolve(navigator.storage.persist()).then(function (granted) {
-                if (granted === true) {
-                    console.info("[MB save] Браузер разрешил постоянное хранение данных игры.");
-                } else {
-                    console.info("[MB save] Браузер не выдал постоянное хранилище. Обычные сохранения продолжают работать, но браузер может очистить данные сайта при нехватке места.");
+            return Promise.resolve(storage.estimate()).then(function (estimate) {
+                if (estimate && typeof estimate === "object") {
+                    state.usage = Number.isFinite(Number(estimate.usage)) ? Number(estimate.usage) : null;
+                    state.quota = Number.isFinite(Number(estimate.quota)) ? Number(estimate.quota) : null;
+                    publish();
                 }
+                return estimate || null;
             }).catch(function (error) {
-                console.warn("[MB save] Не удалось запросить постоянное хранилище:", error && error.message ? error.message : error);
+                console.info("[MB save] Оценка хранилища недоступна:", error && error.message ? error.message : error);
+                return null;
             });
         } catch (error) {
-            console.warn("[MB save] Ошибка запроса постоянного хранилища:", error && error.message ? error.message : error);
+            console.info("[MB save] Оценка хранилища недоступна:", error && error.message ? error.message : error);
+            return Promise.resolve(null);
         }
     }
 
-    events.forEach(function (name) {
-        window.addEventListener(name, requestPersistence, {
-            capture: true,
-            passive: true
+    function checkPersistentState() {
+        if (!storage || typeof storage.persisted !== "function") {
+            state.checked = true;
+            state.persistent = null;
+            state.lastCheckedAt = Date.now();
+            publish();
+            return Promise.resolve(null);
+        }
+        try {
+            return Promise.resolve(storage.persisted()).then(function (persisted) {
+                state.checked = true;
+                state.persistent = persisted === true;
+                state.lastCheckedAt = Date.now();
+                if (state.persistent) removeListeners();
+                publish();
+                return state.persistent;
+            }).catch(function (error) {
+                state.checked = true;
+                state.lastCheckedAt = Date.now();
+                console.info("[MB save] Не удалось проверить постоянное хранилище:", error && error.message ? error.message : error);
+                publish();
+                return null;
+            });
+        } catch (error) {
+            state.checked = true;
+            state.lastCheckedAt = Date.now();
+            console.info("[MB save] Не удалось проверить постоянное хранилище:", error && error.message ? error.message : error);
+            publish();
+            return Promise.resolve(null);
+        }
+    }
+
+    function requestPersistence() {
+        if (attempted) return;
+        attempted = true;
+        state.requestAttempted = true;
+        removeListeners();
+
+        if (!storage || typeof storage.persist !== "function") {
+            publish();
+            return;
+        }
+
+        try {
+            // Call immediately during the trusted gesture; do not await persisted() first.
+            Promise.resolve(storage.persist()).then(function (granted) {
+                state.persistent = granted === true;
+                state.checked = true;
+                state.lastCheckedAt = Date.now();
+                console.info(state.persistent
+                    ? "[MB save] Браузер подтвердил постоянное хранение данных игры."
+                    : "[MB save] Постоянное хранилище не выдано. Локальные сохранения работают, но браузер всё ещё может очистить данные сайта.");
+                publish();
+                refreshEstimate();
+            }).catch(function (error) {
+                state.checked = true;
+                state.lastCheckedAt = Date.now();
+                console.warn("[MB save] Не удалось запросить постоянное хранилище:", error && error.message ? error.message : error);
+                publish();
+            });
+        } catch (error) {
+            state.checked = true;
+            state.lastCheckedAt = Date.now();
+            console.warn("[MB save] Ошибка запроса постоянного хранилища:", error && error.message ? error.message : error);
+            publish();
+        }
+    }
+
+    refreshEstimate();
+    checkPersistentState();
+    if (!state.persistedAvailable || state.persistent !== true) {
+        events.forEach(function (name) {
+            window.addEventListener(name, requestPersistence, {
+                capture: true,
+                passive: true
+            });
         });
-    });
+    }
+    publish();
 })();
 
 // ========== ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ ==========
@@ -1294,7 +1401,67 @@ function mbScheduleCloudSave() {
     mbCloudSaveTimer = window.setTimeout(runScheduledCloudSave, MB_CLOUD_SAVE_INTERVAL_MS);
 }
 
-async function mbFlushCloudSave() {
+async var mbCloudReconnectRetryTimer = null;
+function mbScheduleCloudReconnectRetry(delayMs, reason) {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
+    var userId = mbCurrentCloudUserId();
+    var targetSlot = currentSlot;
+    var targetGeneration = mbLoadedSlotGeneration;
+    if (!userId || targetSlot < 0 || targetSlot >= MB_SAVE_SLOT_COUNT ||
+        mbLoadedSlotOwner !== targetSlot || mbSlotDeleteInProgress) return false;
+    if (mbCloudReconnectRetryTimer !== null) return true;
+
+    var startedAt = Date.now();
+    function runRetry() {
+        mbCloudReconnectRetryTimer = null;
+        if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+        if (currentSlot !== targetSlot || mbCurrentCloudUserId() !== userId ||
+            mbLoadedSlotOwner !== targetSlot || mbLoadedSlotGeneration !== targetGeneration ||
+            mbSlotDeleteInProgress) return;
+
+        if (mbCloudSyncBusy) {
+            if (Date.now() - startedAt < 12000) {
+                mbCloudReconnectRetryTimer = window.setTimeout(runRetry, 600);
+            }
+            return;
+        }
+
+        // Do not serialize a full save in the middle of a boss encounter. A
+        // later visibility/online event can retry after the encounter finishes.
+        if (typeof mbIsBossCombatActiveForAutosave === "function" &&
+            mbIsBossCombatActiveForAutosave()) return;
+
+        var action = mbCloudRecoveryPendingSlot === targetSlot ? "download" : "auto";
+        console.info("[MB cloud] Повторная проверка синхронизации:", reason || "network/visibility");
+        mbSyncCloudSave(action);
+    }
+
+    mbCloudReconnectRetryTimer = window.setTimeout(
+        runRetry,
+        Math.max(250, Math.min(5000, Number(delayMs) || 900))
+    );
+    return true;
+}
+
+window.addEventListener("online", function () {
+    mbScheduleCloudReconnectRetry(400, "network-online");
+});
+window.addEventListener("pageshow", function (event) {
+    if (event && event.persisted) {
+        mbScheduleCloudReconnectRetry(350, "bfcache-restore");
+    }
+});
+window.addEventListener("mb:cloud-save-worker-failed", function () {
+    if (!document.hidden) mbScheduleCloudReconnectRetry(1200, "service-worker-error");
+});
+window.addEventListener("mb:slot-changing", function () {
+    if (mbCloudReconnectRetryTimer !== null) {
+        clearTimeout(mbCloudReconnectRetryTimer);
+        mbCloudReconnectRetryTimer = null;
+    }
+});
+
+function mbFlushCloudSave() {
     var targetSlot = currentSlot;
     var targetUserId = mbCurrentCloudUserId();
     if (targetSlot >= 0 && targetSlot < MB_SAVE_SLOT_COUNT &&
@@ -1434,7 +1601,10 @@ window.MBBuildCloudExitSnapshot = function (localSaveAlreadyCompleted) {
 };
 
 document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState !== 'hidden') return;
+    if (document.visibilityState !== 'hidden') {
+        mbScheduleCloudReconnectRetry(500, "page-visible");
+        return;
+    }
     // The localStorage write is synchronous and always happens before cloud work.
     var localSaved = mbSaveLocalOnExit();
     var backgroundSaveHandedOff = false;
@@ -1492,6 +1662,10 @@ window.addEventListener('mb:auth-changed', function (event) {
     var userId = detail.userId || null;
     if (!userId) {
         mbCloudSyncReadyForUser = null;
+        if (mbCloudReconnectRetryTimer !== null) {
+            clearTimeout(mbCloudReconnectRetryTimer);
+            mbCloudReconnectRetryTimer = null;
+        }
         if (mbCloudSaveTimer) { clearTimeout(mbCloudSaveTimer); mbCloudSaveTimer = null; }
         mbCloudStatus('Войди в аккаунт Multiverse Battle, чтобы подключить облачное сохранение.', 'info');
         return;
