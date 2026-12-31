@@ -1402,9 +1402,16 @@ function mbScheduleCloudSave() {
 }
 
 var mbCloudReconnectRetryTimer = null;
+function mbGetAuthenticatedCloudUserId() {
+    var api = window.MBClans;
+    if (api && typeof api.getAuthenticatedUserId === "function") {
+        return api.getAuthenticatedUserId();
+    }
+    return mbCurrentCloudUserId();
+}
 function mbScheduleCloudReconnectRetry(delayMs, reason) {
     if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
-    var userId = mbCurrentCloudUserId();
+    var userId = mbGetAuthenticatedCloudUserId();
     var targetSlot = currentSlot;
     var targetGeneration = mbLoadedSlotGeneration;
     if (!userId || targetSlot < 0 || targetSlot >= MB_SAVE_SLOT_COUNT ||
@@ -1415,7 +1422,7 @@ function mbScheduleCloudReconnectRetry(delayMs, reason) {
     function runRetry() {
         mbCloudReconnectRetryTimer = null;
         if (typeof navigator !== "undefined" && navigator.onLine === false) return;
-        if (currentSlot !== targetSlot || mbCurrentCloudUserId() !== userId ||
+        if (currentSlot !== targetSlot || mbGetAuthenticatedCloudUserId() !== userId ||
             mbLoadedSlotOwner !== targetSlot || mbLoadedSlotGeneration !== targetGeneration ||
             mbSlotDeleteInProgress) return;
 
@@ -1433,6 +1440,22 @@ function mbScheduleCloudReconnectRetry(delayMs, reason) {
 
         var action = mbCloudRecoveryPendingSlot === targetSlot ? "download" : "auto";
         console.info("[MB cloud] Повторная проверка синхронизации:", reason || "network/visibility");
+        var api = window.MBClans;
+        if (api && typeof api.resumeActiveAccountSession === "function") {
+            Promise.resolve(api.resumeActiveAccountSession(reason || "network/visibility")).then(function (resumed) {
+                // A successful lease refresh dispatches mb:auth-changed, which
+                // starts the normal reconciliation. If the lease was already
+                // valid and no refresh was needed, retain the regular fallback.
+                if (resumed !== true && mbCurrentCloudUserId() === userId &&
+                    currentSlot === targetSlot && mbLoadedSlotGeneration === targetGeneration) {
+                    mbSyncCloudSave(action);
+                }
+            }).catch(function (error) {
+                console.warn("[MB cloud] Foreground account-session refresh failed:",
+                    error && error.message ? error.message : error);
+            });
+            return;
+        }
         mbSyncCloudSave(action);
     }
 
