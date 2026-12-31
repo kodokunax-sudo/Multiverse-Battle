@@ -203,7 +203,6 @@ function setPhaseHp(v,source,exactDamage) {
   var requested=exactJohnnyTusk?old:Math.max(0,Number(v)||0);
   if(!exactJohnnyTusk&&requested>=old)return 0;
   var raw=exactJohnnyTusk?Math.max(0,Number(exactDamage)||0):old-requested;
-  if(!exactJohnnyTusk&&typeof window.MBJohnnyTuskBoostMarkedDamage==="function")raw=window.MBJohnnyTuskBoostMarkedDamage("kaido","kaido",raw);
   if(!exactJohnnyTusk&&S.attack){
     var reducedDuringAttack=S.attack.type==="rumble"||S.attack.type==="vortex"||S.attack.type==="vortexSlash"||
       (S.attack.type==="bite"||S.attack.type==="grabSpin"||S.attack.type==="grabBreath");
