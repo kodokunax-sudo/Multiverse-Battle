@@ -1260,10 +1260,12 @@ function shootPlayer(now,dt){
     if(typeof window.MBKarsApplyDamageBonus==="function")dmg=window.MBKarsApplyDamageBonus(dmg);
     dmg=Math.max(1,Math.floor(dmg));
     if(window.__mbBossTestMode&&typeof window.MBBossTestModifyOutgoingDamage==="function")dmg=window.MBBossTestModifyOutgoingDamage(dmg,1);
-    if(dmg>0)S.bullets.push({x:p.x,y:p.y-10,damage:dmg,life:0});
+    if(dmg>0)S.bullets.push({x:p.x,y:p.y-10,vx:0,vy:-480,damage:dmg,life:0});
   }
   for(var i=S.bullets.length-1;i>=0;i--){
-    var b=S.bullets[i],oldY=b.y;b.y-=480*dt;b.life+=dt;
+    var b=S.bullets[i],oldY=b.y;
+    if(typeof window.MBJohnnyTuskGuideProjectile==="function")window.MBJohnnyTuskGuideProjectile(b,dt);
+    b.x+=(Number(b.vx)||0)*dt;b.y+=(Number(b.vy)||-480)*dt;b.life+=dt;
     if(combat()&&Math.abs(b.x-S.boss.x)<=bossRadius()&&oldY>=S.boss.y-bossRadius()&&b.y<=S.boss.y+bossRadius()){
       if(!tryBossDodge(now))setPhaseHp(S.hp-b.damage);
       S.bullets.splice(i,1);
