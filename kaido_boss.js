@@ -124,7 +124,7 @@ function makeState() {
     motionVX:0,motionVY:0,motionSampleX:200,motionSampleY:410,
     dodge:null, dodgeCooldownUntil:0, dodgeTrails:[],
     playerHpLast:0, slashAudioAt:0, dragon:false, invulnerable:false, biteAt:0, breathAt:0,
-    lastDamageAt:0, attackCount:0, forceBeastWill:false, firstAttackTimerStarted:false, firstAttackTimerAt:0, firstAttackAt:0, artifactTriggered:false, artifactStage:null, artifactStageAt:0, artifactSpawnAt:0, artifactReadyAt:0, artifactAutoEquipAt:0, artifactEquipped:false, artifactSlashes:[], artifactNextSlashAt:0, artifactSlashIndex:0, artifactOdenUntil:0, artifactBurstAt:0, artifactMusicFadeOutAt:0, artifactMusicPaused:false, artifactMusicResumeAt:0, artifactMusicFadeInAt:0, kenDashes:0,kenRechargeAt:[],kenDashReadyAt:0,kenDash:null,kenTrail:[],lastKenTapAt:0,lastKenTapPoint:null,suppressKenClickUntil:0,parryCharges:0,parryRechargeAt:[],parryReadyAt:0,superParryChargeMs:0,superParryUntil:0,superParryNextSlash:null,parryActive:false,parryActiveUntil:0,parryAnimUntil:0,parryFlashX:200,parryFlashY:410,swordSwing:null,lastAttackType:null, successfulGrab:false, deathDone:false, clickCount:0, movePhase:0, thirdPhaseStage:null, thirdPhaseAt:0, thirdPhaseClicks:0, thirdPhaseClickDeadline:0, thirdPhaseTextUntil:0, thirdPhaseLastClickAt:0, thirdPhaseSparks:[], thirdPhaseCrossAt:0, thirdPhaseImpactAt:0, thirdPhaseReturnAt:0, thirdPhaseDialogueAt:0, thirdPhaseNextAt:0, thirdPhaseRetryAt:0, thirdPhaseDashFromX:200, thirdPhaseDashFromY:410, thirdPhaseBossStartX:200, thirdPhaseBossStartY:115, thirdPhaseDialogueIndex:0, thirdPhaseComplete:false, thirdPhaseHurtUntil:0, testSlashBoostUntil:0, testSlashBoostReadyAt:0
+    lastDamageAt:0, attackCount:0, forceBeastWill:false, firstAttackTimerStarted:false, firstAttackTimerAt:0, firstAttackAt:0, artifactTriggered:false, artifactStage:null, artifactStageAt:0, artifactSpawnAt:0, artifactReadyAt:0, artifactAutoEquipAt:0, artifactEquipped:false, artifactSlashes:[], artifactNextSlashAt:0, artifactSlashIndex:0, artifactOdenUntil:0, artifactBurstAt:0, artifactMusicFadeOutAt:0, artifactMusicPaused:false, artifactMusicResumeAt:0, artifactMusicFadeInAt:0, kenDashes:0,kenRechargeAt:[],kenDashReadyAt:0,kenDash:null,kenTrail:[],lastKenTapAt:0,lastKenTapPoint:null,suppressKenClickUntil:0,parryCharges:0,parryRechargeAt:[],parryReadyAt:0,superParryChargeMs:0,superParryUntil:0,superParryNextSlash:null,parryActive:false,parryActiveUntil:0,parryAnimUntil:0,parryFlashX:200,parryFlashY:410,swordSwing:null,lastAttackType:null, successfulGrab:false, deathDone:false, clickCount:0, movePhase:0, thirdPhaseStage:null, thirdPhaseAt:0, thirdPhaseClicks:0, thirdPhaseClickDeadline:0, thirdPhaseTextUntil:0, thirdPhaseLastClickAt:0, thirdPhaseCounterUntil:0, thirdPhaseSparks:[], thirdPhaseCrossAt:0, thirdPhaseImpactAt:0, thirdPhaseReturnAt:0, thirdPhaseDialogueAt:0, thirdPhaseNextAt:0, thirdPhaseRetryAt:0, thirdPhaseDashFromX:200, thirdPhaseDashFromY:410, thirdPhaseBossStartX:200, thirdPhaseBossStartY:115, thirdPhaseDialogueIndex:0, thirdPhaseComplete:false, thirdPhaseHurtUntil:0, testSlashBoostUntil:0, testSlashBoostReadyAt:0
   };
 }
 function active(){return !!(S&&S.active);}
@@ -501,7 +501,7 @@ function equipArtifact(now){
 }
 function beginThirdPhaseSequence(now){
   if(S.thirdPhaseStage)return;
-  S.thirdPhaseStage="opening";S.thirdPhaseAt=now;S.thirdPhaseClicks=0;S.thirdPhaseClickDeadline=0;
+  S.thirdPhaseStage="opening";S.thirdPhaseAt=now;S.thirdPhaseClicks=0;S.thirdPhaseClickDeadline=0;S.stunUntil=0;S.parryActive=false;S.parryActiveUntil=0;S.lastKenTapAt=0;S.lastKenTapPoint=null;
   S.attack=null;S.attacks.length=0;S.bullets.length=0;S.vortexHazards.length=0;S.beastFires.length=0;S.artifactSlashes.length=0;S.swordSwing=null;S.dodge=null;S.kenDash=null;
   S.nextAttackAt=Infinity;S.nextShotAt=Infinity;S.player.vx=0;S.player.vy=0;touchPoint=null;
   S.boss.x=200;S.boss.y=105;S.boss.angle=0;S.boss.moveUntil=0;S.boss.shakeUntil=0;
@@ -518,7 +518,7 @@ function startThirdPhaseClicks(now){
 }
 function registerThirdPhaseClick(pos,now){
   if(S.thirdPhaseStage!=="struggle"||now>S.thirdPhaseClickDeadline)return;
-  S.thirdPhaseClicks=Math.min(50,S.thirdPhaseClicks+1);S.thirdPhaseLastClickAt=now;
+  S.thirdPhaseClicks=Math.min(50,S.thirdPhaseClicks+1);S.thirdPhaseLastClickAt=now;S.thirdPhaseCounterUntil=now+750;
   S.thirdPhaseSparks.push({x:pos.x,y:pos.y,at:now,seed:Math.random()*6.28});
   if(typeof playArenaSound==="function")playArenaSound(620+Math.floor(Math.random()*4)*55,"square",.035,.018);
   if(S.thirdPhaseClicks>=50){
@@ -579,7 +579,7 @@ function updateThirdPhaseSequence(now,dt){
     /* Диалог ждёт явного нажатия игрока. */
   }else if(stage==="reveal2"){
     if(S.thirdPhaseContinueAt&&now>=S.thirdPhaseContinueAt){
-      S.thirdPhaseStage=null;S.thirdPhaseAt=now;S.dialogue="";S.hp=S.maxHp*.50;S.dragon=false;S.boss.angle=0;S.boss.scale=1;S.thirdPhaseHybrid=true;S.thirdPhaseComplete=true;S.artifactNextSlashAt=now+1500;S.nextAttackAt=now;S.nextShotAt=now+240;S.invulnerable=false;S.thirdPhaseBreathStarted=false;hideGif("breath");setSkillControlsLocked(false);
+      S.thirdPhaseStage=null;S.thirdPhaseAt=now;S.dialogue="";S.stunUntil=0;S.parryActive=false;S.parryActiveUntil=0;S.lastKenTapAt=0;S.lastKenTapPoint=null;S.hp=S.maxHp*.50;S.dragon=false;S.boss.angle=0;S.boss.scale=1;S.thirdPhaseHybrid=true;S.thirdPhaseComplete=true;S.artifactNextSlashAt=now+1500;S.nextAttackAt=now;S.nextShotAt=now+240;S.invulnerable=false;S.thirdPhaseBreathStarted=false;hideGif("breath");setSkillControlsLocked(false);
     }
   }
 }
@@ -593,10 +593,11 @@ function drawThirdPhaseScene(now){
   if(st==="breath"||st==="knockback"||st==="struggleIntro"||st==="struggle"){
     showGif("breath",S.boss.x-145,S.boss.y+18,290,340,1);
   }
-  if(st==="knockback"||st==="struggleIntro"||st==="struggle"){
+  if((st==="opening"&&now-S.thirdPhaseAt>=1700)||st==="breath"||st==="knockback"||st==="struggleIntro"||st==="struggle"){
     var sw=p.size*2.5;
-    image("sword1",p.x-sw*.8,p.y-sw/2,sw,sw,1,-Math.PI/4);
-    image("sword2",p.x-sw*.2,p.y-sw/2,sw,sw,1,Math.PI/4);
+    // Скрещённые мечи в положении активного парирования: остаются так до 50-го нажатия.
+    image("sword1",p.x-sw*.8,p.y-sw/2,sw,sw,1,-Math.PI/2);
+    image("sword2",p.x-sw*.2,p.y-sw/2,sw,sw,1,Math.PI/2);
   }
   if(st==="struggle"||st==="failed"){
     if(st==="struggle"){
@@ -606,7 +607,7 @@ function drawThirdPhaseScene(now){
       var clickAge=now-(S.thirdPhaseLastClickAt||0),wobble=Math.sin(now*.045)*3+(clickAge<220?Math.sin(clickAge*.12)*7:0);
       ctx.save();ctx.translate(wobble,0);text("БОРИСЬ",200,190+Math.sin(now*.04)*3,34,"#fff");ctx.restore();
       if(now<S.thirdPhaseTextUntil)text("нажми на экран 50 раз",200,218,13,"rgba(255,255,255,.55)");
-      var clickMilestone=Math.floor(S.thirdPhaseClicks/10)*10;if(clickMilestone>0){ctx.save();ctx.translate(Math.sin(now*.09)*3,Math.sin(now*.12)*2);text(String(clickMilestone)+"/50",38,260,18,"#fff");ctx.restore();}
+      var clickMilestone=Math.floor(S.thirdPhaseClicks/10)*10;if(clickMilestone>0&&now<S.thirdPhaseCounterUntil){ctx.save();ctx.translate(Math.sin(now*.09)*3,Math.sin(now*.12)*2);text(String(clickMilestone)+"/50",38,260,18,"#fff");ctx.restore();}
       S.thirdPhaseSparks=S.thirdPhaseSparks.filter(function(q){return now-q.at<360;});
       S.thirdPhaseSparks.forEach(function(q){var age=(now-q.at)/360,rad=4+age*7;ctx.save();ctx.globalAlpha=1-age;ctx.strokeStyle="#fff4a8";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(q.x-rad,q.y);ctx.lineTo(q.x+rad,q.y);ctx.moveTo(q.x,q.y-rad);ctx.lineTo(q.x,q.y+rad);ctx.stroke();ctx.restore();});
     }else{text("КАЙДО ВОССТАНАВЛИВАЕТ СИЛЫ",200,235,16,"#ffb35a");}
