@@ -2786,21 +2786,22 @@ window.MBJohnnyTuskGuideProjectile = function(projectile, deltaSeconds, options)
     var distance = Math.hypot(toX, toY);
     if (!(distance > Math.max(5, Number(target.size || target.radius) || 10))) return false;
 
-    var frameScale = Number(deltaSeconds);
-    if (!Number.isFinite(frameScale) || frameScale <= 0) frameScale = 1 / 60;
-    frameScale = Math.min(0.05, frameScale);
-    // Turn 30% of the remaining angular error per 60 FPS frame.
-    var frameCount = Math.max(0, Math.min(3, frameScale * 60));
-    var steer = 1 - Math.pow(0.70, frameCount);
-    if (!(steer > 0)) return false;
-
-    var currentAngle = Math.atan2(vy, vx);
+    // The correction is capped at 30% of the original flight direction.
+    // Do not steer 30% of the remaining error every frame: that compounds into 100% lock-on.
+    var markKey = Number(mark.expiresAt) || 0;
+    if (projectile.__mbJohnnyTuskGuideMarkAt !== markKey ||
+        !Number.isFinite(Number(projectile.__mbJohnnyTuskGuideBaseAngle))) {
+        projectile.__mbJohnnyTuskGuideMarkAt = markKey;
+        projectile.__mbJohnnyTuskGuideBaseAngle = Math.atan2(vy, vx);
+    }
+    var baseAngle = Number(projectile.__mbJohnnyTuskGuideBaseAngle);
     var targetAngle = Math.atan2(toY, toX);
     var angleError = Math.atan2(
-        Math.sin(targetAngle - currentAngle),
-        Math.cos(targetAngle - currentAngle)
+        Math.sin(targetAngle - baseAngle),
+        Math.cos(targetAngle - baseAngle)
     );
-    var nextAngle = currentAngle + angleError * steer;
+    // Always use 30% of the bearing offset from the original shot direction.
+    var nextAngle = baseAngle + angleError * 0.30;
     projectile.vx = Math.cos(nextAngle) * speed;
     projectile.vy = Math.sin(nextAngle) * speed;
     if ("angle" in projectile) projectile.angle = nextAngle;
