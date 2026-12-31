@@ -1411,7 +1411,7 @@ function render(timestamp) {
   if(S.phase==="won"){finishBoss();return;}
   if(S.phase==="lost"||player().hp<=0){finishLoss();return;}
   var fighting=["combat","bite","grabSpin","grabBreath"].indexOf(S.phase)>=0;
-  if(combat()&&!S.artifactStage&&!S.thirdPhaseStage){var bottomZoneY=S.thirdPhaseHybrid?300:BEAST_WILL_TRIGGER_Y;if(player().y>=bottomZoneY)S.bottomPresenceMs=Math.min(5000,(S.bottomPresenceMs||0)+dt*1000);else S.bottomPresenceMs=Math.max(0,(S.bottomPresenceMs||0)-dt*1800);}
+  if(combat()&&!S.artifactStage&&!S.thirdPhaseStage){var bottomZoneY=S.thirdPhaseHybrid?300:BEAST_WILL_TRIGGER_Y;if(player().y>=bottomZoneY)S.bottomPresenceMs=Math.min(5000,(S.bottomPresenceMs||0)+dt*1000);else S.bottomPresenceMs=S.thirdPhaseHybrid?0:Math.max(0,(S.bottomPresenceMs||0)-dt*1800);}
   var frozen=fighting&&!S.thirdPhaseStage&&freezeBoss();
   if(!frozen)S.now+=dt*1000;
   var now=S.now;if(S.parryActive&&now>=S.parryActiveUntil)S.parryActive=false;if(!frozen&&combat()&&!S.artifactStage&&S.artifactEquipped&&!(S.superParryUntil>now)){S.superParryChargeMs=(S.superParryChargeMs||0)+dt*1000;if(S.superParryChargeMs>=6000){S.superParryChargeMs=0;S.superParryUntil=now+4000;}}if(now<S.stunUntil){touchPoint=null;player().vx=0;player().vy=0;}updateKenCharges(now);updatePhaseMusic(timestamp);updateBeastFires(now);updateVortexHazards(now,dt);
