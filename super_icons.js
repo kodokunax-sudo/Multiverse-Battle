@@ -452,12 +452,15 @@
             console.log("[SUPER ICON] Image loaded:", imagePath);
         };
         image.onerror = function () {
-            if (PRELOADED_IMAGES[imagePath] === image) delete PRELOADED_IMAGES[imagePath];
             var nextAttempt = attempt + 1;
             var delay = Math.min(30000, 1500 * Math.pow(2, Math.min(nextAttempt - 1, 5)));
             console.error("[SUPER ICON] Failed to load. Retrying in " + Math.round(delay / 1000) + "s:", imagePath);
+            // Keep the failed Image as a guard during the backoff period.
+            // Remove it only when the scheduled retry is actually due.
             setTimeout(function () {
-                if (!PRELOADED_IMAGE_URLS[imagePath]) preloadSingleImage(imagePath, nextAttempt);
+                if (PRELOADED_IMAGE_URLS[imagePath]) return;
+                if (PRELOADED_IMAGES[imagePath] === image) delete PRELOADED_IMAGES[imagePath];
+                preloadSingleImage(imagePath, nextAttempt);
             }, delay);
         };
 
