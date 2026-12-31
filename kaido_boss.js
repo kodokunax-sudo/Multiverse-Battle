@@ -199,6 +199,7 @@ function setPhaseHp(v,source) {
   var old=S.hp, requested=Math.max(0,Number(v)||0);
   if(requested>=old)return 0;
   var raw=old-requested;
+  if(typeof window.MBJohnnyTuskBoostMarkedDamage==="function")raw=window.MBJohnnyTuskBoostMarkedDamage("kaido","kaido",raw);
   if(S.attack){
     var reducedDuringAttack=S.attack.type==="rumble"||S.attack.type==="vortex"||S.attack.type==="vortexSlash"||
       (S.attack.type==="bite"||S.attack.type==="grabSpin"||S.attack.type==="grabBreath");
