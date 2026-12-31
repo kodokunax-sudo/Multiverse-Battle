@@ -486,7 +486,6 @@ function equipArtifact(now){
   S.nextAttackAt=now+1000;S.nextShotAt=now+1240;
   S.artifactMusicResumeAt=performance.now()+5000;play("loot",true);
 }
-function updateArtifactSequence(now,dt){
 function beginThirdPhaseSequence(now){
   if(S.thirdPhaseStage)return;
   S.thirdPhaseStage="opening";S.thirdPhaseAt=now;S.thirdPhaseClicks=0;S.thirdPhaseClickDeadline=0;
@@ -607,6 +606,7 @@ function drawThirdDialogue(value,now){
   text(value.slice(0,shown),200,88,13,"#fff");ctx.restore();
 }
 
+function updateArtifactSequence(now,dt){
   if(!S.artifactStage)return;
   if(S.artifactStage==="approach"){
     var t=clamp((now-S.artifactStageAt)/650,0,1),e=t*t*(3-2*t);
