@@ -1221,7 +1221,7 @@ function updateVortexHazards(now,dt){
 function updateProjectiles(now,dt) {
   for(var i=S.attacks.length-1;i>=0;i--){
     var a=S.attacks[i];a.x+=(Number(a.vx)||0)*dt;a.y+=(Number(a.vy)||0)*dt;a.life+=dt;
-    if(S.artifactEquipped&&!a.parried&&tryArtifactParry(a.x,a.y,a,"slash",now)){a.vx=-a.vx;a.vy=-a.vy;a.parried=true;a.hit=false;continue;}
+    if(S.artifactEquipped&&!a.parried&&tryArtifactParry(a.x,a.y,a,"slash",now)){var reflectedSpeed=Math.max(260,Math.hypot(a.vx,a.vy));a.vx=(Math.random()<.5?-1:1)*reflectedSpeed;a.vy=0;a.parried=true;a.hit=false;continue;}
     if(hitCheck(a.x,a.y,a.hitRadius||a.size*.5)&&!a.hit&&!a.parried){
       a.hit=true;var slashDamageRate=a.kind==="roar"?(S.thirdPhaseHybrid?.01:.007):(a.kind==="vortexSlash"?.01:.005);damagePlayer(player().maxHp*slashDamageRate,true,false,a);
     }
