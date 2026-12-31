@@ -146,7 +146,8 @@ self.addEventListener("message", function (event) {
             typeof accessToken !== "string" || !accessToken ||
             typeof anonKey !== "string" || !anonKey ||
             typeof sessionId !== "string" || !sessionId ||
-            typeof expectedUpdatedAt !== "string" || !expectedUpdatedAt ||
+            (expectedUpdatedAt != null &&
+                (typeof expectedUpdatedAt !== "string" || !expectedUpdatedAt)) ||
             !Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex > 4 ||
             !saveData || typeof saveData !== "object" || Array.isArray(saveData) ||
             !Array.isArray(saveData.myCards)) {
