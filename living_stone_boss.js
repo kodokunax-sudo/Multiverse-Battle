@@ -2948,6 +2948,8 @@ function livingStoneRenderLoop() {
     var hybridLoopActive = livingStoneUsesHybridFPS &&
         typeof window.MBIsHybridSimulationStep === "function";
     var simulationStep = !hybridLoopActive || window.MBIsHybridSimulationStep();
+  if (simulationStep && typeof window.MBJohnnyTuskShouldSkipSimulationFrame === "function" &&
+      window.MBJohnnyTuskShouldSkipSimulationFrame()) simulationStep = false;
     var reduceBossEffects = !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
     var suppressBossShake = !!(window.MBShouldSuppressBossShake && window.MBShouldSuppressBossShake());
     var rageFinaleActive = window.__mbLS2RageFinaleActive === true;
