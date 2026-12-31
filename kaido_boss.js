@@ -730,7 +730,7 @@ function tryArtifactParry(x,y,source,kind,now){
   source.parryChecked=true;
   // Суперпэрри: фиксированное окно повышенного шанса; успешные парирования продлевают его.
   var superParry=S.superParryUntil>now;
-  var parryChance=S.testSlashBoostUntil>now?1:(superParry?(S.thirdPhaseHybrid?.80:.50):.15);
+  var parryChance=S.testSlashBoostUntil>now?1:(S.thirdPhaseHybrid?(superParry?.80:.50):(superParry?.50:.15));
   if(Math.random()>=parryChance)return false;
   S.parryCharges--;
   // Каждый успешный парри начинает восстановление потраченного заряда.
