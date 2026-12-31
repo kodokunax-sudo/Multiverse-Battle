@@ -1864,6 +1864,9 @@ function renderWaystarSimpleCoopFrame(mode) {
     if (!wsIsTimeStopped()) {
         for (var i = waystarPlayerBullets.length - 1; i >= 0; i--) {
             var bullet = waystarPlayerBullets[i];
+            if (typeof window.MBJohnnyTuskGuideProjectile === "function") {
+                window.MBJohnnyTuskGuideProjectile(bullet, 1 / 60);
+            }
             bullet.x += Number(bullet.vx) || 0;
             bullet.y += Number(bullet.vy) || -10;
             bullet.life = (Number(bullet.life) || 1) - 1;
@@ -2127,7 +2130,11 @@ function waystarRenderLoop() {
             else {
                 updateWaystarPlayer(); updateWaystarShooting();
                 if (!wsIsTimeStopped()) for (var i = waystarPlayerBullets.length - 1; i >= 0; i--) {
-                    var b = waystarPlayerBullets[i]; b.y += b.vy; b.x += (b.vx || 0); b.life--;
+                    var b = waystarPlayerBullets[i];
+                    if (typeof window.MBJohnnyTuskGuideProjectile === "function") {
+                        window.MBJohnnyTuskGuideProjectile(b, 1 / 60);
+                    }
+                    b.y += b.vy; b.x += (b.vx || 0); b.life--;
                     if (typeof window.tryLegendarySwordBlockHit === 'function') {
 
                         window.tryLegendarySwordBlockHit(b, waystarAttacks,
@@ -2179,7 +2186,11 @@ function waystarRenderLoop() {
             updateWaystarAmbient(); updateWaystarPhase3Special(); updateWaystarPlayer(); updateWaystarShooting();
             updateWaystarBombQueue();
             if (!wsIsTimeStopped()) for (var i = waystarPlayerBullets.length - 1; i >= 0; i--) {
-                var b = waystarPlayerBullets[i]; b.y += b.vy; b.x += (b.vx || 0); b.life--;
+                var b = waystarPlayerBullets[i];
+                if (typeof window.MBJohnnyTuskGuideProjectile === "function") {
+                    window.MBJohnnyTuskGuideProjectile(b, 1 / 60);
+                }
+                b.y += b.vy; b.x += (b.vx || 0); b.life--;
                 if (!b.trail) b.trail = [];
                 b.trail.push({ x: b.x, y: b.y, life: 10 }); if (b.trail.length > 5) b.trail.shift();
                 var dx = b.x - waystarSmallBoss.x, dy = b.y - waystarSmallBoss.y;
