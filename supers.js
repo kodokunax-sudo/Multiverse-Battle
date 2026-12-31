@@ -7241,6 +7241,8 @@ function tickSupers(deltaSeconds) {
     if (!ctxB) {
         _superState.johnnyTuskProjectile = null;
         _superState.johnnyTuskMark = null;
+        _superState.johnnyTuskAim = null;
+        mbJohnnyTuskSlowFrameFlip = false;
         if(_superState.gurrenArkShip){_superState.gurrenArkShip=null;mbGurrenArkClearShots();}
         _superState.gurrenArkReadyAt=0;
         return;
