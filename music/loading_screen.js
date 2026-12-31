@@ -642,10 +642,10 @@
                 <div id="loadingBar"></div>
             </div>
             <div id="loadingPercent">0%</div>
-            <div id="loadingStatus">Игра готова. Остальные ресурсы загрузятся при необходимости.</div>
+            <div id="loadingStatus">Автоматически загружаю музыку и изображения...</div>
             <div id="loadingLog"></div>
-            <button id="continueBtn" style="display:inline-block;">▶ ИГРАТЬ</button>
-            <div id="loadingHint">🎵 Музыка, звуки, модели и арты загружаются при первом использовании.</div>
+            <button id="continueBtn" style="display:inline-block;">▶ ИГРАТЬ, ЗАГРУЗКА В ФОНЕ</button>
+            <div id="loadingHint">🎵 Музыка включена постоянно. Громкость музыки и звуков регулируется в настройках игры.</div>
         `;
 
         if (document.body) document.body.insertBefore(screenElement, document.body.firstChild);
@@ -660,13 +660,8 @@
         }
 
         document.getElementById('continueBtn').addEventListener('click', function() {
-            if (lazyStartupMode) {
-                window.__musicSkipped = false;
-                window.__musicBackgroundLoading = true;
-                hideScreen();
-            } else if (!loadingStarted) {
-                startLoading(true, true);
-            } else {
+            if (!loadingStarted) startLoading(true, true);
+            else {
                 enterBackgroundLoadingMode();
                 hideScreen();
             }
@@ -1290,7 +1285,6 @@
 
     let loadingStarted = false;
     let loadingFinished = false;
-    let lazyStartupMode = false;
     let playWhileLoadingTimer = null;
 
     function startLoading(includeMusic, dismissImmediately) {
@@ -1497,51 +1491,78 @@
     // ★ ИНИЦИАЛИЗАЦИЯ ★
     // ============================================================
     async function init() {
-        // Install the audio controls immediately, but never download the full media library here.
+        // Патчи аудио должны быть готовы до запуска игры и до чтения файлов из кэша.
         patchAudio();
         patchFetch();
 
-        lazyStartupMode = true;
-        loadingStarted = true;
-        loadingFinished = true;
-        backgroundLoadingMode = true;
-        silentStartupMode = true;
+        var now = Date.now();
+        var lastEntryAt = 0;
+        try {
+            lastEntryAt = Number(localStorage.getItem(LAST_GAME_ENTRY_KEY)) || 0;
+        } catch (e) {}
 
-        window.__disableGameMusic = false;
-        window.__musicSkipped = false;
-        window.__musicBackgroundLoading = true;
+        // Сначала обновляем manifest: новые или изменённые MP3 получают новый SHA-ключ.
+        try {
+            await discoverAudioFiles();
+        } catch (error) {
+            console.warn("[LOADING] Не удалось проверить аудиоманифест:", error);
+        }
 
-        // Register extra paths for diagnostics only. Images are fetched by the
-        // feature that displays them; the service worker caches them on first use.
+        // Новые арты/модели не должны пропускать экран загрузки, даже если аудио уже в кэше.
         addLateRegisteredImageAssets();
+        var audioCacheComplete = await areAllAudioFilesCached();
+        var imageCacheComplete = await areAllImageFilesCached();
+        var enteredRecently = lastEntryAt > 0 &&
+            now >= lastEntryAt &&
+            now - lastEntryAt < RELOAD_AFTER_IDLE_MS;
+
+        // Отметка ставится при каждом реальном открытии игры, независимо от ветки загрузки.
+        try {
+            localStorage.setItem(LAST_GAME_ENTRY_KEY, String(now));
+        } catch (e) {}
+
+        // Первый вход, неполный/устаревший аудиокэш или перерыв 6 часов и больше.
+        if (enteredRecently && audioCacheComplete && imageCacheComplete) {
+            // Весь текущий набор звуков и изображений уже сохранён на устройстве.
+            // Игру запускаем без экрана, недостающие ресурсы при этом не блокируют вход.
+            loadingStarted = true;
+            loadingFinished = false;
+            backgroundLoadingMode = false;
+            silentStartupMode = true;
+            window.__disableGameMusic = false;
+            window.__musicSkipped = false;
+            window.__musicBackgroundLoading = true;
+
+            console.log("[LOADING] ✅ Все актуальные аудио и изображения уже в кэше. Экран загрузки пропущен.");
+            loadAllMusic(true).catch(function(error) {
+                console.error("[LOADING] Ошибка тихой подготовки кэша:", error);
+                window.__musicLoaded = false;
+            });
+            return;
+        }
 
         if (document.body) {
             createScreen();
         } else {
             document.addEventListener("DOMContentLoaded", function() {
                 createScreen();
-            }, { once: true });
+            });
         }
 
-        setProgress(1, 1);
-        setStatus("Игра готова. Музыка, звуки, модели и арты загрузятся при первом использовании.");
-        var continueButton = document.getElementById("continueBtn");
-        if (continueButton) {
-            continueButton.textContent = "▶ ИГРАТЬ";
-            continueButton.style.display = "inline-block";
+        if (!("caches" in window)) {
+            addLog("⚠️ Cache API недоступен (file:// или старый браузер)", "err");
+            addLog("Кэш работать не будет; загрузка зависит от выбранного режима", "err");
+        } else if (!audioCacheComplete) {
+            addLog("📥 Не все аудиофайлы есть в кэше. Запускаю загрузку.", "ok");
+        } else if (audioCacheComplete && !imageCacheComplete) {
+            addLog("📥 Найдены новые изображения или модели. Загружаю отсутствующие файлы.", "ok");
+        } else if (audioCacheComplete && enteredRecently) {
+            addLog("✅ Аудиофайлы уже в кэше. Повторно скачивать их не нужно.", "ok");
+        } else if (!enteredRecently) {
+            addLog("⏱️ С прошлого входа прошло 6 часов или больше. Проверяю ресурсы.", "ok");
         }
 
-        // "Music ready" now means that direct, on-demand playback is available.
-        // Do not make gameplay wait for all tracks to be downloaded.
-        window.__musicLoaded = true;
-        if (window.__musicLoadedCallbacks) {
-            for (var i = 0; i < window.__musicLoadedCallbacks.length; i++) {
-                try { window.__musicLoadedCallbacks[i](); } catch (e) {}
-            }
-            window.__musicLoadedCallbacks = [];
-        }
-
-        console.info("[LOADING] Lazy asset mode enabled. No full-library startup download.");
+        startLoading(true, false);
     }
 
     if (document.readyState === 'loading') {
