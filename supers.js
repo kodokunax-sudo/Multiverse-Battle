@@ -6750,6 +6750,13 @@ if (!window.__mbJohnnyTuskAimInputInstalled) {
             if (key === "enter" || key === " ") {
                 if (ev.preventDefault) ev.preventDefault();
                 if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+                if (ev.repeat) return;
+                if (!aim.targetSelected) {
+                    aim.targetSelected = true;
+                    if (typeof showFloatingText === "function") showFloatingText("🎯 ЦЕЛЬ ВЫБРАНА · НАЖМИ ENTER ЕЩЁ РАЗ ДЛЯ ВЫСТРЕЛА", "#7ef3ff");
+                    if (typeof updateSuperButton === "function") updateSuperButton();
+                    return;
+                }
                 confirmJohnnyTuskAim(aim.x, aim.y);
                 return;
             }
@@ -6789,6 +6796,12 @@ if (!window.__mbJohnnyTuskAimInputInstalled) {
             if (ev.type === "pointerdown") {
                 if (ev.cancelable && ev.preventDefault) ev.preventDefault();
                 if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+                if (!activeAim.targetSelected) {
+                    activeAim.targetSelected = true;
+                    if (typeof showFloatingText === "function") showFloatingText("🎯 ЦЕЛЬ ВЫБРАНА · НАЖМИ ЕЩЁ РАЗ ДЛЯ ВЫСТРЕЛА", "#7ef3ff");
+                    if (typeof updateSuperButton === "function") updateSuperButton();
+                    return;
+                }
                 confirmJohnnyTuskAim(activeAim.x, activeAim.y);
             }
         }
@@ -6914,7 +6927,7 @@ window.MBCancelJohnnyTuskAim = cancelJohnnyTuskAim;
 window.MBIsJohnnyTuskAiming = function () { return !!(_superState && _superState.johnnyTuskAim); };
 window.MBJohnnyTuskAimSlowActive = function () {
     var aim = _superState && _superState.johnnyTuskAim;
-    return !!(aim && Date.now() < Number(aim.expiresAt || 0));
+    return !!(aim && Date.now() < Number(aim.slowUntil || 0));
 };
 var mbJohnnyTuskSlowFrameFlip = false;
 window.MBJohnnyTuskShouldSkipSimulationFrame = function () {
@@ -7025,7 +7038,8 @@ function useJohnnyTuskAct4() {
         bossType: bossType,
         testUltimate: testUltimate,
         startedAt: now,
-        expiresAt: now + 1500
+        slowUntil: now + 1500,
+        targetSelected: false
     };
     if (typeof ctxB.spawnFloatingText === "function") ctxB.spawnFloatingText(x, y - 34, "🎯 ВРЕМЯ ЗАМЕДЛЕНО · ВЫБЕРИ ТОЧКУ", "#7ef3ff");
     if (typeof playArenaSound === "function") playArenaSound(620, "sine", 0.16, 0.06);
@@ -7044,10 +7058,7 @@ function tickJohnnyTuskAimMode(ctxB) {
         cancelJohnnyTuskAim(false);
         return;
     }
-    if (Date.now() >= Number(aim.expiresAt || 0)) {
-        cancelJohnnyTuskAim(false);
-        if (typeof showFloatingText === "function") showFloatingText("ВРЕМЯ ПРИЦЕЛИВАНИЯ ИСТЕКЛО", "#b8d9e8");
-    }
+    // Прицел остаётся открытым после окончания замедления до выстрела или отмены.
 }
 
 function tickJohnnyTuskProjectile(ctxB, dt) {
@@ -7120,7 +7131,7 @@ function isJohnnyAct4CurrentMain() {
 function renderJohnnyTuskEffects(targetCtx, ctxB) {
     if (!targetCtx || !ctxB) return;
     var aim = _superState.johnnyTuskAim;
-    if (aim && aim.contextType === ctxB.type && Date.now() < Number(aim.expiresAt || 0)) {
+    if (aim && aim.contextType === ctxB.type) {
         var aimX = Math.max(0, Math.min(400, Number(aim.x) || 0));
         var aimY = Math.max(45, Math.min(500, Number(aim.y) || 45));
         var heartX = Number(ctxB.getHeartX()) || 200;
@@ -7157,7 +7168,11 @@ function renderJohnnyTuskEffects(targetCtx, ctxB) {
         targetCtx.fillStyle = "#c4fbff";
         targetCtx.font = "bold 10px monospace";
         targetCtx.textAlign = "center";
-        targetCtx.fillText("ВРЕМЯ ×0,5 · КАСАНИЕ ДЛЯ ВЫСТРЕЛА", 200, 91);
+        var slowActive = Date.now() < Number(aim.slowUntil || 0);
+        var aimHint = aim.targetSelected
+            ? "ЦЕЛЬ ВЫБРАНА · НАЖМИ ЕЩЁ РАЗ ДЛЯ ВЫСТРЕЛА"
+            : (slowActive ? "ЗАМЕДЛЕНИЕ ×0,5 · ВЫБЕРИ ЦЕЛЬ" : "ПРИЦЕЛ · ВЫБЕРИ ТОЧКУ ВЫСТРЕЛА");
+        targetCtx.fillText(aimHint, 200, 91);
         targetCtx.fillStyle = "rgba(118,244,255,.32)";
         targetCtx.fillRect(92, 100, 216 * progress, 2);
         targetCtx.restore();
