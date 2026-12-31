@@ -239,6 +239,34 @@
         }
     }
 
+
+    function updateJohnnyHorseButton(card, combat, visible) {
+        var horseButton = document.getElementById("mbJohnnyHorseToggle");
+        if (!horseButton && document.body) {
+            horseButton = document.createElement("button");
+            horseButton.id = "mbJohnnyHorseToggle";
+            horseButton.type = "button";
+            horseButton.style.cssText = "position:fixed;top:max(86px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:3200;display:none;padding:10px 13px;border:1px solid rgba(255,230,160,.8);border-radius:13px;background:linear-gradient(135deg,rgba(113,81,35,.96),rgba(43,35,27,.96));color:#fff3c4;font:900 12px Arial,sans-serif;letter-spacing:.3px;box-shadow:0 3px 12px rgba(0,0,0,.45);touch-action:manipulation;cursor:pointer;";
+            horseButton.addEventListener("click", function (ev) {
+                if (ev && ev.cancelable) ev.preventDefault();
+                if (typeof window.toggleJohnnyHorse === "function") window.toggleJohnnyHorse();
+            });
+            document.body.appendChild(horseButton);
+        }
+        if (!horseButton) return;
+        var show = !!(visible && combat && combat.active && isJohnnyHorseCard(card));
+        horseButton.style.display = show ? "block" : "none";
+        if (!show) return;
+        var mounted = state.johnnyHorseMounted === true;
+        horseButton.textContent = mounted ? "🐎 СПЕШИТЬСЯ · ×1" : "🐎 ОСЕДЛАТЬ · ×5";
+        horseButton.title = mounted
+            ? "Спешиться. Скорость пешком: 1."
+            : "Сесть на лошадь. Скорость верхом: 5.";
+        horseButton.style.background = mounted
+            ? "linear-gradient(135deg,rgba(65,91,124,.97),rgba(28,42,63,.97))"
+            : "linear-gradient(135deg,rgba(125,91,39,.97),rgba(53,40,25,.97))";
+    }
+
     function toggleStand() {
         var card = mainCard();
         var combat = inCombat();
@@ -387,6 +415,10 @@
                 return originalToggleSuper.apply(this, arguments);
             }
             var card = mainCard();
+            if (isJohnnyHorseCard(card) && typeof window.MBUseJohnnyTuskAct4 === "function") {
+                window.MBUseJohnnyTuskAct4();
+                return;
+            }
             if (isStandUser(card)) {
                 toggleStand();
                 return;
@@ -412,13 +444,18 @@
             if (combat.active && isJohnnyHorseCard(card)) syncJohnnyHorse(card);
             var btn = document.getElementById("superBtn");
             var buffStatus = document.getElementById("standBuffStatus");
-            if (!btn || !isStandUser(card) || !combat.active) { if (buffStatus) buffStatus.style.display = "none"; return result; }
+            if (!btn || !isStandUser(card) || !combat.active) {
+                updateJohnnyHorseButton(card, combat, false);
+                if (buffStatus) buffStatus.style.display = "none";
+                return result;
+            }
 
             var standInfo = getStandInfo(card);
             var testUltimate = !!(window.__mbBossTestMode && window.__mbBossTestAbilityMode === "ultimate");
             var hasMastery = testUltimate || (combat.unique
                 ? (typeof window.hasMasteryUniqueSuper !== "function" || window.hasMasteryUniqueSuper(card))
                 : (typeof window.hasMasterySuper !== "function" || window.hasMasterySuper(card)));
+            updateJohnnyHorseButton(card, combat, hasMastery);
             if (!hasMastery) {
                 btn.style.display = "none";
                 if (buffStatus) buffStatus.style.display = "none";
@@ -433,21 +470,22 @@
                     return result;
                 }
                 var horseMounted = state.johnnyHorseMounted === true;
+                var nailCooldown = typeof window.MBGetJohnnyTuskCooldownRemaining === "function"
+                    ? Math.max(0, Number(window.MBGetJohnnyTuskCooldownRemaining()) || 0) : 0;
                 btn.style.display = "block";
-                btn.disabled = false;
-                btn.textContent = horseMounted ? "🐎 СПЕШИТЬСЯ · ×5" : "🐎 ОСЕДЛАТЬ ЛОШАДЬ · ×1";
-                btn.title = horseMounted
-                    ? "Джонни верхом. Скорость: 5. Нажми SUPER, чтобы спешиться."
-                    : "Джонни пешком. Скорость: 1. Нажми SUPER, чтобы сесть на лошадь.";
+                btn.disabled = nailCooldown > 0;
+                btn.textContent = nailCooldown > 0
+                    ? "🌀 НОГОТЬ · " + Math.ceil(nailCooldown / 1000) + "с"
+                    : "🌀 БЕСКОНЕЧНОЕ ВРАЩЕНИЕ";
+                btn.title = "SUPER: запустить управляемый ноготь. Наводи мышью или касанием по арене; во время полёта можно корректировать направление стрелками/WASD. Лошадь переключается клавишей Q или отдельной кнопкой."; 
                 if (buffStatus) {
                     buffStatus.style.display = "block";
-                    buffStatus.textContent = horseMounted ? "🐎 ВЕРХОМ · СКОРОСТЬ 5" : "🚶 ПЕШКОМ · СКОРОСТЬ 1";
+                    buffStatus.textContent = (horseMounted ? "🐎 ВЕРХОМ · СКОРОСТЬ 5" : "🚶 ПЕШКОМ · СКОРОСТЬ 1") +
+                        (nailCooldown > 0 ? " · НОГОТЬ: " + Math.ceil(nailCooldown / 1000) + "с" : " · НОГОТЬ ГОТОВ");
                     buffStatus.style.borderColor = "#c5a75d";
                 }
-                btn.style.background = horseMounted
-                    ? "linear-gradient(135deg,#d4bd73,#7b6333)"
-                    : "linear-gradient(135deg,#8ab9df,#365d89)";
-                btn.style.animation = horseMounted ? "none" : "superPulse 2s infinite";
+                btn.style.background = "linear-gradient(135deg,#d4bd73,#7b6333)";
+                btn.style.animation = nailCooldown > 0 ? "none" : "superPulse 2s infinite";
                 var horseBtn2 = document.getElementById("superBtn2");
                 var horseBtnDeactivate = document.getElementById("superBtnDeactivate");
                 if (horseBtn2) horseBtn2.style.display = "none";
