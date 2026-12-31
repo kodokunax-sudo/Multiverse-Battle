@@ -6818,7 +6818,7 @@ function useJohnnyTuskAct4() {
     var testUltimate = !!(window.__mbBossTestMode && window.__mbBossTestAbilityMode === "ultimate");
     var ctxB = typeof getBossContext === "function" ? getBossContext() : null;
     if (!ctxB) return false;
-    if (typeof arenaActive !== "undefined" && arenaActive &&
+    if (ctxB.type === "arena" && typeof arenaActive !== "undefined" && arenaActive &&
         typeof arenaPhase !== "undefined" && arenaPhase === "attack" && !testUltimate) {
         if (typeof showFloatingText === "function") showFloatingText("⚔️ СНАЧАЛА ЗАКОНЧИ АТАКУ!", "#ffdd00");
         return false;
