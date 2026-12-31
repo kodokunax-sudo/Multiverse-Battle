@@ -123,7 +123,7 @@ function makeState() {
     motionVX:0,motionVY:0,motionSampleX:200,motionSampleY:410,
     dodge:null, dodgeCooldownUntil:0, dodgeTrails:[],
     playerHpLast:0, slashAudioAt:0, dragon:false, invulnerable:false, biteAt:0, breathAt:0,
-    lastDamageAt:0, attackCount:0, forceBeastWill:false, firstAttackTimerStarted:false, firstAttackTimerAt:0, firstAttackAt:0, artifactTriggered:false, artifactStage:null, artifactStageAt:0, artifactSpawnAt:0, artifactReadyAt:0, artifactAutoEquipAt:0, artifactEquipped:false, artifactSlashes:[], artifactNextSlashAt:0, artifactSlashIndex:0, artifactOdenUntil:0, artifactBurstAt:0, artifactMusicFadeOutAt:0, artifactMusicPaused:false, artifactMusicResumeAt:0, artifactMusicFadeInAt:0, kenDashes:0,kenRechargeAt:[],kenDashReadyAt:0,kenDash:null,kenTrail:[],lastKenTapAt:0,lastKenTapPoint:null,suppressKenClickUntil:0,parryCharges:0,parryRechargeAt:[],parryReadyAt:0,superParryChargeMs:0,superParryUntil:0,superParryNextSlash:null,parryActive:false,parryActiveUntil:0,parryAnimUntil:0,parryFlashX:200,parryFlashY:410,swordSwing:null,lastAttackType:null, successfulGrab:false, deathDone:false, clickCount:0, movePhase:0, thirdPhaseStage:null, thirdPhaseAt:0, thirdPhaseClicks:0, thirdPhaseClickDeadline:0, thirdPhaseTextUntil:0, thirdPhaseLastClickAt:0, thirdPhaseSparks:[], thirdPhaseCrossAt:0, thirdPhaseImpactAt:0, thirdPhaseReturnAt:0, thirdPhaseDialogueAt:0, thirdPhaseNextAt:0, thirdPhaseRetryAt:0, thirdPhaseDashFromX:200, thirdPhaseDashFromY:410, thirdPhaseBossStartX:200, thirdPhaseBossStartY:115, thirdPhaseDialogueIndex:0
+    lastDamageAt:0, attackCount:0, forceBeastWill:false, firstAttackTimerStarted:false, firstAttackTimerAt:0, firstAttackAt:0, artifactTriggered:false, artifactStage:null, artifactStageAt:0, artifactSpawnAt:0, artifactReadyAt:0, artifactAutoEquipAt:0, artifactEquipped:false, artifactSlashes:[], artifactNextSlashAt:0, artifactSlashIndex:0, artifactOdenUntil:0, artifactBurstAt:0, artifactMusicFadeOutAt:0, artifactMusicPaused:false, artifactMusicResumeAt:0, artifactMusicFadeInAt:0, kenDashes:0,kenRechargeAt:[],kenDashReadyAt:0,kenDash:null,kenTrail:[],lastKenTapAt:0,lastKenTapPoint:null,suppressKenClickUntil:0,parryCharges:0,parryRechargeAt:[],parryReadyAt:0,superParryChargeMs:0,superParryUntil:0,superParryNextSlash:null,parryActive:false,parryActiveUntil:0,parryAnimUntil:0,parryFlashX:200,parryFlashY:410,swordSwing:null,lastAttackType:null, successfulGrab:false, deathDone:false, clickCount:0, movePhase:0, thirdPhaseStage:null, thirdPhaseAt:0, thirdPhaseClicks:0, thirdPhaseClickDeadline:0, thirdPhaseTextUntil:0, thirdPhaseLastClickAt:0, thirdPhaseSparks:[], thirdPhaseCrossAt:0, thirdPhaseImpactAt:0, thirdPhaseReturnAt:0, thirdPhaseDialogueAt:0, thirdPhaseNextAt:0, thirdPhaseRetryAt:0, thirdPhaseDashFromX:200, thirdPhaseDashFromY:410, thirdPhaseBossStartX:200, thirdPhaseBossStartY:115, thirdPhaseDialogueIndex:0, testSlashBoostUntil:0, testSlashBoostReadyAt:0
   };
 }
 function active(){return !!(S&&S.active);}
@@ -151,6 +151,7 @@ function updateHud() {
   var timer=document.getElementById("arenaTimer"); if(timer) timer.innerText="∞";
   var hp=document.getElementById("arenaHP"); if(hp) hp.innerText=Math.max(0,Math.ceil(player().hp));
   var speed=document.getElementById("arenaSpeedDisplay");if(speed)speed.innerText=player().speed.toFixed(2);
+  var boost=document.getElementById("kaidoSlashBoostBtn");if(boost){var available=active()&&S.artifactEquipped&&S.phase==="combat"&&!S.thirdPhaseStage;boost.style.display=available?"inline-flex":"none";var remaining=Math.max(0,(S.testSlashBoostReadyAt||0)-S.now);boost.disabled=remaining>0;boost.style.opacity=remaining>0?".55":"1";boost.textContent=remaining>0?"⚔️ ПЕРЕЗАРЯДКА "+(remaining/1000).toFixed(1)+"с":"⚔️ УСИЛИТЬ РАЗРЕЗЫ";}
 }
 function setSkillControlsLocked(locked){if(controlsLocked===locked)return;controlsLocked=locked;["superBtn","superBtn2","superBtnDeactivate","whitebeardSkillBtn","antiSpiralVoidSkillBtn","gurrenToggleBtn","gurrenBackBtn","gurrenDrillBtn"].forEach(function(id){var el=document.getElementById(id);if(!el)return;el.style.opacity=locked?".35":"";el.style.pointerEvents=locked?"none":"";});}
 function beginPhase2() {
@@ -748,6 +749,7 @@ function spawnArtifactSlash(type){
 }
 function applyArtifactDamage(amount){
   if(!S.artifactEquipped||S.dodge||S.invulnerable||S.phase!=="combat"||S.parryActive||S.kenDash)return false;
+  if(S.testSlashBoostUntil>S.now)amount+=S.maxHp*.10;
   var oldHp=S.hp;S.hp=Math.max(S.maxHp*.10,oldHp-Math.max(1,Math.floor(amount)));S.lastDamageAt=S.now;S.shake=Math.max(S.shake||0,5);
   if(S.hp<=S.maxHp*.10+0.001&&!S.thirdPhaseStage){S.hp=S.maxHp*.10;beginThirdPhaseSequence(S.now);}return true;
 }
@@ -1571,6 +1573,7 @@ window.MBKaidoCanControl=function(){return combat()&&!locked()&&!S.artifactStage
 window.MBKaidoUnlockAutoAttack=function(){if(active())S.autoAttackUnlocked=true;};
 window.MBKaidoClearAttacks=function(){if(active()){S.attacks.length=0;S.attack=null;S.nextAttackAt=S.now+300;if(["bite","grabSpin","grabBreath"].indexOf(S.phase)>=0){S.phase="combat";S.stunUntil=0;clampPlayer();}}};
 window.MBKaidoDamagePlayer=damagePlayer;
+window.MBKaidoActivateSlashBoost=function(){if(!active()||!S.artifactEquipped||S.phase!=="combat"||S.thirdPhaseStage||S.now<(S.testSlashBoostReadyAt||0))return false;S.testSlashBoostUntil=S.now+7000;S.testSlashBoostReadyAt=S.now+7000;updateHud();return true;};
 window.MBKaidoTestRevive=function(v){if(active()&&window.__mbBossTestMode)player().hp=clamp(Number(v)||1,1,player().maxHp);};
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",install);else install();
 
