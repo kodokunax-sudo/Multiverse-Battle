@@ -199,6 +199,8 @@ self.addEventListener("message", function (event) {
                 type: resultMessageType,
                 success: true,
                 slotIndex: slotIndex,
+                userId: payload.userId || null,
+                fingerprint: payload.fingerprint || null,
                 result: result
             });
         });
@@ -232,6 +234,8 @@ self.addEventListener("message", function (event) {
                 type: resultMessageType,
                 success: false,
                 slotIndex: Number(payload.slotIndex),
+                userId: payload.userId || null,
+                fingerprint: payload.fingerprint || null,
                 error: String(error && error.message ? error.message : error)
             });
         });
