@@ -440,7 +440,7 @@
     }
 
     function preloadSingleImage(imagePath, attempt) {
-        if (!imagePath || PRELOADED_IMAGE_URLS[imagePath]) return;
+        if (!imagePath || PRELOADED_IMAGE_URLS[imagePath] || PRELOADED_IMAGES[imagePath]) return;
 
         attempt = Math.max(0, Number(attempt) || 0);
         var image = new Image();
@@ -452,6 +452,7 @@
             console.log("[SUPER ICON] Image loaded:", imagePath);
         };
         image.onerror = function () {
+            if (PRELOADED_IMAGES[imagePath] === image) delete PRELOADED_IMAGES[imagePath];
             var nextAttempt = attempt + 1;
             var delay = Math.min(30000, 1500 * Math.pow(2, Math.min(nextAttempt - 1, 5)));
             console.error("[SUPER ICON] Failed to load. Retrying in " + Math.round(delay / 1000) + "s:", imagePath);
@@ -705,6 +706,9 @@
                 : (isAllmightHurricane && buttonConfig.imageWhenHurricane
                     ? buttonConfig.imageWhenHurricane
                     : buttonConfig.image);
+            // Only preload the icon currently needed by the equipped/active card.
+            // Other characters' icons stay on the network until that card is used.
+            preloadSingleImage(selectedImage, 0);
             var imageUrl = PRELOADED_IMAGE_URLS[selectedImage] || encodeAssetRequestPath(selectedImage);
             button.style.setProperty("--mb-super-icon-image", 'url("' + imageUrl.replace(/"/g, "") + '")');
             var iconArt = button.querySelector(".mb-super-icon-art");
@@ -783,7 +787,7 @@
         applySuperIcon();
     }
 
-    preloadImages();
+    // The full icon catalogue is intentionally not preloaded at page startup.
     installRendererHook();
 
     // Public config is useful for diagnostics; add a character by editing the table above.
