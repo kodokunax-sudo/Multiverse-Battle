@@ -1280,6 +1280,17 @@ function mbSaveLocalOnExit() {
         return false;
     }
 
+    // iOS Safari can emit visibilitychange, pagehide, and beforeunload during
+    // one close/reload sequence. Avoid serializing a huge collection repeatedly,
+    // but do not skip a save when new state became dirty in between those events.
+    var now = Date.now();
+    if (mbLastExitLocalSaveSlot === targetSlot &&
+        mbLastExitLocalSaveGeneration === mbLoadedSlotGeneration &&
+        now - mbLastExitLocalSaveAt < 1200 &&
+        window._needSave !== true) {
+        return true;
+    }
+
     if (mbPhoneSaveTimer !== null) {
         clearTimeout(mbPhoneSaveTimer);
         mbPhoneSaveTimer = null;
@@ -1289,8 +1300,12 @@ function mbSaveLocalOnExit() {
         var saved = saveAll(true, true);
         if (saved !== true) {
             console.warn('[MB save] Финальное локальное сохранение при выходе не подтвердилось.');
+            return false;
         }
-        return saved === true;
+        mbLastExitLocalSaveAt = Date.now();
+        mbLastExitLocalSaveSlot = targetSlot;
+        mbLastExitLocalSaveGeneration = mbLoadedSlotGeneration;
+        return true;
     } catch (error) {
         console.error('[MB save] Ошибка финального локального сохранения:', error && error.message ? error.message : error);
         return false;
@@ -1298,11 +1313,11 @@ function mbSaveLocalOnExit() {
 }
 window.MBSaveLocalOnExit = mbSaveLocalOnExit;
 
-// pagehide also runs when the player closes/reloads the tab or navigates away.
-// Do not depend on an authenticated account or an available network connection.
-window.addEventListener('pagehide', function () {
-    mbSaveLocalOnExit();
-});
+// Use multiple lifecycle hooks. All are synchronous and local-first, so the save
+// does not depend on the network, account state, or an unfinished timeout.
+window.addEventListener('pagehide', mbSaveLocalOnExit);
+window.addEventListener('beforeunload', mbSaveLocalOnExit);
+window.addEventListener('freeze', mbSaveLocalOnExit);
 
 // Prepare one final, account-matched local snapshot for the Service Worker.
 // It is uploaded by a single server transaction when the page is actually closed.
@@ -2655,6 +2670,9 @@ function initNewGame() {
 
 let mbPhoneSaveTimer = null;
 let mbPhoneSaveFlushActive = false;
+var mbLastExitLocalSaveAt = 0;
+var mbLastExitLocalSaveSlot = -1;
+var mbLastExitLocalSaveGeneration = null;
 let mbLastExpensiveProgressCheckAt = 0;
 let mbLastDirtyAutosaveAt = 0;
 let mbDirtyAutosaveIdlePending = false;
