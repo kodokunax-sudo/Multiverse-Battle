@@ -1071,11 +1071,16 @@ async function mbSyncCloudSave(action) {
     mbCloudStatus('☁️ Проверяем облачное сохранение…', 'info');
     try {
         if (action !== 'download' && currentSlot === targetSlot && typeof saveAll === 'function') {
+            var localFlushSucceeded = false;
             if (window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode() &&
                 typeof window.MBFlushPendingPhoneSaveNow === "function") {
-                window.MBFlushPendingPhoneSaveNow(true);
+                localFlushSucceeded = window.MBFlushPendingPhoneSaveNow(true) === true;
             } else {
-                saveAll();
+                localFlushSucceeded = saveAll(true) === true;
+            }
+            if (!localFlushSucceeded) {
+                mbCloudStatus('Локальное сохранение не подтвердилось. Облако не будет перезаписывать прогресс старой копией.', 'warning');
+                return;
             }
         }
         var localSave = mbReadCurrentLocalSave(targetSlot);
@@ -1294,11 +1299,17 @@ async function mbFlushCloudSave() {
     var targetUserId = mbCurrentCloudUserId();
     if (targetSlot >= 0 && targetSlot < MB_SAVE_SLOT_COUNT &&
         mbLoadedSlotOwner === targetSlot && typeof saveAll === 'function') {
+        var localSaveSucceeded = false;
         if (window.MBIsPhoneGraphicsMode && window.MBIsPhoneGraphicsMode() &&
             typeof window.MBFlushPendingPhoneSaveNow === "function") {
-            window.MBFlushPendingPhoneSaveNow(true);
+            localSaveSucceeded = window.MBFlushPendingPhoneSaveNow(true) === true;
         } else {
-            saveAll(true);
+            localSaveSucceeded = saveAll(true) === true;
+        }
+        // Never upload an older local snapshot after a failed/paused local flush.
+        if (!localSaveSucceeded) {
+            console.warn('[MB cloud] Cloud flush cancelled because the latest local save was not committed.');
+            return false;
         }
     }
     if (mbCloudSaveTimer) { clearTimeout(mbCloudSaveTimer); mbCloudSaveTimer = null; }
@@ -2840,17 +2851,18 @@ function mbScheduleDirtyAutosave() {
 }
 
 function mbFlushPendingPhoneSaveNow(force) {
+    // Capture this before clearing it. The previous order made hadPendingTimer
+    // permanently false, hiding a queued phone save from the flush logic.
+    const hadPendingTimer = mbPhoneSaveTimer !== null;
     if (mbPhoneSaveTimer !== null) {
         clearTimeout(mbPhoneSaveTimer);
         mbPhoneSaveTimer = null;
     }
     if (currentSlot < 0 || currentSlot >= MB_SAVE_SLOT_COUNT) return false;
-    const hadPendingTimer = mbPhoneSaveTimer !== null;
     if (!force && !window._needSave && !hadPendingTimer) return false;
     mbPhoneSaveFlushActive = true;
     try {
-        saveAll(true);
-        return true;
+        return saveAll(true) === true;
     } finally {
         mbPhoneSaveFlushActive = false;
     }
