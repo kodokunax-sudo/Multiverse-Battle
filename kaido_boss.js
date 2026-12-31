@@ -122,7 +122,7 @@ function makeState() {
     phaseMusicStartedAt:0, phaseMusicOstStarted:false, phaseMusicFadeAt:0,
     beastFires:[], bottomPresenceMs:0, beastWillChanceBoostUntil:0, beastWillChanceBoostMultiplier:1,
     motionVX:0,motionVY:0,motionSampleX:200,motionSampleY:410,
-    dodge:null, dodgeCooldownUntil:0, dodgeTrails:[], hybridDodge:null, hybridDodgeCharges:2, hybridDodgeRechargeAt:[], hybridDodgeCooldownUntil:0, hybridDodgeInvulnerableUntil:0,
+    dodge:null, dodgeCooldownUntil:0, dodgeTrails:[], hybridDodge:null, hybridDodgeCharges:2, hybridDodgeRechargeAt:[], hybridDodgeCooldownUntil:0, hybridDodgeInvulnerableUntil:0, hybridDodgeTrail:[],
     playerHpLast:0, slashAudioAt:0, dragon:false, invulnerable:false, biteAt:0, breathAt:0,
     lastDamageAt:0, attackCount:0, forceBeastWill:false, firstAttackTimerStarted:false, firstAttackTimerAt:0, firstAttackAt:0, artifactTriggered:false, artifactStage:null, artifactStageAt:0, artifactSpawnAt:0, artifactReadyAt:0, artifactAutoEquipAt:0, artifactEquipped:false, artifactSlashes:[], artifactNextSlashAt:0, artifactSlashIndex:0, artifactOdenUntil:0, artifactBurstAt:0, artifactMusicFadeOutAt:0, artifactMusicPaused:false, artifactMusicResumeAt:0, artifactMusicFadeInAt:0, kenDashes:0,kenRechargeAt:[],kenDashReadyAt:0,kenDash:null,kenTrail:[],lastKenTapAt:0,lastKenTapPoint:null,suppressKenClickUntil:0,parryCharges:0,parryMaxCharges:3,parryRechargeAt:[],parryReadyAt:0,superParryChargeMs:0,superParryUntil:0,superParryNextSlash:null,parryActive:false,parryActiveUntil:0,parryAnimUntil:0,parryFlashX:200,parryFlashY:410,swordSwing:null,lastAttackType:null, successfulGrab:false, deathDone:false, clickCount:0, movePhase:0, thirdPhaseStage:null, thirdPhaseAt:0, thirdPhaseClicks:0, thirdPhaseClickDeadline:0, thirdPhaseTextUntil:0, thirdPhaseLastClickAt:0, thirdPhaseCounterUntil:0, thirdPhaseSparks:[], thirdPhaseCrossAt:0, thirdPhaseImpactAt:0, thirdPhaseReturnAt:0, thirdPhaseDialogueAt:0, thirdPhaseNextAt:0, thirdPhaseRetryAt:0, thirdPhaseDashFromX:200, thirdPhaseDashFromY:410, thirdPhaseBossStartX:200, thirdPhaseBossStartY:115, thirdPhaseDialogueIndex:0, thirdPhaseComplete:false, thirdPhaseHurtUntil:0, testSlashBoostUntil:0, testSlashBoostReadyAt:0
   };
@@ -948,8 +948,13 @@ function updateHybridBossDodge(now){
   var t=clamp((now-d.start)/300,0,1),ease=t*t*(3-2*t);
   S.boss.x=d.fromX+(d.toX-d.fromX)*ease;S.boss.y=d.fromY;
   S.invulnerable=now<S.hybridDodgeInvulnerableUntil;
-  S.dodgeTrails.push({x:S.boss.x,y:S.boss.y,life:300});
-  if(S.dodgeTrails.length>42)S.dodgeTrails.shift();
+  S.hybridDodgeTrail.push({x:S.boss.x,y:S.boss.y,life:260});
+  if(S.hybridDodgeTrail.length>18)S.hybridDodgeTrail.shift();
+}
+function drawHybridBossDodgeTrail(){
+  if(!S.hybridDodgeTrail)return;
+  for(var i=S.hybridDodgeTrail.length-1;i>=0;i--){var q=S.hybridDodgeTrail[i];q.life-=16.7;if(q.life<=0){S.hybridDodgeTrail.splice(i,1);continue;}
+    ctx.save();ctx.globalAlpha=clamp(q.life/260,0,1)*.34;ctx.fillStyle="#ff2638";ctx.shadowColor="#ff2638";ctx.shadowBlur=10;ctx.beginPath();ctx.arc(q.x,q.y,THIRD_PHASE_BOSS_SIZE*.9,0,Math.PI*2);ctx.fill();ctx.restore();}
 }
 function drawHybridBossDodgeCharges(){
   if(!S.thirdPhaseHybrid||!S.artifactEquipped)return;
@@ -1350,7 +1355,7 @@ function drawOwnEffects(dt){
   for(i=S.texts.length-1;i>=0;i--){q=S.texts[i];q.life-=dt;if(q.life<=0){S.texts.splice(i,1);continue;}q.y-=35*dt;text(q.text,q.x,q.y,12,q.color);}
   for(i=S.rings.length-1;i>=0;i--){q=S.rings[i];q.life-=dt;q.r+=q.speed*dt;if(q.life<=0){S.rings.splice(i,1);continue;}ctx.save();ctx.strokeStyle=q.color;ctx.globalAlpha=Math.min(1,q.life*2);ctx.lineWidth=q.width;ctx.beginPath();ctx.arc(q.x,q.y,q.r,0,Math.PI*2);ctx.stroke();ctx.restore();}
   if(S.flash>0){ctx.save();ctx.globalAlpha=Math.min(.25,S.flash/40);ctx.fillStyle=S.flashColor;ctx.fillRect(0,0,400,500);ctx.restore();S.flash=Math.max(0,S.flash-dt*60);}
-  drawArtifactSlashes();drawKenTrail();drawArtifactSkillDots();
+  drawArtifactSlashes();drawKenTrail();drawHybridBossDodgeTrail();drawArtifactSkillDots();
 }
 
 function drawBeastWillEffects(now){
