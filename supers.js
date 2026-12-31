@@ -3647,15 +3647,25 @@ window.MBGurrenGetTransformScale = function() {
 };
 window.MBGurrenGetSelectedLevel = mbGurrenSelectedLevel;
 window.MBGurrenGetActiveLevel = mbGurrenActiveLevel;
+window.MBJohnnyHorseScaleHitbox = function(radius) {
+    var base = Math.max(0, Number(radius) || 0);
+    var horseState = typeof window !== "undefined" ? window.__mbStandUserState : null;
+    var johnnyMounted = !!(horseState &&
+        horseState.johnnyHorseCardName === "Джонни Джостар (Tusk Act 4)" &&
+        horseState.johnnyHorseMounted === true);
+    return johnnyMounted ? base * 1.4 : base;
+};
 window.MBGurrenGetHitboxRadius = function(fallback) {
     var base=Math.max(0,Number(fallback)||0);
     if(_superState&&_superState.gurrenTransformed&&mbGurrenActiveLevel()===2){
         // Компактный хитбокс второй формы: без прежнего увеличения радиуса в 1.5 раза.
         // Центр оставляем на позиции игрока: верхний рог/антенна остаются вне хитбокса.
         var bodyRadius=(Number(_superState.gurrenOriginalSize)||14)*4.65*0.85*0.8;
-        return Math.max(base,bodyRadius);
+        base = Math.max(base,bodyRadius);
     }
-    return base;
+    return typeof window.MBJohnnyHorseScaleHitbox === "function"
+        ? window.MBJohnnyHorseScaleHitbox(base)
+        : base;
 };
 window.MBGurrenGetHitboxOffsetY = function() {
     if(!_superState||!_superState.gurrenTransformed||mbGurrenActiveLevel()!==2)return 0;
@@ -6231,6 +6241,31 @@ function drawJohnnyGroundHeartImage(targetCtx, size) {
     }
 }
 
+var mbJohnnyHorseHeartImage = null;
+function drawJohnnyHorseHeartImage(targetCtx, size) {
+    if (!targetCtx || typeof Image === "undefined") return false;
+    try {
+        if (!mbJohnnyHorseHeartImage) {
+            mbJohnnyHorseHeartImage = new Image();
+            mbJohnnyHorseHeartImage.src = "Model/Без названия28_20261231152155.png";
+        }
+        var image = mbJohnnyHorseHeartImage;
+        if (!image.complete || !image.naturalWidth || !image.naturalHeight) return false;
+        var imageHeight = Math.max(9, Math.max(4, Number(size) || 11) * 2.35 * 1.4);
+        var imageWidth = imageHeight * (image.naturalWidth / image.naturalHeight);
+        targetCtx.save();
+        try {
+            targetCtx.shadowBlur = 0;
+            targetCtx.drawImage(image, -imageWidth / 2, -imageHeight / 2, imageWidth, imageHeight);
+        } finally {
+            targetCtx.restore();
+        }
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
 function isJohnnyHorseHeartCardName(name) {
     return String(name || "") === "Джонни Джостар (Tusk Act 4)";
 }
@@ -6564,8 +6599,13 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
             johnnyHorseState.johnnyHorseCardName === n &&
             johnnyHorseState.johnnyHorseMounted === true);
         if (johnnyMounted) {
-            // Отдельную модель верхом добавим позже; пока не используем пеший спрайт.
-            fillHeart(ctx0, s, "#e8edf2", "#b99d54", 1.6, "#d4bd73");
+            // Отдельная модель Джонни верхом увеличена в 1,4 раза.
+            ctx0.save();
+            if (!(options && options.facingRight)) ctx0.scale(-1, 1);
+            if (!drawJohnnyHorseHeartImage(ctx0, s)) {
+                fillHeart(ctx0, s, "#e8edf2", "#b99d54", 1.6, "#d4bd73");
+            }
+            ctx0.restore();
         } else {
             // На земле Джонни использует указанную модель. Разворот совпадает с логикой Деку.
             ctx0.save();
