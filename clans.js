@@ -4546,6 +4546,9 @@
         if (!userId || typeof window.MBBuildCloudExitSnapshot !== 'function') return false;
         var snapshot = window.MBBuildCloudExitSnapshot(localSaveAlreadyCompleted === true);
         if (!snapshot) return false;
+        // A matching fingerprint means local and cloud already agree. That is a
+        // successful no-op, not a reason to start a page-bound fallback request.
+        if (snapshot.hasChanges !== true) return true;
         return sendBackgroundCloudSave(snapshot, userId);
     };
 
