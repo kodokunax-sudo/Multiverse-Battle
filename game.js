@@ -1401,7 +1401,7 @@ function mbScheduleCloudSave() {
     mbCloudSaveTimer = window.setTimeout(runScheduledCloudSave, MB_CLOUD_SAVE_INTERVAL_MS);
 }
 
-async var mbCloudReconnectRetryTimer = null;
+var mbCloudReconnectRetryTimer = null;
 function mbScheduleCloudReconnectRetry(delayMs, reason) {
     if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
     var userId = mbCurrentCloudUserId();
@@ -1461,7 +1461,7 @@ window.addEventListener("mb:slot-changing", function () {
     }
 });
 
-function mbFlushCloudSave() {
+async function mbFlushCloudSave() {
     var targetSlot = currentSlot;
     var targetUserId = mbCurrentCloudUserId();
     if (targetSlot >= 0 && targetSlot < MB_SAVE_SLOT_COUNT &&
