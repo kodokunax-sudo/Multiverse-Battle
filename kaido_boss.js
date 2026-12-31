@@ -2,6 +2,7 @@
 (function () {
 "use strict";
 var S = null, images = {}, sounds = {}, originalWin = null, frameId = null, frameUsesHybridFPS = false;
+var mediaLoaded = false;
 var touchId = null, touchPoint = null, touchStartPoint = null, touchStartedAt = 0, touchDragged = false, controlsLocked = null;
 var canvas = null, ctx = null, gifNodes = {}, gifLayer = null, fireGifNodes = [];
 var ASSET = "kaido/";
@@ -65,6 +66,8 @@ function hideGif(k){if(gifNodes[k])gifNodes[k].style.display="none";if(k==="bite
 function restartGif(k){var im=gifNodes[k];if(!im)return;im.style.display="none";im.removeAttribute("src");im.src=ASSET+imageNames[k];}
 function hideGifs(){Object.keys(gifNodes).forEach(hideGif);}
 function loadMedia() {
+  if(mediaLoaded)return;
+  mediaLoaded=true;
   Object.keys(imageNames).forEach(function(k) {
     var im = new Image(); im.decoding = "async"; im.src = imagePaths[k] || ASSET + imageNames[k]; images[k] = im;
     im.onerror = function(){ console.warn("[KAIDO] Не удалось загрузить изображение:", im.src); };
@@ -157,6 +160,7 @@ function setSkillControlsLocked(locked){if(controlsLocked===locked)return;contro
 function beginPhase2() {
   if(active()||!phaseOne())return;
   canvas=document.getElementById("arenaCanvas");if(!canvas)return;
+  loadMedia();
   ctx=canvas.getContext("2d");if(!ctx)return;ensureGifNodes();
   var inheritedHp=Math.max(1,Number(arenaHP)||1), inheritedMax=Math.max(1,Number(arenaMaxHP)||1);
   var inheritedSize=heart.size, inheritedHitbox=heart.hitbox;
@@ -1551,7 +1555,7 @@ function unbindInput(){
   canvas.removeEventListener("touchcancel",touchEnd);
 }
 function install() {
-  loadMedia();originalWin=window.winArena;
+  originalWin=window.winArena;
   window.winArena=function(){if(phaseOne()){beginPhase2();return;}if(active()){if(S.phase==="won")finishBoss();return;}if(originalWin)return originalWin.apply(this,arguments);};
   var oldStart=window.startArena,oldStop=window.stopArena,oldToggle=window.toggleSuper;
   if(oldStop)window.stopArena=function(){
@@ -1563,7 +1567,7 @@ function install() {
     if(resumeMenuMusic&&!window.__mbExclusiveBossMusicOwner&&typeof window.startBattleMusic==="function"){try{window.startBattleMusic();}catch(e){}}
     return result;
   };
-  if(oldStart)window.startArena=function(w){if(active())window.stopArena();var r=oldStart.apply(this,arguments);if(phaseOne()){setSkillControlsLocked(true);var n=document.getElementById("arenaBossName");if(n)n.innerText="МОЛОДОЙ КАЙДО · Избегайте зубов дракона";}return r;};
+  if(oldStart)window.startArena=function(w){if(active())window.stopArena();var r=oldStart.apply(this,arguments);if(phaseOne()){loadMedia();setSkillControlsLocked(true);var n=document.getElementById("arenaBossName");if(n)n.innerText="МОЛОДОЙ КАЙДО · Избегайте зубов дракона";}return r;};
   if(oldToggle)window.toggleSuper=function(){if(phaseOne()||locked()||(active()&&(S.artifactStage||S.thirdPhaseStage)))return;return oldToggle.apply(this,arguments);};
   document.addEventListener("click",function(e){
     var t=e.target&&e.target.closest?e.target.closest("[data-mb-skill-slot],.btn-super,#whitebeardSkillBtn,#antiSpiralVoidSkillBtn,#gurrenToggleBtn,#gurrenBackBtn,#gurrenDrillBtn"):null;
