@@ -3685,6 +3685,12 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         var hybridLoopActive = rwbUsesHybridFPS &&
             typeof window.MBIsHybridSimulationStep === "function";
         var simulationStep = !hybridLoopActive || window.MBIsHybridSimulationStep();
+        if (simulationStep && typeof window.MBJohnnyTuskShouldSkipSimulationFrame === "function" &&
+            window.MBJohnnyTuskShouldSkipSimulationFrame()) simulationStep = false;
+        if (!hybridLoopActive && !simulationStep) {
+            rwbAnimFrame = requestAnimationFrame(rwbRenderLoop);
+            return;
+        }
         if (hybridLoopActive && !simulationStep) return;
         var rwbShouldRenderFrame = hybridLoopActive
             ? (typeof window.MBIsLastFixedStep !== "function" || window.MBIsLastFixedStep())
