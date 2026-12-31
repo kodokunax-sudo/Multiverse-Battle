@@ -686,6 +686,17 @@ function mbWriteCloudMarker(slot, userId, saveData, cloudRow) {
     localStorage.setItem(mbCloudMarkerKey(slot), JSON.stringify(marker));
     return true;
 }
+window.MBUpdateCloudMarkerFromWorker = function (slot, userId, fingerprint, serverResult) {
+    slot = Number(slot);
+    if (!Number.isInteger(slot) || slot !== currentSlot ||
+        !userId || mbCurrentCloudUserId() !== userId ||
+        !mbIsSlotWriteAllowed(slot)) return false;
+    var row = Array.isArray(serverResult) ? serverResult[0] : serverResult;
+    if (!row || typeof row.updated_at !== "string" || !row.updated_at) return false;
+    var currentSave = mbReadCurrentLocalSave(slot);
+    if (!mbValidateCloudSave(currentSave) || mbCloudFingerprint(currentSave) !== fingerprint) return false;
+    return mbWriteCloudMarker(slot, userId, currentSave, row);
+};
 function mbReadCurrentLocalSave(slot) {
     slot = Number.isInteger(slot) ? slot : currentSlot;
     if (slot < 0 || slot >= MB_SAVE_SLOT_COUNT) return null;
@@ -1323,7 +1334,7 @@ window.addEventListener('freeze', mbSaveLocalOnExit);
 // It is uploaded by a single server transaction when the page is actually closed.
 window.MBIsCloudSyncBusy = function () { return mbCloudSyncBusy; };
 
-window.MBBuildCloudExitSnapshot = function () {
+window.MBBuildCloudExitSnapshot = function (localSaveAlreadyCompleted) {
     var targetSlot = currentSlot;
     var userId = mbCurrentCloudUserId();
     if (!userId ||
@@ -1336,24 +1347,25 @@ window.MBBuildCloudExitSnapshot = function () {
     if (!marker || marker.userId !== userId) return null;
 
     try {
-        if (typeof saveAll === 'function') {
-            // The final cloud snapshot must include current state even when the
-            // normal autosave is paused during a boss encounter.
-            saveAll(true, true);
+        if (localSaveAlreadyCompleted !== true && typeof saveAll === 'function') {
+            // The final snapshot must include current state even during boss combat.
+            if (saveAll(true, true) !== true) return null;
         }
     } catch (error) {
-        console.warn('[MB cloud] Could not prepare final local snapshot:', error && error.message ? error.message : error);
+        console.warn('[MB cloud] Could not prepare lifecycle snapshot:', error && error.message ? error.message : error);
         return null;
     }
 
     if (window._needSave) return null;
     var saveData = mbReadCurrentLocalSave(targetSlot);
     if (!mbValidateCloudSave(saveData)) return null;
+    var fingerprint = mbCloudFingerprint(saveData);
     return {
         saveData: saveData,
         slotIndex: targetSlot,
-        // The exit RPC now reads the latest revision under the server lock.
-        // Keep the marker for account ownership, but do not require its timestamp.
+        fingerprint: fingerprint,
+        hasChanges: fingerprint !== marker.fingerprint,
+        // The exit RPC reads the latest server revision under its account lock.
         expectedUpdatedAt: typeof marker.updatedAt === "string" && marker.updatedAt
             ? marker.updatedAt
             : null
@@ -1362,12 +1374,18 @@ window.MBBuildCloudExitSnapshot = function () {
 
 document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'hidden') return;
-    // Save locally first. This must work even when logged out, offline, on a
-    // phone, or during a boss encounter.
-    mbSaveLocalOnExit();
-    mbFlushCloudSave().catch(function (error) {
-        console.warn('[MB cloud] Sync on background failed:', error && error.message ? error.message : error);
-    });
+    // The localStorage write is synchronous and always happens before cloud work.
+    var localSaved = mbSaveLocalOnExit();
+    if (typeof window.MBSendBackgroundCloudSave === 'function') {
+        // The Service Worker owns the request lifetime; Safari may freeze this page
+        // immediately after visibility becomes hidden.
+        window.MBSendBackgroundCloudSave(localSaved === true);
+    } else {
+        // Compatibility fallback for a page where the online module has not loaded.
+        mbFlushCloudSave().catch(function (error) {
+            console.warn('[MB cloud] Background sync fallback failed:', error && error.message ? error.message : error);
+        });
+    }
 });
 function mbRestoreLatestLocalRecoveryBackup() {
     if (currentSlot < 0 || currentSlot >= MB_SAVE_SLOT_COUNT) {
