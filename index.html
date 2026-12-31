@@ -7,66 +7,100 @@
         if (typeof navigator === "undefined" || !navigator.serviceWorker ||
             (!window.isSecureContext && window.location.protocol !== "https:" &&
              window.location.hostname !== "localhost")) return;
+
         try {
-            // Register the save worker before game scripts. Wait for the newly
-            // installed worker to activate so lifecycle saves can post large snapshots
-            // without relying on a page fetch that iOS Safari may cancel on reload.
+            var workerPath = "./mb-cloud-save-sw.js?v=5";
+            var expectedWorkerUrl = new URL(workerPath, document.baseURI).href;
             window.MBCloudSaveWorkerRegistrationPromise =
-                navigator.serviceWorker.register("./mb-cloud-save-sw.js?v=4", {
+                navigator.serviceWorker.register(workerPath, {
                     scope: "./",
                     updateViaCache: "none"
                 });
+
             window.MBCloudSaveWorkerReadyPromise =
                 window.MBCloudSaveWorkerRegistrationPromise.then(function (registration) {
-                    var expectedWorkerUrl = new URL("./mb-cloud-save-sw.js?v=4", document.baseURI).href;
                     return new Promise(function (resolve, reject) {
                         var settled = false;
                         var watchedWorker = null;
-                        var onWorkerStateChange = function () {
-                            if (!watchedWorker) return;
-                            if (watchedWorker.state === "activated") {
-                                settled = true;
-                                watchedWorker.removeEventListener("statechange", onWorkerStateChange);
+                        var timeoutId = window.setTimeout(function () {
+                            settle(new Error("cloud_save_worker_activation_timeout"));
+                        }, 10000);
+
+                        function isExpectedWorkerActive() {
+                            var active = registration && registration.active;
+                            return !!active && active.scriptURL === expectedWorkerUrl &&
+                                active.state === "activated";
+                        }
+
+                        function cleanup() {
+                            window.clearTimeout(timeoutId);
+                            if (registration && registration.removeEventListener) {
                                 registration.removeEventListener("updatefound", onUpdateFound);
-                                resolve(registration);
-                            } else if (watchedWorker.state === "redundant") {
+                            }
+                            if (watchedWorker) {
                                 watchedWorker.removeEventListener("statechange", onWorkerStateChange);
                                 watchedWorker = null;
-                                try {
-                                    registration.update().catch(reject);
-                                } catch (updateError) {
-                                    reject(updateError);
-                                }
                             }
-                        };
-                        var onUpdateFound = function () {
-                            var candidate = registration.installing;
-                            if (!candidate || candidate.scriptURL !== expectedWorkerUrl) return;
-                            if (watchedWorker) watchedWorker.removeEventListener("statechange", onWorkerStateChange);
-                            watchedWorker = candidate;
-                            watchedWorker.addEventListener("statechange", onWorkerStateChange);
-                            onWorkerStateChange();
-                        };
+                        }
 
-                        registration.addEventListener("updatefound", onUpdateFound);
-                        var candidate = registration.installing || registration.waiting || registration.active;
-                        if (candidate && candidate.scriptURL === expectedWorkerUrl) {
-                            watchedWorker = candidate;
+                        function settle(error) {
+                            if (settled) return;
+                            settled = true;
+                            cleanup();
+                            if (error) reject(error);
+                            else resolve(registration);
+                        }
+
+                        function onWorkerStateChange() {
+                            if (isExpectedWorkerActive()) {
+                                settle();
+                            } else if (watchedWorker && watchedWorker.state === "redundant") {
+                                watchedWorker.removeEventListener("statechange", onWorkerStateChange);
+                                watchedWorker = null;
+                            }
+                        }
+
+                        function watchWorker(worker) {
+                            if (!worker || worker.scriptURL !== expectedWorkerUrl ||
+                                watchedWorker === worker) return;
+                            if (watchedWorker) {
+                                watchedWorker.removeEventListener("statechange", onWorkerStateChange);
+                            }
+                            watchedWorker = worker;
                             watchedWorker.addEventListener("statechange", onWorkerStateChange);
                             onWorkerStateChange();
                         }
-                        if (!settled) {
-                            try { registration.update().catch(function () {}); } catch (_error) {}
-                            onUpdateFound();
+
+                        function onUpdateFound() {
+                            watchWorker(registration.installing);
+                        }
+
+                        registration.addEventListener("updatefound", onUpdateFound);
+                        if (isExpectedWorkerActive()) {
+                            settle();
+                            return;
+                        }
+
+                        watchWorker(registration.installing || registration.waiting);
+                        try {
+                            Promise.resolve(registration.update()).then(function () {
+                                if (isExpectedWorkerActive()) settle();
+                                else watchWorker(registration.installing || registration.waiting);
+                            }).catch(function (error) {
+                                if (!registration.installing && !registration.waiting) settle(error);
+                            });
+                        } catch (error) {
+                            if (!registration.installing && !registration.waiting) settle(error);
                         }
                     });
                 });
+
             window.MBCloudSaveWorkerReadyPromise.catch(function (error) {
-                console.warn("[MB cloud] Early save worker activation failed:",
+                console.warn("[MB cloud] Save worker is not ready; bounded fallback saving remains enabled:",
                     error && error.message ? error.message : error);
             });
         } catch (error) {
-            console.warn("[MB cloud] Early exit-save worker registration failed:",
+            console.warn("[MB cloud] Early save worker registration failed:",
                 error && error.message ? error.message : error);
         }
     })();
@@ -3030,7 +3064,7 @@
 <script src="daily.js?v=10" defer></script>
 <script src="pass.js?v=20" defer></script>
 <script src="dandy.js?v=9" defer></script>
-<script src="game.js?v=279" defer></script>
+<script src="game.js?v=280" defer></script>
 <script src="battle.js?v=117" defer></script>
 <script src="supers.js?v=209" defer></script>
 <script src="anti_spiral_void_skill.js?v=21" defer></script>
@@ -3079,7 +3113,7 @@
 <script src="boss_test_mode.js?v=25" defer></script>
 <script src="ger_training_arena.js?v=8" defer></script>
 <script src="pucci_made_in_heaven.js?v=11" defer></script>
-    <script src="optional-integrations.js?v=44" defer></script>
+    <script src="optional-integrations.js?v=45" defer></script>
     <script src="hitbox_debug.js?v=13" defer></script>
 <script src="kaido_boss.js?v=71" defer></script>
 <script src="super_icons.js?v=30" defer></script>
