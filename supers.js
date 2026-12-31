@@ -3653,7 +3653,7 @@ window.MBJohnnyHorseScaleHitbox = function(radius) {
     var johnnyMounted = !!(horseState &&
         horseState.johnnyHorseCardName === "Джонни Джостар (Tusk Act 4)" &&
         horseState.johnnyHorseMounted === true);
-    return johnnyMounted ? base * 1.4 : base;
+    return johnnyMounted ? base * 1.7 : base;
 };
 window.MBGurrenGetHitboxRadius = function(fallback) {
     var base=Math.max(0,Number(fallback)||0);
@@ -6251,11 +6251,13 @@ function drawJohnnyHorseHeartImage(targetCtx, size) {
         }
         var image = mbJohnnyHorseHeartImage;
         if (!image.complete || !image.naturalWidth || !image.naturalHeight) return false;
-        var imageHeight = Math.max(9, Math.max(4, Number(size) || 11) * 2.35 * 1.4);
+        var imageHeight = Math.max(9, Math.max(4, Number(size) || 11) * 2.35 * 1.7);
         var imageWidth = imageHeight * (image.naturalWidth / image.naturalHeight);
         targetCtx.save();
         try {
             targetCtx.shadowBlur = 0;
+            targetCtx.imageSmoothingEnabled = true;
+            if ("imageSmoothingQuality" in targetCtx) targetCtx.imageSmoothingQuality = "high";
             targetCtx.drawImage(image, -imageWidth / 2, -imageHeight / 2, imageWidth, imageHeight);
         } finally {
             targetCtx.restore();
@@ -6599,9 +6601,9 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
             johnnyHorseState.johnnyHorseCardName === n &&
             johnnyHorseState.johnnyHorseMounted === true);
         if (johnnyMounted) {
-            // Отдельная модель Джонни верхом увеличена в 1,4 раза.
+            // Модель верхом увеличена в 1,7 раза и зеркалится наоборот относительно пешей.
             ctx0.save();
-            if (!(options && options.facingRight)) ctx0.scale(-1, 1);
+            if (options && options.facingRight) ctx0.scale(-1, 1);
             if (!drawJohnnyHorseHeartImage(ctx0, s)) {
                 fillHeart(ctx0, s, "#e8edf2", "#b99d54", 1.6, "#d4bd73");
             }
