@@ -1,6 +1,6 @@
 {
-  "version": "4bae4c525d574bf55b6139eb65b8bde7873fbb35",
-  "generatedAt": "2026-12-29T13:28:11.282964+00:00",
+  "version": "97fc3f18e1fe1b1fdb36bbb29df4803138983966",
+  "generatedAt": "2026-12-31T07:19:27.836893+00:00",
   "paths": [
     "kaido/Kaido dragon ost.mp3",
     "kaido/Атака рывок.mp3",
@@ -9,6 +9,7 @@
     "kaido/Бум.mp3",
     "kaido/Запуск вихря.mp3",
     "kaido/Конец трансформации.mp3",
+    "kaido/Крит .mp3",
     "kaido/Лут.mp3",
     "kaido/Найден артефакт.mp3",
     "kaido/Начинается в начале второй фазы.mp3",
@@ -89,6 +90,7 @@
     "kaido/Бум.mp3": "4e3edf633bf199cdd5d8b7c727986085122b0c4f",
     "kaido/Запуск вихря.mp3": "9b0f48602ced48fafc9d4b629fcaffdde6c9e707",
     "kaido/Конец трансформации.mp3": "3e32c0fb83b98d519ef8203ea8d50400f6bbed9f",
+    "kaido/Крит .mp3": "60c64ad3a13a61fcd5c6bb7c4e0597025146cc3c",
     "kaido/Лут.mp3": "56d1a36029bc5cf6e588f500abe5a5a486b49ffa",
     "kaido/Найден артефакт.mp3": "e7e6e424647d4287a272b993ca239e0dbb29767a",
     "kaido/Начинается в начале второй фазы.mp3": "13706b40d5f5be53a2da221d0c77ef2b5e35e721",
