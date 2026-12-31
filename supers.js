@@ -155,7 +155,7 @@ let _superState = {
     gurrenAutoDrills: [], gurrenAutoDrillReadyAt: 0,
     gurrenDrillCharge: null, gurrenThrownDrill: null, gurrenDrillVisual: null, gurrenDrillImpact: null, gurrenDrillJet: null, gurrenThrowReadyAt: 0,
     gurrenArkShip: null, gurrenArkShots: [], gurrenArkReadyAt: 0, gurrenArkPilotMode: false,
-    johnnyTuskProjectile: null, johnnyTuskMark: null, johnnyTuskCooldownUntil: 0
+    johnnyTuskProjectile: null, johnnyTuskMark: null, johnnyTuskAim: null, johnnyTuskCooldownUntil: 0
 };
 
 window.MBGurrenGetRiderPosition = function(contextType) {
@@ -5712,6 +5712,7 @@ function updateSuperButton() {
 function resetAllSupers() {
     _superState.johnnyTuskProjectile = null;
     _superState.johnnyTuskMark = null;
+    _superState.johnnyTuskAim = null;
     _superState.johnnyTuskCooldownUntil = 0;
     if (typeof window.gojoReset === "function") window.gojoReset();
     var ctxB = getBossContext();
@@ -6731,6 +6732,34 @@ if (!window.__mbJohnnyTuskAimInputInstalled) {
     window.__mbJohnnyTuskAimInputInstalled = true;
     window.addEventListener("keydown", function (ev) {
         var key = String(ev && ev.key || "").toLowerCase();
+        var aim = _superState && _superState.johnnyTuskAim;
+        if (aim) {
+            var step = ev && ev.shiftKey ? 26 : 14;
+            var moved = false;
+            if (key === "arrowup" || key === "w") { aim.y -= step; moved = true; }
+            if (key === "arrowdown" || key === "s") { aim.y += step; moved = true; }
+            if (key === "arrowleft" || key === "a") { aim.x -= step; moved = true; }
+            if (key === "arrowright" || key === "d") { aim.x += step; moved = true; }
+            if (moved) {
+                aim.x = Math.max(0, Math.min(400, aim.x));
+                aim.y = Math.max(45, Math.min(500, aim.y));
+                if (ev.preventDefault) ev.preventDefault();
+                if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+                return;
+            }
+            if (key === "enter" || key === " ") {
+                if (ev.preventDefault) ev.preventDefault();
+                if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+                confirmJohnnyTuskAim(aim.x, aim.y);
+                return;
+            }
+            if (key === "escape") {
+                if (ev.preventDefault) ev.preventDefault();
+                if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+                cancelJohnnyTuskAim(true);
+                return;
+            }
+        }
         if (key === "arrowup" || key === "arrowdown" || key === "arrowleft" || key === "arrowright" ||
             key === "w" || key === "a" || key === "s" || key === "d") mbJohnnyTuskAimKeys[key] = true;
     }, true);
@@ -6750,11 +6779,19 @@ if (!window.__mbJohnnyTuskAimInputInstalled) {
         if (!(rect.width > 0) || !(rect.height > 0)) return;
         var logicalWidth = Number(canvas.width) || 400;
         var logicalHeight = Number(canvas.height) || 500;
-        mbJohnnyTuskPointerAim = {
-            x: (Number(ev.clientX) - rect.left) * logicalWidth / rect.width,
-            y: (Number(ev.clientY) - rect.top) * logicalHeight / rect.height,
-            at: Date.now()
-        };
+        var pointerX = (Number(ev.clientX) - rect.left) * logicalWidth / rect.width;
+        var pointerY = (Number(ev.clientY) - rect.top) * logicalHeight / rect.height;
+        mbJohnnyTuskPointerAim = { x: pointerX, y: pointerY, at: Date.now() };
+        var activeAim = _superState && _superState.johnnyTuskAim;
+        if (activeAim) {
+            activeAim.x = Math.max(0, Math.min(400, pointerX));
+            activeAim.y = Math.max(45, Math.min(500, pointerY));
+            if (ev.type === "pointerdown") {
+                if (ev.cancelable && ev.preventDefault) ev.preventDefault();
+                if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+                confirmJohnnyTuskAim(activeAim.x, activeAim.y);
+            }
+        }
     }
     window.addEventListener("pointermove", rememberJohnnyPointerAim, true);
     window.addEventListener("pointerdown", rememberJohnnyPointerAim, true);
@@ -6865,9 +6902,80 @@ function mbJohnnyTuskApplyBossHit(ctxB, target) {
     return applied;
 }
 
+function cancelJohnnyTuskAim(showMessage) {
+    var wasAiming = !!(_superState && _superState.johnnyTuskAim);
+    if (!wasAiming) return false;
+    _superState.johnnyTuskAim = null;
+    if (showMessage && typeof showFloatingText === "function") showFloatingText("ПРИЦЕЛ ОТМЕНЁН", "#b8d9e8");
+    if (typeof updateSuperButton === "function") updateSuperButton();
+    return true;
+}
+window.MBCancelJohnnyTuskAim = cancelJohnnyTuskAim;
+window.MBIsJohnnyTuskAiming = function () { return !!(_superState && _superState.johnnyTuskAim); };
+window.MBJohnnyTuskAimSlowActive = function () {
+    var aim = _superState && _superState.johnnyTuskAim;
+    return !!(aim && Date.now() < Number(aim.expiresAt || 0));
+};
+var mbJohnnyTuskSlowFrameFlip = false;
+window.MBJohnnyTuskShouldSkipSimulationFrame = function () {
+    if (!window.MBJohnnyTuskAimSlowActive()) {
+        mbJohnnyTuskSlowFrameFlip = false;
+        return false;
+    }
+    mbJohnnyTuskSlowFrameFlip = !mbJohnnyTuskSlowFrameFlip;
+    return mbJohnnyTuskSlowFrameFlip;
+};
+
+function confirmJohnnyTuskAim(targetX, targetY) {
+    var aim = _superState && _superState.johnnyTuskAim;
+    if (!aim) return false;
+    var ctxB = typeof getBossContext === "function" ? getBossContext() : null;
+    if (!ctxB || ctxB.type !== aim.contextType || !isJohnnyAct4CurrentMain()) {
+        _superState.johnnyTuskAim = null;
+        if (typeof updateSuperButton === "function") updateSuperButton();
+        return false;
+    }
+    var card = typeof getMainCard === "function" ? getMainCard() : null;
+    var bossType = typeof isUniqueBossActive === "function" ? isUniqueBossActive() : null;
+    var isUnique = bossType !== null && bossType !== "kaido";
+    if (isUnique && !aim.testUltimate) {
+        ensureUniqueSuperChargesForBoss(bossType);
+        if (!canConsumeUniqueSuperCharge(card.name, bossType, false) ||
+            !consumeUniqueSuperCharge(card.name, bossType)) {
+            _superState.johnnyTuskAim = null;
+            if (typeof updateSuperButton === "function") updateSuperButton();
+            return false;
+        }
+    }
+    var x = Number(ctxB.getHeartX()) || 200;
+    var y = Number(ctxB.getHeartY()) || 400;
+    var tx = Math.max(0, Math.min(400, Number(targetX) || 0));
+    var ty = Math.max(45, Math.min(500, Number(targetY) || 45));
+    var dx = tx - x, dy = ty - y;
+    var length = Math.hypot(dx, dy) || 1;
+    _superState.johnnyTuskAim = null;
+    _superState.johnnyTuskProjectile = {
+        x: x, y: y, previousX: x, previousY: y,
+        dirX: dx / length, dirY: dy / length,
+        speed: 560, radius: 11, distance: 0, maxDistance: 760,
+        contextType: ctxB.type, trail: [], rotation: 0, destroyed: 0
+    };
+    _superState.johnnyTuskCooldownUntil = Date.now() + 18000;
+    if (typeof ctxB.addShake === "function") ctxB.addShake(7);
+    if (typeof ctxB.addFlash === "function") ctxB.addFlash(3, "#f5d477");
+    if (typeof ctxB.spawnFloatingText === "function") ctxB.spawnFloatingText(x, y - 34, "∞ БЕСКОНЕЧНОЕ ВРАЩЕНИЕ!", "#f4d36f");
+    if (typeof playArenaSound === "function") {
+        playArenaSound(190, "sawtooth", 0.22, 0.11);
+        playArenaSound(420, "triangle", 0.3, 0.09);
+    }
+    if (typeof updateSuperButton === "function") updateSuperButton();
+    return true;
+}
+
 function useJohnnyTuskAct4() {
     var card = typeof getMainCard === "function" ? getMainCard() : null;
     if (!card || String(card.name || "") !== "Джонни Джостар (Tusk Act 4)") return false;
+    if (_superState.johnnyTuskAim) return cancelJohnnyTuskAim(true);
     var bossType = typeof isUniqueBossActive === "function" ? isUniqueBossActive() : null;
     var isUnique = bossType !== null && bossType !== "kaido";
     var testUltimate = !!(window.__mbBossTestMode && window.__mbBossTestAbilityMode === "ultimate");
@@ -6900,25 +7008,27 @@ function useJohnnyTuskAct4() {
     if (isUnique && !testUltimate) {
         ensureUniqueSuperChargesForBoss(bossType);
         if (!canConsumeUniqueSuperCharge(card.name, bossType, false)) return false;
-        if (!consumeUniqueSuperCharge(card.name, bossType)) return false;
     }
+    var boss = mbJohnnyTuskGetBossTarget(ctxB);
     var x = Number(ctxB.getHeartX()) || 200;
     var y = Number(ctxB.getHeartY()) || 400;
-    var direction = mbJohnnyTuskGetAimDirection(ctxB, null);
-    _superState.johnnyTuskProjectile = {
-        x: x, y: y, previousX: x, previousY: y,
-        dirX: direction.x, dirY: direction.y,
-        speed: 560, radius: 11, distance: 0, maxDistance: 760,
-        contextType: ctxB.type, trail: [], rotation: 0, destroyed: 0
-    };
-    _superState.johnnyTuskCooldownUntil = now + 18000;
-    if (typeof ctxB.addShake === "function") ctxB.addShake(7);
-    if (typeof ctxB.addFlash === "function") ctxB.addFlash(3, "#f5d477");
-    if (typeof ctxB.spawnFloatingText === "function") ctxB.spawnFloatingText(x, y - 34, "∞ БЕСКОНЕЧНОЕ ВРАЩЕНИЕ!", "#f4d36f");
-    if (typeof playArenaSound === "function") {
-        playArenaSound(190, "sawtooth", 0.22, 0.11);
-        playArenaSound(420, "triangle", 0.3, 0.09);
+    var startX = boss ? Number(boss.x) : x;
+    var startY = boss ? Number(boss.y) : y - 120;
+    if (mbJohnnyTuskPointerAim && now - mbJohnnyTuskPointerAim.at < 1600) {
+        startX = mbJohnnyTuskPointerAim.x;
+        startY = mbJohnnyTuskPointerAim.y;
     }
+    _superState.johnnyTuskAim = {
+        x: Math.max(0, Math.min(400, startX)),
+        y: Math.max(45, Math.min(500, startY)),
+        contextType: ctxB.type,
+        bossType: bossType,
+        testUltimate: testUltimate,
+        startedAt: now,
+        expiresAt: now + 1500
+    };
+    if (typeof ctxB.spawnFloatingText === "function") ctxB.spawnFloatingText(x, y - 34, "🎯 ВРЕМЯ ЗАМЕДЛЕНО · ВЫБЕРИ ТОЧКУ", "#7ef3ff");
+    if (typeof playArenaSound === "function") playArenaSound(620, "sine", 0.16, 0.06);
     if (typeof updateSuperButton === "function") updateSuperButton();
     return true;
 }
@@ -6926,6 +7036,19 @@ window.MBUseJohnnyTuskAct4 = useJohnnyTuskAct4;
 window.MBGetJohnnyTuskCooldownRemaining = function () {
     return Math.max(0, Number(_superState.johnnyTuskCooldownUntil) - Date.now());
 };
+
+function tickJohnnyTuskAimMode(ctxB) {
+    var aim = _superState && _superState.johnnyTuskAim;
+    if (!aim) return;
+    if (!ctxB || ctxB.type !== aim.contextType || !isJohnnyAct4CurrentMain()) {
+        cancelJohnnyTuskAim(false);
+        return;
+    }
+    if (Date.now() >= Number(aim.expiresAt || 0)) {
+        cancelJohnnyTuskAim(false);
+        if (typeof showFloatingText === "function") showFloatingText("ВРЕМЯ ПРИЦЕЛИВАНИЯ ИСТЕКЛО", "#b8d9e8");
+    }
+}
 
 function tickJohnnyTuskProjectile(ctxB, dt) {
     var mark = _superState.johnnyTuskMark;
@@ -6996,6 +7119,49 @@ function isJohnnyAct4CurrentMain() {
 
 function renderJohnnyTuskEffects(targetCtx, ctxB) {
     if (!targetCtx || !ctxB) return;
+    var aim = _superState.johnnyTuskAim;
+    if (aim && aim.contextType === ctxB.type && Date.now() < Number(aim.expiresAt || 0)) {
+        var aimX = Math.max(0, Math.min(400, Number(aim.x) || 0));
+        var aimY = Math.max(45, Math.min(500, Number(aim.y) || 45));
+        var heartX = Number(ctxB.getHeartX()) || 200;
+        var heartY = Number(ctxB.getHeartY()) || 400;
+        var progress = Math.max(0, Math.min(1, (Date.now() - Number(aim.startedAt || Date.now())) / 1500));
+        targetCtx.save();
+        targetCtx.globalCompositeOperation = "lighter";
+        targetCtx.globalAlpha = 0.82;
+        targetCtx.strokeStyle = "#76f4ff";
+        targetCtx.shadowColor = "#53edff";
+        targetCtx.shadowBlur = 12;
+        targetCtx.lineWidth = 1.6;
+        targetCtx.setLineDash([5, 5]);
+        targetCtx.beginPath();
+        targetCtx.moveTo(heartX, heartY);
+        targetCtx.lineTo(aimX, aimY);
+        targetCtx.stroke();
+        targetCtx.setLineDash([]);
+        var reticlePulse = 1 + Math.sin(performance.now() / 75) * 0.08;
+        targetCtx.beginPath();
+        targetCtx.arc(aimX, aimY, 11 * reticlePulse, 0, Math.PI * 2);
+        targetCtx.stroke();
+        targetCtx.beginPath();
+        targetCtx.moveTo(aimX - 18, aimY); targetCtx.lineTo(aimX - 5, aimY);
+        targetCtx.moveTo(aimX + 5, aimY); targetCtx.lineTo(aimX + 18, aimY);
+        targetCtx.moveTo(aimX, aimY - 18); targetCtx.lineTo(aimX, aimY - 5);
+        targetCtx.moveTo(aimX, aimY + 5); targetCtx.lineTo(aimX, aimY + 18);
+        targetCtx.stroke();
+        targetCtx.globalAlpha = 0.95;
+        targetCtx.fillStyle = "rgba(1,8,20,.9)";
+        targetCtx.fillRect(92, 78, 216, 19);
+        targetCtx.strokeStyle = "#76f4ff";
+        targetCtx.strokeRect(92, 78, 216, 19);
+        targetCtx.fillStyle = "#c4fbff";
+        targetCtx.font = "bold 10px monospace";
+        targetCtx.textAlign = "center";
+        targetCtx.fillText("ВРЕМЯ ×0,5 · КАСАНИЕ ДЛЯ ВЫСТРЕЛА", 200, 91);
+        targetCtx.fillStyle = "rgba(118,244,255,.32)";
+        targetCtx.fillRect(92, 100, 216 * progress, 2);
+        targetCtx.restore();
+    }
     var projectile = _superState.johnnyTuskProjectile;
     if (projectile && projectile.contextType === ctxB.type) {
         targetCtx.save();
@@ -7102,6 +7268,7 @@ function tickSupers(deltaSeconds) {
     tickGurrenArkShip(ctxB, dt);
     tickGurrenAutoDrills(ctxB, dt);
     tickGurrenThrownDrill(ctxB, dt);
+    tickJohnnyTuskAimMode(ctxB);
     tickJohnnyTuskProjectile(ctxB, dt);
 
     // ★ DIO OVER HEAVEN: энергия, кулдауны, время, история позиции.
