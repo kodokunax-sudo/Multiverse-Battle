@@ -122,7 +122,7 @@ function makeState() {
     phaseMusicStartedAt:0, phaseMusicOstStarted:false, phaseMusicFadeAt:0,
     beastFires:[], bottomPresenceMs:0, beastWillChanceBoostUntil:0, beastWillChanceBoostMultiplier:1,
     motionVX:0,motionVY:0,motionSampleX:200,motionSampleY:410,
-    dodge:null, dodgeCooldownUntil:0, dodgeTrails:[],
+    dodge:null, dodgeCooldownUntil:0, dodgeTrails:[], hybridDodge:null, hybridDodgeCharges:2, hybridDodgeRechargeAt:[], hybridDodgeCooldownUntil:0, hybridDodgeInvulnerableUntil:0,
     playerHpLast:0, slashAudioAt:0, dragon:false, invulnerable:false, biteAt:0, breathAt:0,
     lastDamageAt:0, attackCount:0, forceBeastWill:false, firstAttackTimerStarted:false, firstAttackTimerAt:0, firstAttackAt:0, artifactTriggered:false, artifactStage:null, artifactStageAt:0, artifactSpawnAt:0, artifactReadyAt:0, artifactAutoEquipAt:0, artifactEquipped:false, artifactSlashes:[], artifactNextSlashAt:0, artifactSlashIndex:0, artifactOdenUntil:0, artifactBurstAt:0, artifactMusicFadeOutAt:0, artifactMusicPaused:false, artifactMusicResumeAt:0, artifactMusicFadeInAt:0, kenDashes:0,kenRechargeAt:[],kenDashReadyAt:0,kenDash:null,kenTrail:[],lastKenTapAt:0,lastKenTapPoint:null,suppressKenClickUntil:0,parryCharges:0,parryMaxCharges:3,parryRechargeAt:[],parryReadyAt:0,superParryChargeMs:0,superParryUntil:0,superParryNextSlash:null,parryActive:false,parryActiveUntil:0,parryAnimUntil:0,parryFlashX:200,parryFlashY:410,swordSwing:null,lastAttackType:null, successfulGrab:false, deathDone:false, clickCount:0, movePhase:0, thirdPhaseStage:null, thirdPhaseAt:0, thirdPhaseClicks:0, thirdPhaseClickDeadline:0, thirdPhaseTextUntil:0, thirdPhaseLastClickAt:0, thirdPhaseCounterUntil:0, thirdPhaseSparks:[], thirdPhaseCrossAt:0, thirdPhaseImpactAt:0, thirdPhaseReturnAt:0, thirdPhaseDialogueAt:0, thirdPhaseNextAt:0, thirdPhaseRetryAt:0, thirdPhaseDashFromX:200, thirdPhaseDashFromY:410, thirdPhaseBossStartX:200, thirdPhaseBossStartY:115, thirdPhaseDialogueIndex:0, thirdPhaseComplete:false, thirdPhaseHurtUntil:0, testSlashBoostUntil:0, testSlashBoostReadyAt:0
   };
@@ -580,7 +580,7 @@ function updateThirdPhaseSequence(now,dt){
     /* Диалог ждёт явного нажатия игрока. */
   }else if(stage==="reveal2"){
     if(S.thirdPhaseContinueAt&&now>=S.thirdPhaseContinueAt){
-      S.thirdPhaseStage=null;S.thirdPhaseAt=now;S.dialogue="";S.parryMaxCharges=4;S.phase="combat";S.stunUntil=0;S.parryActive=false;S.parryActiveUntil=0;S.lastKenTapAt=0;S.lastKenTapPoint=null;S.bottomPresenceMs=0;S.beastWillChanceBoostUntil=0;S.beastWillChanceBoostMultiplier=1;S.forceBeastWill=false;releaseThirdPhaseControlLocks();S.hp=S.maxHp*.50;S.dragon=false;S.boss.angle=0;S.boss.scale=1;S.thirdPhaseHybrid=true;S.thirdPhaseComplete=true;S.artifactNextSlashAt=now+1500;S.nextAttackAt=now;S.nextShotAt=now+240;S.invulnerable=false;S.thirdPhaseBreathStarted=false;hideGif("breath");setSkillControlsLocked(false);
+      S.thirdPhaseStage=null;S.thirdPhaseAt=now;S.dialogue="";S.parryMaxCharges=4;S.hybridDodgeCharges=2;S.hybridDodgeRechargeAt=[];S.hybridDodgeCooldownUntil=0;S.hybridDodge=null;S.hybridDodgeInvulnerableUntil=0;S.phase="combat";S.stunUntil=0;S.parryActive=false;S.parryActiveUntil=0;S.lastKenTapAt=0;S.lastKenTapPoint=null;S.bottomPresenceMs=0;S.beastWillChanceBoostUntil=0;S.beastWillChanceBoostMultiplier=1;S.forceBeastWill=false;releaseThirdPhaseControlLocks();S.hp=S.maxHp*.50;S.dragon=false;S.boss.angle=0;S.boss.scale=1;S.thirdPhaseHybrid=true;S.thirdPhaseComplete=true;S.artifactNextSlashAt=now+1500;S.nextAttackAt=now;S.nextShotAt=now+240;S.invulnerable=false;S.thirdPhaseBreathStarted=false;hideGif("breath");setSkillControlsLocked(false);
     }
   }
 }
@@ -696,6 +696,7 @@ function drawArtifactScene(now){
 
 function updateKenCharges(now){
   if(!S.artifactEquipped)return;
+  if(S.thirdPhaseHybrid){for(var hd=S.hybridDodgeRechargeAt.length-1;hd>=0;hd--)if(now>=S.hybridDodgeRechargeAt[hd]){S.hybridDodgeCharges=Math.min(2,S.hybridDodgeCharges+1);S.hybridDodgeRechargeAt.splice(hd,1);}}
   for(var i=S.kenRechargeAt.length-1;i>=0;i--)if(now>=S.kenRechargeAt[i]){S.kenDashes=Math.min(2,S.kenDashes+1);S.kenRechargeAt.splice(i,1);}
   for(var j=S.parryRechargeAt.length-1;j>=0;j--)if(now>=S.parryRechargeAt[j]){S.parryCharges=Math.min(S.parryMaxCharges||3,S.parryCharges+1);S.parryRechargeAt.splice(j,1);}
 }
@@ -808,7 +809,7 @@ function updateArtifactSlashes(now,dt){
       q.passedThrough.push(enemy);
     }
     if(removed)continue;
-    if(!q.hitBoss&&!S.dodge&&!S.invulnerable&&Math.hypot(q.x-S.boss.x,q.y-S.boss.y)<=q.radius+bossRadius()){
+    if(!q.hitBoss&&!S.dodge&&!S.invulnerable&&!(S.thirdPhaseHybrid&&now<S.hybridDodgeInvulnerableUntil)&&Math.hypot(q.x-S.boss.x,q.y-S.boss.y)<=q.radius+bossRadius()){
       if(!tryBossDodge(now)){applyArtifactDamage(q.damage);q.hitBoss=true;if(q.type!==3){S.artifactSlashes.splice(i,1);continue;}}
     }
     if(q.life>5||q.x<-q.radius||q.x>400+q.radius||q.y<-q.radius||q.y>500+q.radius)S.artifactSlashes.splice(i,1);
@@ -918,15 +919,42 @@ function chooseBossDodgeSegment(d,now){
   d.fromX=x;d.toX=target;d.fromY=S.boss.y;d.toY=S.boss.y;d.start=now;
 }
 function canBossDodgeNow(){
+  if(S.thirdPhaseHybrid){if(!combat()||!S.attack||S.hybridDodge||S.hybridDodgeCharges<=0||S.now<(S.hybridDodgeCooldownUntil||0))return false;return true;}
   if(!combat()||!S.attack||S.dodge||S.now<(S.dodgeCooldownUntil||0))return false;
   return ["grabWarning","grabDelay","grabDash","grabReturn","bite","grabSpin","grabBreath","vortexSlash"].indexOf(S.attack.type)<0;
 }
 function tryBossDodge(now){
+  if(S.thirdPhaseHybrid&&S.hybridDodge&&now<S.hybridDodgeInvulnerableUntil)return true;
   if(!canBossDodgeNow())return false;
   if(Math.random()>=.30)return false;
+  if(S.thirdPhaseHybrid){startHybridBossDodge(now);return true;}
   S.dodgeCooldownUntil=now+7000;
   startBossDodge(now);
   return true;
+}
+function startHybridBossDodge(now){
+  var x=S.boss.x,dir=x<=105?1:(x>=295?-1:(Math.random()<.5?-1:1));
+  var target=clamp(x+dir*160,48,352);
+  if(Math.abs(target-x)<8){dir=-dir;target=clamp(x+dir*160,48,352);}
+  S.hybridDodgeCharges=Math.max(0,S.hybridDodgeCharges-1);
+  S.hybridDodgeRechargeAt.push(now+10000);
+  S.hybridDodgeCooldownUntil=now+1500;
+  S.hybridDodgeInvulnerableUntil=now+200;
+  S.hybridDodge={start:now,end:now+300,fromX:x,toX:target,fromY:S.boss.y,toY:S.boss.y};
+}
+function updateHybridBossDodge(now){
+  var d=S.hybridDodge;if(!d)return;
+  if(now>=d.end){S.boss.x=d.toX;S.boss.y=d.toY;S.hybridDodge=null;S.hybridDodgeInvulnerableUntil=0;S.invulnerable=false;return;}
+  var t=clamp((now-d.start)/300,0,1),ease=t*t*(3-2*t);
+  S.boss.x=d.fromX+(d.toX-d.fromX)*ease;S.boss.y=d.fromY;
+  S.invulnerable=now<S.hybridDodgeInvulnerableUntil;
+  S.dodgeTrails.push({x:S.boss.x,y:S.boss.y,life:300});
+  if(S.dodgeTrails.length>42)S.dodgeTrails.shift();
+}
+function drawHybridBossDodgeCharges(){
+  if(!S.thirdPhaseHybrid||!S.artifactEquipped)return;
+  var size=THIRD_PHASE_BOSS_SIZE,x=S.boss.x,y=S.boss.y+size*.5+9;
+  for(var i=0;i<2;i++){ctx.save();ctx.fillStyle=i<S.hybridDodgeCharges?"#ff394b":"rgba(80,80,90,.32)";ctx.strokeStyle="rgba(255,255,255,.6)";ctx.lineWidth=.8;ctx.beginPath();ctx.arc(x+(i-.5)*9,y,2.7,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
 }
 function startBossDodge(now){
   var count=1+Math.floor(Math.random()*3);
@@ -1310,7 +1338,7 @@ function shootPlayer(now,dt){
     if(typeof window.MBJohnnyTuskGuideProjectile==="function")window.MBJohnnyTuskGuideProjectile(b,dt);
     b.x+=(Number(b.vx)||0)*dt;b.y+=(Number(b.vy)||-480)*dt;b.life+=dt;
     if(combat()&&Math.abs(b.x-S.boss.x)<=bossRadius()&&oldY>=S.boss.y-bossRadius()&&b.y<=S.boss.y+bossRadius()){
-      if(!tryBossDodge(now))setPhaseHp(S.hp-b.damage);
+      if(!tryBossDodge(now)&&!(S.thirdPhaseHybrid&&now<S.hybridDodgeInvulnerableUntil))setPhaseHp(S.hp-b.damage);
       S.bullets.splice(i,1);
     }else if(b.y<0||b.life>2)S.bullets.splice(i,1);
   }
@@ -1426,7 +1454,8 @@ function render(timestamp) {
   if(fighting){
     if(combat()&&!S.thirdPhaseStage&&(!S.artifactStage||S.artifactStage==="ready")&&now>=S.stunUntil&&!freezePlayer()){if(S.kenDash)updateKenDash(now);else movePlayer(dt);}
     if(!frozen&&!S.artifactStage&&!S.thirdPhaseStage){
-      if(S.dodge)updateBossDodge(now);
+      if(S.thirdPhaseHybrid){if(now>=S.nextAttackAt&&combat())chooseAttack(now);updateAttack(now,dt);updateHybridBossDodge(now);if(combat()&&!S.attack&&!S.dodge&&!S.hybridDodge)turnBossTo(0,dt);}
+      else if(S.dodge)updateBossDodge(now);
       else {if(now>=S.nextAttackAt&&combat())chooseAttack(now);updateAttack(now,dt);if(combat()&&!S.attack&&!S.dodge)turnBossTo(0,dt);}
       if(S.phase!=="lost")updateProjectiles(now,dt);
     }
@@ -1492,6 +1521,7 @@ function render(timestamp) {
         if(!image(bossKey,drawBossX-size/2,S.boss.y-size/2,size,size,S.boss.alpha,S.boss.angle)){ctx.fillStyle="#a66c35";ctx.beginPath();ctx.arc(drawBossX,S.boss.y,size/2,0,Math.PI*2);ctx.fill();}
       }
       if(S.phase==="transform"&&transformElapsed>=0&&transformElapsed<1000)showGif("transform",S.boss.x-66,S.boss.y-66,132,132,1);
+      drawHybridBossDodgeCharges();
     }
   }
   drawAttackEffects(now);drawBeastFireGifs(now);
