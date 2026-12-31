@@ -4980,7 +4980,9 @@
             ? window.MBPucciGetWorldTimeMultiplier() : 1;
         const asWorldSlowActive = rafNow < asSlowUntilReal;
         var takabaWorldStopped = typeof _superState !== "undefined" && _superState.takabaTimeStop === true;
-        const asWorldTimeScale = takabaWorldStopped ? 0 : (asWorldSlowActive ? .5 : 1) * pucciWorldScale;
+        const johnnyTuskAimSlow = typeof window.MBJohnnyTuskAimSlowActive === "function" &&
+            window.MBJohnnyTuskAimSlowActive();
+        const asWorldTimeScale = takabaWorldStopped ? 0 : ((asWorldSlowActive || johnnyTuskAimSlow) ? .5 : 1) * pucciWorldScale;
         const asDirectFrameStep = asUsesDirectRAF
             ? Math.max(.25, Math.min(AS_DIRECT_MAX_CATCHUP_FRAMES, elapsed / (1000 / 60)))
             : 1;
