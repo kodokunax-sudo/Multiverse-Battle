@@ -4300,33 +4300,58 @@
         return 'mb-multiverse-battle-auth-slot-' + slot;
     }
 
+    function mbIsCompatibleCloudSaveWorker(worker) {
+        if (!worker || worker.state !== 'activated' || typeof worker.scriptURL !== 'string') return false;
+        try {
+            var workerUrl = new URL(worker.scriptURL, window.location.href);
+            var workerVersion = Number(workerUrl.searchParams.get('v')) || 0;
+            return workerUrl.origin === window.location.origin &&
+                /\/mb-cloud-save-sw\.js$/i.test(workerUrl.pathname) &&
+                workerVersion >= 4;
+        } catch (_error) {
+            return false;
+        }
+    }
+
     function registerCloudSaveWorker() {
         if (typeof navigator === 'undefined' || !navigator.serviceWorker) return;
         if (!window.isSecureContext && window.location.protocol !== 'https:' &&
             window.location.hostname !== 'localhost') return;
 
         try {
-            // index.html registers the worker early and resolves this promise only
-            // after the current script version is activated.
-            var registrationPromise = window.MBCloudSaveWorkerReadyPromise ||
-                window.MBCloudSaveWorkerRegistrationPromise;
+            // Capture the registration as soon as the browser returns it. The
+            // activation promise is observed separately and must never block use
+            // of an already-active compatible worker.
+            var registrationPromise = window.MBCloudSaveWorkerRegistrationPromise;
             if (!registrationPromise) {
-                registrationPromise = navigator.serviceWorker.register('./mb-cloud-save-sw.js?v=4', {
+                registrationPromise = navigator.serviceWorker.register('./mb-cloud-save-sw.js?v=5', {
                     scope: './',
                     updateViaCache: 'none'
                 });
                 window.MBCloudSaveWorkerRegistrationPromise = registrationPromise;
             }
-            registrationPromise.then(function (registration) {
-                cloudSaveWorkerRegistration = registration || cloudSaveWorkerRegistration;
-                if (registration && registration.active && registration.active.state === 'activated') return registration;
-                return navigator.serviceWorker.ready;
-            }).then(function (registration) {
-                cloudSaveWorkerRegistration = registration || cloudSaveWorkerRegistration;
-                console.info('[MB cloud] Lifecycle save worker is active.');
+
+            Promise.resolve(registrationPromise).then(function (registration) {
+                if (!registration) return;
+                cloudSaveWorkerRegistration = registration;
+                if (mbIsCompatibleCloudSaveWorker(registration.active)) {
+                    console.info('[MB cloud] Compatible lifecycle save worker is active.');
+                }
             }).catch(function (error) {
-                console.warn('[MB cloud] Lifecycle save worker unavailable:', error && error.message ? error.message : error);
+                console.warn('[MB cloud] Lifecycle save worker registration failed:', error && error.message ? error.message : error);
             });
+
+            var readyPromise = window.MBCloudSaveWorkerReadyPromise;
+            if (readyPromise && readyPromise !== registrationPromise) {
+                Promise.resolve(readyPromise).then(function (registration) {
+                    if (registration) cloudSaveWorkerRegistration = registration;
+                    if (registration && mbIsCompatibleCloudSaveWorker(registration.active)) {
+                        console.info('[MB cloud] Updated lifecycle save worker is active.');
+                    }
+                }).catch(function (error) {
+                    console.warn('[MB cloud] Lifecycle save worker update did not become ready; fallback saving remains enabled:', error && error.message ? error.message : error);
+                });
+            }
         } catch (error) {
             console.warn('[MB cloud] Lifecycle save worker registration failed:', error && error.message ? error.message : error);
         }
@@ -4370,7 +4395,7 @@
 
         var worker = cloudSaveWorkerRegistration && cloudSaveWorkerRegistration.active;
         if (!worker && navigator.serviceWorker) worker = navigator.serviceWorker.controller;
-        if (worker && worker.state === 'activated' && typeof worker.postMessage === 'function') {
+        if (mbIsCompatibleCloudSaveWorker(worker) && typeof worker.postMessage === 'function') {
             try {
                 worker.postMessage({ type: 'MB_FINAL_CLOUD_SAVE', payload: payload });
                 stopActiveAccountSessionHeartbeat();
@@ -4511,7 +4536,7 @@
             if (registration) cloudSaveWorkerRegistration = registration;
             var worker = cloudSaveWorkerRegistration && cloudSaveWorkerRegistration.active;
             if (!worker && navigator.serviceWorker) worker = navigator.serviceWorker.controller;
-            if (!worker || worker.state !== 'activated' || typeof worker.postMessage !== 'function') {
+            if (!mbIsCompatibleCloudSaveWorker(worker) || typeof worker.postMessage !== 'function') {
                 return sendSmallKeepaliveFallback();
             }
             try {
@@ -4528,13 +4553,9 @@
             return postToWorker(cloudSaveWorkerRegistration);
         }
 
-        // Do not report a successful handoff when activation is still pending.
-        // The visibility handler will use the normal cloud-flush fallback instead.
-        if (window.MBCloudSaveWorkerReadyPromise) {
-            console.warn('[MB cloud] Save worker is not active yet; lifecycle handoff was not accepted.');
-            return false;
-        }
-
+        // If the current worker is not active yet, use the bounded keepalive
+        // fallback for small snapshots. Large snapshots return false and let
+        // the page's ordinary cloud flush try while it is still alive.
         return postToWorker(null);
     }
 
