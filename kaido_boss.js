@@ -14,6 +14,7 @@ var KAIDO_ORBIT_CENTER_X=200,KAIDO_ORBIT_CENTER_Y=125,KAIDO_ORBIT_RADIUS=58,KAID
 var VORTEX_SPEED=78, VORTEX_RENDER_SIZE=72, VORTEX_HIT_RADIUS=33, VORTEX_PULL_RADIUS=150;
 var VORTEX_TURN_RATE=1.05, VORTEX_PLAYER_PULL_FORCE=9.1, VORTEX_MAX_PULLED_SLASHES=5;
 var RUMBLE_MAX_RADIUS=100, RUMBLE_HIT_RADIUS=25;
+var THIRD_PHASE_BOSS_SIZE=140/1.5, THIRD_PHASE_BOSS_RADIUS=THIRD_PHASE_BOSS_SIZE/2;
 var imageNames = {
   base:"Кайдо база.PNG", dragon:"Дракон .PNG", dragonHurt:"Дракон урон.PNG", crack:"Треск.PNG", vortex:"Вихрь.PNG",
   slash:"Слеш .PNG", transform:"Пердеж.GIF", breath:"Бум.GIF", bite:"Укус.GIF",
@@ -134,7 +135,7 @@ function combat(){return active()&&S.phase==="combat";}
 function locked(){return active()&&(!combat()||S.now<S.stunUntil||(S.artifactStage&&S.artifactStage!=="ready"));}
 function phaseOne(){return typeof arenaActive!=="undefined"&&arenaActive&&arenaCurrentWave===750&&!window.__mbGERTrainingMode&&!window.__mbJoystickTrainingMode;}
 function player(){return S.player;}
-function bossRadius(){return S.thirdPhaseHybrid?70:(S.dragon?66:35);}
+function bossRadius(){return S.thirdPhaseHybrid?THIRD_PHASE_BOSS_RADIUS:(S.dragon?66:35);}
 function clampPlayer(){
   var p=player(), r=Math.max(4,p.size);
   p.x=clamp(p.x,r,400-r);p.y=clamp(p.y,32+r,478-r);
@@ -339,7 +340,7 @@ function context(){
     getBossMaxHp:function(){return state.maxHp;},getBossHp:function(){return state.hp;},
     setBossMaxHp:function(v){return S===state?setPhaseHp(v,"cardSkill"):0;},
     damageBoss:function(amount){return S===state?setPhaseHp(state.hp-Math.max(0,Number(amount)||0),"cardSkill"):0;},
-    getBossPosition:function(){return {x:state.boss.x,y:state.boss.y,id:"kaido",radius:state.thirdPhaseHybrid?88:(state.dragon?88:44)};},
+    getBossPosition:function(){return {x:state.boss.x,y:state.boss.y,id:"kaido",radius:state.thirdPhaseHybrid?THIRD_PHASE_BOSS_RADIUS:(state.dragon?88:44)};},
     getPlayerHp:function(){return p.hp;},getPlayerMaxHp:function(){return p.maxHp;},
     setPlayerHp:function(v){if(S===state)setPlayerHp(v);},
     addShake:function(v){state.shake=Math.max(state.shake,Number(v)||0);},
@@ -1380,7 +1381,7 @@ function drawAttackEffects(now) {
     var line=breathLine(a),dx=line.ex-line.x,dy=line.ey-line.y;
     // Только пользовательская GIF-анимация, ориентированная вдоль прежнего луча.
     showGif("breath",line.x-65,line.y,130,Math.max(1,Math.hypot(dx,dy)),1,Math.atan2(dy,dx)-Math.PI/2);
-  }else hideGif("breath");
+  }else if(!S.thirdPhaseStage||["breath","knockback","struggleIntro","struggle"].indexOf(S.thirdPhaseStage)<0)hideGif("breath");
   S.attacks.forEach(function(q){
     var slashAngle=Math.atan2(q.vy,q.vx)-Math.PI/2,im=images.slash,drawn=false;
     if(q.kind==="slash"&&im&&im.complete&&im.naturalWidth){
@@ -1468,7 +1469,7 @@ function render(timestamp) {
   ctx.clearRect(0,0,400,500);ctx.fillStyle="#07090e";ctx.fillRect(0,0,400,500);
   ctx.strokeStyle="rgba(255,255,255,.07)";ctx.lineWidth=1;for(var x=0;x<400;x+=25){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,500);ctx.stroke();}for(var y=0;y<500;y+=25){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(400,y);ctx.stroke();}
   drawDodgeTrails();
-  if(S.phase!=="transform")hideGif("transform");
+  if(S.phase!=="transform"&&S.thirdPhaseStage!=="transform")hideGif("transform");
   if(S.phase==="fakehp"||S.phase==="kingLine"||S.phase==="reviveLine") {
      // До трансформации шкала остаётся на экране, но сам Кайдо ещё не показан.
   } else {
@@ -1485,7 +1486,7 @@ function render(timestamp) {
         }
       }
       var hurtVisible=(S.thirdPhaseHurtUntil||0)>now||now-(S.lastDamageAt||0)<260;
-      var bossKey=S.thirdPhaseHybrid?((hurtVisible&&images.hybridHurt&&images.hybridHurt.complete&&images.hybridHurt.naturalWidth)?"hybridHurt":"hybrid"):(S.dragon?((hurtVisible&&images.dragonHurt&&images.dragonHurt.complete&&images.dragonHurt.naturalWidth)?"dragonHurt":"dragon"):"base"),size=S.thirdPhaseHybrid?140:(S.dragon?132:70);
+      var bossKey=S.thirdPhaseHybrid?((hurtVisible&&images.hybridHurt&&images.hybridHurt.complete&&images.hybridHurt.naturalWidth)?"hybridHurt":"hybrid"):(S.dragon?((hurtVisible&&images.dragonHurt&&images.dragonHurt.complete&&images.dragonHurt.naturalWidth)?"dragonHurt":"dragon"):"base"),size=S.thirdPhaseHybrid?THIRD_PHASE_BOSS_SIZE:(S.dragon?132:70);
       var drawBossX=S.boss.x+(now<(S.boss.shakeUntil||0)?(Math.random()-.5)*8:0)+(S.shake>0?(Math.random()-.5)*S.shake:0);S.shake=Math.max(0,S.shake-dt*30);
       if(S.crackAt&&now-S.crackAt<1800)image("crack",drawBossX-52,S.boss.y-5,104,104,now-S.crackAt<900?1:clamp(2-(now-S.crackAt)/900,0,1));
       if(!(S.phase==="transform"&&transformElapsed>=0&&transformElapsed<1000)){
