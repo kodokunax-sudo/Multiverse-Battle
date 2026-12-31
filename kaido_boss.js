@@ -596,6 +596,7 @@ function drawThirdPhaseScene(now){
     var wob=Math.sin(now*.09)*3;image("will",p.x-w/2+wob,p.y-w/2,w,w,1);
     if(S.thirdPhaseNitoryuAt){var ns=p.size*(8+Math.sin(now*.04)*.35);image("nitoryu",S.boss.x-ns/2,S.boss.y-ns/2,ns,ns,1);}
   }
+  if(st==="transform"){showGif("transform",S.boss.x-95,S.boss.y-95,190,190,1);}
   if(st==="reveal1"||st==="reveal2"){drawThirdDialogue(S.dialogue,now);}
   if(st==="phase3ready"){text(" ",200,200,1);}
 }
