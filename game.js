@@ -1,3 +1,49 @@
+// Ask WebKit (including Orion on iOS) to keep this origin's game data persistent.
+// The request is made on the first real user gesture, when browser heuristics
+// are most likely to accept it. A denial does not interrupt normal saving.
+(function mbRequestPersistentGameStorage() {
+    if (typeof window === "undefined" || typeof navigator === "undefined" ||
+        !navigator.storage || typeof navigator.storage.persist !== "function") return;
+
+    var attempted = false;
+    var events = ["pointerdown", "touchstart", "keydown"];
+
+    function removeListeners() {
+        events.forEach(function (name) {
+            window.removeEventListener(name, requestPersistence, true);
+        });
+    }
+
+    function requestPersistence() {
+        if (attempted) return;
+        attempted = true;
+        removeListeners();
+
+        try {
+            // Call immediately inside the user gesture; do not await persisted()
+            // first, because that would consume the activation window.
+            Promise.resolve(navigator.storage.persist()).then(function (granted) {
+                if (granted === true) {
+                    console.info("[MB save] Браузер разрешил постоянное хранение данных игры.");
+                } else {
+                    console.info("[MB save] Браузер не выдал постоянное хранилище. Обычные сохранения продолжают работать, но браузер может очистить данные сайта при нехватке места.");
+                }
+            }).catch(function (error) {
+                console.warn("[MB save] Не удалось запросить постоянное хранилище:", error && error.message ? error.message : error);
+            });
+        } catch (error) {
+            console.warn("[MB save] Ошибка запроса постоянного хранилища:", error && error.message ? error.message : error);
+        }
+    }
+
+    events.forEach(function (name) {
+        window.addEventListener(name, requestPersistence, {
+            capture: true,
+            passive: true
+        });
+    });
+})();
+
 // ========== ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ ==========
 
 var MB_DEATH_CINEMATIC_INPUT_EVENTS = [
@@ -1345,7 +1391,10 @@ window.MBBuildCloudExitSnapshot = function (localSaveAlreadyCompleted) {
         !mbIsSlotWriteAllowed(targetSlot)) return null;
 
     var marker = mbReadCloudMarker(targetSlot);
-    if (!marker || marker.userId !== userId) return null;
+    // The final-save RPC now reads the latest server revision under its account
+    // lock. A missing local marker must not suppress a valid save from this
+    // authenticated session, but a marker belonging to another user still blocks it.
+    if (marker && marker.userId !== userId) return null;
 
     try {
         if (localSaveAlreadyCompleted !== true && typeof saveAll === 'function') {
@@ -1365,9 +1414,9 @@ window.MBBuildCloudExitSnapshot = function (localSaveAlreadyCompleted) {
         saveData: saveData,
         slotIndex: targetSlot,
         fingerprint: fingerprint,
-        hasChanges: fingerprint !== marker.fingerprint,
+        hasChanges: !marker || fingerprint !== marker.fingerprint,
         // The exit RPC reads the latest server revision under its account lock.
-        expectedUpdatedAt: typeof marker.updatedAt === "string" && marker.updatedAt
+        expectedUpdatedAt: marker && typeof marker.updatedAt === "string" && marker.updatedAt
             ? marker.updatedAt
             : null
     };
