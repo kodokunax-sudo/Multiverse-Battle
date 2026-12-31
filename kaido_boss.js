@@ -1370,6 +1370,8 @@ function drawAttackEffects(now) {
 function render(timestamp) {
   var hybridLoopActive=frameUsesHybridFPS&&typeof window.MBIsHybridSimulationStep==="function";
   var simulationStep=!hybridLoopActive||window.MBIsHybridSimulationStep();
+  if (simulationStep && typeof window.MBJohnnyTuskShouldSkipSimulationFrame === "function" &&
+      window.MBJohnnyTuskShouldSkipSimulationFrame()) simulationStep = false;
   if(!active()){if(!hybridLoopActive)frameId=null;return;}
   // Keep the fight simulation at 60 Hz while allowing display-rate rendering.
   var dt=simulationStep?1/60:0;
