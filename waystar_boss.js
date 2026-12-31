@@ -2022,6 +2022,8 @@ function waystarRenderLoop() {
     if (!waystarActive || !ctx || !canvas) return;
     var hybridLoopActive = waystarUsesHybridFPS && typeof window.MBIsHybridSimulationStep === "function";
     var simulationStep = !hybridLoopActive || window.MBIsHybridSimulationStep();
+  if (simulationStep && typeof window.MBJohnnyTuskShouldSkipSimulationFrame === "function" &&
+      window.MBJohnnyTuskShouldSkipSimulationFrame()) simulationStep = false;
     var reduceBossEffects = !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
     var suppressShake = !!(window.MBShouldSuppressBossShake && window.MBShouldSuppressBossShake());
     if (reduceBossEffects) {
