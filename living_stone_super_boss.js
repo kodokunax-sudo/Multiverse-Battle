@@ -804,6 +804,8 @@ n        }
         if (!ls2Active || !ls2Ctx) return;
         var hybridLoopActive = ls2UsesHybridFPS && typeof window.MBIsHybridSimulationStep === "function";
         var simulationStep = !hybridLoopActive || window.MBIsHybridSimulationStep();
+  if (simulationStep && typeof window.MBJohnnyTuskShouldSkipSimulationFrame === "function" &&
+      window.MBJohnnyTuskShouldSkipSimulationFrame()) simulationStep = false;
         // ls2Update uses 60-Hz frame units. Rendering can run at the selected display cap.
         if (simulationStep) {
             ls2LastTime=now;
