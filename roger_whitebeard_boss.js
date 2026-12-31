@@ -3479,7 +3479,9 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         if (typeof window.MBGurrenGetHitboxRadius !== "function") return 0;
         try {
             var radius = Number(window.MBGurrenGetHitboxRadius(0));
-            return Number.isFinite(radius) && radius > 0 ? radius : 0;
+            var horseBonus = typeof window.MBJohnnyHorseScaleHitbox === "function"
+                ? Math.max(0, window.MBJohnnyHorseScaleHitbox(6) - 6) : 0;
+            return (Number.isFinite(radius) && radius > 0 ? radius : 0) + horseBonus;
         } catch (e) {
             return 0;
         }
