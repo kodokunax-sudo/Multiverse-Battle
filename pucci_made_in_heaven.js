@@ -914,7 +914,7 @@
         window.firePlayerWeapon = function () {
             var result = oldFireWeapon.apply(this, arguments);
             var multiplier = window.MBPucciGetAttackSpeedMultiplier();
-            if (state.active && result && Number(result.rate) > 0) {
+            if (state.active && result && result.fixedShootRate !== true && Number(result.rate) > 0) {
                 result.rate = Math.max(1, Math.floor(Number(result.rate) / multiplier));
             }
             return result;
