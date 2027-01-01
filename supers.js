@@ -7493,13 +7493,10 @@ function mbJohnnyTuskEscapeGetArenaContext() {
     };
 }
 function mbJohnnyTuskEscapeIsArenaActive() {
-    if (!isJohnnyAct4CurrentMain()) return false;
-    var context = mbJohnnyTuskEscapeGetArenaContext();
-    return !!(context && context.type === "arena" &&
-        typeof context.getHeartX === "function" &&
-        typeof context.getHeartY === "function" &&
-        typeof context.setHeartX === "function" &&
-        typeof context.setHeartY === "function");
+    return !!(isJohnnyAct4CurrentMain() &&
+        typeof arenaActive !== "undefined" && arenaActive &&
+        isUniqueBossActive() === null &&
+        mbJohnnyTuskEscapeGetArenaContext());
 }
 function mbJohnnyTuskEscapeOutsideAt(x,y) {
     var b=MB_JOHNNY_TUSK_ESCAPE_BOUNDS;
@@ -7551,10 +7548,14 @@ function updateJohnnyTuskEscapeButton() {
         nailButton.parentNode.insertBefore(button, nailButton.nextSibling);
     }
     var ui = window.MBGetJohnnyTuskEscapeUiState();
-    var show = mbJohnnyTuskEscapeIsArenaActive();
+    var show = !!(isJohnnyAct4CurrentMain() &&
+        typeof arenaActive !== "undefined" && arenaActive &&
+        isUniqueBossActive() === null);
     var cooldown = Math.max(0, Number(ui.cooldownMs) || 0);
     var active = !!ui.active;
     var phaseAttack = typeof arenaPhase !== "undefined" && arenaPhase === "attack";
+    var mobile = !!(window.matchMedia &&
+        window.matchMedia("(max-width: 820px), (pointer: coarse)").matches);
     button.setAttribute("data-mb-skill-slot", "2");
     button.style.setProperty("display", show ? "inline-flex" : "none", "important");
     button.style.setProperty("visibility", show ? "visible" : "hidden", "important");
