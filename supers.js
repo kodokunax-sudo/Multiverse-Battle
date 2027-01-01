@@ -7402,18 +7402,54 @@ function tickJohnnyTuskProjectile(ctxB, dt) {
     }
 }
 
+function mbJohnnyTuskIsAct4CardName(value) {
+    var name = typeof value === "string" ? value : String(value && value.name || "");
+    return /(?:Джонни\\s+Джостар|Johnny\\s+Joestar)/i.test(name) &&
+        /Tusk\\s*Act\\s*[- ]?\\s*4/i.test(name);
+}
 function isJohnnyAct4CurrentMain() {
-    var card = typeof getMainCard === "function" ? getMainCard() : null;
-    return !!(card && String(card.name || "") === "Джонни Джостар (Tusk Act 4)");
+    var candidates = [];
+    try { if (typeof getMainCard === "function") candidates.push(getMainCard()); } catch (e) {}
+    try { if (typeof getSuperMainCardForCurrentFight === "function") candidates.push(getSuperMainCardForCurrentFight()); } catch (e) {}
+    try { if (typeof window.getMainCard === "function") candidates.push(window.getMainCard()); } catch (e) {}
+    try {
+        if (typeof window.getSecretHeartMainCardName === "function") {
+            candidates.push(window.getSecretHeartMainCardName());
+        }
+    } catch (e) {}
+    try {
+        if (typeof team !== "undefined" && Array.isArray(team) &&
+            typeof myCards !== "undefined" && Array.isArray(myCards) &&
+            typeof mainCardIndex === "number" && mainCardIndex >= 0 && mainCardIndex < team.length) {
+            candidates.push(myCards[team[mainCardIndex]]);
+        }
+    } catch (e) {}
+    return candidates.some(mbJohnnyTuskIsAct4CardName);
 }
 
 var MB_JOHNNY_TUSK_ESCAPE_BOUNDS = {left:48,right:352,top:72,bottom:464};
 var MB_JOHNNY_TUSK_ESCAPE_DURATION_MS = 3000;
 var MB_JOHNNY_TUSK_ESCAPE_COOLDOWN_MS = 45000;
 var MB_JOHNNY_TUSK_ESCAPE_GATE_HALF = 62;
+function mbJohnnyTuskEscapeGetArenaContext() {
+    var context = typeof getBossContext === "function" ? getBossContext() : null;
+    if (context && context.type === "arena") return context;
+    if (typeof arenaActive === "undefined" || !arenaActive || isUniqueBossActive() !== null ||
+        typeof heart === "undefined" || !heart) return null;
+    return {
+        type: "arena",
+        getHeartX: function () { return Number(heart.x) || 200; },
+        setHeartX: function (value) { heart.x = Number(value) || 0; },
+        getHeartY: function () { return Number(heart.y) || 400; },
+        setHeartY: function (value) { heart.y = Number(value) || 0; },
+        getHeartSize: function () { return Number(heart.size) || 14; }
+    };
+}
 function mbJohnnyTuskEscapeIsArenaActive() {
-    var c=typeof getBossContext==="function"?getBossContext():null;
-    return !!(isJohnnyAct4CurrentMain()&&typeof arenaActive!=="undefined"&&arenaActive&&c&&c.type==="arena");
+    return !!(isJohnnyAct4CurrentMain() &&
+        typeof arenaActive !== "undefined" && arenaActive &&
+        isUniqueBossActive() === null &&
+        mbJohnnyTuskEscapeGetArenaContext());
 }
 function mbJohnnyTuskEscapeOutsideAt(x,y) {
     var b=MB_JOHNNY_TUSK_ESCAPE_BOUNDS;
@@ -7446,20 +7482,47 @@ window.MBGetJohnnyTuskEscapeUiState=function() {
 // Independent Tusk ACT4 skill UI. This does not use or query the stand-user system.
 function updateJohnnyTuskEscapeButton() {
     var button = document.getElementById("johnnyTuskEscapeBtn");
-    if (!button) return;
     var nailButton = document.getElementById("superBtn");
+    if (!button && nailButton && nailButton.parentNode) {
+        button = document.createElement("button");
+        button.id = "johnnyTuskEscapeBtn";
+        button.type = "button";
+        button.className = "btn btn-super";
+        button.addEventListener("click", function (event) {
+            if (event && event.cancelable) event.preventDefault();
+            if (typeof window.MBUseJohnnyTuskEscape === "function") {
+                window.MBUseJohnnyTuskEscape();
+            }
+        });
+    }
+    if (!button) return;
     if (nailButton && nailButton.parentNode &&
-        (button.parentNode !== nailButton.parentNode || nailButton.nextSibling !== button)) {
+        (button.parentNode !== nailButton.parentNode || button.previousSibling !== nailButton)) {
         nailButton.parentNode.insertBefore(button, nailButton.nextSibling);
     }
     var ui = window.MBGetJohnnyTuskEscapeUiState();
-    var show = !!(isJohnnyAct4CurrentMain() && ui.available);
+    var show = !!(isJohnnyAct4CurrentMain() &&
+        typeof arenaActive !== "undefined" && arenaActive &&
+        isUniqueBossActive() === null);
     var cooldown = Math.max(0, Number(ui.cooldownMs) || 0);
     var active = !!ui.active;
     var phaseAttack = typeof arenaPhase !== "undefined" && arenaPhase === "attack";
     var mobile = !!(window.matchMedia &&
         window.matchMedia("(max-width: 820px), (pointer: coarse)").matches);
-    button.style.display = show ? "block" : "none";
+    button.setAttribute("data-mb-skill-slot", "2");
+    button.style.setProperty("display", show ? "inline-flex" : "none", "important");
+    button.style.setProperty("visibility", show ? "visible" : "hidden", "important");
+    button.style.setProperty("pointer-events", show ? "auto" : "none", "important");
+    button.style.position = "relative";
+    button.style.zIndex = "5";
+    button.style.alignItems = "center";
+    button.style.justifyContent = "center";
+    button.style.whiteSpace = "nowrap";
+    button.style.padding = mobile ? "8px 10px" : "8px 12px";
+    button.style.fontSize = mobile ? "12px" : "13px";
+    button.style.minHeight = "38px";
+    button.style.flex = "0 1 auto";
+    button.style.maxWidth = "calc(100vw - 24px)";
     button.disabled = !show || active || cooldown > 0 || phaseAttack;
     button.textContent = cooldown > 0
         ? "⏳ ВЫХОД · " + Math.ceil(cooldown / 1000) + "с"
@@ -7486,7 +7549,8 @@ function mbJohnnyTuskEscapePlaySound() {
 }
 function useJohnnyTuskEscape() {
     if(!mbJohnnyTuskEscapeIsArenaActive())return false;
-    var c=getBossContext(),test=!!(window.__mbBossTestMode&&window.__mbBossTestAbilityMode==="ultimate");
+    var c=mbJohnnyTuskEscapeGetArenaContext(),test=!!(window.__mbBossTestMode&&window.__mbBossTestAbilityMode==="ultimate");
+    if(!c)return false;
     if(typeof arenaPhase!=="undefined"&&arenaPhase==="attack"&&!test)return false;
     if(_superState.johnnyTuskEscape||Date.now()<Number(_superState.johnnyTuskEscapeCooldownUntil||0))return false;
     var x=Number(c.getHeartX())||200,y=Number(c.getHeartY())||400,b=MB_JOHNNY_TUSK_ESCAPE_BOUNDS;
@@ -7504,7 +7568,8 @@ function useJohnnyTuskEscape() {
 window.MBUseJohnnyTuskEscape=useJohnnyTuskEscape;
 function tickJohnnyTuskEscape(c) {
     var s=_superState&&_superState.johnnyTuskEscape;if(!s)return;
-    if(!c||c.type!=="arena"||!isJohnnyAct4CurrentMain()||typeof arenaActive==="undefined"||!arenaActive){_superState.johnnyTuskEscape=null;return;}
+    c = c && c.type === "arena" ? c : mbJohnnyTuskEscapeGetArenaContext();
+    if(!c||!mbJohnnyTuskEscapeIsArenaActive()){_superState.johnnyTuskEscape=null;return;}
     var now=Date.now(),out=mbJohnnyTuskEscapeOutsideAt(c.getHeartX(),c.getHeartY());
     if(s.phase==="opening"&&now>=s.openedAt)s.phase="ready";
     if(s.phase==="ready"){if(out){s.phase="outside";s.outsideUntil=now+MB_JOHNNY_TUSK_ESCAPE_DURATION_MS;}else if(now>=s.entryDeadline){s.phase="closing";s.closingAt=now;}}
@@ -7520,7 +7585,8 @@ function tickJohnnyTuskEscape(c) {
 }
 function renderJohnnyTuskEscape(c,ctxB) {
     var s=_superState&&_superState.johnnyTuskEscape;
-    if(!c||!ctxB||!s||s.contextType!=="arena"||ctxB.type!=="arena"||!isJohnnyAct4CurrentMain())return;
+    ctxB = ctxB && ctxB.type === "arena" ? ctxB : mbJohnnyTuskEscapeGetArenaContext();
+    if(!c||!ctxB||!s||s.contextType!=="arena"||!mbJohnnyTuskEscapeIsArenaActive())return;
     var b=MB_JOHNNY_TUSK_ESCAPE_BOUNDS,now=Date.now(),t=1;
     if(s.phase==="opening")t=Math.max(0,Math.min(1,(now-s.startedAt)/720));
     if(s.phase==="closing")t=1-Math.max(0,Math.min(1,(now-s.closingAt)/520));
