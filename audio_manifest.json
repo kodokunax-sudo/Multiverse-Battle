@@ -1,6 +1,6 @@
 {
-  "version": "6afcedbd7928b912cd244a5d61d25c8816063552",
-  "generatedAt": "2027-01-01T18:57:21.029204+00:00",
+  "version": "e0c42ed7acb4a8367d72dd6c92557e83609f58c6",
+  "generatedAt": "2027-01-01T19:34:41.888032+00:00",
   "paths": [
     "kaido/Kaido dragon ost.mp3",
     "kaido/Атака рывок.mp3",
@@ -17,6 +17,7 @@
     "kaido/Пари 2.mp3",
     "kaido/Пери 1.mp3",
     "kaido/Пери 3.mp3",
+    "kaido/Пламя переход.MP3",
     "kaido/Пламя переход.mp3",
     "kaido/Победа.mp3",
     "kaido/Рев 2.mp3",
@@ -100,6 +101,7 @@
     "kaido/Пари 2.mp3": "2910dee8f2e8f33e3820b7723ac7102721dcc367",
     "kaido/Пери 1.mp3": "56b5ca88108b45aa3618daa51375e1323840bd7c",
     "kaido/Пери 3.mp3": "d4d7947db18d3896f8f0ceef4d47df4b4c0c21e3",
+    "kaido/Пламя переход.MP3": "52333beeab1dd7ac5aead6bc6374aab7e73d1677",
     "kaido/Пламя переход.mp3": "38a2fefc8311f125c20f8ee13c36d513ce209fcd",
     "kaido/Победа.mp3": "c8dfd8a736501ee37c4e04f021d08e68eb667805",
     "kaido/Рев 2.mp3": "d0689e736514d9ba7aa06439f4695b6b03b7c9ad",
