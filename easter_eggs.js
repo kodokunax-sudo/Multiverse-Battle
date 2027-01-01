@@ -30,6 +30,11 @@ const EASTER_CODES = {
         duration: 90 * 1000,
         desc: "🌟 Множитель звёзд x10000 на 90 секунд!"
     },
+    "СТАЛЬНОЙ ШАР": {
+        type: "weapon",
+        weaponId: "steel_ball",
+        desc: "⚙️ Легендарное оружие «Стальной шар» добавлено в хранилище!"
+    },
 };
 
 function getAllCodes() {
@@ -267,6 +272,21 @@ function easterSubmitCode() {
                 showFloatingText("💨 БЕСКОНЕЧНЫЕ ЗВЁЗДЫ НА 10 МИНУТ!", "#ffd700");
             }
             if (typeof renderActiveBuffs === 'function') renderActiveBuffs();
+        } else if (cd.type === "weapon") {
+            if (typeof window.addWeaponToStorage !== "function") {
+                if (typeof usedCodes !== "undefined" && Array.isArray(usedCodes)) {
+                    usedCodes = usedCodes.filter(function(code) { return code !== inp; });
+                }
+                if (resultEl) resultEl.innerHTML = "❌ Не удалось открыть хранилище оружия. Попробуй ещё раз.";
+                return;
+            }
+            let granted = window.addWeaponToStorage(cd.weaponId);
+            if (granted) {
+                if (resultEl) resultEl.innerHTML = "✅ " + (cd.desc || "Оружие получено!");
+                if (typeof showFloatingText === "function") showFloatingText("⚙️ СТАЛЬНОЙ ШАР ПОЛУЧЕН!", "#ffd700");
+            } else {
+                if (resultEl) resultEl.innerHTML = "⚠️ Стальной шар уже есть у тебя в экипировке или хранилище.";
+            }
         } else if (cd.type === "starMultiplier") {
             if (typeof activeBuffs === "undefined" || !activeBuffs) {
                 if (resultEl) resultEl.innerHTML = "❌ Не удалось активировать звёздный бафф";
