@@ -2999,7 +2999,17 @@ window.MBGetWaystarSteelBallSkillState = function () {
         bossY: Number(waystarBoss && waystarBoss.y),
         playerHp: Number(waystarPlayerHp) || 0,
         ended: !waystarActive || waystarRewardGiven ||
-            stateName === "defeat" || stateName === "victory" || stateName === "done"
+            stateName === "defeat" || stateName === "victory" || stateName === "done",
+        prepareGoldenBall: function (projectile, weapon) {
+            if (stateName === "phase2") {
+                projectile.damage = 1;
+                return true;
+            }
+            var damageBase = Math.max(1, Math.floor((Number(window.playerFinalDamage) || 100) / 4));
+            damageBase = wsApplySuperDmgMult(damageBase);
+            projectile.damage = Math.max(1, Math.floor(damageBase * (Number(weapon && weapon.damageMult) || 1)));
+            return true;
+        }
     };
 };
 window.updateWaystarShooting = updateWaystarShooting;
