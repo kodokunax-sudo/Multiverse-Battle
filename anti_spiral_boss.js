@@ -3350,6 +3350,8 @@
         var gurrenRider = typeof window.MBGurrenGetRiderPosition === "function"
             ? window.MBGurrenGetRiderPosition("antispiral") : null;
         if (gurrenRider) { asPlayer.x = gurrenRider.x; asPlayer.y = gurrenRider.y; }
+        if (typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
+            window.MBJohnnyTuskEscapeNeedsForeground("antispiral")) return;
         c.save();c.translate(asPlayer.x,asPlayer.y);
         c.rotate(asGravityDirection * Math.PI / 2);
         var gurrenLevel = typeof window.MBGurrenGetActiveLevel === "function" ? window.MBGurrenGetActiveLevel() : 1;
