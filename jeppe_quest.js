@@ -20,6 +20,12 @@
 
     var state = freshState();
     var dialogOpen = false;
+    function isModeratorMode() {
+        try {
+            return typeof mode !== "undefined" && mode === "moder" &&
+                typeof moderUnlocked !== "undefined" && moderUnlocked === true;
+        } catch (e) { return false; }
+    }
 
     var firstDialog = [
         { speaker: "Джеппели", text: "Наконец-то! Я уже начал думать, что моё письмо никто не найдёт" },
@@ -173,7 +179,7 @@
             button.textContent = "Найти Джеппели";
             button.style.display = "block";
         } else if (state.stage === "awaiting_key") {
-            status.textContent = "Джеппели заперт в камере. Чтобы освободить его, нужно выбить особый ключ с победы над уникальным боссом «Молодой Кайдо». Шанс выпадения: 5%.";
+            status.textContent = "Джеппели заперт в камере. Чтобы освободить его, нужно выбить особый ключ с победы над уникальным боссом «Молодой Кайдо». Шанс выпадения: " + (isModeratorMode() ? "100%" : "5%") + ".";
         } else if (state.stage === "key_obtained") {
             status.textContent = "У тебя есть Вонючий ключ от замка. Джеппели ждёт, когда ты вернёшься.";
             button.textContent = "Вернуться к Джеппели";
@@ -452,7 +458,7 @@
             return true;
         }
 
-        if (Math.random() < 0.05) {
+        if (isModeratorMode() || Math.random() < 0.05) {
             state.stage = "key_obtained";
             var before = typeof getItemCount === "function" ? getItemCount("jeppe_key") : 0;
             if (typeof addItem === "function") addItem("jeppe_key", 1);
@@ -464,7 +470,7 @@
                 return false;
             }
             persist();
-            if (typeof showFloatingText === "function") showFloatingText("🗝️ Выпал Вонючий ключ от замка! (5%)", "#d9c99f");
+            if (typeof showFloatingText === "function") showFloatingText("🗝️ Выпал Вонючий ключ от замка! (" + (isModeratorMode() ? "100%" : "5%") + ")", "#d9c99f");
             return true;
         }
 

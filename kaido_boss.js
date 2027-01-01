@@ -131,6 +131,7 @@ function active(){return !!(S&&S.active);}
 function combat(){return active()&&S.phase==="combat";}
 function locked(){return active()&&(!combat()||S.now<S.stunUntil||(S.artifactStage&&S.artifactStage!=="ready"));}
 function phaseOne(){return typeof arenaActive!=="undefined"&&arenaActive&&arenaCurrentWave===750&&!window.__mbGERTrainingMode&&!window.__mbJoystickTrainingMode;}
+function isModeratorMode(){try{return typeof mode!=="undefined"&&mode==="moder"&&typeof moderUnlocked!=="undefined"&&moderUnlocked===true;}catch(e){return false;}}
 function player(){return S.player;}
 function bossRadius(){return S.thirdPhaseHybrid?THIRD_PHASE_BOSS_RADIUS:(S.dragon?66:35);}
 function clampPlayer(){
@@ -209,9 +210,11 @@ function setPhaseHp(v,source,exactDamage) {
       (S.attack.type==="bite"||S.attack.type==="grabSpin"||S.attack.type==="grabBreath");
     if(reducedDuringAttack)raw*=.90;
   }
-  var allowed=exactJohnnyTusk
-    ? Math.min(Math.max(1,Math.floor(raw)),Math.max(1,Math.floor((old-1)*.25)),Math.max(1,Math.floor(S.maxHp*.13)))
-    : Math.min(Math.max(1,Math.floor(raw*.30)),Math.max(1,Math.floor((old-1)*.25)),Math.max(1,Math.floor(S.maxHp*.13)));
+  var allowed=isModeratorMode()
+    ? Math.min(Math.max(1,Math.floor(S.maxHp*.25)),Math.max(1,Math.floor(old)))
+    : (exactJohnnyTusk
+      ? Math.min(Math.max(1,Math.floor(raw)),Math.max(1,Math.floor((old-1)*.25)),Math.max(1,Math.floor(S.maxHp*.13)))
+      : Math.min(Math.max(1,Math.floor(raw*.30)),Math.max(1,Math.floor((old-1)*.25)),Math.max(1,Math.floor(S.maxHp*.13))));
   var hpFloor=S.thirdPhaseComplete?0:S.maxHp*.10;
   S.hp=Math.max(hpFloor,old-allowed);
   if(!S.thirdPhaseComplete&&S.hp<=hpFloor+0.001&&!S.thirdPhaseStage){S.hp=hpFloor;beginThirdPhaseSequence(S.now);}
@@ -1666,6 +1669,10 @@ function install() {
     if(active())window.stopArena();
     var r=oldStart.apply(this,arguments);
     if(phaseOne()){
+      if(isModeratorMode()){
+        beginPhase2(true);
+        if(active())return r;
+      }
       var skipFirstPhaseIntro=false;
       try{skipFirstPhaseIntro=window.localStorage.getItem("mbKaidoPhase2ReplaySkip")==="1";}catch(e){}
       if(!skipFirstPhaseIntro){try{window.localStorage.setItem("mbKaidoPhase2ReplaySkip","1");}catch(e){}}
