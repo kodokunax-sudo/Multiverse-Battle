@@ -7144,7 +7144,9 @@ function mbJohnnyTuskApplyBossHit(ctxB, target) {
     var previousExactDamageFlag = window.__mbJohnnyTuskExactBossDamage === true;
     window.__mbJohnnyTuskExactBossDamage = true;
     try {
-        if (bossType === "kaido" && typeof window.MBKaidoApplyJohnnyTuskDamage === "function") {
+        if (bossType === "waystar" && typeof window.MBWaystarApplyUniqueBossDamage === "function") {
+            window.MBWaystarApplyUniqueBossDamage(damage, target.ref);
+        } else if (bossType === "kaido" && typeof window.MBKaidoApplyJohnnyTuskDamage === "function") {
             window.MBKaidoApplyJohnnyTuskDamage(damage);
         } else if (bossType === "kaido" && typeof ctxB.damageBoss === "function") {
             ctxB.damageBoss(damage);
