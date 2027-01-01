@@ -2866,6 +2866,91 @@ window.damageWaystarBoss = function(dmg) {
         window.MBOnlineWaystar.onSimpleVictory();
     }
 };
+window.MBWaystarApplyUniqueBossDamage = function(rawDamage, targetRef) {
+    if (!waystarActive) return 0;
+    var amount = Math.max(0, Number(rawDamage) || 0);
+    if (!(amount > 0)) return 0;
+
+    if (waystarState === "phase1") {
+        var phase1Before = Math.max(0, Number(waystarBossHp) || 0);
+        if (typeof window.damageWaystarBoss === "function") window.damageWaystarBoss(amount);
+        return Math.max(0, phase1Before - Math.max(0, Number(waystarBossHp) || 0));
+    }
+
+    if (waystarState === "phase2") {
+        var pieceIndex = Array.isArray(waystarPieces) ? waystarPieces.indexOf(targetRef) : -1;
+        var piece = pieceIndex >= 0 ? waystarPieces[pieceIndex] : null;
+        if (!piece || !piece.alive) {
+            var px = Number(waystarPlayer && waystarPlayer.x) || 200;
+            var py = Number(waystarPlayer && waystarPlayer.y) || 450;
+            var bestDistance = Infinity;
+            pieceIndex = -1;
+            piece = null;
+            for (var pi = 0; pi < waystarPieces.length; pi++) {
+                var candidate = waystarPieces[pi];
+                if (!candidate || !candidate.alive) continue;
+                var distance = Math.hypot((Number(candidate.x) || 0) - px, (Number(candidate.y) || 0) - py);
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    piece = candidate;
+                    pieceIndex = pi;
+                }
+            }
+        }
+        if (!piece || !piece.alive || pieceIndex < 0) return 0;
+
+        var pieceHpBefore = Math.max(0, Number(piece.hp) || 0);
+        piece.hp = Math.max(0, pieceHpBefore - amount);
+        var pieceDamage = Math.max(0, pieceHpBefore - piece.hp);
+        if (!(pieceDamage > 0)) return 0;
+
+        if (typeof window.MBTakabaRegisterUniqueBossHit === "function") {
+            window.MBTakabaRegisterUniqueBossHit(pieceDamage, "waystar");
+        }
+        if (window.MBOnlineWaystar && window.MBOnlineWaystar.active &&
+            typeof window.MBOnlineWaystar.onPieceHit === "function") {
+            window.MBOnlineWaystar.onPieceHit(pieceIndex);
+        }
+        if (piece.hp <= 0 && piece.alive) {
+            piece.alive = false;
+            waystarPiecesAlive = Math.max(0, waystarPiecesAlive - 1);
+            addWaystarShockwave(piece.x, piece.y, "#ff00ff", 60, 12, 3);
+            addWaystarFlash(piece.x, piece.y, 25);
+            spawnWaystarParticles(piece.x, piece.y, 15, "#ff00ff", 5);
+            wsPlaySound(200, "sawtooth", 0.3, 0.2);
+            if (waystarPiecesAlive <= 0) waystarStartReturning();
+        }
+        return pieceDamage;
+    }
+
+    if (waystarState === "phase3") {
+        var phase3Before = Math.max(0, Number(waystarBossHp) || 0);
+        var phase3Damage = Math.min(phase3Before, amount);
+        if (!(phase3Damage > 0)) return 0;
+        waystarBossHp = Math.max(0, phase3Before - phase3Damage);
+        waystarBossFlash = 6;
+
+        if (typeof window.MBTakabaRegisterUniqueBossHit === "function") {
+            window.MBTakabaRegisterUniqueBossHit(phase3Damage, "waystar");
+        }
+        checkWaystarRage();
+        if (window.MBOnlineWaystar && window.MBOnlineWaystar.active &&
+            typeof window.MBOnlineWaystar.onBossDamage === "function") {
+            window.MBOnlineWaystar.onBossDamage(phase3Damage, "phase3");
+        }
+        var impactX = Number(targetRef && targetRef.x);
+        var impactY = Number(targetRef && targetRef.y);
+        if (!Number.isFinite(impactX)) impactX = Number(waystarSmallBoss.x) || 200;
+        if (!Number.isFinite(impactY)) impactY = Number(waystarSmallBoss.y) || 100;
+        spawnWaystarParticles(impactX, impactY, 18, "#ff00ff", 5);
+        addWaystarFlash(impactX, impactY, 26);
+        addWaystarSlash(impactX, impactY, Math.random() * Math.PI * 2, 45, 4);
+
+        if (waystarBossHp <= 0) waystarVictory();
+        return phase3Damage;
+    }
+    return 0;
+};
 window.getWaystarActive = function() { return waystarActive; };
 window.MBWaystarConsumeJohnnyTuskHazard = function(hazard) {
     if (!hazard || hazard.type !== "waystar_dash" || !waystarDash) return false;
