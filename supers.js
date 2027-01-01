@@ -6952,53 +6952,142 @@ function mbJohnnyTuskGetPathHazardLists(ctxB) {
         seen.push(list);
         lists.push(list);
     }
-    if (ctxB) {
+    if (!ctxB) return lists;
+
+    var type = String(ctxB.type || "");
+    // Collect the arrays that the boss update loop itself mutates.
+    // Several getAttacks() implementations return concat/slice snapshots, so
+    // splicing those arrays only removes a visual copy and leaves the real bullet alive.
+    if (type === "stone" || type === "stoneSuper") {
+        try { if (typeof livingStoneAttacks !== "undefined") add(livingStoneAttacks); } catch (e) {}
+        try { if (typeof livingStoneBullets !== "undefined") add(livingStoneBullets); } catch (e) {}
+        try { if (typeof qteBullets !== "undefined") add(qteBullets); } catch (e) {}
+        if (type === "stoneSuper") {
+            try { if (typeof window.getLivingStoneSuperBossBullets === "function") add(window.getLivingStoneSuperBossBullets()); } catch (e) {}
+            try { if (typeof window.getLivingStoneSuperBossUniqueAttacks === "function") add(window.getLivingStoneSuperBossUniqueAttacks()); } catch (e) {}
+            try { if (typeof window.getLivingStoneSuperAttacks === "function") add(window.getLivingStoneSuperAttacks()); } catch (e) {}
+        }
+    } else if (type === "waystar") {
+        try { if (typeof waystarAttacks !== "undefined") add(waystarAttacks); } catch (e) {}
+        try { if (typeof waystarEnemyBullets !== "undefined") add(waystarEnemyBullets); } catch (e) {}
+        try { if (typeof waystarBombs !== "undefined") add(waystarBombs); } catch (e) {}
+        try { if (typeof waystarShockwaves !== "undefined") add(waystarShockwaves); } catch (e) {}
+        try { if (typeof waystarLightningBolts !== "undefined") add(waystarLightningBolts); } catch (e) {}
+        try { if (typeof waystarSlashMarks !== "undefined") add(waystarSlashMarks); } catch (e) {}
+        try {
+            var waystarSnapshot = typeof ctxB.getAttacks === "function" ? ctxB.getAttacks() : [];
+            if (Array.isArray(waystarSnapshot)) {
+                for (var wi = 0; wi < waystarSnapshot.length; wi++) {
+                    var wh = waystarSnapshot[wi];
+                    if (wh && wh.type === "waystar_dash") add([wh]);
+                }
+            }
+        } catch (e) {}
+    } else if (type === "rwb") {
+        try { if (typeof window.getRWBAttacks === "function") add(window.getRWBAttacks()); } catch (e) {}
+        try { if (typeof window.getRWBShockwaves === "function") add(window.getRWBShockwaves()); } catch (e) {}
+    } else if (type === "antispiral") {
+        try { if (typeof window.getAntiSpiralBossAttacks === "function") add(window.getAntiSpiralBossAttacks()); } catch (e) {}
+        try { if (typeof window.getAntiSpiralBossMugannBullets === "function") add(window.getAntiSpiralBossMugannBullets()); } catch (e) {}
+        try { if (typeof window.getAntiSpiralBossMugannShards === "function") add(window.getAntiSpiralBossMugannShards()); } catch (e) {}
+    } else if (type === "kaido") {
+        try {
+            if (typeof window.MBKaidoGetJohnnyTuskHazardArrays === "function") {
+                var kaidoLists = window.MBKaidoGetJohnnyTuskHazardArrays();
+                if (Array.isArray(kaidoLists)) kaidoLists.forEach(add);
+            }
+        } catch (e) {}
+        try { if (typeof ctxB.getAttacks === "function") add(ctxB.getAttacks()); } catch (e) {}
+    } else {
         try { if (typeof ctxB.getAttacks === "function") add(ctxB.getAttacks()); } catch (e) {}
         try { if (typeof ctxB.getBlasters === "function") add(ctxB.getBlasters()); } catch (e) {}
-    }
-    var type = String(ctxB && ctxB.type || "");
-    if (type === "waystar" && typeof waystarEnemyBullets !== "undefined") {
-        add(waystarEnemyBullets);
-    } else if (type === "stone" && typeof livingStoneBullets !== "undefined") {
-        add(livingStoneBullets);
-    } else if (type === "stoneSuper") {
-        if (typeof window.getLivingStoneSuperBossBullets === "function") {
-            try { add(window.getLivingStoneSuperBossBullets()); } catch (e) {}
-        }
-        if (typeof window.getLivingStoneSuperBossUniqueAttacks === "function") {
-            try { add(window.getLivingStoneSuperBossUniqueAttacks()); } catch (e) {}
-        }
-        if (typeof window.getLivingStoneSuperAttacks === "function") {
-            try { add(window.getLivingStoneSuperAttacks()); } catch (e) {}
-        }
-    } else if (type === "antispiral") {
-        if (typeof window.getAntiSpiralBossMugannBullets === "function") {
-            try { add(window.getAntiSpiralBossMugannBullets()); } catch (e) {}
-        }
-        if (typeof window.getAntiSpiralBossMugannShards === "function") {
-            try { add(window.getAntiSpiralBossMugannShards()); } catch (e) {}
-        }
+        try { if (typeof ctxB.getShockwaves === "function") add(ctxB.getShockwaves()); } catch (e) {}
     }
     return lists;
 }
 
-function mbJohnnyTuskDestroyOnPath(ctxB, list, x1, y1, x2, y2, projectile) {
+function mbJohnnyTuskSegmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
+    function orient(px, py, qx, qy, rx, ry) {
+        return (qx - px) * (ry - py) - (qy - py) * (rx - px);
+    }
+    var o1 = orient(ax, ay, bx, by, cx, cy);
+    var o2 = orient(ax, ay, bx, by, dx, dy);
+    var o3 = orient(cx, cy, dx, dy, ax, ay);
+    var o4 = orient(cx, cy, dx, dy, bx, by);
+    return ((o1 <= 0 && o2 >= 0) || (o1 >= 0 && o2 <= 0)) &&
+        ((o3 <= 0 && o4 >= 0) || (o3 >= 0 && o4 <= 0));
+}
+
+function mbJohnnyTuskSegmentToSegmentDistance(ax, ay, bx, by, cx, cy, dx, dy) {
+    if (mbJohnnyTuskSegmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy)) return 0;
+    return Math.min(
+        mbJohnnyTuskDistanceToSegment(ax, ay, cx, cy, dx, dy),
+        mbJohnnyTuskDistanceToSegment(bx, by, cx, cy, dx, dy),
+        mbJohnnyTuskDistanceToSegment(cx, cy, ax, ay, bx, by),
+        mbJohnnyTuskDistanceToSegment(dx, dy, ax, ay, bx, by)
+    );
+}
+
+function mbJohnnyTuskDestroyOnPath(ctxB, list, x1, y1, x2, y2, projectile, consumedHazards) {
     if (!Array.isArray(list)) return 0;
     var destroyed = 0;
     for (var i = list.length - 1; i >= 0; i--) {
         var hazard = list[i];
         if (!hazard || typeof hazard !== "object") continue;
+        if (consumedHazards && consumedHazards.indexOf(hazard) !== -1) {
+            list.splice(i, 1);
+            continue;
+        }
+
         var hx = Number(hazard.x), hy = Number(hazard.y);
-        if (!Number.isFinite(hx) || !Number.isFinite(hy)) continue;
-        var radius = Math.max(4, Math.min(42, Number(hazard.size || hazard.radius || hazard.width) || 8));
-        if (mbJohnnyTuskDistanceToSegment(hx, hy, x1, y1, x2, y2) > projectile.radius + radius) continue;
+        var hx1 = Number(hazard.x1), hy1 = Number(hazard.y1);
+        var hx2 = Number(hazard.x2), hy2 = Number(hazard.y2);
+        var radius = Number(hazard.hitRadius);
+        if (!(radius > 0)) radius = Number(hazard.radius);
+        if (!(radius > 0)) radius = Number(hazard.size) * 0.5;
+        if (!(radius > 0)) radius = Number(hazard.width) * 0.5;
+        if (!(radius > 0)) radius = 8;
+        radius = Math.max(4, Math.min(42, radius));
+
+        var pathDistance = Infinity;
+        var impactX = Number.isFinite(hx) ? hx : x1;
+        var impactY = Number.isFinite(hy) ? hy : y1;
+        if ([hx1, hy1, hx2, hy2].every(Number.isFinite)) {
+            pathDistance = mbJohnnyTuskSegmentToSegmentDistance(
+                x1, y1, x2, y2, hx1, hy1, hx2, hy2
+            );
+            impactX = (hx1 + hx2) * 0.5;
+            impactY = (hy1 + hy2) * 0.5;
+            radius += Math.max(1, Number(hazard.width) || 0) * 0.5;
+        } else if (Number.isFinite(hx) && Number.isFinite(hy)) {
+            pathDistance = mbJohnnyTuskDistanceToSegment(hx, hy, x1, y1, x2, y2);
+        } else if (Number.isFinite(hx) && Number.isFinite(Number(hazard.width))) {
+            pathDistance = mbJohnnyTuskDistanceToSegment(hx, 250, x1, y1, x2, y2);
+            radius = Math.max(radius, Number(hazard.width) * 0.5);
+            impactX = hx;
+            impactY = 250;
+        } else if (Number.isFinite(hy) && Number.isFinite(Number(hazard.height))) {
+            pathDistance = mbJohnnyTuskDistanceToSegment(200, hy, x1, y1, x2, y2);
+            radius = Math.max(radius, Number(hazard.height) * 0.5);
+            impactX = 200;
+            impactY = hy;
+        } else {
+            continue;
+        }
+
+        if (pathDistance > projectile.radius + radius) continue;
+        if (ctxB && ctxB.type === "waystar" &&
+            typeof window.MBWaystarConsumeJohnnyTuskHazard === "function") {
+            try { window.MBWaystarConsumeJohnnyTuskHazard(hazard); } catch (e) {}
+        }
         list.splice(i, 1);
+        if (consumedHazards) consumedHazards.push(hazard);
         if (ctxB && ctxB.type === "waystar" && window.MBOnlineWaystar &&
             window.MBOnlineWaystar.active === true &&
             typeof window.MBOnlineWaystar.onHazardConsumed === "function") {
             try { window.MBOnlineWaystar.onHazardConsumed(hazard); } catch (e) {}
         }
-        mbJohnnyTuskSpawnImpact(ctxB, hx, hy, hazard.color || "#f6d46f", 6);
+        mbJohnnyTuskSpawnImpact(ctxB, impactX, impactY, hazard.color || "#f6d46f", 6);
         destroyed++;
     }
     return destroyed;
@@ -7238,9 +7327,10 @@ function tickJohnnyTuskProjectile(ctxB, dt) {
     if (projectile.trail.length > 12) projectile.trail.shift();
 
     var hazardLists = mbJohnnyTuskGetPathHazardLists(ctxB);
+    var consumedHazards = [];
     for (var hazardListIndex = 0; hazardListIndex < hazardLists.length; hazardListIndex++) {
         projectile.destroyed += mbJohnnyTuskDestroyOnPath(ctxB, hazardLists[hazardListIndex],
-            projectile.previousX, projectile.previousY, projectile.x, projectile.y, projectile);
+            projectile.previousX, projectile.previousY, projectile.x, projectile.y, projectile, consumedHazards);
     }
 
     var boss = mbJohnnyTuskGetBossTarget(ctxB);
