@@ -174,7 +174,7 @@
     // ★ ЗОЛОТОЙ ШАР: отдельный навык оружия «Стальной шар» ★
     // Концентрация растёт за попадания обычного Стального шара.
     // ============================================================
-    var mbSteelBallSkillState = { fightKey: "", concentration: 0, goldenBall: null };
+    var mbSteelBallSkillState = { fightKey: "", concentration: 0, goldenBall: null, aiming: false, aimX: 200, aimY: 100 };
     var mbSteelBallSkillSerial = 0;
 
     function mbIsSteelBallEquipped() {
@@ -208,6 +208,22 @@
             }
         }
         mbSteelBallSkillState.goldenBall = null;
+        mbSteelBallSkillState.aiming = false;
+        mbSteelBallHideAimMarker();
+    }
+
+    function mbSteelBallEncounterEndedWithoutAdapter() {
+        var key = String(mbSteelBallSkillState.fightKey || "");
+        if (!key) return false;
+        if (key === "waystar") {
+            return typeof window.getWaystarActive === "function" && window.getWaystarActive() === false;
+        }
+        if (key === "stone" || key === "stoneSuper" || key === "livingStone") {
+            if (typeof window.getLivingStoneActive === "function" && window.getLivingStoneActive() === false) return true;
+            var state = typeof window.getLivingStoneState === "function" ? String(window.getLivingStoneState() || "") : "";
+            return state === "victory" || state === "defeat";
+        }
+        return false;
     }
 
     function mbSetSteelBallSkillFight(adapter) {
@@ -217,7 +233,116 @@
             mbSteelBallSkillState.fightKey = key;
             mbSteelBallSkillState.concentration = 0;
             mbSteelBallSkillState.goldenBall = null;
+            mbSteelBallSkillState.aiming = false;
+            mbSteelBallHideAimMarker();
         }
+        return true;
+    }
+
+    function mbSteelBallGetAimCanvasPoint(event) {
+        var target = event && event.target;
+        var canvas = target && target.tagName === "CANVAS" ? target :
+            (target && typeof target.closest === "function" ? target.closest("canvas") : null);
+        if (!canvas || canvas.id !== "arenaCanvas" || typeof canvas.getBoundingClientRect !== "function") return null;
+        var rect = canvas.getBoundingClientRect();
+        if (!(rect.width > 0) || !(rect.height > 0)) return null;
+        var logicalWidth = Number(canvas.width) || 400;
+        var logicalHeight = Number(canvas.height) || 500;
+        return {
+            x: Math.max(0, Math.min(logicalWidth, (Number(event.clientX) - rect.left) * logicalWidth / rect.width)),
+            y: Math.max(0, Math.min(logicalHeight, (Number(event.clientY) - rect.top) * logicalHeight / rect.height)),
+            clientX: Number(event.clientX) || 0,
+            clientY: Number(event.clientY) || 0
+        };
+    }
+
+    function mbSteelBallShowAimMarker(clientX, clientY) {
+        if (typeof document === "undefined") return;
+        var marker = document.getElementById("goldenBallAimMarker");
+        if (!marker) {
+            marker = document.createElement("div");
+            marker.id = "goldenBallAimMarker";
+            marker.setAttribute("aria-hidden", "true");
+            marker.style.cssText = "position:fixed;z-index:2147483000;width:30px;height:30px;margin:-15px 0 0 -15px;border:2px solid #ffe18a;border-radius:50%;box-sizing:border-box;pointer-events:none;display:none;filter:drop-shadow(0 0 5px #ffbd38);";
+            marker.innerHTML = "<span style='position:absolute;left:50%;top:-7px;height:42px;width:1px;background:#ffe18a;transform:translateX(-50%);'></span><span style='position:absolute;top:50%;left:-7px;width:42px;height:1px;background:#ffe18a;transform:translateY(-50%);'></span><span style='position:absolute;left:50%;top:50%;width:4px;height:4px;background:#fff2b7;border-radius:50%;transform:translate(-50%,-50%);'></span>";
+            (document.body || document.documentElement).appendChild(marker);
+        }
+        marker.style.left = clientX + "px";
+        marker.style.top = clientY + "px";
+        marker.style.display = "block";
+    }
+
+    function mbSteelBallHideAimMarker() {
+        if (typeof document === "undefined") return;
+        var marker = document.getElementById("goldenBallAimMarker");
+        if (marker) marker.style.display = "none";
+    }
+
+    function mbSteelBallLaunchAt(adapter, targetX, targetY) {
+        var weapon = getWeapon();
+        if (!adapter || !Array.isArray(adapter.bullets) ||
+            !weapon || (weapon.id !== "steel_ball" && weapon.isSteelBall !== true) ||
+            !mbSteelBallSkillState.aiming || mbSteelBallSkillState.concentration < 100) return false;
+
+        mbSetSteelBallSkillFight(adapter);
+        if (mbSteelBallSkillState.goldenBall || adapter.bullets.some(function (bullet) {
+            return bullet && bullet._mbGoldenSteelBall === true;
+        })) return false;
+
+        var x = Number(adapter.playerX), y = Number(adapter.playerY);
+        if (!Number.isFinite(x)) x = 200;
+        if (!Number.isFinite(y)) y = 450;
+        var tx = Math.max(0, Math.min(400, Number(targetX) || 0));
+        var ty = Math.max(0, Math.min(500, Number(targetY) || 0));
+        var dx = tx - x, dy = ty - (y - 14);
+        var length = Math.hypot(dx, dy);
+        if (!(length > 8)) {
+            if (typeof window.showFloatingText === "function") window.showFloatingText("Выбери точку подальше от игрока", "#ffd77a");
+            return false;
+        }
+
+        var speed = 13;
+        var projectile = {
+            x: x,
+            y: y - 14,
+            vx: dx / length * speed,
+            vy: dy / length * speed,
+            size: 13,
+            life: Infinity,
+            range: null,
+            color: "#ffd700",
+            damage: Math.max(1, 2 * (Number(weapon.damageMult) || 1)),
+            isBlue: false,
+            weaponId: "steel_ball",
+            isPlayerProjectile: true,
+            isSteelBall: true,
+            _mbGoldenSteelBall: true,
+            _mbGoldenBallFightKey: String(adapter.id || ""),
+            _mbGoldenBallOutsideArena: false,
+            steelBallBouncesLeft: 0,
+            steelBallHitCooldown: 0,
+            knockback: Math.max(24, Number(weapon.knockback) || 36),
+            rotation: Math.random() * Math.PI * 2,
+            _steelBallLastCheckX: x,
+            _steelBallLastCheckY: y - 14,
+            trail: []
+        };
+        if (typeof adapter.prepareGoldenBall === "function") {
+            try { adapter.prepareGoldenBall(projectile, weapon); } catch (_e) {}
+        }
+        adapter.bullets.push(projectile);
+        mbSteelBallSkillState.goldenBall = projectile;
+        mbSteelBallSkillState.concentration = 0;
+        mbSteelBallSkillState.aiming = false;
+        mbSteelBallHideAimMarker();
+        mbSteelBallSkillSerial++;
+        if (typeof window.playArenaSound === "function") {
+            try { window.playArenaSound(980, "triangle", 0.16, 0.18); } catch (_e) {}
+        }
+        if (typeof window.showFloatingText === "function") {
+            try { window.showFloatingText("🟡 ЗОЛОТОЙ ШАР!", "#ffd84d"); } catch (_e) {}
+        }
+        mbUpdateSteelBallSkillUI();
         return true;
     }
 
@@ -230,9 +355,13 @@
         var adapter = mbGetSteelBallSkillAdapter();
 
         if (!adapter) {
-            mbSteelBallSkillState.fightKey = "";
-            mbSteelBallSkillState.concentration = 0;
-            mbSteelBallSkillState.goldenBall = null;
+            // A boss can temporarily replace its combat context during a phase hand-off.
+            // Preserve the projectile and the charge unless the encounter really ended.
+            if (mbSteelBallEncounterEndedWithoutAdapter()) {
+                mbRemoveGoldenSteelBalls(null);
+                mbSteelBallSkillState.fightKey = "";
+                mbSteelBallSkillState.concentration = 0;
+            }
             if (button) button.style.display = "none";
             if (hud) hud.style.display = "none";
             return;
@@ -242,13 +371,14 @@
         if (adapter.ended === true || Number(adapter.playerHp) <= 0) {
             mbRemoveGoldenSteelBalls(adapter);
             mbSteelBallSkillState.concentration = 0;
+            mbSteelBallSkillState.fightKey = "";
             if (button) button.style.display = "none";
             if (hud) hud.style.display = "none";
             return;
         }
 
-        // Phase transitions can replace or clear the boss projectile array.
-        // Keep the same Golden Ball alive and reattach it until the encounter ends.
+        // Boss phases can replace or empty their projectile arrays. Reattach the same
+        // object every frame: it is never recreated, refunded, or reset by a phase swap.
         if (mbSteelBallSkillState.goldenBall &&
             adapter.bullets.indexOf(mbSteelBallSkillState.goldenBall) === -1) {
             adapter.bullets.push(mbSteelBallSkillState.goldenBall);
@@ -276,16 +406,23 @@
             button.disabled = charge < 100 || activeBall;
             button.textContent = activeBall
                 ? "🟡 ЗОЛОТОЙ ШАР · АКТИВЕН"
-                : (charge >= 100 ? "🟡 ЗОЛОТОЙ ШАР [F] · ГОТОВ" : "🟡 ЗОЛОТОЙ ШАР [F] · " + Math.floor(charge) + "%");
-            button.style.background = charge >= 100 && !activeBall
+                : (mbSteelBallSkillState.aiming
+                    ? "🎯 ВЫБЕРИ ТОЧКУ НА АРЕНЕ"
+                    : (charge >= 100 ? "🟡 ЗОЛОТОЙ ШАР [F] · ГОТОВ" : "🟡 ЗОЛОТОЙ ШАР [F] · " + Math.floor(charge) + "%"));
+            button.style.background = mbSteelBallSkillState.aiming
                 ? "linear-gradient(135deg,#ffe68a,#b87516)"
-                : "linear-gradient(135deg,#87672d,#493516)";
+                : (charge >= 100 && !activeBall
+                    ? "linear-gradient(135deg,#ffe68a,#b87516)"
+                    : "linear-gradient(135deg,#87672d,#493516)");
             button.style.animation = charge >= 100 && !activeBall ? "superPulse 1.8s infinite" : "none";
-            button.title = "Попадания обычным Стальным шаром заряжают концентрацию на 5%. При 100% можно выпустить бесконечный Золотой шар.";
+            button.title = mbSteelBallSkillState.aiming
+                ? "Нажми на нужную точку арены, чтобы выбрать направление. Escape отменяет прицеливание."
+                : "Попадания обычным Стальным шаром заряжают шкалу на 5%. При 100% наведи прицел и нажми на нужную точку арены.";
         }
     }
 
     window.MBUpdateSteelBallSkillUI = mbUpdateSteelBallSkillUI;
+    window.MBGetGoldenSteelBall = function () { return mbSteelBallSkillState.goldenBall; };
 
     window.MBSteelBallRegisterConcentration = function (bullet, amount) {
         if (!bullet || bullet.isSteelBall !== true || bullet._mbGoldenSteelBall === true ||
@@ -307,62 +444,54 @@
             !adapter || adapter.ended === true || Number(adapter.playerHp) <= 0) return false;
 
         mbSetSteelBallSkillFight(adapter);
-        if (mbSteelBallSkillState.concentration < 100) return false;
-        if (mbSteelBallSkillState.goldenBall || adapter.bullets.some(function (bullet) {
-            return bullet && bullet._mbGoldenSteelBall === true;
-        })) return false;
-
-        var x = Number(adapter.playerX);
-        var y = Number(adapter.playerY);
-        if (!Number.isFinite(x)) x = 200;
-        if (!Number.isFinite(y)) y = 450;
-        var targetX = Number(adapter.bossX);
-        var targetY = Number(adapter.bossY);
-        var angle = Number.isFinite(targetX) && Number.isFinite(targetY)
-            ? Math.atan2(targetY - (y - 14), targetX - x) + (Math.random() - 0.5) * 0.42
-            : (-Math.PI / 2 + (Math.random() - 0.5) * 1.0);
-        var speed = 13;
-        var projectile = {
-            x: x,
-            y: y - 14,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed,
-            size: 13,
-            life: Infinity,
-            range: null,
-            color: "#ffd700",
-            damage: Math.max(1, 2 * (Number(weapon.damageMult) || 1)),
-            isBlue: false,
-            weaponId: "steel_ball",
-            isPlayerProjectile: true,
-            isSteelBall: true,
-            _mbGoldenSteelBall: true,
-            _mbGoldenBallFightKey: String(adapter.id || ""),
-            _mbGoldenBallOutsideArena: false,
-            steelBallBouncesLeft: 0,
-            steelBallHitCooldown: 0,
-            knockback: Math.max(24, Number(weapon.knockback) || 36),
-            rotation: Math.random() * Math.PI * 2,
-            _steelBallLastCheckX: x,
-            _steelBallLastCheckY: y - 14,
-            trail: []
-        };
-        if (typeof adapter.prepareGoldenBall === "function") {
-            try { adapter.prepareGoldenBall(projectile, weapon); } catch (_e) {}
-        }
-        adapter.bullets.push(projectile);
-        mbSteelBallSkillState.goldenBall = projectile;
-        mbSteelBallSkillState.concentration = 0;
-        mbSteelBallSkillSerial++;
-        if (typeof window.playArenaSound === "function") {
-            try { window.playArenaSound(980, "triangle", 0.16, 0.18); } catch (_e) {}
-        }
-        if (typeof window.showFloatingText === "function") {
-            try { window.showFloatingText("🟡 ЗОЛОТОЙ ШАР!", "#ffd84d"); } catch (_e) {}
+        if (mbSteelBallSkillState.goldenBall || mbSteelBallSkillState.concentration < 100) return false;
+        mbSteelBallSkillState.aiming = !mbSteelBallSkillState.aiming;
+        if (mbSteelBallSkillState.aiming) {
+            if (typeof window.showFloatingText === "function") {
+                window.showFloatingText("🎯 ВЫБЕРИ НАПРАВЛЕНИЕ НАЖАТИЕМ ПО АРЕНЕ", "#ffe18a");
+            }
+        } else {
+            mbSteelBallHideAimMarker();
+            if (typeof window.showFloatingText === "function") {
+                window.showFloatingText("Прицеливание отменено", "#d9c58b");
+            }
         }
         mbUpdateSteelBallSkillUI();
         return true;
     };
+
+    if (typeof window !== "undefined" && !window.__mbGoldenSteelBallAimBound) {
+        window.__mbGoldenSteelBallAimBound = true;
+        window.addEventListener("pointermove", function (event) {
+            if (!mbSteelBallSkillState.aiming) return;
+            var point = mbSteelBallGetAimCanvasPoint(event);
+            if (!point) {
+                mbSteelBallHideAimMarker();
+                return;
+            }
+            mbSteelBallSkillState.aimX = point.x;
+            mbSteelBallSkillState.aimY = point.y;
+            mbSteelBallShowAimMarker(point.clientX, point.clientY);
+        }, true);
+        window.addEventListener("pointerdown", function (event) {
+            if (!mbSteelBallSkillState.aiming || !event || (event.button !== undefined && event.button !== 0)) return;
+            var point = mbSteelBallGetAimCanvasPoint(event);
+            if (!point) return;
+            var adapter = mbGetSteelBallSkillAdapter();
+            if (!adapter || adapter.ended === true || Number(adapter.playerHp) <= 0) return;
+            if (event.cancelable) event.preventDefault();
+            if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+            if (event.stopPropagation) event.stopPropagation();
+            mbSteelBallLaunchAt(adapter, point.x, point.y);
+        }, true);
+        window.addEventListener("keydown", function (event) {
+            if (!mbSteelBallSkillState.aiming || String(event && event.key || "") !== "Escape") return;
+            if (event.cancelable) event.preventDefault();
+            mbSteelBallSkillState.aiming = false;
+            mbSteelBallHideAimMarker();
+            mbUpdateSteelBallSkillUI();
+        }, true);
+    }
 
     if (typeof window !== "undefined" && !window.__mbGoldenSteelBallKeyBound) {
         window.__mbGoldenSteelBallKeyBound = true;
