@@ -7539,9 +7539,13 @@ function updateJohnnyTuskEscapeButton() {
     var button = document.getElementById("johnnyTuskEscapeBtn");
     if (!button) return;
     var ui = window.MBGetJohnnyTuskEscapeUiState();
-    var show = !!(isJohnnyAct4CurrentMain() &&
+    // Use the same main-card resolver as the primary SUPER button.
+    // This keeps the skill visible on both desktop and touch layouts.
+    var currentCard = getSuperMainCardForCurrentFight();
+    var show = !!(mbJohnnyTuskIsAct4CardName(currentCard) &&
         typeof arenaActive !== "undefined" && arenaActive &&
         isUniqueBossActive() === null);
+    button.classList.add("btn-super");
     var cooldown = Math.max(0, Number(ui.cooldownMs) || 0);
     var active = !!ui.active;
     var phaseAttack = typeof arenaPhase !== "undefined" && arenaPhase === "attack";
