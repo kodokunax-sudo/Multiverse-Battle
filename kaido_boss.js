@@ -359,19 +359,19 @@ function addSlash(x,y,angle,speed,size,kind) {
     _mbGEProjectile:true,_mbGEVelocityScale:1/60,life:0,hit:false});
 }
 function attackVortexSlash(now) {
-  var b=S.boss,cx=VORTEX_SLASH_CENTER_X,cy=VORTEX_SLASH_CENTER_Y,approachMs=450,rotationMs=5000;
+  var b=S.boss,cx=VORTEX_SLASH_CENTER_X,cy=VORTEX_SLASH_CENTER_Y,approachMs=450,rotationMs=S.artifactEquipped?3000:5000;
   var startX=cx+Math.cos(KAIDO_ORBIT_START_ANGLE)*KAIDO_ORBIT_RADIUS;
   var startY=cy+Math.sin(KAIDO_ORBIT_START_ANGLE)*KAIDO_ORBIT_RADIUS;
   S.attack={type:"vortexSlash",start:now,approachEnd:now+approachMs,rotateStart:now+approachMs,end:now+approachMs+rotationMs,
     cx:cx,cy:cy,angle:KAIDO_ORBIT_START_ANGLE,vortexAngle:0,originX:b.x,originY:b.y,
-    orbitStartX:startX,orbitStartY:startY,rowIndex:0,nextSlashAt:now+approachMs+1000};
-  b.moveTarget=cx;b.moveUntil=0;S.cooldowns.vortexSlash=now+(S.artifactEquipped?7000:10000);
+    orbitStartX:startX,orbitStartY:startY,rowIndex:0,nextSlashAt:now+approachMs+(S.artifactEquipped?600:1000)};
+  b.moveTarget=cx;b.moveUntil=0;if(!S.artifactEquipped)S.cooldowns.vortexSlash=now+10000;
   startSlashSound(now);
 }
 function attackRoar(now) {
-  var duration=S.thirdPhaseHybrid?3000:5000;
+  var duration=S.thirdPhaseHybrid?3000:(S.artifactEquipped?3000:5000);
   S.attack={type:"roar",start:now,end:now+duration,nextShot:now};
-  S.cooldowns.roar=now+(S.thirdPhaseHybrid?4000:6000); S.boss.shakeUntil=now+duration;
+  S.cooldowns.roar=now+(S.thirdPhaseHybrid?4000:(S.artifactEquipped?5000:6000)); S.boss.shakeUntil=now+duration;
 }
 function attackBeastWill(now){
   var thirdPhase=!!S.thirdPhaseHybrid,marks=[],MARK_RADIUS=35,MARK_SPACING=50;
@@ -1031,19 +1031,20 @@ function updateAttack(now,dt) {
       S.boss.x=a.originX+(a.orbitStartX-a.originX)*approachEase;S.boss.y=a.originY+(a.orbitStartY-a.originY)*approachEase;
       aimBossAt(a.orbitStartX,a.orbitStartY,dt);
     }else{
-      var elapsed=clamp(now-a.rotateStart,0,5000),rotationT=elapsed/5000;
-      a.angle=KAIDO_ORBIT_START_ANGLE+rotationT*Math.PI*3;
+      var rotationDuration=S.artifactEquipped?3000:5000,elapsed=clamp(now-a.rotateStart,0,rotationDuration),rotationT=elapsed/rotationDuration;
+      var orbitAngularSpeed=(Math.PI*3/5)*(S.artifactEquipped?1.4:1);
+      a.angle=KAIDO_ORBIT_START_ANGLE+(elapsed/1000)*orbitAngularSpeed;
       var movingCenter=getVortexSlashCenter(rotationT);a.cx=movingCenter.x;a.cy=movingCenter.y;
       setBossOnOrbit(a.angle,dt,1,a.cx,a.cy);
       while(now<a.end&&now>=a.nextSlashAt) {
         var boostedRow=(a.rowIndex%2)===1,rowSpeed=145*(boostedRow?1.5:1),rowSize=boostedRow?(28/1.5):28;
         for(var i=0;i<9;i++)addSlash(a.cx,a.cy,i*40*Math.PI/180,rowSpeed,rowSize,"vortexSlash");
-        a.rowIndex++;a.nextSlashAt+=1000;
+        a.rowIndex++;a.nextSlashAt+=S.artifactEquipped?600:1000;
         startSlashSound(now);
       }
     }
     if(hitCheck(S.boss.x,S.boss.y,bossRadius())){var dx=player().x-S.boss.x,dy=player().y-S.boss.y,len=Math.hypot(dx,dy)||1;player().vx+=dx/len*2;player().vy+=dy/len*2;}
-    if(now>=a.end){S.boss.moveUntil=0;S.boss.moveTarget=S.boss.x;S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
+    if(now>=a.end){S.boss.moveUntil=0;S.boss.moveTarget=S.boss.x;if(S.artifactEquipped)S.cooldowns.vortexSlash=now+4000;S.attack=null;S.nextAttackAt=now+ATTACK_PAUSE;}
   } else if(a.type==="beastWill") {
     S.boss.shakeUntil=a.end;
     while(now<a.end&&now>=a.nextWaveAt){
@@ -1089,7 +1090,7 @@ function updateAttack(now,dt) {
       var rowSpeed=[185,240.5,277.5][Math.floor(Math.random()*3)];
       var centerAngle=Math.atan2(player().y-S.boss.y,player().x-S.boss.x);
       for(var j=0;j<slashCount;j++)addSlash(S.boss.x,S.boss.y,centerAngle+(j-(slashCount-1)/2)*spread,rowSpeed,21,"roar");
-      a.nextShot+=S.thirdPhaseHybrid?600:1000;startSlashSound(now);
+      a.nextShot+=S.thirdPhaseHybrid?600:(S.artifactEquipped?700:1000);startSlashSound(now);
     }
     if(now>=a.end){S.attack=null;S.nextAttackAt=now+(S.thirdPhaseHybrid?0:ATTACK_PAUSE);}
   } else if(a.type==="rumble") {
@@ -1249,7 +1250,7 @@ function updateProjectiles(now,dt) {
     var a=S.attacks[i];a.x+=(Number(a.vx)||0)*dt;a.y+=(Number(a.vy)||0)*dt;a.life+=dt;
     if(S.artifactEquipped&&!a.parried&&tryArtifactParry(a.x,a.y,a,"slash",now)){var reflectedSpeed=Math.max(260,Math.hypot(a.vx,a.vy));a.vx=(Math.random()<.5?-1:1)*reflectedSpeed;a.vy=0;a.parried=true;a.hit=false;continue;}
     if(hitCheck(a.x,a.y,a.hitRadius||a.size*.5)&&!a.hit&&!a.parried){
-      a.hit=true;var slashDamageRate=a.kind==="roar"?(S.thirdPhaseHybrid?.01:.007):(a.kind==="vortexSlash"?.01:.005);damagePlayer(player().maxHp*slashDamageRate,true,false,a);
+      a.hit=true;var slashDamageRate=a.kind==="roar"?(S.thirdPhaseHybrid?.01:.007):(a.kind==="vortexSlash"?(S.artifactEquipped?.015:.005):.005);damagePlayer(player().maxHp*slashDamageRate,true,false,a);
     }
     if(a.hit||a.life>12||a.x<-30||a.x>430||a.y<-30||a.y>530)S.attacks.splice(i,1);
   }
