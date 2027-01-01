@@ -948,7 +948,7 @@ function updateHybridBossDodge(now){
 function drawHybridBossDodgeTrail(){
   if(!S.hybridDodgeTrail)return;
   for(var i=S.hybridDodgeTrail.length-1;i>=0;i--){var q=S.hybridDodgeTrail[i];q.life-=16.7;if(q.life<=0){S.hybridDodgeTrail.splice(i,1);continue;}
-    ctx.save();ctx.globalAlpha=clamp(q.life/260,0,1)*.34;ctx.fillStyle="#ff2638";ctx.shadowColor="#ff2638";ctx.shadowBlur=10;ctx.beginPath();ctx.arc(q.x,q.y,THIRD_PHASE_BOSS_SIZE*.9,0,Math.PI*2);ctx.fill();ctx.restore();}
+    ctx.save();ctx.globalAlpha=clamp(q.life/260,0,1)*.34;ctx.fillStyle="#ff2638";ctx.shadowColor="#ff2638";ctx.shadowBlur=10;ctx.beginPath();ctx.arc(q.x,q.y,THIRD_PHASE_BOSS_SIZE*.36,0,Math.PI*2);ctx.fill();ctx.restore();}
 }
 function drawHybridBossDodgeCharges(){
   if(!S.thirdPhaseHybrid||!S.artifactEquipped)return;
@@ -1349,7 +1349,7 @@ function drawOwnEffects(dt){
   for(i=S.texts.length-1;i>=0;i--){q=S.texts[i];q.life-=dt;if(q.life<=0){S.texts.splice(i,1);continue;}q.y-=35*dt;text(q.text,q.x,q.y,12,q.color);}
   for(i=S.rings.length-1;i>=0;i--){q=S.rings[i];q.life-=dt;q.r+=q.speed*dt;if(q.life<=0){S.rings.splice(i,1);continue;}ctx.save();ctx.strokeStyle=q.color;ctx.globalAlpha=Math.min(1,q.life*2);ctx.lineWidth=q.width;ctx.beginPath();ctx.arc(q.x,q.y,q.r,0,Math.PI*2);ctx.stroke();ctx.restore();}
   if(S.flash>0){ctx.save();ctx.globalAlpha=Math.min(.25,S.flash/40);ctx.fillStyle=S.flashColor;ctx.fillRect(0,0,400,500);ctx.restore();S.flash=Math.max(0,S.flash-dt*60);}
-  drawArtifactSlashes();drawKenTrail();drawHybridBossDodgeTrail();drawArtifactSkillDots();
+  drawArtifactSlashes();drawKenTrail();drawArtifactSkillDots();
 }
 
 function drawBeastWillEffects(now){
@@ -1515,6 +1515,7 @@ function render(timestamp) {
       var hurtVisible=(S.thirdPhaseHurtUntil||0)>now||now-(S.lastDamageAt||0)<260;
       var bossKey=S.thirdPhaseHybrid?((hurtVisible&&images.hybridHurt&&images.hybridHurt.complete&&images.hybridHurt.naturalWidth)?"hybridHurt":"hybrid"):(S.dragon?((hurtVisible&&images.dragonHurt&&images.dragonHurt.complete&&images.dragonHurt.naturalWidth)?"dragonHurt":"dragon"):"base"),size=S.thirdPhaseHybrid?THIRD_PHASE_BOSS_SIZE:(S.dragon?132:70);
       var drawBossX=S.boss.x+(now<(S.boss.shakeUntil||0)?(Math.random()-.5)*8:0)+(S.shake>0?(Math.random()-.5)*S.shake:0);S.shake=Math.max(0,S.shake-dt*30);
+      drawHybridBossDodgeTrail();
       if(S.crackAt&&now-S.crackAt<1800)image("crack",drawBossX-52,S.boss.y-5,104,104,now-S.crackAt<900?1:clamp(2-(now-S.crackAt)/900,0,1));
       if(!(S.phase==="transform"&&transformElapsed>=0&&transformElapsed<1000)){
         if(!image(bossKey,drawBossX-size/2,S.boss.y-size/2,size,size,S.boss.alpha,S.boss.angle)){ctx.fillStyle="#a66c35";ctx.beginPath();ctx.arc(drawBossX,S.boss.y,size/2,0,Math.PI*2);ctx.fill();}
