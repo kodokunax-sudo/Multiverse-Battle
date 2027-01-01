@@ -7772,7 +7772,7 @@ function renderJohnnyTuskEscape(canvasContext, context) {
     var state = _superState && _superState.johnnyTuskEscape;
     if (!canvasContext || !context || !state ||
         String(context.type || "arena") !== state.contextType ||
-        state.phase === "escaped" || !isJohnnyAct4CurrentMain()) return;
+        !isJohnnyAct4CurrentMain()) return;
 
     var radius = Math.max(4, Number(context.getHeartSize && context.getHeartSize()) || 12);
     var bounds = mbJohnnyTuskEscapeGetBounds(context, radius) || state.bounds;
