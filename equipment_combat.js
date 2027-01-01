@@ -14,27 +14,94 @@
     if (window._equipmentCombatLoaded) return;
     window._equipmentCombatLoaded = true;
 
-    // Animated sword projectile model, registered in loading_screen.js.
-    var equipmentSwordSlashImage = null;
-    function getEquipmentSwordSlashImage() {
-        var path = "Model/20270101_153155.gif";
-        try {
-            if (typeof window.getPreloadedImage === "function") {
-                var preloaded = window.getPreloadedImage("swordSlashModel", encodeURI(path));
-                if (preloaded) equipmentSwordSlashImage = preloaded;
+    // Native DOM GIF sprites are used instead of drawing an animated GIF into
+    // canvas: some mobile browsers keep returning the first GIF frame to drawImage.
+    var equipmentSwordSlashOverlays = new Set();
+    var equipmentSwordSlashCleanupTimer = null;
+
+    function cleanupEquipmentSwordSlashOverlays() {
+        var now = (typeof performance !== "undefined" ? performance.now() : Date.now());
+        equipmentSwordSlashOverlays.forEach(function(entry) {
+            if (!entry || now - entry.lastSeenAt > 180) {
+                if (entry && entry.image && entry.image.parentNode) entry.image.parentNode.removeChild(entry.image);
+                if (entry && entry.bullet) {
+                    entry.bullet._mbSwordSlashOverlay = null;
+                    entry.bullet._mbSwordSlashOverlayEntry = null;
+                }
+                equipmentSwordSlashOverlays.delete(entry);
             }
-            if (!equipmentSwordSlashImage) {
-                equipmentSwordSlashImage = new Image();
-                equipmentSwordSlashImage.decoding = "async";
-                equipmentSwordSlashImage.src = encodeURI(path);
-            }
-        } catch (_swordImageError) {
-            return null;
+        });
+        if (!equipmentSwordSlashOverlays.size && equipmentSwordSlashCleanupTimer !== null) {
+            clearInterval(equipmentSwordSlashCleanupTimer);
+            equipmentSwordSlashCleanupTimer = null;
         }
-        return equipmentSwordSlashImage &&
-            equipmentSwordSlashImage.complete &&
-            Number(equipmentSwordSlashImage.naturalWidth || equipmentSwordSlashImage.width) > 0
-            ? equipmentSwordSlashImage : null;
+    }
+
+    function drawAnimatedEquipmentSwordSlash(renderCtx, bullet) {
+        var canvas = renderCtx && renderCtx.canvas;
+        if (!canvas || !document || !document.body) return false;
+
+        var entry = bullet._mbSwordSlashOverlayEntry;
+        if (!entry || !entry.image || !entry.image.isConnected) {
+            var image = document.createElement("img");
+            image.src = "Model/20270101_153155.gif";
+            image.alt = "";
+            image.draggable = false;
+            image.decoding = "async";
+            image.setAttribute("aria-hidden", "true");
+            image.style.position = "fixed";
+            image.style.display = "block";
+            image.style.pointerEvents = "none";
+            image.style.padding = "0";
+            image.style.margin = "0";
+            image.style.border = "0";
+            image.style.maxWidth = "none";
+            image.style.maxHeight = "none";
+            image.style.objectFit = "fill";
+            image.style.transformOrigin = "center center";
+            image.style.zIndex = "20";
+            image.style.willChange = "left, top, transform";
+            document.body.appendChild(image);
+
+            entry = { image: image, bullet: bullet, lastSeenAt: 0 };
+            bullet._mbSwordSlashOverlay = image;
+            bullet._mbSwordSlashOverlayEntry = entry;
+            equipmentSwordSlashOverlays.add(entry);
+            if (equipmentSwordSlashCleanupTimer === null) {
+                equipmentSwordSlashCleanupTimer = setInterval(cleanupEquipmentSwordSlashOverlays, 100);
+            }
+        }
+
+        var rect = canvas.getBoundingClientRect();
+        var canvasWidth = Math.max(1, Number(canvas.width) || 400);
+        var canvasHeight = Math.max(1, Number(canvas.height) || 500);
+        var matrix = typeof renderCtx.getTransform === "function" ? renderCtx.getTransform() : null;
+        var localX = Number(bullet.x) || 0;
+        var localY = Number(bullet.y) || 0;
+        var pixelX = matrix ? matrix.a * localX + matrix.c * localY + matrix.e : localX;
+        var pixelY = matrix ? matrix.b * localX + matrix.d * localY + matrix.f : localY;
+        var scaleX = matrix ? Math.hypot(matrix.a, matrix.b) : 1;
+        var scaleY = matrix ? Math.hypot(matrix.c, matrix.d) : 1;
+        var sx = rect.width / canvasWidth;
+        var sy = rect.height / canvasHeight;
+        var radius = Math.max(18, Math.min(29, Number(bullet.size) || 22));
+        var logicalWidth = Math.max(58, Math.min(82, radius * 3.35));
+        var aspect = 255 / 283;
+        var width = logicalWidth * scaleX * sx;
+        var height = logicalWidth * aspect * scaleY * sy;
+        var vx = Number(bullet.vx) || 0;
+        var vy = Number(bullet.vy) || -1;
+        var screenVx = matrix ? matrix.a * vx + matrix.c * vy : vx;
+        var screenVy = matrix ? matrix.b * vx + matrix.d * vy : vy;
+        var angle = Math.atan2(screenVy, screenVx) + Math.PI / 2;
+
+        entry.image.style.left = (rect.left + pixelX * sx - width / 2) + "px";
+        entry.image.style.top = (rect.top + pixelY * sy - height / 2) + "px";
+        entry.image.style.width = width + "px";
+        entry.image.style.height = height + "px";
+        entry.image.style.transform = "rotate(" + angle + "rad)";
+        entry.lastSeenAt = (typeof performance !== "undefined" ? performance.now() : Date.now());
+        return true;
     }
 
     function getWeapon() {
@@ -452,43 +519,9 @@
         }
         if (bullet.isMeleeWave !== true) return false;
 
-        // Draw the exact preloaded animated model from Model/20270101_153155.gif.
-        var slashImage = getEquipmentSwordSlashImage();
-        if (slashImage) {
-            var angle = Math.atan2(Number(bullet.vy) || -1, Number(bullet.vx) || 0);
-            var radius = Math.max(18, Math.min(29, Number(bullet.size) || 22));
-            var slashWidth = Math.max(58, Math.min(82, radius * 3.35));
-            var slashHeight = slashWidth * (slashImage.naturalHeight / slashImage.naturalWidth);
-            renderCtx.save();
-            renderCtx.translate(Number(bullet.x) || 0, Number(bullet.y) || 0);
-            renderCtx.rotate(angle + Math.PI / 2);
-            renderCtx.globalAlpha = 1;
-            renderCtx.imageSmoothingEnabled = true;
-            renderCtx.imageSmoothingQuality = "high";
-            renderCtx.drawImage(slashImage, -slashWidth / 2, -slashHeight / 2, slashWidth, slashHeight);
-            renderCtx.restore();
-        } else {
-            // Visible fallback only while the GIF is still loading.
-            var fallbackAngle = Math.atan2(Number(bullet.vy) || -1, Number(bullet.vx) || 0);
-            renderCtx.save();
-            renderCtx.translate(Number(bullet.x) || 0, Number(bullet.y) || 0);
-            renderCtx.rotate(fallbackAngle + Math.PI / 2);
-            renderCtx.strokeStyle = "rgba(190,198,208,0.9)";
-            renderCtx.lineWidth = 5;
-            renderCtx.lineCap = "round";
-            renderCtx.beginPath();
-            renderCtx.moveTo(-25, 10);
-            renderCtx.quadraticCurveTo(-3, -15, 25, -5);
-            renderCtx.stroke();
-            renderCtx.strokeStyle = "#f4f6fa";
-            renderCtx.lineWidth = 1.5;
-            renderCtx.beginPath();
-            renderCtx.moveTo(-23, 8);
-            renderCtx.quadraticCurveTo(-2, -12, 22, -5);
-            renderCtx.stroke();
-            renderCtx.restore();
-        }
-        return true;
+        // Use the original animated GIF as an on-screen DOM image so its native
+        // four-frame animation keeps running on browsers that freeze GIFs on canvas.
+        return drawAnimatedEquipmentSwordSlash(renderCtx, bullet);
     };
 
     // Слэш продолжает лететь после столкновения; каждый блок получает одну независимую попытку 8%.
