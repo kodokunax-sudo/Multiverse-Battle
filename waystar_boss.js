@@ -2805,7 +2805,8 @@ window.setupWaystarSpareDialog = setupWaystarSpareDialog;
 window.damageWaystarBoss = function(dmg) {
     if (waystarState !== "phase1") return;
     var amount = Math.max(0, Number(dmg) || 0);
-    if (typeof window.MBKarsApplyDamageBonus === "function") amount = window.MBKarsApplyDamageBonus(amount);
+    if (window.__mbJohnnyTuskExactBossDamage !== true &&
+        typeof window.MBKarsApplyDamageBonus === "function") amount = window.MBKarsApplyDamageBonus(amount);
     var waystarApiHpBefore = Math.max(0, Number(waystarBossHp) || 0);
     waystarBossHp = Math.max(0, waystarBossHp - amount);
     var waystarApiApplied = Math.max(0, waystarApiHpBefore - Math.max(0, Number(waystarBossHp) || 0));
