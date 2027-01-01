@@ -945,7 +945,7 @@ function chooseAttack(now) {
   // В третьей фазе Рёв с ударными волнами гарантированно следующий,
   // когда закончилась текущая атака и игрок находится на верхней половине.
   if(thirdPhase&&player().y<250){start("rumble",attackRumble);return;}
-  if(thirdPhase&&now>=(S.cooldowns.furiousFlame||0)&&Math.random()<.30){start("furiousFlame",attackThirdPhaseFuriousFlame);return;}
+  if(thirdPhase&&!S.hybridDodge&&now>=(S.cooldowns.furiousFlame||0)&&Math.random()<.30){start("furiousFlame",attackThirdPhaseFuriousFlame);return;}
   if(thirdPhase){
     var thirdAttackRoll=Math.random()*100;
     if(thirdAttackRoll<30&&now>=(S.cooldowns.thirdVortex||0)){start("thirdVortex",function(t){attackThirdPhaseMaceWindup("thirdVortexWindup",t);});return;}
