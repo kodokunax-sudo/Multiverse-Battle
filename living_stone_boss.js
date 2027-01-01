@@ -4835,6 +4835,9 @@ function drawLivingStonePlayer() {
         livingStonePlayer.y = gurrenRider.y;
     }
     var p = livingStonePlayer;
+    var tuskEscapeContextType = window.livingStoneSuperActive === true ? "stoneSuper" : "stone";
+    if (typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
+        window.MBJohnnyTuskEscapeNeedsForeground(tuskEscapeContextType)) return;
     if (!rageHeartSequence && livingStoneInvulnTimer > 0 &&
         Math.floor(livingStoneInvulnTimer / 4) % 2 === 0) return;
     // During the shared Prime chase, draw the real Star only when it is not mounted as a vehicle.
