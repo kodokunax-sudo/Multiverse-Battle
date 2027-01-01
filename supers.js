@@ -7490,7 +7490,7 @@ var MB_JOHNNY_TUSK_ESCAPE_COOLDOWN_MS = 45000;
 var MB_JOHNNY_TUSK_ESCAPE_OPENING_MS = 780;
 var MB_JOHNNY_TUSK_OUTSIDE_LIMIT_MS = 4000;
 var MB_JOHNNY_TUSK_ACT3_TELEPORT_WINDUP_MS = 500;
-var MB_JOHNNY_TUSK_OUTSIDE_DEPTH = 120;
+var MB_JOHNNY_TUSK_OUTSIDE_DEPTH = 600;
 var MB_JOHNNY_TUSK_ESCAPE_GATE_HALF = 48;
 
 function mbJohnnyTuskEscapeGetContext() {
@@ -8337,32 +8337,149 @@ window.MBJohnnyTuskEscapeGetVisiblePlayerPosition = function (contextType, x, y,
     var state = _superState && _superState.johnnyTuskEscape;
     if (!state || state.contextType !== String(contextType || "") ||
         (state.phase !== "escaped" && state.phase !== "returning")) return { x: x, y: y };
-
-    var visibleX = Number(x), visibleY = Number(y);
-    var r = Math.max(4, Number(radius) || 12);
-    var bounds = state.bounds;
-    if (!Number.isFinite(visibleX) || !Number.isFinite(visibleY) || !bounds) return null;
-
-    // Do not pin the player to the arena's inner collision edge. The arena fills
-    // the canvas, so project the exterior path through the viewport edge instead.
-    // The real physics coordinates remain untouched; only the draw coordinate moves.
-    var outsideDepth = 0;
-    var visibleOutwardShift = Math.min(5, Math.max(2, r * 0.35));
-    if (state.side === "left") {
-        outsideDepth = Math.max(0, Number(bounds.left) - visibleX);
-        visibleX = -visibleOutwardShift * Math.min(1, outsideDepth / MB_JOHNNY_TUSK_OUTSIDE_DEPTH);
-    } else if (state.side === "right") {
-        outsideDepth = Math.max(0, visibleX - Number(bounds.right));
-        visibleX = 400 + visibleOutwardShift * Math.min(1, outsideDepth / MB_JOHNNY_TUSK_OUTSIDE_DEPTH);
-    } else if (state.side === "top") {
-        outsideDepth = Math.max(0, Number(bounds.top) - visibleY);
-        visibleY = -visibleOutwardShift * Math.min(1, outsideDepth / MB_JOHNNY_TUSK_OUTSIDE_DEPTH);
-    } else if (state.side === "bottom") {
-        outsideDepth = Math.max(0, visibleY - Number(bounds.bottom));
-        visibleY = 500 + visibleOutwardShift * Math.min(1, outsideDepth / MB_JOHNNY_TUSK_OUTSIDE_DEPTH);
-    }
-    return { x: visibleX, y: visibleY };
+    var px = Number(x), py = Number(y);
+    if (!Number.isFinite(px) || !Number.isFinite(py)) return null;
+    // The player is rendered at the real world position. A separate transparent
+    // DOM canvas extends beyond the arena canvas so the sprite is not clipped.
+    return { x: px, y: py };
 };
+function mbJohnnyTuskEscapeHideExternalPlayer() {
+    var overlay = window.__mbJohnnyTuskEscapeExternalCanvas;
+    if (overlay) overlay.style.display = "none";
+}
+
+window.MBDrawJohnnyTuskEscapeExternalPlayer = function (context) {
+    var state = _superState && _superState.johnnyTuskEscape;
+    var isEscaped = !!(state && (state.phase === "escaped" || state.phase === "returning") &&
+        isJohnnyAct4CurrentMain());
+    if (!isEscaped) {
+        mbJohnnyTuskEscapeHideExternalPlayer();
+        return false;
+    }
+
+    var ctxB = context || (typeof getBossContext === "function" ? getBossContext() : null);
+    if (!ctxB || String(ctxB.type || "") !== String(state.contextType || "")) {
+        mbJohnnyTuskEscapeHideExternalPlayer();
+        return false;
+    }
+
+    var arenaCanvas = document.getElementById("arenaCanvas");
+    if (!arenaCanvas || !arenaCanvas.getBoundingClientRect) {
+        mbJohnnyTuskEscapeHideExternalPlayer();
+        return false;
+    }
+    var rect = arenaCanvas.getBoundingClientRect();
+    var logicalWidth = Number(arenaCanvas.width) || 400;
+    var logicalHeight = Number(arenaCanvas.height) || 500;
+    var scaleX = (Number(arenaCanvas.clientWidth) || logicalWidth) / logicalWidth;
+    var scaleY = (Number(arenaCanvas.clientHeight) || logicalHeight) / logicalHeight;
+    if (!(rect.width > 0) || !(rect.height > 0) || !(scaleX > 0) || !(scaleY > 0)) {
+        mbJohnnyTuskEscapeHideExternalPlayer();
+        return false;
+    }
+
+    var x = Number(ctxB.getHeartX()), y = Number(ctxB.getHeartY());
+    var size = Math.max(5, Number(ctxB.getHeartSize && ctxB.getHeartSize()) || 12);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+        mbJohnnyTuskEscapeHideExternalPlayer();
+        return false;
+    }
+
+    var overlay = window.__mbJohnnyTuskEscapeExternalCanvas;
+    if (!overlay) {
+        overlay = document.createElement("canvas");
+        overlay.id = "mbJohnnyTuskEscapeExternalCanvas";
+        overlay.setAttribute("aria-hidden", "true");
+        overlay.style.position = "fixed";
+        overlay.style.pointerEvents = "none";
+        overlay.style.margin = "0";
+        overlay.style.padding = "0";
+        overlay.style.border = "0";
+        overlay.style.borderRadius = "0";
+        overlay.style.background = "transparent";
+        overlay.style.boxShadow = "none";
+        overlay.style.maxWidth = "none";
+        overlay.style.maxHeight = "none";
+        overlay.style.transform = "none";
+        overlay.style.zIndex = "2147483000";
+        document.body.appendChild(overlay);
+        window.__mbJohnnyTuskEscapeExternalCanvas = overlay;
+    }
+
+    var logicalOverlaySize = 64;
+    var dpr = Math.max(1, Math.min(3, Number(window.devicePixelRatio) || 1));
+    var cssWidth = logicalOverlaySize * scaleX;
+    var cssHeight = logicalOverlaySize * scaleY;
+    var backingWidth = Math.max(1, Math.round(cssWidth * dpr));
+    var backingHeight = Math.max(1, Math.round(cssHeight * dpr));
+    if (overlay.width !== backingWidth) overlay.width = backingWidth;
+    if (overlay.height !== backingHeight) overlay.height = backingHeight;
+
+    var contentLeft = rect.left + (Number(arenaCanvas.clientLeft) || 0);
+    var contentTop = rect.top + (Number(arenaCanvas.clientTop) || 0);
+    overlay.style.left = (contentLeft + x * scaleX - cssWidth / 2) + "px";
+    overlay.style.top = (contentTop + y * scaleY - cssHeight / 2) + "px";
+    overlay.style.width = cssWidth + "px";
+    overlay.style.height = cssHeight + "px";
+    overlay.style.display = "block";
+
+    var overlayCtx = overlay.getContext("2d");
+    if (!overlayCtx) {
+        mbJohnnyTuskEscapeHideExternalPlayer();
+        return false;
+    }
+    overlayCtx.setTransform(dpr * scaleX, 0, 0, dpr * scaleY,
+        dpr * logicalOverlaySize / 2 * scaleX,
+        dpr * logicalOverlaySize / 2 * scaleY);
+    overlayCtx.clearRect(-logicalOverlaySize / 2, -logicalOverlaySize / 2,
+        logicalOverlaySize, logicalOverlaySize);
+    overlayCtx.save();
+    overlayCtx.globalAlpha = 1;
+    overlayCtx.globalCompositeOperation = "source-over";
+    overlayCtx.shadowColor = "#ff91d2";
+    overlayCtx.shadowBlur = 8;
+    overlayCtx.strokeStyle = "rgba(255,224,246,.98)";
+    overlayCtx.lineWidth = 1.6;
+    overlayCtx.beginPath();
+    overlayCtx.arc(0, 0, size + 2.5, 0, Math.PI * 2);
+    overlayCtx.stroke();
+
+    var drawn = false;
+    if (typeof window.drawSecretHeartTexture === "function") {
+        try {
+            drawn = window.drawSecretHeartTexture(overlayCtx, 0, 0, size,
+                "Джонни Джостар (Tusk Act 4)", {
+                    rotation: 0,
+                    facingRight: state.side !== "right",
+                    moving: true,
+                    damaged: false
+                }) !== false;
+        } catch (_e) {}
+    }
+    if (!drawn) {
+        overlayCtx.shadowColor = "#ff79bf";
+        overlayCtx.shadowBlur = 8;
+        overlayCtx.fillStyle = "#ff9bcf";
+        overlayCtx.strokeStyle = "#ffe4f2";
+        overlayCtx.lineWidth = 1.4;
+        overlayCtx.beginPath();
+        overlayCtx.moveTo(0, size * 0.62);
+        overlayCtx.bezierCurveTo(-size * 0.28, size * 0.35, -size, -size * 0.1, -size * 0.78, -size * 0.62);
+        overlayCtx.bezierCurveTo(-size * 0.55, -size * 1.05, -size * 0.12, -size * 0.93, 0, -size * 0.48);
+        overlayCtx.bezierCurveTo(size * 0.14, -size * 0.95, size * 0.75, -size * 1.04, size * 0.9, -size * 0.52);
+        overlayCtx.bezierCurveTo(size * 1.08, -size * 0.02, size * 0.28, size * 0.42, 0, size * 0.62);
+        overlayCtx.closePath();
+        overlayCtx.fill();
+        overlayCtx.stroke();
+    }
+    if (typeof window.MBDrawGurrenHeadDrill === "function" &&
+        typeof _superState !== "undefined" && _superState.gurrenTransformed) {
+        try { window.MBDrawGurrenHeadDrill(overlayCtx, 0, 0, 1); } catch (_e) {}
+    }
+    overlayCtx.restore();
+    return true;
+};
+
 
 window.MBDrawJohnnyTuskEscapePlayerOverlay = function (targetCtx, contextType) {
     if (!targetCtx || !window.MBJohnnyTuskEscapeNeedsForeground(contextType)) return false;
@@ -8422,7 +8539,16 @@ function renderJohnnyTuskEscape(targetCtx, ctxB) {
     if (!targetCtx || !ctxB) return;
     var state = _superState && _superState.johnnyTuskEscape;
     if (!state || state.contextType !== String(ctxB.type || "") ||
-        !isJohnnyAct4CurrentMain()) return;
+        !isJohnnyAct4CurrentMain()) {
+        mbJohnnyTuskEscapeHideExternalPlayer();
+        return;
+    }
+
+    if (state.phase === "escaped" || state.phase === "returning") {
+        window.MBDrawJohnnyTuskEscapeExternalPlayer(ctxB);
+    } else {
+        mbJohnnyTuskEscapeHideExternalPlayer();
+    }
 
     if (state.phase === "returning") {
         mbJohnnyTuskEscapeDrawLocalBoundary(targetCtx, state, 1);
@@ -8635,6 +8761,7 @@ function tickSupers(deltaSeconds) {
     try { if (typeof window.MBUpdateSteelBallSkillUI === "function") window.MBUpdateSteelBallSkillUI(); } catch (_e) {}
     var ctxB = getBossContext();
     if (!ctxB) {
+        mbJohnnyTuskEscapeHideExternalPlayer();
         _superState.johnnyTuskProjectile = null;
         _superState.johnnyTuskMark = null;
         _superState.johnnyTuskAim = null;
