@@ -7344,6 +7344,71 @@ function renderJohnnyTuskEffects(targetCtx, ctxB) {
         targetCtx.translate(projectile.x, projectile.y);
         targetCtx.rotate(Math.atan2(projectile.dirY, projectile.dirX) + Math.PI / 2);
         targetCtx.rotate(projectile.rotation);
+
+        // Голубая спираль вокруг ногтя: концентрические кольца и закрученная внутренняя линия.
+        // Вращается вместе с самим снарядом, не меняя его хитбокс и траекторию.
+        targetCtx.save();
+        targetCtx.translate(0, -3);
+        targetCtx.globalCompositeOperation = "lighter";
+        targetCtx.globalAlpha = 0.88;
+        targetCtx.strokeStyle = "#70efff";
+        targetCtx.lineWidth = 2.2;
+        targetCtx.shadowColor = "#42cfff";
+        targetCtx.shadowBlur = 7;
+        targetCtx.beginPath();
+        targetCtx.ellipse(0, 0, 15, 11.5, 0, 0, Math.PI * 2);
+        targetCtx.stroke();
+
+        targetCtx.globalAlpha = 0.62;
+        targetCtx.strokeStyle = "#438dff";
+        targetCtx.lineWidth = 1.7;
+        targetCtx.beginPath();
+        targetCtx.ellipse(0, 0, 10.5, 7.8, Math.PI / 5, 0, Math.PI * 2);
+        targetCtx.stroke();
+
+        targetCtx.globalAlpha = 0.96;
+        targetCtx.strokeStyle = "#b8ffff";
+        targetCtx.lineWidth = 2.3;
+        targetCtx.shadowBlur = 5;
+        targetCtx.beginPath();
+        for (var spiralStep = 0; spiralStep <= 48; spiralStep++) {
+            var spiralT = spiralStep / 48;
+            var spiralAngle = spiralT * Math.PI * 3.35 - projectile.rotation * 0.32;
+            var spiralRadius = 1.2 + spiralT * 11.2;
+            var spiralX = Math.cos(spiralAngle) * spiralRadius;
+            var spiralY = Math.sin(spiralAngle) * spiralRadius * 0.76;
+            if (spiralStep === 0) targetCtx.moveTo(spiralX, spiralY);
+            else targetCtx.lineTo(spiralX, spiralY);
+        }
+        targetCtx.stroke();
+
+        // Тонкий золотистый сегмент связывает спираль с эффектом Бесконечного вращения.
+        targetCtx.globalAlpha = 0.84;
+        targetCtx.strokeStyle = "#ffc56b";
+        targetCtx.lineWidth = 1.6;
+        targetCtx.shadowColor = "#ffb84d";
+        targetCtx.shadowBlur = 4;
+        targetCtx.beginPath();
+        targetCtx.ellipse(0, 0, 17.2, 13.2, projectile.rotation * 0.12, -0.85, 0.9);
+        targetCtx.stroke();
+
+        // Небольшие золотые искры по краю спирали.
+        for (var spiralSpark = 0; spiralSpark < 3; spiralSpark++) {
+            var sparkAngle = projectile.rotation * 0.28 + spiralSpark * Math.PI * 2 / 3;
+            var sparkX = Math.cos(sparkAngle) * 17;
+            var sparkY = Math.sin(sparkAngle) * 12.5;
+            targetCtx.globalAlpha = 0.9;
+            targetCtx.fillStyle = "#ffe17b";
+            targetCtx.beginPath();
+            targetCtx.moveTo(sparkX, sparkY - 2.8);
+            targetCtx.lineTo(sparkX + 1.5, sparkY);
+            targetCtx.lineTo(sparkX, sparkY + 2.8);
+            targetCtx.lineTo(sparkX - 1.5, sparkY);
+            targetCtx.closePath();
+            targetCtx.fill();
+        }
+        targetCtx.restore();
+
         targetCtx.shadowColor = "#ffe68d";
         targetCtx.shadowBlur = 16;
         var nailGradient = targetCtx.createLinearGradient(-5, 0, 5, 0);
