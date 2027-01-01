@@ -7546,10 +7546,12 @@ function mbJohnnyTuskEscapeIsOutsideSide(side, x, y, bounds) {
 }
 
 function mbJohnnyTuskEscapeIsInsideSide(side, x, y, bounds) {
-    if (side === "left") return x >= bounds.left;
-    if (side === "right") return x <= bounds.right;
-    if (side === "top") return y >= bounds.top;
-    return y <= bounds.bottom;
+    // Re-entry must land inside the arena span, not jump across the whole field
+    // and accidentally count as a crossing through the opposite wall.
+    if (side === "left" || side === "right") {
+        return x >= bounds.left && x <= bounds.right;
+    }
+    return y >= bounds.top && y <= bounds.bottom;
 }
 
 function mbJohnnyTuskEscapeIsWithinGate(state, side, x, y, radius) {
