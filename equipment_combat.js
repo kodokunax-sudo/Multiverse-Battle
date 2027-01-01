@@ -63,9 +63,11 @@
         if (!weapon) return null;
 
         let isSteelBall = weapon.id === "steel_ball" || weapon.isSteelBall === true;
-        let rate = isSteelBall || weapon.fixedShootRate === true
-            ? Math.max(1, Math.floor(Number(weapon.shootRate) || 30))
-            : (weapon.shootRate || 12);
+        let rate = isSteelBall
+            ? 24
+            : (weapon.fixedShootRate === true
+                ? Math.max(1, Math.floor(Number(weapon.shootRate) || 12))
+                : (weapon.shootRate || 12));
 
         // Ярость — быстрее при низком HP. Фиксированный темп особого оружия не меняем.
         if (!isSteelBall && weapon.legendaryPerk === "rageSpeed" && playerHp !== undefined && playerMaxHp !== undefined && playerMaxHp > 0) {
@@ -103,7 +105,7 @@
                 size: isSteelBall ? 11 : (isSniper ? 7 : (isMelee ? 22 : 5)),
                 life: isSteelBall ? 420 : (isMelee ? Math.max(1, Math.ceil(250 / speed)) : 120),
                 range: isMelee ? 250 : null,
-                color: isSteelBall ? "#c7d0d8" : (isLegendary ? "#ffd700" : (isMelee ? "#ff8844" : "#ffdd00")),
+                color: isSteelBall ? "#39d353" : (isLegendary ? "#ffd700" : (isMelee ? "#ff8844" : "#ffdd00")),
                 damage: 2 * dmgMult,
                 isBlue: false,
                 weaponId: weapon.id
@@ -111,7 +113,7 @@
 
             if (isSteelBall) {
                 bullet.isSteelBall = true;
-                bullet.steelBallBouncesLeft = 2 + Math.floor(Math.random() * 4);
+                bullet.steelBallBouncesLeft = 2 + Math.floor(Math.random() * 5);
                 bullet.steelBallHitCooldown = 0;
                 bullet.knockback = Math.max(24, Number(weapon.knockback) || 36);
                 bullet.rotation = Math.random() * Math.PI * 2;
@@ -228,18 +230,19 @@
             renderCtx.translate(Number(bullet.x) || 0, Number(bullet.y) || 0);
             renderCtx.rotate(Number(bullet.rotation) || 0);
             var ballGradient = renderCtx.createRadialGradient(-ballRadius * 0.32, -ballRadius * 0.38, 1, 0, 0, ballRadius);
-            ballGradient.addColorStop(0, "#ffffff");
-            ballGradient.addColorStop(0.28, "#e5ebf0");
-            ballGradient.addColorStop(0.68, "#8d9aa5");
-            ballGradient.addColorStop(1, "#39434c");
+            ballGradient.addColorStop(0, "#effff1");
+            ballGradient.addColorStop(0.22, "#a9f5b5");
+            ballGradient.addColorStop(0.5, "#36c957");
+            ballGradient.addColorStop(0.78, "#168b38");
+            ballGradient.addColorStop(1, "#075322");
             renderCtx.fillStyle = ballGradient;
             renderCtx.beginPath();
             renderCtx.arc(0, 0, ballRadius, 0, Math.PI * 2);
             renderCtx.fill();
-            renderCtx.strokeStyle = "#eef3f7";
+            renderCtx.strokeStyle = "#c8ffd2";
             renderCtx.lineWidth = 1.25;
             renderCtx.stroke();
-            renderCtx.fillStyle = "rgba(255,255,255,0.82)";
+            renderCtx.fillStyle = "rgba(240,255,242,0.9)";
             renderCtx.beginPath();
             renderCtx.ellipse(-ballRadius * 0.28, -ballRadius * 0.32, ballRadius * 0.24, ballRadius * 0.15, -0.55, 0, Math.PI * 2);
             renderCtx.fill();
