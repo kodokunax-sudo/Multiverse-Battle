@@ -8337,13 +8337,30 @@ window.MBJohnnyTuskEscapeGetVisiblePlayerPosition = function (contextType, x, y,
     var state = _superState && _superState.johnnyTuskEscape;
     if (!state || state.contextType !== String(contextType || "") ||
         (state.phase !== "escaped" && state.phase !== "returning")) return { x: x, y: y };
-    var r = Math.max(4, Number(radius) || 12);
+
     var visibleX = Number(x), visibleY = Number(y);
-    if (!Number.isFinite(visibleX) || !Number.isFinite(visibleY)) return null;
-    if (state.side === "left") visibleX = Math.max(r + 2, visibleX);
-    else if (state.side === "right") visibleX = Math.min(400 - r - 2, visibleX);
-    else if (state.side === "top") visibleY = Math.max(r + 2, visibleY);
-    else visibleY = Math.min(500 - r - 2, visibleY);
+    var r = Math.max(4, Number(radius) || 12);
+    var bounds = state.bounds;
+    if (!Number.isFinite(visibleX) || !Number.isFinite(visibleY) || !bounds) return null;
+
+    // Do not pin the player to the arena's inner collision edge. The arena fills
+    // the canvas, so project the exterior path through the viewport edge instead.
+    // The real physics coordinates remain untouched; only the draw coordinate moves.
+    var outsideDepth = 0;
+    var visibleOutwardShift = Math.min(5, Math.max(2, r * 0.35));
+    if (state.side === "left") {
+        outsideDepth = Math.max(0, Number(bounds.left) - visibleX);
+        visibleX = -visibleOutwardShift * Math.min(1, outsideDepth / MB_JOHNNY_TUSK_OUTSIDE_DEPTH);
+    } else if (state.side === "right") {
+        outsideDepth = Math.max(0, visibleX - Number(bounds.right));
+        visibleX = 400 + visibleOutwardShift * Math.min(1, outsideDepth / MB_JOHNNY_TUSK_OUTSIDE_DEPTH);
+    } else if (state.side === "top") {
+        outsideDepth = Math.max(0, Number(bounds.top) - visibleY);
+        visibleY = -visibleOutwardShift * Math.min(1, outsideDepth / MB_JOHNNY_TUSK_OUTSIDE_DEPTH);
+    } else if (state.side === "bottom") {
+        outsideDepth = Math.max(0, visibleY - Number(bounds.bottom));
+        visibleY = 500 + visibleOutwardShift * Math.min(1, outsideDepth / MB_JOHNNY_TUSK_OUTSIDE_DEPTH);
+    }
     return { x: visibleX, y: visibleY };
 };
 
