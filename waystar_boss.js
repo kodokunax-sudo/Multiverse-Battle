@@ -1254,7 +1254,16 @@ function updateWaystarPlayer() {
         var phase2Speed = 5 *
             (typeof window.getDrinkTeaEmergencySpeedMultiplier === "function" ? window.getDrinkTeaEmergencySpeedMultiplier() : 1) *
             (typeof window.getFoodMovementSpeedMultiplier === "function" ? window.getFoodMovementSpeedMultiplier() : 1);
-        waystarPlayer.x += mx * phase2Speed; waystarPlayer.x = Math.max(20, Math.min(380, waystarPlayer.x));
+        waystarPlayer.x += mx * phase2Speed;
+        var tuskEscapePhase2 = typeof window.MBJohnnyTuskEscapeClampPositionForContext === "function"
+            ? window.MBJohnnyTuskEscapeClampPositionForContext("waystar", waystarPlayer.x, waystarPlayer.y, 12,
+                {left:20,right:380,top:80,bottom:484}) : null;
+        if (tuskEscapePhase2) {
+            waystarPlayer.x = tuskEscapePhase2.x;
+            waystarPlayer.y = tuskEscapePhase2.y;
+        } else {
+            waystarPlayer.x = Math.max(20, Math.min(380, waystarPlayer.x));
+        }
     } else if (waystarState === "phase1" || waystarState === "phase3") {
         var mx = 0, my = 0;
         var speed = WAYSTAR_BASE_PLAYER_SPEED * waystarPlayerSpeedMult *
@@ -1271,7 +1280,16 @@ function updateWaystarPlayer() {
         }
         if (invert) { mx = -mx; my = -my; }
         waystarPlayer.x += mx * speed; waystarPlayer.y += my * speed;
-        waystarPlayer.x = Math.max(16, Math.min(384, waystarPlayer.x)); waystarPlayer.y = Math.max(80, Math.min(484, waystarPlayer.y));
+        var tuskEscapePosition = typeof window.MBJohnnyTuskEscapeClampPositionForContext === "function"
+            ? window.MBJohnnyTuskEscapeClampPositionForContext("waystar", waystarPlayer.x, waystarPlayer.y, 12,
+                {left:16,right:384,top:80,bottom:484}) : null;
+        if (tuskEscapePosition) {
+            waystarPlayer.x = tuskEscapePosition.x;
+            waystarPlayer.y = tuskEscapePosition.y;
+        } else {
+            waystarPlayer.x = Math.max(16, Math.min(384, waystarPlayer.x));
+            waystarPlayer.y = Math.max(80, Math.min(484, waystarPlayer.y));
+        }
     }
     if (waystarInvulnTimer > 0) waystarInvulnTimer--;
 }
