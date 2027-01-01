@@ -64,9 +64,9 @@
             // Изображение ACT4 используется только для второго навыка.
             buttons: [
                 {
-                    buttonId: "superBtn2",
+                    buttonId: "johnnyTuskEscapeBtn",
                     image: "Model/Без названия29_20270101151713.png",
-                    label: "ВЫХОД ЗА ПРЕДЕЛЫ",
+                    label: "РАЗРЫВ АРЕНЫ",
                     stateSource: "johnnyTuskEscape"
                 }
             ]
