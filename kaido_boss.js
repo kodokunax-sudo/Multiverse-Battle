@@ -136,6 +136,13 @@ function player(){return S.player;}
 function bossRadius(){return S.thirdPhaseHybrid?THIRD_PHASE_BOSS_RADIUS:(S.dragon?66:35);}
 function clampPlayer(){
   var p=player(), r=Math.max(4,p.size);
+  var tuskEscapePosition = typeof window.MBJohnnyTuskEscapeClampPositionForContext === "function"
+    ? window.MBJohnnyTuskEscapeClampPositionForContext("kaido", p.x, p.y, r,
+        {left:r,right:400-r,top:32+r,bottom:478-r}) : null;
+  if (tuskEscapePosition) {
+    p.x=tuskEscapePosition.x;p.y=tuskEscapePosition.y;
+    return;
+  }
   p.x=clamp(p.x,r,400-r);p.y=clamp(p.y,32+r,478-r);
 }
 function freezePlayer(){
