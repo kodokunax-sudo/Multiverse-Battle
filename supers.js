@@ -7250,10 +7250,15 @@ function cancelJohnnyTuskAim(showMessage) {
 }
 window.MBCancelJohnnyTuskAim = cancelJohnnyTuskAim;
 window.MBIsJohnnyTuskAiming = function () { return !!(_superState && _superState.johnnyTuskAim); };
-// Прицел больше не замедляет бой.
+// Aim mode slows compatible boss simulations to 0.5x for the first 1.5 seconds.
+// This is shared by the Tusk nail and the Steel Ball Golden Ball.
 window.MBJohnnyTuskAimSlowActive = function () {
-    var aim = _superState && _superState.johnnyTuskAim;
-    return !!(aim && Date.now() < Number(aim.slowUntil || 0));
+    var now = Date.now();
+    var tuskAim = _superState && _superState.johnnyTuskAim;
+    if (tuskAim && now < Number(tuskAim.slowUntil || 0)) return true;
+    var goldenAim = typeof window.MBGetGoldenSteelBallAimState === "function"
+        ? window.MBGetGoldenSteelBallAimState() : null;
+    return !!(goldenAim && now < Number(goldenAim.slowUntil || 0));
 };
 var mbJohnnyTuskSlowFrameFlip = false;
 window.MBJohnnyTuskShouldSkipSimulationFrame = function () {
