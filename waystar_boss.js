@@ -2411,9 +2411,9 @@ function waystarRenderLoop() {
     // Draw blindness last so it covers the complete battle canvas, including
     // super VFX, online overlays and debug layers. It remains active on phone mode.
     drawWaystarBlind();
-    if (window.__mbGERTrainingMode &&
-        typeof window.MBDrawJohnnyTuskEscapePlayerOverlay === "function") {
-        window.MBDrawJohnnyTuskEscapePlayerOverlay(ctx, "waystar");
+    if (typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
+        window.MBJohnnyTuskEscapeNeedsForeground("waystar")) {
+        drawWaystarPlayer(true);
     }
 
     ctx.restore();
@@ -2598,13 +2598,16 @@ function drawWaystarSmallBoss() {
     ctx.restore();
 }
 
-function drawWaystarPlayer() {
+function drawWaystarPlayer(forceTuskEscape) {
     var gurrenRider = typeof window.MBGurrenGetRiderPosition === "function" ? window.MBGurrenGetRiderPosition("waystar") : null;
     if (gurrenRider) {
         waystarPlayer.x = gurrenRider.x;
         waystarPlayer.y = gurrenRider.y;
     }
-    if (window.__mbGERTrainingMode) return;
+    var tuskWaystarNeedsForeground = typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
+        window.MBJohnnyTuskEscapeNeedsForeground("waystar");
+    if (tuskWaystarNeedsForeground && forceTuskEscape !== true) return;
+    if (window.__mbGERTrainingMode && forceTuskEscape !== true) return;
     if (waystarInvulnTimer > 0 && Math.floor(waystarInvulnTimer / 3) % 2 === 0 &&
         !(typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
           window.MBJohnnyTuskEscapeNeedsForeground("waystar"))) return;
