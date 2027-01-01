@@ -187,37 +187,66 @@
         return bounced;
     };
 
-    // Передаёт цели сильный импульс от направления прилетевшего шара.
+    // Отбрасывание босса ограничено: шар заметно сбивает его с позиции,
+    // но почти не подбрасывает вверх и не накапливает скорость до края арены.
     window.applyEquipmentKnockback = function(target, bullet) {
         if (!target || !bullet || bullet.isSteelBall !== true) return false;
         let vx = Number(bullet.vx) || 0;
         let vy = Number(bullet.vy) || 0;
         let length = Math.hypot(vx, vy);
         if (!Number.isFinite(length) || length < 0.001) return false;
-        let impulse = Math.max(24, Number(bullet.knockback) || 36) * 0.22;
-        target._mbEquipmentKnockbackX = (Number(target._mbEquipmentKnockbackX) || 0) + (vx / length) * impulse;
-        target._mbEquipmentKnockbackY = (Number(target._mbEquipmentKnockbackY) || 0) + (vy / length) * impulse;
+
+        let impulse = Math.min(6.5, Math.max(24, Number(bullet.knockback) || 36) * 0.18);
+        let ix = (vx / length) * impulse;
+        let iy = (vy / length) * impulse * 0.24;
+        target._mbEquipmentKnockbackX = Math.max(-5.5, Math.min(5.5,
+            (Number(target._mbEquipmentKnockbackX) || 0) + ix));
+        target._mbEquipmentKnockbackY = Math.max(-2.2, Math.min(2.2,
+            (Number(target._mbEquipmentKnockbackY) || 0) + iy));
+        target._mbEquipmentKnockbackOffsetX = Number(target._mbEquipmentKnockbackOffsetX) || 0;
+        target._mbEquipmentKnockbackOffsetY = Number(target._mbEquipmentKnockbackOffsetY) || 0;
         return true;
     };
 
-    // Применяет и плавно гасит импульс, не заменяя штатную скорость босса.
+    // Смещает босса небольшим импульсом и возвращает его к текущей штатной траектории.
+    // Возврат считается относительно движения этого же кадра, а не фиксированной точки.
     window.updateEquipmentKnockback = function(target, bounds) {
         if (!target) return false;
         let ix = Number(target._mbEquipmentKnockbackX) || 0;
         let iy = Number(target._mbEquipmentKnockbackY) || 0;
-        if (Math.abs(ix) < 0.04 && Math.abs(iy) < 0.04) {
+        let offsetX = Number(target._mbEquipmentKnockbackOffsetX) || 0;
+        let offsetY = Number(target._mbEquipmentKnockbackOffsetY) || 0;
+
+        if (Math.abs(ix) < 0.025 && Math.abs(iy) < 0.025 &&
+            Math.abs(offsetX) < 0.08 && Math.abs(offsetY) < 0.08) {
             target._mbEquipmentKnockbackX = 0;
             target._mbEquipmentKnockbackY = 0;
+            target._mbEquipmentKnockbackOffsetX = 0;
+            target._mbEquipmentKnockbackOffsetY = 0;
             return false;
         }
+
         let left = bounds && Number.isFinite(Number(bounds.left)) ? Number(bounds.left) : 35;
         let right = bounds && Number.isFinite(Number(bounds.right)) ? Number(bounds.right) : 365;
         let top = bounds && Number.isFinite(Number(bounds.top)) ? Number(bounds.top) : 35;
         let bottom = bounds && Number.isFinite(Number(bounds.bottom)) ? Number(bounds.bottom) : 220;
-        target.x = Math.max(left, Math.min(right, (Number(target.x) || 0) + ix));
-        target.y = Math.max(top, Math.min(bottom, (Number(target.y) || 0) + iy));
-        target._mbEquipmentKnockbackX = ix * 0.82;
-        target._mbEquipmentKnockbackY = iy * 0.82;
+        let oldX = Number.isFinite(Number(target.x)) ? Number(target.x) : 0;
+        let oldY = Number.isFinite(Number(target.y)) ? Number(target.y) : 0;
+
+        // Сильнее возвращаем по вертикали, чтобы босс не зависал у верхнего края.
+        let restoreX = offsetX * 0.18;
+        let restoreY = offsetY * 0.24;
+        let nextX = Math.max(left, Math.min(right, oldX + ix - restoreX));
+        let nextY = Math.max(top, Math.min(bottom, oldY + iy - restoreY));
+        target.x = nextX;
+        target.y = nextY;
+
+        target._mbEquipmentKnockbackOffsetX = Math.max(-10, Math.min(10,
+            offsetX + (nextX - oldX)));
+        target._mbEquipmentKnockbackOffsetY = Math.max(-4.5, Math.min(4.5,
+            offsetY + (nextY - oldY)));
+        target._mbEquipmentKnockbackX = ix * 0.72;
+        target._mbEquipmentKnockbackY = iy * 0.72;
         return true;
     };
 
