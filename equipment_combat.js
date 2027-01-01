@@ -377,6 +377,20 @@
         var top = Number(effectiveBounds.top), bottom = Number(effectiveBounds.bottom);
         if (!Number.isFinite(center)) center = 0;
 
+        if (bullet._mbGoldenBallStuckOutside === true) {
+            bullet.vx = 0;
+            bullet.vy = 0;
+            return true;
+        }
+
+        if (bullet._mbGoldenBallOutsideArena === true && !gateOpen) {
+            // A closed rift can strand the Golden Ball outside until the fight ends.
+            bullet._mbGoldenBallStuckOutside = true;
+            bullet.vx = 0;
+            bullet.vy = 0;
+            return true;
+        }
+
         if (bullet._mbGoldenBallOutsideArena === true) {
             if (gateOpen && side === "left" && bullet.x >= left - radius && bullet.vx > 0 &&
                 Math.abs(bullet.y - center) <= limit) {
