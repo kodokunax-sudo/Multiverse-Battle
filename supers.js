@@ -7404,8 +7404,8 @@ function tickJohnnyTuskProjectile(ctxB, dt) {
 
 function mbJohnnyTuskIsAct4CardName(value) {
     var name = typeof value === "string" ? value : String(value && value.name || "");
-    return /(?:Джонни\\s+Джостар|Johnny\\s+Joestar)/i.test(name) &&
-        /Tusk\\s*Act\\s*[- ]?\\s*4/i.test(name);
+    return /(?:Джонни\s+Джостар|Johnny\s+Joestar)/i.test(name) &&
+        /Tusk\s*Act\s*[- ]?\s*4/i.test(name);
 }
 function isJohnnyAct4CurrentMain() {
     var candidates = [];
