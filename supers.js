@@ -7259,7 +7259,7 @@ function confirmJohnnyTuskAim(targetX, targetY) {
     mbJohnnyTuskPointerAim = { x: tx, y: ty, at: Date.now() };
     if (typeof ctxB.addShake === "function") ctxB.addShake(7);
     if (typeof ctxB.addFlash === "function") ctxB.addFlash(3, "#f5d477");
-    if (typeof ctxB.spawnFloatingText === "function") ctxB.spawnFloatingText(x, y - 34, "∞ БЕСКОНЕЧНОЕ ВРАЩЕНИЕ!", "#f4d36f");
+    if (typeof ctxB.spawnFloatingText === "function") ctxB.spawnFloatingText(x, y - 34, "∞ НОГОТЬ!", "#f4d36f");
     if (typeof playArenaSound === "function") {
         playArenaSound(190, "sawtooth", 0.22, 0.11);
         playArenaSound(420, "triangle", 0.3, 0.09);
