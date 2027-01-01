@@ -798,6 +798,8 @@ function updateArtifactSlashes(now,dt){
   for(var i=S.artifactSlashes.length-1;i>=0;i--){
     var q=S.artifactSlashes[i];if(q.delay>0){q.delay=Math.max(0,q.delay-dt);continue;}
     if(q.type===3){var desired=Math.atan2(S.boss.y-q.y,S.boss.x-q.x),angle=Math.atan2(q.vy,q.vx),delta=Math.atan2(Math.sin(desired-angle),Math.cos(desired-angle));angle+=clamp(delta,-q.turnRate*dt,q.turnRate*dt);q.vx=Math.cos(angle)*q.speed;q.vy=Math.sin(angle)*q.speed;}
+    // Tusk mark bends every player-fired artifact slash toward the marked boss.
+    if(typeof window.MBJohnnyTuskGuideProjectile==="function")window.MBJohnnyTuskGuideProjectile(q,dt);
     q.x+=q.vx*dt;q.y+=q.vy*dt;q.life+=dt;var removed=false;
     for(var j=S.attacks.length-1;j>=0;j--){var enemy=S.attacks[j],rr=q.radius+(enemy.hitRadius||enemy.size*.5);
       if(q.passedThrough.indexOf(enemy)>=0||Math.hypot(q.x-enemy.x,q.y-enemy.y)>rr)continue;
