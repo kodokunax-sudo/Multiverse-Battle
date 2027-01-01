@@ -1254,12 +1254,18 @@ function updateLivingStoneBoss() {
     if (typeof dioShouldFreezeEntity === 'function' && dioShouldFreezeEntity(livingStoneBoss)) return;
     if (typeof window !== "undefined" && window.livingStoneSuperActive &&
         typeof window.MBUpdateLivingStoneSuperBossMovement === "function") {
-        try { if (window.MBUpdateLivingStoneSuperBossMovement()) return; } catch(e) {}
+        try {
+            if (window.MBUpdateLivingStoneSuperBossMovement()) {
+                if (typeof window.updateEquipmentKnockback === "function") window.updateEquipmentKnockback(livingStoneBoss, {left:65,right:335,top:45,bottom:250});
+                return;
+            }
+        } catch(e) {}
     }
     var speedMult = ((livingStoneState === "phase2") ? 1.8 : 1.0) * lsSpeedMult;
     livingStoneBoss.x += livingStoneBoss.vx * speedMult;
     if (livingStoneBoss.x < 80 || livingStoneBoss.x > 320) livingStoneBoss.vx *= -1;
     livingStoneBoss.rotation += 0.01 * speedMult;
+    if (typeof window.updateEquipmentKnockback === "function") window.updateEquipmentKnockback(livingStoneBoss, {left:65,right:335,top:45,bottom:250});
 }
 
 function updateLivingStoneBullets() {
@@ -1290,6 +1296,7 @@ function updateLivingStoneBullets() {
                 escapeBullet.x+=Number(escapeBullet.vx)||0;
                 escapeBullet.y+=Number(escapeBullet.vy)||0;
                 escapeBullet.life--;
+                if (typeof window.updateSteelBallRicochet === "function") window.updateSteelBallRicochet(escapeBullet, {left:8,right:392,top:8,bottom:492});
             }
             if(bulletFrozen)continue;
             if(typeof window.MBLivingStoneSuperAbsorbStoneShieldBullet==="function" &&
@@ -1335,7 +1342,9 @@ function updateLivingStoneBullets() {
             b.x += b.vx; b.y += b.vy; b.life--;
         }
 
-        if (bulletStopped) continue; // замороженные пули не попадают в босса и не исчезают до возобновления времени
+        if (bulletStopped) continue;
+        if (typeof window.updateSteelBallRicochet === "function") window.updateSteelBallRicochet(b, {left:8,right:392,top:8,bottom:492});
+        if (b.isSteelBall && Number(b.steelBallHitCooldown) > 0) b.steelBallHitCooldown--; // замороженные пули не попадают в босса и не исчезают до возобновления времени
         if (window.__mbLS2RageFinaleActive === true) {
             if (typeof window.MBLivingStoneSuperRageReflectBullet === "function") {
                 try { window.MBLivingStoneSuperRageReflectBullet(b); } catch (rageReflectError) {}
@@ -1385,7 +1394,7 @@ function updateLivingStoneBullets() {
             continue;
         }
         var dx = b.x - livingStoneBoss.x, dy = b.y - livingStoneBoss.y;
-        if (Math.sqrt(dx * dx + dy * dy) < livingStoneBoss.size + b.size) {
+        if ((!b.isSteelBall || Number(b.steelBallHitCooldown) <= 0) && Math.sqrt(dx * dx + dy * dy) < livingStoneBoss.size + b.size) {
             if (typeof window !== "undefined" && window.livingStoneSuperActive &&
                 typeof window.MBLivingStoneSuperOnBossHit === "function") {
                 try { window.MBLivingStoneSuperOnBossHit(b); } catch(e) {}
@@ -1400,7 +1409,12 @@ function updateLivingStoneBullets() {
             }
             damageLivingStone(dmg);
             spawnLivingStoneParticles(b.x, b.y, 6, "#ffdd00", 3);
-            livingStoneBullets.splice(i, 1);
+            if (b.isSteelBall) {
+                b.steelBallHitCooldown = 18;
+                if (typeof window.applyEquipmentKnockback === "function") window.applyEquipmentKnockback(livingStoneBoss, b);
+            } else {
+                livingStoneBullets.splice(i, 1);
+            }
             continue;
         }
         if (b.life <= 0 || b.y < -20 || b.y > 520 || b.x < -20 || b.x > 420) livingStoneBullets.splice(i, 1);
@@ -3039,11 +3053,13 @@ function livingStoneRenderLoop() {
         if (!stopShooting) {
             livingStoneShootTimer++;
             var shootRate = Math.max(2, Math.floor(6 / lsSpeedMult));
+            var fixedWeaponRate = false;
             if (typeof window.firePlayerWeapon === 'function') {
                 var eqData = window.getEquippedWeapon && window.getEquippedWeapon();
                 if (eqData && eqData.shootRate) {
+                    fixedWeaponRate = eqData.fixedShootRate === true;
                     shootRate = Math.max(1, Math.floor(Number(eqData.shootRate) || 12));
-                    if (eqData.legendaryPerk === "rageSpeed" && livingStonePlayerMaxHp > 0) {
+                    if (!fixedWeaponRate && eqData.legendaryPerk === "rageSpeed" && livingStonePlayerMaxHp > 0) {
                         var weaponHpRatio = Math.max(0, Math.min(1, livingStonePlayerHp / livingStonePlayerMaxHp));
                         shootRate = Math.max(2, Math.floor(shootRate / (1 + (1 - weaponHpRatio) * 0.25)));
                     }
@@ -3051,8 +3067,8 @@ function livingStoneRenderLoop() {
                 }
             }
             // Самонаведение удваивает темп стрельбы, сохраняя базовую скорострельность оружия.
-            if (lsActiveMod && lsActiveMod.type === 2) shootRate = Math.max(1, Math.floor(shootRate / 2));
-            var pucciAttackRate = (typeof window.MBPucciGetAttackSpeedMultiplier === "function") ? window.MBPucciGetAttackSpeedMultiplier() : 1;
+            if (!fixedWeaponRate && lsActiveMod && lsActiveMod.type === 2) shootRate = Math.max(1, Math.floor(shootRate / 2));
+            var pucciAttackRate = fixedWeaponRate ? 1 : ((typeof window.MBPucciGetAttackSpeedMultiplier === "function") ? window.MBPucciGetAttackSpeedMultiplier() : 1);
             shootRate = Math.max(1, Math.floor(shootRate / Math.max(1, pucciAttackRate)));
             if (livingStoneShootTimer >= shootRate) { livingStoneShootTimer = 0; livingStoneShoot(); }
         }
