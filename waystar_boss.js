@@ -29,6 +29,7 @@ function isWaystarModerActive() {
 }
 
 var waystarActive = false;
+var waystarEncounterGeneration = 0;
 var waystarEvolutionChallenge = false;
 function waystarChallengeFrames(baseFrames) {
     return waystarEvolutionChallenge ? Math.max(1, Math.floor(baseFrames / 1.25)) : baseFrames;
@@ -376,6 +377,7 @@ function startWaystarFight(graphicsModeChoice) {
         window.MBSetBossGraphicsModeForFight(graphicsModeChoice);
     }
     console.log("[WAYSTAR] Старт боя v14.0. Модер:", isWaystarModerActive());
+    waystarEncounterGeneration++;
     waystarActive = true;
     window.__mbWaystarForceNikaSuper = !!waystarEvolutionChallenge;
     window.__mbWaystarNikaCard = null;
@@ -503,6 +505,7 @@ function stopWaystarFight() {
     if (typeof window.MBUniqueBossFightFinish === "function") window.MBUniqueBossFightFinish("waystar", "abandoned");
     if (typeof window.MBEndBossGraphicsModeForFight === "function") window.MBEndBossGraphicsModeForFight();
     console.log("[WAYSTAR] Стоп боя");
+    waystarEncounterGeneration++;
     waystarActive = false;
     waystarFinalActive = false;
     window.__mbWaystarForceNikaSuper = false;
@@ -2991,7 +2994,7 @@ window.MBGetWaystarSteelBallSkillState = function () {
     if (!waystarActive) return null;
     var stateName = String(waystarState || "");
     return {
-        id: "waystar",
+        id: "waystar:" + String(waystarEncounterGeneration),
         bullets: waystarPlayerBullets,
         playerX: Number(waystarPlayer && waystarPlayer.x) || 200,
         playerY: Number(waystarPlayer && waystarPlayer.y) || 450,
