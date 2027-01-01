@@ -240,59 +240,6 @@
     }
 
 
-    function configureJohnnyEscapeButton(button) {
-        if (!button) return;
-        var nailButton = document.getElementById("superBtn");
-        // Keep the escape skill directly beside Tusk's nail skill in the arena skill row.
-        if (nailButton && nailButton.parentNode &&
-            button.parentNode === nailButton.parentNode &&
-            nailButton.nextSibling !== button) {
-            nailButton.parentNode.insertBefore(button, nailButton.nextSibling);
-        } else if (nailButton && nailButton.parentNode &&
-                   button.parentNode !== nailButton.parentNode) {
-            nailButton.parentNode.insertBefore(button, nailButton.nextSibling);
-        }
-        button.style.position = "";
-        button.style.top = "";
-        button.style.right = "";
-        button.style.left = "";
-        button.style.bottom = "";
-        button.style.zIndex = "";
-        button.style.width = "";
-        button.style.maxWidth = "";
-        button.style.boxSizing = "";
-        button.style.whiteSpace = "nowrap";
-        button.style.fontSize = "13px";
-        button.style.lineHeight = "";
-        button.style.padding = "8px 12px";
-        button.style.touchAction = "manipulation";
-    }
-
-    function updateJohnnyEscapeButton(button, card, combat) {
-        if (!button) return;
-        configureJohnnyEscapeButton(button);
-        var ui = typeof window.MBGetJohnnyTuskEscapeUiState === "function"
-            ? window.MBGetJohnnyTuskEscapeUiState() : null;
-        var show = !!(isJohnnyHorseCard(card) && combat && combat.active &&
-            combat.arena && ui && ui.available);
-        var cooldown = ui ? Math.max(0, Number(ui.cooldownMs) || 0) : 0;
-        var active = !!(ui && ui.active);
-        var phaseAttack = typeof arenaPhase !== "undefined" && arenaPhase === "attack";
-        var mobile = !!(window.matchMedia &&
-            window.matchMedia("(max-width: 820px), (pointer: coarse)").matches);
-        button.style.display = show ? "block" : "none";
-        button.disabled = !show || active || cooldown > 0 || phaseAttack;
-        button.textContent = cooldown > 0
-            ? "⏳ ВЫХОД · " + Math.ceil(cooldown / 1000) + "с"
-            : (active ? "🌀 ПРОХОД ОТКРЫТ" :
-                (mobile ? "🌀 ВЫХОД ЗА ПРЕДЕЛЫ" : "🌀 ВЫХОД ЗА ПРЕДЕЛЫ [R]"));
-        button.title = "Tusk ACT4 раздвигает границу арены и открывает проход наружу. Перезарядка 45 секунд.";
-        button.style.background = button.disabled
-            ? "linear-gradient(135deg,#40576b,#263744)"
-            : "linear-gradient(135deg,#1d8eb3,#344c91)";
-        button.style.animation = button.disabled ? "none" : "superPulse 2s infinite";
-    }
-
     function updateJohnnyHorseButton(card, combat, visible) {
         var horseButton = document.getElementById("mbJohnnyHorseToggle");
         if (!horseButton && document.body) {
@@ -497,8 +444,6 @@
             if (combat.active && isJohnnyHorseCard(card)) syncJohnnyHorse(card);
             var btn = document.getElementById("superBtn");
             var buffStatus = document.getElementById("standBuffStatus");
-            var escapeBtn = document.getElementById("johnnyTuskEscapeBtn");
-            updateJohnnyEscapeButton(escapeBtn, card, combat);
             if (!btn || !isStandUser(card) || !combat.active) {
                 updateJohnnyHorseButton(card, combat, false);
                 if (buffStatus) buffStatus.style.display = "none";
