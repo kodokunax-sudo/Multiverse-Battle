@@ -316,7 +316,18 @@
 
         if (bounced) {
             // Во время метки Tusk счётчик конечных рикошетов не расходуется.
-            if (!infiniteRicochet) bullet.steelBallBouncesLeft = remaining - 1;
+            if (!infiniteRicochet) {
+                bullet.steelBallBouncesLeft = remaining - 1;
+            } else {
+                // Наведение запоминает направление текущего отрезка полёта.
+                // После отражения нужно начать новый отрезок, иначе наведение
+                // каждый кадр возвращает шар к старому углу и сбивает рикошеты.
+                bullet.__mbJohnnyTuskGuideBaseAngle = Math.atan2(
+                    Number(bullet.vy) || 0,
+                    Number(bullet.vx) || 0
+                );
+                bullet.__mbJohnnyTuskGuided = false;
+            }
             bullet.rotation = (Number(bullet.rotation) || 0) + 0.32;
             if (typeof window.playArenaSound === "function") {
                 try { window.playArenaSound(620, "triangle", 0.045, 0.045); } catch (_e) {}
