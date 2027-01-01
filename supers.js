@@ -5786,6 +5786,8 @@ function resetAllSupers() {
     _superState.johnnyTuskMark = null;
     _superState.johnnyTuskAim = null;
     _superState.johnnyTuskCooldownUntil = 0;
+    // Clear the DOM sprite immediately: death can defer stopArena for a cinematic.
+    mbJohnnyTuskEscapeHideExternalPlayer();
     _superState.johnnyTuskEscape = null;
     _superState.johnnyTuskEscapeCooldownUntil = 0;
     if (typeof window.gojoReset === "function") window.gojoReset();
@@ -7738,6 +7740,26 @@ window.MBJohnnyTuskEscapeShouldSkipBoundary = function (contextType, side, x, y,
 window.MBJohnnyTuskEscapeIsOutside = function () {
     var state = _superState && _superState.johnnyTuskEscape;
     return !!(state && (state.phase === "escaped" || state.phase === "returning") && isJohnnyAct4CurrentMain());
+};
+
+// Active Tusk Act 4 escape redirects player-fired projectiles through the exact gap.
+window.MBJohnnyTuskEscapeGetProjectileMuzzle = function () {
+    var state = _superState && _superState.johnnyTuskEscape;
+    if (!state || state.phase !== "escaped" || !isJohnnyAct4CurrentMain() || !state.bounds) return null;
+    var context = typeof getBossContext === "function" ? getBossContext() : null;
+    if (!context || String(context.type || "") !== String(state.contextType || "")) return null;
+    var playerX = Number(context.getHeartX && context.getHeartX());
+    var playerY = Number(context.getHeartY && context.getHeartY());
+    if (!Number.isFinite(playerX) || !Number.isFinite(playerY) ||
+        !mbJohnnyTuskEscapeIsOutsideSide(state.side, playerX, playerY, state.bounds)) return null;
+    var bounds = state.bounds;
+    var center = Number(state.gateCenter);
+    if (!Number.isFinite(center)) return null;
+    if (state.side === "left") return { x: Number(bounds.left), y: center, angle: 0, side: "left" };
+    if (state.side === "right") return { x: Number(bounds.right), y: center, angle: Math.PI, side: "right" };
+    if (state.side === "top") return { x: center, y: Number(bounds.top), angle: Math.PI / 2, side: "top" };
+    if (state.side === "bottom") return { x: center, y: Number(bounds.bottom), angle: -Math.PI / 2, side: "bottom" };
+    return null;
 };
 
 window.MBGetJohnnyTuskEscapeUiState = function () {
