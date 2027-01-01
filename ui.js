@@ -867,6 +867,14 @@ function renderShop() {
     if (!c) return;
     c.innerHTML = shopItems.map(function(it, i) {
         if (!it) return '<div class="shop-item"><div style="color:#888;">Пусто</div></div>';
+        if (it.type === "jeppeLetter") {
+            return '<div class="shop-item" style="display:flex;align-items:center;gap:12px;padding:12px;border:1px solid rgba(198,180,132,.48);border-left:4px solid #c6b484;border-radius:12px;background:linear-gradient(115deg,rgba(198,180,132,.13),rgba(25,23,20,.78));">' +
+                '<div style="flex:0 0 42px;width:42px;height:42px;display:grid;place-items:center;border-radius:10px;background:rgba(198,180,132,.16);font-size:27px;">✉️</div>' +
+                '<div style="flex:1;min-width:0;"><strong style="font-size:14px;color:#e8d9b4;">' + escapeHtml(it.name || "Странное письмо от Джеппели") + '</strong>' +
+                '<br><small style="color:#bdb5a3;line-height:1.45;">' + escapeHtml(it.desc || "Старое письмо с просьбой о помощи.") + '</small></div>' +
+                '<div style="text-align:right;flex:0 0 auto;"><div class="shop-price">20 000⭐</div>' +
+                '<button class="btn btn-primary" style="padding:7px 11px;margin-top:4px;" onclick="buyShopItem(' + i + ')">Купить</button></div></div>';
+        }
         if (it.type === "buff") {
             const rarityClass = ["common", "epic", "legendary", "secret"].indexOf(it.rarityClass) >= 0 ? it.rarityClass : "common";
             const rarityName = it.rarity || "Зелье";
