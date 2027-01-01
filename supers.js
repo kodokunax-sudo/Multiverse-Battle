@@ -7066,6 +7066,28 @@ window.MBIsJohnnyTuskBossMarkActive = function(bossType) {
     return true;
 };
 
+window.MBGetJohnnyTuskBossMarkState = function(bossType) {
+    var mark = _superState && _superState.johnnyTuskMark;
+    if (!mark) return null;
+    var now = Date.now();
+    var expiresAt = Number(mark.expiresAt) || 0;
+    if (!(expiresAt > now)) {
+        _superState.johnnyTuskMark = null;
+        return null;
+    }
+    var ctxB = typeof getBossContext === "function" ? getBossContext() : null;
+    if (!ctxB || String(ctxB.type || "") !== String(mark.bossType || "")) return null;
+    if (bossType && String(bossType) !== String(mark.bossType || "")) return null;
+    var startedAt = Number(mark.startedAt) || 0;
+    if (!(startedAt > 0)) return null;
+    return {
+        id: startedAt,
+        startedAt: startedAt,
+        expiresAt: expiresAt,
+        bossType: String(mark.bossType || "")
+    };
+};
+
 function mbJohnnyTuskSegmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
     var epsilon = 1e-8;
     function orient(px, py, qx, qy, rx, ry) {
@@ -7209,12 +7231,14 @@ function mbJohnnyTuskApplyBossHit(ctxB, target) {
     if (!Number.isFinite(afterHp) && typeof ctxB.getBossHp === "function") afterHp = Number(ctxB.getBossHp());
     var applied = Number.isFinite(beforeHp) && Number.isFinite(afterHp) && afterHp < beforeHp - 0.01;
     if (applied && isMarkableBoss) {
+        var markStartedAt = Date.now();
         _superState.johnnyTuskMark = {
             bossType: bossType,
             targetId: String(target.id || bossType),
-            expiresAt: Date.now() + 10000
+            startedAt: markStartedAt,
+            expiresAt: markStartedAt + 10000
         };
-        if (typeof showFloatingText === "function") showFloatingText("∞ МЕТКА · ПУЛИ ДОВОРАЧИВАЮТ К БОССУ НА 30%", "#f7d56d");
+        if (typeof showFloatingText === "function") showFloatingText("∞ МЕТКА · 5С ЗОЛОТЫЕ ШАРЫ · ПУЛИ ДОВОРАЧИВАЮТ НА 30%", "#f7d56d");
     }
     return applied;
 }
