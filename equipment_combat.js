@@ -153,6 +153,7 @@
         let radius = Math.max(2, Number(bullet.size) || 11);
         let remaining = Math.max(0, Math.floor(Number(bullet.steelBallBouncesLeft) || 0));
         if (remaining <= 0) return false;
+        bullet.rotation = (Number(bullet.rotation) || 0) + 0.16;
 
         let bounced = false;
         if (bullet.x - radius <= left && bullet.vx < 0) {
