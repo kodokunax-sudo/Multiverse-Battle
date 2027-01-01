@@ -125,13 +125,42 @@
         }
     }
 
-    function isJohnnyTuskBossMarkActive() {
+    function getJohnnyTuskBossMarkState() {
         try {
-            return typeof window.MBIsJohnnyTuskBossMarkActive === "function" &&
-                window.MBIsJohnnyTuskBossMarkActive() === true;
+            return typeof window.MBGetJohnnyTuskBossMarkState === "function"
+                ? window.MBGetJohnnyTuskBossMarkState() : null;
         } catch (_e) {
-            return false;
+            return null;
         }
+    }
+
+    // Only steel balls fired during the first five seconds of this mark inherit it.
+    function applyJohnnyTuskMarkToSteelBall(bullet) {
+        if (!bullet || bullet.isSteelBall !== true) return false;
+        var mark = getJohnnyTuskBossMarkState();
+        if (!mark) return false;
+        var now = Date.now();
+        if (now < Number(mark.startedAt) || now >= Number(mark.startedAt) + 5000) return false;
+        bullet._mbJohnnyTuskSteelBallMarkId = Number(mark.id);
+        bullet._mbJohnnyTuskSteelBallMarkExpiresAt = Number(mark.expiresAt);
+        bullet._mbJohnnyTuskSteelBallMarkExpired = false;
+        return true;
+    }
+
+    function isJohnnyTuskInfiniteSteelBall(bullet) {
+        if (!bullet || bullet.isSteelBall !== true ||
+            !(Number(bullet._mbJohnnyTuskSteelBallMarkId) > 0)) return false;
+        var mark = getJohnnyTuskBossMarkState();
+        var matches = !!(mark &&
+            Number(mark.id) === Number(bullet._mbJohnnyTuskSteelBallMarkId) &&
+            Number(mark.expiresAt) === Number(bullet._mbJohnnyTuskSteelBallMarkExpiresAt) &&
+            Date.now() < Number(bullet._mbJohnnyTuskSteelBallMarkExpiresAt));
+        if (!matches && bullet._mbJohnnyTuskSteelBallMarkExpired !== true) {
+            // The mark ending immediately disables all further ricochets for these balls.
+            bullet._mbJohnnyTuskSteelBallMarkExpired = true;
+            bullet.steelBallBouncesLeft = 0;
+        }
+        return matches;
     }
 
     function getSteelBallShootRate(weapon) {
@@ -237,6 +266,7 @@
                 bullet.steelBallHitCooldown = 0;
                 bullet.knockback = Math.max(24, Number(weapon.knockback) || 36);
                 bullet.rotation = Math.random() * Math.PI * 2;
+                applyJohnnyTuskMarkToSteelBall(bullet);
             }
             if (isMelee) {
                 bullet.isMeleeWave = true;
@@ -378,8 +408,8 @@
         let top = bounds && Number.isFinite(Number(bounds.top)) ? Number(bounds.top) : 8;
         let bottom = bounds && Number.isFinite(Number(bounds.bottom)) ? Number(bounds.bottom) : 492;
         let radius = Math.max(2, Number(bullet.size) || 11);
+        let infiniteRicochet = isJohnnyTuskInfiniteSteelBall(bullet);
         let remaining = Math.max(0, Math.floor(Number(bullet.steelBallBouncesLeft) || 0));
-        let infiniteRicochet = isJohnnyTuskBossMarkActive();
         try { window.trySteelBallBulletDestruction(bullet); } catch (_e) {}
         if (remaining <= 0 && !infiniteRicochet) return false;
         bullet.rotation = (Number(bullet.rotation) || 0) + 0.16;
@@ -497,6 +527,22 @@
             renderCtx.save();
             renderCtx.translate(Number(bullet.x) || 0, Number(bullet.y) || 0);
             renderCtx.rotate(Number(bullet.rotation) || 0);
+            var tuskGoldEnhanced = isJohnnyTuskInfiniteSteelBall(bullet);
+            if (tuskGoldEnhanced) {
+                var goldGlow = renderCtx.createRadialGradient(0, 0, ballRadius * 0.35, 0, 0, ballRadius * 2.15);
+                goldGlow.addColorStop(0, "rgba(255,244,183,0.72)");
+                goldGlow.addColorStop(0.42, "rgba(255,194,61,0.42)");
+                goldGlow.addColorStop(1, "rgba(255,174,32,0)");
+                renderCtx.fillStyle = goldGlow;
+                renderCtx.beginPath();
+                renderCtx.arc(0, 0, ballRadius * 2.15, 0, Math.PI * 2);
+                renderCtx.fill();
+                renderCtx.strokeStyle = "rgba(255,224,132,0.95)";
+                renderCtx.lineWidth = 1.8;
+                renderCtx.beginPath();
+                renderCtx.arc(0, 0, ballRadius + 2.2, 0, Math.PI * 2);
+                renderCtx.stroke();
+            }
             var ballGradient = renderCtx.createRadialGradient(-ballRadius * 0.32, -ballRadius * 0.38, 1, 0, 0, ballRadius);
             ballGradient.addColorStop(0, "#effff1");
             ballGradient.addColorStop(0.22, "#a9f5b5");
