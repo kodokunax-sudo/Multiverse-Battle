@@ -1621,6 +1621,7 @@ function render(timestamp) {
   if(now<S.antiHealUntil)text("АНТИХИЛ "+Math.ceil((S.antiHealUntil-now)/1000)+"с",200,420,12,"#ff7777");
   if(now<S.stunUntil)text("ОГЛУШЕНИЕ",200,400,12,"#ff7777");
   drawOwnEffects(dt);drawPlayerBar();
+  if(typeof window.MBDrawJohnnyTuskEscapePlayerOverlay==="function")window.MBDrawJohnnyTuskEscapePlayerOverlay(ctx,"kaido");
   setSkillControlsLocked(locked()||!!S.artifactStage||!!S.thirdPhaseStage);updateHud();
   if(!hybridLoopActive&&active())frameId=requestAnimationFrame(render);
 }
