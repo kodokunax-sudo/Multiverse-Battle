@@ -2822,6 +2822,13 @@ window.damageWaystarBoss = function(dmg) {
     }
 };
 window.getWaystarActive = function() { return waystarActive; };
+window.MBWaystarConsumeJohnnyTuskHazard = function(hazard) {
+    if (!hazard || hazard.type !== "waystar_dash" || !waystarDash) return false;
+    waystarDash.hit = true;
+    waystarDash = null;
+    window.__mbGERTrainingWaystarDashHazard = null;
+    return true;
+};
 
 window.updateWaystarShooting = updateWaystarShooting;
 window.getWaystarPlayer = function() { return waystarPlayer; };
