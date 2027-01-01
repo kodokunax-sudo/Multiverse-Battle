@@ -1256,6 +1256,9 @@ function updateLivingStoneBoss() {
         typeof window.MBUpdateLivingStoneSuperBossMovement === "function") {
         try {
             if (window.MBUpdateLivingStoneSuperBossMovement()) {
+                if (typeof window.updateEquipmentKnockback === "function") {
+                    window.updateEquipmentKnockback(livingStoneBoss, {left:65,right:335,top:70,bottom:150});
+                }
                 return;
             }
         } catch(e) {}
@@ -1264,6 +1267,9 @@ function updateLivingStoneBoss() {
     livingStoneBoss.x += livingStoneBoss.vx * speedMult;
     if (livingStoneBoss.x < 80 || livingStoneBoss.x > 320) livingStoneBoss.vx *= -1;
     livingStoneBoss.rotation += 0.01 * speedMult;
+    if (typeof window.updateEquipmentKnockback === "function") {
+        window.updateEquipmentKnockback(livingStoneBoss, {left:65,right:335,top:70,bottom:150});
+    }
 }
 
 function updateLivingStoneBullets() {
@@ -1409,6 +1415,7 @@ function updateLivingStoneBullets() {
             spawnLivingStoneParticles(b.x, b.y, 6, "#ffdd00", 3);
             if (b.isSteelBall) {
                 b.steelBallHitCooldown = 18;
+                if (typeof window.applyEquipmentKnockback === "function") window.applyEquipmentKnockback(livingStoneBoss, b);
             } else {
                 livingStoneBullets.splice(i, 1);
             }
