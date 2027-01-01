@@ -9202,7 +9202,7 @@ function doRebirth() {
     evoProgress = {wavesSaitamaGarou:0,damageGarpKuzan:0,luffyKingUnlocked:false,sgUnlocked:false,gkUnlocked:false,sevenUnlocked:false,williamUnlocked:false,oneShotCount:0}; 
     let savedStonePiece = (typeof inventory !== 'undefined' && inventory["stone_piece"]) ? inventory["stone_piece"] : 0;
     let savedJeppeQuestItems = {};
-    ["jeppe_letter", "jeppe_key", "steel_ball"].forEach(function (itemId) {
+    ["jeppe_letter", "jeppe_key"].forEach(function (itemId) {
         let amount = typeof inventory !== "undefined" ? Math.max(0, Math.floor(Number(inventory[itemId]) || 0)) : 0;
         if (amount > 0) savedJeppeQuestItems[itemId] = amount;
     });
