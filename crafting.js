@@ -197,6 +197,14 @@
         return true;
     }
 
+    function isSteelBallWeapon(item) {
+        return !!item && (
+            item.id === "steel_ball" ||
+            item.isSteelBall === true ||
+            item.name === "Стальной шар"
+        );
+    }
+
     function normalizeOwnedSteelBalls() {
         let changed = false;
         if (normalizeSteelBallWeapon(equipment.weapon)) changed = true;
@@ -510,6 +518,14 @@
             item = armorStorage[idx];
         }
         if (!item) return;
+        if (isSteelBallWeapon(item)) {
+            if (typeof showFloatingText === 'function') {
+                showFloatingText("🔒 Стальной шар нельзя продать!", "#8bd5ff");
+            } else if (typeof alert === 'function') {
+                alert("Стальной шар нельзя продать!");
+            }
+            return false;
+        }
         let rarityPrices = { "Обычная": 50, "Редкая": 200, "Сверх редкая": 800, "Эпик": 3000, "Легендарная": 15000 };
         let price = rarityPrices[item.rarity] || 100;
         if (!confirm("💰 Продать " + item.icon + " " + item.name + " за " + price + "⭐?")) return;
@@ -1009,7 +1025,11 @@
                 html += '</div>';
                 html += '<div style="display:flex;gap:4px;">';
                 html += '<button class="btn btn-primary" style="padding:5px 10px;font-size:11px;" onclick="equipFromStorage(' + item.uid + ',\'' + (currentEquipTab === "weapons" ? "weapon" : "armor") + '\')">⚔️ Надеть</button>';
+                if (currentEquipTab === "weapons" && isSteelBallWeapon(item)) {
+                    html += '<span style="font-size:10px;font-weight:900;color:#8bd5ff;padding:5px 4px;white-space:nowrap;">🔒 Не продаётся</span>';
+                } else {
                 html += '<button class="btn" style="padding:5px 10px;font-size:11px;background:#f5af19;color:#000;" onclick="sellFromStorage(' + item.uid + ',\'' + (currentEquipTab === "weapons" ? "weapon" : "armor") + '\')">💰</button>';
+                }
                 html += '</div>';
                 html += '</div>';
             }
