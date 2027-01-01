@@ -2,7 +2,7 @@
 (function () {
 "use strict";
 var S = null, images = {}, sounds = {}, originalWin = null, frameId = null, frameUsesHybridFPS = false;
-var touchId = null, touchPoint = null, touchStartPoint = null, touchStartedAt = 0, touchDragged = false, controlsLocked = null;
+var touchId = null, touchPoint = null, touchStartPoint = null, touchStartedAt = 0, touchDragged = false, secondaryTouchId = null, secondaryTouchStartPoint = null, secondaryTouchStartedAt = 0, secondaryTouchDragged = false, controlsLocked = null;
 var canvas = null, ctx = null, gifNodes = {}, gifLayer = null, fireGifNodes = [];
 var ASSET = "kaido/";
 var ATTACK_PAUSE=1500, VORTEX_PAUSE=500, GRAB_DELAY=300, GRAB_DASH_MS=350, GRAB_SPEED=1000;
@@ -1656,15 +1656,28 @@ function touchStart(e){
     if(!(window._joystick&&window._joystick.enabled)){touchPoint=touchStartPoint;if(e.cancelable)e.preventDefault();}
     else touchPoint=null;
   }
+  // Второй палец задаёт точку рывка, не перехватывая управление движением первого.
+  if(S.artifactEquipped&&touchId!==null&&secondaryTouchId===null){
+    for(var si=0;si<e.changedTouches.length;si++){
+      var st=e.changedTouches[si];if(st.identifier===touchId)continue;
+      secondaryTouchId=st.identifier;secondaryTouchStartPoint=point(st);secondaryTouchStartedAt=performance.now();secondaryTouchDragged=false;
+      if(e.cancelable)e.preventDefault();break;
+    }
+  }
 }
 function touchMove(e){
   if(touchId===null||locked())return;
-  for(var i=0;i<e.touches.length;i++){if(e.touches[i].identifier===touchId){
-    var target=point(e.touches[i]);
-    if(touchStartPoint&&Math.hypot(target.x-touchStartPoint.x,target.y-touchStartPoint.y)>8)touchDragged=true;
-    if(!(window._joystick&&window._joystick.enabled)){touchPoint=target;if(e.cancelable)e.preventDefault();}
-    break;
-  }}
+  for(var i=0;i<e.touches.length;i++){
+    if(e.touches[i].identifier===touchId){
+      var target=point(e.touches[i]);
+      if(touchStartPoint&&Math.hypot(target.x-touchStartPoint.x,target.y-touchStartPoint.y)>8)touchDragged=true;
+      if(!(window._joystick&&window._joystick.enabled)){touchPoint=target;if(e.cancelable)e.preventDefault();}
+    }else if(e.touches[i].identifier===secondaryTouchId){
+      var secondaryTarget=point(e.touches[i]);
+      if(secondaryTouchStartPoint&&Math.hypot(secondaryTarget.x-secondaryTouchStartPoint.x,secondaryTarget.y-secondaryTouchStartPoint.y)>8)secondaryTouchDragged=true;
+      if(e.cancelable)e.preventDefault();
+    }
+  }
 }
 function touchEnd(e){
   if(!active())return;
@@ -1677,6 +1690,14 @@ function touchEnd(e){
   }
   if(locked()&&e.type!=="touchcancel")click(e);
   if(S.artifactEquipped)S.suppressKenClickUntil=performance.now()+450;
+  // Отпускание второго пальца запускает рывок к месту касания, не сбрасывая первый палец.
+  for(var si=0;si<e.changedTouches.length;si++){if(e.changedTouches[si].identifier===secondaryTouchId){
+    var secondaryTarget=point(e.changedTouches[si]);
+    var secondaryTap=e.type!=="touchcancel"&&!locked()&&!secondaryTouchDragged&&secondaryTouchStartPoint&&performance.now()-secondaryTouchStartedAt<=250&&Math.hypot(secondaryTarget.x-secondaryTouchStartPoint.x,secondaryTarget.y-secondaryTouchStartPoint.y)<=8;
+    secondaryTouchId=null;secondaryTouchStartPoint=null;secondaryTouchStartedAt=0;secondaryTouchDragged=false;
+    if(secondaryTap&&S.artifactEquipped)startKenDash(secondaryTarget,S.now);
+    break;
+  }}
   for(var i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===touchId){
     var target=point(e.changedTouches[i]),isTap=e.type!=="touchcancel"&&!locked()&&!touchDragged&&touchStartPoint&&performance.now()-touchStartedAt<=250&&Math.hypot(target.x-touchStartPoint.x,target.y-touchStartPoint.y)<=8;
     // Отпускание пальца всегда прекращает движение, включая экипированный артефакт.
@@ -1690,6 +1711,7 @@ function touchEnd(e){
 }
 function resetKaidoPlayerInput(){
   touchId=null;touchPoint=null;touchStartPoint=null;touchStartedAt=0;touchDragged=false;
+  secondaryTouchId=null;secondaryTouchStartPoint=null;secondaryTouchStartedAt=0;secondaryTouchDragged=false;
   if(typeof keys!=="undefined"&&keys)Object.keys(keys).forEach(function(k){keys[k]=false;});
   var j=window._joystick;
   if(j){
@@ -1714,7 +1736,8 @@ function bindInput(){
   canvas.addEventListener("touchcancel",touchEnd);
 }
 function unbindInput(){
-  touchId=null;touchPoint=null;touchStartPoint=null;touchStartedAt=0;touchDragged=false;if(!canvas)return;
+  touchId=null;touchPoint=null;touchStartPoint=null;touchStartedAt=0;touchDragged=false;
+  secondaryTouchId=null;secondaryTouchStartPoint=null;secondaryTouchStartedAt=0;secondaryTouchDragged=false;if(!canvas)return;
   canvas.removeEventListener("click",click);canvas.removeEventListener("touchstart",touchStart);
   canvas.removeEventListener("touchmove",touchMove);canvas.removeEventListener("touchend",touchEnd);
   canvas.removeEventListener("touchcancel",touchEnd);
