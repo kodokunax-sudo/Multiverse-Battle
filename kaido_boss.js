@@ -613,7 +613,7 @@ function registerThirdPhaseClick(pos,now){
   S.thirdPhaseSparks.push({x:pos.x,y:pos.y,at:now,seed:Math.random()*6.28});
   if(typeof playArenaSound==="function"){playArenaSound(620+Math.floor(Math.random()*4)*55,"square",.09,.85);playArenaSound(1050,"square",.055,.32);}
   if(S.thirdPhaseClicks>=50){
-    hideGif("breath");S.thirdPhaseVisualHpOverride=0;S.thirdPhaseStage="dash";S.thirdPhaseAt=now;S.thirdPhaseImpactAt=0;S.thirdPhaseCrossed=false;S.thirdPhaseCrossAt=0;S.thirdPhaseHurtUntil=0;
+    hideGif("breath");S.thirdPhaseStage="dash";S.thirdPhaseAt=now;S.thirdPhaseImpactAt=0;S.thirdPhaseCrossed=false;S.thirdPhaseCrossAt=0;S.thirdPhaseHurtUntil=0;
     S.thirdPhasePlayerStartX=S.player.x;S.thirdPhasePlayerStartY=S.player.y;
     S.thirdPhaseBossStartX=S.boss.x;S.thirdPhaseBossStartY=S.boss.y;
     S.dialogue="";S.thirdPhaseTextUntil=0;
@@ -655,7 +655,7 @@ function updateThirdPhaseSequence(now,dt){
     var travel=clamp((now-S.thirdPhaseAt)/650,0,1),ease=travel*travel*(3-2*travel),previousY=p.y;
     p.x=200;p.y=S.thirdPhasePlayerStartY+(-115-S.thirdPhasePlayerStartY)*ease;p.vx=0;p.vy=0;
     if(!S.thirdPhaseCrossed&&previousY>S.boss.y&&p.y<=S.boss.y){
-      S.thirdPhaseCrossed=true;S.thirdPhaseCrossAt=now;S.thirdPhaseHurtUntil=now+650;S.lastDamageAt=now;S.thirdPhaseImpactAt=now+500;
+      S.thirdPhaseCrossed=true;S.thirdPhaseVisualHpOverride=0;S.thirdPhaseCrossAt=now;S.thirdPhaseHurtUntil=now+650;S.lastDamageAt=now;S.thirdPhaseImpactAt=now+500;
       play("critical",true);
     }
     if(S.thirdPhaseCrossed&&now>=S.thirdPhaseImpactAt&&!S.thirdPhaseNitoryuAt)S.thirdPhaseNitoryuAt=now;
