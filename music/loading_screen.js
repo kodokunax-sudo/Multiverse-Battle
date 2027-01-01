@@ -254,6 +254,7 @@
         "rogerBossModelFlash": "Model/роджер белый.png",
         "whitebeardBossModelFlash": "Model/белоус белый.png",
         "odenBossModelFlash": "Model/оден белый.png",
+        "swordSlashModel": "Model/20270101_153155.gif",
         // GIF бура входит в обязательный список стартовых моделей.
         "gurrenDrillModel": "Model/20261213_174022.gif",
         // Формы Гуррена заранее загружаются как отдельные боевые модели.
