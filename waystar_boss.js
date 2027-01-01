@@ -2200,7 +2200,7 @@ function waystarRenderLoop() {
                         }
                         continue;
                     }
-                    if (b.y < -20 || b.life <= 0) waystarPlayerBullets.splice(i, 1);
+                    if ((b.isSteelBall && (b.x < -20 || b.x > 420 || b.y > 520)) || b.y < -20 || b.life <= 0) waystarPlayerBullets.splice(i, 1);
                 }
                 updateWaystarBoss(); updateWaystarAttacks();
                 if (!wsIsTimeStopped() && !wsIsZenoEraseActive()) {
@@ -2260,7 +2260,7 @@ function waystarRenderLoop() {
                     if (waystarBossHp <= 0) { waystarVictory(); return; }
                     continue;
                 }
-                if (b.y < -20 || b.life <= 0) waystarPlayerBullets.splice(i, 1);
+                if ((b.isSteelBall && (b.x < -20 || b.x > 420 || b.y > 520)) || b.y < -20 || b.life <= 0) waystarPlayerBullets.splice(i, 1);
             }
             updateWaystarBoss(); updateWaystarAttacks();
             if (!wsIsTimeStopped()) {
