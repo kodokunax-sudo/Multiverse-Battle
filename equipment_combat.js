@@ -289,7 +289,7 @@
 
     window.MBSteelBallRegisterConcentration = function (bullet, amount) {
         if (!bullet || bullet.isSteelBall !== true || bullet._mbGoldenSteelBall === true ||
-            !mbIsSteelBallEquipped()) return false;
+            mbSteelBallSkillState.goldenBall || !mbIsSteelBallEquipped()) return false;
         var adapter = mbGetSteelBallSkillAdapter();
         if (!adapter || adapter.ended === true || Number(adapter.playerHp) <= 0) return false;
         mbSetSteelBallSkillFight(adapter);
