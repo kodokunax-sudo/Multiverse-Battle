@@ -2411,7 +2411,8 @@ function waystarRenderLoop() {
     // Draw blindness last so it covers the complete battle canvas, including
     // super VFX, online overlays and debug layers. It remains active on phone mode.
     drawWaystarBlind();
-    if (typeof window.MBDrawJohnnyTuskEscapePlayerOverlay === "function") {
+    if (window.__mbGERTrainingMode &&
+        typeof window.MBDrawJohnnyTuskEscapePlayerOverlay === "function") {
         window.MBDrawJohnnyTuskEscapePlayerOverlay(ctx, "waystar");
     }
 
@@ -2603,11 +2604,21 @@ function drawWaystarPlayer() {
         waystarPlayer.x = gurrenRider.x;
         waystarPlayer.y = gurrenRider.y;
     }
-    if (typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
-        window.MBJohnnyTuskEscapeNeedsForeground("waystar")) return;
     if (window.__mbGERTrainingMode) return;
-    if (waystarInvulnTimer > 0 && Math.floor(waystarInvulnTimer / 3) % 2 === 0) return;
-    ctx.save(); ctx.translate(waystarPlayer.x, waystarPlayer.y);
+    if (waystarInvulnTimer > 0 && Math.floor(waystarInvulnTimer / 3) % 2 === 0 &&
+        !(typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
+          window.MBJohnnyTuskEscapeNeedsForeground("waystar"))) return;
+    var tuskWaystarDrawX = waystarPlayer.x, tuskWaystarDrawY = waystarPlayer.y;
+    if (typeof window.MBJohnnyTuskEscapeGetVisiblePlayerPosition === "function") {
+        var tuskWaystarDrawPosition = window.MBJohnnyTuskEscapeGetVisiblePlayerPosition(
+            "waystar", waystarPlayer.x, waystarPlayer.y, 12
+        );
+        if (tuskWaystarDrawPosition) {
+            tuskWaystarDrawX = tuskWaystarDrawPosition.x;
+            tuskWaystarDrawY = tuskWaystarDrawPosition.y;
+        }
+    }
+    ctx.save(); ctx.translate(tuskWaystarDrawX, tuskWaystarDrawY);
     if (typeof _superState !== "undefined" && _superState.gurrenTransformed) {
         var gurrenScale = typeof window.MBGurrenGetTransformScale === "function" ? window.MBGurrenGetTransformScale() : 1.5;
         var gurrenLevel = typeof window.MBGurrenGetActiveLevel === "function" ? window.MBGurrenGetActiveLevel() : 1;
