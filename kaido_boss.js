@@ -232,6 +232,9 @@ function finishBoss() {
   if(typeof sfxArenaVictory==="function")sfxArenaVictory();
   if(typeof originalWin==="function")originalWin();
   else stopFight();
+  if(!window.__mbBossTestMode && typeof window.MBJeppeQuestOnYoungKaidoVictory==="function"){
+    window.MBJeppeQuestOnYoungKaidoVictory();
+  }
 }
 function finishLoss(){
   if(!active()||S.deathDone)return;
