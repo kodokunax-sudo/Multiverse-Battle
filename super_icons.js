@@ -60,13 +60,9 @@
             label: "SUPER КАЙДО"
         },
         "Джонни Джостар (Tusk Act 4)": {
+            // Основной НОГОТЬ остаётся обычной кнопкой без картинки.
+            // Изображение ACT4 используется только для второго навыка.
             buttons: [
-                {
-                    buttonId: "superBtn",
-                    image: "SUPER/Спидозные ножи.png",
-                    label: "НОГОТЬ",
-                    stateSource: "johnnyTuskNail"
-                },
                 {
                     buttonId: "superBtn2",
                     image: "Model/Без названия29_20270101151713.png",
