@@ -240,6 +240,67 @@
     }
 
 
+    function configureJohnnyEscapeButton(button) {
+        if (!button) return;
+        var mobile = !!(window.matchMedia &&
+            window.matchMedia("(max-width: 820px), (pointer: coarse)").matches);
+        if (mobile) {
+            if (!button._mbEscapeHomeParent && button.parentNode) {
+                button._mbEscapeHomeParent = button.parentNode;
+            }
+            if (document.body && button.parentNode !== document.body) {
+                document.body.appendChild(button);
+            }
+            button.style.position = "fixed";
+            button.style.top = "max(132px, calc(env(safe-area-inset-top) + 124px))";
+            button.style.right = "12px";
+            button.style.left = "auto";
+            button.style.bottom = "auto";
+            button.style.zIndex = "3200";
+            button.style.width = "min(230px, calc(100vw - 24px))";
+            button.style.maxWidth = "calc(100vw - 24px)";
+            button.style.boxSizing = "border-box";
+            button.style.whiteSpace = "normal";
+            button.style.fontSize = "12px";
+            button.style.lineHeight = "1.25";
+            button.style.padding = "11px 12px";
+            button.style.touchAction = "manipulation";
+        } else {
+            var home = button._mbEscapeHomeParent;
+            if (button.parentNode === document.body && home && home.appendChild) {
+                home.appendChild(button);
+            }
+            ["position","top","right","left","bottom","zIndex","width","maxWidth",
+             "boxSizing","whiteSpace","fontSize","lineHeight","padding","touchAction"]
+                .forEach(function (key) { button.style[key] = ""; });
+        }
+    }
+
+    function updateJohnnyEscapeButton(button, card, combat) {
+        if (!button) return;
+        configureJohnnyEscapeButton(button);
+        var ui = typeof window.MBGetJohnnyTuskEscapeUiState === "function"
+            ? window.MBGetJohnnyTuskEscapeUiState() : null;
+        var show = !!(isJohnnyHorseCard(card) && combat && combat.active &&
+            combat.arena && ui && ui.available);
+        var cooldown = ui ? Math.max(0, Number(ui.cooldownMs) || 0) : 0;
+        var active = !!(ui && ui.active);
+        var phaseAttack = typeof arenaPhase !== "undefined" && arenaPhase === "attack";
+        var mobile = !!(window.matchMedia &&
+            window.matchMedia("(max-width: 820px), (pointer: coarse)").matches);
+        button.style.display = show ? "block" : "none";
+        button.disabled = !show || active || cooldown > 0 || phaseAttack;
+        button.textContent = cooldown > 0
+            ? "⏳ ВЫХОД · " + Math.ceil(cooldown / 1000) + "с"
+            : (active ? "🌀 ПРОХОД ОТКРЫТ" :
+                (mobile ? "🌀 ВЫХОД ЗА ПРЕДЕЛЫ" : "🌀 ВЫХОД ЗА ПРЕДЕЛЫ [R]"));
+        button.title = "Tusk ACT4 раздвигает границу арены и открывает проход наружу. Перезарядка 45 секунд.";
+        button.style.background = button.disabled
+            ? "linear-gradient(135deg,#40576b,#263744)"
+            : "linear-gradient(135deg,#1d8eb3,#344c91)";
+        button.style.animation = button.disabled ? "none" : "superPulse 2s infinite";
+    }
+
     function updateJohnnyHorseButton(card, combat, visible) {
         var horseButton = document.getElementById("mbJohnnyHorseToggle");
         if (!horseButton && document.body) {
@@ -445,8 +506,8 @@
             var btn = document.getElementById("superBtn");
             var buffStatus = document.getElementById("standBuffStatus");
             var escapeBtn = document.getElementById("johnnyTuskEscapeBtn");
+            updateJohnnyEscapeButton(escapeBtn, card, combat);
             if (!btn || !isStandUser(card) || !combat.active) {
-                if (escapeBtn) escapeBtn.style.display = "none";
                 updateJohnnyHorseButton(card, combat, false);
                 if (buffStatus) buffStatus.style.display = "none";
                 return result;
@@ -459,7 +520,6 @@
                 : (typeof window.hasMasterySuper !== "function" || window.hasMasterySuper(card)));
             updateJohnnyHorseButton(card, combat, hasMastery);
             if (!hasMastery) {
-                if (escapeBtn) escapeBtn.style.display = "none";
                 btn.style.display = "none";
                 if (buffStatus) buffStatus.style.display = "none";
                 return result;
@@ -468,7 +528,6 @@
             if (isJohnnyHorseCard(card)) {
                 var horseReadyContext = syncJohnnyHorse(card);
                 if (!horseReadyContext) {
-                    if (escapeBtn) escapeBtn.style.display = "none";
                     btn.style.display = "none";
                     if (buffStatus) buffStatus.style.display = "none";
                     return result;
@@ -493,24 +552,6 @@
                 }
                 btn.style.background = "linear-gradient(135deg,#d4bd73,#7b6333)";
                 btn.style.animation = (nailCooldown > 0 || nailAiming) ? "none" : "superPulse 2s infinite";
-                if (escapeBtn) {
-                    var escapeUi = typeof window.MBGetJohnnyTuskEscapeUiState === "function"
-                        ? window.MBGetJohnnyTuskEscapeUiState() : null;
-                    var showEscape = !!(combat.arena && escapeUi && escapeUi.available);
-                    var escapeCooldown = escapeUi ? Math.max(0, Number(escapeUi.cooldownMs) || 0) : 0;
-                    var escapeActive = !!(escapeUi && escapeUi.active);
-                    var phaseAttack = typeof arenaPhase !== "undefined" && arenaPhase === "attack";
-                    escapeBtn.style.display = showEscape ? "block" : "none";
-                    escapeBtn.disabled = !showEscape || escapeActive || escapeCooldown > 0 || phaseAttack;
-                    escapeBtn.textContent = escapeCooldown > 0
-                        ? "⏳ ВЫХОД ЗА ПРЕДЕЛЫ · " + Math.ceil(escapeCooldown / 1000) + "с"
-                        : "🌀 ВЫХОД ЗА ПРЕДЕЛЫ [R]";
-                    escapeBtn.title = "Tusk ACT4 раздвигает границу арены, открывая проход наружу. Перезарядка 45 секунд.";
-                    escapeBtn.style.background = escapeBtn.disabled
-                        ? "linear-gradient(135deg,#40576b,#263744)"
-                        : "linear-gradient(135deg,#1d8eb3,#344c91)";
-                    escapeBtn.style.animation = escapeBtn.disabled ? "none" : "superPulse 2s infinite";
-                }
                 var horseBtn2 = document.getElementById("superBtn2");
                 var horseBtnDeactivate = document.getElementById("superBtnDeactivate");
                 if (horseBtn2) horseBtn2.style.display = "none";
@@ -518,7 +559,6 @@
                 return result;
             }
 
-            if (escapeBtn) escapeBtn.style.display = "none";
             btn.style.display = "block";
             btn.disabled = false;
             btn.textContent = isActiveForCurrentCard() ? "⏹ УБРАТЬ СТЕНД" : "🌀 ПРИЗВАТЬ СТЕНД";
