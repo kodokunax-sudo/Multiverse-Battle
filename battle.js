@@ -542,6 +542,13 @@ function initArena() {
 }
 
 function clampHeart() {
+    var johnnyEscapePosition = typeof window.MBJohnnyTuskEscapeClampPosition === "function"
+        ? window.MBJohnnyTuskEscapeClampPosition(heart.x, heart.y, heart.size) : null;
+    if (johnnyEscapePosition) {
+        heart.x = johnnyEscapePosition.x;
+        heart.y = johnnyEscapePosition.y;
+        return;
+    }
     if (arenaCurrentWave === 1500) {
         var left = (400 - antiSpiralArenaWidth) / 2 + heart.size;
         var right = (400 + antiSpiralArenaWidth) / 2 - heart.size;
@@ -784,6 +791,8 @@ function getArenaCanvasPoint(clientX, clientY) {
 }
 
 function checkClickTarget(mx, my) {
+    if (typeof window.MBJohnnyTuskEscapeIsOutside === "function" &&
+        window.MBJohnnyTuskEscapeIsOutside()) return;
     for (var i = arenaClickTargets.length - 1; i >= 0; i--) {
         var t = arenaClickTargets[i];
         // Большая зона попадания делает жёлтые цели надёжнее на сенсорных экранах.
@@ -3334,6 +3343,8 @@ function loseArena() {
 
 // ★★★ ФИКС: Белоус 10% поглощение + Такаба ★★★
 function applyHit(dmg, textMsg, isTrueOneshot, ignoreInvulnerability, sourceAction, damageCategory) {
+    if (typeof window.MBJohnnyTuskEscapeIsOutside === "function" &&
+        window.MBJohnnyTuskEscapeIsOutside()) return;
     if (typeof window !== "undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyIncomingDamage === "function") {
         try { dmg = window.MBBossTestModifyIncomingDamage(dmg, "arena"); } catch(e) {}
         if (dmg <= 0) return;
