@@ -4491,7 +4491,9 @@ function renderArena() {
         ctx.restore();
     }
 
-    if (invulnTimer <= 0 || Math.floor(now / 80) % 2 === 0) {
+    if ((invulnTimer <= 0 || Math.floor(now / 80) % 2 === 0) &&
+        !(typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
+          window.MBJohnnyTuskEscapeNeedsForeground("arena"))) {
         ctx.save();
         var drawHeartX = Number.isFinite(Number(heart._mbPrevX))
             ? Number(heart._mbPrevX) + (heart.x - Number(heart._mbPrevX)) * interpolationAlpha
