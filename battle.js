@@ -4502,6 +4502,13 @@ function renderArena() {
         var drawHeartY = Number.isFinite(Number(heart._mbPrevY))
             ? Number(heart._mbPrevY) + (heart.y - Number(heart._mbPrevY)) * interpolationAlpha
             : heart.y;
+        var johnnyVisibleHeart = typeof window.MBJohnnyTuskEscapeGetVisiblePlayerPosition === "function"
+            ? window.MBJohnnyTuskEscapeGetVisiblePlayerPosition("arena", drawHeartX, drawHeartY, heart.size)
+            : null;
+        if (johnnyVisibleHeart) {
+            drawHeartX = johnnyVisibleHeart.x;
+            drawHeartY = johnnyVisibleHeart.y;
+        }
         ctx.translate(drawHeartX, drawHeartY - 2);
         ctx.rotate(heartRotation * 0.3);
         var dioMainHeart = arenaCurrentWave !== 1500 && typeof isDioOverHeavenMain === "function" && isDioOverHeavenMain();
