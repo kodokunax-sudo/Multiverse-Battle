@@ -7561,6 +7561,35 @@ function mbJohnnyTuskEscapeIsWithinGate(state, side, x, y, radius) {
     return Math.abs(tangent - Number(state.gateCenter || 0)) <= half;
 }
 
+// Синхронизируем визуальную анимацию и коллизию даже если tickSupers
+// пропустил кадр: как только 780 мс прошли, проход действительно открыт.
+function mbJohnnyTuskEscapeEnsureOpen(state) {
+    if (state && state.phase === "opening" &&
+        Date.now() - Number(state.startedAt || 0) >= MB_JOHNNY_TUSK_ESCAPE_OPENING_MS) {
+        state.phase = "open";
+    }
+}
+
+// Если игрок подходит к другой стороне, Tusk переносит проём к ней.
+// Это сохраняет один проход, но не заставляет игрока угадывать заранее выбранное направление.
+function mbJohnnyTuskEscapeRetargetGate(state, x, y, bounds, radius) {
+    if (!state || state.phase !== "open" || !bounds) return;
+    var r = Math.max(4, Number(radius) || 10);
+    var threshold = r + 16;
+    var candidates = [
+        { side:"left", distance:x - bounds.left, center:y, min:bounds.top + MB_JOHNNY_TUSK_ESCAPE_GATE_HALF + r, max:bounds.bottom - MB_JOHNNY_TUSK_ESCAPE_GATE_HALF - r },
+        { side:"right", distance:bounds.right - x, center:y, min:bounds.top + MB_JOHNNY_TUSK_ESCAPE_GATE_HALF + r, max:bounds.bottom - MB_JOHNNY_TUSK_ESCAPE_GATE_HALF - r },
+        { side:"top", distance:y - bounds.top, center:x, min:bounds.left + MB_JOHNNY_TUSK_ESCAPE_GATE_HALF + r, max:bounds.right - MB_JOHNNY_TUSK_ESCAPE_GATE_HALF - r },
+        { side:"bottom", distance:bounds.bottom - y, center:x, min:bounds.left + MB_JOHNNY_TUSK_ESCAPE_GATE_HALF + r, max:bounds.right - MB_JOHNNY_TUSK_ESCAPE_GATE_HALF - r }
+    ];
+    candidates.sort(function(a,b){ return a.distance - b.distance; });
+    var nearest = candidates[0];
+    if (!nearest || nearest.distance > threshold || nearest.side === state.side) return;
+    state.side = nearest.side;
+    state.gateCenter = mbJohnnyTuskEscapeClamp(nearest.center, nearest.min, nearest.max);
+    state.bounds = bounds;
+}
+
 function mbJohnnyTuskEscapeReopenGate(state) {
     if (!state) return;
     state.phase = "open";
@@ -7609,6 +7638,10 @@ window.MBJohnnyTuskEscapeClampPositionForContext = function (contextType, x, y, 
     var r = Math.max(4, Number(radius) || 10);
     var px = Number(x), py = Number(y);
     if (!Number.isFinite(px) || !Number.isFinite(py)) return null;
+
+    state.bounds = b;
+    mbJohnnyTuskEscapeEnsureOpen(state);
+    mbJohnnyTuskEscapeRetargetGate(state, px, py, b, r);
 
     if (state.phase === "returning") {
         return {
@@ -7669,7 +7702,10 @@ window.MBJohnnyTuskEscapeShouldSkipBoundary = function (contextType, side, x, y,
     if (!state || state.contextType !== String(contextType || "") || !isJohnnyAct4CurrentMain()) return false;
 
     var b = bounds || state.bounds;
-    if (!b || String(side || "") !== state.side) return false;
+    if (!b) return false;
+    mbJohnnyTuskEscapeEnsureOpen(state);
+    mbJohnnyTuskEscapeRetargetGate(state, Number(x) || 0, Number(y) || 0, b, Math.max(4, Number(radius) || 10));
+    if (String(side || "") !== state.side) return false;
     var edge = String(side || "");
     var px = Number(x) || 0, py = Number(y) || 0;
     var outside = mbJohnnyTuskEscapeIsOutsideSide(edge, px, py, b);
