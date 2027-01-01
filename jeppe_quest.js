@@ -22,8 +22,9 @@
     var dialogOpen = false;
     function isModeratorMode() {
         try {
-            return typeof mode !== "undefined" && mode === "moder" &&
-                typeof moderUnlocked !== "undefined" && moderUnlocked === true;
+            return typeof window.MBHasModeratorAccess === "function"
+                ? window.MBHasModeratorAccess() === true
+                : (typeof moderUnlocked !== "undefined" && moderUnlocked === true);
         } catch (e) { return false; }
     }
 
@@ -449,28 +450,38 @@
     }
 
     function onYoungKaidoVictory() {
-        if (!hasActiveSlot() || window.__mbBossTestMode === true ||
-            state.stage !== "awaiting_key" || state.completed) return false;
+        if (!hasActiveSlot() || window.__mbBossTestMode === true || state.completed) return false;
 
-        if (typeof getItemCount === "function" && getItemCount("jeppe_key") > 0) {
+        var moderator = isModeratorMode();
+        var currentKeyCount = typeof getItemCount === "function" ? getItemCount("jeppe_key") : 0;
+        // При модераторском доступе восстанавливаем ключ, если сохранение уже отмечало его полученным,
+        // но предмет не попал в инвентарь. Обычным игрокам эта страховка не меняет дроп.
+        var moderatorKeyRepair = moderator && state.stage === "key_obtained" && currentKeyCount <= 0;
+        if (state.stage !== "awaiting_key" && !moderatorKeyRepair) return false;
+
+        if (currentKeyCount > 0) {
             state.stage = "key_obtained";
             persist();
             return true;
         }
 
-        if (isModeratorMode() || Math.random() < 0.05) {
+        if (moderator || Math.random() < 0.05) {
+            if (typeof addItem !== "function" || typeof ITEMS === "undefined" || !ITEMS.jeppe_key) {
+                if (typeof showFloatingText === "function") showFloatingText("Не удалось добавить Вонючий ключ: предмет не зарегистрирован в инвентаре.", "#ff7777");
+                return false;
+            }
             state.stage = "key_obtained";
-            var before = typeof getItemCount === "function" ? getItemCount("jeppe_key") : 0;
-            if (typeof addItem === "function") addItem("jeppe_key", 1);
+            var before = currentKeyCount;
+            addItem("jeppe_key", 1);
             var after = typeof getItemCount === "function" ? getItemCount("jeppe_key") : before;
             if (after <= before) {
                 state.stage = "awaiting_key";
                 persist();
-                if (typeof showFloatingText === "function") showFloatingText("Не удалось добавить ключ в инвентарь. Попробуй ещё раз после следующей победы.", "#ff7777");
+                if (typeof showFloatingText === "function") showFloatingText("Не удалось добавить ключ в инвентарь. Победа засчитана, попробуй снова.", "#ff7777");
                 return false;
             }
             persist();
-            if (typeof showFloatingText === "function") showFloatingText("🗝️ Выпал Вонючий ключ от замка! (" + (isModeratorMode() ? "100%" : "5%") + ")", "#d9c99f");
+            if (typeof showFloatingText === "function") showFloatingText("🗝️ Выпал Вонючий ключ от замка! (" + (moderator ? "100%" : "5%") + ")", "#d9c99f");
             return true;
         }
 

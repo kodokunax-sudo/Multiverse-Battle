@@ -131,7 +131,7 @@ function active(){return !!(S&&S.active);}
 function combat(){return active()&&S.phase==="combat";}
 function locked(){return active()&&(!combat()||S.now<S.stunUntil||(S.artifactStage&&S.artifactStage!=="ready"));}
 function phaseOne(){return typeof arenaActive!=="undefined"&&arenaActive&&arenaCurrentWave===750&&!window.__mbGERTrainingMode&&!window.__mbJoystickTrainingMode;}
-function isModeratorMode(){try{return typeof mode!=="undefined"&&mode==="moder"&&typeof moderUnlocked!=="undefined"&&moderUnlocked===true;}catch(e){return false;}}
+function isModeratorMode(){try{return typeof window.MBHasModeratorAccess==="function"?window.MBHasModeratorAccess()===true:(typeof moderUnlocked!=="undefined"&&moderUnlocked===true);}catch(e){return false;}}
 function player(){return S.player;}
 function bossRadius(){return S.thirdPhaseHybrid?THIRD_PHASE_BOSS_RADIUS:(S.dragon?66:35);}
 function clampPlayer(){
@@ -232,12 +232,12 @@ window.MBKaidoApplyJohnnyTuskDamage = function(amount) {
 function finishBoss() {
   if(!active()||S.deathDone)return;
   S.deathDone=true;
+  if(!window.__mbBossTestMode && typeof window.MBJeppeQuestOnYoungKaidoVictory==="function"){
+    try{window.MBJeppeQuestOnYoungKaidoVictory();}catch(e){console.error("[KAIDO] Не удалось обработать награду квеста Джеппели",e);}
+  }
   if(typeof sfxArenaVictory==="function")sfxArenaVictory();
   if(typeof originalWin==="function")originalWin();
   else stopFight();
-  if(!window.__mbBossTestMode && typeof window.MBJeppeQuestOnYoungKaidoVictory==="function"){
-    window.MBJeppeQuestOnYoungKaidoVictory();
-  }
 }
 function finishLoss(){
   if(!active()||S.deathDone)return;
@@ -1669,10 +1669,6 @@ function install() {
     if(active())window.stopArena();
     var r=oldStart.apply(this,arguments);
     if(phaseOne()){
-      if(isModeratorMode()){
-        beginPhase2(true);
-        if(active())return r;
-      }
       var skipFirstPhaseIntro=false;
       try{skipFirstPhaseIntro=window.localStorage.getItem("mbKaidoPhase2ReplaySkip")==="1";}catch(e){}
       if(!skipFirstPhaseIntro){try{window.localStorage.setItem("mbKaidoPhase2ReplaySkip","1");}catch(e){}}
