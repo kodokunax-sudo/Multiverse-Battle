@@ -4491,9 +4491,9 @@ function renderArena() {
         ctx.restore();
     }
 
-    if ((invulnTimer <= 0 || Math.floor(now / 80) % 2 === 0) &&
-        !(typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
-          window.MBJohnnyTuskEscapeNeedsForeground("arena"))) {
+    if ((invulnTimer <= 0 || Math.floor(now / 80) % 2 === 0 ||
+         (typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
+          window.MBJohnnyTuskEscapeNeedsForeground("arena")))) {
         ctx.save();
         var drawHeartX = Number.isFinite(Number(heart._mbPrevX))
             ? Number(heart._mbPrevX) + (heart.x - Number(heart._mbPrevX)) * interpolationAlpha
@@ -4501,6 +4501,13 @@ function renderArena() {
         var drawHeartY = Number.isFinite(Number(heart._mbPrevY))
             ? Number(heart._mbPrevY) + (heart.y - Number(heart._mbPrevY)) * interpolationAlpha
             : heart.y;
+        var johnnyVisibleHeart = typeof window.MBJohnnyTuskEscapeGetVisiblePlayerPosition === "function"
+            ? window.MBJohnnyTuskEscapeGetVisiblePlayerPosition("arena", drawHeartX, drawHeartY, heart.size)
+            : null;
+        if (johnnyVisibleHeart) {
+            drawHeartX = johnnyVisibleHeart.x;
+            drawHeartY = johnnyVisibleHeart.y;
+        }
         ctx.translate(drawHeartX, drawHeartY - 2);
         ctx.rotate(heartRotation * 0.3);
         var dioMainHeart = arenaCurrentWave !== 1500 && typeof isDioOverHeavenMain === "function" && isDioOverHeavenMain();
@@ -4695,9 +4702,6 @@ function renderArena() {
 
     if (typeof window.MBHitboxDebugIsEnabled === "function" && window.MBHitboxDebugIsEnabled()) {
         window.MBDrawHitboxOverlay(ctx);
-    }
-    if (typeof window.MBDrawJohnnyTuskEscapePlayerOverlay === "function") {
-        window.MBDrawJohnnyTuskEscapePlayerOverlay(ctx, "arena");
     }
     ctx.restore();
     if (!hybridLoopActive) animFrameId = requestAnimationFrame(renderArena);
