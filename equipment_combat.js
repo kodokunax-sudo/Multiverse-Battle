@@ -215,10 +215,11 @@
     function mbSteelBallEncounterEndedWithoutAdapter() {
         var key = String(mbSteelBallSkillState.fightKey || "");
         if (!key) return false;
-        if (key === "waystar") {
+        if (key === "waystar" || key.indexOf("waystar:") === 0) {
             return typeof window.getWaystarActive === "function" && window.getWaystarActive() === false;
         }
-        if (key === "stone" || key === "stoneSuper" || key === "livingStone") {
+        if (key === "stone" || key === "stoneSuper" || key === "livingStone" ||
+            key.indexOf("livingStone:") === 0 || key.indexOf("stoneSuper:") === 0) {
             if (typeof window.getLivingStoneActive === "function" && window.getLivingStoneActive() === false) return true;
             var state = typeof window.getLivingStoneState === "function" ? String(window.getLivingStoneState() || "") : "";
             return state === "victory" || state === "defeat";
