@@ -2315,7 +2315,8 @@ const codeList = {
     "Хочу Звезды": { type: "points", amount: 5000 },
     "Сила": { type: "buff", buffId: "dmg13", duration: 86400000 },
     "DrinkTea2Win": { type: "card", rarity: "Пасхалка", tpl: "DrinkTea2Win", points: 0 },
-    "DS": { type: "darkSoulsDeaths" }
+    "DS": { type: "darkSoulsDeaths" },
+    "CLEANMB": { type: "storageCleanup" }
 };
 
 const worldMusicNotes = {};
