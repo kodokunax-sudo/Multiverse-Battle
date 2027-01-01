@@ -518,6 +518,7 @@
                 return result;
             }
 
+            if (escapeBtn) escapeBtn.style.display = "none";
             btn.style.display = "block";
             btn.disabled = false;
             btn.textContent = isActiveForCurrentCard() ? "⏹ УБРАТЬ СТЕНД" : "🌀 ПРИЗВАТЬ СТЕНД";
