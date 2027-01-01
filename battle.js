@@ -542,8 +542,11 @@ function initArena() {
 }
 
 function clampHeart() {
-    var johnnyEscapePosition = typeof window.MBJohnnyTuskEscapeClampPosition === "function"
-        ? window.MBJohnnyTuskEscapeClampPosition(heart.x, heart.y, heart.size) : null;
+    var johnnyEscapePosition = typeof window.MBJohnnyTuskEscapeClampPositionForContext === "function"
+        ? window.MBJohnnyTuskEscapeClampPositionForContext("arena", heart.x, heart.y, heart.size, {
+            left: heart.size, right: 400 - heart.size,
+            top: heart.size, bottom: 500 - heart.size
+        }) : null;
     if (johnnyEscapePosition) {
         heart.x = johnnyEscapePosition.x;
         heart.y = johnnyEscapePosition.y;
