@@ -1349,6 +1349,8 @@ function movePlayer(dt) {
 }
 function drawPlayer() {
   var p=player();
+  if(typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
+    window.MBJohnnyTuskEscapeNeedsForeground("kaido"))return;
   if(p.invulnUntil>S.now&&Math.floor((p.invulnUntil-S.now)/65)%2===0&&S.artifactOdenUntil<=S.now)return;
   ctx.save();ctx.translate(p.x,p.y);drawArtifactSwords(p);
   if(typeof _superState!=="undefined"&&_superState.gurrenTransformed){
