@@ -8371,8 +8371,12 @@ window.MBDrawJohnnyTuskEscapeExternalPlayer = function (context) {
     var rect = arenaCanvas.getBoundingClientRect();
     var logicalWidth = Number(arenaCanvas.width) || 400;
     var logicalHeight = Number(arenaCanvas.height) || 500;
-    var scaleX = (Number(arenaCanvas.clientWidth) || logicalWidth) / logicalWidth;
-    var scaleY = (Number(arenaCanvas.clientHeight) || logicalHeight) / logicalHeight;
+    var clientWidth = Number(arenaCanvas.clientWidth) || logicalWidth;
+    var clientHeight = Number(arenaCanvas.clientHeight) || logicalHeight;
+    var borderScaleX = rect.width / (Number(arenaCanvas.offsetWidth) || rect.width);
+    var borderScaleY = rect.height / (Number(arenaCanvas.offsetHeight) || rect.height);
+    var scaleX = clientWidth / logicalWidth * borderScaleX;
+    var scaleY = clientHeight / logicalHeight * borderScaleY;
     if (!(rect.width > 0) || !(rect.height > 0) || !(scaleX > 0) || !(scaleY > 0)) {
         mbJohnnyTuskEscapeHideExternalPlayer();
         return false;
@@ -8415,8 +8419,8 @@ window.MBDrawJohnnyTuskEscapeExternalPlayer = function (context) {
     if (overlay.width !== backingWidth) overlay.width = backingWidth;
     if (overlay.height !== backingHeight) overlay.height = backingHeight;
 
-    var contentLeft = rect.left + (Number(arenaCanvas.clientLeft) || 0);
-    var contentTop = rect.top + (Number(arenaCanvas.clientTop) || 0);
+    var contentLeft = rect.left + (Number(arenaCanvas.clientLeft) || 0) * borderScaleX;
+    var contentTop = rect.top + (Number(arenaCanvas.clientTop) || 0) * borderScaleY;
     overlay.style.left = (contentLeft + x * scaleX - cssWidth / 2) + "px";
     overlay.style.top = (contentTop + y * scaleY - cssHeight / 2) + "px";
     overlay.style.width = cssWidth + "px";
