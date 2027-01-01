@@ -950,6 +950,8 @@ function updateWaystarSpaceInvaders() {
         var b = waystarPlayerBullets[i];
         if (typeof window.MBJohnnyTuskGuideProjectile === "function") window.MBJohnnyTuskGuideProjectile(b, 1 / 60);
         b.y += b.vy; b.x += (b.vx || 0); b.life--;
+        if (typeof window.updateSteelBallRicochet === "function") window.updateSteelBallRicochet(b, {left:8,right:392,top:8,bottom:492});
+        if (b.isSteelBall && Number(b.steelBallHitCooldown) > 0) b.steelBallHitCooldown--;
         if (typeof window.tryLegendarySwordBlockHit === 'function') {
 
             window.tryLegendarySwordBlockHit(b, waystarAttacks,
@@ -961,10 +963,10 @@ function updateWaystarSpaceInvaders() {
         }
         if (!b.trail) b.trail = [];
         b.trail.push({ x: b.x, y: b.y, life: 10 }); if (b.trail.length > 5) b.trail.shift();
-        if (b.y < -10 || b.life <= 0) { waystarPlayerBullets.splice(i, 1); continue; }
+        if (b.y < -10 || b.y > 520 || b.x < -20 || b.x > 420 || b.life <= 0) { waystarPlayerBullets.splice(i, 1); continue; }
         for (var j = 0; j < waystarPieces.length; j++) {
             var p = waystarPieces[j]; if (!p.alive) continue;
-            if (Math.abs(b.x - p.x) < p.size + 5 && Math.abs(b.y - p.y) < p.size + 5) {
+            if ((!b.isSteelBall || Number(b.steelBallHitCooldown) <= 0) && Math.abs(b.x - p.x) < p.size + 5 && Math.abs(b.y - p.y) < p.size + 5) {
                 p.hp--;
                 if (typeof window.MBTakabaRegisterUniqueBossHit === "function") {
                     window.MBTakabaRegisterUniqueBossHit(1, "waystar");
@@ -974,7 +976,9 @@ function updateWaystarSpaceInvaders() {
                 spawnWaystarParticles(p.x, p.y, 6, "#ffd700", 3);
                 addWaystarFlash(p.x, p.y, 12);
                 if (p.hp <= 0) { p.alive = false; waystarPiecesAlive--; addWaystarShockwave(p.x, p.y, "#ff00ff", 60, 12, 3); addWaystarFlash(p.x, p.y, 25); spawnWaystarParticles(p.x, p.y, 15, "#ff00ff", 5); wsPlaySound(200, 'sawtooth', 0.3, 0.2); }
-                waystarPlayerBullets.splice(i, 1); break;
+                if (b.isSteelBall) b.steelBallHitCooldown = 14;
+                else waystarPlayerBullets.splice(i, 1);
+                break;
             }
         }
     }
@@ -1289,6 +1293,11 @@ function updateWaystarBoss() {
     else if (waystarState === "phase3") { waystarSmallBoss.alpha = Math.min(1, waystarSmallBoss.alpha + 0.015); var mSpeed = (waystarRageMode ? 1.3 : 0.9) / WAYSTAR_SLOWDOWN; mSpeed += waystarEscalationLevel * 0.08; waystarSmallBoss.x += Math.sin(waystarSmallBoss.time) * mSpeed * waystarSpeedMult; waystarSmallBoss.x = Math.max(40, Math.min(360, waystarSmallBoss.x)); waystarSmallBoss.y = 100 + Math.sin(waystarSmallBoss.time * 0.7) * (waystarRageMode ? 15 : 10); waystarSmallBoss.rotation += (waystarRageMode ? 0.05 : 0.03) * waystarSpeedMult; waystarSmallBoss.pulse += (waystarRageMode ? 0.18 : 0.11); waystarSmallBoss.time += (waystarRageMode ? 0.045 : 0.03); }
     if (waystarBoss2.active === true) { waystarBoss2.x += waystarBoss2.vx * waystarSpeedMult / WAYSTAR_SLOWDOWN; if (waystarBoss2.x < 60 || waystarBoss2.x > 340) waystarBoss2.vx *= -1; waystarBoss2.rotation -= 0.015 * waystarSpeedMult; waystarBoss2.pulse += 0.08; }
     else if (waystarBoss2.active === "leaving") { waystarBoss2.y -= 4; waystarBoss2.alpha -= 0.02; if (waystarBoss2.alpha <= 0) waystarBoss2.active = false; }
+    if (typeof window.updateEquipmentKnockback === "function") {
+        if (waystarState === "phase1") window.updateEquipmentKnockback(waystarBoss, {left:55,right:345,top:45,bottom:180});
+        else if (waystarState === "phase3") window.updateEquipmentKnockback(waystarSmallBoss, {left:35,right:365,top:45,bottom:190});
+        if (waystarBoss2.active === true) window.updateEquipmentKnockback(waystarBoss2, {left:55,right:345,top:45,bottom:180});
+    }
 }
 
 function updateWaystarAttacks() {
@@ -1843,6 +1852,7 @@ function renderWaystarSimpleCoopFrame(mode) {
         waystarBoss.y = 86 + Math.sin(waystarBoss.time * 2) * 7;
         waystarBoss.rotation += 0.008;
         waystarBoss.pulse += 0.04;
+        if (typeof window.updateEquipmentKnockback === "function") window.updateEquipmentKnockback(waystarBoss, {left:45,right:355,top:45,bottom:180});
         waystarAttackTimer++;
         if (waystarAttackTimer >= 72) {
             waystarAttackTimer = 0;
@@ -1873,6 +1883,8 @@ function renderWaystarSimpleCoopFrame(mode) {
             bullet.x += Number(bullet.vx) || 0;
             bullet.y += Number(bullet.vy) || -10;
             bullet.life = (Number(bullet.life) || 1) - 1;
+            if (typeof window.updateSteelBallRicochet === "function") window.updateSteelBallRicochet(bullet, {left:8,right:392,top:8,bottom:492});
+            if (bullet.isSteelBall && Number(bullet.steelBallHitCooldown) > 0) bullet.steelBallHitCooldown--;
             if (typeof window.tryLegendarySwordBlockHit === 'function') {
 
                 window.tryLegendarySwordBlockHit(bullet, waystarAttacks,
@@ -1884,7 +1896,7 @@ function renderWaystarSimpleCoopFrame(mode) {
             }
             var bx = bullet.x - waystarBoss.x;
             var by = bullet.y - waystarBoss.y;
-            if (Math.sqrt(bx * bx + by * by) < waystarBoss.size + Math.max(2, Number(bullet.size) || 4)) {
+            if ((!bullet.isSteelBall || Number(bullet.steelBallHitCooldown) <= 0) && Math.sqrt(bx * bx + by * by) < waystarBoss.size + Math.max(2, Number(bullet.size) || 4)) {
                 var hitDamage = Math.max(1, Math.floor(Number(bullet.damage) || 1));
                 var moderatorBulletDamage = window.MBGetModeratorBulletDamage(waystarBossMaxHp);
                 if (moderatorBulletDamage !== null) hitDamage = moderatorBulletDamage;
@@ -1899,7 +1911,12 @@ function renderWaystarSimpleCoopFrame(mode) {
                 }
                 waystarBossFlash = 5;
                 api.onBossDamage(hitDamage, "phase1");
-                waystarPlayerBullets.splice(i, 1);
+                if (bullet.isSteelBall) {
+                    bullet.steelBallHitCooldown = 18;
+                    if (typeof window.applyEquipmentKnockback === "function") window.applyEquipmentKnockback(waystarBoss, bullet);
+                } else {
+                    waystarPlayerBullets.splice(i, 1);
+                }
                 if (waystarBossHp <= 0) {
                     if (leader && typeof api.onSimpleVictory === 'function') api.onSimpleVictory();
                     break;
@@ -2138,6 +2155,8 @@ function waystarRenderLoop() {
                         window.MBJohnnyTuskGuideProjectile(b, 1 / 60);
                     }
                     b.y += b.vy; b.x += (b.vx || 0); b.life--;
+        if (typeof window.updateSteelBallRicochet === "function") window.updateSteelBallRicochet(b, {left:8,right:392,top:8,bottom:492});
+        if (b.isSteelBall && Number(b.steelBallHitCooldown) > 0) b.steelBallHitCooldown--;
                     if (typeof window.tryLegendarySwordBlockHit === 'function') {
 
                         window.tryLegendarySwordBlockHit(b, waystarAttacks,
@@ -2150,7 +2169,7 @@ function waystarRenderLoop() {
                     if (!b.trail) b.trail = [];
                     b.trail.push({ x: b.x, y: b.y, life: 10 }); if (b.trail.length > 5) b.trail.shift();
                     var dx = b.x - waystarBoss.x, dy = b.y - waystarBoss.y;
-                    if (Math.sqrt(dx * dx + dy * dy) < waystarBoss.size + b.size) {
+                    if ((!b.isSteelBall || Number(b.steelBallHitCooldown) <= 0) && Math.sqrt(dx * dx + dy * dy) < waystarBoss.size + b.size) {
                         var testBossDamage = b.damage;
                         var moderatorBulletDamage = window.MBGetModeratorBulletDamage(waystarBossMaxHp);
                         if (moderatorBulletDamage !== null) testBossDamage = moderatorBulletDamage;
@@ -2169,7 +2188,13 @@ function waystarRenderLoop() {
                         if (Math.random() < 0.3) addWaystarLightning(b.x, b.y, b.x+(Math.random()-0.5)*50, b.y+(Math.random()-0.5)*50, "#ffffff", 0.6, 2);
                         wsPlaySound(1400, 'square', 0.08, 0.08);
                         if (waystarBossHp < waystarBossMaxHp * 0.5) waystarBossHp = waystarBossMaxHp * 0.5;
-                        waystarPlayerBullets.splice(i, 1); continue;
+                        if (b.isSteelBall) {
+                            b.steelBallHitCooldown = 18;
+                            if (typeof window.applyEquipmentKnockback === "function") window.applyEquipmentKnockback(waystarBoss, b);
+                        } else {
+                            waystarPlayerBullets.splice(i, 1);
+                        }
+                        continue;
                     }
                     if (b.y < -20 || b.life <= 0) waystarPlayerBullets.splice(i, 1);
                 }
@@ -2194,10 +2219,12 @@ function waystarRenderLoop() {
                     window.MBJohnnyTuskGuideProjectile(b, 1 / 60);
                 }
                 b.y += b.vy; b.x += (b.vx || 0); b.life--;
+        if (typeof window.updateSteelBallRicochet === "function") window.updateSteelBallRicochet(b, {left:8,right:392,top:8,bottom:492});
+        if (b.isSteelBall && Number(b.steelBallHitCooldown) > 0) b.steelBallHitCooldown--;
                 if (!b.trail) b.trail = [];
                 b.trail.push({ x: b.x, y: b.y, life: 10 }); if (b.trail.length > 5) b.trail.shift();
                 var dx = b.x - waystarSmallBoss.x, dy = b.y - waystarSmallBoss.y;
-                if (Math.sqrt(dx * dx + dy * dy) < waystarSmallBoss.size + b.size) {
+                if ((!b.isSteelBall || Number(b.steelBallHitCooldown) <= 0) && Math.sqrt(dx * dx + dy * dy) < waystarSmallBoss.size + b.size) {
                     var testBossDamage = b.damage;
                     var moderatorBulletDamage = window.MBGetModeratorBulletDamage(waystarBossMaxHp);
                     if (moderatorBulletDamage !== null) testBossDamage = moderatorBulletDamage;
@@ -2220,7 +2247,12 @@ function waystarRenderLoop() {
                     if (Math.random() < 0.4) addWaystarLightning(b.x, b.y, b.x+(Math.random()-0.5)*60, b.y+(Math.random()-0.5)*60, "#ff00ff", 0.7, 2);
                     if (Math.random() < 0.3) addWaystarSlash(b.x, b.y, Math.random()*Math.PI*2, 30, 3);
                     wsPlaySound(1400, 'square', 0.08, 0.08);
-                    waystarPlayerBullets.splice(i, 1);
+                    if (b.isSteelBall) {
+                        b.steelBallHitCooldown = 18;
+                        if (typeof window.applyEquipmentKnockback === "function") window.applyEquipmentKnockback(waystarSmallBoss, b);
+                    } else {
+                        waystarPlayerBullets.splice(i, 1);
+                    }
                     if (waystarBossHp <= 0) { waystarVictory(); return; }
                     continue;
                 }
