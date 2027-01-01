@@ -275,7 +275,7 @@
         if (button) {
             button.disabled = charge < 100 || activeBall;
             button.textContent = activeBall
-                ? "🟡 ЗОЛОТОЙ ШАР · В АРЕНЕ"
+                ? "🟡 ЗОЛОТОЙ ШАР · АКТИВЕН"
                 : (charge >= 100 ? "🟡 ЗОЛОТОЙ ШАР [F] · ГОТОВ" : "🟡 ЗОЛОТОЙ ШАР [F] · " + Math.floor(charge) + "%");
             button.style.background = charge >= 100 && !activeBall
                 ? "linear-gradient(135deg,#ffe68a,#b87516)"
