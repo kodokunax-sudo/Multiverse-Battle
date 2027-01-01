@@ -7943,12 +7943,9 @@ function tickJohnnyTuskEscape(context) {
         }
     }
 
-    if (state.phase === "returning") {
-        if (typeof context.setHeartX === "function") context.setHeartX(Number(state.returnLockX) || 200);
-        if (typeof context.setHeartY === "function") context.setHeartY(Number(state.returnLockY) || 400);
-        if (now - Number(state.returnStartedAt || now) >= MB_JOHNNY_TUSK_ACT3_TELEPORT_WINDUP_MS) {
-            mbJohnnyTuskEscapeFinishTeleport(state, context);
-        }
+    if (state.phase === "returning" &&
+        now - Number(state.returnStartedAt || now) >= MB_JOHNNY_TUSK_ACT3_TELEPORT_WINDUP_MS) {
+        mbJohnnyTuskEscapeFinishTeleport(state, context);
     }
 }
 
@@ -8324,10 +8321,14 @@ function renderJohnnyTuskEscape(targetCtx, ctxB) {
         !isJohnnyAct4CurrentMain()) return;
 
     if (state.phase === "returning") {
+        mbJohnnyTuskEscapeDrawLocalBoundary(targetCtx, state, 1);
         mbJohnnyTuskEscapeDrawAct3Teleport(targetCtx, state, ctxB);
         return;
     }
-    if (state.phase === "escaped") return;
+    if (state.phase === "escaped") {
+        mbJohnnyTuskEscapeDrawLocalBoundary(targetCtx, state, 1);
+        return;
+    }
 
     var progress = state.phase === "opening"
         ? Math.max(0, Math.min(1, (Date.now() - state.startedAt) / MB_JOHNNY_TUSK_ESCAPE_OPENING_MS))
