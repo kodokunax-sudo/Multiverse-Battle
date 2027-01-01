@@ -46,7 +46,7 @@ function ensureThirdPhasePromptLayer(){
     thirdPhasePromptLayer.style.cssText="position:absolute;pointer-events:none;overflow:hidden;z-index:60;display:none;";
     function makePrompt(color,size){
       var el=document.createElement("div");el.style.cssText="position:absolute;white-space:nowrap;pointer-events:none;text-align:center;font-family:Arial,sans-serif;font-weight:900;color:"+color+";font-size:"+size+"px;text-shadow:0 2px 3px #000,0 0 5px #000;line-height:1.15;";
-      thirdPhasePromptLayer.appendChild(el);return el;
+      el.style.opacity="0.5";thirdPhasePromptLayer.appendChild(el);return el;
     }
     thirdPhasePromptTitle=makePrompt("#fff",34);thirdPhasePromptHint=makePrompt("rgba(255,255,255,.62)",13);thirdPhasePromptCount=makePrompt("#fff",18);
   }
@@ -676,6 +676,19 @@ function updateThirdPhaseSequence(now,dt){
     }
   }
 }
+function drawThirdPhaseFlameUnderlay(){
+  if(!S||["breath","knockback","struggleIntro","struggle"].indexOf(S.thirdPhaseStage)<0)return;
+  var im=gifNodes.furiousFlame;
+  if(!im||!im.complete||!im.naturalWidth||!im.naturalHeight)return;
+  // Рисуем текущий кадр GIF прямо на canvas до всех моделей и эффектов.
+  // Сохраняем пропорции исходной анимации.
+  var x=S.boss.x-145,y=S.boss.y+18,boxW=290,boxH=340;
+  var scale=Math.min(boxW/im.naturalWidth,boxH/im.naturalHeight);
+  var w=im.naturalWidth*scale,h=im.naturalHeight*scale;
+  ctx.save();ctx.globalAlpha=1;
+  ctx.drawImage(im,x+(boxW-w)/2,y+(boxH-h)/2,w,h);
+  ctx.restore();
+}
 function drawThirdPhaseScene(now){
   var st=S.thirdPhaseStage;if(!st)return;
   var p=S.player;
@@ -684,7 +697,7 @@ function drawThirdPhaseScene(now){
     if(st==="knockback"&&now<S.parryAnimUntil){var z=p.size*5.2;image("parryFlash",p.x-z/2,p.y-z/2,z,z,1);}
   }
   if(st==="breath"||st==="knockback"||st==="struggleIntro"||st==="struggle"){
-    hideGif("breath");showGifContained("furiousFlame",S.boss.x-145,S.boss.y+18,290,340,1);
+    hideGif("breath");hideGif("furiousFlame");
   }else{hideGif("breath");hideGif("furiousFlame");}
   if(st==="struggle"||st==="failed"){
     if(st==="struggle"){
@@ -1013,12 +1026,17 @@ function chooseBossDodgeSegment(d,now){
   if(Math.abs(target-x)<10)target=clamp(x-dir*distance,48,352);
   d.fromX=x;d.toX=target;d.fromY=S.boss.y;d.toY=S.boss.y;d.start=now;
 }
+function isFuriousFlameAttackActive(){
+  return !!(S&&S.attack&&(S.attack.type==="thirdFuriousFlameMove"||S.attack.type==="thirdFuriousFlame"));
+}
 function canBossDodgeNow(){
+  if(isFuriousFlameAttackActive())return false;
   if(S.thirdPhaseHybrid){if(!combat()||!S.attack||S.hybridDodge||S.hybridDodgeCharges<=0||S.now<(S.hybridDodgeCooldownUntil||0))return false;return true;}
   if(!combat()||!S.attack||S.dodge||S.now<(S.dodgeCooldownUntil||0))return false;
   return ["grabWarning","grabDelay","grabDash","grabReturn","bite","grabSpin","grabBreath","vortexSlash"].indexOf(S.attack.type)<0;
 }
 function tryBossDodge(now){
+  if(isFuriousFlameAttackActive())return false;
   if(S.thirdPhaseHybrid&&S.hybridDodge&&now<S.hybridDodgeInvulnerableUntil)return true;
   if(!canBossDodgeNow())return false;
   if(Math.random()>=.30)return false;
@@ -1133,7 +1151,7 @@ function updateAttack(now,dt) {
       S.boss.x=a.targetX;S.boss.y=a.targetY;
       var mouthOffset=THIRD_PHASE_BOSS_SIZE*.32,mouth={x:S.boss.x,y:S.boss.y+mouthOffset};
       a.type="thirdFuriousFlame";a.start=now;a.end=now+4000;
-      a.startAngle=Math.atan2(500-mouth.y,0-mouth.x);a.beamAngle=a.startAngle;a.nextDamageAt=now+700;a.nextFireAt=now+700;
+      a.startAngle=Math.atan2(500-mouth.y,400-mouth.x);a.beamAngle=a.startAngle;a.nextDamageAt=now+700;a.nextFireAt=now+700;
       S.boss.angle=a.beamAngle-Math.PI/2;S.boss.shakeUntil=a.end;
       if(sounds.transitionFlame)sounds.transitionFlame.loop=true;
       restartGif("furiousFlame");play("transitionFlame",true);
@@ -1182,7 +1200,7 @@ function updateAttack(now,dt) {
         S.cooldowns.thirdWhirl=now+4500;play("slash",true);
       }else{
         var sectionSpeed=205,sectionSize=Math.max(28,player().size*8.8);
-        var sectionOrigin=maceOrigin;
+        var sectionOrigin={x:S.boss.x,y:S.boss.y};
         var sectionAimX=player().x-sectionOrigin.x,sectionAimY=player().y-sectionOrigin.y,sectionAimLen=Math.hypot(sectionAimX,sectionAimY)||1;
         S.attacks.push({x:sectionOrigin.x,y:sectionOrigin.y,vx:sectionAimX/sectionAimLen*sectionSpeed,vy:sectionAimY/sectionAimLen*sectionSpeed,size:sectionSize,hitRadius:36,type:"thirdSection",kind:"thirdSection",rotation:0,trail:[],passedPlayerSlashes:[],_mbGEProjectile:true,_mbGEVelocityScale:1/60,life:0,hit:false});
         S.boss.shakeUntil=now+350;S.shake=Math.max(S.shake||0,5);
@@ -1588,7 +1606,7 @@ function drawAttackEffects(now) {
     var previewOrigin=getThirdPhaseClubOrigin(),previewAim=Math.atan2(player().y-previewOrigin.y,player().x-previewOrigin.x)-Math.PI/2;
     if(a.type==="thirdVortexWindup"){var previewVortexSize=VORTEX_RENDER_SIZE;image("vortex",previewOrigin.x-previewVortexSize/2,previewOrigin.y-previewVortexSize/2,previewVortexSize,previewVortexSize,1,(now-a.start)*.012+VORTEX_ROTATION_OFFSET);}
     else if(a.type==="thirdWhirlWindup"){var previewWhirlSize=VORTEX_RENDER_SIZE*1.5*.6;image("whirl",previewOrigin.x-previewWhirlSize/2,previewOrigin.y-previewWhirlSize/2,previewWhirlSize,previewWhirlSize,1,previewAim);}
-    else {var previewSectionSize=Math.max(28,player().size*8.8);image("section",previewOrigin.x-previewSectionSize/2,previewOrigin.y-previewSectionSize/2,previewSectionSize,previewSectionSize,1,previewAim+Math.PI);}
+    else {var sectionPreviewOrigin={x:S.boss.x,y:S.boss.y},sectionPreviewAngle=Math.atan2(player().y-sectionPreviewOrigin.y,player().x-sectionPreviewOrigin.x)+Math.PI/2,previewSectionSize=Math.max(28,player().size*8.8);image("section",sectionPreviewOrigin.x-previewSectionSize/2,sectionPreviewOrigin.y-previewSectionSize/2,previewSectionSize,previewSectionSize,1,sectionPreviewAngle);}
   }
   if(a&&(a.type==="breath"||a.type==="grabBreath")){
     var line=breathLine(a),dx=line.ex-line.x,dy=line.ey-line.y;
@@ -1692,6 +1710,7 @@ function render(timestamp) {
   now=S.now;
   ctx.clearRect(0,0,400,500);ctx.fillStyle="#07090e";ctx.fillRect(0,0,400,500);
   ctx.strokeStyle="rgba(255,255,255,.07)";ctx.lineWidth=1;for(var x=0;x<400;x+=25){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,500);ctx.stroke();}for(var y=0;y<500;y+=25){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(400,y);ctx.stroke();}
+  drawThirdPhaseFlameUnderlay();
   drawDodgeTrails();
   if(S.phase!=="transform"&&S.thirdPhaseStage!=="transform")hideGif("transform");
   if(S.phase==="fakehp"||S.phase==="kingLine"||S.phase==="reviveLine") {
