@@ -418,8 +418,8 @@ function attackBreath(now, special) {
   S.boss.shakeUntil=now+1000; S.breathAt=now; play("boom",true);
 }
 function getThirdPhaseClubOrigin() {
-  var offset=-THIRD_PHASE_BOSS_SIZE*.65,angle=(S.boss.angle||0)+(S.clubAngleOffset||0);
-  return {x:S.boss.x+Math.cos(angle)*offset-Math.sin(angle)*12,y:S.boss.y+Math.sin(angle)*offset+Math.cos(angle)*12+12};
+  var angle=S.boss.angle||0,offsetX=-22,offsetY=75;
+  return {x:S.boss.x+Math.cos(angle)*offsetX-Math.sin(angle)*offsetY,y:S.boss.y+Math.sin(angle)*offsetX+Math.cos(angle)*offsetY};
 }
 function attackThirdPhaseMaceWindup(type,now) {
   S.attack={type:type,start:now,releaseAt:now+300,returnAt:now+600,originX:S.boss.x,originY:S.boss.y,launched:false};
@@ -1054,9 +1054,9 @@ function resolveBeastWillMark(a,mark,now){
 function updateAttack(now,dt) {
   var a=S.attack;if(!a)return;
   if(a.type==="thirdVortexWindup"||a.type==="thirdWhirlWindup"||a.type==="thirdSectionSwing") {
-    var maceElapsed=Math.max(0,now-a.start),maceTurn=clamp(maceElapsed/300,0,1),maceReturn=clamp((now-a.releaseAt)/300,0,1);
+    var maceElapsed=Math.max(0,now-a.start),maceTurn=clamp(maceElapsed/300,0,1),maceReturn=clamp((now-a.releaseAt+(a.type==="thirdSectionSwing"?-300:0))/300,0,1);
     S.clubAngleOffset=-Math.PI/2*(maceElapsed<300?(maceTurn*maceTurn*(3-2*maceTurn)):(1-maceReturn*maceReturn*(3-2*maceReturn)));
-    if(now>=a.releaseAt&&!a.launched){
+    if(a.type!=="thirdSectionSwing"&&now>=a.releaseAt&&!a.launched){
       a.launched=true;var aimX=player().x-S.boss.x,aimY=player().y-S.boss.y,aimLen=Math.hypot(aimX,aimY)||1;
       if(a.type==="thirdVortexWindup"){
         var vortexSpeed=92;
