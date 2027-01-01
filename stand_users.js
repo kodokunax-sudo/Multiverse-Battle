@@ -415,9 +415,8 @@
                 return originalToggleSuper.apply(this, arguments);
             }
             var card = mainCard();
-            if (isJohnnyHorseCard(card) && typeof window.MBUseJohnnyTuskAct4 === "function") {
-                window.MBUseJohnnyTuskAct4();
-                return;
+            if (isJohnnyHorseCard(card)) {
+                return originalToggleSuper.apply(this, arguments);
             }
             if (isStandUser(card)) {
                 toggleStand();
@@ -444,6 +443,12 @@
             if (combat.active && isJohnnyHorseCard(card)) syncJohnnyHorse(card);
             var btn = document.getElementById("superBtn");
             var buffStatus = document.getElementById("standBuffStatus");
+            // Johnny's horse toggle remains here; his SUPER skills are handled in supers.js.
+            if (isJohnnyHorseCard(card)) {
+                updateJohnnyHorseButton(card, combat, !!combat.active);
+                if (buffStatus) buffStatus.style.display = "none";
+                return result;
+            }
             if (!btn || !isStandUser(card) || !combat.active) {
                 updateJohnnyHorseButton(card, combat, false);
                 if (buffStatus) buffStatus.style.display = "none";
@@ -459,40 +464,6 @@
             if (!hasMastery) {
                 btn.style.display = "none";
                 if (buffStatus) buffStatus.style.display = "none";
-                return result;
-            }
-
-            if (isJohnnyHorseCard(card)) {
-                var horseReadyContext = syncJohnnyHorse(card);
-                if (!horseReadyContext) {
-                    btn.style.display = "none";
-                    if (buffStatus) buffStatus.style.display = "none";
-                    return result;
-                }
-                var horseMounted = state.johnnyHorseMounted === true;
-                var nailCooldown = typeof window.MBGetJohnnyTuskCooldownRemaining === "function"
-                    ? Math.max(0, Number(window.MBGetJohnnyTuskCooldownRemaining()) || 0) : 0;
-                btn.style.display = "block";
-                var nailAiming = typeof window.MBIsJohnnyTuskAiming === "function" && window.MBIsJohnnyTuskAiming();
-                btn.disabled = nailCooldown > 0;
-                btn.textContent = nailCooldown > 0
-                    ? "🌀 НОГОТЬ · " + Math.ceil(nailCooldown / 1000) + "с"
-                    : (nailAiming ? "🎯 ВЫБЕРИ НАПРАВЛЕНИЕ" : "🌀 НОГОТЬ");
-                btn.title = nailAiming
-                    ? "Время замедлено в 2 раза на первые 1,5 секунды. Наведи прицел мышью/касанием: первое нажатие выбирает точку, второе запускает ноготь. На ПК WASD/стрелки двигают прицел, Enter подтверждает дважды, Esc отменяет."
-                    : "SUPER включает прицел с перекрестием. Наведи мышью/касанием: первое нажатие выбирает точку, второе запускает ноготь. На ПК WASD/стрелки двигают прицел, Enter подтверждает дважды, Esc отменяет. Метка уникального босса на 10 секунд даёт +15% получаемого урона и доводку пуль к нему на 30%. Лошадь переключается Q или отдельной кнопкой.";
-                if (buffStatus) {
-                    buffStatus.style.display = "block";
-                    buffStatus.textContent = (horseMounted ? "🐎 ВЕРХОМ · СКОРОСТЬ 5" : "🚶 ПЕШКОМ · СКОРОСТЬ 1") +
-                        (nailCooldown > 0 ? " · НОГОТЬ: " + Math.ceil(nailCooldown / 1000) + "с" : " · НОГОТЬ ГОТОВ");
-                    buffStatus.style.borderColor = "#c5a75d";
-                }
-                btn.style.background = "linear-gradient(135deg,#d4bd73,#7b6333)";
-                btn.style.animation = (nailCooldown > 0 || nailAiming) ? "none" : "superPulse 2s infinite";
-                var horseBtn2 = document.getElementById("superBtn2");
-                var horseBtnDeactivate = document.getElementById("superBtnDeactivate");
-                if (horseBtn2) horseBtn2.style.display = "none";
-                if (horseBtnDeactivate) horseBtnDeactivate.style.display = "none";
                 return result;
             }
 
