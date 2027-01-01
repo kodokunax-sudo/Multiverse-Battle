@@ -967,7 +967,7 @@ function updateWaystarSpaceInvaders() {
         }
         if (!b.trail) b.trail = [];
         b.trail.push({ x: b.x, y: b.y, life: 10 }); if (b.trail.length > 5) b.trail.shift();
-        if (b.y < -10 || b.y > 520 || b.x < -20 || b.x > 420 || b.life <= 0) { waystarPlayerBullets.splice(i, 1); continue; }
+        if (b._mbGoldenSteelBall !== true && (b.y < -10 || b.y > 520 || b.x < -20 || b.x > 420 || b.life <= 0)) { waystarPlayerBullets.splice(i, 1); continue; }
         for (var j = 0; j < waystarPieces.length; j++) {
             var p = waystarPieces[j]; if (!p.alive) continue;
             if ((!b.isSteelBall || Number(b.steelBallHitCooldown) <= 0) && Math.abs(b.x - p.x) < p.size + 5 && Math.abs(b.y - p.y) < p.size + 5) {
@@ -980,8 +980,12 @@ function updateWaystarSpaceInvaders() {
                 spawnWaystarParticles(p.x, p.y, 6, "#ffd700", 3);
                 addWaystarFlash(p.x, p.y, 12);
                 if (p.hp <= 0) { p.alive = false; waystarPiecesAlive--; addWaystarShockwave(p.x, p.y, "#ff00ff", 60, 12, 3); addWaystarFlash(p.x, p.y, 25); spawnWaystarParticles(p.x, p.y, 15, "#ff00ff", 5); wsPlaySound(200, 'sawtooth', 0.3, 0.2); }
-                if (b.isSteelBall) b.steelBallHitCooldown = 14;
-                else waystarPlayerBullets.splice(i, 1);
+                if (b.isSteelBall) {
+                    b.steelBallHitCooldown = 14;
+                    if (typeof window.MBSteelBallRegisterConcentration === "function") {
+                        window.MBSteelBallRegisterConcentration(b, 5);
+                    }
+                } else waystarPlayerBullets.splice(i, 1);
                 break;
             }
         }
@@ -1948,7 +1952,7 @@ function renderWaystarSimpleCoopFrame(mode) {
                 }
                 continue;
             }
-            if (bullet.y < -20 || bullet.y > 520 || bullet.x < -20 || bullet.x > 420 || bullet.life <= 0) {
+            if (bullet._mbGoldenSteelBall !== true && (bullet.y < -20 || bullet.y > 520 || bullet.x < -20 || bullet.x > 420 || bullet.life <= 0)) {
                 waystarPlayerBullets.splice(i, 1);
             }
         }
@@ -2221,7 +2225,7 @@ function waystarRenderLoop() {
                         }
                         continue;
                     }
-                    if ((b.isSteelBall && (b.x < -20 || b.x > 420 || b.y > 520)) || b.y < -20 || b.life <= 0) waystarPlayerBullets.splice(i, 1);
+                    if (b._mbGoldenSteelBall !== true && ((b.isSteelBall && (b.x < -20 || b.x > 420 || b.y > 520)) || b.y < -20 || b.life <= 0)) waystarPlayerBullets.splice(i, 1);
                 }
                 updateWaystarBoss(); updateWaystarAttacks();
                 if (!wsIsTimeStopped() && !wsIsZenoEraseActive()) {
@@ -2281,7 +2285,7 @@ function waystarRenderLoop() {
                     if (waystarBossHp <= 0) { waystarVictory(); return; }
                     continue;
                 }
-                if ((b.isSteelBall && (b.x < -20 || b.x > 420 || b.y > 520)) || b.y < -20 || b.life <= 0) waystarPlayerBullets.splice(i, 1);
+                if (b._mbGoldenSteelBall !== true && ((b.isSteelBall && (b.x < -20 || b.x > 420 || b.y > 520)) || b.y < -20 || b.life <= 0)) waystarPlayerBullets.splice(i, 1);
             }
             updateWaystarBoss(); updateWaystarAttacks();
             if (!wsIsTimeStopped()) {
@@ -2983,6 +2987,21 @@ window.MBWaystarConsumeJohnnyTuskHazard = function(hazard) {
     return true;
 };
 
+window.MBGetWaystarSteelBallSkillState = function () {
+    if (!waystarActive) return null;
+    var stateName = String(waystarState || "");
+    return {
+        id: "waystar",
+        bullets: waystarPlayerBullets,
+        playerX: Number(waystarPlayer && waystarPlayer.x) || 200,
+        playerY: Number(waystarPlayer && waystarPlayer.y) || 450,
+        bossX: Number(waystarBoss && waystarBoss.x),
+        bossY: Number(waystarBoss && waystarBoss.y),
+        playerHp: Number(waystarPlayerHp) || 0,
+        ended: !waystarActive || waystarRewardGiven ||
+            stateName === "defeat" || stateName === "victory" || stateName === "done"
+    };
+};
 window.updateWaystarShooting = updateWaystarShooting;
 window.getWaystarPlayer = function() { return waystarPlayer; };
 window.getWaystarShockwaves = function() { return waystarShockwaves; };
