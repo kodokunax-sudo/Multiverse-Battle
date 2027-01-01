@@ -7132,6 +7132,8 @@ function mbJohnnyTuskApplyBossHit(ctxB, target) {
     var activeUniqueType = typeof isUniqueBossActive === "function" ? isUniqueBossActive() : null;
     var isUnique = activeUniqueType !== null && activeUniqueType !== false &&
         typeof activeUniqueType !== "undefined" && activeUniqueType !== "kaido";
+    // Молодой Кайдо не расходует заряд уникального босса, но получает метку Tusk.
+    var isMarkableBoss = isUnique || bossType === "kaido";
     var maxHp = Number(target.maxHp);
     if (!Number.isFinite(maxHp) || maxHp <= 0) {
         maxHp = typeof ctxB.getBossMaxHp === "function" ? Number(ctxB.getBossMaxHp()) : 0;
@@ -7169,7 +7171,7 @@ function mbJohnnyTuskApplyBossHit(ctxB, target) {
     }
     if (!Number.isFinite(afterHp) && typeof ctxB.getBossHp === "function") afterHp = Number(ctxB.getBossHp());
     var applied = Number.isFinite(beforeHp) && Number.isFinite(afterHp) && afterHp < beforeHp - 0.01;
-    if (applied && isUnique) {
+    if (applied && isMarkableBoss) {
         _superState.johnnyTuskMark = {
             bossType: bossType,
             targetId: String(target.id || bossType),
