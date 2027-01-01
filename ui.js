@@ -762,6 +762,12 @@ function getTreasureItems() {
 function rerollTreasureItems() {
     let cost = 500;
     if (mode !== "moder" && points < cost) { if (typeof showFloatingText === 'function') showFloatingText("Нужно " + cost + "⭐!", "#ff3333"); return; }
+    const currentItems = getTreasureItems();
+    if (typeof window.MBConfirmProtectedShopRefresh === "function" &&
+        !window.MBConfirmProtectedShopRefresh(currentItems, "тайной лавки")) {
+        renderShop();
+        return;
+    }
     if (mode !== "moder") points -= cost;
     window._treasureItems = [getRandomTreasureItem(), getRandomTreasureItem(), getRandomTreasureItem()];
     if (typeof saveAll === 'function') saveAll();
