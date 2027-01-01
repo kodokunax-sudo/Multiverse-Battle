@@ -7751,13 +7751,16 @@ n        }
     // Exported now so the next stage's player-bullet system can damage this boss.
     function ls2DamageBoss(amount) {
         if (!ls2Active || !(Number(amount)>0)) return false;
-        if (typeof window.MBKarsApplyDamageBonus === "function") amount = window.MBKarsApplyDamageBonus(amount);
-        if (typeof window.MBGurrenBoostOutgoingDamage === "function") amount = window.MBGurrenBoostOutgoingDamage(amount);
+        if (window.__mbJohnnyTuskExactBossDamage !== true) {
+            if (typeof window.MBKarsApplyDamageBonus === "function") amount = window.MBKarsApplyDamageBonus(amount);
+            if (typeof window.MBGurrenBoostOutgoingDamage === "function") amount = window.MBGurrenBoostOutgoingDamage(amount);
+        }
         if (ls2NativeMode) {
             if ((window.__mbLS2GreenPhase || "normal") === "escape") return true;
             if (ls2RageFinale && ls2RageFinale.active) return true;
             amount = Number(amount);
-            if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") {
+            if (window.__mbJohnnyTuskExactBossDamage !== true &&
+                typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") {
                 amount = window.MBBossTestModifyOutgoingDamage(amount, 1);
             }
             if (!(amount > 0)) return true;
@@ -7916,6 +7919,8 @@ n        }
         if(ls2NativeMode && typeof livingStonePlayerHp!=="undefined") livingStonePlayerHp=ls2PlayerHp;
     };
     window.getLivingStoneSuperAttacks=function(){return ls2NativeMode && typeof ls2UniqueAttacks!=="undefined" ? ls2UniqueAttacks : ls2Bullets;};
+    window.getLivingStoneSuperBossBullets=function(){return ls2Bullets;};
+    window.getLivingStoneSuperBossUniqueAttacks=function(){return typeof ls2UniqueAttacks!=="undefined" ? ls2UniqueAttacks : [];};
     window.getLivingStoneSuperParticles=function(){return ls2NativeMode && typeof livingStoneParticles!=="undefined" ? livingStoneParticles : ls2Sparks;};
     window.isLivingStoneSuperActive=function(){return ls2Active;};
 })();
