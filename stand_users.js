@@ -242,38 +242,30 @@
 
     function configureJohnnyEscapeButton(button) {
         if (!button) return;
-        var mobile = !!(window.matchMedia &&
-            window.matchMedia("(max-width: 820px), (pointer: coarse)").matches);
-        if (mobile) {
-            if (!button._mbEscapeHomeParent && button.parentNode) {
-                button._mbEscapeHomeParent = button.parentNode;
-            }
-            if (document.body && button.parentNode !== document.body) {
-                document.body.appendChild(button);
-            }
-            button.style.position = "fixed";
-            button.style.top = "max(132px, calc(env(safe-area-inset-top) + 124px))";
-            button.style.right = "12px";
-            button.style.left = "auto";
-            button.style.bottom = "auto";
-            button.style.zIndex = "3200";
-            button.style.width = "min(230px, calc(100vw - 24px))";
-            button.style.maxWidth = "calc(100vw - 24px)";
-            button.style.boxSizing = "border-box";
-            button.style.whiteSpace = "normal";
-            button.style.fontSize = "12px";
-            button.style.lineHeight = "1.25";
-            button.style.padding = "11px 12px";
-            button.style.touchAction = "manipulation";
-        } else {
-            var home = button._mbEscapeHomeParent;
-            if (button.parentNode === document.body && home && home.appendChild) {
-                home.appendChild(button);
-            }
-            ["position","top","right","left","bottom","zIndex","width","maxWidth",
-             "boxSizing","whiteSpace","fontSize","lineHeight","padding","touchAction"]
-                .forEach(function (key) { button.style[key] = ""; });
+        var nailButton = document.getElementById("superBtn");
+        // Keep the escape skill directly beside Tusk's nail skill in the arena skill row.
+        if (nailButton && nailButton.parentNode &&
+            button.parentNode === nailButton.parentNode &&
+            nailButton.nextSibling !== button) {
+            nailButton.parentNode.insertBefore(button, nailButton.nextSibling);
+        } else if (nailButton && nailButton.parentNode &&
+                   button.parentNode !== nailButton.parentNode) {
+            nailButton.parentNode.insertBefore(button, nailButton.nextSibling);
         }
+        button.style.position = "";
+        button.style.top = "";
+        button.style.right = "";
+        button.style.left = "";
+        button.style.bottom = "";
+        button.style.zIndex = "";
+        button.style.width = "";
+        button.style.maxWidth = "";
+        button.style.boxSizing = "";
+        button.style.whiteSpace = "nowrap";
+        button.style.fontSize = "13px";
+        button.style.lineHeight = "";
+        button.style.padding = "8px 12px";
+        button.style.touchAction = "manipulation";
     }
 
     function updateJohnnyEscapeButton(button, card, combat) {
@@ -540,7 +532,7 @@
                 btn.disabled = nailCooldown > 0;
                 btn.textContent = nailCooldown > 0
                     ? "🌀 НОГОТЬ · " + Math.ceil(nailCooldown / 1000) + "с"
-                    : (nailAiming ? "🎯 ВЫБЕРИ НАПРАВЛЕНИЕ" : "🌀 БЕСКОНЕЧНОЕ ВРАЩЕНИЕ");
+                    : (nailAiming ? "🎯 ВЫБЕРИ НАПРАВЛЕНИЕ" : "🌀 НОГОТЬ");
                 btn.title = nailAiming
                     ? "Время замедлено в 2 раза на первые 1,5 секунды. Наведи прицел мышью/касанием: первое нажатие выбирает точку, второе запускает ноготь. На ПК WASD/стрелки двигают прицел, Enter подтверждает дважды, Esc отменяет."
                     : "SUPER включает прицел с перекрестием. Наведи мышью/касанием: первое нажатие выбирает точку, второе запускает ноготь. На ПК WASD/стрелки двигают прицел, Enter подтверждает дважды, Esc отменяет. Метка уникального босса на 10 секунд даёт +15% получаемого урона и доводку пуль к нему на 30%. Лошадь переключается Q или отдельной кнопкой.";
