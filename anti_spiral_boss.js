@@ -5988,10 +5988,6 @@
                 antiSpiralFrame: asFrame
             });
         }
-        if (typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
-            window.MBJohnnyTuskEscapeNeedsForeground("antispiral")) {
-            asDrawHeart(c, true);
-        }
 
         {
             const workMs = Math.max(0, performance.now() - asPerfStartedAt);
