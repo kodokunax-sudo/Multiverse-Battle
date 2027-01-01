@@ -155,7 +155,8 @@ let _superState = {
     gurrenAutoDrills: [], gurrenAutoDrillReadyAt: 0,
     gurrenDrillCharge: null, gurrenThrownDrill: null, gurrenDrillVisual: null, gurrenDrillImpact: null, gurrenDrillJet: null, gurrenThrowReadyAt: 0,
     gurrenArkShip: null, gurrenArkShots: [], gurrenArkReadyAt: 0, gurrenArkPilotMode: false,
-    johnnyTuskProjectile: null, johnnyTuskMark: null, johnnyTuskAim: null, johnnyTuskCooldownUntil: 0
+    johnnyTuskProjectile: null, johnnyTuskMark: null, johnnyTuskAim: null, johnnyTuskCooldownUntil: 0,
+    johnnyTuskEscape: null, johnnyTuskEscapeCooldownUntil: 0
 };
 
 window.MBGurrenGetRiderPosition = function(contextType) {
@@ -5333,7 +5334,7 @@ window.MBGetSuperIconRuntimeState = function (characterName, buttonConfig) {
 function updateSuperButton() {
     updateWhitebeardSkillButton();
     if (typeof window !== "undefined" && window.__mbBossTestMode && window.__mbBossTestAbilityMode === "passive") {
-        ["superBtn","superBtn2","superBtnDeactivate","whitebeardSkillBtn","gurrenToggleBtn","gurrenBackBtn","gurrenDrillBtn"].forEach(function(id){
+        ["superBtn","superBtn2","superBtnDeactivate","whitebeardSkillBtn","gurrenToggleBtn","gurrenBackBtn","gurrenDrillBtn","johnnyTuskEscapeBtn"].forEach(function(id){
             var hiddenBtn=document.getElementById(id); if(hiddenBtn)hiddenBtn.style.display="none";
         });
         return;
@@ -5754,6 +5755,8 @@ function resetAllSupers() {
     _superState.johnnyTuskMark = null;
     _superState.johnnyTuskAim = null;
     _superState.johnnyTuskCooldownUntil = 0;
+    _superState.johnnyTuskEscape = null;
+    _superState.johnnyTuskEscapeCooldownUntil = 0;
     if (typeof window.gojoReset === "function") window.gojoReset();
     var ctxB = getBossContext();
     deactivateGurrenForm(ctxB, true);
@@ -7403,6 +7406,134 @@ function isJohnnyAct4CurrentMain() {
     return !!(card && String(card.name || "") === "Джонни Джостар (Tusk Act 4)");
 }
 
+var MB_JOHNNY_TUSK_ESCAPE_BOUNDS = {left:48,right:352,top:72,bottom:464};
+var MB_JOHNNY_TUSK_ESCAPE_DURATION_MS = 3000;
+var MB_JOHNNY_TUSK_ESCAPE_COOLDOWN_MS = 45000;
+var MB_JOHNNY_TUSK_ESCAPE_GATE_HALF = 62;
+function mbJohnnyTuskEscapeIsArenaActive() {
+    var c=typeof getBossContext==="function"?getBossContext():null;
+    return !!(isJohnnyAct4CurrentMain()&&typeof arenaActive!=="undefined"&&arenaActive&&c&&c.type==="arena");
+}
+function mbJohnnyTuskEscapeOutsideAt(x,y) {
+    var b=MB_JOHNNY_TUSK_ESCAPE_BOUNDS;
+    return Number(x)<b.left-1||Number(x)>b.right+1||Number(y)<b.top-1||Number(y)>b.bottom+1;
+}
+window.MBJohnnyTuskEscapeClampPosition=function(x,y,radius) {
+    var s=_superState&&_superState.johnnyTuskEscape;
+    if(!s||s.contextType!=="arena"||!isJohnnyAct4CurrentMain())return null;
+    var b=MB_JOHNNY_TUSK_ESCAPE_BOUNDS,r=Math.max(4,Number(radius)||10),px=Number(x),py=Number(y);
+    if(!Number.isFinite(px)||!Number.isFinite(py))return null;
+    if(s.phase==="outside"||s.phase==="return")return{x:Math.max(r,Math.min(400-r,px)),y:Math.max(r,Math.min(500-r,py))};
+    var canPass=s.phase==="ready"&&Math.abs((s.side==="left"||s.side==="right"?py:px)-s.gateCenter)<=MB_JOHNNY_TUSK_ESCAPE_GATE_HALF-r;
+    var minX=canPass&&(s.side==="left"||s.side==="right")?r:b.left+r;
+    var maxX=canPass&&(s.side==="left"||s.side==="right")?400-r:b.right-r;
+    var minY=canPass&&(s.side==="top"||s.side==="bottom")?r:b.top+r;
+    var maxY=canPass&&(s.side==="top"||s.side==="bottom")?500-r:b.bottom-r;
+    return{x:Math.max(minX,Math.min(maxX,px)),y:Math.max(minY,Math.min(maxY,py))};
+};
+window.MBJohnnyTuskEscapeIsOutside=function() {
+    var s=_superState&&_superState.johnnyTuskEscape;
+    if(!s||s.contextType!=="arena"||!isJohnnyAct4CurrentMain())return false;
+    var c=getBossContext();
+    return !!(c&&c.type==="arena"&&mbJohnnyTuskEscapeOutsideAt(c.getHeartX(),c.getHeartY()));
+};
+window.MBGetJohnnyTuskEscapeUiState=function() {
+    var s=_superState&&_superState.johnnyTuskEscape;
+    return{available:mbJohnnyTuskEscapeIsArenaActive(),active:!!s,phase:s?s.phase:"",cooldownMs:Math.max(0,Number(_superState.johnnyTuskEscapeCooldownUntil||0)-Date.now())};
+};
+function mbJohnnyTuskEscapePlaySound() {
+    try {
+        if(!window.__mbJohnnyTuskEscapeAudio){window.__mbJohnnyTuskEscapeAudio=new Audio("sound/tusk-chimimi.mp3");window.__mbJohnnyTuskEscapeAudio.preload="auto";}
+        var a=window.__mbJohnnyTuskEscapeAudio;a.pause();a.currentTime=0;
+        var vol=1;
+        if(typeof arenaSettings!=="undefined"&&arenaSettings){
+            if(Number.isFinite(Number(arenaSettings.volume)))vol*=Math.max(0,Math.min(1,Number(arenaSettings.volume)));
+            if(Number.isFinite(Number(arenaSettings.soundVolume)))vol*=Math.max(0,Math.min(1,Number(arenaSettings.soundVolume)));
+        }
+        a.volume=vol;var play=a.play();if(play&&play.catch)play.catch(function(){});
+    }catch(e){}
+}
+function useJohnnyTuskEscape() {
+    if(!mbJohnnyTuskEscapeIsArenaActive())return false;
+    var c=getBossContext(),test=!!(window.__mbBossTestMode&&window.__mbBossTestAbilityMode==="ultimate");
+    if(typeof arenaPhase!=="undefined"&&arenaPhase==="attack"&&!test)return false;
+    var card=getMainCard();
+    if(!test&&typeof hasMasterySuper==="function"&&!hasMasterySuper(card))return false;
+    if(_superState.johnnyTuskEscape||Date.now()<Number(_superState.johnnyTuskEscapeCooldownUntil||0))return false;
+    var x=Number(c.getHeartX())||200,y=Number(c.getHeartY())||400,b=MB_JOHNNY_TUSK_ESCAPE_BOUNDS;
+    var sides=[{side:"left",d:Math.abs(x-b.left)},{side:"right",d:Math.abs(b.right-x)},{side:"top",d:Math.abs(y-b.top)},{side:"bottom",d:Math.abs(b.bottom-y)}];
+    sides.sort(function(a,b){return a.d-b.d;});
+    var side=sides[0].side;
+    var center=side==="left"||side==="right"?Math.max(b.top+70,Math.min(b.bottom-70,y)):Math.max(b.left+70,Math.min(b.right-70,x));
+    var now=Date.now();
+    _superState.johnnyTuskEscape={contextType:"arena",phase:"opening",side:side,gateCenter:center,startedAt:now,openedAt:now+720,entryDeadline:now+6500,outsideUntil:0,returnAt:0,closingAt:0};
+    _superState.johnnyTuskEscapeCooldownUntil=now+MB_JOHNNY_TUSK_ESCAPE_COOLDOWN_MS;
+    mbJohnnyTuskEscapePlaySound();
+    if(typeof updateSuperButton==="function")updateSuperButton();
+    return true;
+}
+window.MBUseJohnnyTuskEscape=useJohnnyTuskEscape;
+function tickJohnnyTuskEscape(c) {
+    var s=_superState&&_superState.johnnyTuskEscape;if(!s)return;
+    if(!c||c.type!=="arena"||!isJohnnyAct4CurrentMain()||typeof arenaActive==="undefined"||!arenaActive){_superState.johnnyTuskEscape=null;return;}
+    var now=Date.now(),out=mbJohnnyTuskEscapeOutsideAt(c.getHeartX(),c.getHeartY());
+    if(s.phase==="opening"&&now>=s.openedAt)s.phase="ready";
+    if(s.phase==="ready"){if(out){s.phase="outside";s.outsideUntil=now+MB_JOHNNY_TUSK_ESCAPE_DURATION_MS;}else if(now>=s.entryDeadline){s.phase="closing";s.closingAt=now;}}
+    else if(s.phase==="outside"&&now>=s.outsideUntil){s.phase="return";s.returnAt=now+460;}
+    else if(s.phase==="return"&&now>=s.returnAt){
+        var b=MB_JOHNNY_TUSK_ESCAPE_BOUNDS,r=Math.max(4,Number(c.getHeartSize())||12),x=s.gateCenter,y=s.gateCenter;
+        if(s.side==="left")x=b.left+r+15;else if(s.side==="right")x=b.right-r-15;
+        if(s.side==="top")y=b.top+r+15;else if(s.side==="bottom")y=b.bottom-r-15;
+        c.setHeartX(x);c.setHeartY(y);
+        if(typeof heart!=="undefined"&&heart){heart.vx=0;heart.vy=0;}
+        s.phase="closing";s.closingAt=now;
+    }else if(s.phase==="closing"&&now-s.closingAt>=520){_superState.johnnyTuskEscape=null;if(typeof updateSuperButton==="function")updateSuperButton();}
+}
+function renderJohnnyTuskEscape(c,ctxB) {
+    var s=_superState&&_superState.johnnyTuskEscape;
+    if(!c||!ctxB||!s||s.contextType!=="arena"||ctxB.type!=="arena"||!isJohnnyAct4CurrentMain())return;
+    var b=MB_JOHNNY_TUSK_ESCAPE_BOUNDS,now=Date.now(),t=1;
+    if(s.phase==="opening")t=Math.max(0,Math.min(1,(now-s.startedAt)/720));
+    if(s.phase==="closing")t=1-Math.max(0,Math.min(1,(now-s.closingAt)/520));
+    t=t*t*(3-2*t);
+    var v=s.side==="left"||s.side==="right",h=MB_JOHNNY_TUSK_ESCAPE_GATE_HALF,gh=(s.phase==="opening"||s.phase==="closing")?h*t:h;
+    var ex=s.side==="left"?b.left:b.right,ey=s.side==="top"?b.top:b.bottom;
+    var px=v?ex+(s.side==="left"?-62:62)*t:s.gateCenter,py=v?s.gateCenter:ey+(s.side==="top"?-62:62)*t;
+    c.save();c.globalCompositeOperation="lighter";c.globalAlpha=.18;c.fillStyle="#397ca6";
+    c.fillRect(0,0,400,b.top);c.fillRect(0,b.bottom,400,500-b.bottom);c.fillRect(0,b.top,b.left,b.bottom-b.top);c.fillRect(b.right,b.top,400-b.right,b.bottom-b.top);
+    function wall(vertical,edge,start,end,gap,center){
+        c.beginPath();
+        if(vertical){c.moveTo(edge,start);if(gap){c.lineTo(edge,center-gap);c.moveTo(edge,center+gap);}c.lineTo(edge,end);}
+        else{c.moveTo(start,edge);if(gap){c.lineTo(center-gap,edge);c.moveTo(center+gap,edge);}c.lineTo(end,edge);}
+        c.stroke();
+    }
+    c.globalAlpha=.92;c.strokeStyle="#71ddff";c.shadowColor="#3fc8ff";c.shadowBlur=10;c.lineWidth=4;c.lineCap="round";
+    wall(true,b.left,b.top,b.bottom,s.side==="left"?gh:0,s.gateCenter);wall(true,b.right,b.top,b.bottom,s.side==="right"?gh:0,s.gateCenter);
+    wall(false,b.top,b.left,b.right,s.side==="top"?gh:0,s.gateCenter);wall(false,b.bottom,b.left,b.right,s.side==="bottom"?gh:0,s.gateCenter);
+    c.save();c.translate(px,py);c.globalAlpha=.9*t;c.fillStyle="#20698f";c.strokeStyle="#b8f4ff";c.lineWidth=2;
+    if(v){c.fillRect(-6,-h,12,h*2);c.strokeRect(-6,-h,12,h*2);}else{c.fillRect(-h,-6,h*2,12);c.strokeRect(-h,-6,h*2,12);}c.restore();
+    if(s.phase==="opening"||(s.phase==="ready"&&now<s.openedAt+650)){
+        var mx=v?(s.side==="left"?b.left+34:b.right-34):s.gateCenter,my=v?s.gateCenter:(s.side==="top"?b.top+48:b.bottom-48);
+        var img=typeof window.getPreloadedImage==="function"?window.getPreloadedImage("johnnyTuskAct4EscapeModel",encodeURI("Model/Без названия29_20270101151713.png")):null;
+        c.save();c.globalAlpha=s.phase==="opening"?.95:Math.max(0,.95-(now-s.openedAt-650)/650);c.translate(mx,my);if(s.side==="right")c.scale(-1,1);
+        if(img&&img.complete&&Number(img.naturalWidth||img.width)>0){var ih=112,iw=Math.min(92,ih*Number(img.naturalWidth)/Math.max(1,Number(img.naturalHeight)));c.drawImage(img,-iw/2,-ih/2,iw,ih);}
+        else{c.fillStyle="#b9edff";c.strokeStyle="#3a9dcc";c.beginPath();c.arc(0,-28,10,0,Math.PI*2);c.fill();c.stroke();c.fillRect(-9,-17,18,30);c.strokeRect(-9,-17,18,30);}
+        c.restore();
+    }
+    if(s.phase==="return"){
+        var x=Number(ctxB.getHeartX())||200,y=Number(ctxB.getHeartY())||400;
+        c.save();c.globalAlpha=.95;c.strokeStyle="#9beaff";c.shadowColor="#4bbdff";c.shadowBlur=18;c.lineWidth=2.5;
+        for(var i=0;i<3;i++){c.beginPath();c.ellipse(x,y,18+i*8,25+i*8,i*.24+performance.now()/650,0,Math.PI*2);c.stroke();}
+        c.translate(x+28,y-5);c.scale(1+Math.sin(performance.now()/70)*.055,1+Math.sin(performance.now()/70)*.055);
+        c.fillStyle="#4c9fce";c.strokeStyle="#d9f8ff";c.beginPath();c.moveTo(-5,-24);c.lineTo(-10,-31);c.lineTo(-5,-30);c.lineTo(0,-38);c.lineTo(5,-30);c.lineTo(11,-32);c.lineTo(7,-23);c.closePath();c.fill();c.stroke();
+        c.beginPath();c.ellipse(0,-22,8,8,0,0,Math.PI*2);c.fillStyle="#b9edff";c.fill();
+        c.fillStyle="#3678a9";c.fillRect(-8,-14,16,20);c.strokeRect(-8,-14,16,20);
+        c.beginPath();c.moveTo(-7,-10);c.lineTo(-17,1);c.lineTo(-12,5);c.moveTo(7,-10);c.lineTo(16,0);c.lineTo(12,5);c.moveTo(-5,5);c.lineTo(-7,18);c.lineTo(-12,24);c.moveTo(5,5);c.lineTo(7,18);c.lineTo(12,24);c.stroke();c.restore();
+    }
+    c.restore();
+}
+
+
 function renderJohnnyTuskEffects(targetCtx, ctxB) {
     if (!targetCtx || !ctxB) return;
     var aim = _superState.johnnyTuskAim;
@@ -7597,6 +7728,7 @@ function tickSupers(deltaSeconds) {
         _superState.johnnyTuskProjectile = null;
         _superState.johnnyTuskMark = null;
         _superState.johnnyTuskAim = null;
+        _superState.johnnyTuskEscape = null;
         mbJohnnyTuskSlowFrameFlip = false;
         if(_superState.gurrenArkShip){_superState.gurrenArkShip=null;mbGurrenArkClearShots();}
         _superState.gurrenArkReadyAt=0;
@@ -7627,6 +7759,7 @@ function tickSupers(deltaSeconds) {
     tickGurrenThrownDrill(ctxB, dt);
     tickJohnnyTuskAimMode(ctxB);
     tickJohnnyTuskProjectile(ctxB, dt);
+    tickJohnnyTuskEscape(ctxB);
 
     // ★ DIO OVER HEAVEN: энергия, кулдауны, время, история позиции.
     updateDioSkillCooldowns(dt);
@@ -8732,6 +8865,7 @@ function renderSuperVisuals(renderContext) {
     var hy = ctxB.getHeartY();
     var hSize = ctxB.getHeartSize();
     renderJohnnyTuskEffects(drillDrawContext, ctxB);
+    renderJohnnyTuskEscape(drillDrawContext, ctxB);
 
     // Рисуем эффекты Гуррена на canvas текущего боя, в том числе в уникальных аренах.
     renderGurrenBurrowVisuals(drillDrawContext,ctxB);
@@ -9668,6 +9802,7 @@ setInterval(function() {
             if (window._uniqueSuperBossId !== null) {
                 window._uniqueSuperBossId = null;
             }
+            if (typeof arenaActive !== "undefined" && arenaActive && isJohnnyAct4CurrentMain()) updateSuperButton();
         }
     } catch(e) {}
 }, 300);
