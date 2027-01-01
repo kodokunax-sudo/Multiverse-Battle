@@ -1494,6 +1494,9 @@ function applyWaystarHit(dmg, textMsg, sourceAction, damageCategory) {
     var avoidanceHpBefore = Math.max(0, Number(waystarPlayerHp) || 0);
     waystarPlayerHp = Math.max(0, waystarPlayerHp - Math.max(0, Number(dmg) || 0));
     var takabaWaystarHpLost = Math.max(0, avoidanceHpBefore - Math.max(0, Number(waystarPlayerHp) || 0));
+    if (takabaWaystarHpLost > 0 && typeof window.MBSteelBallRegisterDamageTaken === "function") {
+        try { window.MBSteelBallRegisterDamageTaken(); } catch (_e) {}
+    }
     if (takabaWaystarHpLost > 0) waystarHeartDamageFlashUntil = Date.now() + 420;
     if (takabaWaystarHpLost > 0 && typeof window.onTakabaDamageTaken === "function") {
         try { window.onTakabaDamageTaken(takabaWaystarHpLost); } catch(e) {}
@@ -1931,7 +1934,7 @@ function renderWaystarSimpleCoopFrame(mode) {
             if ((!bullet.isSteelBall || Number(bullet.steelBallHitCooldown) <= 0) && Math.sqrt(bx * bx + by * by) < waystarBoss.size + Math.max(2, Number(bullet.size) || 4)) {
                 var hitDamage = Math.max(1, Math.floor(Number(bullet.damage) || 1));
                 var moderatorBulletDamage = window.MBGetModeratorBulletDamage(waystarBossMaxHp);
-                if (moderatorBulletDamage !== null) hitDamage = moderatorBulletDamage;
+                if (moderatorBulletDamage !== null) hitDamage = moderatorBulletDamage * (bullet._mbGoldenSteelBall === true ? 2 : 1);
                 else if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") hitDamage=window.MBBossTestModifyOutgoingDamage(hitDamage,1);
                 if (typeof window.MBKarsApplyDamageBonus === "function") hitDamage = window.MBKarsApplyDamageBonus(hitDamage);
                 if (typeof window.MBGurrenBoostOutgoingDamage === "function") hitDamage = window.MBGurrenBoostOutgoingDamage(hitDamage);
@@ -3008,13 +3011,7 @@ window.MBGetWaystarSteelBallSkillState = function () {
         ended: !waystarActive || waystarRewardGiven ||
             stateName === "defeat" || stateName === "victory" || stateName === "done",
         prepareGoldenBall: function (projectile, weapon) {
-            if (stateName === "phase2") {
-                projectile.damage = 1;
-                return true;
-            }
-            var damageBase = Math.max(1, Math.floor((Number(window.playerFinalDamage) || 100) / 4));
-            damageBase = wsApplySuperDmgMult(damageBase);
-            projectile.damage = Math.max(1, Math.floor(damageBase * (Number(weapon && weapon.damageMult) || 1)));
+            projectile.damage = Math.max(1, 4 * (Number(weapon && weapon.damageMult) || 1));
             return true;
         }
     };
