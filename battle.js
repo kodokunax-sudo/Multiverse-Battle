@@ -4165,7 +4165,11 @@ function renderArena() {
         ctx.fillRect(boxX, boxY + boxH, boxW, Math.max(0, 500 - (boxY + boxH)));
         ctx.strokeStyle = "#3ebdff";
         ctx.shadowColor = "#168bff";
-        ctx.strokeRect(boxX, boxY, boxW, boxH);
+        if (typeof window.MBJohnnyTuskEscapeStrokeBorder === "function") {
+            window.MBJohnnyTuskEscapeStrokeBorder(ctx, "arena", boxX, boxY, boxW, boxH);
+        } else {
+            ctx.strokeRect(boxX, boxY, boxW, boxH);
+        }
         ctx.save();
         ctx.font = "bold 10px monospace";
         ctx.textAlign = "center";
@@ -4174,7 +4178,11 @@ function renderArena() {
         ctx.fillText("↑ / W / SPACE — ПРЫЖОК", boxX + boxW / 2, boxY + 17);
         ctx.restore();
     } else {
-        ctx.strokeRect(2, 2, 396, 496);
+        if (typeof window.MBJohnnyTuskEscapeStrokeBorder === "function") {
+            window.MBJohnnyTuskEscapeStrokeBorder(ctx, "arena", 2, 2, 396, 496);
+        } else {
+            ctx.strokeRect(2, 2, 396, 496);
+        }
     }
     ctx.restore();
     if (typeof window.MBDrawAntiSpiralVoidField === "function") window.MBDrawAntiSpiralVoidField(ctx, now);
