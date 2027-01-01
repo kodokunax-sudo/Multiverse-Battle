@@ -68,8 +68,8 @@
                     stateSource: "johnnyTuskNail"
                 },
                 {
-                    buttonId: "johnnyTuskEscapeBtn",
-                    image: "SUPER/спираль.png",
+                    buttonId: "superBtn2",
+                    image: "Model/Без названия29_20270101151713.png",
                     label: "ВЫХОД ЗА ПРЕДЕЛЫ",
                     stateSource: "johnnyTuskEscape"
                 }
