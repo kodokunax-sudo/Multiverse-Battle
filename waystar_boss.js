@@ -2603,6 +2603,8 @@ function drawWaystarPlayer() {
         waystarPlayer.x = gurrenRider.x;
         waystarPlayer.y = gurrenRider.y;
     }
+    if (typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
+        window.MBJohnnyTuskEscapeNeedsForeground("waystar")) return;
     if (window.__mbGERTrainingMode) return;
     if (waystarInvulnTimer > 0 && Math.floor(waystarInvulnTimer / 3) % 2 === 0) return;
     ctx.save(); ctx.translate(waystarPlayer.x, waystarPlayer.y);
