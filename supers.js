@@ -7540,7 +7540,11 @@ function updateJohnnyTuskEscapeButton() {
     var active = !!ui.active;
     var phaseAttack = typeof arenaPhase !== "undefined" && arenaPhase === "attack";
     button.setAttribute("data-mb-skill-slot", "2");
-    button.style.display = show ? "block" : "none";
+    // Native slot 2 must remain visible for Johnny and must not inherit
+    // the default Deku button state from another character's update cycle.
+    button.style.setProperty("display", show ? "inline-flex" : "none", "important");
+    button.style.setProperty("visibility", show ? "visible" : "hidden", "important");
+    button.style.setProperty("pointer-events", show ? "auto" : "none", "important");
     button.disabled = !show || active || cooldown > 0 || phaseAttack;
     button.setAttribute("aria-label", active ? "ВЫХОД ЗА ПРЕДЕЛЫ · ПРОХОД ОТКРЫТ" : "ВЫХОД ЗА ПРЕДЕЛЫ");
 }
