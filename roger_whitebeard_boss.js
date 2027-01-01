@@ -142,6 +142,7 @@
 
     let rwbAttacks = [];
     let rwbPlayerBullets = [];
+    let rwbSteelBallEncounterGeneration = 0;
     let rwbParticles = [];
     let rwbShockwaves = [];
     let rwbFloatingTexts = [];
@@ -1227,6 +1228,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         rwbSuppressShakeCached = !!(window.MBShouldSuppressBossShake && window.MBShouldSuppressBossShake());
         console.log("[ROGER-WB] Старт боя v19.0!");
 
+        rwbSteelBallEncounterGeneration++;
         window.rwbActive = true;
         if (typeof window.MBUniqueBossFightStart === "function") window.MBUniqueBossFightStart("roger_whitebeard");
         rwbState = "intro"; rwbTimer = 0; rwbIntroTimer = 0;
@@ -3365,11 +3367,12 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                 if (typeof window.updateSteelBallRicochet === "function") {
                     window.updateSteelBallRicochet(b, {left:8,right:392,top:8,bottom:492});
                 }
+                if (b.isSteelBall && Number(b.steelBallHitCooldown) > 0) b.steelBallHitCooldown--;
             }
             let destroyed = false;
 
             // Воронка ловит любой снаряд игрока и разворачивает его обратно.
-            if (!stopAll && !b.reflected) {
+            if (!stopAll && !b.reflected && b._mbGoldenSteelBall !== true) {
                 let vortex = null;
                 for (let k = rwbAttacks.length - 1; k >= 0; k--) {
                     let candidate = rwbAttacks[k];
@@ -3433,13 +3436,19 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                 else if (rwbState === "fight2" && rwbActiveBoss) targets.push(rwbActiveBoss);
                 for (let boss of targets) {
                     let dx = b.x - boss.x, dy = b.y - boss.y;
-                    if (Math.sqrt(dx * dx + dy * dy) < boss.size * 0.75 + b.size) {
+                    if ((!b.isSteelBall || Number(b.steelBallHitCooldown) <= 0) &&
+                        Math.sqrt(dx * dx + dy * dy) < boss.size * 0.75 + b.size) {
                         let dmg = b.damage;
                         let moderatorBulletDamage = window.MBGetModeratorBulletDamage(boss.maxHp);
                         if (moderatorBulletDamage !== null) dmg = moderatorBulletDamage;
                         if (typeof window.applyArmorToBossDamage === 'function' && !isModerActive()) {
                             let result = window.applyArmorToBossDamage(dmg);
-                            if (result.blocked) { spawnHitParticles(b.x, b.y, "#9b59b6", 6); playImpactSound(0.15, 1.5); destroyed = true; break; }
+                            if (result.blocked) {
+                                spawnHitParticles(b.x, b.y, "#9b59b6", 6); playImpactSound(0.15, 1.5);
+                                if (b.isSteelBall) b.steelBallHitCooldown = 18;
+                                else destroyed = true;
+                                break;
+                            }
                             dmg = result.dmg;
                         }
                         if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") dmg=window.MBBossTestModifyOutgoingDamage(dmg,1);
@@ -3465,12 +3474,23 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                         if (boss.id === "whitebeard") boss.damageFlashTimer = Math.max(Number(boss.damageFlashTimer) || 0, 8);
                         spawnHitParticles(b.x, b.y, b.color, 4);
                         playImpactSound(0.15, 1.2 + Math.random() * 0.3);
-                        destroyed = true; break;
+                        if (b.isSteelBall) {
+                            b.steelBallHitCooldown = 18;
+                            if (typeof window.applyEquipmentKnockback === "function") {
+                                window.applyEquipmentKnockback(boss, b);
+                            }
+                        } else {
+                            destroyed = true;
+                        }
+                        break;
                     }
                 }
             }
-            if (destroyed) { rwbPlayerBullets.splice(i, 1); continue; }
-            if (b.life <= 0 || b.y < -20 || b.x < -20 || b.x > 420) rwbPlayerBullets.splice(i, 1);
+            if (destroyed && b._mbGoldenSteelBall !== true) { rwbPlayerBullets.splice(i, 1); continue; }
+            if (b._mbGoldenSteelBall !== true &&
+                (b.life <= 0 || b.y < -20 || b.x < -20 || b.x > 420)) {
+                rwbPlayerBullets.splice(i, 1);
+            }
         }
     }
 
@@ -3651,7 +3671,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         rwbMobileGraphicsCached = null;
         rwbSuppressShakeCached = false;
         if (rwbWatchdog) { clearTimeout(rwbWatchdog); rwbWatchdog = null; }
-        window.rwbActive = false; rwbDialogActive = false;
+        window.rwbActive = false; rwbSteelBallEncounterGeneration++; rwbDialogActive = false;
         rwbPlayerStunTimer = 0; wbFruitFlashTimer = 0;
         wbBrain = { bottomFrames: 0, stationaryFrames: 0, farFrames: 0, shotsInWindow: 0, shotWindowTimer: 0, adaptiveCooldown: 0, lastX: 200, lastY: 420, lastAdaptive: null };
         hideRWBModeButton(); hideRWBGraphicsButton(); hideRWBSuperButton(); stopRWBMusic();
@@ -6990,6 +7010,24 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         return true;
     };
     window.getRWBBullets = function() { return rwbPlayerBullets; };
+    window.MBGetRWBSteelBallSkillState = function () {
+        if (window.rwbActive !== true || !rwbPlayer) return null;
+        return {
+            id: "rwb:" + String(rwbSteelBallEncounterGeneration),
+            bullets: rwbPlayerBullets,
+            playerX: Number(rwbPlayer.x) || 200,
+            playerY: Number(rwbPlayer.y) || 420,
+            bossX: Number(rwbActiveBoss && rwbActiveBoss.x) || 200,
+            bossY: Number(rwbActiveBoss && rwbActiveBoss.y) || 120,
+            playerHp: Number(rwbPlayer.hp) || 0,
+            ended: window.rwbActive !== true || rwbState === "victory" ||
+                rwbState === "defeat" || rwbState === "done",
+            prepareGoldenBall: function (projectile, weapon) {
+                projectile.damage = Math.max(1, 4 * (Number(weapon && weapon.damageMult) || 1));
+                return true;
+            }
+        };
+    };
     window.getRWBAttacks = function() { return rwbAttacks; };
     window.MBRWBClearBossAttacks = function() {
         rwbAttacks.length = 0;
