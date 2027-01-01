@@ -5916,6 +5916,16 @@
                     if(hit){asPlayer.grounded=true;asPlayer.platformIndex=i;landed=true;break;}
                 }
                 if(!landed){asPlayer.grounded=boundaryGrounded;asPlayer.platformIndex=boundaryGrounded?-1:null;}
+                // Tusk Act 4 keeps the Anti-Spiral player under the same outside-depth
+                // limit as the other arenas instead of letting this custom physics loop
+                // either stop at its old wall or drift without bounds.
+                var tuskEscapeAntiPosition = typeof window.MBJohnnyTuskEscapeClampPositionForContext === "function"
+                    ? window.MBJohnnyTuskEscapeClampPositionForContext("antispiral", asPlayer.x, asPlayer.y, r, bounds)
+                    : null;
+                if (tuskEscapeAntiPosition) {
+                    asPlayer.x = tuskEscapeAntiPosition.x;
+                    asPlayer.y = tuskEscapeAntiPosition.y;
+                }
             }
             const gurrenRider = typeof window.MBGurrenGetRiderPosition === "function"
                 ? window.MBGurrenGetRiderPosition("antispiral") : null;
