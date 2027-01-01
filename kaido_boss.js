@@ -1146,8 +1146,9 @@ function updateAttack(now,dt) {
     var flameProgress=clamp((now-a.start)/4000,0,1);
     a.beamAngle=a.startAngle+flameProgress*Math.PI*.75;S.boss.angle=a.beamAngle-Math.PI/2;S.boss.shakeUntil=a.end;
     var flameGeometry=getFuriousFlameGeometry(a),p=player();
+    var flamePlayerHitbox=typeof window.MBGurrenGetHitboxRadius==="function"?window.MBGurrenGetHitboxRadius(p.hitbox):p.hitbox;
     if(now>=a.nextDamageAt){
-      if(pointSegmentDistance(p.x,p.y,flameGeometry.origin.x,flameGeometry.origin.y,flameGeometry.end.x,flameGeometry.end.y)<=flameGeometry.crossWidth*.5+p.hitbox){
+      if(pointSegmentDistance(p.x,p.y,flameGeometry.origin.x,flameGeometry.origin.y,flameGeometry.end.x,flameGeometry.end.y)<=flameGeometry.crossWidth*.5+Math.max(4,flamePlayerHitbox)){
         damagePlayer(p.maxHp*.04,false,true,a);S.stunUntil=Math.max(S.stunUntil,now+300);S.furiousFlameSlowUntil=now+3000;
       }
       a.nextDamageAt=now+700;
