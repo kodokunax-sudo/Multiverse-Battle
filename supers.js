@@ -7482,6 +7482,7 @@ function isJohnnyAct4CurrentMain() {
 }
 
 var MB_JOHNNY_TUSK_ESCAPE_COOLDOWN_MS = 45000;
+var MB_JOHNNY_TUSK_ESCAPE_OPENING_MS = 780;
 var MB_JOHNNY_TUSK_ESCAPE_GATE_HALF = 48;
 
 function mbJohnnyTuskEscapeGetContext() {
@@ -7657,7 +7658,7 @@ function updateJohnnyTuskEscapeButton() {
         (ui.active ? "🚪 ПРОХОД ОТКРЫТ" : "🌀 РАЗРЫВ АРЕНЫ [R]");
     button.disabled = !show || !hasMastery || ui.active || cooldown > 0 || phaseAttack;
     button.setAttribute("aria-label", "РАЗРЫВ АРЕНЫ [R]");
-    button.title = "Открывает дыру в границе арены. Пройди через неё, чтобы выйти за пределы поля.";
+    button.title = "Tusk Act 4 раздвигает ближайшие части границы. Выйти можно только через открытый проход.";
     button.style.background = ui.active
         ? "linear-gradient(135deg,#3b668a,#263c58)"
         : "linear-gradient(135deg,#3477a5,#203b63)";
@@ -7763,7 +7764,7 @@ function tickJohnnyTuskEscape(context) {
         _superState.johnnyTuskEscape = null;
         return;
     }
-    if (state.phase === "opening" && Date.now() - state.startedAt >= 260) {
+    if (state.phase === "opening" && Date.now() - state.startedAt >= MB_JOHNNY_TUSK_ESCAPE_OPENING_MS) {
         state.phase = "open";
     }
 }
@@ -7779,7 +7780,7 @@ window.MBJohnnyTuskEscapeStrokeBorder = function (ctx, contextType, x, y, width,
     }
 
     var progress = state.phase === "opening"
-        ? Math.max(0, Math.min(1, (Date.now() - state.startedAt) / 260))
+        ? Math.max(0, Math.min(1, (Date.now() - state.startedAt) / MB_JOHNNY_TUSK_ESCAPE_OPENING_MS))
         : 1;
     progress = progress * progress * (3 - 2 * progress);
     var halfGap = MB_JOHNNY_TUSK_ESCAPE_GATE_HALF * progress;
@@ -7825,9 +7826,243 @@ window.MBJohnnyTuskEscapeStrokeBorder = function (ctx, contextType, x, y, width,
     ctx.stroke();
 };
 
-// Дыра прорезается в уже существующей рамке конкретной арены.
-// Отдельную рамку или дополнительную зону навык не рисует.
-function renderJohnnyTuskEscape() {}
+// Для арен без видимой рамки показываем только два коротких фрагмента
+// существующей границы около прохода. Полную новую рамку не создаём.
+function mbJohnnyTuskEscapeDrawLocalBoundary(ctx, state, progress) {
+    var visibleFrameContexts = {
+        waystar: true,
+        stone: true,
+        stoneSuper: true,
+        antispiral: true,
+        rwb: true
+    };
+    if (visibleFrameContexts[state.contextType]) return;
+
+    var b = state.bounds;
+    if (!b) return;
+    var gap = MB_JOHNNY_TUSK_ESCAPE_GATE_HALF * progress;
+    if (gap < 2) return;
+
+    var x1, y1, x2, y2;
+    var tangentX = state.side === "top" || state.side === "bottom" ? 1 : 0;
+    var tangentY = tangentX ? 0 : 1;
+    var edgeX = state.side === "left" ? b.left :
+        state.side === "right" ? b.right : Number(state.gateCenter) || 0;
+    var edgeY = state.side === "top" ? b.top :
+        state.side === "bottom" ? b.bottom : Number(state.gateCenter) || 0;
+    var segmentLength = 28;
+    var centerX = state.side === "left" || state.side === "right" ? edgeX : Number(state.gateCenter) || 0;
+    var centerY = state.side === "top" || state.side === "bottom" ? edgeY : Number(state.gateCenter) || 0;
+
+    ctx.save();
+    ctx.globalAlpha = 0.5 + progress * 0.45;
+    ctx.lineCap = "square";
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#77eaff";
+    ctx.shadowColor = "#48dfff";
+    ctx.shadowBlur = 9;
+    ctx.beginPath();
+    ctx.moveTo(centerX - tangentX * (gap + 5), centerY - tangentY * (gap + 5));
+    ctx.lineTo(centerX - tangentX * (gap + segmentLength), centerY - tangentY * (gap + segmentLength));
+    ctx.moveTo(centerX + tangentX * (gap + 5), centerY + tangentY * (gap + 5));
+    ctx.lineTo(centerX + tangentX * (gap + segmentLength), centerY + tangentY * (gap + segmentLength));
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha *= 0.8;
+    ctx.strokeStyle = "#f4d58c";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(centerX - tangentX * (gap + 5), centerY - tangentY * (gap + 5));
+    ctx.lineTo(centerX - tangentX * (gap + segmentLength), centerY - tangentY * (gap + segmentLength));
+    ctx.moveTo(centerX + tangentX * (gap + 5), centerY + tangentY * (gap + 5));
+    ctx.lineTo(centerX + tangentX * (gap + segmentLength), centerY + tangentY * (gap + segmentLength));
+    ctx.stroke();
+    ctx.restore();
+}
+
+// Tusk Act 4 появляется у границы и раздвигает её верхний/нижний
+// либо левый/правый край. Руки остаются у концов прохода, пока он открыт.
+function mbJohnnyTuskEscapeDrawStand(ctx, state, progress) {
+    var b = state.bounds;
+    if (!b || state.phase === "escaped") return;
+
+    var edgeX = 0, edgeY = 0, inwardX = 0, inwardY = 0, tangentX = 0, tangentY = 0;
+    if (state.side === "left") {
+        edgeX = b.left; edgeY = state.gateCenter;
+        inwardX = 1; tangentY = 1;
+    } else if (state.side === "right") {
+        edgeX = b.right; edgeY = state.gateCenter;
+        inwardX = -1; tangentY = 1;
+    } else if (state.side === "top") {
+        edgeX = state.gateCenter; edgeY = b.top;
+        inwardY = 1; tangentX = 1;
+    } else {
+        edgeX = state.gateCenter; edgeY = b.bottom;
+        inwardY = -1; tangentX = 1;
+    }
+
+    var bob = Math.sin(Date.now() / 95) * 1.2;
+    var bodyX = edgeX + inwardX * 34;
+    var bodyY = edgeY + inwardY * 34 + bob;
+    var reach = 9 + progress * (MB_JOHNNY_TUSK_ESCAPE_GATE_HALF - 8);
+    var hand1X = edgeX - tangentX * reach + inwardX * 2;
+    var hand1Y = edgeY - tangentY * reach + inwardY * 2;
+    var hand2X = edgeX + tangentX * reach + inwardX * 2;
+    var hand2Y = edgeY + tangentY * reach + inwardY * 2;
+    var shoulder1X = bodyX - tangentX * 8 - inwardX * 3;
+    var shoulder1Y = bodyY - tangentY * 8 - inwardY * 3;
+    var shoulder2X = bodyX + tangentX * 8 - inwardX * 3;
+    var shoulder2Y = bodyY + tangentY * 8 - inwardY * 3;
+
+    ctx.save();
+    ctx.globalAlpha = 0.96;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.shadowColor = "#4fd7ff";
+    ctx.shadowBlur = 12;
+
+    function drawPushingArm(sx, sy, hx, hy, sign) {
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.bezierCurveTo(
+            sx - inwardX * 11 + tangentX * sign * 13,
+            sy - inwardY * 11 + tangentY * sign * 13,
+            hx + inwardX * 13 - tangentX * sign * 10,
+            hy + inwardY * 13 - tangentY * sign * 10,
+            hx, hy
+        );
+        ctx.strokeStyle = "#10294c";
+        ctx.lineWidth = 10;
+        ctx.stroke();
+        ctx.strokeStyle = "#58b9f1";
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.strokeStyle = "#f1d58b";
+        ctx.lineWidth = 1.7;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(hx, hy, 5.2, 0, Math.PI * 2);
+        ctx.fillStyle = "#f4d88b";
+        ctx.fill();
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = "#fff2c7";
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(hx, hy, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#2869a4";
+        ctx.fill();
+    }
+
+    // Сначала руки, затем корпус, чтобы кисти визуально упирались в границу.
+    drawPushingArm(shoulder1X, shoulder1Y, hand1X, hand1Y, -1);
+    drawPushingArm(shoulder2X, shoulder2Y, hand2X, hand2Y, 1);
+
+    // Ноги и сапоги.
+    ctx.shadowBlur = 5;
+    ctx.strokeStyle = "#122a49";
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(bodyX - 5, bodyY + 9);
+    ctx.lineTo(bodyX - 8, bodyY + 24);
+    ctx.moveTo(bodyX + 5, bodyY + 9);
+    ctx.lineTo(bodyX + 8, bodyY + 24);
+    ctx.stroke();
+    ctx.strokeStyle = "#5baee4";
+    ctx.lineWidth = 4.5;
+    ctx.stroke();
+    ctx.fillStyle = "#e7c879";
+    ctx.beginPath();
+    ctx.ellipse(bodyX - 8, bodyY + 25, 5, 2.8, 0, 0, Math.PI * 2);
+    ctx.ellipse(bodyX + 8, bodyY + 25, 5, 2.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Броня корпуса Tusk Act 4.
+    var torso = ctx.createLinearGradient(bodyX - 12, bodyY - 10, bodyX + 12, bodyY + 13);
+    torso.addColorStop(0, "#e8f7ff");
+    torso.addColorStop(0.35, "#69c7ef");
+    torso.addColorStop(1, "#24518b");
+    ctx.fillStyle = torso;
+    ctx.strokeStyle = "#f2d58c";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(bodyX - 10, bodyY - 10);
+    ctx.lineTo(bodyX - 13, bodyY + 2);
+    ctx.lineTo(bodyX - 7, bodyY + 13);
+    ctx.lineTo(bodyX + 7, bodyY + 13);
+    ctx.lineTo(bodyX + 13, bodyY + 2);
+    ctx.lineTo(bodyX + 10, bodyY - 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#f1d58b";
+    ctx.beginPath();
+    ctx.moveTo(bodyX, bodyY - 5);
+    ctx.lineTo(bodyX + 5, bodyY + 1);
+    ctx.lineTo(bodyX, bodyY + 8);
+    ctx.lineTo(bodyX - 5, bodyY + 1);
+    ctx.closePath();
+    ctx.fill();
+
+    // Плечевые пластины.
+    ctx.fillStyle = "#347fb8";
+    ctx.strokeStyle = "#f7e2a8";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(bodyX - 12, bodyY - 7, 5.5, 6.5, -0.3, 0, Math.PI * 2);
+    ctx.ellipse(bodyX + 12, bodyY - 7, 5.5, 6.5, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Голова, маска и характерный гребень.
+    ctx.fillStyle = "#dff5ff";
+    ctx.strokeStyle = "#e9c979";
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    ctx.arc(bodyX, bodyY - 19, 8.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#1c5d91";
+    ctx.beginPath();
+    ctx.moveTo(bodyX - 6, bodyY - 20);
+    ctx.lineTo(bodyX, bodyY - 25);
+    ctx.lineTo(bodyX + 6, bodyY - 20);
+    ctx.lineTo(bodyX + 4, bodyY - 14);
+    ctx.lineTo(bodyX - 4, bodyY - 14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#f1d58b";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(bodyX, bodyY - 27);
+    ctx.lineTo(bodyX + 2, bodyY - 34);
+    ctx.lineTo(bodyX + 5, bodyY - 26);
+    ctx.stroke();
+    ctx.fillStyle = "#fff4c9";
+    ctx.beginPath();
+    ctx.arc(bodyX - 2.8, bodyY - 19, 1.1, 0, Math.PI * 2);
+    ctx.arc(bodyX + 2.8, bodyY - 19, 1.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+function renderJohnnyTuskEscape(targetCtx, ctxB) {
+    if (!targetCtx || !ctxB) return;
+    var state = _superState && _superState.johnnyTuskEscape;
+    if (!state || state.contextType !== String(ctxB.type || "") ||
+        !isJohnnyAct4CurrentMain() || state.phase === "escaped") return;
+
+    var progress = state.phase === "opening"
+        ? Math.max(0, Math.min(1, (Date.now() - state.startedAt) / MB_JOHNNY_TUSK_ESCAPE_OPENING_MS))
+        : 1;
+    progress = progress * progress * (3 - 2 * progress);
+
+    mbJohnnyTuskEscapeDrawLocalBoundary(targetCtx, state, progress);
+    mbJohnnyTuskEscapeDrawStand(targetCtx, state, progress);
+}
 
 function renderJohnnyTuskEffects(targetCtx, ctxB) {
     if (!targetCtx || !ctxB) return;
