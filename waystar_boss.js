@@ -719,6 +719,7 @@ function updateWaystarBlind() {
 function drawWaystarBlind() {
     if (!waystarBlindPhase) return;
 
+    var reducedGraphics = !!(window.MBShouldReduceBossEffects && window.MBShouldReduceBossEffects());
     ctx.save();
 
     if (waystarBlindPhase === "warning") {
@@ -752,7 +753,7 @@ function drawWaystarBlind() {
             ctx.fillText("!", 0, 6);
 
             ctx.shadowColor = "#ffcc00";
-            ctx.shadowBlur = 20;
+            ctx.shadowBlur = reducedGraphics ? 0 : 20;
             ctx.strokeStyle = "#ffffff";
             ctx.lineWidth = 2;
             ctx.beginPath();
@@ -768,19 +769,21 @@ function drawWaystarBlind() {
 
         if (waystarBlindPhase === "blind") {
             var elapsed = WAYSTAR_BLIND_DURATION - waystarBlindTimer;
-            if (elapsed < 12) {
+            if (reducedGraphics || elapsed < 12) {
+                // In phone/light graphics the blackout is a required attack mechanic,
+                // not an optional visual effect: keep the playfield fully obscured.
                 alpha = 1.0;
             } else {
                 var t = (elapsed - 12) / (WAYSTAR_BLIND_DURATION - 12);
                 alpha = 1.0 - t * 0.15;
             }
         } else if (waystarBlindPhase === "fadeout") {
-            alpha = (waystarBlindTimer / WAYSTAR_BLIND_FADE) * 0.85;
+            alpha = (waystarBlindTimer / WAYSTAR_BLIND_FADE) * (reducedGraphics ? 1.0 : 0.85);
         }
 
         ctx.fillStyle = "#000000";
         ctx.globalAlpha = alpha;
-        ctx.fillRect(0, 0, 400, 500);
+        ctx.fillRect(-100, -100, 600, 700);
 
         if (waystarBlindPhase === "blind" && waystarBlindTimer > 30) {
             ctx.globalAlpha = Math.min(1, (waystarBlindTimer - 30) / 20) * 0.6;
@@ -788,7 +791,7 @@ function drawWaystarBlind() {
             ctx.font = "bold 24px monospace";
             ctx.textAlign = "center";
             ctx.shadowColor = "#ff0000";
-            ctx.shadowBlur = 20;
+            ctx.shadowBlur = reducedGraphics ? 0 : 20;
             ctx.fillText("💀", 200, 240);
             ctx.font = "bold 16px monospace";
             ctx.fillText("НИЧЕГО НЕ ВИДНО", 200, 275);
@@ -798,7 +801,7 @@ function drawWaystarBlind() {
         if (waystarBlindFlash > 0) {
             ctx.globalAlpha = waystarBlindFlash / 25 * 0.8;
             ctx.fillStyle = "#ffffff";
-            ctx.fillRect(0, 0, 400, 500);
+            ctx.fillRect(-100, -100, 600, 700);
         }
     }
 
@@ -2316,8 +2319,6 @@ function waystarRenderLoop() {
     if (!waystarDialogActive) drawWaystarHpBars();
     if (waystarDialogActive) drawWaystarDialog();
 
-    if (!reduceBossEffects) drawWaystarBlind();
-
     if (typeof renderSuperVisuals === 'function') {
         try { renderSuperVisuals(ctx); } catch(e) { console.error("[WAYSTAR] renderSuperVisuals error:", e); }
     }
@@ -2333,6 +2334,11 @@ function waystarRenderLoop() {
                 ? window.MBGurrenGetHitboxRadius(8) : 8
         });
     }
+
+    // Draw blindness last so it covers the complete battle canvas, including
+    // super VFX, online overlays and debug layers. It remains active on phone mode.
+    drawWaystarBlind();
+
     ctx.restore();
     if (!hybridLoopActive) waystarAnimFrame = requestAnimationFrame(waystarRenderLoop);
 }
