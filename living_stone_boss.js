@@ -3063,6 +3063,11 @@ function livingStoneRenderLoop() {
                 if (eqData && eqData.shootRate) {
                     fixedWeaponRate = eqData.fixedShootRate === true;
                     shootRate = Math.max(1, Math.floor(Number(eqData.shootRate) || 12));
+                    // Для Стального шара берём динамический темп: 0,25 с у любой версии Джонни.
+                    if ((eqData.id === "steel_ball" || eqData.isSteelBall === true) &&
+                        typeof window.MBGetSteelBallShootRate === "function") {
+                        shootRate = window.MBGetSteelBallShootRate(eqData) || shootRate;
+                    }
                     if (!fixedWeaponRate && eqData.legendaryPerk === "rageSpeed" && livingStonePlayerMaxHp > 0) {
                         var weaponHpRatio = Math.max(0, Math.min(1, livingStonePlayerHp / livingStonePlayerMaxHp));
                         shootRate = Math.max(2, Math.floor(shootRate / (1 + (1 - weaponHpRatio) * 0.25)));
