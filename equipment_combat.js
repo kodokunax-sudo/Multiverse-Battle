@@ -371,7 +371,7 @@
             life: Infinity,
             range: null,
             color: "#ffd700",
-            damage: Math.max(1, 2 * (Number(weapon.damageMult) || 1)),
+            damage: Math.max(1, 4 * (Number(weapon.damageMult) || 1)),
             isBlue: false,
             weaponId: "steel_ball",
             isPlayerProjectile: true,
@@ -464,7 +464,7 @@
             return bullet && bullet._mbGoldenSteelBall === true;
         });
         if (fill) fill.style.width = charge + "%";
-        if (value) value.textContent = Math.floor(charge) + "%";
+        if (value) value.textContent = charge.toFixed(2) + "%";
         if (button) {
             button.disabled = charge < 100 || activeBall;
             var goldenAimSlowActive = mbSteelBallSkillState.aiming && Date.now() < Number(mbSteelBallSkillState.slowUntil || 0);
@@ -474,7 +474,7 @@
                     ? (mbSteelBallSkillState.targetSelected
                         ? "✅ ЦЕЛЬ ВЫБРАНА · НАЖМИ ЕЩЁ РАЗ"
                         : (goldenAimSlowActive ? "🎯 ПРИЦЕЛ · ЗАМЕДЛЕНИЕ ×0,5" : "🎯 ВЫБЕРИ ЦЕЛЬ НА АРЕНЕ"))
-                    : (charge >= 100 ? "🟡 ЗОЛОТОЙ ШАР [F] · ГОТОВ" : "🟡 ЗОЛОТОЙ ШАР [F] · " + Math.floor(charge) + "%"));
+                    : (charge >= 100 ? "🟡 ЗОЛОТОЙ ШАР [F] · ГОТОВ" : "🟡 ЗОЛОТОЙ ШАР [F] · " + charge.toFixed(2) + "%"));
             button.style.background = mbSteelBallSkillState.aiming
                 ? "linear-gradient(135deg,#ffe68a,#b87516)"
                 : (charge >= 100 && !activeBall
@@ -503,11 +503,33 @@
         var adapter = mbGetSteelBallSkillAdapter();
         if (!adapter || adapter.ended === true || Number(adapter.playerHp) <= 0) return false;
         mbSetSteelBallSkillFight(adapter);
-        var gain = Math.max(0, Number(amount) || 5);
+        var gain = Math.max(0, Number(amount) || 5) / 20;
         var previous = Number(mbSteelBallSkillState.concentration) || 0;
         mbSteelBallSkillState.concentration = Math.min(100, previous + gain);
         mbUpdateSteelBallSkillUI();
         return mbSteelBallSkillState.concentration > previous;
+    };
+
+    // Called only after the boss handler confirms that player HP actually decreased.
+    window.MBSteelBallRegisterDamageTaken = function () {
+        if (!mbIsSteelBallEquipped()) return false;
+        var adapter = mbGetSteelBallSkillAdapter();
+        if (!adapter || adapter.ended === true || !(Number(adapter.playerHp) > 0)) return false;
+        mbSetSteelBallSkillFight(adapter);
+        var previous = Math.max(0, Number(mbSteelBallSkillState.concentration) || 0);
+        if (previous <= 0) return false;
+        mbSteelBallSkillState.concentration = Math.max(0, previous - 5);
+        if (mbSteelBallSkillState.aiming && mbSteelBallSkillState.concentration < 100) {
+            mbSteelBallCancelAim(false);
+        } else {
+            mbUpdateSteelBallSkillUI();
+        }
+        try {
+            if (typeof window.showFloatingText === "function") {
+                window.showFloatingText("🟡 КОНЦЕНТРАЦИЯ -5%", "#ffb36b");
+            }
+        } catch (_e) {}
+        return true;
     };
 
     window.useGoldenSteelBallSkill = function () {
@@ -867,7 +889,7 @@
 
         var lists = window.MBGetJohnnyTuskPathHazardLists(ctxB);
         if (!Array.isArray(lists) || !lists.length) return false;
-        var chance = isJohnnyMainCard() ? 0.10 : 0.07;
+        var chance = bullet._mbGoldenSteelBall === true ? 0.20 : (isJohnnyMainCard() ? 0.10 : 0.07);
         var excludedTypes = {
             laser: true, laser_warning: true, giant_laser: true, beam: true,
             roger_slash: true, roger_cross: true, tsunami: true, titan_fist: true,
