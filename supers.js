@@ -7483,6 +7483,8 @@ function isJohnnyAct4CurrentMain() {
 
 var MB_JOHNNY_TUSK_ESCAPE_COOLDOWN_MS = 45000;
 var MB_JOHNNY_TUSK_ESCAPE_OPENING_MS = 780;
+var MB_JOHNNY_TUSK_OUTSIDE_LIMIT_MS = 4000;
+var MB_JOHNNY_TUSK_ACT3_TELEPORT_WINDUP_MS = 500;
 var MB_JOHNNY_TUSK_ESCAPE_GATE_HALF = 48;
 
 function mbJohnnyTuskEscapeGetContext() {
@@ -7549,6 +7551,7 @@ function mbJohnnyTuskEscapeTryMarkExited(state, side, x, y, bounds, radius) {
     if (!crossed) return false;
 
     state.phase = "escaped";
+    state.escapedAt = Date.now();
     if (typeof updateSuperButton === "function") updateSuperButton();
     return true;
 }
@@ -7563,8 +7566,8 @@ window.MBJohnnyTuskEscapeClampPositionForContext = function (contextType, x, y, 
     var px = Number(x), py = Number(y);
     if (!Number.isFinite(px) || !Number.isFinite(py)) return null;
 
-    // После выхода ограничения границы больше не применяются.
-    if (state.phase === "escaped") return { x: px, y: py };
+    // Пока Джонни снаружи и во время подготовки телепорта ACT3 границы не отбрасывают его обратно.
+    if (state.phase === "escaped" || state.phase === "returning") return { x: px, y: py };
 
     if (mbJohnnyTuskEscapeTryMarkExited(state, "left", px, py, b, r) ||
         mbJohnnyTuskEscapeTryMarkExited(state, "right", px, py, b, r) ||
@@ -7582,7 +7585,7 @@ window.MBJohnnyTuskEscapeClampPositionForContext = function (contextType, x, y, 
 window.MBJohnnyTuskEscapeShouldSkipBoundary = function (contextType, side, x, y, radius, bounds) {
     var state = _superState && _superState.johnnyTuskEscape;
     if (!state || state.contextType !== String(contextType || "") || !isJohnnyAct4CurrentMain()) return false;
-    if (state.phase === "escaped") return true;
+    if (state.phase === "escaped" || state.phase === "returning") return true;
     return mbJohnnyTuskEscapeTryMarkExited(
         state,
         String(side || ""),
@@ -7595,7 +7598,7 @@ window.MBJohnnyTuskEscapeShouldSkipBoundary = function (contextType, side, x, y,
 
 window.MBJohnnyTuskEscapeIsOutside = function () {
     var state = _superState && _superState.johnnyTuskEscape;
-    return !!(state && state.phase === "escaped" && isJohnnyAct4CurrentMain());
+    return !!(state && (state.phase === "escaped" || state.phase === "returning") && isJohnnyAct4CurrentMain());
 };
 
 window.MBGetJohnnyTuskEscapeUiState = function () {
@@ -7605,7 +7608,8 @@ window.MBGetJohnnyTuskEscapeUiState = function () {
         available: !!(isJohnnyAct4CurrentMain() && context),
         active: !!state,
         phase: state ? state.phase : "",
-        escaped: !!(state && state.phase === "escaped"),
+        escaped: !!(state && (state.phase === "escaped" || state.phase === "returning")),
+        returning: !!(state && state.phase === "returning"),
         cooldownMs: Math.max(0, Number(_superState.johnnyTuskEscapeCooldownUntil || 0) - Date.now())
     };
 };
@@ -7654,11 +7658,12 @@ function updateJohnnyTuskEscapeButton() {
     button.style.fontSize = "13px";
     button.style.lineHeight = "1.2";
     button.style.whiteSpace = "normal";
-    button.textContent = ui.escaped ? "↗ ВНЕ АРЕНЫ" :
-        (ui.active ? "🚪 ПРОХОД ОТКРЫТ" : "🌀 РАЗРЫВ АРЕНЫ [R]");
+    button.textContent = ui.returning ? "🌀 TUSK ACT 3 · ТЕЛЕПОРТ" :
+        (ui.escaped ? "↗ ВНЕ АРЕНЫ" :
+            (ui.active ? "🚪 ПРОХОД ОТКРЫТ" : "🌀 РАЗРЫВ АРЕНЫ [R]"));
     button.disabled = !show || !hasMastery || ui.active || cooldown > 0 || phaseAttack;
     button.setAttribute("aria-label", "РАЗРЫВ АРЕНЫ [R]");
-    button.title = "Tusk Act 4 раздвигает ближайшие части границы. Выйти можно только через открытый проход.";
+    button.title = "Tusk Act 4 открывает проход. Через 4 секунды снаружи Tusk Act 3 телепортирует Джонни обратно.";
     button.style.background = ui.active
         ? "linear-gradient(135deg,#3b668a,#263c58)"
         : "linear-gradient(135deg,#3477a5,#203b63)";
@@ -7748,7 +7753,8 @@ function useJohnnyTuskEscape() {
         side: side,
         gateCenter: gateCenter,
         startedAt: now,
-        bounds: bounds
+        bounds: bounds,
+        playerRadius: radius
     };
     _superState.johnnyTuskEscapeCooldownUntil = now + MB_JOHNNY_TUSK_ESCAPE_COOLDOWN_MS;
     mbJohnnyTuskEscapePlaySound();
@@ -7757,6 +7763,56 @@ function useJohnnyTuskEscape() {
 }
 window.MBUseJohnnyTuskEscape = useJohnnyTuskEscape;
 
+function mbJohnnyTuskEscapeGetReturnPosition(state, context) {
+    var bounds = state && state.bounds;
+    if (!bounds || !context) return null;
+    var radius = Math.max(4, Number(state.playerRadius) || 12);
+    var inset = radius + 8;
+    var x = Number(context.getHeartX());
+    var y = Number(context.getHeartY());
+    if (!Number.isFinite(x)) x = 200;
+    if (!Number.isFinite(y)) y = 400;
+
+    if (state.side === "left") {
+        x = bounds.left + inset;
+        y = mbJohnnyTuskEscapeClamp(Number(state.gateCenter) || y, bounds.top + radius + 2, bounds.bottom - radius - 2);
+    } else if (state.side === "right") {
+        x = bounds.right - inset;
+        y = mbJohnnyTuskEscapeClamp(Number(state.gateCenter) || y, bounds.top + radius + 2, bounds.bottom - radius - 2);
+    } else if (state.side === "top") {
+        x = mbJohnnyTuskEscapeClamp(Number(state.gateCenter) || x, bounds.left + radius + 2, bounds.right - radius - 2);
+        y = bounds.top + inset;
+    } else {
+        x = mbJohnnyTuskEscapeClamp(Number(state.gateCenter) || x, bounds.left + radius + 2, bounds.right - radius - 2);
+        y = bounds.bottom - inset;
+    }
+    return { x: x, y: y };
+}
+
+function mbJohnnyTuskEscapeFinishTeleport(state, context) {
+    if (!state || !context || typeof context.setHeartX !== "function" ||
+        typeof context.setHeartY !== "function") return false;
+    var target = state.returnPosition || mbJohnnyTuskEscapeGetReturnPosition(state, context);
+    if (!target) return false;
+
+    try {
+        context.setHeartX(target.x);
+        context.setHeartY(target.y);
+        if (typeof context.clampHeart === "function") context.clampHeart();
+    } catch (e) {
+        return false;
+    }
+
+    _superState.johnnyTuskEscape = null;
+    if (typeof context.addFlash === "function") context.addFlash(9, "#f18bd1");
+    if (typeof context.addShake === "function") context.addShake(7);
+    if (typeof context.spawnFloatingText === "function") {
+        context.spawnFloatingText(target.x, target.y - 28, "TUSK ACT 3 · ТЕЛЕПОРТАЦИЯ", "#f7a5dc");
+    }
+    if (typeof updateSuperButton === "function") updateSuperButton();
+    return true;
+}
+
 function tickJohnnyTuskEscape(context) {
     var state = _superState && _superState.johnnyTuskEscape;
     if (!state) return;
@@ -7764,8 +7820,35 @@ function tickJohnnyTuskEscape(context) {
         _superState.johnnyTuskEscape = null;
         return;
     }
-    if (state.phase === "opening" && Date.now() - state.startedAt >= MB_JOHNNY_TUSK_ESCAPE_OPENING_MS) {
+
+    var now = Date.now();
+    if (state.phase === "opening" && now - state.startedAt >= MB_JOHNNY_TUSK_ESCAPE_OPENING_MS) {
         state.phase = "open";
+    }
+
+    if (state.phase === "escaped") {
+        var escapedAt = Number(state.escapedAt) || now;
+        var elapsed = Math.max(0, now - escapedAt);
+        // ACT3 начинает появляться за полсекунды до конца лимита,
+        // чтобы телепортация завершилась ровно через 4 секунды снаружи.
+        if (elapsed >= MB_JOHNNY_TUSK_OUTSIDE_LIMIT_MS - MB_JOHNNY_TUSK_ACT3_TELEPORT_WINDUP_MS) {
+            state.phase = "returning";
+            state.returnStartedAt = now;
+            state.returnPosition = mbJohnnyTuskEscapeGetReturnPosition(state, context);
+            if (typeof context.spawnFloatingText === "function") {
+                context.spawnFloatingText(
+                    Number(context.getHeartX()) || 200,
+                    (Number(context.getHeartY()) || 400) - 30,
+                    "TUSK ACT 3 · ВОЗВРАЩЕНИЕ",
+                    "#f7a5dc"
+                );
+            }
+        }
+    }
+
+    if (state.phase === "returning" &&
+        now - Number(state.returnStartedAt || now) >= MB_JOHNNY_TUSK_ACT3_TELEPORT_WINDUP_MS) {
+        mbJohnnyTuskEscapeFinishTeleport(state, context);
     }
 }
 
@@ -7774,7 +7857,7 @@ window.MBJohnnyTuskEscapeStrokeBorder = function (ctx, contextType, x, y, width,
     var state = _superState && _superState.johnnyTuskEscape;
     if (!state || state.contextType !== String(contextType || "") ||
         !isJohnnyAct4CurrentMain() ||
-        ["opening", "open", "escaped"].indexOf(state.phase) < 0) {
+        ["opening", "open", "escaped", "returning"].indexOf(state.phase) < 0) {
         ctx.strokeRect(x, y, width, height);
         return;
     }
@@ -7937,11 +8020,80 @@ function mbJohnnyTuskEscapeDrawStand(ctx, state, progress) {
     ctx.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
     ctx.restore();
 }
+function mbJohnnyTuskEscapeDrawAct3Teleport(ctx, state, ctxB) {
+    var image = null;
+    var imagePath = "Model/Без названия29_20270101154329.png";
+    try {
+        if (typeof window.getPreloadedImage === "function") {
+            image = window.getPreloadedImage("tuskAct3Model", imagePath);
+        } else {
+            if (!window.__mbJohnnyTuskAct3TeleportImage) {
+                window.__mbJohnnyTuskAct3TeleportImage = new Image();
+                window.__mbJohnnyTuskAct3TeleportImage.src = imagePath;
+            }
+            image = window.__mbJohnnyTuskAct3TeleportImage;
+        }
+    } catch (e) {
+        return;
+    }
+    if (!image || !image.complete || !(image.naturalWidth > 0) || !(image.naturalHeight > 0)) return;
+
+    var playerX = Number(ctxB.getHeartX()) || 200;
+    var playerY = Number(ctxB.getHeartY()) || 400;
+    var elapsed = Math.max(0, Date.now() - Number(state.returnStartedAt || Date.now()));
+    var progress = Math.max(0, Math.min(1, elapsed / MB_JOHNNY_TUSK_ACT3_TELEPORT_WINDUP_MS));
+    var fadeIn = Math.min(1, progress * 5);
+    var pulse = 1 + Math.sin(Date.now() / 55) * 0.045;
+    var standX = playerX + (state.side === "left" || state.side === "top" ? 27 : -27);
+    var standY = playerY + (state.side === "top" ? 12 : (state.side === "bottom" ? -12 : -3));
+
+    var maxWidth = 42;
+    var maxHeight = 58;
+    var ratio = image.naturalWidth / image.naturalHeight;
+    var drawWidth = maxWidth;
+    var drawHeight = drawWidth / ratio;
+    if (drawHeight > maxHeight) {
+        drawHeight = maxHeight;
+        drawWidth = drawHeight * ratio;
+    }
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 0.35 + progress * 0.3;
+    ctx.strokeStyle = "#ee91d4";
+    ctx.shadowColor = "#f36ac6";
+    ctx.shadowBlur = 14;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(playerX, playerY, 12 + progress * 12, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha *= 0.75;
+    ctx.beginPath();
+    ctx.arc(playerX, playerY, 20 + progress * 9, -Date.now() / 160, -Date.now() / 160 + Math.PI * 1.55);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.globalAlpha = 0.96 * fadeIn;
+    ctx.shadowColor = "#ec89d2";
+    ctx.shadowBlur = 9;
+    ctx.translate(standX, standY);
+    ctx.scale(pulse, pulse);
+    ctx.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+    ctx.restore();
+}
+
 function renderJohnnyTuskEscape(targetCtx, ctxB) {
     if (!targetCtx || !ctxB) return;
     var state = _superState && _superState.johnnyTuskEscape;
     if (!state || state.contextType !== String(ctxB.type || "") ||
-        !isJohnnyAct4CurrentMain() || state.phase === "escaped") return;
+        !isJohnnyAct4CurrentMain()) return;
+
+    if (state.phase === "returning") {
+        mbJohnnyTuskEscapeDrawAct3Teleport(targetCtx, state, ctxB);
+        return;
+    }
+    if (state.phase === "escaped") return;
 
     var progress = state.phase === "opening"
         ? Math.max(0, Math.min(1, (Date.now() - state.startedAt) / MB_JOHNNY_TUSK_ESCAPE_OPENING_MS))
