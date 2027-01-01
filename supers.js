@@ -156,7 +156,10 @@ let _superState = {
     gurrenDrillCharge: null, gurrenThrownDrill: null, gurrenDrillVisual: null, gurrenDrillImpact: null, gurrenDrillJet: null, gurrenThrowReadyAt: 0,
     gurrenArkShip: null, gurrenArkShots: [], gurrenArkReadyAt: 0, gurrenArkPilotMode: false,
     johnnyTuskProjectile: null, johnnyTuskMark: null, johnnyTuskAim: null, johnnyTuskCooldownUntil: 0,
-    johnnyTuskEscape: null, johnnyTuskEscapeCooldownUntil: 0
+    johnnyTuskEscape: null, johnnyTuskEscapeCooldownUntil: 0,
+    johnnyTuskChargeBossId: null,
+    johnnyTuskNailUsesRemaining: 2,
+    johnnyTuskEscapeUsesRemaining: 3
 };
 
 window.MBGurrenGetRiderPosition = function(contextType) {
@@ -262,12 +265,36 @@ function consumeHeroCharge(heroName, bossId) {
     if (current > 0) setHeroCurrentCharges(heroName, current - 1);
 }
 
+function resetJohnnyTuskSkillChargesForBoss(bossId) {
+    if (!bossId || !_superState) return;
+    _superState.johnnyTuskChargeBossId = String(bossId);
+    _superState.johnnyTuskNailUsesRemaining = MB_JOHNNY_TUSK_NAIL_MAX_USES;
+    _superState.johnnyTuskEscapeUsesRemaining = MB_JOHNNY_TUSK_ESCAPE_MAX_USES;
+}
+
+function ensureJohnnyTuskSkillChargesForBoss(bossId) {
+    if (!bossId || !_superState) return null;
+    var bossKey = String(bossId);
+    if (_superState.johnnyTuskChargeBossId !== bossKey ||
+        !Number.isFinite(Number(_superState.johnnyTuskNailUsesRemaining)) ||
+        !Number.isFinite(Number(_superState.johnnyTuskEscapeUsesRemaining))) {
+        resetJohnnyTuskSkillChargesForBoss(bossKey);
+    }
+    return {
+        nail: Math.max(0, Math.min(MB_JOHNNY_TUSK_NAIL_MAX_USES,
+            Math.floor(Number(_superState.johnnyTuskNailUsesRemaining) || 0))),
+        escape: Math.max(0, Math.min(MB_JOHNNY_TUSK_ESCAPE_MAX_USES,
+            Math.floor(Number(_superState.johnnyTuskEscapeUsesRemaining) || 0)))
+    };
+}
+
 function resetHeroCharges(bossId) {
     window._heroSuperCharges = {};
     var bossLimit = getBossChargeLimit(bossId);
     var sharedLimit = getSharedSuperChargeLimit(bossId);
     window._uniqueSuperCharges = sharedLimit;
     window._uniqueSuperMaxCharges = sharedLimit;
+    resetJohnnyTuskSkillChargesForBoss(bossId);
 
     for (var heroName in SUPER_CHARGES_PER_HERO) {
         var limit = getEffectiveHeroChargeLimit(heroName, bossId);
@@ -5224,17 +5251,26 @@ window.MBGetSuperIconRuntimeState = function (characterName, buttonConfig) {
         ? Number(cooldown.durationMs) : 0;
     var nowMs = Date.now();
 
-    if (characterName === "Джонни Джостар (Tusk Act 4)" && buttonConfig) {
-        if (buttonConfig.stateSource === "johnnyTuskEscape" ||
-            buttonConfig.stateSource === "johnnyTuskNail") {
-            var tuskRemainingMs = buttonConfig.stateSource === "johnnyTuskEscape"
+    if (characterName === "Джонни Джостар (Tusk Act 4)") {
+        var isJohnnyEscapeButton = !!(buttonConfig && buttonConfig.stateSource === "johnnyTuskEscape");
+        var isJohnnyNailButton = !buttonConfig || buttonConfig.stateSource === "johnnyTuskNail";
+        if (isJohnnyEscapeButton || isJohnnyNailButton) {
+            var tuskRemainingMs = isJohnnyEscapeButton
                 ? Math.max(0, Number(_superState.johnnyTuskEscapeCooldownUntil || 0) - nowMs)
-                : (typeof window.MBGetJohnnyTuskCooldownRemaining === "function"
-                    ? Math.max(0, Number(window.MBGetJohnnyTuskCooldownRemaining()) || 0) : 0);
+                : Math.max(0, Number(_superState.johnnyTuskCooldownUntil || 0) - nowMs);
+            var tuskSkillCharges = isUnique && !isBossTestUltimate
+                ? ensureJohnnyTuskSkillChargesForBoss(bossType) : null;
+            var tuskSkillUses = tuskSkillCharges
+                ? (isJohnnyEscapeButton ? tuskSkillCharges.escape : tuskSkillCharges.nail) : null;
             return {
                 cooldownSeconds: Math.ceil(tuskRemainingMs / 1000),
                 cooldownRemainingMs: tuskRemainingMs,
-                cooldownTotalMs: buttonConfig.stateSource === "johnnyTuskEscape" ? 45000 : 18000
+                cooldownTotalMs: isJohnnyEscapeButton
+                    ? MB_JOHNNY_TUSK_ESCAPE_COOLDOWN_MS : MB_JOHNNY_TUSK_NAIL_COOLDOWN_MS,
+                charges: tuskSkillUses,
+                maxCharges: tuskSkillCharges
+                    ? (isJohnnyEscapeButton ? MB_JOHNNY_TUSK_ESCAPE_MAX_USES : MB_JOHNNY_TUSK_NAIL_MAX_USES)
+                    : null
             };
         }
     }
@@ -5364,10 +5400,20 @@ function updateSuperButton() {
             ? Math.max(0, Number(window.MBGetJohnnyTuskCooldownRemaining()) || 0) : 0;
         var tuskNailAiming = typeof window.MBIsJohnnyTuskAiming === "function" &&
             window.MBIsJohnnyTuskAiming();
+        var tuskNailChargeState = isUnique && !isBossTestUltimate
+            ? ensureJohnnyTuskSkillChargesForBoss(bossType) : null;
+        var tuskNailUses = tuskNailChargeState ? tuskNailChargeState.nail : null;
+        var tuskNailLabel = tuskNailAiming
+            ? "🎯 НОГОТЬ · ВЫБЕРИ НАПРАВЛЕНИЕ"
+            : (tuskNailCooldown > 0
+                ? "⏳ НОГОТЬ (" + Math.ceil(tuskNailCooldown / 1000) + "с)"
+                : "🌀 НОГОТЬ");
+        if (tuskNailUses !== null) tuskNailLabel += " [" + tuskNailUses + "/2]";
+        btn.textContent = tuskNailLabel;
         btn.style.display = tuskFightAvailable ? "block" : "none";
-        btn.disabled = !tuskFightAvailable || tuskNailCooldown > 0;
+        btn.disabled = !tuskFightAvailable || tuskNailCooldown > 0 ||
+            (tuskNailUses !== null && tuskNailUses <= 0);
         btn.setAttribute("aria-label", tuskNailAiming ? "НОГОТЬ · ВЫБЕРИ НАПРАВЛЕНИЕ" : "НОГОТЬ");
-        // Надпись, иконку и таймер рисует общий SUPER icon renderer.
         btn.style.background = btn.disabled
             ? "linear-gradient(135deg,#40576b,#263744)"
             : "linear-gradient(135deg,#d4bd73,#7b6333)";
@@ -7289,13 +7335,15 @@ function confirmJohnnyTuskAim(targetX, targetY) {
     var bossType = typeof isUniqueBossActive === "function" ? isUniqueBossActive() : null;
     var isUnique = bossType !== null && bossType !== "kaido";
     if (isUnique && !aim.testUltimate) {
-        ensureUniqueSuperChargesForBoss(bossType);
-        if (!canConsumeUniqueSuperCharge(card.name, bossType, false) ||
-            !consumeUniqueSuperCharge(card.name, bossType)) {
+        var nailCharges = ensureJohnnyTuskSkillChargesForBoss(bossType);
+        var nailUses = nailCharges ? nailCharges.nail : 0;
+        if (nailUses <= 0) {
+            if (typeof showFloatingText === "function") showFloatingText("❌ Заряды навыка «Ноготь» закончились (0/2)!", "#ff3333");
             _superState.johnnyTuskAim = null;
             if (typeof updateSuperButton === "function") updateSuperButton();
             return false;
         }
+        _superState.johnnyTuskNailUsesRemaining = nailUses - 1;
     }
 
     var x = Number(ctxB.getHeartX()) || 200;
@@ -7317,7 +7365,7 @@ function confirmJohnnyTuskAim(targetX, targetY) {
         speed: 560, radius: 11, distance: 0, maxDistance: 760,
         contextType: ctxB.type, trail: [], rotation: 0, destroyed: 0
     };
-    _superState.johnnyTuskCooldownUntil = Date.now() + 18000;
+    _superState.johnnyTuskCooldownUntil = Date.now() + MB_JOHNNY_TUSK_NAIL_COOLDOWN_MS;
     mbJohnnyTuskPointerAim = { x: tx, y: ty, at: Date.now() };
     if (typeof ctxB.addShake === "function") ctxB.addShake(7);
     if (typeof ctxB.addFlash === "function") ctxB.addFlash(3, "#f5d477");
@@ -7365,8 +7413,11 @@ function useJohnnyTuskAct4() {
         return false;
     }
     if (isUnique && !testUltimate) {
-        ensureUniqueSuperChargesForBoss(bossType);
-        if (!canConsumeUniqueSuperCharge(card.name, bossType, false)) return false;
+        var nailCharges = ensureJohnnyTuskSkillChargesForBoss(bossType);
+        if (!nailCharges || nailCharges.nail <= 0) {
+            if (typeof showFloatingText === "function") showFloatingText("❌ Навык «Ноготь» можно использовать только 2 раза за бой!", "#ff3333");
+            return false;
+        }
     }
 
     var boss = mbJohnnyTuskGetBossTarget(ctxB);
@@ -7488,7 +7539,10 @@ function isJohnnyAct4CurrentMain() {
     return candidates.some(mbJohnnyTuskIsAct4CardName);
 }
 
-var MB_JOHNNY_TUSK_ESCAPE_COOLDOWN_MS = 45000;
+var MB_JOHNNY_TUSK_NAIL_COOLDOWN_MS = 25000;
+var MB_JOHNNY_TUSK_NAIL_MAX_USES = 2;
+var MB_JOHNNY_TUSK_ESCAPE_COOLDOWN_MS = 20000;
+var MB_JOHNNY_TUSK_ESCAPE_MAX_USES = 3;
 var MB_JOHNNY_TUSK_ESCAPE_OPENING_MS = 780;
 var MB_JOHNNY_TUSK_OUTSIDE_LIMIT_MS = 4000;
 var MB_JOHNNY_TUSK_ACT3_TELEPORT_WINDUP_MS = 500;
@@ -7814,6 +7868,9 @@ function updateJohnnyTuskEscapeButton() {
 
     var cooldown = Math.max(0, Number(ui.cooldownMs) || 0);
     var phaseAttack = bossType === null && typeof arenaPhase !== "undefined" && arenaPhase === "attack";
+    var escapeChargeState = uniqueMastery && !testUltimate
+        ? ensureJohnnyTuskSkillChargesForBoss(bossType) : null;
+    var escapeUses = escapeChargeState ? escapeChargeState.escape : null;
 
     // Не оставляем на R рисунок от иконки другого персонажа.
     button.classList.remove("mb-super-icon", "mb-super-icon-cooldown", "mb-super-icon-empty", "mb-super-icon-ready");
@@ -7835,12 +7892,16 @@ function updateJohnnyTuskEscapeButton() {
     button.style.fontSize = "13px";
     button.style.lineHeight = "1.2";
     button.style.whiteSpace = "normal";
-    button.textContent = ui.returning ? "🌀 TUSK ACT 3 · ТЕЛЕПОРТ" :
+    var escapeLabel = ui.returning ? "🌀 TUSK ACT 3 · ТЕЛЕПОРТ" :
         (ui.escaped ? "↗ ВНЕ АРЕНЫ" :
             (ui.active ? "🚪 ПРОХОД ОТКРЫТ" : "🌀 РАЗРЫВ АРЕНЫ [R]"));
-    button.disabled = !show || !hasMastery || ui.active || cooldown > 0 || phaseAttack;
+    if (cooldown > 0) escapeLabel += " (" + Math.ceil(cooldown / 1000) + "с)";
+    if (escapeUses !== null) escapeLabel += " [" + escapeUses + "/3]";
+    button.textContent = escapeLabel;
+    button.disabled = !show || !hasMastery || ui.active || cooldown > 0 || phaseAttack ||
+        (escapeUses !== null && escapeUses <= 0);
     button.setAttribute("aria-label", "РАЗРЫВ АРЕНЫ [R]");
-    button.title = "Tusk Act 4 открывает проход. Через 4 секунды снаружи Tusk Act 3 телепортирует Джонни обратно.";
+    button.title = "Перезарядка: 20 секунд. В бою с уникальным боссом можно использовать 3 раза. Через 4 секунды снаружи Tusk Act 3 телепортирует Джонни обратно.";
     button.style.background = ui.active
         ? "linear-gradient(135deg,#3b668a,#263c58)"
         : "linear-gradient(135deg,#3477a5,#203b63)";
@@ -7886,6 +7947,13 @@ function useJohnnyTuskEscape() {
         return false;
     }
     if (bossType === null && typeof arenaPhase !== "undefined" && arenaPhase === "attack" && !testUltimate) return false;
+    if (uniqueMastery && !testUltimate) {
+        var escapeCharges = ensureJohnnyTuskSkillChargesForBoss(bossType);
+        if (!escapeCharges || escapeCharges.escape <= 0) {
+            if (typeof showFloatingText === "function") showFloatingText("❌ Разрыв арены можно использовать только 3 раза за бой!", "#ff3333");
+            return false;
+        }
+    }
     if (_superState.johnnyTuskEscape ||
         Date.now() < Number(_superState.johnnyTuskEscapeCooldownUntil || 0)) return false;
 
@@ -7924,6 +7992,10 @@ function useJohnnyTuskEscape() {
         );
 
     var now = Date.now();
+    if (uniqueMastery && !testUltimate) {
+        _superState.johnnyTuskEscapeUsesRemaining = Math.max(0,
+            Number(_superState.johnnyTuskEscapeUsesRemaining) - 1);
+    }
     _superState.johnnyTuskEscape = {
         contextType: String(context.type || "arena"),
         phase: "opening",
