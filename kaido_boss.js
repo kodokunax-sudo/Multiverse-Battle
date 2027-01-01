@@ -1247,7 +1247,7 @@ function updateVortexHazards(now,dt){
         currentAngle+=turn;
         var activeVortexSpeed=v.speed||VORTEX_SPEED;
         v.vx=Math.cos(currentAngle)*activeVortexSpeed;v.vy=Math.sin(currentAngle)*activeVortexSpeed;
-        if(v.vx*dx+v.vy*dy<=0)v.seeking=false;
+        if(!v.noPull&&v.vx*dx+v.vy*dy<=0)v.seeking=false;
       }
       v.x+=v.vx*dt;v.y+=v.vy*dt;
     }
