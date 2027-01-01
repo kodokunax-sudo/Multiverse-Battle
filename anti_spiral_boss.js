@@ -3346,10 +3346,12 @@
         c.fillStyle=pct>.8?"#e8caff":"#6ef4ff";c.fillRect(x,y,w*pct,5);
         c.strokeStyle="#ffffff";c.lineWidth=.7;c.strokeRect(x,y,w,5);c.restore();
     }
-    function asDrawHeart(c) {
+    function asDrawHeart(c, forceTuskEscape) {
         var gurrenRider = typeof window.MBGurrenGetRiderPosition === "function"
             ? window.MBGurrenGetRiderPosition("antispiral") : null;
         if (gurrenRider) { asPlayer.x = gurrenRider.x; asPlayer.y = gurrenRider.y; }
+        if (typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
+            window.MBJohnnyTuskEscapeNeedsForeground("antispiral") && forceTuskEscape !== true) return;
         var tuskAntiSpiralDrawX = asPlayer.x, tuskAntiSpiralDrawY = asPlayer.y;
         if (typeof window.MBJohnnyTuskEscapeGetVisiblePlayerPosition === "function") {
             var tuskAntiSpiralDrawPosition = window.MBJohnnyTuskEscapeGetVisiblePlayerPosition(
@@ -5985,6 +5987,10 @@
                 antiSpiralPlayerHitRadius: asPlayerHitRadius(),
                 antiSpiralFrame: asFrame
             });
+        }
+        if (typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
+            window.MBJohnnyTuskEscapeNeedsForeground("antispiral")) {
+            asDrawHeart(c, true);
         }
 
         {
