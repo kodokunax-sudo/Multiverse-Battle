@@ -59,6 +59,22 @@
             image: "SUPER/сакэ.png",
             label: "SUPER КАЙДО"
         },
+        "Джонни Джостар (Tusk Act 4)": {
+            buttons: [
+                {
+                    buttonId: "superBtn",
+                    image: "SUPER/Спидозные ножи.png",
+                    label: "НОГОТЬ",
+                    stateSource: "johnnyTuskNail"
+                },
+                {
+                    buttonId: "johnnyTuskEscapeBtn",
+                    image: "SUPER/спираль.png",
+                    label: "ВЫХОД ЗА ПРЕДЕЛЫ",
+                    stateSource: "johnnyTuskEscape"
+                }
+            ]
+        },
         "Деку (100%)": {
             buttons: [
                 {
