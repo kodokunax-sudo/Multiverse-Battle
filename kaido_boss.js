@@ -117,7 +117,7 @@ function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function makeState() {
   return {
     active:false, phase:"", started:0, last:0, now:0, player:{x:200,y:410,size:14,hitbox:4,vx:0,vy:0,hp:1,maxHp:1,speed:1.2,invulnUntil:0}, bullets:[], nextShotAt:0, particles:[], texts:[], rings:[], shake:0, flash:0, flashColor:"#fff", boss:{x:200,y:112,angle:0,scale:1,alpha:1,moveUntil:0,moveTarget:200},
-    hp:0,maxHp:0, fakeHp:1, vortexReadyAt:0, vortexSlowMultiplier:1, clubAngleOffset:0, playerMoveX:0, playerMoveY:0, dialogue:"", dialogueAt:0, dialogueIndex:0, transitionAt:0, fallStartAt:0, fallImpactPlayed:false, autoAttackUnlocked:false, vortexHazards:[],
+    hp:0,maxHp:0, fakeHp:1, vortexReadyAt:0, vortexSlowMultiplier:1, clubAngleOffset:0, playerMoveX:0, playerMoveY:0, knockbackVX:0, knockbackVY:0, knockbackUntil:0, dialogue:"", dialogueAt:0, dialogueIndex:0, transitionAt:0, fallStartAt:0, fallImpactPlayed:false, autoAttackUnlocked:false, vortexHazards:[],
     attack:null, attacks:[], nextAttackAt:0, cooldowns:{}, roarBoostUntil:0, antiHealUntil:0, stunUntil:0,
     phaseMusicStartedAt:0, phaseMusicOstStarted:false, phaseMusicFadeAt:0,
     beastFires:[], bottomPresenceMs:0, beastWillChanceBoostUntil:0, beastWillChanceBoostMultiplier:1,
@@ -1300,14 +1300,14 @@ function updateVortexHazards(now,dt){
 function updateProjectiles(now,dt) {
   for(var i=S.attacks.length-1;i>=0;i--){
     var a=S.attacks[i];
-    if(a.kind==="thirdWhirl"&&a.turnRate){var whirlDesired=Math.atan2(player().y-a.y,player().x-a.x),whirlAngle=Math.atan2(a.vy,a.vx),whirlDelta=Math.atan2(Math.sin(whirlDesired-whirlAngle),Math.cos(whirlDesired-whirlAngle));whirlAngle+=clamp(whirlDelta,-a.turnRate*dt,a.turnRate*dt);var whirlSpeed=Math.hypot(a.vx,a.vy)||240.5;a.vx=Math.cos(whirlAngle)*whirlSpeed;a.vy=Math.sin(whirlAngle)*whirlSpeed;a.rotation=(a.rotation||0)-dt*18;}
+    if((a.kind==="thirdWhirl"||a.kind==="thirdSection")&&a.turnRate){var whirlDesired=Math.atan2(player().y-a.y,player().x-a.x),whirlAngle=Math.atan2(a.vy,a.vx),whirlDelta=Math.atan2(Math.sin(whirlDesired-whirlAngle),Math.cos(whirlDesired-whirlAngle));whirlAngle+=clamp(whirlDelta,-a.turnRate*dt,a.turnRate*dt);var whirlSpeed=Math.hypot(a.vx,a.vy)||240.5;a.vx=Math.cos(whirlAngle)*whirlSpeed;a.vy=Math.sin(whirlAngle)*whirlSpeed;a.rotation=(a.rotation||0)-dt*18;}
     if(a.kind==="thirdSection"){if(!a.trail)a.trail=[];a.trail.push({x:a.x,y:a.y});if(a.trail.length>7)a.trail.shift();}
     a.x+=(Number(a.vx)||0)*dt;a.y+=(Number(a.vy)||0)*dt;a.life+=dt;
     if(a.kind==="thirdSection"&&S.artifactSlashes.length){for(var ps=S.artifactSlashes.length-1;ps>=0;ps--){var playerSlash=S.artifactSlashes[ps],passed=a.passedPlayerSlashes||(a.passedPlayerSlashes=[]);if(passed.indexOf(playerSlash)>=0)continue;var slashReach=(playerSlash.radius||playerSlash.size*.5)+a.hitRadius;if(Math.hypot(playerSlash.x-a.x,playerSlash.y-a.y)>slashReach)continue;if(Math.random()<.75){S.artifactSlashes.splice(ps,1);}else passed.push(playerSlash);}}
     if(S.artifactEquipped&&!a.parried&&tryArtifactParry(a.x,a.y,a,"slash",now)){var reflectedSpeed=Math.max(260,Math.hypot(a.vx,a.vy)),reflectedSide=Math.random()<.5?-1:1;a.vx=reflectedSide*reflectedSpeed*Math.SQRT1_2;a.vy=-reflectedSpeed*Math.SQRT1_2;a.parried=true;a.hit=false;continue;}
     if(hitCheck(a.x,a.y,a.hitRadius||a.size*.5)&&!a.hit&&!a.parried){
       a.hit=true;var slashDamageRate=a.kind==="roar"?(S.thirdPhaseHybrid?.01:.007):(a.kind==="vortexSlash"?(S.artifactEquipped?.015:.005):(a.kind==="thirdWhirl"?.07:(a.kind==="thirdSection"?.08:.005)));var projectileHit=damagePlayer(player().maxHp*slashDamageRate,true,false,a);
-      if(projectileHit&&a.kind==="thirdWhirl"){var moveX=S.playerMoveX||0,moveY=S.playerMoveY||0,moveLen=Math.hypot(moveX,moveY);if(moveLen<.05){moveX=player().vx||0;moveY=player().vy||0;moveLen=Math.hypot(moveX,moveY);}if(moveLen<.05){moveX=-a.vx;moveY=-a.vy;moveLen=Math.hypot(moveX,moveY)||1;}player().vx=-(moveX/moveLen)*8.5;player().vy=-(moveY/moveLen)*8.5;S.stunUntil=Math.max(S.stunUntil,now+400);}
+      if(projectileHit&&a.kind==="thirdWhirl"){var moveX=S.playerMoveX||0,moveY=S.playerMoveY||0,moveLen=Math.hypot(moveX,moveY);if(moveLen<.05){moveX=player().vx||0;moveY=player().vy||0;moveLen=Math.hypot(moveX,moveY);}if(moveLen<.05){moveX=-a.vx;moveY=-a.vy;moveLen=Math.hypot(moveX,moveY)||1;}S.knockbackVX=-(moveX/moveLen)*260;S.knockbackVY=-(moveY/moveLen)*260;S.knockbackUntil=now+400;S.stunUntil=Math.max(S.stunUntil,now+400);}
     }
     if(a.hit||a.life>12||a.x<-30||a.x>430||a.y<-30||a.y>530)S.attacks.splice(i,1);
   }
@@ -1509,7 +1509,7 @@ function render(timestamp) {
   if(combat()&&!S.artifactStage&&!S.thirdPhaseStage){var bottomZoneY=S.thirdPhaseHybrid?300:BEAST_WILL_TRIGGER_Y;if(player().y>=bottomZoneY)S.bottomPresenceMs=Math.min(5000,(S.bottomPresenceMs||0)+dt*1000);else S.bottomPresenceMs=S.thirdPhaseHybrid?0:Math.max(0,(S.bottomPresenceMs||0)-dt*1800);}
   var frozen=fighting&&!S.thirdPhaseStage&&freezeBoss();
   if(!frozen)S.now+=dt*1000;
-  var now=S.now;if(S.parryActive&&now>=S.parryActiveUntil)S.parryActive=false;if(!frozen&&combat()&&!S.artifactStage&&S.artifactEquipped&&!(S.superParryUntil>now)){S.superParryChargeMs=(S.superParryChargeMs||0)+dt*1000;var superParryChargeDuration=S.thirdPhaseHybrid?4000:6000;if(S.superParryChargeMs>=superParryChargeDuration){S.superParryChargeMs=0;S.superParryUntil=now+(S.thirdPhaseHybrid?5000:4000);}}if(now<S.stunUntil){touchPoint=null;player().vx=0;player().vy=0;}updateKenCharges(now);updatePhaseMusic(timestamp);updateBeastFires(now);updateVortexHazards(now,dt);
+  var now=S.now;if(S.parryActive&&now>=S.parryActiveUntil)S.parryActive=false;if(!frozen&&combat()&&!S.artifactStage&&S.artifactEquipped&&!(S.superParryUntil>now)){S.superParryChargeMs=(S.superParryChargeMs||0)+dt*1000;var superParryChargeDuration=S.thirdPhaseHybrid?4000:6000;if(S.superParryChargeMs>=superParryChargeDuration){S.superParryChargeMs=0;S.superParryUntil=now+(S.thirdPhaseHybrid?5000:4000);}}if(now<S.stunUntil){touchPoint=null;player().vx=0;player().vy=0;if(S.knockbackUntil>now){player().x+=S.knockbackVX*dt;player().y+=S.knockbackVY*dt;S.knockbackVX*=Math.pow(.18,dt);S.knockbackVY*=Math.pow(.18,dt);clampPlayer();}else{S.knockbackVX=0;S.knockbackVY=0;}}updateKenCharges(now);updatePhaseMusic(timestamp);updateBeastFires(now);updateVortexHazards(now,dt);
   if(combat()&&!S.artifactStage&&!S.artifactTriggered&&S.firstAttackAt&&(now-S.firstAttackAt>=45000||player().hp<player().maxHp*.5||S.hp<S.maxHp*.75))beginArtifactSequence(now,timestamp);
   if(S.artifactStage)updateArtifactSequence(now,dt);
   if(S.thirdPhaseStage)updateThirdPhaseSequence(now,dt);
