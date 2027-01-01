@@ -3243,7 +3243,12 @@ function livingStoneRenderLoop() {
     ctx.lineWidth = 3;
     ctx.shadowColor = borderColor;
     ctx.shadowBlur = 15;
-    ctx.strokeRect(2, 2, 396, 496);
+    var tuskStoneBorderType = window.livingStoneSuperActive === true ? "stoneSuper" : "stone";
+    if (typeof window.MBJohnnyTuskEscapeStrokeBorder === "function") {
+        window.MBJohnnyTuskEscapeStrokeBorder(ctx, tuskStoneBorderType, 2, 2, 396, 496);
+    } else {
+        ctx.strokeRect(2, 2, 396, 496);
+    }
     ctx.shadowBlur = 0;
     
     for (var i = 0; i < lsModCapsules.length; i++) {
