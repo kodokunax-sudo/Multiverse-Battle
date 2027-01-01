@@ -346,7 +346,7 @@
     if (typeof window !== "undefined" && !window.__mbGoldenSteelBallKeyBound) {
         window.__mbGoldenSteelBallKeyBound = true;
         window.addEventListener("keydown", function (event) {
-            if (!event || event.repeat || String(event.key || "").toLowerCase() !== "f") return;
+            if (!event || event.repeat || (String(event.code || "").toLowerCase() !== "keyf" && String(event.key || "").toLowerCase() !== "f")) return;
             var target = event.target;
             if (target && (target.isContentEditable ||
                 /^(INPUT|TEXTAREA|SELECT)$/i.test(String(target.tagName || "")))) return;
