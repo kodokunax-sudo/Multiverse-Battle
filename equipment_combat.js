@@ -166,7 +166,7 @@
 
     function getSteelBallShootRate(weapon) {
         if (!weapon || (weapon.id !== "steel_ball" && weapon.isSteelBall !== true)) return null;
-        return isJohnnyMainCard() ? 15 : 24;
+        return isJohnnyMainCard() ? 18 : 24;
     }
     window.MBGetSteelBallShootRate = getSteelBallShootRate;
 
