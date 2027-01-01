@@ -4321,11 +4321,6 @@ function livingStoneRenderLoop() {
         try { window.MBDrawLivingStoneSuperSkinStrip(ctx); }
         catch (skinStripDrawError) { console.error("[LS PRIME SKIN STRIP] draw error:", skinStripDrawError); }
     }
-    var tuskStoneContextAtFrameEnd = window.livingStoneSuperActive === true ? "stoneSuper" : "stone";
-    if (typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
-        window.MBJohnnyTuskEscapeNeedsForeground(tuskStoneContextAtFrameEnd)) {
-        drawLivingStonePlayer(true);
-    }
     if (!hybridLoopActive) livingStoneAnimFrame = requestAnimationFrame(livingStoneRenderLoop);
 }
 
