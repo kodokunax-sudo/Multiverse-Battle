@@ -1059,7 +1059,7 @@ function updateAttack(now,dt) {
       var maceOrigin=getThirdPhaseClubOrigin();
       if(a.type==="thirdVortexWindup"){
         var vortexSpeed=92;
-        S.vortexHazards.push({x:maceOrigin.x,y:maceOrigin.y,vx:aimX/aimLen*vortexSpeed,vy:aimY/aimLen*vortexSpeed,speed:vortexSpeed,angle:0,end:now+4000,nextDamageAt:now+1000,seeking:true,latched:false,noPull:true,hitRadius:VORTEX_RENDER_SIZE/2,outerRadius:VORTEX_RENDER_SIZE*1.5,pulledSlashes:[]});
+        S.vortexHazards.push({x:maceOrigin.x,y:maceOrigin.y,vx:aimX/aimLen*vortexSpeed,vy:aimY/aimLen*vortexSpeed,speed:vortexSpeed,angle:0,end:now+4000,nextDamageAt:now+1000,seeking:true,latched:false,hitRadius:VORTEX_HIT_RADIUS,pullRadius:VORTEX_PULL_RADIUS,pulledSlashes:[]});
         S.cooldowns.thirdVortex=now+9000;
       }else if(a.type==="thirdWhirlWindup"){
         var whirlSpeed=240.5,whirlSize=VORTEX_RENDER_SIZE*1.5;
