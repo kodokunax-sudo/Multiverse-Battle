@@ -606,7 +606,9 @@ function updateWaystarShooting() {
     if (typeof window.firePlayerWeapon === 'function') {
         var result = window.firePlayerWeapon(waystarPlayer.x, waystarPlayer.y, "normal", waystarPlayerHp, waystarPlayerMaxHp);
         if (result && result.bullets) {
-            waystarShootCooldown = result.rate || waystarShootInterval;
+            waystarShootCooldown = result.fixedShootRate === true
+                ? Math.max(0, (Number(result.rate) || waystarShootInterval) - 1)
+                : (result.rate || waystarShootInterval);
             for (var i = 0; i < result.bullets.length; i++) {
                 var b = result.bullets[i];
                 var dmgBase = Math.max(1, Math.floor((window.playerFinalDamage || 100) / 4));
@@ -918,7 +920,9 @@ function updateWaystarSpaceInvaders() {
         if (typeof window.firePlayerWeapon === 'function') {
             var result = window.firePlayerWeapon(waystarPlayer.x, waystarPlayer.y, "normal", waystarPlayerHp, waystarPlayerMaxHp);
             if (result && result.bullets) {
-                waystarShootCooldown = result.rate || waystarShootInterval;
+                waystarShootCooldown = result.fixedShootRate === true
+                ? Math.max(0, (Number(result.rate) || waystarShootInterval) - 1)
+                : (result.rate || waystarShootInterval);
                 for (var i = 0; i < result.bullets.length; i++) {
                     var b = result.bullets[i];
                     b.damage = 1;
