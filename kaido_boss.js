@@ -1349,10 +1349,14 @@ function movePlayer(dt) {
 }
 function drawPlayer() {
   var p=player();
-  if(typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
-    window.MBJohnnyTuskEscapeNeedsForeground("kaido"))return;
-  if(p.invulnUntil>S.now&&Math.floor((p.invulnUntil-S.now)/65)%2===0&&S.artifactOdenUntil<=S.now)return;
-  ctx.save();ctx.translate(p.x,p.y);drawArtifactSwords(p);
+  if(p.invulnUntil>S.now&&Math.floor((p.invulnUntil-S.now)/65)%2===0&&S.artifactOdenUntil<=S.now&&
+    !(typeof window.MBJohnnyTuskEscapeNeedsForeground==="function"&&window.MBJohnnyTuskEscapeNeedsForeground("kaido")))return;
+  var tuskDrawX=p.x,tuskDrawY=p.y;
+  if(typeof window.MBJohnnyTuskEscapeGetVisiblePlayerPosition==="function"){
+    var tuskDrawPosition=window.MBJohnnyTuskEscapeGetVisiblePlayerPosition("kaido",p.x,p.y,p.size);
+    if(tuskDrawPosition){tuskDrawX=tuskDrawPosition.x;tuskDrawY=tuskDrawPosition.y;}
+  }
+  ctx.save();ctx.translate(tuskDrawX,tuskDrawY);drawArtifactSwords(p);
   if(typeof _superState!=="undefined"&&_superState.gurrenTransformed){
     var scale=typeof window.MBGurrenGetTransformScale==="function"?window.MBGurrenGetTransformScale():1.5;
     var level=typeof window.MBGurrenGetActiveLevel==="function"?window.MBGurrenGetActiveLevel():1;
@@ -1623,7 +1627,9 @@ function render(timestamp) {
   if(now<S.antiHealUntil)text("АНТИХИЛ "+Math.ceil((S.antiHealUntil-now)/1000)+"с",200,420,12,"#ff7777");
   if(now<S.stunUntil)text("ОГЛУШЕНИЕ",200,400,12,"#ff7777");
   drawOwnEffects(dt);drawPlayerBar();
-  if(typeof window.MBDrawJohnnyTuskEscapePlayerOverlay==="function")window.MBDrawJohnnyTuskEscapePlayerOverlay(ctx,"kaido");
+  if((S.phase==="bite"||S.phase==="grabSpin"||S.phase==="grabBreath")&&
+    typeof window.MBDrawJohnnyTuskEscapePlayerOverlay==="function")
+    window.MBDrawJohnnyTuskEscapePlayerOverlay(ctx,"kaido");
   setSkillControlsLocked(locked()||!!S.artifactStage||!!S.thirdPhaseStage);updateHud();
   if(!hybridLoopActive&&active())frameId=requestAnimationFrame(render);
 }
