@@ -8859,7 +8859,180 @@ window.buyUpgrade = function (k) {
 };
 
 function goToWave() { if (mode !== "moder" || !moderUnlocked) return; let w = parseInt(prompt("Введите номер волны:")); if (!w || w < 1) return; wave = w; playerHp = window.playerMaxHp || 100; generateEnemy(); saveAll(); renderAll(); }
-function submitCode() {
+
+
+// Safe, repeatable cleanup for obsolete Multiverse-Battle asset cache entries.
+// Never touches localStorage, IndexedDB, account tokens, save slots or service workers.
+async function mbRunStorageCleanup() {
+    if (window.__mbStorageCleanupPromise) return window.__mbStorageCleanupPromise;
+
+    var task = (async function() {
+        var report = {
+            supported: ("caches" in window),
+            audioManifestLoaded: false,
+            audioDeleted: 0,
+            duplicateImagesDeleted: 0,
+            imagesMigrated: 0,
+            freedBytes: 0,
+            errors: 0
+        };
+        if (!report.supported) return report;
+
+        var CACHE_NAME = "mv-music-v1";
+        var IMAGE_CACHE_NAME = "mb-image-assets-v1";
+        var cacheNames = await caches.keys();
+        var hasLegacyCache = cacheNames.indexOf(CACHE_NAME) !== -1;
+        var hasImageCache = cacheNames.indexOf(IMAGE_CACHE_NAME) !== -1;
+        if (!hasLegacyCache && !hasImageCache) return report;
+
+        var activeAudioRevisions = Object.create(null);
+        try {
+            var manifestUrl = new URL("audio_manifest.json", document.baseURI).href;
+            var manifestResponse = await fetch(manifestUrl, { cache: "no-store" });
+            if (manifestResponse && manifestResponse.ok) {
+                var manifest = await manifestResponse.json();
+                if (manifest && Array.isArray(manifest.paths) &&
+                    manifest.revisions && typeof manifest.revisions === "object") {
+                    manifest.paths.forEach(function(path) {
+                        var revision = manifest.revisions[path];
+                        if (typeof path === "string" && revision) {
+                            activeAudioRevisions[path] = String(revision);
+                        }
+                    });
+                    report.audioManifestLoaded = Object.keys(activeAudioRevisions).length > 0;
+                }
+            }
+        } catch (_manifestError) {}
+
+        // The loader's discovered SHA list is a safe fallback when the local
+        // manifest request is unavailable but the loader has initialized.
+        if (!report.audioManifestLoaded) {
+            try {
+                var loadedAudio = window.loadingScreen && window.loadingScreen.AUDIO_FILES;
+                if (Array.isArray(loadedAudio)) {
+                    loadedAudio.forEach(function(file) {
+                        if (file && file.path && file.revision) {
+                            activeAudioRevisions[file.path] = String(file.revision);
+                        }
+                    });
+                    report.audioManifestLoaded = Object.keys(activeAudioRevisions).length > 0;
+                }
+            } catch (_loaderManifestError) {}
+        }
+
+        var appBasePath = "/";
+        try { appBasePath = new URL(".", document.baseURI).pathname || "/"; } catch (_baseError) {}
+
+        function getRelativePath(request) {
+            try {
+                var url = new URL(request.url);
+                var pathname = url.pathname;
+                if (pathname.indexOf(appBasePath) === 0) pathname = pathname.slice(appBasePath.length);
+                else pathname = pathname.replace(/^\/+/, "");
+                return decodeURIComponent(pathname).replace(/^\/+/, "");
+            } catch (_pathError) {
+                return "";
+            }
+        }
+
+        function isImagePath(path) {
+            return /\.(?:png|jpe?g|gif|webp|svg|avif|ico)$/i.test(path);
+        }
+        function isAudioPath(path) {
+            return /\.(?:mp3|wav|ogg|oga|m4a|aac|flac|opus|aiff?|wma|mp4|webm)$/i.test(path);
+        }
+
+        async function getEntrySize(cache, request) {
+            try {
+                var response = await cache.match(request);
+                if (!response) return 0;
+                var headerSize = Number(response.headers && response.headers.get("content-length"));
+                if (Number.isFinite(headerSize) && headerSize > 0) return headerSize;
+                return (await response.clone().blob()).size || 0;
+            } catch (_sizeError) {
+                return 0;
+            }
+        }
+
+        var legacyCache = hasLegacyCache ? await caches.open(CACHE_NAME) : null;
+        var imageCache = hasImageCache ? await caches.open(IMAGE_CACHE_NAME) : null;
+
+        if (legacyCache) {
+            // Migrate old cached images first. Delete the legacy copy only after
+            // the new image cache contains it, so offline images are not lost.
+            if (!imageCache) imageCache = await caches.open(IMAGE_CACHE_NAME);
+            var requests = await legacyCache.keys();
+
+            for (var i = 0; i < requests.length; i++) {
+                var request = requests[i];
+                var path = getRelativePath(request);
+                if (!path) continue;
+
+                try {
+                    if (isImagePath(path)) {
+                        var existingImage = await imageCache.match(request, { ignoreSearch: true });
+                        var imageSize = await getEntrySize(legacyCache, request);
+
+                        if (existingImage) {
+                            var removedDuplicate = await legacyCache.delete(request);
+                            if (removedDuplicate) {
+                                report.duplicateImagesDeleted++;
+                                report.freedBytes += imageSize;
+                            }
+                        } else {
+                            var legacyResponse = await legacyCache.match(request);
+                            if (legacyResponse && legacyResponse.ok && legacyResponse.type !== "opaque") {
+                                await imageCache.put(request, legacyResponse.clone());
+                                var removedMigratedCopy = await legacyCache.delete(request);
+                                if (removedMigratedCopy) report.imagesMigrated++;
+                            }
+                        }
+                        continue;
+                    }
+
+                    if (!isAudioPath(path) || !report.audioManifestLoaded) continue;
+
+                    var expectedRevision = activeAudioRevisions[path] || "";
+                    var requestUrl = new URL(request.url);
+                    var cachedRevision = requestUrl.searchParams.get("mbrev") || "";
+
+                    // Keep only the exact current revision. This removes old SHA
+                    // versions, unversioned pre-SHA copies and audio no longer in
+                    // the current manifest without touching any game save data.
+                    if (!expectedRevision || cachedRevision !== expectedRevision) {
+                        var audioSize = await getEntrySize(legacyCache, request);
+                        var removedAudio = await legacyCache.delete(request);
+                        if (removedAudio) {
+                            report.audioDeleted++;
+                            report.freedBytes += audioSize;
+                        }
+                    }
+                } catch (_entryError) {
+                    report.errors++;
+                }
+            }
+        }
+
+        try {
+            if (navigator.storage && typeof navigator.storage.estimate === "function") {
+                var estimate = await navigator.storage.estimate();
+                report.storageUsageAfter = Number(estimate.usage) || 0;
+                report.storageQuota = Number(estimate.quota) || 0;
+            }
+        } catch (_estimateError) {}
+
+        return report;
+    })();
+
+    window.__mbStorageCleanupPromise = task;
+    try {
+        return await task;
+    } finally {
+        window.__mbStorageCleanupPromise = null;
+    }
+}
+
+async function submitCode() {
     const input = document.getElementById("codeInput");
     const result = document.getElementById("codeResult");
     const inp = input ? input.value.trim() : "";
@@ -8872,8 +9045,8 @@ function submitCode() {
         if (result) result.innerHTML = "❌ Неверный код";
         return;
     }
-    // DS is intentionally reusable. All other promo codes remain one-time.
-    if (cd.type !== "darkSoulsDeaths" &&
+    // DS and CLEANMB are intentionally reusable. Cache entries can become stale again after updates.
+    if (cd.type !== "darkSoulsDeaths" && cd.type !== "storageCleanup" &&
         (usedCodes.includes(codeKey) || usedCodes.includes(inp))) {
         if (result) result.innerHTML = "⚠️ Код уже использован";
         return;
@@ -8908,6 +9081,36 @@ function submitCode() {
             darkSoulsGuaranteedDeaths = Math.max(0, Number(darkSoulsGuaranteedDeaths) || 0) + 5;
             successMessage = "✅ DS активирован! YOU DIED гарантированно появится при следующих 5 смертях в боях с боссами.";
             break;
+
+        case "storageCleanup": {
+            if (result) result.textContent = "⏳ Проверяю кэш и удаляю устаревшие копии...";
+            let cleanupReport;
+            try {
+                cleanupReport = await mbRunStorageCleanup();
+            } catch (cleanupError) {
+                console.error("[MB CLEANUP] Ошибка очистки кэша:", cleanupError);
+                if (result) result.textContent = "❌ Не удалось завершить очистку. Данные игры не изменены.";
+                return;
+            }
+
+            if (!cleanupReport || !cleanupReport.supported) {
+                if (result) result.textContent = "⚠️ В этом браузере Cache Storage недоступен. Ничего не удалено.";
+                return;
+            }
+
+            var freedMb = (Math.max(0, Number(cleanupReport.freedBytes) || 0) / (1024 * 1024)).toFixed(1);
+            successMessage = "✅ Кэш очищен! Удалено " + freedMb + " МБ старых копий. " +
+                "Удалено старых аудиофайлов: " + cleanupReport.audioDeleted +
+                ", дубликатов изображений: " + cleanupReport.duplicateImagesDeleted + ".";
+            if (!cleanupReport.audioManifestLoaded) {
+                successMessage += " Манифест аудио недоступен, поэтому старые аудиоверсии оставлены нетронутыми.";
+            }
+            if (cleanupReport.errors > 0) {
+                successMessage += " Не удалось обработать записей: " + cleanupReport.errors + ".";
+            }
+            console.info("[MB CLEANUP] Результат:", cleanupReport);
+            break;
+        }
 
         case "gurrenReplace": {
             const secretTemplates = customCardTemplates && customCardTemplates["Секретная"];
@@ -8949,7 +9152,7 @@ function submitCode() {
         }
     }
 
-    if (cd.type !== "darkSoulsDeaths") usedCodes.push(codeKey);
+    if (cd.type !== "darkSoulsDeaths" && cd.type !== "storageCleanup") usedCodes.push(codeKey);
     if (result) result.innerHTML = successMessage;
     saveAll();
     renderAll();
