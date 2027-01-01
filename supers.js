@@ -2813,6 +2813,7 @@ window.MBJohnnyTuskGuideProjectile = function(projectile, deltaSeconds, options)
 
 window.MBJohnnyTuskBoostMarkedDamage = function(bossType, targetId, rawDamage) {
     var damage = Math.max(0, Number(rawDamage) || 0);
+    if (window.__mbJohnnyTuskExactBossDamage === true) return damage;
     var mark = _superState && _superState.johnnyTuskMark;
     if (!(damage > 0) || !mark) return damage;
     if (Date.now() >= Number(mark.expiresAt || 0)) {
@@ -6943,6 +6944,44 @@ function mbJohnnyTuskSpawnImpact(ctxB, x, y, color, count) {
     }
 }
 
+function mbJohnnyTuskGetPathHazardLists(ctxB) {
+    var lists = [];
+    var seen = [];
+    function add(list) {
+        if (!Array.isArray(list) || seen.indexOf(list) !== -1) return;
+        seen.push(list);
+        lists.push(list);
+    }
+    if (ctxB) {
+        try { if (typeof ctxB.getAttacks === "function") add(ctxB.getAttacks()); } catch (e) {}
+        try { if (typeof ctxB.getBlasters === "function") add(ctxB.getBlasters()); } catch (e) {}
+    }
+    var type = String(ctxB && ctxB.type || "");
+    if (type === "waystar" && typeof waystarEnemyBullets !== "undefined") {
+        add(waystarEnemyBullets);
+    } else if (type === "stone" && typeof livingStoneBullets !== "undefined") {
+        add(livingStoneBullets);
+    } else if (type === "stoneSuper") {
+        if (typeof window.getLivingStoneSuperBossBullets === "function") {
+            try { add(window.getLivingStoneSuperBossBullets()); } catch (e) {}
+        }
+        if (typeof window.getLivingStoneSuperBossUniqueAttacks === "function") {
+            try { add(window.getLivingStoneSuperBossUniqueAttacks()); } catch (e) {}
+        }
+        if (typeof window.getLivingStoneSuperAttacks === "function") {
+            try { add(window.getLivingStoneSuperAttacks()); } catch (e) {}
+        }
+    } else if (type === "antispiral") {
+        if (typeof window.getAntiSpiralBossMugannBullets === "function") {
+            try { add(window.getAntiSpiralBossMugannBullets()); } catch (e) {}
+        }
+        if (typeof window.getAntiSpiralBossMugannShards === "function") {
+            try { add(window.getAntiSpiralBossMugannShards()); } catch (e) {}
+        }
+    }
+    return lists;
+}
+
 function mbJohnnyTuskDestroyOnPath(ctxB, list, x1, y1, x2, y2, projectile) {
     if (!Array.isArray(list)) return 0;
     var destroyed = 0;
@@ -6954,6 +6993,11 @@ function mbJohnnyTuskDestroyOnPath(ctxB, list, x1, y1, x2, y2, projectile) {
         var radius = Math.max(4, Math.min(42, Number(hazard.size || hazard.radius || hazard.width) || 8));
         if (mbJohnnyTuskDistanceToSegment(hx, hy, x1, y1, x2, y2) > projectile.radius + radius) continue;
         list.splice(i, 1);
+        if (ctxB && ctxB.type === "waystar" && window.MBOnlineWaystar &&
+            window.MBOnlineWaystar.active === true &&
+            typeof window.MBOnlineWaystar.onHazardConsumed === "function") {
+            try { window.MBOnlineWaystar.onHazardConsumed(hazard); } catch (e) {}
+        }
         mbJohnnyTuskSpawnImpact(ctxB, hx, hy, hazard.color || "#f6d46f", 6);
         destroyed++;
     }
@@ -6963,27 +7007,35 @@ function mbJohnnyTuskDestroyOnPath(ctxB, list, x1, y1, x2, y2, projectile) {
 function mbJohnnyTuskApplyBossHit(ctxB, target) {
     if (!ctxB || !target) return false;
     var bossType = String(ctxB.type || "");
-    var isUnique = typeof isUniqueBossActive === "function" && isUniqueBossActive() !== null;
+    var activeUniqueType = typeof isUniqueBossActive === "function" ? isUniqueBossActive() : null;
+    var isUnique = activeUniqueType !== null && activeUniqueType !== "kaido";
     var maxHp = Number(target.maxHp);
     if (!Number.isFinite(maxHp) || maxHp <= 0) {
         maxHp = typeof ctxB.getBossMaxHp === "function" ? Number(ctxB.getBossMaxHp()) : 0;
     }
     if (!Number.isFinite(maxHp) || maxHp <= 0) return false;
+    // The nail always deals exactly 5% of the target's maximum HP, not 5% plus character passives.
     var damage = Math.max(1, Math.floor(maxHp * 0.05));
     var beforeHp = Number(target.hp);
     if (!Number.isFinite(beforeHp) && typeof ctxB.getBossHp === "function") beforeHp = Number(ctxB.getBossHp());
-    if (bossType === "kaido" && typeof window.MBKaidoApplyJohnnyTuskDamage === "function") {
-        window.MBKaidoApplyJohnnyTuskDamage(damage);
-    } else if (bossType === "kaido" && typeof ctxB.damageBoss === "function") {
-        ctxB.damageBoss(damage);
-    } else if (bossType === "arena" && typeof window.MBApplyBossDamage === "function") {
-        window.MBApplyBossDamage(ctxB, damage, "Johnny Tusk Act 4");
-    } else if (typeof window.MBDioApplyBossDamage === "function") {
-        window.MBDioApplyBossDamage(bossType, target.id, damage);
-    } else if (target.ref && typeof target.ref.hp === "number") {
-        target.ref.hp = Math.max(0, target.ref.hp - damage);
-    } else {
-        return false;
+    var previousExactDamageFlag = window.__mbJohnnyTuskExactBossDamage === true;
+    window.__mbJohnnyTuskExactBossDamage = true;
+    try {
+        if (bossType === "kaido" && typeof window.MBKaidoApplyJohnnyTuskDamage === "function") {
+            window.MBKaidoApplyJohnnyTuskDamage(damage);
+        } else if (bossType === "kaido" && typeof ctxB.damageBoss === "function") {
+            ctxB.damageBoss(damage);
+        } else if (bossType === "arena" && typeof window.MBApplyBossDamage === "function") {
+            window.MBApplyBossDamage(ctxB, damage, "Johnny Tusk Act 4");
+        } else if (typeof window.MBDioApplyBossDamage === "function") {
+            window.MBDioApplyBossDamage(bossType, target.id, damage);
+        } else if (target.ref && typeof target.ref.hp === "number") {
+            target.ref.hp = Math.max(0, target.ref.hp - damage);
+        } else {
+            return false;
+        }
+    } finally {
+        window.__mbJohnnyTuskExactBossDamage = previousExactDamageFlag;
     }
     var afterHp = target.ref && typeof target.ref.hp === "number" ? Number(target.ref.hp) : NaN;
     if (!Number.isFinite(afterHp)) {
@@ -7184,12 +7236,11 @@ function tickJohnnyTuskProjectile(ctxB, dt) {
     projectile.trail.push({ x: projectile.x, y: projectile.y });
     if (projectile.trail.length > 12) projectile.trail.shift();
 
-    var attacks = typeof ctxB.getAttacks === "function" ? ctxB.getAttacks() : [];
-    var blasters = typeof ctxB.getBlasters === "function" ? ctxB.getBlasters() : [];
-    projectile.destroyed += mbJohnnyTuskDestroyOnPath(ctxB, attacks,
-        projectile.previousX, projectile.previousY, projectile.x, projectile.y, projectile);
-    projectile.destroyed += mbJohnnyTuskDestroyOnPath(ctxB, blasters,
-        projectile.previousX, projectile.previousY, projectile.x, projectile.y, projectile);
+    var hazardLists = mbJohnnyTuskGetPathHazardLists(ctxB);
+    for (var hazardListIndex = 0; hazardListIndex < hazardLists.length; hazardListIndex++) {
+        projectile.destroyed += mbJohnnyTuskDestroyOnPath(ctxB, hazardLists[hazardListIndex],
+            projectile.previousX, projectile.previousY, projectile.x, projectile.y, projectile);
+    }
 
     var boss = mbJohnnyTuskGetBossTarget(ctxB);
     if (boss && projectile.distance > 34) {
