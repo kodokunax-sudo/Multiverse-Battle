@@ -62,10 +62,13 @@
         let weapon = getWeapon();
         if (!weapon) return null;
 
-        let rate = weapon.shootRate || 12;
+        let isSteelBall = weapon.id === "steel_ball" || weapon.isSteelBall === true;
+        let rate = isSteelBall || weapon.fixedShootRate === true
+            ? Math.max(1, Math.floor(Number(weapon.shootRate) || 30))
+            : (weapon.shootRate || 12);
 
-        // Ярость — быстрее при низком HP
-        if (weapon.legendaryPerk === "rageSpeed" && playerHp !== undefined && playerMaxHp !== undefined && playerMaxHp > 0) {
+        // Ярость — быстрее при низком HP. Фиксированный темп особого оружия не меняем.
+        if (!isSteelBall && weapon.legendaryPerk === "rageSpeed" && playerHp !== undefined && playerMaxHp !== undefined && playerMaxHp > 0) {
             let hpRatio = playerHp / playerMaxHp;
             rate = Math.max(2, Math.floor(rate / (1 + (1 - hpRatio) * 0.25)));
         }
@@ -74,38 +77,45 @@
         let bulletCount = weapon.bullets || 1;
         let spread = weapon.spread || 0;
         let dmgMult = weapon.damageMult || 1.0;
-        let isLegendary = weapon.id && weapon.id.indexOf("legendary") !== -1;
+        let isLegendary = weapon.rarity === "Легендарная" || (weapon.id && weapon.id.indexOf("legendary") !== -1);
         let isSniper = weapon.id && weapon.id.indexOf("sniper") !== -1;
         let isSMG = weapon.id && weapon.id.indexOf("smg") !== -1;
         let isMelee = weapon.isMelee === true;
 
-        let speed = 11;
+        let speed = isSteelBall ? 13 : 11;
         if (isSniper) speed = 16;
         if (isSMG) speed = 12;
-        // Серповидный слэш меча летит медленнее, чтобы его траекторию было легче читать.
         if (isMelee) speed = 8;
-        // Мечевой слэш появляется реже: увеличиваем задержку между атаками.
         if (isMelee) rate = Math.ceil(rate * 1.6);
 
         for (let i = 0; i < bulletCount; i++) {
             let angleOffset = bulletCount > 1 ? (i - (bulletCount - 1) / 2) * spread : 0;
-            let ang = -Math.PI / 2 + angleOffset;
+            // Стальной шар стартует по диагонали, чтобы рикошеты от стен были частью атаки.
+            let ang = isSteelBall
+                ? (-Math.PI / 2 + (Math.random() - 0.5) * 1.0)
+                : (-Math.PI / 2 + angleOffset);
 
             let bullet = {
                 x: px,
                 y: py - 14,
                 vx: Math.cos(ang) * speed,
                 vy: Math.sin(ang) * speed,
-                size: isSniper ? 7 : (isMelee ? 22 : 5),
-                // Мечевой лунный клинок проходит около половины высоты арены (250 px).
-                life: isMelee ? Math.max(1, Math.ceil(250 / speed)) : 120,
+                size: isSteelBall ? 11 : (isSniper ? 7 : (isMelee ? 22 : 5)),
+                life: isSteelBall ? 420 : (isMelee ? Math.max(1, Math.ceil(250 / speed)) : 120),
                 range: isMelee ? 250 : null,
-                color: isLegendary ? "#ffd700" : (isMelee ? "#ff8844" : "#ffdd00"),
+                color: isSteelBall ? "#c7d0d8" : (isLegendary ? "#ffd700" : (isMelee ? "#ff8844" : "#ffdd00")),
                 damage: 2 * dmgMult,
                 isBlue: false,
                 weaponId: weapon.id
             };
 
+            if (isSteelBall) {
+                bullet.isSteelBall = true;
+                bullet.steelBallBouncesLeft = 2 + Math.floor(Math.random() * 4);
+                bullet.steelBallHitCooldown = 0;
+                bullet.knockback = Math.max(24, Number(weapon.knockback) || 36);
+                bullet.rotation = Math.random() * Math.PI * 2;
+            }
             if (isMelee) {
                 bullet.isMeleeWave = true;
                 bullet.age = 0;
@@ -130,12 +140,112 @@
             bullets.push(bullet);
         }
 
-        return { rate: rate, bullets: bullets };
+        return { rate: rate, bullets: bullets, fixedShootRate: weapon.fixedShootRate === true || isSteelBall };
+    };
+
+    // Считает рикошеты Стального шара о прямоугольные границы боевой арены.
+    window.updateSteelBallRicochet = function(bullet, bounds) {
+        if (!bullet || bullet.isSteelBall !== true) return false;
+        let left = bounds && Number.isFinite(Number(bounds.left)) ? Number(bounds.left) : 8;
+        let right = bounds && Number.isFinite(Number(bounds.right)) ? Number(bounds.right) : 392;
+        let top = bounds && Number.isFinite(Number(bounds.top)) ? Number(bounds.top) : 8;
+        let bottom = bounds && Number.isFinite(Number(bounds.bottom)) ? Number(bounds.bottom) : 492;
+        let radius = Math.max(2, Number(bullet.size) || 11);
+        let remaining = Math.max(0, Math.floor(Number(bullet.steelBallBouncesLeft) || 0));
+        if (remaining <= 0) return false;
+
+        let bounced = false;
+        if (bullet.x - radius <= left && bullet.vx < 0) {
+            bullet.x = left + radius;
+            bullet.vx = Math.abs(bullet.vx);
+            bounced = true;
+        } else if (bullet.x + radius >= right && bullet.vx > 0) {
+            bullet.x = right - radius;
+            bullet.vx = -Math.abs(bullet.vx);
+            bounced = true;
+        }
+        if (bullet.y - radius <= top && bullet.vy < 0) {
+            bullet.y = top + radius;
+            bullet.vy = Math.abs(bullet.vy);
+            bounced = true;
+        } else if (bullet.y + radius >= bottom && bullet.vy > 0) {
+            bullet.y = bottom - radius;
+            bullet.vy = -Math.abs(bullet.vy);
+            bounced = true;
+        }
+
+        if (bounced) {
+            bullet.steelBallBouncesLeft = remaining - 1;
+            bullet.rotation = (Number(bullet.rotation) || 0) + 0.32;
+            if (typeof window.playArenaSound === "function") {
+                try { window.playArenaSound(620, "triangle", 0.045, 0.045); } catch (_e) {}
+            }
+        }
+        return bounced;
+    };
+
+    // Передаёт цели сильный импульс от направления прилетевшего шара.
+    window.applyEquipmentKnockback = function(target, bullet) {
+        if (!target || !bullet || bullet.isSteelBall !== true) return false;
+        let vx = Number(bullet.vx) || 0;
+        let vy = Number(bullet.vy) || 0;
+        let length = Math.hypot(vx, vy);
+        if (!Number.isFinite(length) || length < 0.001) return false;
+        let impulse = Math.max(24, Number(bullet.knockback) || 36) * 0.22;
+        target._mbEquipmentKnockbackX = (Number(target._mbEquipmentKnockbackX) || 0) + (vx / length) * impulse;
+        target._mbEquipmentKnockbackY = (Number(target._mbEquipmentKnockbackY) || 0) + (vy / length) * impulse;
+        return true;
+    };
+
+    // Применяет и плавно гасит импульс, не заменяя штатную скорость босса.
+    window.updateEquipmentKnockback = function(target, bounds) {
+        if (!target) return false;
+        let ix = Number(target._mbEquipmentKnockbackX) || 0;
+        let iy = Number(target._mbEquipmentKnockbackY) || 0;
+        if (Math.abs(ix) < 0.04 && Math.abs(iy) < 0.04) {
+            target._mbEquipmentKnockbackX = 0;
+            target._mbEquipmentKnockbackY = 0;
+            return false;
+        }
+        let left = bounds && Number.isFinite(Number(bounds.left)) ? Number(bounds.left) : 35;
+        let right = bounds && Number.isFinite(Number(bounds.right)) ? Number(bounds.right) : 365;
+        let top = bounds && Number.isFinite(Number(bounds.top)) ? Number(bounds.top) : 35;
+        let bottom = bounds && Number.isFinite(Number(bounds.bottom)) ? Number(bounds.bottom) : 220;
+        target.x = Math.max(left, Math.min(right, (Number(target.x) || 0) + ix));
+        target.y = Math.max(top, Math.min(bottom, (Number(target.y) || 0) + iy));
+        target._mbEquipmentKnockbackX = ix * 0.82;
+        target._mbEquipmentKnockbackY = iy * 0.82;
+        return true;
     };
 
     // Серый слэш — именно след резкого разреза: острый, тонкий по краям, без формы меча.
     window.drawEquipmentProjectile = function(renderCtx, bullet) {
-        if (!renderCtx || !bullet || bullet.isMeleeWave !== true) return false;
+        if (!renderCtx || !bullet) return false;
+        if (bullet.isSteelBall === true) {
+            var ballRadius = Math.max(7, Math.min(13, Number(bullet.size) || 11));
+            renderCtx.save();
+            renderCtx.translate(Number(bullet.x) || 0, Number(bullet.y) || 0);
+            renderCtx.rotate(Number(bullet.rotation) || 0);
+            var ballGradient = renderCtx.createRadialGradient(-ballRadius * 0.32, -ballRadius * 0.38, 1, 0, 0, ballRadius);
+            ballGradient.addColorStop(0, "#ffffff");
+            ballGradient.addColorStop(0.28, "#e5ebf0");
+            ballGradient.addColorStop(0.68, "#8d9aa5");
+            ballGradient.addColorStop(1, "#39434c");
+            renderCtx.fillStyle = ballGradient;
+            renderCtx.beginPath();
+            renderCtx.arc(0, 0, ballRadius, 0, Math.PI * 2);
+            renderCtx.fill();
+            renderCtx.strokeStyle = "#eef3f7";
+            renderCtx.lineWidth = 1.25;
+            renderCtx.stroke();
+            renderCtx.fillStyle = "rgba(255,255,255,0.82)";
+            renderCtx.beginPath();
+            renderCtx.ellipse(-ballRadius * 0.28, -ballRadius * 0.32, ballRadius * 0.24, ballRadius * 0.15, -0.55, 0, Math.PI * 2);
+            renderCtx.fill();
+            renderCtx.restore();
+            return true;
+        }
+        if (bullet.isMeleeWave !== true) return false;
         var angle = Math.atan2(Number(bullet.vy) || -1, Number(bullet.vx) || 0);
         var r = Math.max(18, Math.min(29, Number(bullet.size) || 22));
         var wobble = Math.sin((Number(bullet.age) || 0) * 0.22) * 0.025;
