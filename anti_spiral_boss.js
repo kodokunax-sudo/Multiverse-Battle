@@ -5061,8 +5061,13 @@
         c.fillStyle="rgba(0,0,0,.76)";c.fillRect(0,50,arenaLeft,450);c.fillRect(arenaLeft+asArenaWidth,50,400-(arenaLeft+asArenaWidth),450);
         const boxY=55+(445-asArenaHeight)/2;c.fillRect(arenaLeft,50,asArenaWidth,boxY-50);c.fillRect(arenaLeft,boxY+asArenaHeight,asArenaWidth,500-(boxY+asArenaHeight));
         asDrawArenaAtmosphere(c,now,arenaLeft,boxY,asArenaWidth,asArenaHeight);
-        c.strokeStyle="#8ceaff";c.lineWidth=2.5;c.shadowColor="#4bbcff";c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(17));c.strokeRect(arenaLeft,boxY,asArenaWidth,asArenaHeight);
-        c.shadowColor="#b36cff";c.strokeStyle="rgba(187,127,255,.58)";c.lineWidth=1;c.strokeRect(arenaLeft+5,boxY+5,Math.max(0,asArenaWidth-10),Math.max(0,asArenaHeight-10));c.shadowBlur=asFrameNoGlow ? 0 : (0);
+        c.strokeStyle="#8ceaff";c.lineWidth=2.5;c.shadowColor="#4bbcff";c.shadowBlur=asFrameNoGlow ? 0 : (asBossGlow(17));
+        if (typeof window.MBJohnnyTuskEscapeStrokeBorder === "function") window.MBJohnnyTuskEscapeStrokeBorder(c,"antispiral",arenaLeft,boxY,asArenaWidth,asArenaHeight);
+        else c.strokeRect(arenaLeft,boxY,asArenaWidth,asArenaHeight);
+        c.shadowColor="#b36cff";c.strokeStyle="rgba(187,127,255,.58)";c.lineWidth=1;
+        if (typeof window.MBJohnnyTuskEscapeStrokeBorder === "function") window.MBJohnnyTuskEscapeStrokeBorder(c,"antispiral",arenaLeft+5,boxY+5,Math.max(0,asArenaWidth-10),Math.max(0,asArenaHeight-10));
+        else c.strokeRect(arenaLeft+5,boxY+5,Math.max(0,asArenaWidth-10),Math.max(0,asArenaHeight-10));
+        c.shadowBlur=asFrameNoGlow ? 0 : (0);
         // Small corner brackets make this feel like a framed boss arena, not a bare canvas.
         c.strokeStyle="rgba(202,239,255,.9)";c.lineWidth=2;
         [[arenaLeft+2,boxY+2,1,1],[arenaLeft+asArenaWidth-2,boxY+2,-1,1],[arenaLeft+2,boxY+asArenaHeight-2,1,-1],[arenaLeft+asArenaWidth-2,boxY+asArenaHeight-2,-1,-1]].forEach(function(p){
