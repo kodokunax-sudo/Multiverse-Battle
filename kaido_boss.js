@@ -16,7 +16,7 @@ var RUMBLE_MAX_RADIUS=100, RUMBLE_HIT_RADIUS=25;
 var THIRD_PHASE_BOSS_SIZE=140/1.5, THIRD_PHASE_BOSS_RADIUS=THIRD_PHASE_BOSS_SIZE/2;
 var imageNames = {
   base:"Кайдо база.PNG", dragon:"Дракон .PNG", dragonHurt:"Дракон урон.PNG", crack:"Треск.PNG", vortex:"Вихрь.PNG",
-  slash:"Слеш .PNG", transform:"Пердеж.GIF", breath:"Бум.GIF", bite:"Укус.GIF",
+  slash:"Слеш .PNG", whirl:"Вертушка.PNG", section:"Слеш 2.PNG", transform:"Пердеж.GIF", breath:"Бум.GIF", bite:"Укус.GIF",
   artifact:"Артефакт.PNG", club:"Булава.PNG", playerSlash:"Атака игрока.PNG", sword1:"Меч 1.PNG", sword2:"Меч 2.PNG", oden:"оден.png", parryFlash:"Парирование.PNG", will:"Воля.PNG", nitoryu:"Ниторию.PNG", hybrid:"Гибрид.PNG", hybridHurt:"Гибрид урон.PNG"
 };
 var imagePaths = {oden:"Model/оден.png"};
@@ -117,7 +117,7 @@ function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function makeState() {
   return {
     active:false, phase:"", started:0, last:0, now:0, player:{x:200,y:410,size:14,hitbox:4,vx:0,vy:0,hp:1,maxHp:1,speed:1.2,invulnUntil:0}, bullets:[], nextShotAt:0, particles:[], texts:[], rings:[], shake:0, flash:0, flashColor:"#fff", boss:{x:200,y:112,angle:0,scale:1,alpha:1,moveUntil:0,moveTarget:200},
-    hp:0,maxHp:0, fakeHp:1, vortexReadyAt:0, dialogue:"", dialogueAt:0, dialogueIndex:0, transitionAt:0, fallStartAt:0, fallImpactPlayed:false, autoAttackUnlocked:false, vortexHazards:[],
+    hp:0,maxHp:0, fakeHp:1, vortexReadyAt:0, vortexSlowMultiplier:1, clubAngleOffset:0, dialogue:"", dialogueAt:0, dialogueIndex:0, transitionAt:0, fallStartAt:0, fallImpactPlayed:false, autoAttackUnlocked:false, vortexHazards:[],
     attack:null, attacks:[], nextAttackAt:0, cooldowns:{}, roarBoostUntil:0, antiHealUntil:0, stunUntil:0,
     phaseMusicStartedAt:0, phaseMusicOstStarted:false, phaseMusicFadeAt:0,
     beastFires:[], bottomPresenceMs:0, beastWillChanceBoostUntil:0, beastWillChanceBoostMultiplier:1,
@@ -416,6 +416,14 @@ function attackBreath(now, special) {
   else{S.cooldowns.beastWill=Math.max(now,beastWillReadyAt-2000);S.beastWillChanceBoostMultiplier=5;}
   S.beastWillChanceBoostUntil=now+3000;
   S.boss.shakeUntil=now+1000; S.breathAt=now; play("boom",true);
+}
+function attackThirdPhaseMaceWindup(type,now) {
+  S.attack={type:type,start:now,releaseAt:now+300,returnAt:now+600,originX:S.boss.x,originY:S.boss.y,launched:false};
+}
+function attackThirdPhaseSection(now) {
+  var dx=player().x-S.boss.x,dy=player().y-S.boss.y,len=Math.hypot(dx,dy)||1,speed=205,size=Math.max(28,player().size*8.8);
+  S.attacks.push({x:S.boss.x,y:S.boss.y,vx:dx/len*speed,vy:dy/len*speed,size:size,hitRadius:36,type:"thirdSection",kind:"thirdSection",rotation:0,trail:[],passedPlayerSlashes:[],_mbGEProjectile:true,_mbGEVelocityScale:1/60,life:0,hit:false});
+  S.cooldowns.thirdSection=now+6000;S.nextAttackAt=now+450;play("slash",true);
 }
 function attackVortex(now) {
   var readyAt=Math.max(S.cooldowns.vortex||0,S.vortexReadyAt||0);
@@ -848,6 +856,9 @@ function chooseAttack(now) {
   // В третьей фазе Рёв с ударными волнами гарантированно следующий,
   // когда закончилась текущая атака и игрок находится на верхней половине.
   if(thirdPhase&&player().y<250){start("rumble",attackRumble);return;}
+  if(thirdPhase&&canUse("thirdVortex")&&now>=(S.cooldowns.thirdVortex||0)&&Math.random()<.30){start("thirdVortex",function(t){attackThirdPhaseMaceWindup("thirdVortexWindup",t);});return;}
+  if(thirdPhase&&canUse("thirdWhirl")&&now>=(S.cooldowns.thirdWhirl||0)&&Math.random()<.30){start("thirdWhirl",function(t){attackThirdPhaseMaceWindup("thirdWhirlWindup",t);});return;}
+  if(thirdPhase&&canUse("thirdSection")&&now>=(S.cooldowns.thirdSection||0)&&Math.random()<.25){start("thirdSection",attackThirdPhaseSection);return;}
   var inBottomTriggerZone=(S.bottomPresenceMs||0)>=(thirdPhase?700:1500);
   var baseBeastWillChance=S.artifactEquipped?BEAST_WILL_BASE_CHANCE:BEAST_WILL_BASE_CHANCE_BEFORE_ARTIFACT;
   var bottomBoost=inBottomTriggerZone?(thirdPhase?3:(S.artifactEquipped?2:3)):1;
@@ -1034,7 +1045,23 @@ function resolveBeastWillMark(a,mark,now){
 }
 function updateAttack(now,dt) {
   var a=S.attack;if(!a)return;
-  if(a.type==="vortexSlash") {
+  if(a.type==="thirdVortexWindup"||a.type==="thirdWhirlWindup") {
+    var maceElapsed=Math.max(0,now-a.start),maceTurn=clamp(maceElapsed/300,0,1),maceReturn=clamp((now-a.releaseAt)/300,0,1);
+    S.clubAngleOffset=-Math.PI/2*(maceElapsed<300?(maceTurn*maceTurn*(3-2*maceTurn)):(1-maceReturn*maceReturn*(3-2*maceReturn)));
+    if(now>=a.releaseAt&&!a.launched){
+      a.launched=true;var aimX=player().x-S.boss.x,aimY=player().y-S.boss.y,aimLen=Math.hypot(aimX,aimY)||1;
+      if(a.type==="thirdVortexWindup"){
+        var vortexSpeed=92;
+        S.vortexHazards.push({x:S.boss.x,y:S.boss.y,vx:aimX/aimLen*vortexSpeed,vy:aimY/aimLen*vortexSpeed,speed:vortexSpeed,angle:0,end:now+4000,nextDamageAt:now+1000,seeking:true,latched:false,noPull:true,hitRadius:VORTEX_RENDER_SIZE/2,outerRadius:VORTEX_RENDER_SIZE*1.5,pulledSlashes:[]});
+        S.cooldowns.thirdVortex=now+9000;
+      }else{
+        var whirlSpeed=240.5,whirlSize=VORTEX_RENDER_SIZE*1.5;
+        S.attacks.push({x:S.boss.x,y:S.boss.y,vx:aimX/aimLen*whirlSpeed,vy:aimY/aimLen*whirlSpeed,size:whirlSize,hitRadius:whirlSize/2,type:"thirdWhirl",kind:"thirdWhirl",turnRate:.7,rotation:0,_mbGEProjectile:true,_mbGEVelocityScale:1/60,life:0,hit:false});
+        S.cooldowns.thirdWhirl=now+4500;play("slash",true);
+      }
+    }
+    if(now>=a.returnAt){S.clubAngleOffset=0;S.attack=null;S.nextAttackAt=now+450;}
+  } else if(a.type==="vortexSlash") {
     a.vortexAngle+=dt*9;
     if(now<a.approachEnd){
       var approachT=clamp((now-a.start)/Math.max(1,a.approachEnd-a.start),0,1),approachEase=approachT*approachT*(3-2*approachT);
