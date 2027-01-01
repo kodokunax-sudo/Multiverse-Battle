@@ -7581,7 +7581,7 @@ function updateJohnnyTuskStandButton() {
     var isUnique = bossType !== null && bossType !== "kaido";
     var isArena = bossType === "kaido" || (typeof arenaActive !== "undefined" && arenaActive);
     var available = mbJohnnyTuskIsAct4CardName(card) && (isUnique || isArena);
-    var testUltimate = !!(window.__mbBossTestMode && window.__mbBossAbilityMode === "ultimate");
+    var testUltimate = !!(window.__mbBossTestMode && window.__mbBossTestAbilityMode === "ultimate");
     var hasMastery = true;
     if (!testUltimate && isUnique && typeof hasMasteryUniqueSuper === "function") {
         hasMastery = !!hasMasteryUniqueSuper(card);
@@ -7589,7 +7589,11 @@ function updateJohnnyTuskStandButton() {
         hasMastery = !!hasMasterySuper(card);
     }
     var stand = _superState && _superState.johnnyTuskStand;
-    var active = !!(stand && stand.cardName === "Джонни Джостар (Tusk Act 4)");
+    var currentContext = getBossContext();
+    var active = !!(stand &&
+        stand.cardName === "Джонни Джостар (Tusk Act 4)" &&
+        currentContext &&
+        stand.contextType === String(currentContext.type || "unknown"));
     var phaseAttack = isArena && typeof arenaPhase !== "undefined" && arenaPhase === "attack";
     var show = !!(available && hasMastery);
     button.setAttribute("data-mb-skill-slot", "3");
@@ -7615,7 +7619,7 @@ function toggleJohnnyTuskStand() {
     var isArena = bossType === "kaido" || (typeof arenaActive !== "undefined" && arenaActive);
     if (!isUnique && !isArena) return false;
 
-    var testUltimate = !!(window.__mbBossTestMode && window.__mbBossAbilityMode === "ultimate");
+    var testUltimate = !!(window.__mbBossTestMode && window.__mbBossTestAbilityMode === "ultimate");
     if (!testUltimate && isUnique && typeof hasMasteryUniqueSuper === "function" && !hasMasteryUniqueSuper(card)) {
         if (typeof showFloatingText === "function") showFloatingText("Нужно мастерство 6★ для уникального босса!", "#ff3333");
         return false;
