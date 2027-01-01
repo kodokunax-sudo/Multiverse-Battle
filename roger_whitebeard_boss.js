@@ -4002,7 +4002,9 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
 
         for (let i = 0; i < rwbPlayerBullets.length; i++) {
             let b = rwbPlayerBullets[i];
-            if (!isRWBMobileGraphics() && typeof window.drawEquipmentProjectile === 'function' && window.drawEquipmentProjectile(ctx, b)) continue;
+            if (typeof window.drawEquipmentProjectile === 'function' &&
+                (b.isMeleeWave === true || !isRWBMobileGraphics()) &&
+                window.drawEquipmentProjectile(ctx, b)) continue;
             ctx.save();
             if (isRWBMobileGraphics()) {
                 ctx.fillStyle = b.color || "#ffffff";
