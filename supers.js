@@ -7007,15 +7007,25 @@ function mbJohnnyTuskGetPathHazardLists(ctxB) {
 }
 
 function mbJohnnyTuskSegmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
+    var epsilon = 1e-8;
     function orient(px, py, qx, qy, rx, ry) {
-        return (qx - px) * (ry - py) - (qy - py) * (rx - px);
+        var value = (qx - px) * (ry - py) - (qy - py) * (rx - px);
+        return value > epsilon ? 1 : (value < -epsilon ? -1 : 0);
+    }
+    function onSegment(px, py, qx, qy, rx, ry) {
+        return qx <= Math.max(px, rx) + epsilon && qx >= Math.min(px, rx) - epsilon &&
+            qy <= Math.max(py, ry) + epsilon && qy >= Math.min(py, ry) - epsilon;
     }
     var o1 = orient(ax, ay, bx, by, cx, cy);
     var o2 = orient(ax, ay, bx, by, dx, dy);
     var o3 = orient(cx, cy, dx, dy, ax, ay);
     var o4 = orient(cx, cy, dx, dy, bx, by);
-    return ((o1 <= 0 && o2 >= 0) || (o1 >= 0 && o2 <= 0)) &&
-        ((o3 <= 0 && o4 >= 0) || (o3 >= 0 && o4 <= 0));
+    if (o1 !== o2 && o3 !== o4) return true;
+    if (o1 === 0 && onSegment(ax, ay, cx, cy, bx, by)) return true;
+    if (o2 === 0 && onSegment(ax, ay, dx, dy, bx, by)) return true;
+    if (o3 === 0 && onSegment(cx, cy, ax, ay, dx, dy)) return true;
+    if (o4 === 0 && onSegment(cx, cy, bx, by, dx, dy)) return true;
+    return false;
 }
 
 function mbJohnnyTuskSegmentToSegmentDistance(ax, ay, bx, by, cx, cy, dx, dy) {
