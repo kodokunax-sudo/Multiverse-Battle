@@ -1670,8 +1670,13 @@ function install() {
     var r=oldStart.apply(this,arguments);
     if(phaseOne()){
       var skipFirstPhaseIntro=false;
-      try{skipFirstPhaseIntro=window.localStorage.getItem("mbKaidoPhase2ReplaySkip")==="1";}catch(e){}
-      if(!skipFirstPhaseIntro){try{window.localStorage.setItem("mbKaidoPhase2ReplaySkip","1");}catch(e){}}
+      try{
+        if(isModeratorMode())window.localStorage.removeItem("mbKaidoPhase2ReplaySkip");
+        else{
+          skipFirstPhaseIntro=window.localStorage.getItem("mbKaidoPhase2ReplaySkip")==="1";
+          if(!skipFirstPhaseIntro)window.localStorage.setItem("mbKaidoPhase2ReplaySkip","1");
+        }
+      }catch(e){}
       setSkillControlsLocked(true);
       var n=document.getElementById("arenaBossName");if(n)n.innerText="МОЛОДОЙ КАЙДО · Избегайте зубов дракона";
       if(skipFirstPhaseIntro){beginPhase2(true);return r;}
