@@ -5199,7 +5199,7 @@ window.MBGetLivingStoneSteelBallSkillState = function () {
         bossY: Number(livingStoneBoss && livingStoneBoss.y),
         playerHp: Number(livingStonePlayerHp) || 0,
         ended: !livingStoneActive || stateName === "victory" ||
-            stateName === "defeat" || finalSceneActive === true,
+            stateName === "defeat",
         prepareGoldenBall: function (projectile, weapon) {
             var weaponDamage = 250 * (Number(weapon && weapon.damageMult) || 1);
             if (lsActiveMod && lsActiveMod.type === 5) {
