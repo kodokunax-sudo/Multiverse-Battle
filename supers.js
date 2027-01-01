@@ -5372,8 +5372,7 @@ function updateSuperButton() {
             ? "linear-gradient(135deg,#40576b,#263744)"
             : "linear-gradient(135deg,#d4bd73,#7b6333)";
         btn.style.animation = btn.disabled || tuskNailAiming ? "none" : "superPulse 2s infinite";
-        // The arena escape ability is assigned to the dedicated F slot.
-        if (btn2) btn2.style.display = "none";
+        // Slot 2 (R) is the arena escape ability for Johnny Tusk.
         if (btnDeact) btnDeact.style.display = "none";
         var tuskWbButton = document.getElementById("whitebeardSkillBtn");
         if (tuskWbButton) tuskWbButton.style.display = "none";
@@ -7536,26 +7535,25 @@ window.MBGetJohnnyTuskEscapeUiState=function() {
 
 // Independent Tusk ACT4 skill UI. This does not use or query the stand-user system.
 function updateJohnnyTuskEscapeButton() {
-    var button = document.getElementById("johnnyTuskEscapeBtn");
+    // Use the native second ability button so touch controls and the R hotkey
+    // both trigger the same action.
+    var button = document.getElementById("superBtn2");
     if (!button) return;
     var ui = window.MBGetJohnnyTuskEscapeUiState();
-    // Use the same main-card resolver as the primary SUPER button.
-    // This keeps the skill visible on both desktop and touch layouts.
     var currentCard = getSuperMainCardForCurrentFight();
     var show = !!(mbJohnnyTuskIsAct4CardName(currentCard) &&
         typeof arenaActive !== "undefined" && arenaActive &&
         isUniqueBossActive() === null);
-    button.classList.add("btn-super");
     var cooldown = Math.max(0, Number(ui.cooldownMs) || 0);
     var active = !!ui.active;
     var phaseAttack = typeof arenaPhase !== "undefined" && arenaPhase === "attack";
-    button.setAttribute("data-mb-skill-slot", "3");
+    button.setAttribute("data-mb-skill-slot", "2");
     button.style.setProperty("display", show ? "inline-flex" : "none", "important");
     button.style.setProperty("visibility", show ? "visible" : "hidden", "important");
     button.style.setProperty("pointer-events", show ? "auto" : "none", "important");
     button.disabled = !show || active || cooldown > 0 || phaseAttack;
     button.setAttribute("aria-label", active ? "РАЗРЫВ АРЕНЫ · ПРОХОД ОТКРЫТ" : "РАЗРЫВ АРЕНЫ");
-    button.title = "Tusk Act 4 раздвигает границу арены. После выхода наружу даётся 3 секунды, затем Tusk Act 3 возвращает Джонни внутрь. Перезарядка 45 секунд.";
+    button.title = "РАЗРЫВ АРЕНЫ [R]. Tusk Act 4 открывает проход в границе. После выхода Джонни может находиться снаружи 3 секунды, затем Tusk Act 3 возвращает его внутрь. Перезарядка 45 секунд.";
     button.style.background = active
         ? "linear-gradient(135deg,#3b668a,#263c58)"
         : "linear-gradient(135deg,#3477a5,#203b63)";
