@@ -1556,8 +1556,25 @@ function mbSaveLocalOnExit() {
     }
 
     try {
-        var saved = saveAll(true, true);
-        if (saved !== true) {
+        var saveResult = saveAll(true, true);
+        var saved = saveResult === true;
+
+        // A quota/metadata edge case can report a failed write even though the
+        // current slot already contains this exact snapshot. In that case the
+        // existing local copy is safe to reload from; never accept an older copy.
+        if (!saved && saveResult === false) {
+            try {
+                var currentSnapshot = JSON.stringify(slotData);
+                var storedSnapshot = localStorage.getItem(getSlotKey(targetSlot));
+                saved = typeof currentSnapshot === "string" &&
+                    typeof storedSnapshot === "string" &&
+                    storedSnapshot === currentSnapshot;
+            } catch (verifyError) {
+                console.warn("[MB save] Не удалось проверить текущую локальную копию:", verifyError);
+            }
+        }
+
+        if (!saved) {
             console.warn('[MB save] Финальное локальное сохранение при выходе не подтвердилось.');
             return false;
         }
@@ -1619,8 +1636,10 @@ window.MBSkipIOSPageExitConfirmationOnce = function () {
    in-game control asks first, commits the local save synchronously, then waits
    for the normal cloud-save pipeline before reloading. */
 (function installIOSRestartControl() {
-    var userAgent = typeof navigator !== "undefined" ? String(navigator.userAgent || "") : "";
-    if (!/iPhone/i.test(userAgent)) return;
+    var isIOSDevice = typeof mbIsIOSBrowserForExitPrompt === "function"
+        ? mbIsIOSBrowserForExitPrompt()
+        : /iPad|iPhone|iPod/i.test(typeof navigator !== "undefined" ? String(navigator.userAgent || "") : "");
+    if (!isIOSDevice) return;
 
     var restartButton = null;
     var restartOverlay = null;
@@ -1648,7 +1667,25 @@ window.MBSkipIOSPageExitConfirmationOnce = function () {
 
     function syncRestartButtonVisibility() {
         if (!restartButton) return;
-        restartButton.style.display = canRestartCurrentSlot() ? "inline-flex" : "none";
+        var ready = canRestartCurrentSlot();
+
+        // Keep the control in a fixed position even while the slot is loading,
+        // being recovered from cloud, or being switched. The dialog explains
+        // why restart is temporarily unavailable instead of hiding the button.
+        restartButton.style.display = "inline-flex";
+        restartButton.disabled = false;
+        restartButton.setAttribute("aria-disabled", "false");
+        restartButton.title = ready
+            ? "Сохранить прогресс и перезапустить игру"
+            : "Сохранение ещё загружается или восстанавливается";
+
+        if (restartConfirm && restartOverlay && restartOverlay.style.display === "flex" && !busy) {
+            restartConfirm.disabled = !(ready || cloudSyncFailed);
+            if (ready && restartConfirm.disabled === false &&
+                restartStatus && /загружается|восстанавливается/i.test(restartStatus.textContent || "")) {
+                setRestartStatus("Сохранение загружено. Можно перезапустить игру.", false);
+            }
+        }
     }
 
     function closeRestartDialog() {
@@ -1759,7 +1796,7 @@ window.MBSkipIOSPageExitConfirmationOnce = function () {
         var style = document.createElement("style");
         style.id = "mb-ios-restart-style";
         style.textContent = [
-            "#mbIOSRestartButton{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:calc(env(safe-area-inset-right,0px) + 10px);z-index:70000;display:none;align-items:center;gap:6px;padding:8px 11px;border:1px solid rgba(255,255,255,.2);border-radius:999px;background:rgba(18,20,34,.92);color:#fff;font:700 12px/1.1 Arial,sans-serif;box-shadow:0 3px 14px rgba(0,0,0,.35);-webkit-tap-highlight-color:transparent;touch-action:manipulation;}",
+            "#mbIOSRestartButton{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:calc(env(safe-area-inset-left,0px) + 10px);right:auto;z-index:70000;display:none;align-items:center;gap:6px;padding:8px 11px;border:1px solid rgba(255,255,255,.2);border-radius:999px;background:rgba(18,20,34,.92);color:#fff;font:700 12px/1.1 Arial,sans-serif;box-shadow:0 3px 14px rgba(0,0,0,.35);-webkit-tap-highlight-color:transparent;touch-action:manipulation;}",
             "#mbIOSRestartButton:active{transform:scale(.97);}",
             "#mbIOSRestartOverlay{position:fixed;inset:0;z-index:999990;display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 18px) calc(env(safe-area-inset-right,0px) + 16px) calc(env(safe-area-inset-bottom,0px) + 18px) calc(env(safe-area-inset-left,0px) + 16px);background:rgba(3,5,14,.82);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);font-family:Arial,sans-serif;color:#f5f6fb;}",
             "#mbIOSRestartOverlay .mb-ios-restart-card{width:min(420px,100%);padding:21px;border:1px solid rgba(255,255,255,.14);border-radius:18px;background:linear-gradient(155deg,#20243a,#111321);box-shadow:0 18px 55px rgba(0,0,0,.55);}",
@@ -1803,16 +1840,21 @@ window.MBSkipIOSPageExitConfirmationOnce = function () {
         restartCancel = document.getElementById("mbIOSRestartCancel");
 
         restartButton.addEventListener("click", function () {
-            if (!canRestartCurrentSlot()) {
-                syncRestartButtonVisibility();
-                return;
-            }
             cloudSyncFailed = false;
             restartConfirm.textContent = "Сохранить и перезапустить";
-            restartConfirm.disabled = false;
+            restartConfirm.disabled = !canRestartCurrentSlot();
             restartCancel.disabled = false;
-            setRestartStatus("После подтверждения текущий прогресс будет записан.", false);
             restartOverlay.style.display = "flex";
+
+            if (canRestartCurrentSlot()) {
+                setRestartStatus("После подтверждения текущий прогресс будет записан.", false);
+            } else {
+                setRestartStatus(
+                    "Активное сохранение ещё загружается или восстанавливается. Кнопка останется здесь, перезапуск станет доступен после завершения загрузки.",
+                    true
+                );
+            }
+            syncRestartButtonVisibility();
         });
 
         restartConfirm.addEventListener("click", confirmAndSaveRestart);
@@ -1829,8 +1871,14 @@ window.MBSkipIOSPageExitConfirmationOnce = function () {
         window.addEventListener("mb:slot-ready", syncRestartButtonVisibility);
         window.addEventListener("mb:slot-changing", function () {
             if (restartOverlay) closeRestartDialog();
-            if (restartButton) restartButton.style.display = "none";
+            syncRestartButtonVisibility();
         });
+        window.addEventListener("pageshow", syncRestartButtonVisibility);
+        window.addEventListener("focus", syncRestartButtonVisibility);
+        document.addEventListener("visibilitychange", syncRestartButtonVisibility);
+        // Some iOS browsers restore a frozen tab without delivering the same
+        // slot-ready sequence as a normal page load. Recheck the state cheaply.
+        window.setInterval(syncRestartButtonVisibility, 1000);
         syncRestartButtonVisibility();
     }
 
