@@ -7006,6 +7006,29 @@ function mbJohnnyTuskGetPathHazardLists(ctxB) {
     return lists;
 }
 
+window.MBGetJohnnyTuskPathHazardLists = function(ctxB) {
+    try {
+        var activeContext = ctxB || (typeof getBossContext === "function" ? getBossContext() : null);
+        return mbJohnnyTuskGetPathHazardLists(activeContext);
+    } catch (_e) {
+        return [];
+    }
+};
+
+window.MBIsJohnnyTuskBossMarkActive = function(bossType) {
+    var mark = _superState && _superState.johnnyTuskMark;
+    if (!mark) return false;
+    var expiresAt = Number(mark.expiresAt) || 0;
+    if (Date.now() >= expiresAt) {
+        _superState.johnnyTuskMark = null;
+        return false;
+    }
+    var ctxB = typeof getBossContext === "function" ? getBossContext() : null;
+    if (!ctxB || String(ctxB.type || "") !== String(mark.bossType || "")) return false;
+    if (bossType && String(bossType) !== String(mark.bossType || "")) return false;
+    return true;
+};
+
 function mbJohnnyTuskSegmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
     var epsilon = 1e-8;
     function orient(px, py, qx, qy, rx, ry) {
