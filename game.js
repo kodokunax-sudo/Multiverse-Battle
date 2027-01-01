@@ -8434,8 +8434,68 @@ function genShopItem() {
     const selected = pickWeightedShopItem(shopItemsPool[key]);
     return selected ? { ...selected, id: Date.now() + "_" + Math.random() } : null;
 }
-function refreshShop() { for (let i = 0; i < 3; i++) shopItems[i] = genShopItem(); shopRefreshTime = Date.now(); saveAll(); renderShop(); }
-function refreshShopNow() { if (mode !== "moder" && points < 1000) return; if (mode !== "moder") points -= 1000; refreshShop(); renderPoints(); }
+function mbConfirmProtectedShopRefresh(items, shopLabel) {
+    const protectedItems = (Array.isArray(items) ? items : []).filter(function(item) {
+        if (!item || typeof item !== "object") return false;
+        const rarity = String(item.rarity || "").trim().toLowerCase();
+        const rarityClass = String(item.rarityClass || "").trim().toLowerCase();
+        const isSecret = rarity === "секретная" || rarity === "secret" || rarityClass === "secret";
+        const isQuestLetter = item.type === "jeppeLetter" || item.id === "jeppe_letter" || item.itemId === "jeppe_letter";
+        const isSecretPotion = item.type === "buff" && isSecret;
+        const isSecretCard = (item.type === "shopCard" || item.type === "card") && isSecret;
+        return isQuestLetter || isSecretPotion || isSecretCard;
+    });
+    if (!protectedItems.length) return true;
+
+    const names = protectedItems.map(function(item) {
+        if (item.type === "jeppeLetter" || item.id === "jeppe_letter" || item.itemId === "jeppe_letter") {
+            return item.name || "Записка для квеста Джеппели";
+        }
+        if (item.type === "shopCard" || item.type === "card") {
+            return item.cardName || item.name || "Секретная карточка";
+        }
+        return item.name || "Секретное зелье";
+    });
+    const uniqueNames = names.filter(function(name, index) { return names.indexOf(name) === index; });
+    const message = "При обновлении " + (shopLabel || "лавки") + " исчезнут ценные товары:\n\n" +
+        uniqueNames.map(function(name) { return "• " + name; }).join("\n") +
+        "\n\nТочно обновить ассортимент?";
+    if (typeof window === "undefined" || typeof window.confirm !== "function") {
+        if (typeof showFloatingText === "function") {
+            showFloatingText("Обновление отменено: не удалось показать подтверждение для редкого товара.", "#ff7777");
+        }
+        return false;
+    }
+    try {
+        return window.confirm(message) === true;
+    } catch (error) {
+        console.warn("[Shop] Не удалось показать подтверждение обновления:", error);
+        return false;
+    }
+}
+if (typeof window !== "undefined") window.MBConfirmProtectedShopRefresh = mbConfirmProtectedShopRefresh;
+
+function refreshShop(skipProtectedConfirmation) {
+    if (skipProtectedConfirmation !== true && !mbConfirmProtectedShopRefresh(shopItems, "обычной лавки")) {
+        if (typeof renderShop === "function") renderShop();
+        return false;
+    }
+    for (let i = 0; i < 3; i++) shopItems[i] = genShopItem();
+    shopRefreshTime = Date.now();
+    saveAll();
+    renderShop();
+    return true;
+}
+function refreshShopNow() {
+    if (mode !== "moder" && points < 1000) return;
+    if (!mbConfirmProtectedShopRefresh(shopItems, "обычной лавки")) {
+        if (typeof renderShop === "function") renderShop();
+        return;
+    }
+    if (mode !== "moder") points -= 1000;
+    refreshShop(true);
+    renderPoints();
+}
 
 function clearConflictingBuff(buffId) {
     const groups = [
