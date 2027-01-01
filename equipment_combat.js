@@ -44,6 +44,12 @@
         }
     }
 
+    function getSteelBallShootRate(weapon) {
+        if (!weapon || (weapon.id !== "steel_ball" && weapon.isSteelBall !== true)) return null;
+        return isJohnnyMainCard() ? 15 : 24;
+    }
+    window.MBGetSteelBallShootRate = getSteelBallShootRate;
+
     function getArmorBonuses() {
         try {
             if (typeof window.getEquipmentBonuses === 'function') {
@@ -83,9 +89,9 @@
         if (!weapon) return null;
 
         let isSteelBall = weapon.id === "steel_ball" || weapon.isSteelBall === true;
-        let isJohnny = isSteelBall && isJohnnyMainCard();
+        let steelBallRate = isSteelBall ? getSteelBallShootRate(weapon) : null;
         let rate = isSteelBall
-            ? (isJohnny ? 15 : 24)
+            ? steelBallRate
             : (weapon.fixedShootRate === true
                 ? Math.max(1, Math.floor(Number(weapon.shootRate) || 12))
                 : (weapon.shootRate || 12));
@@ -135,6 +141,8 @@
 
             if (isSteelBall) {
                 bullet.isSteelBall = true;
+                bullet._steelBallLastCheckX = bullet.x;
+                bullet._steelBallLastCheckY = bullet.y;
                 bullet.steelBallBouncesLeft = 2 + Math.floor(Math.random() * 5);
                 bullet.steelBallHitCooldown = 0;
                 bullet.knockback = Math.max(24, Number(weapon.knockback) || 36);
@@ -170,6 +178,16 @@
     // Считает рикошеты и попытки сбить вражеские пули касанием Стального шара.
     window.trySteelBallBulletDestruction = function(bullet, context) {
         if (!bullet || bullet.isSteelBall !== true) return false;
+        var currentBallX = Number(bullet.x) || 0;
+        var currentBallY = Number(bullet.y) || 0;
+        var previousBallX = Number(bullet._steelBallLastCheckX);
+        var previousBallY = Number(bullet._steelBallLastCheckY);
+        if (!Number.isFinite(previousBallX)) previousBallX = currentBallX;
+        if (!Number.isFinite(previousBallY)) previousBallY = currentBallY;
+        // Сохраняем координаты каждого кадра, чтобы быстро летящие шары не пролетали сквозь пули.
+        bullet._steelBallLastCheckX = currentBallX;
+        bullet._steelBallLastCheckY = currentBallY;
+
         var ctxB = context || (typeof window.getBossContext === "function" ? window.getBossContext() : null);
         if (!ctxB || typeof window.MBGetJohnnyTuskPathHazardLists !== "function") return false;
 
@@ -205,15 +223,28 @@
                 if (!Number.isFinite(hx) || !Number.isFinite(hy)) continue;
                 var hazardRadius = Number(hazard.hitRadius);
                 if (!(hazardRadius > 0)) hazardRadius = Number(hazard.radius);
-                if (!(hazardRadius > 0)) hazardRadius = (Number(hazard.size) || 10) * 0.5;
+                // В боевых массивах size у пуль задаётся как радиус, а не диаметр.
+                if (!(hazardRadius > 0)) hazardRadius = Number(hazard.size);
                 hazardRadius = Math.max(3, Math.min(42, hazardRadius));
                 var ballRadius = Math.max(4, Number(bullet.size) || 11);
-                if (Math.hypot((Number(bullet.x) || 0) - hx, (Number(bullet.y) || 0) - hy) >
-                    hazardRadius + ballRadius) continue;
+                var segmentX = currentBallX - previousBallX;
+                var segmentY = currentBallY - previousBallY;
+                var segmentLengthSq = segmentX * segmentX + segmentY * segmentY;
+                var segmentT = segmentLengthSq > 0
+                    ? Math.max(0, Math.min(1, ((hx - previousBallX) * segmentX +
+                        (hy - previousBallY) * segmentY) / segmentLengthSq))
+                    : 0;
+                var closestX = previousBallX + segmentX * segmentT;
+                var closestY = previousBallY + segmentY * segmentT;
+                if (Math.hypot(closestX - hx, closestY - hy) > hazardRadius + ballRadius) continue;
 
                 bullet._steelBallCheckedHazards.push(hazard);
                 if (Math.random() < chance) {
                     hazards.splice(i, 1);
+                    if (ctxB.type === "waystar" &&
+                        typeof window.MBWaystarConsumeJohnnyTuskHazard === "function") {
+                        try { window.MBWaystarConsumeJohnnyTuskHazard(hazard); } catch (_e) {}
+                    }
                     if (ctxB.type === "waystar" && window.MBOnlineWaystar &&
                         window.MBOnlineWaystar.active === true &&
                         typeof window.MBOnlineWaystar.onHazardConsumed === "function") {
