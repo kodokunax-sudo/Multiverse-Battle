@@ -174,7 +174,7 @@
     // ★ ЗОЛОТОЙ ШАР: отдельный навык оружия «Стальной шар» ★
     // Концентрация растёт за попадания обычного Стального шара.
     // ============================================================
-    var mbSteelBallSkillState = { fightKey: "", concentration: 0 };
+    var mbSteelBallSkillState = { fightKey: "", concentration: 0, goldenBall: null };
     var mbSteelBallSkillSerial = 0;
 
     function mbIsSteelBallEquipped() {
@@ -200,12 +200,14 @@
     }
 
     function mbRemoveGoldenSteelBalls(adapter) {
-        if (!adapter || !Array.isArray(adapter.bullets)) return;
-        for (var i = adapter.bullets.length - 1; i >= 0; i--) {
-            if (adapter.bullets[i] && adapter.bullets[i]._mbGoldenSteelBall === true) {
-                adapter.bullets.splice(i, 1);
+        if (adapter && Array.isArray(adapter.bullets)) {
+            for (var i = adapter.bullets.length - 1; i >= 0; i--) {
+                if (adapter.bullets[i] && adapter.bullets[i]._mbGoldenSteelBall === true) {
+                    adapter.bullets.splice(i, 1);
+                }
             }
         }
+        mbSteelBallSkillState.goldenBall = null;
     }
 
     function mbSetSteelBallSkillFight(adapter) {
@@ -214,6 +216,7 @@
         if (mbSteelBallSkillState.fightKey !== key) {
             mbSteelBallSkillState.fightKey = key;
             mbSteelBallSkillState.concentration = 0;
+            mbSteelBallSkillState.goldenBall = null;
         }
         return true;
     }
@@ -243,13 +246,27 @@
             return;
         }
 
+        // Phase transitions can replace or clear the boss projectile array.
+        // Keep the same Golden Ball alive and reattach it until the encounter ends.
+        if (mbSteelBallSkillState.goldenBall &&
+            adapter.bullets.indexOf(mbSteelBallSkillState.goldenBall) === -1) {
+            adapter.bullets.push(mbSteelBallSkillState.goldenBall);
+        } else if (!mbSteelBallSkillState.goldenBall) {
+            for (var existingIndex = 0; existingIndex < adapter.bullets.length; existingIndex++) {
+                if (adapter.bullets[existingIndex] && adapter.bullets[existingIndex]._mbGoldenSteelBall === true) {
+                    mbSteelBallSkillState.goldenBall = adapter.bullets[existingIndex];
+                    break;
+                }
+            }
+        }
+
         var available = mbIsSteelBallEquipped();
         if (button) button.style.display = available ? "inline-flex" : "none";
         if (hud) hud.style.display = available ? "block" : "none";
         if (!available) return;
 
         var charge = Math.max(0, Math.min(100, Number(mbSteelBallSkillState.concentration) || 0));
-        var activeBall = adapter.bullets.some(function (bullet) {
+        var activeBall = !!mbSteelBallSkillState.goldenBall || adapter.bullets.some(function (bullet) {
             return bullet && bullet._mbGoldenSteelBall === true;
         });
         if (fill) fill.style.width = charge + "%";
@@ -331,6 +348,7 @@
             trail: []
         };
         adapter.bullets.push(projectile);
+        mbSteelBallSkillState.goldenBall = projectile;
         mbSteelBallSkillState.concentration = 0;
         mbSteelBallSkillSerial++;
         if (typeof window.playArenaSound === "function") {
