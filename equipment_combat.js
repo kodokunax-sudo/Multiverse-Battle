@@ -198,6 +198,12 @@
                 if (adapter && Array.isArray(adapter.bullets)) return adapter;
             }
         } catch (_e) {}
+        try {
+            if (typeof window.MBGetRWBSteelBallSkillState === "function") {
+                adapter = window.MBGetRWBSteelBallSkillState();
+                if (adapter && Array.isArray(adapter.bullets)) return adapter;
+            }
+        } catch (_e) {}
         return null;
     }
 
@@ -228,6 +234,11 @@
             if (typeof window.getLivingStoneActive === "function" && window.getLivingStoneActive() === false) return true;
             var state = typeof window.getLivingStoneState === "function" ? String(window.getLivingStoneState() || "") : "";
             return state === "victory" || state === "defeat";
+        }
+        if (key === "rwb" || key.indexOf("rwb:") === 0) {
+            if (typeof window.getRWBActive === "function" && window.getRWBActive() === false) return true;
+            var rwbState = typeof window.getRWBState === "function" ? String(window.getRWBState() || "") : "";
+            return rwbState === "victory" || rwbState === "defeat" || rwbState === "done";
         }
         return false;
     }
@@ -454,6 +465,8 @@
         // object every frame: it is never recreated, refunded, or reset by a phase swap.
         if (mbSteelBallSkillState.goldenBall &&
             adapter.bullets.indexOf(mbSteelBallSkillState.goldenBall) === -1) {
+            mbSteelBallSkillState.goldenBall.life = Infinity;
+            mbSteelBallSkillState.goldenBall._mbGoldenSteelBall = true;
             adapter.bullets.push(mbSteelBallSkillState.goldenBall);
         } else if (!mbSteelBallSkillState.goldenBall) {
             for (var existingIndex = 0; existingIndex < adapter.bullets.length; existingIndex++) {
