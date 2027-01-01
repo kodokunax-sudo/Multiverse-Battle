@@ -149,7 +149,8 @@
 
     function isJohnnyTuskInfiniteSteelBall(bullet) {
         if (!bullet || bullet.isSteelBall !== true ||
-            !(Number(bullet._mbJohnnyTuskSteelBallMarkId) > 0)) return false;
+            !(Number(bullet._mbJohnnyTuskSteelBallMarkId) > 0) ||
+            bullet._mbJohnnyTuskSteelBallMarkExpired === true) return false;
         var mark = getJohnnyTuskBossMarkState();
         var matches = !!(mark &&
             Number(mark.id) === Number(bullet._mbJohnnyTuskSteelBallMarkId) &&
