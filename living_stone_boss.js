@@ -5199,7 +5199,20 @@ window.MBGetLivingStoneSteelBallSkillState = function () {
         bossY: Number(livingStoneBoss && livingStoneBoss.y),
         playerHp: Number(livingStonePlayerHp) || 0,
         ended: !livingStoneActive || stateName === "victory" ||
-            stateName === "defeat" || finalSceneActive === true
+            stateName === "defeat" || finalSceneActive === true,
+        prepareGoldenBall: function (projectile, weapon) {
+            var weaponDamage = 250 * (Number(weapon && weapon.damageMult) || 1);
+            if (lsActiveMod && lsActiveMod.type === 5) {
+                projectile.size = Math.max(1, Number(projectile.size) || 13) * 1.25;
+                weaponDamage *= 1.25;
+            }
+            projectile.damage = lsApplySuperDmgMult(weaponDamage);
+            if (lsActiveMod && lsActiveMod.type === 2) {
+                projectile.homing = true;
+                projectile.homingSpeed = Math.max(0.05, Number(projectile.homingSpeed) || 0.05);
+            }
+            return true;
+        }
     };
 };
 window.getLivingStoneActive = function() { return livingStoneActive; };
