@@ -7748,6 +7748,22 @@ window.MBGetJohnnyTuskEscapeUiState = function () {
     };
 };
 
+// Read-only gate data used by the persistent Golden Steel Ball projectile.
+window.MBGetJohnnyTuskEscapeState = function () {
+    var state = _superState && _superState.johnnyTuskEscape;
+    if (!state) return null;
+    return {
+        phase: String(state.phase || ""),
+        side: String(state.side || ""),
+        gateCenter: Number(state.gateCenter) || 0,
+        gateHalf: MB_JOHNNY_TUSK_ESCAPE_GATE_HALF,
+        bounds: state.bounds ? {
+            left: Number(state.bounds.left), right: Number(state.bounds.right),
+            top: Number(state.bounds.top), bottom: Number(state.bounds.bottom)
+        } : null
+    };
+};
+
 // Обычная текстовая кнопка второго навыка. Слот 2 соответствует клавише R.
 function updateJohnnyTuskEscapeButton() {
     var button = document.getElementById("superBtn2");
@@ -8594,6 +8610,7 @@ function renderJohnnyTuskEffects(targetCtx, ctxB) {
 }
 
 function tickSupers(deltaSeconds) {
+    try { if (typeof window.MBUpdateSteelBallSkillUI === "function") window.MBUpdateSteelBallSkillUI(); } catch (_e) {}
     var ctxB = getBossContext();
     if (!ctxB) {
         _superState.johnnyTuskProjectile = null;
