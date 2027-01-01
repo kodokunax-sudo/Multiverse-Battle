@@ -232,6 +232,7 @@
         if (!adapter) {
             mbSteelBallSkillState.fightKey = "";
             mbSteelBallSkillState.concentration = 0;
+            mbSteelBallSkillState.goldenBall = null;
             if (button) button.style.display = "none";
             if (hud) hud.style.display = "none";
             return;
