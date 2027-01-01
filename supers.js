@@ -156,8 +156,7 @@ let _superState = {
     gurrenDrillCharge: null, gurrenThrownDrill: null, gurrenDrillVisual: null, gurrenDrillImpact: null, gurrenDrillJet: null, gurrenThrowReadyAt: 0,
     gurrenArkShip: null, gurrenArkShots: [], gurrenArkReadyAt: 0, gurrenArkPilotMode: false,
     johnnyTuskProjectile: null, johnnyTuskMark: null, johnnyTuskAim: null, johnnyTuskCooldownUntil: 0,
-    johnnyTuskEscape: null, johnnyTuskEscapeCooldownUntil: 0,
-    johnnyTuskStand: null
+    johnnyTuskEscape: null, johnnyTuskEscapeCooldownUntil: 0
 };
 
 window.MBGurrenGetRiderPosition = function(contextType) {
@@ -5339,13 +5338,12 @@ window.MBGetSuperIconRuntimeState = function (characterName, buttonConfig) {
 function updateSuperButton() {
     updateWhitebeardSkillButton();
     if (typeof window !== "undefined" && window.__mbBossTestMode && window.__mbBossTestAbilityMode === "passive") {
-        ["superBtn","superBtn2","superBtnDeactivate","whitebeardSkillBtn","gurrenToggleBtn","gurrenBackBtn","gurrenDrillBtn","johnnyTuskStandBtn"].forEach(function(id){
+        ["superBtn","superBtn2","superBtnDeactivate","whitebeardSkillBtn","gurrenToggleBtn","gurrenBackBtn","gurrenDrillBtn","johnnyTuskEscapeBtn"].forEach(function(id){
             var hiddenBtn=document.getElementById(id); if(hiddenBtn)hiddenBtn.style.display="none";
         });
         return;
     }
     updateJohnnyTuskEscapeButton();
-    updateJohnnyTuskStandButton();
     var btn = document.getElementById("superBtn");
     var btn2 = document.getElementById("superBtn2");
     var btnDeact = document.getElementById("superBtnDeactivate");
@@ -5374,7 +5372,8 @@ function updateSuperButton() {
             ? "linear-gradient(135deg,#40576b,#263744)"
             : "linear-gradient(135deg,#d4bd73,#7b6333)";
         btn.style.animation = btn.disabled || tuskNailAiming ? "none" : "superPulse 2s infinite";
-        // Slot 2 is managed by updateJohnnyTuskEscapeButton above.
+        // The arena escape ability is assigned to the dedicated F slot.
+        if (btn2) btn2.style.display = "none";
         if (btnDeact) btnDeact.style.display = "none";
         var tuskWbButton = document.getElementById("whitebeardSkillBtn");
         if (tuskWbButton) tuskWbButton.style.display = "none";
@@ -5790,7 +5789,6 @@ function resetAllSupers() {
     _superState.johnnyTuskCooldownUntil = 0;
     _superState.johnnyTuskEscape = null;
     _superState.johnnyTuskEscapeCooldownUntil = 0;
-    _superState.johnnyTuskStand = null;
     if (typeof window.gojoReset === "function") window.gojoReset();
     var ctxB = getBossContext();
     deactivateGurrenForm(ctxB, true);
@@ -7538,9 +7536,7 @@ window.MBGetJohnnyTuskEscapeUiState=function() {
 
 // Independent Tusk ACT4 skill UI. This does not use or query the stand-user system.
 function updateJohnnyTuskEscapeButton() {
-    // Reuse the game's native second SUPER slot (R), like other characters
-    // that have two active SUPER abilities.
-    var button = document.getElementById("superBtn2");
+    var button = document.getElementById("johnnyTuskEscapeBtn");
     if (!button) return;
     var ui = window.MBGetJohnnyTuskEscapeUiState();
     var show = !!(isJohnnyAct4CurrentMain() &&
@@ -7549,14 +7545,16 @@ function updateJohnnyTuskEscapeButton() {
     var cooldown = Math.max(0, Number(ui.cooldownMs) || 0);
     var active = !!ui.active;
     var phaseAttack = typeof arenaPhase !== "undefined" && arenaPhase === "attack";
-    button.setAttribute("data-mb-skill-slot", "2");
-    // Native slot 2 must remain visible for Johnny and must not inherit
-    // the default Deku button state from another character's update cycle.
+    button.setAttribute("data-mb-skill-slot", "3");
     button.style.setProperty("display", show ? "inline-flex" : "none", "important");
     button.style.setProperty("visibility", show ? "visible" : "hidden", "important");
     button.style.setProperty("pointer-events", show ? "auto" : "none", "important");
     button.disabled = !show || active || cooldown > 0 || phaseAttack;
-    button.setAttribute("aria-label", active ? "ВЫХОД ЗА ПРЕДЕЛЫ · ПРОХОД ОТКРЫТ" : "ВЫХОД ЗА ПРЕДЕЛЫ");
+    button.setAttribute("aria-label", active ? "РАЗРЫВ АРЕНЫ · ПРОХОД ОТКРЫТ" : "РАЗРЫВ АРЕНЫ");
+    button.title = "Tusk Act 4 раздвигает границу арены. После выхода наружу даётся 3 секунды, затем Tusk Act 3 возвращает Джонни внутрь. Перезарядка 45 секунд.";
+    button.style.background = active
+        ? "linear-gradient(135deg,#3b668a,#263c58)"
+        : "linear-gradient(135deg,#3477a5,#203b63)";
 }
 window.MBUpdateJohnnyTuskEscapeButton = updateJohnnyTuskEscapeButton;
 function mbJohnnyTuskEscapePlaySound() {
@@ -7596,78 +7594,6 @@ function useJohnnyTuskEscape() {
     return true;
 }
 window.MBUseJohnnyTuskEscape=useJohnnyTuskEscape;
-
-function updateJohnnyTuskStandButton() {
-    var button = document.getElementById("johnnyTuskStandBtn");
-    if (!button) return;
-    var card = getSuperMainCardForCurrentFight();
-    var bossType = isUniqueBossActive();
-    var isUnique = bossType !== null && bossType !== "kaido";
-    var isArena = bossType === "kaido" || (typeof arenaActive !== "undefined" && arenaActive);
-    var available = mbJohnnyTuskIsAct4CardName(card) && (isUnique || isArena);
-    var testUltimate = !!(window.__mbBossTestMode && window.__mbBossTestAbilityMode === "ultimate");
-    var hasMastery = true;
-    if (!testUltimate && isUnique && typeof hasMasteryUniqueSuper === "function") {
-        hasMastery = !!hasMasteryUniqueSuper(card);
-    } else if (!testUltimate && !isUnique && typeof hasMasterySuper === "function") {
-        hasMastery = !!hasMasterySuper(card);
-    }
-    var stand = _superState && _superState.johnnyTuskStand;
-    var currentContext = getBossContext();
-    var active = !!(stand &&
-        stand.cardName === "Джонни Джостар (Tusk Act 4)" &&
-        currentContext &&
-        stand.contextType === String(currentContext.type || "unknown"));
-    var phaseAttack = isArena && typeof arenaPhase !== "undefined" && arenaPhase === "attack";
-    var show = !!(available && hasMastery);
-    button.setAttribute("data-mb-skill-slot", "3");
-    button.style.display = show ? "block" : "none";
-    button.disabled = !show || phaseAttack;
-    button.textContent = phaseAttack ? "⚔️ ЗАВЕРШИ АТАКУ" :
-        (active ? "⏹ УБРАТЬ СТЕНД [F]" : "🌀 ПРИЗВАТЬ СТЕНД [F]");
-    button.title = "Призвать Tusk Act 4 рядом с Джонни. Повторное нажатие убирает модель.";
-    button.style.background = active
-        ? "linear-gradient(135deg,#3b668a,#263c58)"
-        : "linear-gradient(135deg,#3477a5,#203b63)";
-    button.style.animation = button.disabled || active ? "none" : "superPulse 2s infinite";
-}
-window.MBUpdateJohnnyTuskStandButton = updateJohnnyTuskStandButton;
-
-function toggleJohnnyTuskStand() {
-    var card = getSuperMainCardForCurrentFight();
-    var ctxB = getBossContext();
-    if (!mbJohnnyTuskIsAct4CardName(card) || !ctxB ||
-        typeof ctxB.getHeartX !== "function" || typeof ctxB.getHeartY !== "function") return false;
-    var bossType = isUniqueBossActive();
-    var isUnique = bossType !== null && bossType !== "kaido";
-    var isArena = bossType === "kaido" || (typeof arenaActive !== "undefined" && arenaActive);
-    if (!isUnique && !isArena) return false;
-
-    var testUltimate = !!(window.__mbBossTestMode && window.__mbBossTestAbilityMode === "ultimate");
-    if (!testUltimate && isUnique && typeof hasMasteryUniqueSuper === "function" && !hasMasteryUniqueSuper(card)) {
-        if (typeof showFloatingText === "function") showFloatingText("Нужно мастерство 6★ для уникального босса!", "#ff3333");
-        return false;
-    }
-    if (!testUltimate && !isUnique && typeof hasMasterySuper === "function" && !hasMasterySuper(card)) {
-        if (typeof showFloatingText === "function") showFloatingText("Нужно мастерство 5★!", "#ff3333");
-        return false;
-    }
-    if (isArena && typeof arenaPhase !== "undefined" && arenaPhase === "attack" && !testUltimate) return false;
-
-    var contextType = String(ctxB.type || "unknown");
-    var current = _superState.johnnyTuskStand;
-    if (current && current.cardName === card.name && current.contextType === contextType) {
-        _superState.johnnyTuskStand = null;
-    } else {
-        _superState.johnnyTuskStand = {
-            cardName: card.name,
-            contextType: contextType
-        };
-    }
-    if (typeof updateSuperButton === "function") updateSuperButton();
-    return true;
-}
-window.MBToggleJohnnyTuskStand = toggleJohnnyTuskStand;
 
 function tickJohnnyTuskEscape(c) {
     var s=_superState&&_superState.johnnyTuskEscape;if(!s)return;
@@ -7742,40 +7668,6 @@ function renderJohnnyTuskEscape(c,ctxB) {
     c.restore();
 }
 
-
-function renderJohnnyTuskStand(targetCtx, ctxB) {
-    var stand = _superState && _superState.johnnyTuskStand;
-    if (!targetCtx || !ctxB || !stand) return;
-    if (!isJohnnyAct4CurrentMain() ||
-        stand.cardName !== "Джонни Джостар (Tusk Act 4)" ||
-        stand.contextType !== String(ctxB.type || "unknown")) {
-        _superState.johnnyTuskStand = null;
-        return;
-    }
-    var image = typeof window.getPreloadedImage === "function"
-        ? window.getPreloadedImage("johnnyTuskAct4EscapeModel", encodeURI("Model/Без названия29_20270101151713.png"))
-        : null;
-    if (!image || !image.complete || Number(image.naturalWidth || image.width) <= 0) return;
-
-    var heartX = Number(ctxB.getHeartX()) || 200;
-    var heartY = Number(ctxB.getHeartY()) || 400;
-    var heartSize = Math.max(8, Number(ctxB.getHeartSize()) || 14);
-    var direction = heartX > 200 ? -1 : 1;
-    var drawX = heartX + direction * (heartSize + 29);
-    var drawY = heartY - 18;
-    // Высота стенда равна 1,5 диаметра обычного сердечка.
-    var imageHeight = heartSize * 3;
-    var imageWidth = Math.min(88, imageHeight * Number(image.naturalWidth) / Math.max(1, Number(image.naturalHeight)));
-
-    targetCtx.save();
-    targetCtx.globalCompositeOperation = "source-over";
-    targetCtx.globalAlpha = 1;
-    targetCtx.shadowColor = "rgba(0,0,0,0)";
-    targetCtx.shadowBlur = 0;
-    targetCtx.imageSmoothingEnabled = true;
-    targetCtx.drawImage(image, drawX - imageWidth / 2, drawY - imageHeight / 2, imageWidth, imageHeight);
-    targetCtx.restore();
-}
 
 function renderJohnnyTuskEffects(targetCtx, ctxB) {
     if (!targetCtx || !ctxB) return;
@@ -7972,8 +7864,7 @@ function tickSupers(deltaSeconds) {
         _superState.johnnyTuskMark = null;
         _superState.johnnyTuskAim = null;
         _superState.johnnyTuskEscape = null;
-        _superState.johnnyTuskStand = null;
-        mbJohnnyTuskSlowFrameFlip = false;
+            mbJohnnyTuskSlowFrameFlip = false;
         if(_superState.gurrenArkShip){_superState.gurrenArkShip=null;mbGurrenArkClearShots();}
         _superState.gurrenArkReadyAt=0;
         return;
@@ -9110,7 +9001,6 @@ function renderSuperVisuals(renderContext) {
     var hSize = ctxB.getHeartSize();
     renderJohnnyTuskEffects(drillDrawContext, ctxB);
     renderJohnnyTuskEscape(drillDrawContext, ctxB);
-    renderJohnnyTuskStand(drillDrawContext, ctxB);
 
     // Рисуем эффекты Гуррена на canvas текущего боя, в том числе в уникальных аренах.
     renderGurrenBurrowVisuals(drillDrawContext,ctxB);
