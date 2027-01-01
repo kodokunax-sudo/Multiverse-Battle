@@ -898,7 +898,11 @@ function waystarStartSplit2Animation() {
 }
 
 function waystarStartPhase2() {
-    waystarState = "phase2"; waystarDialogActive = false; waystarAttacks = []; waystarPlayerBullets = [];
+    var persistentGoldenBall = typeof window.MBGetGoldenSteelBall === "function"
+        ? window.MBGetGoldenSteelBall() : null;
+    waystarState = "phase2"; waystarDialogActive = false; waystarAttacks = [];
+    waystarPlayerBullets = persistentGoldenBall && persistentGoldenBall._mbGoldenSteelBall === true
+        ? [persistentGoldenBall] : [];
     wsPlaySound(300, 'square', 0.5, 0.3);
     waystarPieces = [];
     var cols = 10, rows = 6; var startX = 25, startY = 60, gapX = 38, gapY = 40;
@@ -1041,6 +1045,13 @@ function waystarStartReturning() {
 }
 
 function waystarStartPhase3() {
+    // Preserve the Golden Steel Ball across the Legion-to-final-duel transition.
+    var persistentGoldenBall = typeof window.MBGetGoldenSteelBall === "function"
+        ? window.MBGetGoldenSteelBall() : null;
+    if (persistentGoldenBall && persistentGoldenBall._mbGoldenSteelBall === true &&
+        waystarPlayerBullets.indexOf(persistentGoldenBall) === -1) {
+        waystarPlayerBullets.push(persistentGoldenBall);
+    }
     waystarState = "phase3"; waystarDialogActive = false;
     // Phase 3 starts a fresh HP bar, so it must reuse the room's co-op multiplier too.
     waystarBossMaxHp = Math.round(Math.max(15000, (window.playerFinalDamage || 80) * 60) * getWaystarCoopHpMultiplier() * (waystarEvolutionChallenge ? 1.55 : 1));
