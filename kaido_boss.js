@@ -1526,7 +1526,7 @@ function render(timestamp) {
         if(!image(bossKey,drawBossX-size/2,S.boss.y-size/2,size,size,S.boss.alpha,S.boss.angle)){ctx.fillStyle="#a66c35";ctx.beginPath();ctx.arc(drawBossX,S.boss.y,size/2,0,Math.PI*2);ctx.fill();}
       }
       if(S.phase==="transform"&&transformElapsed>=0&&transformElapsed<1000)showGif("transform",S.boss.x-66,S.boss.y-66,132,132,1);
-      if(S.thirdPhaseHybrid){var clubSize=size*.94;image("club",drawBossX-size*1.18-clubSize/2,S.boss.y-clubSize/2,clubSize,clubSize,S.boss.alpha,-40*Math.PI/180);}
+      if(S.thirdPhaseHybrid){var clubSize=size*.658,clubImage=images.club;if(clubImage&&clubImage.complete&&clubImage.naturalWidth){ctx.save();ctx.globalAlpha=S.boss.alpha===undefined?1:S.boss.alpha;ctx.translate(drawBossX,S.boss.y);ctx.rotate(S.boss.angle||0);ctx.translate(-size*.82,0);ctx.rotate(-40*Math.PI/180);ctx.drawImage(clubImage,-clubSize/2,-clubSize/2,clubSize,clubSize);ctx.restore();}}
       drawHybridBossDodgeCharges();
     }
   }
