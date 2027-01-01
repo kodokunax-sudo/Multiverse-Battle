@@ -308,7 +308,7 @@
 
         mbSetSteelBallSkillFight(adapter);
         if (mbSteelBallSkillState.concentration < 100) return false;
-        if (adapter.bullets.some(function (bullet) {
+        if (mbSteelBallSkillState.goldenBall || adapter.bullets.some(function (bullet) {
             return bullet && bullet._mbGoldenSteelBall === true;
         })) return false;
 
@@ -322,7 +322,6 @@
             ? Math.atan2(targetY - (y - 14), targetX - x) + (Math.random() - 0.5) * 0.42
             : (-Math.PI / 2 + (Math.random() - 0.5) * 1.0);
         var speed = 13;
-        var baseDamage = Math.max(1, Math.floor((Number(window.playerFinalDamage) || 100) / 4));
         var projectile = {
             x: x,
             y: y - 14,
@@ -332,7 +331,7 @@
             life: Infinity,
             range: null,
             color: "#ffd700",
-            damage: Math.max(1, Math.floor(baseDamage * 1.5)),
+            damage: Math.max(1, 2 * (Number(weapon.damageMult) || 1)),
             isBlue: false,
             weaponId: "steel_ball",
             isPlayerProjectile: true,
@@ -348,6 +347,9 @@
             _steelBallLastCheckY: y - 14,
             trail: []
         };
+        if (typeof adapter.prepareGoldenBall === "function") {
+            try { adapter.prepareGoldenBall(projectile, weapon); } catch (_e) {}
+        }
         adapter.bullets.push(projectile);
         mbSteelBallSkillState.goldenBall = projectile;
         mbSteelBallSkillState.concentration = 0;
