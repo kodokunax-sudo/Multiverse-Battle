@@ -3350,9 +3350,17 @@
         var gurrenRider = typeof window.MBGurrenGetRiderPosition === "function"
             ? window.MBGurrenGetRiderPosition("antispiral") : null;
         if (gurrenRider) { asPlayer.x = gurrenRider.x; asPlayer.y = gurrenRider.y; }
-        if (typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
-            window.MBJohnnyTuskEscapeNeedsForeground("antispiral")) return;
-        c.save();c.translate(asPlayer.x,asPlayer.y);
+        var tuskAntiSpiralDrawX = asPlayer.x, tuskAntiSpiralDrawY = asPlayer.y;
+        if (typeof window.MBJohnnyTuskEscapeGetVisiblePlayerPosition === "function") {
+            var tuskAntiSpiralDrawPosition = window.MBJohnnyTuskEscapeGetVisiblePlayerPosition(
+                "antispiral", asPlayer.x, asPlayer.y, asPlayerHitRadius()
+            );
+            if (tuskAntiSpiralDrawPosition) {
+                tuskAntiSpiralDrawX = tuskAntiSpiralDrawPosition.x;
+                tuskAntiSpiralDrawY = tuskAntiSpiralDrawPosition.y;
+            }
+        }
+        c.save();c.translate(tuskAntiSpiralDrawX,tuskAntiSpiralDrawY);
         c.rotate(asGravityDirection * Math.PI / 2);
         var gurrenLevel = typeof window.MBGurrenGetActiveLevel === "function" ? window.MBGurrenGetActiveLevel() : 1;
         var gurrenScale = typeof window.MBGurrenGetTransformScale === "function" ? window.MBGurrenGetTransformScale() : (asPlayer.size/12);
@@ -5978,9 +5986,7 @@
                 antiSpiralFrame: asFrame
             });
         }
-        if (typeof window.MBDrawJohnnyTuskEscapePlayerOverlay === "function") {
-            window.MBDrawJohnnyTuskEscapePlayerOverlay(c, "antispiral");
-        }
+
         {
             const workMs = Math.max(0, performance.now() - asPerfStartedAt);
             asPerfFrameCount++;
