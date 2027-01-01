@@ -117,7 +117,7 @@ function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function makeState() {
   return {
     active:false, phase:"", started:0, last:0, now:0, player:{x:200,y:410,size:14,hitbox:4,vx:0,vy:0,hp:1,maxHp:1,speed:1.2,invulnUntil:0}, bullets:[], nextShotAt:0, particles:[], texts:[], rings:[], shake:0, flash:0, flashColor:"#fff", boss:{x:200,y:112,angle:0,scale:1,alpha:1,moveUntil:0,moveTarget:200},
-    hp:0,maxHp:0, fakeHp:1, vortexReadyAt:0, vortexSlowMultiplier:1, clubAngleOffset:0, dialogue:"", dialogueAt:0, dialogueIndex:0, transitionAt:0, fallStartAt:0, fallImpactPlayed:false, autoAttackUnlocked:false, vortexHazards:[],
+    hp:0,maxHp:0, fakeHp:1, vortexReadyAt:0, vortexSlowMultiplier:1, clubAngleOffset:0, playerMoveX:0, playerMoveY:0, dialogue:"", dialogueAt:0, dialogueIndex:0, transitionAt:0, fallStartAt:0, fallImpactPlayed:false, autoAttackUnlocked:false, vortexHazards:[],
     attack:null, attacks:[], nextAttackAt:0, cooldowns:{}, roarBoostUntil:0, antiHealUntil:0, stunUntil:0,
     phaseMusicStartedAt:0, phaseMusicOstStarted:false, phaseMusicFadeAt:0,
     beastFires:[], bottomPresenceMs:0, beastWillChanceBoostUntil:0, beastWillChanceBoostMultiplier:1,
@@ -856,9 +856,12 @@ function chooseAttack(now) {
   // В третьей фазе Рёв с ударными волнами гарантированно следующий,
   // когда закончилась текущая атака и игрок находится на верхней половине.
   if(thirdPhase&&player().y<250){start("rumble",attackRumble);return;}
-  if(thirdPhase&&canUse("thirdVortex")&&now>=(S.cooldowns.thirdVortex||0)&&Math.random()<.30){start("thirdVortex",function(t){attackThirdPhaseMaceWindup("thirdVortexWindup",t);});return;}
-  if(thirdPhase&&canUse("thirdWhirl")&&now>=(S.cooldowns.thirdWhirl||0)&&Math.random()<.30){start("thirdWhirl",function(t){attackThirdPhaseMaceWindup("thirdWhirlWindup",t);});return;}
-  if(thirdPhase&&canUse("thirdSection")&&now>=(S.cooldowns.thirdSection||0)&&Math.random()<.25){start("thirdSection",attackThirdPhaseSection);return;}
+  if(thirdPhase){
+    var thirdAttackRoll=Math.random()*100;
+    if(thirdAttackRoll<30&&now>=(S.cooldowns.thirdVortex||0)){start("thirdVortex",function(t){attackThirdPhaseMaceWindup("thirdVortexWindup",t);});return;}
+    if(thirdAttackRoll>=30&&thirdAttackRoll<60&&now>=(S.cooldowns.thirdWhirl||0)){start("thirdWhirl",function(t){attackThirdPhaseMaceWindup("thirdWhirlWindup",t);});return;}
+    if(thirdAttackRoll>=60&&thirdAttackRoll<85&&now>=(S.cooldowns.thirdSection||0)){start("thirdSection",attackThirdPhaseSection);return;}
+  }
   var inBottomTriggerZone=(S.bottomPresenceMs||0)>=(thirdPhase?700:1500);
   var baseBeastWillChance=S.artifactEquipped?BEAST_WILL_BASE_CHANCE:BEAST_WILL_BASE_CHANCE_BEFORE_ARTIFACT;
   var bottomBoost=inBottomTriggerZone?(thirdPhase?3:(S.artifactEquipped?2:3)):1;
@@ -1056,7 +1059,7 @@ function updateAttack(now,dt) {
         S.cooldowns.thirdVortex=now+9000;
       }else{
         var whirlSpeed=240.5,whirlSize=VORTEX_RENDER_SIZE*1.5;
-        S.attacks.push({x:S.boss.x,y:S.boss.y,vx:aimX/aimLen*whirlSpeed,vy:aimY/aimLen*whirlSpeed,size:whirlSize,hitRadius:whirlSize/2,type:"thirdWhirl",kind:"thirdWhirl",turnRate:.7,rotation:0,_mbGEProjectile:true,_mbGEVelocityScale:1/60,life:0,hit:false});
+        S.attacks.push({x:S.boss.x,y:S.boss.y,vx:aimX/aimLen*whirlSpeed,vy:aimY/aimLen*whirlSpeed,size:whirlSize,hitRadius:whirlSize/2,type:"thirdWhirl",kind:"thirdWhirl",turnRate:.07,rotation:0,_mbGEProjectile:true,_mbGEVelocityScale:1/60,life:0,hit:false});
         S.cooldowns.thirdWhirl=now+4500;play("slash",true);
       }
     }
@@ -1229,7 +1232,7 @@ function updateBeastFires(now){
   }
 }
 function updateVortexHazards(now,dt){
-  S.vortexSlowMultiplier=1;
+  if(now>=S.vortexSlowUntil){S.vortexSlowUntil=0;S.vortexSlowMultiplier=1;}
   for(var i=S.vortexHazards.length-1;i>=0;i--){
     var v=S.vortexHazards[i],p=player();
     v.angle+=dt*15;
@@ -1304,7 +1307,7 @@ function updateProjectiles(now,dt) {
     if(S.artifactEquipped&&!a.parried&&tryArtifactParry(a.x,a.y,a,"slash",now)){var reflectedSpeed=Math.max(260,Math.hypot(a.vx,a.vy)),reflectedSide=Math.random()<.5?-1:1;a.vx=reflectedSide*reflectedSpeed*Math.SQRT1_2;a.vy=-reflectedSpeed*Math.SQRT1_2;a.parried=true;a.hit=false;continue;}
     if(hitCheck(a.x,a.y,a.hitRadius||a.size*.5)&&!a.hit&&!a.parried){
       a.hit=true;var slashDamageRate=a.kind==="roar"?(S.thirdPhaseHybrid?.01:.007):(a.kind==="vortexSlash"?(S.artifactEquipped?.015:.005):(a.kind==="thirdWhirl"?.07:(a.kind==="thirdSection"?.08:.005)));var projectileHit=damagePlayer(player().maxHp*slashDamageRate,true,false,a);
-      if(projectileHit&&a.kind==="thirdWhirl"){var moveX=player().vx||0,moveY=player().vy||0,moveLen=Math.hypot(moveX,moveY);if(moveLen<.05){moveX=-a.vx;moveY=-a.vy;moveLen=Math.hypot(moveX,moveY)||1;}player().vx=-(moveX/moveLen)*6.5;player().vy=-(moveY/moveLen)*6.5;S.stunUntil=Math.max(S.stunUntil,now+400);}
+      if(projectileHit&&a.kind==="thirdWhirl"){var moveX=S.playerMoveX||0,moveY=S.playerMoveY||0,moveLen=Math.hypot(moveX,moveY);if(moveLen<.05){moveX=player().vx||0;moveY=player().vy||0;moveLen=Math.hypot(moveX,moveY);}if(moveLen<.05){moveX=-a.vx;moveY=-a.vy;moveLen=Math.hypot(moveX,moveY)||1;}player().vx=-(moveX/moveLen)*8.5;player().vy=-(moveY/moveLen)*8.5;S.stunUntil=Math.max(S.stunUntil,now+400);}
     }
     if(a.hit||a.life>12||a.x<-30||a.x>430||a.y<-30||a.y>530)S.attacks.splice(i,1);
   }
@@ -1326,6 +1329,7 @@ function movePlayer(dt) {
   mx+=kx;my+=ky;
   if(typeof _superState!=="undefined"&&_superState.invertControls){mx=-mx;my=-my;}
   var len=Math.max(1,Math.hypot(mx,my)),slow=S.now<S.vortexSlowUntil?(S.vortexSlowMultiplier||.6):1;
+  S.playerMoveX=mx/len;S.playerMoveY=my/len;
   // Ограничиваем и быстро гасим именно внешние импульсы, не скорость управления.
   if(S.artifactEquipped){
     var impulse=Math.hypot(p.vx,p.vy),maxImpulse=2;
