@@ -3917,7 +3917,9 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         if (rwbHakiAura > 0) { ctx.save(); ctx.globalAlpha = rwbHakiAura / 100; ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, 400, 500); ctx.restore(); }
         if (rwbScreenFlash > 0) { ctx.globalAlpha = rwbScreenFlash / 30; ctx.fillStyle = rwbScreenFlashColor; ctx.fillRect(0, 0, 400, 500); ctx.globalAlpha = 1; }
 
-        ctx.strokeStyle = "#ffd700"; ctx.lineWidth = 3; ctx.strokeRect(2, 2, 396, 496);
+        ctx.strokeStyle = "#ffd700"; ctx.lineWidth = 3;
+        if (typeof window.MBJohnnyTuskEscapeStrokeBorder === "function") window.MBJohnnyTuskEscapeStrokeBorder(ctx, "rwb", 2, 2, 396, 496);
+        else ctx.strokeRect(2, 2, 396, 496);
 
         for (let i = 0; i < rwbSpeedLines.length; i++) {
             let s = rwbSpeedLines[i];
