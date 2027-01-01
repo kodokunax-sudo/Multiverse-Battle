@@ -185,7 +185,9 @@
             card.dioGiftVariant === true) return false;
         var isJoJo = String(card.universe || "").toLowerCase() === "jojo" ||
             String(card.patchId || "").toLowerCase() === "jojo";
-        return isJoJo && (isJohnnyHorseCard(card) || !!STAND_PROFILES[String(card.name || "")]);
+        // Johnny ACT4 keeps his horse toggle, but is not part of the generic
+        // stand-summon system. His SUPER remains the Tusk nail skill.
+        return isJoJo && !isJohnnyHorseCard(card) && !!STAND_PROFILES[String(card.name || "")];
     }
 
     function getStandInfo(card) {
