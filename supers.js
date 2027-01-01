@@ -5355,7 +5355,7 @@ window.MBGetSuperIconRuntimeState = function (characterName, buttonConfig) {
 function updateSuperButton() {
     updateWhitebeardSkillButton();
     if (typeof window !== "undefined" && window.__mbBossTestMode && window.__mbBossTestAbilityMode === "passive") {
-        ["superBtn","superBtn2","superBtnDeactivate","whitebeardSkillBtn","gurrenToggleBtn","gurrenBackBtn","gurrenDrillBtn","johnnyTuskEscapeBtn"].forEach(function(id){
+        ["superBtn","superBtn2","superBtnDeactivate","whitebeardSkillBtn","gurrenToggleBtn","gurrenBackBtn","gurrenDrillBtn"].forEach(function(id){
             var hiddenBtn=document.getElementById(id); if(hiddenBtn)hiddenBtn.style.display="none";
         });
         return;
