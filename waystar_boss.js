@@ -1297,11 +1297,6 @@ function updateWaystarBoss() {
     else if (waystarState === "phase3") { waystarSmallBoss.alpha = Math.min(1, waystarSmallBoss.alpha + 0.015); var mSpeed = (waystarRageMode ? 1.3 : 0.9) / WAYSTAR_SLOWDOWN; mSpeed += waystarEscalationLevel * 0.08; waystarSmallBoss.x += Math.sin(waystarSmallBoss.time) * mSpeed * waystarSpeedMult; waystarSmallBoss.x = Math.max(40, Math.min(360, waystarSmallBoss.x)); waystarSmallBoss.y = 100 + Math.sin(waystarSmallBoss.time * 0.7) * (waystarRageMode ? 15 : 10); waystarSmallBoss.rotation += (waystarRageMode ? 0.05 : 0.03) * waystarSpeedMult; waystarSmallBoss.pulse += (waystarRageMode ? 0.18 : 0.11); waystarSmallBoss.time += (waystarRageMode ? 0.045 : 0.03); }
     if (waystarBoss2.active === true) { waystarBoss2.x += waystarBoss2.vx * waystarSpeedMult / WAYSTAR_SLOWDOWN; if (waystarBoss2.x < 60 || waystarBoss2.x > 340) waystarBoss2.vx *= -1; waystarBoss2.rotation -= 0.015 * waystarSpeedMult; waystarBoss2.pulse += 0.08; }
     else if (waystarBoss2.active === "leaving") { waystarBoss2.y -= 4; waystarBoss2.alpha -= 0.02; if (waystarBoss2.alpha <= 0) waystarBoss2.active = false; }
-    if (typeof window.updateEquipmentKnockback === "function") {
-        if (waystarState === "phase1") window.updateEquipmentKnockback(waystarBoss, {left:55,right:345,top:45,bottom:180});
-        else if (waystarState === "phase3") window.updateEquipmentKnockback(waystarSmallBoss, {left:35,right:365,top:45,bottom:190});
-        if (waystarBoss2.active === true) window.updateEquipmentKnockback(waystarBoss2, {left:55,right:345,top:45,bottom:180});
-    }
 }
 
 function updateWaystarAttacks() {
@@ -1856,7 +1851,6 @@ function renderWaystarSimpleCoopFrame(mode) {
         waystarBoss.y = 86 + Math.sin(waystarBoss.time * 2) * 7;
         waystarBoss.rotation += 0.008;
         waystarBoss.pulse += 0.04;
-        if (typeof window.updateEquipmentKnockback === "function") window.updateEquipmentKnockback(waystarBoss, {left:45,right:355,top:45,bottom:180});
         waystarAttackTimer++;
         if (waystarAttackTimer >= 72) {
             waystarAttackTimer = 0;
@@ -1917,7 +1911,6 @@ function renderWaystarSimpleCoopFrame(mode) {
                 api.onBossDamage(hitDamage, "phase1");
                 if (bullet.isSteelBall) {
                     bullet.steelBallHitCooldown = 18;
-                    if (typeof window.applyEquipmentKnockback === "function") window.applyEquipmentKnockback(waystarBoss, bullet);
                 } else {
                     waystarPlayerBullets.splice(i, 1);
                 }
@@ -2194,7 +2187,6 @@ function waystarRenderLoop() {
                         if (waystarBossHp < waystarBossMaxHp * 0.5) waystarBossHp = waystarBossMaxHp * 0.5;
                         if (b.isSteelBall) {
                             b.steelBallHitCooldown = 18;
-                            if (typeof window.applyEquipmentKnockback === "function") window.applyEquipmentKnockback(waystarBoss, b);
                         } else {
                             waystarPlayerBullets.splice(i, 1);
                         }
@@ -2253,7 +2245,6 @@ function waystarRenderLoop() {
                     wsPlaySound(1400, 'square', 0.08, 0.08);
                     if (b.isSteelBall) {
                         b.steelBallHitCooldown = 18;
-                        if (typeof window.applyEquipmentKnockback === "function") window.applyEquipmentKnockback(waystarSmallBoss, b);
                     } else {
                         waystarPlayerBullets.splice(i, 1);
                     }
