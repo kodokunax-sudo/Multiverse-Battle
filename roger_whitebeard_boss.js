@@ -1863,8 +1863,16 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             }
     
             rwbPlayer.x += mx * speed; rwbPlayer.y += my * speed;
-            rwbPlayer.x = Math.max(16, Math.min(384, rwbPlayer.x));
-            rwbPlayer.y = Math.max(0, Math.min(484, rwbPlayer.y));
+            var tuskEscapeRwbPosition = typeof window.MBJohnnyTuskEscapeClampPositionForContext === "function"
+                ? window.MBJohnnyTuskEscapeClampPositionForContext("rwb", rwbPlayer.x, rwbPlayer.y,
+                    Number(rwbPlayer.size) || 12, {left:16,right:384,top:0,bottom:484}) : null;
+            if (tuskEscapeRwbPosition) {
+                rwbPlayer.x = tuskEscapeRwbPosition.x;
+                rwbPlayer.y = tuskEscapeRwbPosition.y;
+            } else {
+                rwbPlayer.x = Math.max(16, Math.min(384, rwbPlayer.x));
+                rwbPlayer.y = Math.max(0, Math.min(484, rwbPlayer.y));
+            }
             }
         if (rwbPlayer.invulnTimer > 0) rwbPlayer.invulnTimer--;
         observeWhitebeardHabit();
