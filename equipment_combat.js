@@ -430,43 +430,45 @@
         if (bullet.isMeleeWave !== true) return false;
         var angle = Math.atan2(Number(bullet.vy) || -1, Number(bullet.vx) || 0);
         var r = Math.max(18, Math.min(29, Number(bullet.size) || 22));
+        var halfLength = Math.max(24, Math.min(38, r * 1.45));
+        var thickness = Math.max(2.4, Math.min(4.8, r * 0.17));
         var wobble = Math.sin((Number(bullet.age) || 0) * 0.22) * 0.025;
         renderCtx.save();
         renderCtx.translate(Number(bullet.x) || 0, Number(bullet.y) || 0);
-        renderCtx.rotate(angle + 0.62 + wobble + (80 * Math.PI / 180));
-        renderCtx.scale(1.7, 1.0);
+        // Лезвие пересекает направление полёта, а не превращается в круглый снаряд.
+        renderCtx.rotate(angle + Math.PI * 0.59 + wobble);
         renderCtx.globalCompositeOperation = "source-over";
-        renderCtx.lineCap = "butt";
-        renderCtx.lineJoin = "miter";
+        renderCtx.lineCap = "round";
+        renderCtx.lineJoin = "round";
+        renderCtx.shadowBlur = 0;
 
-        // Лёгкий короткий шлейф за линией разреза.
-        renderCtx.shadowColor = "#b8bec7";
-        renderCtx.shadowBlur = r * 0.45;
-        renderCtx.strokeStyle = "rgba(175,181,190,0.28)";
-        renderCtx.lineWidth = r * 0.32;
+        // Короткий полупрозрачный след за острым разрезом.
+        renderCtx.globalAlpha = 0.22;
+        renderCtx.strokeStyle = "#c5ccd5";
+        renderCtx.lineWidth = thickness * 2.1;
         renderCtx.beginPath();
-        renderCtx.moveTo(-r * 0.96, r * 0.48);
-        renderCtx.quadraticCurveTo(-r * 0.10, r * 0.08, r * 0.88, -r * 0.74);
+        renderCtx.moveTo(-halfLength * 1.04, thickness * 0.55);
+        renderCtx.quadraticCurveTo(-halfLength * 0.08, thickness * 0.02, halfLength, -thickness * 0.72);
         renderCtx.stroke();
 
-        // Длинный острый штрих с сужением к обоим концам — выглядит как ударный слэш.
-        renderCtx.shadowBlur = r * 0.3;
-        renderCtx.fillStyle = "#aeb4bc";
+        // Узкий изогнутый клинок с острыми концами вместо широкой круглой «тарелки».
+        renderCtx.globalAlpha = 0.96;
+        renderCtx.fillStyle = "#aeb7c2";
         renderCtx.beginPath();
-        renderCtx.moveTo(-r * 1.12, r * 0.56);
-        renderCtx.quadraticCurveTo(-r * 0.16, r * 0.24, r * 0.96, -r * 0.86);
-        renderCtx.quadraticCurveTo(r * 0.66, -r * 0.26, r * 0.20, r * 0.14);
-        renderCtx.quadraticCurveTo(-r * 0.52, r * 0.72, -r * 1.12, r * 0.56);
+        renderCtx.moveTo(-halfLength, thickness * 0.42);
+        renderCtx.quadraticCurveTo(-halfLength * 0.12, -thickness * 0.18, halfLength, -thickness * 0.92);
+        renderCtx.quadraticCurveTo(halfLength * 0.58, -thickness * 0.16, halfLength * 0.10, thickness * 0.28);
+        renderCtx.quadraticCurveTo(-halfLength * 0.44, thickness * 1.02, -halfLength, thickness * 0.42);
         renderCtx.closePath();
         renderCtx.fill();
 
-        // Резкая светлая кромка подчёркивает направление удара.
-        renderCtx.shadowBlur = r * 0.22;
-        renderCtx.strokeStyle = "#edf0f3";
-        renderCtx.lineWidth = Math.max(1, r * 0.045);
+        // Светлая режущая кромка делает направление слэша читаемым даже на мобильной графике.
+        renderCtx.globalAlpha = 0.92;
+        renderCtx.strokeStyle = "#f3f6fa";
+        renderCtx.lineWidth = Math.max(1, thickness * 0.34);
         renderCtx.beginPath();
-        renderCtx.moveTo(-r * 0.98, r * 0.51);
-        renderCtx.quadraticCurveTo(-r * 0.06, r * 0.17, r * 0.89, -r * 0.78);
+        renderCtx.moveTo(-halfLength * 0.80, thickness * 0.38);
+        renderCtx.quadraticCurveTo(-halfLength * 0.06, thickness * 0.03, halfLength * 0.78, -thickness * 0.72);
         renderCtx.stroke();
         renderCtx.restore();
         return true;
