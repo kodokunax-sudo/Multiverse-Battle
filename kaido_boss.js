@@ -377,7 +377,7 @@ function attackVortexSlash(now) {
 function attackRoar(now) {
   var duration=S.thirdPhaseHybrid?3000:(S.artifactEquipped?3000:5000);
   S.attack={type:"roar",start:now,end:now+duration,nextShot:now};
-  S.cooldowns.roar=now+(S.thirdPhaseHybrid?4000:(S.artifactEquipped?5000:6000)); S.boss.shakeUntil=now+duration;
+  S.cooldowns.roar=now+(S.thirdPhaseHybrid?5000:(S.artifactEquipped?5000:6000)); S.boss.shakeUntil=now+duration;
 }
 function attackBeastWill(now){
   var thirdPhase=!!S.thirdPhaseHybrid,marks=[],MARK_RADIUS=35,MARK_SPACING=50;
@@ -398,7 +398,7 @@ function attackBeastWill(now){
   S.attack={type:"beastWill",start:now,end:now+marks.length*250+500,marks:marks,
     warningUntil:now+250,nextStrikeAt:now+250,nextWaveAt:now,strikeCount:0,
     lightning:null,lightnings:[],lastLightningAt:0};
-  S.cooldowns.beastWill=now+(S.artifactEquipped?4000:BEAST_WILL_COOLDOWN);
+  S.cooldowns.beastWill=now+(S.artifactEquipped?(S.thirdPhaseHybrid?5000:4000):(BEAST_WILL_COOLDOWN+1000));
   S.boss.shakeUntil=S.attack.end;play(thirdPhase?(Math.random()<.5?"rumble":"rumble2"):"rumble",true);
 }
 function attackRumble(now){
@@ -417,13 +417,17 @@ function attackBreath(now, special) {
   S.beastWillChanceBoostUntil=now+3000;
   S.boss.shakeUntil=now+1000; S.breathAt=now; play("boom",true);
 }
+function getThirdPhaseClubOrigin() {
+  var offset=-THIRD_PHASE_BOSS_SIZE*.65,angle=(S.boss.angle||0)+(S.clubAngleOffset||0);
+  return {x:S.boss.x+Math.cos(angle)*offset-Math.sin(angle)*12,y:S.boss.y+Math.sin(angle)*offset+Math.cos(angle)*12+12};
+}
 function attackThirdPhaseMaceWindup(type,now) {
   S.attack={type:type,start:now,releaseAt:now+300,returnAt:now+600,originX:S.boss.x,originY:S.boss.y,launched:false};
 }
 function attackThirdPhaseSection(now) {
   var dx=player().x-S.boss.x,dy=player().y-S.boss.y,len=Math.hypot(dx,dy)||1,speed=205,size=Math.max(28,player().size*8.8);
   S.attacks.push({x:S.boss.x,y:S.boss.y,vx:dx/len*speed,vy:dy/len*speed,size:size,hitRadius:36,type:"thirdSection",kind:"thirdSection",rotation:0,trail:[],passedPlayerSlashes:[],_mbGEProjectile:true,_mbGEVelocityScale:1/60,life:0,hit:false});
-  S.cooldowns.thirdSection=now+6000;S.nextAttackAt=now+450;play("slash",true);
+  S.attack={type:"thirdSectionSwing",start:now,releaseAt:now,returnAt:now+600};S.cooldowns.thirdSection=now+6000;S.nextAttackAt=now+600;play("slash",true);
 }
 function attackVortex(now) {
   var readyAt=Math.max(S.cooldowns.vortex||0,S.vortexReadyAt||0);
@@ -814,8 +818,8 @@ function updateArtifactSlashes(now,dt){
     q.x+=q.vx*dt;q.y+=q.vy*dt;q.life+=dt;var removed=false;
     for(var j=S.attacks.length-1;j>=0;j--){var enemy=S.attacks[j],rr=q.radius+(enemy.hitRadius||enemy.size*.5);
       if(q.passedThrough.indexOf(enemy)>=0||Math.hypot(q.x-enemy.x,q.y-enemy.y)>rr)continue;
-      if(enemy.kind==="thirdWhirl"){if(Math.random()<.30){q.vx=-q.vx;q.vy=-q.vy;}q.passedThrough.push(enemy);continue;}
-      if(enemy.kind==="thirdSection"){if(Math.random()<.75){S.attacks.splice(j,1);}q.passedThrough.push(enemy);continue;}
+      if(enemy.kind==="thirdWhirl"){if(q.type===3){S.attacks.splice(j,1);q.passedThrough.push(enemy);continue;}if(Math.random()<.30){q.vx=-q.vx;q.vy=-q.vy;}q.passedThrough.push(enemy);continue;}
+      if(enemy.kind==="thirdSection"){if(q.type===3){S.attacks.splice(j,1);}q.passedThrough.push(enemy);continue;}
       if(Math.random()<(q.type===3?.5:.30)){S.attacks.splice(j,1);if(q.type===3)q.speed=Math.max(q.baseSpeed*.5,q.speed*.92);else{S.artifactSlashes.splice(i,1);removed=true;}break;}
       q.passedThrough.push(enemy);
     }
@@ -864,8 +868,9 @@ function chooseAttack(now) {
   }
   var inBottomTriggerZone=(S.bottomPresenceMs||0)>=(thirdPhase?700:1500);
   var baseBeastWillChance=S.artifactEquipped?BEAST_WILL_BASE_CHANCE:BEAST_WILL_BASE_CHANCE_BEFORE_ARTIFACT;
-  var bottomBoost=inBottomTriggerZone?(thirdPhase?3:(S.artifactEquipped?2:3)):1;
+  var bottomBoost=inBottomTriggerZone?(S.artifactEquipped?2:3):1;
   var beastWillChance=baseBeastWillChance*bottomBoost;
+  if(thirdPhase)beastWillChance=player().y>=400?1:(player().y>=300?.5:baseBeastWillChance);
   if(now<(S.beastWillChanceBoostUntil||0))beastWillChance=Math.max(beastWillChance,baseBeastWillChance*(S.beastWillChanceBoostMultiplier||1));
   if(S.forceBeastWill&&canUse("beastWill")&&now>=(S.cooldowns.beastWill||0)){S.forceBeastWill=false;start("beastWill",attackBeastWill);return;}
   if(beastWillChance>=1&&canUse("beastWill")&&now>=(S.cooldowns.beastWill||0)){start("beastWill",attackBeastWill);return;}
@@ -1038,7 +1043,7 @@ function resolveBeastWillMark(a,mark,now){
     S.stunUntil=Math.max(S.stunUntil||0,now+200);
     player().vx+=(Math.random()<.5?-1:1)*8;player().vy*=.35;
   }
-  var fireChance=S.thirdPhaseHybrid?.50:(S.artifactEquipped?.50:1);
+  var fireChance=S.thirdPhaseHybrid?.37:(S.artifactEquipped?.50:1);
   if(Math.random()<fireChance){mark.fireAt=now+300;mark.fireDuration=(2+Math.floor(Math.random()*4))*1000;}
   else{mark.fireAt=0;mark.fireDuration=0;}
   var bolt={x:mark.x,y:mark.y,at:now,seed:Math.random()};
@@ -1048,18 +1053,18 @@ function resolveBeastWillMark(a,mark,now){
 }
 function updateAttack(now,dt) {
   var a=S.attack;if(!a)return;
-  if(a.type==="thirdVortexWindup"||a.type==="thirdWhirlWindup") {
+  if(a.type==="thirdVortexWindup"||a.type==="thirdWhirlWindup"||a.type==="thirdSectionSwing") {
     var maceElapsed=Math.max(0,now-a.start),maceTurn=clamp(maceElapsed/300,0,1),maceReturn=clamp((now-a.releaseAt)/300,0,1);
     S.clubAngleOffset=-Math.PI/2*(maceElapsed<300?(maceTurn*maceTurn*(3-2*maceTurn)):(1-maceReturn*maceReturn*(3-2*maceReturn)));
     if(now>=a.releaseAt&&!a.launched){
       a.launched=true;var aimX=player().x-S.boss.x,aimY=player().y-S.boss.y,aimLen=Math.hypot(aimX,aimY)||1;
       if(a.type==="thirdVortexWindup"){
         var vortexSpeed=92;
-        S.vortexHazards.push({x:S.boss.x,y:S.boss.y,vx:aimX/aimLen*vortexSpeed,vy:aimY/aimLen*vortexSpeed,speed:vortexSpeed,angle:0,end:now+4000,nextDamageAt:now+1000,seeking:true,latched:false,noPull:true,hitRadius:VORTEX_RENDER_SIZE/2,outerRadius:VORTEX_RENDER_SIZE*1.5,pulledSlashes:[]});
+        var vortexOrigin=getThirdPhaseClubOrigin();S.vortexHazards.push({x:vortexOrigin.x,y:vortexOrigin.y,vx:aimX/aimLen*vortexSpeed,vy:aimY/aimLen*vortexSpeed,speed:vortexSpeed,angle:0,end:now+4000,nextDamageAt:now+1000,seeking:true,latched:false,noPull:true,hitRadius:VORTEX_RENDER_SIZE/2,outerRadius:VORTEX_RENDER_SIZE*1.5,pulledSlashes:[]});
         S.cooldowns.thirdVortex=now+9000;
       }else{
         var whirlSpeed=240.5,whirlSize=VORTEX_RENDER_SIZE*1.5;
-        S.attacks.push({x:S.boss.x,y:S.boss.y,vx:aimX/aimLen*whirlSpeed,vy:aimY/aimLen*whirlSpeed,size:whirlSize,hitRadius:whirlSize/2,type:"thirdWhirl",kind:"thirdWhirl",turnRate:.07,rotation:0,_mbGEProjectile:true,_mbGEVelocityScale:1/60,life:0,hit:false});
+        var whirlOrigin=getThirdPhaseClubOrigin();S.attacks.push({x:whirlOrigin.x,y:whirlOrigin.y,vx:aimX/aimLen*whirlSpeed,vy:aimY/aimLen*whirlSpeed,size:whirlSize,hitRadius:whirlSize/2,type:"thirdWhirl",kind:"thirdWhirl",turnRate:.07,rotation:0,_mbGEProjectile:true,_mbGEVelocityScale:1/60,life:0,hit:false});
         S.cooldowns.thirdWhirl=now+4500;play("slash",true);
       }
     }
@@ -1120,7 +1125,7 @@ function updateAttack(now,dt) {
         S.beastFires.push({x:fm.x,y:fm.y,radius:fm.radius,spawnAt:fm.fireAt,endAt:fm.fireAt+fm.fireDuration,spawned:false,nextDamageAt:fm.fireAt});
       }
     }
-    if(a.strikeCount>=a.marks.length&&now>=(a.lastLightningAt||0)+320){S.attack=null;S.nextAttackAt=now+(S.thirdPhaseHybrid?0:ATTACK_PAUSE);}
+    if(a.strikeCount>=a.marks.length&&now>=(a.lastLightningAt||0)+320){S.attack=null;S.nextAttackAt=now+(S.thirdPhaseHybrid?1500:ATTACK_PAUSE);}
   } else if(a.type==="roar") {
     S.boss.shakeUntil=a.end;
     aimBossAt(player().x,player().y,dt);
@@ -1132,7 +1137,7 @@ function updateAttack(now,dt) {
       for(var j=0;j<slashCount;j++)addSlash(S.boss.x,S.boss.y,centerAngle+(j-(slashCount-1)/2)*spread,rowSpeed,21,"roar");
       a.nextShot+=S.thirdPhaseHybrid?600:(S.artifactEquipped?700:1000);startSlashSound(now);
     }
-    if(now>=a.end){S.attack=null;S.nextAttackAt=now+(S.thirdPhaseHybrid?0:ATTACK_PAUSE);}
+    if(now>=a.end){S.attack=null;S.nextAttackAt=now+(S.thirdPhaseHybrid?1500:ATTACK_PAUSE);}
   } else if(a.type==="rumble") {
     S.boss.shakeUntil=a.end;
     if(now<a.moveEnd){var moveT=clamp((now-a.start)/300,0,1);S.boss.x=a.fromX+(a.toX-a.fromX)*moveT;S.boss.y=a.fromY+(a.toY-a.fromY)*moveT;}
@@ -1300,7 +1305,7 @@ function updateVortexHazards(now,dt){
 function updateProjectiles(now,dt) {
   for(var i=S.attacks.length-1;i>=0;i--){
     var a=S.attacks[i];
-    if((a.kind==="thirdWhirl"||a.kind==="thirdSection")&&a.turnRate){var whirlDesired=Math.atan2(player().y-a.y,player().x-a.x),whirlAngle=Math.atan2(a.vy,a.vx),whirlDelta=Math.atan2(Math.sin(whirlDesired-whirlAngle),Math.cos(whirlDesired-whirlAngle));whirlAngle+=clamp(whirlDelta,-a.turnRate*dt,a.turnRate*dt);var whirlSpeed=Math.hypot(a.vx,a.vy)||240.5;a.vx=Math.cos(whirlAngle)*whirlSpeed;a.vy=Math.sin(whirlAngle)*whirlSpeed;a.rotation=(a.rotation||0)-dt*18;}
+    if((a.kind==="thirdWhirl"||a.kind==="thirdSection")&&a.turnRate){var whirlDesired=Math.atan2(player().y-a.y,player().x-a.x),whirlAngle=Math.atan2(a.vy,a.vx),whirlDelta=Math.atan2(Math.sin(whirlDesired-whirlAngle),Math.cos(whirlDesired-whirlAngle));whirlAngle+=clamp(whirlDelta,-a.turnRate*dt,a.turnRate*dt);var whirlSpeed=Math.hypot(a.vx,a.vy)||240.5;a.vx=Math.cos(whirlAngle)*whirlSpeed;a.vy=Math.sin(whirlAngle)*whirlSpeed;a.rotation=(a.rotation||0)-dt*9;}
     if(a.kind==="thirdSection"){if(!a.trail)a.trail=[];a.trail.push({x:a.x,y:a.y});if(a.trail.length>7)a.trail.shift();}
     a.x+=(Number(a.vx)||0)*dt;a.y+=(Number(a.vy)||0)*dt;a.life+=dt;
     if(a.kind==="thirdSection"&&S.artifactSlashes.length){for(var ps=S.artifactSlashes.length-1;ps>=0;ps--){var playerSlash=S.artifactSlashes[ps],passed=a.passedPlayerSlashes||(a.passedPlayerSlashes=[]);if(passed.indexOf(playerSlash)>=0)continue;var slashReach=(playerSlash.radius||playerSlash.size*.5)+a.hitRadius;if(Math.hypot(playerSlash.x-a.x,playerSlash.y-a.y)>slashReach)continue;if(Math.random()<.75){S.artifactSlashes.splice(ps,1);}else passed.push(playerSlash);}}
