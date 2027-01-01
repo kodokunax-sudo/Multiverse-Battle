@@ -1323,12 +1323,12 @@ function updateLivingStoneBullets() {
                 if (typeof window.updateSteelBallRicochet === "function") window.updateSteelBallRicochet(escapeBullet, {left:8,right:392,top:8,bottom:492});
             }
             if(bulletFrozen)continue;
-            if(typeof window.MBLivingStoneSuperAbsorbStoneShieldBullet==="function" &&
+            if(escapeBullet._mbGoldenSteelBall !== true && typeof window.MBLivingStoneSuperAbsorbStoneShieldBullet==="function" &&
                 window.MBLivingStoneSuperAbsorbStoneShieldBullet(escapeBullet)){
                 livingStoneBullets.splice(escapeIndex,1);continue;
             }
-            if(escapeBullet.life<=0||escapeBullet.y<-20||escapeBullet.y>520||
-                escapeBullet.x<-20||escapeBullet.x>420)livingStoneBullets.splice(escapeIndex,1);
+            if(escapeBullet._mbGoldenSteelBall !== true && (escapeBullet.life<=0||escapeBullet.y<-20||escapeBullet.y>520||
+                escapeBullet.x<-20||escapeBullet.x>420))livingStoneBullets.splice(escapeIndex,1);
         }
         return;
     }
@@ -1373,7 +1373,7 @@ function updateLivingStoneBullets() {
             if (typeof window.MBLivingStoneSuperRageReflectBullet === "function") {
                 try { window.MBLivingStoneSuperRageReflectBullet(b); } catch (rageReflectError) {}
             }
-            if (b.life <= 0 || b.y < -40 || b.y > 540 || b.x < -40 || b.x > 440) {
+            if (b._mbGoldenSteelBall !== true && (b.life <= 0 || b.y < -40 || b.y > 540 || b.x < -40 || b.x > 440)) {
                 livingStoneBullets.splice(i, 1);
             }
             continue;
@@ -1441,7 +1441,7 @@ function updateLivingStoneBullets() {
             }
             continue;
         }
-        if (b.life <= 0 || b.y < -20 || b.y > 520 || b.x < -20 || b.x > 420) livingStoneBullets.splice(i, 1);
+        if (b._mbGoldenSteelBall !== true && (b.life <= 0 || b.y < -20 || b.y > 520 || b.x < -20 || b.x > 420)) livingStoneBullets.splice(i, 1);
     }
 }
 
@@ -5187,6 +5187,21 @@ window.damageLivingStonePlayer = damageLivingStonePlayer;
 window.initLSSupers = initLSSupers;
 
 // ★ ДЛЯ JOYSTICK.JS ★
+window.MBGetLivingStoneSteelBallSkillState = function () {
+    if (!livingStoneActive) return null;
+    var stateName = String(livingStoneState || "");
+    return {
+        id: "livingStone",
+        bullets: livingStoneBullets,
+        playerX: Number(livingStonePlayer && livingStonePlayer.x) || 200,
+        playerY: Number(livingStonePlayer && livingStonePlayer.y) || 450,
+        bossX: Number(livingStoneBoss && livingStoneBoss.x),
+        bossY: Number(livingStoneBoss && livingStoneBoss.y),
+        playerHp: Number(livingStonePlayerHp) || 0,
+        ended: !livingStoneActive || stateName === "victory" ||
+            stateName === "defeat" || finalSceneActive === true
+    };
+};
 window.getLivingStoneActive = function() { return livingStoneActive; };
 window.getLivingStoneState  = function() { return livingStoneState; };
 window.MBLivingStoneClearBossAttacks = function() {
