@@ -444,7 +444,9 @@
             if (combat.active && isJohnnyHorseCard(card)) syncJohnnyHorse(card);
             var btn = document.getElementById("superBtn");
             var buffStatus = document.getElementById("standBuffStatus");
+            var escapeBtn = document.getElementById("johnnyTuskEscapeBtn");
             if (!btn || !isStandUser(card) || !combat.active) {
+                if (escapeBtn) escapeBtn.style.display = "none";
                 updateJohnnyHorseButton(card, combat, false);
                 if (buffStatus) buffStatus.style.display = "none";
                 return result;
@@ -457,6 +459,7 @@
                 : (typeof window.hasMasterySuper !== "function" || window.hasMasterySuper(card)));
             updateJohnnyHorseButton(card, combat, hasMastery);
             if (!hasMastery) {
+                if (escapeBtn) escapeBtn.style.display = "none";
                 btn.style.display = "none";
                 if (buffStatus) buffStatus.style.display = "none";
                 return result;
@@ -465,6 +468,7 @@
             if (isJohnnyHorseCard(card)) {
                 var horseReadyContext = syncJohnnyHorse(card);
                 if (!horseReadyContext) {
+                    if (escapeBtn) escapeBtn.style.display = "none";
                     btn.style.display = "none";
                     if (buffStatus) buffStatus.style.display = "none";
                     return result;
@@ -489,6 +493,24 @@
                 }
                 btn.style.background = "linear-gradient(135deg,#d4bd73,#7b6333)";
                 btn.style.animation = (nailCooldown > 0 || nailAiming) ? "none" : "superPulse 2s infinite";
+                if (escapeBtn) {
+                    var escapeUi = typeof window.MBGetJohnnyTuskEscapeUiState === "function"
+                        ? window.MBGetJohnnyTuskEscapeUiState() : null;
+                    var showEscape = !!(combat.arena && escapeUi && escapeUi.available);
+                    var escapeCooldown = escapeUi ? Math.max(0, Number(escapeUi.cooldownMs) || 0) : 0;
+                    var escapeActive = !!(escapeUi && escapeUi.active);
+                    var phaseAttack = typeof arenaPhase !== "undefined" && arenaPhase === "attack";
+                    escapeBtn.style.display = showEscape ? "block" : "none";
+                    escapeBtn.disabled = !showEscape || escapeActive || escapeCooldown > 0 || phaseAttack;
+                    escapeBtn.textContent = escapeCooldown > 0
+                        ? "⏳ ВЫХОД ЗА ПРЕДЕЛЫ · " + Math.ceil(escapeCooldown / 1000) + "с"
+                        : (escapeActive ? "🌀 ПРОХОД ОТКРЫТ" : "🌀 ВЫХОД ЗА ПРЕДЕЛЫ [R]");
+                    escapeBtn.title = "Tusk ACT4 раздвигает границу арены. За пределами нельзя атаковать босса; через 3 секунды ACT3 возвращает игрока. Перезарядка 45 секунд.";
+                    escapeBtn.style.background = escapeBtn.disabled
+                        ? "linear-gradient(135deg,#40576b,#263744)"
+                        : "linear-gradient(135deg,#1d8eb3,#344c91)";
+                    escapeBtn.style.animation = escapeBtn.disabled ? "none" : "superPulse 2s infinite";
+                }
                 var horseBtn2 = document.getElementById("superBtn2");
                 var horseBtnDeactivate = document.getElementById("superBtnDeactivate");
                 if (horseBtn2) horseBtn2.style.display = "none";
