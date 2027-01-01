@@ -133,6 +133,8 @@
     let rwbOden = null;
     let rwbOdenSlashes = [];
     let rwbOdenLastTargetId = null;
+    let rwbOdenNextTargetSwitchAt = 0;
+    const RWB_ODEN_TARGET_SWITCH_COOLDOWN_MS = 2000;
     let rwbOdenOfferShown = false;
     let rwbOdenDeathDialogShown = false;
     let rwbOdenConsentMemory = Object.create(null);
@@ -1300,6 +1302,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
         };
         rwbOdenSlashes = [];
         rwbOdenLastTargetId = null;
+        rwbOdenNextTargetSwitchAt = 0;
         rwbPlayerFocusTargetId = null;
 
         rwbAttacks = []; rwbPlayerBullets = []; rwbParticles = []; rwbShockwaves = [];
@@ -4678,14 +4681,46 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
     function getRWBOdenAttackTarget(targets) {
         if (!targets || !targets.length) return null;
         if (rwbState === "fight1") {
-            const focused = targets.find(function(boss) {
-                return boss && boss.hp > 0 && boss.id === rwbPlayerFocusTargetId;
+            const aliveTargets = targets.filter(function(boss) {
+                return boss && boss.hp > 0;
             });
-            if (focused) return focused;
-            // Before the first confirmed player hit, favour the boss closest to the player's firing lane.
-            return targets.slice().sort(function(a, b) {
+            if (!aliveTargets.length) return null;
+
+            // Oden follows the player's chosen opponent, but locks his target for two seconds.
+            // Rapidly changing the player's focus therefore cannot make Oden flicker between bosses.
+            const requestedTarget = aliveTargets.find(function(boss) {
+                return boss.id === rwbPlayerFocusTargetId;
+            }) || aliveTargets.slice().sort(function(a, b) {
                 return Math.abs(a.x - rwbPlayer.x) - Math.abs(b.x - rwbPlayer.x);
-            })[0] || targets[0];
+            })[0] || aliveTargets[0];
+
+            const currentTarget = aliveTargets.find(function(boss) {
+                return boss.id === rwbOdenLastTargetId;
+            });
+            const now = (typeof performance !== "undefined" && performance.now)
+                ? performance.now() : Date.now();
+
+            // The first target is acquired immediately. Every later switch starts a fresh 2s cooldown.
+            if (!rwbOdenLastTargetId) {
+                rwbOdenLastTargetId = requestedTarget.id;
+                rwbOdenNextTargetSwitchAt = now + RWB_ODEN_TARGET_SWITCH_COOLDOWN_MS;
+                return requestedTarget;
+            }
+
+            if (currentTarget) {
+                if (requestedTarget.id !== currentTarget.id && now >= rwbOdenNextTargetSwitchAt) {
+                    rwbOdenLastTargetId = requestedTarget.id;
+                    rwbOdenNextTargetSwitchAt = now + RWB_ODEN_TARGET_SWITCH_COOLDOWN_MS;
+                    return requestedTarget;
+                }
+                return currentTarget;
+            }
+
+            // If his locked target was defeated, he waits out the same cooldown before choosing the survivor.
+            if (now < rwbOdenNextTargetSwitchAt) return null;
+            rwbOdenLastTargetId = requestedTarget.id;
+            rwbOdenNextTargetSwitchAt = now + RWB_ODEN_TARGET_SWITCH_COOLDOWN_MS;
+            return requestedTarget;
         }
         // Phase two: Oden is free to roam; attack the currently active opponent.
         if (rwbState === "fight2" && rwbActiveBoss && rwbActiveBoss.hp > 0) return rwbActiveBoss;
