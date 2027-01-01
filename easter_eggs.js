@@ -30,11 +30,6 @@ const EASTER_CODES = {
         duration: 90 * 1000,
         desc: "🌟 Множитель звёзд x10000 на 90 секунд!"
     },
-    "СТАЛЬНОЙ ШАР": {
-        type: "weapon",
-        weaponId: "steel_ball",
-        desc: "⚙️ Легендарное оружие «Стальной шар» добавлено в хранилище!"
-    },
 };
 
 function getAllCodes() {
