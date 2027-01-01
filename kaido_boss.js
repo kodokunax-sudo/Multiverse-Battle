@@ -359,7 +359,7 @@ function addSlash(x,y,angle,speed,size,kind) {
     _mbGEProjectile:true,_mbGEVelocityScale:1/60,life:0,hit:false});
 }
 function attackVortexSlash(now) {
-  var b=S.boss,cx=VORTEX_SLASH_CENTER_X,cy=VORTEX_SLASH_CENTER_Y,approachMs=450,rotationMs=S.artifactEquipped?3000:5000;
+  var b=S.boss,cx=VORTEX_SLASH_CENTER_X,cy=VORTEX_SLASH_CENTER_Y,approachMs=S.artifactEquipped?250:450,rotationMs=S.artifactEquipped?4500:5000;
   var startX=cx+Math.cos(KAIDO_ORBIT_START_ANGLE)*KAIDO_ORBIT_RADIUS;
   var startY=cy+Math.sin(KAIDO_ORBIT_START_ANGLE)*KAIDO_ORBIT_RADIUS;
   S.attack={type:"vortexSlash",start:now,approachEnd:now+approachMs,rotateStart:now+approachMs,end:now+approachMs+rotationMs,
@@ -1031,7 +1031,7 @@ function updateAttack(now,dt) {
       S.boss.x=a.originX+(a.orbitStartX-a.originX)*approachEase;S.boss.y=a.originY+(a.orbitStartY-a.originY)*approachEase;
       aimBossAt(a.orbitStartX,a.orbitStartY,dt);
     }else{
-      var rotationDuration=S.artifactEquipped?3000:5000,elapsed=clamp(now-a.rotateStart,0,rotationDuration),rotationT=elapsed/rotationDuration;
+      var rotationDuration=S.artifactEquipped?4500:5000,elapsed=clamp(now-a.rotateStart,0,rotationDuration),rotationT=elapsed/rotationDuration;
       var orbitAngularSpeed=(Math.PI*3/5)*(S.artifactEquipped?1.4:1);
       a.angle=KAIDO_ORBIT_START_ANGLE+(elapsed/1000)*orbitAngularSpeed;
       var movingCenter=getVortexSlashCenter(rotationT);a.cx=movingCenter.x;a.cy=movingCenter.y;
