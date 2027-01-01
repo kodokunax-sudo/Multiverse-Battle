@@ -2812,26 +2812,9 @@ window.MBJohnnyTuskGuideProjectile = function(projectile, deltaSeconds, options)
     return true;
 };
 
+// Метка Tusk управляет наведением снарядов и рикошетами, но не усиливает урон.
 window.MBJohnnyTuskBoostMarkedDamage = function(bossType, targetId, rawDamage) {
-    var damage = Math.max(0, Number(rawDamage) || 0);
-    if (window.__mbJohnnyTuskExactBossDamage === true) return damage;
-    var mark = _superState && _superState.johnnyTuskMark;
-    if (!(damage > 0) || !mark) return damage;
-    if (Date.now() >= Number(mark.expiresAt || 0)) {
-        _superState.johnnyTuskMark = null;
-        return damage;
-    }
-    var ctxB = typeof getBossContext === "function" ? getBossContext() : null;
-    var type = String(bossType || (ctxB && ctxB.type) || "");
-    if (!ctxB || type !== mark.bossType || String(ctxB.type || "") !== mark.bossType) return damage;
-
-    var id = targetId == null ? "" : String(targetId);
-    if (!id && type !== "rwb") {
-        var currentTarget = mbJohnnyTuskGetBossTarget(ctxB, mark.targetId);
-        id = currentTarget && currentTarget.id != null ? String(currentTarget.id) : "";
-    }
-    if (mark.targetId && id !== String(mark.targetId)) return damage;
-    return Math.max(damage, Math.round(damage * 1.15));
+    return Math.max(0, Number(rawDamage) || 0);
 };
 
 window.MBKarsApplyDamageBonus = function(rawDamage) {
