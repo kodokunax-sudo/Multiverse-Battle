@@ -587,12 +587,165 @@ window.addEventListener("storage", function (event) {
     }
 });
 
+
+// Compact local-slot storage fallback for browsers with a small localStorage quota.
+// Plain JSON remains the preferred format; compression is used only when a write fails.
+var MB_LOCAL_SAVE_PACK_PREFIX = "MBLS1:";
+var MB_LOCAL_SAVE_PACK_MARKER_CODE = 0xE000;
+function mbCompressLocalSaveJson(raw) {
+    if (typeof raw !== "string" || raw.length < 4096) return raw;
+    var markerCode = MB_LOCAL_SAVE_PACK_MARKER_CODE;
+    var marker = String.fromCharCode(markerCode);
+    var lastPositions = Object.create(null);
+    var keyQueue = [];
+    var positionQueue = [];
+    var queueHead = 0;
+    var parts = [];
+    var length = raw.length;
+
+    function rememberPosition(position) {
+        if (position + 2 >= length) return;
+        var key = raw.slice(position, position + 3);
+        lastPositions[key] = position;
+        keyQueue.push(key);
+        positionQueue.push(position);
+
+        while (queueHead < positionQueue.length &&
+            position - positionQueue[queueHead] > 65535) {
+            var oldKey = keyQueue[queueHead];
+            var oldPosition = positionQueue[queueHead];
+            if (lastPositions[oldKey] === oldPosition) delete lastPositions[oldKey];
+            queueHead++;
+        }
+        if (queueHead > 8192 && queueHead * 2 > positionQueue.length) {
+            keyQueue = keyQueue.slice(queueHead);
+            positionQueue = positionQueue.slice(queueHead);
+            queueHead = 0;
+        }
+    }
+
+    function pushLiteralRange(start, end) {
+        if (end <= start) return;
+        var cursor = start;
+        var markerAt = raw.indexOf(marker, cursor);
+        while (markerAt !== -1 && markerAt < end) {
+            if (markerAt > cursor) parts.push(raw.slice(cursor, markerAt));
+            // offset=0 marks an escaped literal marker.
+            parts.push(marker, "\u0000", marker);
+            cursor = markerAt + 1;
+            markerAt = raw.indexOf(marker, cursor);
+        }
+        if (cursor < end) parts.push(raw.slice(cursor, end));
+    }
+
+    var position = 0;
+    var literalStart = 0;
+    while (position < length) {
+        var matchLength = 0;
+        var matchDistance = 0;
+        if (position + 3 < length) {
+            var key = raw.slice(position, position + 3);
+            var previous = lastPositions[key];
+            if (previous !== undefined && position - previous <= 65535) {
+                var limit = Math.min(65535, length - position);
+                var candidateLength = 0;
+                while (candidateLength < limit &&
+                    raw.charCodeAt(previous + candidateLength) === raw.charCodeAt(position + candidateLength)) {
+                    candidateLength++;
+                }
+                if (candidateLength >= 4) {
+                    matchLength = candidateLength;
+                    matchDistance = position - previous;
+                }
+            }
+        }
+
+        if (matchLength >= 4) {
+            pushLiteralRange(literalStart, position);
+            parts.push(String.fromCharCode(markerCode, matchDistance, matchLength));
+            var matchEnd = position + matchLength;
+            for (var p = position; p < matchEnd; p++) rememberPosition(p);
+            position = matchEnd;
+            literalStart = position;
+        } else {
+            rememberPosition(position);
+            position++;
+        }
+    }
+    pushLiteralRange(literalStart, length);
+
+    var payload = parts.join("");
+    if (payload.length + MB_LOCAL_SAVE_PACK_PREFIX.length >= raw.length) return raw;
+    return MB_LOCAL_SAVE_PACK_PREFIX + payload;
+}
+
+function mbDecompressLocalSaveJson(raw) {
+    if (typeof raw !== "string" || raw.indexOf(MB_LOCAL_SAVE_PACK_PREFIX) !== 0) return raw;
+    var source = raw.slice(MB_LOCAL_SAVE_PACK_PREFIX.length);
+    var markerCode = MB_LOCAL_SAVE_PACK_MARKER_CODE;
+    var output = "";
+    var position = 0;
+    var literalStart = 0;
+
+    while (position < source.length) {
+        if (source.charCodeAt(position) !== markerCode) {
+            position++;
+            continue;
+        }
+        if (position > literalStart) output += source.slice(literalStart, position);
+        if (position + 2 >= source.length) throw new Error("Повреждён компактный слот: неполный маркер.");
+
+        var offset = source.charCodeAt(position + 1);
+        var amount = source.charCodeAt(position + 2);
+        if (offset === 0) {
+            output += String.fromCharCode(amount);
+        } else {
+            if (offset > output.length || amount < 4) {
+                throw new Error("Повреждён компактный слот: некорректная ссылка.");
+            }
+            var seed = output.slice(output.length - offset);
+            if (!seed) throw new Error("Повреждён компактный слот: пустая ссылка.");
+            var repeated = seed;
+            while (repeated.length < amount) repeated += repeated;
+            output += repeated.slice(0, amount);
+        }
+        position += 3;
+        literalStart = position;
+    }
+    if (literalStart < source.length) output += source.slice(literalStart);
+    return output;
+}
+
+function mbParseLocalSlotSave(raw) {
+    if (typeof raw !== "string" || !raw) return null;
+    var data = JSON.parse(mbDecompressLocalSaveJson(raw));
+    return data && typeof data === "object" && !Array.isArray(data) && Array.isArray(data.myCards)
+        ? data
+        : null;
+}
+
+function mbWriteLocalSlotSaveText(slot, serialized) {
+    var key = getSlotKey(slot);
+    try {
+        localStorage.setItem(key, serialized);
+        return true;
+    } catch (plainWriteError) {
+        var compressed = mbCompressLocalSaveJson(serialized);
+        if (compressed === serialized) throw plainWriteError;
+        localStorage.setItem(key, compressed);
+        console.info("[MB save] Слот сжат для локального хранилища.", {
+            originalCharacters: serialized.length,
+            storedCharacters: compressed.length
+        });
+        return true;
+    }
+}
+
 function loadGameFromSlot(slot) {
     try {
         let raw = localStorage.getItem(getSlotKey(slot));
         if (!raw) return null;
-        let data = JSON.parse(raw);
-        return data && typeof data === "object" && !Array.isArray(data) && Array.isArray(data.myCards) ? data : null;
+        return mbParseLocalSlotSave(raw);
     } catch (error) {
         console.warn("[MB save] Локальное сохранение слота повреждено:", error && error.message);
         return null;
@@ -692,9 +845,9 @@ function saveGameToSlot(slot) {
     }
     if (mbCloudRecoveryPendingSlot === slot) return false;
     try {
-        localStorage.setItem(getSlotKey(slot), JSON.stringify(slotData));
+        mbWriteLocalSlotSaveText(slot, JSON.stringify(slotData));
     } catch (error) {
-        console.warn("[MB save] Переполнение хранилища. Очищаю необязательные recovery-архивы и повторяю запись:", error && error.message);
+        console.warn("[MB save] Обычная запись не прошла. Очищаю recovery-архивы и повторяю попытку со сжатием:", error && error.message);
         mbClearRecoveryArchivesForQuota();
         mbPersistCheckpointSnapshot(slot);
         if (slotData) {
@@ -702,9 +855,9 @@ function saveGameToSlot(slot) {
             slotData.highestWaveReached = highestWaveReached;
         }
         try {
-            localStorage.setItem(getSlotKey(slot), JSON.stringify(slotData));
+            mbWriteLocalSlotSaveText(slot, JSON.stringify(slotData));
         } catch (retryError) {
-            console.error("[MB save] Не удалось сохранить слот даже после очистки архивов:", retryError && retryError.message);
+            console.error("[MB save] Не удалось сохранить слот даже после очистки и сжатия:", retryError && retryError.message);
             return false;
         }
     }
@@ -856,7 +1009,7 @@ function mbReadCurrentLocalSave(slot) {
     if (slot < 0 || slot >= MB_SAVE_SLOT_COUNT) return null;
     try {
         var raw = localStorage.getItem(getSlotKey(slot));
-        var data = raw ? JSON.parse(raw) : (slot === currentSlot && mbLoadedSlotOwner === slot ? slotData : null);
+        var data = raw ? mbParseLocalSlotSave(raw) : (slot === currentSlot && mbLoadedSlotOwner === slot ? slotData : null);
         return data && typeof data === 'object' && Array.isArray(data.myCards) ? data : null;
     } catch (_error) { return null; }
 }
@@ -977,7 +1130,7 @@ function mbPutCloudSaveInLocalSlot(saveData, userId, cloudRow, targetSlot, allow
             localStorage.setItem(waveCleanupKey, '1');
         }
     }
-    localStorage.setItem(getSlotKey(targetSlot), JSON.stringify(copy));
+    mbWriteLocalSlotSaveText(targetSlot, JSON.stringify(copy));
     var meta = loadSlotMeta(targetSlot);
     meta.exists = true;
     meta.nickname = copy.nickname || meta.nickname || ('Слот ' + (targetSlot + 1));
@@ -1562,13 +1715,14 @@ function mbSaveLocalOnExit() {
         // A quota/metadata edge case can report a failed write even though the
         // current slot already contains this exact snapshot. In that case the
         // existing local copy is safe to reload from; never accept an older copy.
-        if (!saved && saveResult === false) {
+        if (!saved) {
             try {
-                var currentSnapshot = JSON.stringify(slotData);
-                var storedSnapshot = localStorage.getItem(getSlotKey(targetSlot));
-                saved = typeof currentSnapshot === "string" &&
-                    typeof storedSnapshot === "string" &&
-                    storedSnapshot === currentSnapshot;
+                var storedRaw = localStorage.getItem(getSlotKey(targetSlot));
+                var storedSnapshot = storedRaw ? mbParseLocalSlotSave(storedRaw) : null;
+                // lastSaveTime is intentionally excluded: the rest of the snapshot
+                // must match before an older local copy is accepted as safe.
+                saved = !!storedSnapshot &&
+                    mbCloudFingerprint(storedSnapshot) === mbCloudFingerprint(slotData);
             } catch (verifyError) {
                 console.warn("[MB save] Не удалось проверить текущую локальную копию:", verifyError);
             }
@@ -1980,7 +2134,7 @@ function mbRestoreLatestLocalRecoveryBackup() {
     var currentSave = mbReadCurrentLocalSave(currentSlot);
     if (currentSave) mbSaveLocalRecoveryBackup(currentSlot, currentSave, 'before-manual-restore');
     var copy = JSON.parse(JSON.stringify(backup.data));
-    localStorage.setItem(getSlotKey(currentSlot), JSON.stringify(copy));
+    mbWriteLocalSlotSaveText(currentSlot, JSON.stringify(copy));
     var meta = loadSlotMeta(currentSlot);
     meta.exists = true;
     meta.nickname = copy.nickname || meta.nickname || ('Слот ' + (currentSlot + 1));
