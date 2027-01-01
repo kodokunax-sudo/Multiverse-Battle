@@ -372,8 +372,9 @@
         var side = String(gate && gate.side || "");
         var center = Number(gate && gate.gateCenter);
         var limit = Math.max(0, Number(gate && gate.gateHalf) || 48) + radius;
-        var left = Number(bounds.left), right = Number(bounds.right);
-        var top = Number(bounds.top), bottom = Number(bounds.bottom);
+        var effectiveBounds = gate && gate.bounds ? gate.bounds : bounds;
+        var left = Number(effectiveBounds.left), right = Number(effectiveBounds.right);
+        var top = Number(effectiveBounds.top), bottom = Number(effectiveBounds.bottom);
         if (!Number.isFinite(center)) center = 0;
 
         if (bullet._mbGoldenBallOutsideArena === true) {
