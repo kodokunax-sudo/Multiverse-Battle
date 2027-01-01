@@ -63,13 +63,13 @@
             buttons: [
                 {
                     buttonId: "superBtn",
-                    image: "SUPER/спираль.png",
+                    image: "SUPER/Спидозные ножи.png",
                     label: "НОГОТЬ",
                     stateSource: "johnnyTuskNail"
                 },
                 {
                     buttonId: "johnnyTuskEscapeBtn",
-                    image: "Model/Без названия29_20270101154329.png",
+                    image: "SUPER/спираль.png",
                     label: "ВЫХОД ЗА ПРЕДЕЛЫ",
                     stateSource: "johnnyTuskEscape"
                 }
