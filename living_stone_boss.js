@@ -1425,7 +1425,7 @@ function updateLivingStoneBullets() {
             }
             var dmg = b.damage;
             if (moderatorBulletDamage !== null) {
-                dmg = moderatorBulletDamage;
+                dmg = moderatorBulletDamage * (b._mbGoldenSteelBall === true ? 2 : 1);
             } else {
                 // ★ ФИКС: супер-множители урона ★
                 dmg = lsApplySuperDmgMult(dmg);
@@ -2796,6 +2796,9 @@ function applyLivingStonePlayerDamage(dmg) {
     }
     // Полный обычный урон вычитается отдельно от максимального HP.
     livingStonePlayerHp = Math.max(0, previousHp - amount);
+    if (livingStonePlayerHp < previousHp && typeof window.MBSteelBallRegisterDamageTaken === "function") {
+        try { window.MBSteelBallRegisterDamageTaken(); } catch (_e) {}
+    }
 
     if (typeof window.MBLivingStoneSuperSyncPlayerVitals === "function") {
         try {
@@ -5205,12 +5208,10 @@ window.MBGetLivingStoneSteelBallSkillState = function () {
         ended: !livingStoneActive || stateName === "victory" ||
             stateName === "defeat",
         prepareGoldenBall: function (projectile, weapon) {
-            var weaponDamage = 250 * (Number(weapon && weapon.damageMult) || 1);
+            projectile.damage = Math.max(1, 4 * (Number(weapon && weapon.damageMult) || 1));
             if (lsActiveMod && lsActiveMod.type === 5) {
                 projectile.size = Math.max(1, Number(projectile.size) || 13) * 1.25;
-                weaponDamage *= 1.25;
             }
-            projectile.damage = lsApplySuperDmgMult(weaponDamage);
             if (lsActiveMod && lsActiveMod.type === 2) {
                 projectile.homing = true;
                 projectile.homingSpeed = Math.max(0.05, Number(projectile.homingSpeed) || 0.05);
