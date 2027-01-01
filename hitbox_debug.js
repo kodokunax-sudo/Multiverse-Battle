@@ -594,7 +594,8 @@
             ctx.globalAlpha = 1;
             var playerPolygon = typeof window.MBGurrenGetHitboxPoints === "function"
                 ? window.MBGurrenGetHitboxPoints(playerX, playerY, playerRadius) : null;
-            if(playerPolygon)drawPolygon(ctx,playerPolygon,"PLAYER / GURREN · HEART",COLORS.player);
+            var johnnyHorseMounted = typeof window.MBJohnnyHorseIsMounted === "function" && window.MBJohnnyHorseIsMounted();
+            if(playerPolygon)drawPolygon(ctx,playerPolygon,johnnyHorseMounted ? "PLAYER / JOHNNY HORSE" : "PLAYER / GURREN · HEART",COLORS.player);
             else drawCircle(ctx, playerX, playerY, playerRadius,
                 "PLAYER / GURREN r=" + playerRadius, COLORS.player, false, false);
 
