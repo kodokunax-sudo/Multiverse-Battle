@@ -40,7 +40,8 @@
     var secondDialog = [
         { speaker: "Игрок", text: "Кажется, я нашёл твою штуку" },
         { speaker: "Джеппели", text: "Это он! Наконец-то! Давай быстрее, пока этот ненормальный снова не появился" },
-        { speaker: "Джеппели", text: "Вот теперь я свободен! Даже не представляешь, как долго я здесь просидел" },
+        { speaker: "Игрок", text: "Держи. Надеюсь, оно того стоило" },
+        { speaker: "Джеппели", text: "Наконец-то! Свобода! Даже не представляешь, как долго я здесь просидел" },
         { speaker: "Игрок", text: "Честно говоря, я уже начинаю сомневаться, стоило ли оно того" },
         { speaker: "Джеппели", text: "Ха-ха! Не переживай. Я не собираюсь оставлять тебя без благодарности" },
         { speaker: "Джеппели", text: "Возьми. Это не просто металлический шар. В нём заключена сила Золотого вращения. Возможно, однажды он тебе пригодится", reward: true },
@@ -66,12 +67,15 @@
 
     function normalizeState(raw) {
         var normalized = freshState();
+        var savedVersion = raw && typeof raw === "object"
+            ? Math.max(1, Math.floor(Number(raw.version) || 1))
+            : 2;
         if (raw && typeof raw === "object" && !Array.isArray(raw)) {
             Object.keys(normalized).forEach(function (key) {
                 if (Object.prototype.hasOwnProperty.call(raw, key)) normalized[key] = raw[key];
             });
         }
-        normalized.version = 1;
+        normalized.version = 2;
         normalized.letterPurchased = normalized.letterPurchased === true;
         normalized.keyConsumed = normalized.keyConsumed === true;
         normalized.rewardGranted = normalized.rewardGranted === true;
@@ -86,6 +90,14 @@
         }
         if (normalized.rewardGranted && normalized.stage !== "completed") normalized.stage = "final_dialogue";
         if (normalized.keyConsumed && normalized.stage === "key_obtained") normalized.stage = "release_dialogue";
+        // В версии 1 перед освобождением отсутствовала реплика игрока «Держи...».
+        // Сдвигаем сохранённый индекс только в уже начатых диалогах после использования ключа.
+        if (savedVersion < 2 && (
+            normalized.stage === "release_dialogue" ||
+            (normalized.stage === "final_dialogue" && normalized.rewardGranted)
+        )) {
+            normalized.secondDialogStep = Math.min(secondDialog.length, normalized.secondDialogStep + 1);
+        }
         return normalized;
     }
 
@@ -202,23 +214,89 @@
         });
     }
 
+    function hasSteelBallWeapon() {
+        var equipped = typeof window.getEquipmentData === "function" ? window.getEquipmentData() : null;
+        var storage = typeof window.getWeaponStorage === "function" ? window.getWeaponStorage() : [];
+        return !!(equipped && equipped.weapon && equipped.weapon.id === "steel_ball") ||
+            (Array.isArray(storage) && storage.some(function (item) { return item && item.id === "steel_ball"; }));
+    }
+
     function grantSteelBallOnce() {
-        if (state.rewardGranted) return;
+        if (state.rewardGranted) return true;
+        if (hasSteelBallWeapon()) {
+            state.rewardGranted = true;
+            state.stage = "final_dialogue";
+            persist();
+            return true;
+        }
+        if (typeof window.addWeaponToStorage !== "function") {
+            if (typeof showFloatingText === "function") showFloatingText("Не удалось получить Стальной шар: хранилище оружия пока недоступно.", "#ff7777");
+            return false;
+        }
+
+        var previousStage = state.stage;
         state.rewardGranted = true;
         state.stage = "final_dialogue";
-        if (typeof getItemCount === "function" && getItemCount("steel_ball") <= 0 &&
-            typeof addItem === "function") {
-            addItem("steel_ball", 1);
+        prepareSave();
+        var added = window.addWeaponToStorage("steel_ball");
+        if (!added && !hasSteelBallWeapon()) {
+            state.rewardGranted = false;
+            state.stage = previousStage;
+            persist();
+            if (typeof showFloatingText === "function") showFloatingText("Не удалось добавить Стальной шар. Попробуй продолжить разговор ещё раз.", "#ff7777");
+            return false;
         }
+
+        // Старую версию квеста исправляем без второго экземпляра: обычный предмет
+        // из рюкзака удаляется только после подтверждения оружия в хранилище.
+        var legacyCount = typeof getItemCount === "function" ? getItemCount("steel_ball") : 0;
+        if (legacyCount > 0 && typeof removeItem === "function") removeItem("steel_ball", legacyCount);
         persist();
         if (typeof showFloatingText === "function") showFloatingText("⚙️ Джеппели вручил тебе Стальной шар!", "#d9c99f");
+        return true;
+    }
+
+    function migrateLegacySteelBallReward() {
+        if (!hasActiveSlot() || typeof getItemCount !== "function") return false;
+        var legacyCount = Math.max(0, Math.floor(Number(getItemCount("steel_ball")) || 0));
+        if (legacyCount <= 0) return false;
+
+        if (!hasSteelBallWeapon()) {
+            if (typeof window.addWeaponToStorage !== "function") return false;
+            var oldRewardGranted = state.rewardGranted;
+            var oldStage = state.stage;
+            state.rewardGranted = true;
+            if (!state.completed) state.stage = "final_dialogue";
+            prepareSave();
+            var added = window.addWeaponToStorage("steel_ball");
+            if (!added && !hasSteelBallWeapon()) {
+                state.rewardGranted = oldRewardGranted;
+                state.stage = oldStage;
+                persist();
+                return false;
+            }
+        }
+
+        var remaining = typeof getItemCount === "function" ? getItemCount("steel_ball") : 0;
+        if (remaining > 0 && typeof removeItem === "function") {
+            if (!removeItem("steel_ball", remaining)) return false;
+        }
+        if (!state.rewardGranted) {
+            state.rewardGranted = true;
+            if (!state.completed) state.stage = "final_dialogue";
+        }
+        persist();
+        return hasSteelBallWeapon();
     }
 
     function finishQuest() {
-        if (!state.rewardGranted) grantSteelBallOnce();
+        if (!state.rewardGranted && !grantSteelBallOnce()) return;
         state.completed = true;
         state.stage = "completed";
         state.secondDialogStep = secondDialog.length;
+        prepareSave();
+        var remainingKeys = typeof getItemCount === "function" ? getItemCount("jeppe_key") : 0;
+        if (remainingKeys > 0 && typeof removeItem === "function") removeItem("jeppe_key", remainingKeys);
         persist();
         closeQuestDialog();
         if (typeof showFloatingText === "function") showFloatingText("✅ Квест «Стальной шар» завершён!", "#d9c99f");
@@ -247,17 +325,27 @@
             if (typeof showFloatingText === "function") showFloatingText("Ключ не найден в инвентаре.", "#ff7777");
             return;
         }
-        if (typeof removeItem !== "function" || !removeItem("jeppe_key", 1)) return;
+        // Сначала фиксируем новое состояние квеста, затем списываем ключ.
+        // removeItem вызывает saveAll синхронно, поэтому оба изменения попадут в один сейв.
+        var previousStep = state.secondDialogStep;
         state.keyConsumed = true;
         state.stage = "release_dialogue";
-        state.secondDialogStep = 2;
+        state.secondDialogStep = 3;
+        prepareSave();
+        if (typeof removeItem !== "function" || !removeItem("jeppe_key", 1)) {
+            state.keyConsumed = false;
+            state.stage = "key_obtained";
+            state.secondDialogStep = previousStep;
+            persist();
+            return;
+        }
         persist();
         renderSecondDialogLine();
     }
 
     function renderSecondDialogLine() {
         var step = state.secondDialogStep;
-        if (state.stage === "key_obtained" && step >= 2 && !state.keyConsumed) {
+        if (state.stage === "key_obtained" && step >= 3 && !state.keyConsumed) {
             renderKeyUsePrompt();
             return;
         }
@@ -266,7 +354,7 @@
             return;
         }
         var line = secondDialog[step];
-        if (line.reward) grantSteelBallOnce();
+        if (line.reward && !grantSteelBallOnce()) return;
         var label = step === secondDialog.length - 1
             ? "Завершить квест"
             : (state.stage === "key_obtained" && step === 1 ? "Далее" : "Далее");
@@ -277,7 +365,7 @@
                 return;
             }
             persist();
-            if (state.stage === "key_obtained" && state.secondDialogStep >= 2) {
+            if (state.stage === "key_obtained" && state.secondDialogStep >= 3) {
                 renderKeyUsePrompt();
                 return;
             }
@@ -366,7 +454,15 @@
 
         if (Math.random() < 0.05) {
             state.stage = "key_obtained";
+            var before = typeof getItemCount === "function" ? getItemCount("jeppe_key") : 0;
             if (typeof addItem === "function") addItem("jeppe_key", 1);
+            var after = typeof getItemCount === "function" ? getItemCount("jeppe_key") : before;
+            if (after <= before) {
+                state.stage = "awaiting_key";
+                persist();
+                if (typeof showFloatingText === "function") showFloatingText("Не удалось добавить ключ в инвентарь. Попробуй ещё раз после следующей победы.", "#ff7777");
+                return false;
+            }
             persist();
             if (typeof showFloatingText === "function") showFloatingText("🗝️ Выпал Вонючий ключ от замка! (5%)", "#d9c99f");
             return true;
@@ -376,8 +472,15 @@
         return false;
     }
 
+    var pendingLoadRepair = false;
     window.MBJeppeQuestLoad = function (savedState) {
         state = normalizeState(savedState);
+        if (state.stage === "awaiting_key" &&
+            typeof getItemCount === "function" && getItemCount("jeppe_key") > 0) {
+            state.stage = "key_obtained";
+            pendingLoadRepair = true;
+            prepareSave();
+        }
         renderQuestArea();
     };
     window.MBJeppeQuestPrepareSave = prepareSave;
@@ -395,7 +498,14 @@
         state = freshState();
         renderQuestArea();
     });
-    window.addEventListener("mb:slot-ready", renderQuestArea);
+    window.addEventListener("mb:slot-ready", function () {
+        if (pendingLoadRepair) {
+            pendingLoadRepair = false;
+            persist();
+        }
+        migrateLegacySteelBallReward();
+        renderQuestArea();
+    });
 
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", renderQuestArea, { once: true });
