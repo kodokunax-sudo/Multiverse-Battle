@@ -1387,7 +1387,7 @@ function updateLivingStoneBullets() {
                 function() { spawnLivingStoneParticles(b.x, b.y, 2, "#36ff9a", 2); });
 
         }
-        if (typeof window !== "undefined" && window.livingStoneSuperActive &&
+        if (b._mbGoldenSteelBall !== true && typeof window !== "undefined" && window.livingStoneSuperActive &&
             typeof window.MBLivingStoneSuperTryDodgeBullet === "function") {
             try {
                 if (window.MBLivingStoneSuperTryDodgeBullet(b)) {
@@ -1411,7 +1411,7 @@ function updateLivingStoneBullets() {
             )
             : null;
         // Каменные плиты защищают только Живой Камень Прайм.
-        if (moderatorBulletDamage === null && window.livingStoneSuperActive === true &&
+        if (b._mbGoldenSteelBall !== true && moderatorBulletDamage === null && window.livingStoneSuperActive === true &&
             typeof window.MBLivingStoneSuperAbsorbStoneShieldBullet === "function" &&
             window.MBLivingStoneSuperAbsorbStoneShieldBullet(b)) {
             livingStoneBullets.splice(i, 1);
