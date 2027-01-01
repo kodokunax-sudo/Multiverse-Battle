@@ -7481,195 +7481,344 @@ function isJohnnyAct4CurrentMain() {
     return candidates.some(mbJohnnyTuskIsAct4CardName);
 }
 
-var MB_JOHNNY_TUSK_ESCAPE_BOUNDS = {left:48,right:352,top:72,bottom:464};
-var MB_JOHNNY_TUSK_ESCAPE_DURATION_MS = 3000;
 var MB_JOHNNY_TUSK_ESCAPE_COOLDOWN_MS = 45000;
-var MB_JOHNNY_TUSK_ESCAPE_GATE_HALF = 62;
-function mbJohnnyTuskEscapeGetArenaContext() {
+var MB_JOHNNY_TUSK_ESCAPE_GATE_HALF = 48;
+
+function mbJohnnyTuskEscapeGetContext() {
     var context = typeof getBossContext === "function" ? getBossContext() : null;
-    if (context && context.type === "arena") return context;
-    if (typeof arenaActive === "undefined" || !arenaActive || isUniqueBossActive() !== null ||
-        typeof heart === "undefined" || !heart) return null;
+    if (!context) return null;
+    var bossType = isUniqueBossActive();
+    if (bossType !== null) return context;
+    if (typeof arenaActive !== "undefined" && arenaActive) return context;
+    return null;
+}
+
+function mbJohnnyTuskEscapeGetBounds(ctxB, radius) {
+    if (!ctxB) return null;
+    var r = Math.max(4, Number(radius) || 12);
+    var type = String(ctxB.type || "arena");
+
+    if (type === "antispiral" && typeof window.MBGetAntiSpiralBossBounds === "function") {
+        try {
+            var antiBounds = window.MBGetAntiSpiralBossBounds();
+            if (antiBounds && Number.isFinite(Number(antiBounds.left)) &&
+                Number.isFinite(Number(antiBounds.right)) &&
+                Number.isFinite(Number(antiBounds.top)) &&
+                Number.isFinite(Number(antiBounds.bottom))) {
+                return {
+                    left: Number(antiBounds.left),
+                    right: Number(antiBounds.right),
+                    top: Number(antiBounds.top),
+                    bottom: Number(antiBounds.bottom)
+                };
+            }
+        } catch (e) {}
+    }
+
+    if (type === "kaido") return { left: r, right: 400 - r, top: 32 + r, bottom: 478 - r };
+    if (type === "stoneSuper") return { left: 20, right: 380, top: 35, bottom: 480 };
+    if (type === "rwb") return { left: 16, right: 384, top: 0, bottom: 484 };
+    if (type === "waystar" || type === "stone") return { left: 16, right: 384, top: 80, bottom: 484 };
+
+    if (type === "arena" && typeof arenaCurrentWave !== "undefined" && arenaCurrentWave === 1500) {
+        return {
+            left: (400 - antiSpiralArenaWidth) / 2 + r,
+            right: (400 + antiSpiralArenaWidth) / 2 - r,
+            top: 55 + (445 - antiSpiralArenaHeight) / 2 + r,
+            bottom: 500 - (445 - antiSpiralArenaHeight) / 2 - r
+        };
+    }
+    return { left: r, right: 400 - r, top: r, bottom: 500 - r };
+}
+
+function mbJohnnyTuskEscapeClamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+}
+
+function mbJohnnyTuskEscapeTryMarkExited(state, side, x, y, bounds, radius) {
+    if (!state || state.phase !== "open" || state.side !== side || !bounds) return false;
+    var withinGap = side === "left" || side === "right"
+        ? Math.abs(y - state.gateCenter) <= MB_JOHNNY_TUSK_ESCAPE_GATE_HALF - radius
+        : Math.abs(x - state.gateCenter) <= MB_JOHNNY_TUSK_ESCAPE_GATE_HALF - radius;
+    if (!withinGap) return false;
+
+    var crossed = side === "left" ? x < bounds.left :
+        side === "right" ? x > bounds.right :
+        side === "top" ? y < bounds.top : y > bounds.bottom;
+    if (!crossed) return false;
+
+    state.phase = "escaped";
+    if (typeof updateSuperButton === "function") updateSuperButton();
+    return true;
+}
+
+window.MBJohnnyTuskEscapeClampPositionForContext = function (contextType, x, y, radius, bounds) {
+    var state = _superState && _superState.johnnyTuskEscape;
+    if (!state || state.contextType !== String(contextType || "") || !isJohnnyAct4CurrentMain()) return null;
+
+    var b = bounds || state.bounds;
+    if (!b) return null;
+    var r = Math.max(4, Number(radius) || 10);
+    var px = Number(x), py = Number(y);
+    if (!Number.isFinite(px) || !Number.isFinite(py)) return null;
+
+    // После выхода ограничения границы больше не применяются.
+    if (state.phase === "escaped") return { x: px, y: py };
+
+    if (mbJohnnyTuskEscapeTryMarkExited(state, "left", px, py, b, r) ||
+        mbJohnnyTuskEscapeTryMarkExited(state, "right", px, py, b, r) ||
+        mbJohnnyTuskEscapeTryMarkExited(state, "top", px, py, b, r) ||
+        mbJohnnyTuskEscapeTryMarkExited(state, "bottom", px, py, b, r)) {
+        return { x: px, y: py };
+    }
+
     return {
-        type: "arena",
-        getHeartX: function () { return Number(heart.x) || 200; },
-        setHeartX: function (value) { heart.x = Number(value) || 0; },
-        getHeartY: function () { return Number(heart.y) || 400; },
-        setHeartY: function (value) { heart.y = Number(value) || 0; },
-        getHeartSize: function () { return Number(heart.size) || 14; }
+        x: mbJohnnyTuskEscapeClamp(px, b.left, b.right),
+        y: mbJohnnyTuskEscapeClamp(py, b.top, b.bottom)
     };
-}
-function mbJohnnyTuskEscapeIsArenaActive() {
-    return !!(isJohnnyAct4CurrentMain() &&
-        typeof arenaActive !== "undefined" && arenaActive &&
-        isUniqueBossActive() === null &&
-        mbJohnnyTuskEscapeGetArenaContext());
-}
-function mbJohnnyTuskEscapeOutsideAt(x,y) {
-    var b=MB_JOHNNY_TUSK_ESCAPE_BOUNDS;
-    return Number(x)<b.left-1||Number(x)>b.right+1||Number(y)<b.top-1||Number(y)>b.bottom+1;
-}
-window.MBJohnnyTuskEscapeClampPosition=function(x,y,radius) {
-    var s=_superState&&_superState.johnnyTuskEscape;
-    if(!s||s.contextType!=="arena"||!isJohnnyAct4CurrentMain())return null;
-    var b=MB_JOHNNY_TUSK_ESCAPE_BOUNDS,r=Math.max(4,Number(radius)||10),px=Number(x),py=Number(y);
-    if(!Number.isFinite(px)||!Number.isFinite(py))return null;
-    if(s.phase==="outside"||s.phase==="return")return{x:Math.max(r,Math.min(400-r,px)),y:Math.max(r,Math.min(500-r,py))};
-    var canPass=s.phase==="ready"&&Math.abs((s.side==="left"||s.side==="right"?py:px)-s.gateCenter)<=MB_JOHNNY_TUSK_ESCAPE_GATE_HALF-r;
-    var minX=canPass&&(s.side==="left"||s.side==="right")?r:b.left+r;
-    var maxX=canPass&&(s.side==="left"||s.side==="right")?400-r:b.right-r;
-    var minY=canPass&&(s.side==="top"||s.side==="bottom")?r:b.top+r;
-    var maxY=canPass&&(s.side==="top"||s.side==="bottom")?500-r:b.bottom-r;
-    return{x:Math.max(minX,Math.min(maxX,px)),y:Math.max(minY,Math.min(maxY,py))};
-};
-window.MBJohnnyTuskEscapeIsOutside=function() {
-    var s=_superState&&_superState.johnnyTuskEscape;
-    if(!s||s.contextType!=="arena"||!isJohnnyAct4CurrentMain())return false;
-    var c=getBossContext();
-    return !!(c&&c.type==="arena"&&mbJohnnyTuskEscapeOutsideAt(c.getHeartX(),c.getHeartY()));
-};
-window.MBGetJohnnyTuskEscapeUiState=function() {
-    var s=_superState&&_superState.johnnyTuskEscape;
-    return{available:mbJohnnyTuskEscapeIsArenaActive(),active:!!s,phase:s?s.phase:"",cooldownMs:Math.max(0,Number(_superState.johnnyTuskEscapeCooldownUntil||0)-Date.now())};
 };
 
-// Independent Tusk ACT4 skill UI. This does not use or query the stand-user system.
+window.MBJohnnyTuskEscapeShouldSkipBoundary = function (contextType, side, x, y, radius, bounds) {
+    var state = _superState && _superState.johnnyTuskEscape;
+    if (!state || state.contextType !== String(contextType || "") || !isJohnnyAct4CurrentMain()) return false;
+    if (state.phase === "escaped") return true;
+    return mbJohnnyTuskEscapeTryMarkExited(
+        state,
+        String(side || ""),
+        Number(x) || 0,
+        Number(y) || 0,
+        bounds || state.bounds,
+        Math.max(4, Number(radius) || 10)
+    );
+};
+
+window.MBJohnnyTuskEscapeIsOutside = function () {
+    var state = _superState && _superState.johnnyTuskEscape;
+    return !!(state && state.phase === "escaped" && isJohnnyAct4CurrentMain());
+};
+
+window.MBGetJohnnyTuskEscapeUiState = function () {
+    var state = _superState && _superState.johnnyTuskEscape;
+    var context = mbJohnnyTuskEscapeGetContext();
+    return {
+        available: !!(isJohnnyAct4CurrentMain() && context),
+        active: !!state,
+        phase: state ? state.phase : "",
+        escaped: !!(state && state.phase === "escaped"),
+        cooldownMs: Math.max(0, Number(_superState.johnnyTuskEscapeCooldownUntil || 0) - Date.now())
+    };
+};
+
+// Обычная текстовая кнопка второго навыка. Слот 2 соответствует клавише R.
 function updateJohnnyTuskEscapeButton() {
-    // Use the native second ability button so touch controls and the R hotkey
-    // both trigger the same action.
     var button = document.getElementById("superBtn2");
     if (!button) return;
+
     var ui = window.MBGetJohnnyTuskEscapeUiState();
-    var currentCard = getSuperMainCardForCurrentFight();
-    var show = !!(mbJohnnyTuskIsAct4CardName(currentCard) &&
-        typeof arenaActive !== "undefined" && arenaActive &&
-        isUniqueBossActive() === null);
+    var context = mbJohnnyTuskEscapeGetContext();
+    var bossType = isUniqueBossActive();
+    var show = !!(isJohnnyAct4CurrentMain() && context &&
+        (bossType !== null || (typeof arenaActive !== "undefined" && arenaActive)));
+    var uniqueMastery = bossType !== null && bossType !== "kaido";
+    var testUltimate = !!(window.__mbBossTestMode && window.__mbBossTestAbilityMode === "ultimate");
+    var card = getSuperMainCardForCurrentFight();
+    var hasMastery = true;
+
+    if (!testUltimate && uniqueMastery && typeof hasMasteryUniqueSuper === "function") {
+        hasMastery = !!hasMasteryUniqueSuper(card);
+    } else if (!testUltimate && typeof hasMasterySuper === "function") {
+        hasMastery = !!hasMasterySuper(card);
+    }
+
     var cooldown = Math.max(0, Number(ui.cooldownMs) || 0);
-    var active = !!ui.active;
-    var phaseAttack = typeof arenaPhase !== "undefined" && arenaPhase === "attack";
+    var phaseAttack = bossType === null && typeof arenaPhase !== "undefined" && arenaPhase === "attack";
+
+    // Не оставляем на R рисунок от иконки другого персонажа.
+    button.classList.remove("mb-super-icon", "mb-super-icon-cooldown", "mb-super-icon-empty", "mb-super-icon-ready");
+    var oldArt = button.querySelector(".mb-super-icon-art");
+    if (oldArt && oldArt.parentNode) oldArt.parentNode.removeChild(oldArt);
+    button.style.removeProperty("--mb-super-icon-image");
     button.setAttribute("data-mb-skill-slot", "2");
-    button.style.setProperty("display", show ? "inline-flex" : "none", "important");
-    button.style.setProperty("visibility", show ? "visible" : "hidden", "important");
-    button.style.setProperty("pointer-events", show ? "auto" : "none", "important");
-    button.disabled = !show || active || cooldown > 0 || phaseAttack;
-    button.setAttribute("aria-label", active ? "РАЗРЫВ АРЕНЫ · ПРОХОД ОТКРЫТ" : "РАЗРЫВ АРЕНЫ");
-    button.title = "РАЗРЫВ АРЕНЫ [R]. Tusk Act 4 открывает проход в границе. После выхода Джонни может находиться снаружи 3 секунды, затем Tusk Act 3 возвращает его внутрь. Перезарядка 45 секунд.";
-    button.style.background = active
+    button.style.setProperty("display", show && hasMastery ? "inline-flex" : "none", "important");
+    button.style.setProperty("visibility", show && hasMastery ? "visible" : "hidden", "important");
+    button.style.setProperty("pointer-events", show && hasMastery ? "auto" : "none", "important");
+    button.style.width = "auto";
+    button.style.height = "auto";
+    button.style.minWidth = "150px";
+    button.style.minHeight = "42px";
+    button.style.flex = "0 0 auto";
+    button.style.padding = "8px 14px";
+    button.style.boxSizing = "border-box";
+    button.style.color = "#fff";
+    button.style.fontSize = "13px";
+    button.style.lineHeight = "1.2";
+    button.style.whiteSpace = "normal";
+    button.textContent = ui.escaped ? "↗ ВНЕ АРЕНЫ" :
+        (ui.active ? "🚪 ПРОХОД ОТКРЫТ" : "🌀 РАЗРЫВ АРЕНЫ [R]");
+    button.disabled = !show || !hasMastery || ui.active || cooldown > 0 || phaseAttack;
+    button.setAttribute("aria-label", "РАЗРЫВ АРЕНЫ [R]");
+    button.title = "Открывает дыру в границе арены. Пройди через неё, чтобы выйти за пределы поля.";
+    button.style.background = ui.active
         ? "linear-gradient(135deg,#3b668a,#263c58)"
         : "linear-gradient(135deg,#3477a5,#203b63)";
+    button.style.animation = button.disabled ? "none" : "superPulse 2s infinite";
 }
 window.MBUpdateJohnnyTuskEscapeButton = updateJohnnyTuskEscapeButton;
+
 function mbJohnnyTuskEscapePlaySound() {
     try {
-        if(!window.__mbJohnnyTuskEscapeAudio){window.__mbJohnnyTuskEscapeAudio=new Audio("sound/tusk-chimimi.mp3");window.__mbJohnnyTuskEscapeAudio.preload="auto";}
-        var a=window.__mbJohnnyTuskEscapeAudio;a.pause();a.currentTime=0;
-        var vol=1;
-        if(typeof arenaSettings!=="undefined"&&arenaSettings){
-            if(Number.isFinite(Number(arenaSettings.volume)))vol*=Math.max(0,Math.min(1,Number(arenaSettings.volume)));
-            if(Number.isFinite(Number(arenaSettings.soundVolume)))vol*=Math.max(0,Math.min(1,Number(arenaSettings.soundVolume)));
+        if (!window.__mbJohnnyTuskEscapeAudio) {
+            window.__mbJohnnyTuskEscapeAudio = new Audio("sound/tusk-chimimi.mp3");
+            window.__mbJohnnyTuskEscapeAudio.preload = "auto";
         }
-        a.volume=vol;var play=a.play();if(play&&play.catch)play.catch(function(){});
-    }catch(e){}
+        var audio = window.__mbJohnnyTuskEscapeAudio;
+        audio.pause();
+        audio.currentTime = 0;
+        var volume = 1;
+        if (typeof arenaSettings !== "undefined" && arenaSettings) {
+            if (Number.isFinite(Number(arenaSettings.volume))) volume *= Math.max(0, Math.min(1, Number(arenaSettings.volume)));
+            if (Number.isFinite(Number(arenaSettings.soundVolume))) volume *= Math.max(0, Math.min(1, Number(arenaSettings.soundVolume)));
+        }
+        audio.volume = volume;
+        var play = audio.play();
+        if (play && play.catch) play.catch(function () {});
+    } catch (e) {}
 }
+
 function useJohnnyTuskEscape() {
-    if(!mbJohnnyTuskEscapeIsArenaActive())return false;
-    var c=mbJohnnyTuskEscapeGetArenaContext(),test=!!(window.__mbBossTestMode&&window.__mbBossTestAbilityMode==="ultimate");
-    if(!c)return false;
     var card = getSuperMainCardForCurrentFight();
-    if (!mbJohnnyTuskIsAct4CardName(card)) return false;
-    if (!test && typeof hasMasterySuper === "function" && !hasMasterySuper(card)) {
+    var context = mbJohnnyTuskEscapeGetContext();
+    if (!mbJohnnyTuskIsAct4CardName(card) || !context ||
+        typeof context.getHeartX !== "function" || typeof context.getHeartY !== "function") return false;
+
+    var bossType = isUniqueBossActive();
+    var uniqueMastery = bossType !== null && bossType !== "kaido";
+    var testUltimate = !!(window.__mbBossTestMode && window.__mbBossTestAbilityMode === "ultimate");
+    if (!testUltimate && uniqueMastery && typeof hasMasteryUniqueSuper === "function" && !hasMasteryUniqueSuper(card)) {
+        if (typeof showFloatingText === "function") showFloatingText("Нужно мастерство 6★ для уникального босса!", "#ff3333");
+        return false;
+    }
+    if (!testUltimate && !uniqueMastery && typeof hasMasterySuper === "function" && !hasMasterySuper(card)) {
         if (typeof showFloatingText === "function") showFloatingText("Нужно мастерство 5★!", "#ff3333");
         return false;
     }
-    if(typeof arenaPhase!=="undefined"&&arenaPhase==="attack"&&!test)return false;
-    if(_superState.johnnyTuskEscape||Date.now()<Number(_superState.johnnyTuskEscapeCooldownUntil||0))return false;
-    var x=Number(c.getHeartX())||200,y=Number(c.getHeartY())||400,b=MB_JOHNNY_TUSK_ESCAPE_BOUNDS;
-    var sides=[{side:"left",d:Math.abs(x-b.left)},{side:"right",d:Math.abs(b.right-x)},{side:"top",d:Math.abs(y-b.top)},{side:"bottom",d:Math.abs(b.bottom-y)}];
-    sides.sort(function(a,b){return a.d-b.d;});
-    var side=sides[0].side;
-    var center=side==="left"||side==="right"?Math.max(b.top+70,Math.min(b.bottom-70,y)):Math.max(b.left+70,Math.min(b.right-70,x));
-    var now=Date.now();
-    _superState.johnnyTuskEscape={contextType:"arena",phase:"opening",side:side,gateCenter:center,startedAt:now,openedAt:now+720,entryDeadline:now+6500,outsideUntil:0,returnAt:0,closingAt:0};
-    _superState.johnnyTuskEscapeCooldownUntil=now+MB_JOHNNY_TUSK_ESCAPE_COOLDOWN_MS;
+    if (bossType === null && typeof arenaPhase !== "undefined" && arenaPhase === "attack" && !testUltimate) return false;
+    if (_superState.johnnyTuskEscape ||
+        Date.now() < Number(_superState.johnnyTuskEscapeCooldownUntil || 0)) return false;
+
+    var radius = Math.max(4, Number(context.getHeartSize && context.getHeartSize()) || 12);
+    var bounds = mbJohnnyTuskEscapeGetBounds(context, radius);
+    if (!bounds) return false;
+
+    var x = Number(context.getHeartX()) || 200;
+    var y = Number(context.getHeartY()) || 400;
+    var sides = [
+        { side: "left", distance: Math.abs(x - bounds.left) },
+        { side: "right", distance: Math.abs(bounds.right - x) },
+        { side: "top", distance: Math.abs(y - bounds.top) },
+        { side: "bottom", distance: Math.abs(bounds.bottom - y) }
+    ];
+
+    // Во второй фазе Путеводной звезды движение только горизонтальное.
+    if (context.type === "waystar" && typeof waystarState !== "undefined" && waystarState === "phase2") {
+        sides = sides.filter(function (entry) {
+            return entry.side === "left" || entry.side === "right";
+        });
+    }
+
+    sides.sort(function (a, b) { return a.distance - b.distance; });
+    var side = sides[0].side;
+    var gateCenter = side === "left" || side === "right"
+        ? mbJohnnyTuskEscapeClamp(
+            y,
+            bounds.top + MB_JOHNNY_TUSK_ESCAPE_GATE_HALF + radius,
+            bounds.bottom - MB_JOHNNY_TUSK_ESCAPE_GATE_HALF - radius
+        )
+        : mbJohnnyTuskEscapeClamp(
+            x,
+            bounds.left + MB_JOHNNY_TUSK_ESCAPE_GATE_HALF + radius,
+            bounds.right - MB_JOHNNY_TUSK_ESCAPE_GATE_HALF - radius
+        );
+
+    var now = Date.now();
+    _superState.johnnyTuskEscape = {
+        contextType: String(context.type || "arena"),
+        phase: "opening",
+        side: side,
+        gateCenter: gateCenter,
+        startedAt: now,
+        bounds: bounds
+    };
+    _superState.johnnyTuskEscapeCooldownUntil = now + MB_JOHNNY_TUSK_ESCAPE_COOLDOWN_MS;
     mbJohnnyTuskEscapePlaySound();
-    if(typeof updateSuperButton==="function")updateSuperButton();
+    if (typeof updateSuperButton === "function") updateSuperButton();
     return true;
 }
-window.MBUseJohnnyTuskEscape=useJohnnyTuskEscape;
+window.MBUseJohnnyTuskEscape = useJohnnyTuskEscape;
 
-function tickJohnnyTuskEscape(c) {
-    var s=_superState&&_superState.johnnyTuskEscape;if(!s)return;
-    c = c && c.type === "arena" ? c : mbJohnnyTuskEscapeGetArenaContext();
-    if(!c||!mbJohnnyTuskEscapeIsArenaActive()){_superState.johnnyTuskEscape=null;return;}
-    var now=Date.now(),out=mbJohnnyTuskEscapeOutsideAt(c.getHeartX(),c.getHeartY());
-    if(s.phase==="opening"&&now>=s.openedAt)s.phase="ready";
-    if(s.phase==="ready"){if(out){s.phase="outside";s.outsideUntil=now+MB_JOHNNY_TUSK_ESCAPE_DURATION_MS;}else if(now>=s.entryDeadline){s.phase="closing";s.closingAt=now;}}
-    else if(s.phase==="outside"&&now>=s.outsideUntil){s.phase="return";s.returnAt=now+460;}
-    else if(s.phase==="return"&&now>=s.returnAt){
-        var b=MB_JOHNNY_TUSK_ESCAPE_BOUNDS,r=Math.max(4,Number(c.getHeartSize())||12),x=s.gateCenter,y=s.gateCenter;
-        if(s.side==="left")x=b.left+r+15;else if(s.side==="right")x=b.right-r-15;
-        if(s.side==="top")y=b.top+r+15;else if(s.side==="bottom")y=b.bottom-r-15;
-        c.setHeartX(x);c.setHeartY(y);
-        if(typeof heart!=="undefined"&&heart){heart.vx=0;heart.vy=0;}
-        s.phase="closing";s.closingAt=now;
-    }else if(s.phase==="closing"&&now-s.closingAt>=520){_superState.johnnyTuskEscape=null;if(typeof updateSuperButton==="function")updateSuperButton();}
+function tickJohnnyTuskEscape(context) {
+    var state = _superState && _superState.johnnyTuskEscape;
+    if (!state) return;
+    if (!context || String(context.type || "arena") !== state.contextType || !isJohnnyAct4CurrentMain()) {
+        _superState.johnnyTuskEscape = null;
+        return;
+    }
+    if (state.phase === "opening" && Date.now() - state.startedAt >= 260) {
+        state.phase = "open";
+    }
 }
-function renderJohnnyTuskEscape(c,ctxB) {
-    var s=_superState&&_superState.johnnyTuskEscape;
-    ctxB = ctxB && ctxB.type === "arena" ? ctxB : mbJohnnyTuskEscapeGetArenaContext();
-    if(!c||!ctxB||!s||s.contextType!=="arena"||!mbJohnnyTuskEscapeIsArenaActive())return;
-    var b=MB_JOHNNY_TUSK_ESCAPE_BOUNDS,now=Date.now(),t=1;
-    if(s.phase==="opening")t=Math.max(0,Math.min(1,(now-s.startedAt)/720));
-    if(s.phase==="closing")t=1-Math.max(0,Math.min(1,(now-s.closingAt)/520));
-    t=t*t*(3-2*t);
-    var v=s.side==="left"||s.side==="right",h=MB_JOHNNY_TUSK_ESCAPE_GATE_HALF,gh=(s.phase==="opening"||s.phase==="closing")?h*t:h;
-    var ex=s.side==="left"?b.left:b.right,ey=s.side==="top"?b.top:b.bottom;
-    var px=v?ex+(s.side==="left"?-62:62)*t:s.gateCenter,py=v?s.gateCenter:ey+(s.side==="top"?-62:62)*t;
-    c.save();c.globalCompositeOperation="lighter";c.globalAlpha=.18;c.fillStyle="#397ca6";
-    c.fillRect(0,0,400,b.top);c.fillRect(0,b.bottom,400,500-b.bottom);c.fillRect(0,b.top,b.left,b.bottom-b.top);c.fillRect(b.right,b.top,400-b.right,b.bottom-b.top);
-    function wall(vertical,edge,start,end,gap,center){
-        c.beginPath();
-        if(vertical){c.moveTo(edge,start);if(gap){c.lineTo(edge,center-gap);c.moveTo(edge,center+gap);}c.lineTo(edge,end);}
-        else{c.moveTo(start,edge);if(gap){c.lineTo(center-gap,edge);c.moveTo(center+gap,edge);}c.lineTo(end,edge);}
-        c.stroke();
-    }
-    c.globalAlpha=.92;c.strokeStyle="#71ddff";c.shadowColor="#3fc8ff";c.shadowBlur=10;c.lineWidth=4;c.lineCap="round";
-    wall(true,b.left,b.top,b.bottom,s.side==="left"?gh:0,s.gateCenter);wall(true,b.right,b.top,b.bottom,s.side==="right"?gh:0,s.gateCenter);
-    wall(false,b.top,b.left,b.right,s.side==="top"?gh:0,s.gateCenter);wall(false,b.bottom,b.left,b.right,s.side==="bottom"?gh:0,s.gateCenter);
-    c.save();c.translate(px,py);c.globalAlpha=.9*t;c.fillStyle="#20698f";c.strokeStyle="#b8f4ff";c.lineWidth=2;
-    if(v){c.fillRect(-6,-h,12,h*2);c.strokeRect(-6,-h,12,h*2);}else{c.fillRect(-h,-6,h*2,12);c.strokeRect(-h,-6,h*2,12);}c.restore();
-    if(s.phase==="opening"||(s.phase==="ready"&&now<s.openedAt+650)){
-        var mx=v?(s.side==="left"?b.left+34:b.right-34):s.gateCenter,my=v?s.gateCenter:(s.side==="top"?b.top+48:b.bottom-48);
-        var img=typeof window.getPreloadedImage==="function"?window.getPreloadedImage("johnnyTuskAct4EscapeModel",encodeURI("Model/Без названия29_20270101151713.png")):null;
-        c.save();c.globalAlpha=s.phase==="opening"?.95:Math.max(0,.95-(now-s.openedAt-650)/650);c.translate(mx,my);if(s.side==="right")c.scale(-1,1);
-        if(img&&img.complete&&Number(img.naturalWidth||img.width)>0){var ih=112,iw=Math.min(92,ih*Number(img.naturalWidth)/Math.max(1,Number(img.naturalHeight)));c.drawImage(img,-iw/2,-ih/2,iw,ih);}
-        else{c.fillStyle="#b9edff";c.strokeStyle="#3a9dcc";c.beginPath();c.arc(0,-28,10,0,Math.PI*2);c.fill();c.stroke();c.fillRect(-9,-17,18,30);c.strokeRect(-9,-17,18,30);}
-        c.restore();
-    }
-    if(s.phase==="return"){
-        var x=Number(ctxB.getHeartX())||200,y=Number(ctxB.getHeartY())||400;
-        c.save();c.globalAlpha=.95;c.strokeStyle="#9beaff";c.shadowColor="#4bbdff";c.shadowBlur=18;c.lineWidth=2.5;
-        for(var i=0;i<3;i++){c.beginPath();c.ellipse(x,y,18+i*8,25+i*8,i*.24+performance.now()/650,0,Math.PI*2);c.stroke();}
-        c.translate(x+28,y-5);
-        var act3Pulse=1+Math.sin(performance.now()/70)*.045;
-        c.scale(act3Pulse,act3Pulse);
-        var act3Image=typeof window.getPreloadedImage==="function"
-            ? window.getPreloadedImage("johnnyTuskAct3ReturnModel",encodeURI("Model/Без названия29_20270101154329.png"))
-            : null;
-        if(act3Image&&act3Image.complete&&Number(act3Image.naturalWidth||act3Image.width)>0){
-            var act3Height=58;
-            var act3Width=Math.min(62,act3Height*Number(act3Image.naturalWidth)/Math.max(1,Number(act3Image.naturalHeight)));
-            c.shadowColor="#75dfff";c.shadowBlur=10;
-            c.drawImage(act3Image,-act3Width/2,-act3Height/2,act3Width,act3Height);
-        }else{
-            c.strokeStyle="#9beaff";c.shadowColor="#4bbdff";c.shadowBlur=10;c.lineWidth=2;
-            c.beginPath();c.ellipse(0,0,15,22,0,0,Math.PI*2);c.stroke();
+
+function renderJohnnyTuskEscape(canvasContext, context) {
+    var state = _superState && _superState.johnnyTuskEscape;
+    if (!canvasContext || !context || !state ||
+        String(context.type || "arena") !== state.contextType ||
+        state.phase === "escaped" || !isJohnnyAct4CurrentMain()) return;
+
+    var radius = Math.max(4, Number(context.getHeartSize && context.getHeartSize()) || 12);
+    var bounds = mbJohnnyTuskEscapeGetBounds(context, radius) || state.bounds;
+    if (!bounds) return;
+
+    var now = Date.now();
+    var progress = state.phase === "opening"
+        ? Math.max(0, Math.min(1, (now - state.startedAt) / 260))
+        : 1;
+    progress = progress * progress * (3 - 2 * progress);
+    var halfGap = MB_JOHNNY_TUSK_ESCAPE_GATE_HALF * progress;
+
+    function drawEdge(vertical, edge, start, end, gap, center) {
+        canvasContext.beginPath();
+        if (vertical) {
+            canvasContext.moveTo(edge, start);
+            if (gap > 0) {
+                canvasContext.lineTo(edge, center - gap);
+                canvasContext.moveTo(edge, center + gap);
+            }
+            canvasContext.lineTo(edge, end);
+        } else {
+            canvasContext.moveTo(start, edge);
+            if (gap > 0) {
+                canvasContext.lineTo(center - gap, edge);
+                canvasContext.moveTo(center + gap, edge);
+            }
+            canvasContext.lineTo(end, edge);
         }
-        c.restore();
+        canvasContext.stroke();
     }
-    c.restore();
-}
 
+    canvasContext.save();
+    canvasContext.globalCompositeOperation = "lighter";
+    canvasContext.globalAlpha = 0.92;
+    canvasContext.strokeStyle = "#71ddff";
+    canvasContext.shadowColor = "#3fc8ff";
+    canvasContext.shadowBlur = 7;
+    canvasContext.lineWidth = 3;
+    canvasContext.lineCap = "round";
+    drawEdge(true, bounds.left, bounds.top, bounds.bottom, state.side === "left" ? halfGap : 0, state.gateCenter);
+    drawEdge(true, bounds.right, bounds.top, bounds.bottom, state.side === "right" ? halfGap : 0, state.gateCenter);
+    drawEdge(false, bounds.top, bounds.left, bounds.right, state.side === "top" ? halfGap : 0, state.gateCenter);
+    drawEdge(false, bounds.bottom, bounds.left, bounds.right, state.side === "bottom" ? halfGap : 0, state.gateCenter);
+    canvasContext.restore();
+}
 
 function renderJohnnyTuskEffects(targetCtx, ctxB) {
     if (!targetCtx || !ctxB) return;
