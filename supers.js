@@ -7485,6 +7485,7 @@ var MB_JOHNNY_TUSK_ESCAPE_COOLDOWN_MS = 45000;
 var MB_JOHNNY_TUSK_ESCAPE_OPENING_MS = 780;
 var MB_JOHNNY_TUSK_OUTSIDE_LIMIT_MS = 4000;
 var MB_JOHNNY_TUSK_ACT3_TELEPORT_WINDUP_MS = 500;
+var MB_JOHNNY_TUSK_OUTSIDE_DEPTH = 120;
 var MB_JOHNNY_TUSK_ESCAPE_GATE_HALF = 48;
 
 function mbJohnnyTuskEscapeGetContext() {
@@ -7627,8 +7628,8 @@ window.MBJohnnyTuskEscapeClampPositionForContext = function (contextType, x, y, 
             py = mbJohnnyTuskEscapeClamp(py, b.top + r, b.bottom - r);
             if (outside) {
                 px = side === "left"
-                    ? mbJohnnyTuskEscapeClamp(px, outerInset, b.left - 0.5)
-                    : mbJohnnyTuskEscapeClamp(px, b.right + 0.5, 400 - outerInset);
+                    ? mbJohnnyTuskEscapeClamp(px, -MB_JOHNNY_TUSK_OUTSIDE_DEPTH, b.left - 0.5)
+                    : mbJohnnyTuskEscapeClamp(px, b.right + 0.5, 400 + MB_JOHNNY_TUSK_OUTSIDE_DEPTH);
             } else if (inside && withinGate) {
                 mbJohnnyTuskEscapeReopenGate(state);
                 px = mbJohnnyTuskEscapeClamp(px, b.left, b.right);
@@ -7640,8 +7641,8 @@ window.MBJohnnyTuskEscapeClampPositionForContext = function (contextType, x, y, 
             px = mbJohnnyTuskEscapeClamp(px, b.left + r, b.right - r);
             if (outside) {
                 py = side === "top"
-                    ? mbJohnnyTuskEscapeClamp(py, outerInset, b.top - 0.5)
-                    : mbJohnnyTuskEscapeClamp(py, b.bottom + 0.5, 500 - outerInset);
+                    ? mbJohnnyTuskEscapeClamp(py, -MB_JOHNNY_TUSK_OUTSIDE_DEPTH, b.top - 0.5)
+                    : mbJohnnyTuskEscapeClamp(py, b.bottom + 0.5, 500 + MB_JOHNNY_TUSK_OUTSIDE_DEPTH);
             } else if (inside && withinGate) {
                 mbJohnnyTuskEscapeReopenGate(state);
                 py = mbJohnnyTuskEscapeClamp(py, b.top, b.bottom);
@@ -8214,6 +8215,13 @@ function mbJohnnyTuskEscapeDrawAct3Teleport(ctx, state, ctxB) {
 
     var playerX = Number(ctxB.getHeartX()) || 200;
     var playerY = Number(ctxB.getHeartY()) || 400;
+    var visiblePosition = window.MBJohnnyTuskEscapeGetVisiblePlayerPosition(
+        state.contextType, playerX, playerY, Number(ctxB.getHeartSize && ctxB.getHeartSize()) || 12
+    );
+    if (visiblePosition) {
+        playerX = visiblePosition.x;
+        playerY = visiblePosition.y;
+    }
     var elapsed = Math.max(0, Date.now() - Number(state.returnStartedAt || Date.now()));
     var progress = Math.max(0, Math.min(1, elapsed / MB_JOHNNY_TUSK_ACT3_TELEPORT_WINDUP_MS));
     var fadeIn = Math.min(1, progress * 5);
@@ -8268,13 +8276,32 @@ window.MBJohnnyTuskEscapeNeedsForeground = function (contextType) {
 };
 
 // Рисует Джонни последним поверх затемняющих слоёв внешней области.
+window.MBJohnnyTuskEscapeGetVisiblePlayerPosition = function (contextType, x, y, radius) {
+    var state = _superState && _superState.johnnyTuskEscape;
+    if (!state || state.contextType !== String(contextType || "") ||
+        (state.phase !== "escaped" && state.phase !== "returning")) return { x: x, y: y };
+    var r = Math.max(4, Number(radius) || 12);
+    var visibleX = Number(x), visibleY = Number(y);
+    if (!Number.isFinite(visibleX) || !Number.isFinite(visibleY)) return null;
+    if (state.side === "left") visibleX = Math.max(r + 2, visibleX);
+    else if (state.side === "right") visibleX = Math.min(400 - r - 2, visibleX);
+    else if (state.side === "top") visibleY = Math.max(r + 2, visibleY);
+    else visibleY = Math.min(500 - r - 2, visibleY);
+    return { x: visibleX, y: visibleY };
+};
+
 window.MBDrawJohnnyTuskEscapePlayerOverlay = function (targetCtx, contextType) {
     if (!targetCtx || !window.MBJohnnyTuskEscapeNeedsForeground(contextType)) return false;
     var context = typeof getBossContext === "function" ? getBossContext() : null;
     if (!context || context.type !== String(contextType || "")) return false;
     var x = Number(context.getHeartX()), y = Number(context.getHeartY());
     var size = Math.max(5, Number(context.getHeartSize && context.getHeartSize()) || 12);
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+    var visiblePosition = window.MBJohnnyTuskEscapeGetVisiblePlayerPosition(
+        contextType, x, y, size
+    );
+    if (!visiblePosition) return false;
+    x = visiblePosition.x;
+    y = visiblePosition.y;
 
     targetCtx.save();
     targetCtx.globalAlpha = 1;
