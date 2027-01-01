@@ -7524,11 +7524,22 @@ function renderJohnnyTuskEscape(c,ctxB) {
         var x=Number(ctxB.getHeartX())||200,y=Number(ctxB.getHeartY())||400;
         c.save();c.globalAlpha=.95;c.strokeStyle="#9beaff";c.shadowColor="#4bbdff";c.shadowBlur=18;c.lineWidth=2.5;
         for(var i=0;i<3;i++){c.beginPath();c.ellipse(x,y,18+i*8,25+i*8,i*.24+performance.now()/650,0,Math.PI*2);c.stroke();}
-        c.translate(x+28,y-5);c.scale(1+Math.sin(performance.now()/70)*.055,1+Math.sin(performance.now()/70)*.055);
-        c.fillStyle="#4c9fce";c.strokeStyle="#d9f8ff";c.beginPath();c.moveTo(-5,-24);c.lineTo(-10,-31);c.lineTo(-5,-30);c.lineTo(0,-38);c.lineTo(5,-30);c.lineTo(11,-32);c.lineTo(7,-23);c.closePath();c.fill();c.stroke();
-        c.beginPath();c.ellipse(0,-22,8,8,0,0,Math.PI*2);c.fillStyle="#b9edff";c.fill();
-        c.fillStyle="#3678a9";c.fillRect(-8,-14,16,20);c.strokeRect(-8,-14,16,20);
-        c.beginPath();c.moveTo(-7,-10);c.lineTo(-17,1);c.lineTo(-12,5);c.moveTo(7,-10);c.lineTo(16,0);c.lineTo(12,5);c.moveTo(-5,5);c.lineTo(-7,18);c.lineTo(-12,24);c.moveTo(5,5);c.lineTo(7,18);c.lineTo(12,24);c.stroke();c.restore();
+        c.translate(x+28,y-5);
+        var act3Pulse=1+Math.sin(performance.now()/70)*.045;
+        c.scale(act3Pulse,act3Pulse);
+        var act3Image=typeof window.getPreloadedImage==="function"
+            ? window.getPreloadedImage("johnnyTuskAct3ReturnModel",encodeURI("Model/Без названия29_20270101154329.png"))
+            : null;
+        if(act3Image&&act3Image.complete&&Number(act3Image.naturalWidth||act3Image.width)>0){
+            var act3Height=58;
+            var act3Width=Math.min(62,act3Height*Number(act3Image.naturalWidth)/Math.max(1,Number(act3Image.naturalHeight)));
+            c.shadowColor="#75dfff";c.shadowBlur=10;
+            c.drawImage(act3Image,-act3Width/2,-act3Height/2,act3Width,act3Height);
+        }else{
+            c.strokeStyle="#9beaff";c.shadowColor="#4bbdff";c.shadowBlur=10;c.lineWidth=2;
+            c.beginPath();c.ellipse(0,0,15,22,0,0,Math.PI*2);c.stroke();
+        }
+        c.restore();
     }
     c.restore();
 }
