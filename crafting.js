@@ -975,6 +975,7 @@
                 html += '<div style="font-weight:900;font-size:13px;">' + item.icon + ' ' + item.name + '</div>';
                 html += '<div class="rarity-tag ' + item.rarityClass + '" style="margin:4px 0;font-size:10px;display:inline-block;">' + item.rarity + '</div>';
                 if (item.damageMult) html += '<div style="font-size:10px;color:#aaa;">💪 x' + item.damageMult + ' | ⚡ ' + item.shootRate + '</div>';
+                if (item.fixedShootRate === true) html += '<div style="font-size:10px;color:#cbd5e1;margin-top:3px;">⏱️ Выстрел раз в 0,5 сек · ↩️ 2–5 рикошетов · 💥 сильный отброс</div>';
                 html += '</div>';
                 html += '<div style="display:flex;gap:4px;">';
                 html += '<button class="btn btn-primary" style="padding:5px 10px;font-size:11px;" onclick="equipFromStorage(' + item.uid + ',\'' + (currentEquipTab === "weapons" ? "weapon" : "armor") + '\')">⚔️ Надеть</button>';
@@ -1143,6 +1144,37 @@
     window.setEquipmentData = function(data) { equipment = data || { weapon: null, armor: null }; };
     window.getWeaponStorage = function() { return weaponStorage; };
     window.getArmorStorage = function() { return armorStorage; };
+
+    // Выдача промокодного оружия прямо в хранилище экипировки.
+    window.addWeaponToStorage = function(weaponId) {
+        if (weaponId !== "steel_ball") return false;
+        var alreadyOwned = (equipment.weapon && equipment.weapon.id === "steel_ball") ||
+            weaponStorage.some(function(item) { return item && item.id === "steel_ball"; });
+        if (alreadyOwned) return false;
+
+        var item = {
+            id: "steel_ball",
+            name: "Стальной шар",
+            icon: "⚙️",
+            rarity: "Легендарная",
+            rarityClass: "legendary",
+            tier: 5,
+            damageMult: 1.5,
+            shootRate: 30,
+            bullets: 1,
+            fixedShootRate: true,
+            isSteelBall: true,
+            knockback: 36,
+            desc: "Легендарное оружие. Выстрел раз в 0,5 секунды. Шар рикошетит от стен арены 2–5 раз, после чего продолжает полёт без новых отскоков. При попадании сильно отбрасывает цель."
+        };
+        item.uid = Date.now() + Math.random() + Math.random();
+        item.craftedAt = Date.now();
+        weaponStorage.push(item);
+        saveCraftingData();
+        if (typeof renderInventory === "function") renderInventory();
+        if (typeof updatePlayerStats === "function") { try { updatePlayerStats(); } catch (_e) {} }
+        return true;
+    };
 
     window.saveEquipmentBeforeRebirth = saveEquipmentBeforeRebirth;
     window.restoreEquipmentAfterRebirth = restoreEquipmentAfterRebirth;
