@@ -5191,7 +5191,7 @@ window.MBGetLivingStoneSteelBallSkillState = function () {
     if (!livingStoneActive) return null;
     var stateName = String(livingStoneState || "");
     return {
-        id: "livingStone",
+        id: "livingStone:" + String(livingStoneEncounterGeneration),
         bullets: livingStoneBullets,
         playerX: Number(livingStonePlayer && livingStonePlayer.x) || 200,
         playerY: Number(livingStonePlayer && livingStonePlayer.y) || 450,
