@@ -7768,57 +7768,66 @@ function tickJohnnyTuskEscape(context) {
     }
 }
 
-function renderJohnnyTuskEscape(canvasContext, context) {
+window.MBJohnnyTuskEscapeStrokeBorder = function (ctx, contextType, x, y, width, height) {
+    if (!ctx) return;
     var state = _superState && _superState.johnnyTuskEscape;
-    if (!canvasContext || !context || !state ||
-        String(context.type || "arena") !== state.contextType ||
-        !isJohnnyAct4CurrentMain()) return;
+    if (!state || state.contextType !== String(contextType || "") ||
+        !isJohnnyAct4CurrentMain() ||
+        ["opening", "open", "escaped"].indexOf(state.phase) < 0) {
+        ctx.strokeRect(x, y, width, height);
+        return;
+    }
 
-    var radius = Math.max(4, Number(context.getHeartSize && context.getHeartSize()) || 12);
-    var bounds = mbJohnnyTuskEscapeGetBounds(context, radius) || state.bounds;
-    if (!bounds) return;
-
-    var now = Date.now();
     var progress = state.phase === "opening"
-        ? Math.max(0, Math.min(1, (now - state.startedAt) / 260))
+        ? Math.max(0, Math.min(1, (Date.now() - state.startedAt) / 260))
         : 1;
     progress = progress * progress * (3 - 2 * progress);
     var halfGap = MB_JOHNNY_TUSK_ESCAPE_GATE_HALF * progress;
-
-    function drawEdge(vertical, edge, start, end, gap, center) {
-        canvasContext.beginPath();
-        if (vertical) {
-            canvasContext.moveTo(edge, start);
-            if (gap > 0) {
-                canvasContext.lineTo(edge, center - gap);
-                canvasContext.moveTo(edge, center + gap);
-            }
-            canvasContext.lineTo(edge, end);
-        } else {
-            canvasContext.moveTo(start, edge);
-            if (gap > 0) {
-                canvasContext.lineTo(center - gap, edge);
-                canvasContext.moveTo(center + gap, edge);
-            }
-            canvasContext.lineTo(end, edge);
-        }
-        canvasContext.stroke();
+    if (halfGap < 0.5) {
+        ctx.strokeRect(x, y, width, height);
+        return;
     }
 
-    canvasContext.save();
-    canvasContext.globalCompositeOperation = "lighter";
-    canvasContext.globalAlpha = 0.92;
-    canvasContext.strokeStyle = "#71ddff";
-    canvasContext.shadowColor = "#3fc8ff";
-    canvasContext.shadowBlur = 7;
-    canvasContext.lineWidth = 3;
-    canvasContext.lineCap = "round";
-    drawEdge(true, bounds.left, bounds.top, bounds.bottom, state.side === "left" ? halfGap : 0, state.gateCenter);
-    drawEdge(true, bounds.right, bounds.top, bounds.bottom, state.side === "right" ? halfGap : 0, state.gateCenter);
-    drawEdge(false, bounds.top, bounds.left, bounds.right, state.side === "top" ? halfGap : 0, state.gateCenter);
-    drawEdge(false, bounds.bottom, bounds.left, bounds.right, state.side === "bottom" ? halfGap : 0, state.gateCenter);
-    canvasContext.restore();
-}
+    var left = x, right = x + width, top = y, bottom = y + height;
+    var center = Number(state.gateCenter) || 0;
+    ctx.beginPath();
+
+    function horizontalLine(edgeY, gapActive) {
+        if (gapActive) {
+            var gapCenter = Math.max(left + halfGap, Math.min(right - halfGap, center));
+            ctx.moveTo(left, edgeY);
+            ctx.lineTo(gapCenter - halfGap, edgeY);
+            ctx.moveTo(gapCenter + halfGap, edgeY);
+            ctx.lineTo(right, edgeY);
+        } else {
+            ctx.moveTo(left, edgeY);
+            ctx.lineTo(right, edgeY);
+        }
+    }
+
+    function verticalLine(edgeX, gapActive) {
+        if (gapActive) {
+            var gapCenter = Math.max(top + halfGap, Math.min(bottom - halfGap, center));
+            ctx.moveTo(edgeX, top);
+            ctx.lineTo(edgeX, gapCenter - halfGap);
+            ctx.moveTo(edgeX, gapCenter + halfGap);
+            ctx.lineTo(edgeX, bottom);
+        } else {
+            ctx.moveTo(edgeX, top);
+            ctx.lineTo(edgeX, bottom);
+        }
+    }
+
+    horizontalLine(top, state.side === "top");
+    horizontalLine(bottom, state.side === "bottom");
+    verticalLine(left, state.side === "left");
+    verticalLine(right, state.side === "right");
+    ctx.stroke();
+};
+
+// Дыра прорезается в уже существующей рамке конкретной арены.
+// Отдельную рамку или дополнительную зону навык не рисует.
+function renderJohnnyTuskEscape() {}
 
 function renderJohnnyTuskEffects(targetCtx, ctxB) {
     if (!targetCtx || !ctxB) return;
