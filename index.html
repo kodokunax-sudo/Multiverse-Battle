@@ -2100,6 +2100,11 @@
                     <div id="fightResult" style="margin-top:12px;font-weight:900;text-align:center;min-height:24px;font-size:16px;"></div>
                 </div>
                 <div class="card"><div class="card-title">💀 Поражения</div><div id="fightHistory" style="max-height:120px;overflow-y:auto;font-size:12px;font-weight:600;padding-right:5px;"></div></div>
+                <div id="mbJeppeQuestArea" class="card" style="display:none;margin-top:14px;border:1px solid rgba(198,180,132,.42);background:linear-gradient(145deg,rgba(50,43,31,.38),rgba(13,15,27,.94));">
+                    <div class="card-title" style="border-color:#c6b484;color:#e8d9b4;">✉️ Квест: Стальной шар</div>
+                    <div id="mbJeppeQuestStatus" style="font-size:13px;line-height:1.55;color:#c8c0af;margin-bottom:10px;"></div>
+                    <button id="mbJeppeQuestButton" type="button" class="btn btn-primary" style="display:none;width:100%;padding:12px;font-size:15px;background:linear-gradient(120deg,#88744d,#d0b77d);border:1px solid #e4d1a4;color:#171717;font-weight:900;">Найти Джеппели</button>
+                </div>
             </div>
             <div id="afkSubTab" class="sub-tab-content">
                 <div class="card"><div class="card-title">💤 АФК Фарм</div><div style="background:rgba(0,0,0,0.3);border-radius:16px;padding:20px;text-align:center;font-weight:800;font-size:15px;"><div>Статус: <span id="afkStatus" class="afk-inactive">Неактивен</span></div><div style="margin:10px 0;">Волна: <span id="afkWave" style="color:var(--gold);">1</span> | Прошло: <span id="afkWavesCompleted" style="color:var(--gold);">0</span></div><button id="toggleAfkBtn" class="btn btn-primary" style="margin-top:10px;width:100%;padding:12px;font-size:16px;">▶ Запустить</button></div></div>
@@ -3065,7 +3070,7 @@
 <script src="daily.js?v=10" defer></script>
 <script src="pass.js?v=20" defer></script>
 <script src="dandy.js?v=9" defer></script>
-<script src="game.js?v=284" defer></script>
+<script src="game.js?v=285" defer></script>
 <script src="battle.js?v=118" defer></script>
 <script src="supers.js?v=218" defer></script>
 <script src="anti_spiral_void_skill.js?v=21" defer></script>
@@ -3081,11 +3086,12 @@
 <script src="roger_whitebeard_boss.js?v=117" defer></script>
 <script src="anti_spiral_dream_cinematic.js?v=9" defer></script>
 <script src="anti_spiral_boss.js?v=164" defer></script>
-<script src="inventory.js?v=22" defer></script>
+<script src="inventory.js?v=23" defer></script>
 <script src="cooking_minigame.js?v=6" defer></script>
 <script src="crafting.js?v=16" defer></script>
 <script src="equipment_combat.js?v=22" defer></script>
-<script src="ui.js?v=96" defer></script>
+<script src="ui.js?v=97" defer></script>
+<script src="jeppe_quest.js?v=1" defer></script>
 <script src="auto_clicker.js?v=25" defer></script>
 <script src="gurren_progression.js?v=23" defer></script>
 <script src="patches.js?v=10" defer></script>
@@ -3116,7 +3122,7 @@
 <script src="pucci_made_in_heaven.js?v=12" defer></script>
     <script src="optional-integrations.js?v=47" defer></script>
     <script src="hitbox_debug.js?v=14" defer></script>
-<script src="kaido_boss.js?v=85" defer></script>
+<script src="kaido_boss.js?v=86" defer></script>
 <script src="super_icons.js?v=30" defer></script>
 <div id="mbEpilepsyWarning" role="dialog" aria-modal="true" aria-labelledby="mbEpilepsyTitle">
     <div class="mb-warning-card">
