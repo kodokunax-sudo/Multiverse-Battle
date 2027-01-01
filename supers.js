@@ -5339,6 +5339,7 @@ function updateSuperButton() {
         });
         return;
     }
+    updateJohnnyTuskEscapeButton();
     var btn = document.getElementById("superBtn");
     var btn2 = document.getElementById("superBtn2");
     var btnDeact = document.getElementById("superBtnDeactivate");
@@ -7441,6 +7442,36 @@ window.MBGetJohnnyTuskEscapeUiState=function() {
     var s=_superState&&_superState.johnnyTuskEscape;
     return{available:mbJohnnyTuskEscapeIsArenaActive(),active:!!s,phase:s?s.phase:"",cooldownMs:Math.max(0,Number(_superState.johnnyTuskEscapeCooldownUntil||0)-Date.now())};
 };
+
+// Independent Tusk ACT4 skill UI. This does not use or query the stand-user system.
+function updateJohnnyTuskEscapeButton() {
+    var button = document.getElementById("johnnyTuskEscapeBtn");
+    if (!button) return;
+    var nailButton = document.getElementById("superBtn");
+    if (nailButton && nailButton.parentNode &&
+        (button.parentNode !== nailButton.parentNode || nailButton.nextSibling !== button)) {
+        nailButton.parentNode.insertBefore(button, nailButton.nextSibling);
+    }
+    var ui = window.MBGetJohnnyTuskEscapeUiState();
+    var show = !!(isJohnnyAct4CurrentMain() && ui.available);
+    var cooldown = Math.max(0, Number(ui.cooldownMs) || 0);
+    var active = !!ui.active;
+    var phaseAttack = typeof arenaPhase !== "undefined" && arenaPhase === "attack";
+    var mobile = !!(window.matchMedia &&
+        window.matchMedia("(max-width: 820px), (pointer: coarse)").matches);
+    button.style.display = show ? "block" : "none";
+    button.disabled = !show || active || cooldown > 0 || phaseAttack;
+    button.textContent = cooldown > 0
+        ? "⏳ ВЫХОД · " + Math.ceil(cooldown / 1000) + "с"
+        : (active ? "🌀 ПРОХОД ОТКРЫТ" :
+            (mobile ? "🌀 ВЫХОД ЗА ПРЕДЕЛЫ" : "🌀 ВЫХОД ЗА ПРЕДЕЛЫ [R]"));
+    button.title = "Отдельный навык Tusk ACT4: открывает проход за пределы арены. Перезарядка 45 секунд.";
+    button.style.background = button.disabled
+        ? "linear-gradient(135deg,#40576b,#263744)"
+        : "linear-gradient(135deg,#1d8eb3,#344c91)";
+    button.style.animation = button.disabled ? "none" : "superPulse 2s infinite";
+}
+window.MBUpdateJohnnyTuskEscapeButton = updateJohnnyTuskEscapeButton;
 function mbJohnnyTuskEscapePlaySound() {
     try {
         if(!window.__mbJohnnyTuskEscapeAudio){window.__mbJohnnyTuskEscapeAudio=new Audio("sound/tusk-chimimi.mp3");window.__mbJohnnyTuskEscapeAudio.preload="auto";}
@@ -7457,7 +7488,6 @@ function useJohnnyTuskEscape() {
     if(!mbJohnnyTuskEscapeIsArenaActive())return false;
     var c=getBossContext(),test=!!(window.__mbBossTestMode&&window.__mbBossTestAbilityMode==="ultimate");
     if(typeof arenaPhase!=="undefined"&&arenaPhase==="attack"&&!test)return false;
-    var card=getMainCard();
     if(_superState.johnnyTuskEscape||Date.now()<Number(_superState.johnnyTuskEscapeCooldownUntil||0))return false;
     var x=Number(c.getHeartX())||200,y=Number(c.getHeartY())||400,b=MB_JOHNNY_TUSK_ESCAPE_BOUNDS;
     var sides=[{side:"left",d:Math.abs(x-b.left)},{side:"right",d:Math.abs(b.right-x)},{side:"top",d:Math.abs(y-b.top)},{side:"bottom",d:Math.abs(b.bottom-y)}];
@@ -9797,6 +9827,7 @@ function renderSuperVisuals(renderContext) {
 
 setInterval(function() {
     try {
+        updateJohnnyTuskEscapeButton();
         var bossType = isUniqueBossActive();
         if (bossType) {
             if (window._uniqueSuperBossId !== bossType) {
