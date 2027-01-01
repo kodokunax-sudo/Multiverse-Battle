@@ -695,8 +695,9 @@
         });
     }
 
-    // Золотой шар проходит через открытый разлом Tusk Act 4. Если разлом закроется,
-    // пока шар снаружи, снаряд останется за ареной до завершения боя.
+    // Золотой шар не уходит вслед за игроком через разлом: все его время он
+    // остаётся внутри текущих границ боя. Старые снаряды, уже оказавшиеся снаружи,
+    // безопасно возвращаются к внутренней стороне ближайшей стены.
     function mbGoldenSteelBallHandleRift(bullet, bounds, radius) {
         if (!bullet || bullet._mbGoldenSteelBall !== true) return false;
         var gate = null;
@@ -705,67 +706,70 @@
                 gate = window.MBGetJohnnyTuskEscapeState();
             }
         } catch (_e) {}
-        var phase = String(gate && gate.phase || "");
-        var gateOpen = !!(gate && ["open", "escaped", "returning"].indexOf(phase) !== -1);
-        var side = String(gate && gate.side || "");
-        var center = Number(gate && gate.gateCenter);
-        var limit = Math.max(0, Number(gate && gate.gateHalf) || 48) + radius;
+
         var effectiveBounds = gate && gate.bounds ? gate.bounds : bounds;
-        var left = Number(effectiveBounds.left), right = Number(effectiveBounds.right);
-        var top = Number(effectiveBounds.top), bottom = Number(effectiveBounds.bottom);
-        if (!Number.isFinite(center)) center = 0;
+        var left = Number(effectiveBounds && effectiveBounds.left);
+        var right = Number(effectiveBounds && effectiveBounds.right);
+        var top = Number(effectiveBounds && effectiveBounds.top);
+        var bottom = Number(effectiveBounds && effectiveBounds.bottom);
+        if (![left, right, top, bottom].every(Number.isFinite)) return false;
 
-        if (bullet._mbGoldenBallStuckOutside === true) {
-            bullet.vx = 0;
-            bullet.vy = 0;
+        var x = Number(bullet.x), y = Number(bullet.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+        var outsideSide = null;
+        if (x < left) outsideSide = "left";
+        else if (x > right) outsideSide = "right";
+        else if (y < top) outsideSide = "top";
+        else if (y > bottom) outsideSide = "bottom";
+
+        var hadOutsideFlag = bullet._mbGoldenBallOutsideArena === true ||
+            bullet._mbGoldenBallStuckOutside === true;
+        if (!outsideSide && hadOutsideFlag) {
+            outsideSide = String(bullet._mbGoldenBallOutsideSide || gate && gate.side || "");
+            if (["left", "right", "top", "bottom"].indexOf(outsideSide) === -1) {
+                var distances = [
+                    { side: "left", distance: Math.abs(x - left) },
+                    { side: "right", distance: Math.abs(right - x) },
+                    { side: "top", distance: Math.abs(y - top) },
+                    { side: "bottom", distance: Math.abs(bottom - y) }
+                ];
+                distances.sort(function(a, b) { return a.distance - b.distance; });
+                outsideSide = distances[0].side;
+            }
+        }
+
+        if (outsideSide) {
+            var inwardSpeed = Math.max(7, Math.hypot(Number(bullet.vx) || 0, Number(bullet.vy) || 0));
+            if (outsideSide === "left") {
+                bullet.x = left + radius;
+                bullet.vx = inwardSpeed;
+            } else if (outsideSide === "right") {
+                bullet.x = right - radius;
+                bullet.vx = -inwardSpeed;
+            } else if (outsideSide === "top") {
+                bullet.y = top + radius;
+                bullet.vy = inwardSpeed;
+            } else if (outsideSide === "bottom") {
+                bullet.y = bottom - radius;
+                bullet.vy = -inwardSpeed;
+            }
+            bullet._mbGoldenBallOutsideArena = false;
+            bullet._mbGoldenBallStuckOutside = false;
+            bullet._mbGoldenBallOutsideSide = null;
+            bullet.__mbJohnnyTuskGuideBaseAngle = Math.atan2(
+                Number(bullet.vy) || 0, Number(bullet.vx) || 0
+            );
+            bullet.__mbJohnnyTuskGuided = false;
+            bullet.rotation = (Number(bullet.rotation) || 0) + 0.48;
             return true;
         }
 
-        if (bullet._mbGoldenBallOutsideArena === true && !gateOpen) {
-            // A closed rift can strand the Golden Ball outside until the fight ends.
-            bullet._mbGoldenBallStuckOutside = true;
-            bullet.vx = 0;
-            bullet.vy = 0;
-            return true;
-        }
-
-        if (bullet._mbGoldenBallOutsideArena === true) {
-            if (gateOpen && side === "left" && bullet.x >= left - radius && bullet.vx > 0 &&
-                Math.abs(bullet.y - center) <= limit) {
-                bullet._mbGoldenBallOutsideArena = false;
-                return false;
-            }
-            if (gateOpen && side === "right" && bullet.x <= right + radius && bullet.vx < 0 &&
-                Math.abs(bullet.y - center) <= limit) {
-                bullet._mbGoldenBallOutsideArena = false;
-                return false;
-            }
-            if (gateOpen && side === "top" && bullet.y >= top - radius && bullet.vy > 0 &&
-                Math.abs(bullet.x - center) <= limit) {
-                bullet._mbGoldenBallOutsideArena = false;
-                return false;
-            }
-            if (gateOpen && side === "bottom" && bullet.y <= bottom + radius && bullet.vy < 0 &&
-                Math.abs(bullet.x - center) <= limit) {
-                bullet._mbGoldenBallOutsideArena = false;
-                return false;
-            }
-            return true;
-        }
-        if (!gateOpen || !Number.isFinite(left) || !Number.isFinite(right) ||
-            !Number.isFinite(top) || !Number.isFinite(bottom)) return false;
-
-        var through = false;
-        if (side === "left" && bullet.x - radius <= left && bullet.vx < 0 &&
-            Math.abs(bullet.y - center) <= limit) through = true;
-        else if (side === "right" && bullet.x + radius >= right && bullet.vx > 0 &&
-            Math.abs(bullet.y - center) <= limit) through = true;
-        else if (side === "top" && bullet.y - radius <= top && bullet.vy < 0 &&
-            Math.abs(bullet.x - center) <= limit) through = true;
-        else if (side === "bottom" && bullet.y + radius >= bottom && bullet.vy > 0 &&
-            Math.abs(bullet.x - center) <= limit) through = true;
-        if (through) bullet._mbGoldenBallOutsideArena = true;
-        return through;
+        // No aperture pass-through for this projectile. It can still be launched
+        // from the hole into the arena, but an outward trajectory must ricochet.
+        bullet._mbGoldenBallOutsideArena = false;
+        bullet._mbGoldenBallStuckOutside = false;
+        bullet._mbGoldenBallOutsideSide = null;
+        return false;
     }
 
 
@@ -1025,6 +1029,19 @@
         let radius = Math.max(2, Number(bullet.size) || 11);
         let infiniteRicochet = bullet._mbGoldenSteelBall === true || isJohnnyTuskInfiniteSteelBall(bullet);
         if (mbGoldenSteelBallHandleRift(bullet, {left:left,right:right,top:top,bottom:bottom}, radius)) return false;
+        if (bullet._mbGoldenSteelBall === true) {
+            try {
+                var tuskGate = typeof window.MBGetJohnnyTuskEscapeState === "function"
+                    ? window.MBGetJohnnyTuskEscapeState() : null;
+                if (tuskGate && tuskGate.bounds) {
+                    var gateLeft = Number(tuskGate.bounds.left), gateRight = Number(tuskGate.bounds.right);
+                    var gateTop = Number(tuskGate.bounds.top), gateBottom = Number(tuskGate.bounds.bottom);
+                    if ([gateLeft, gateRight, gateTop, gateBottom].every(Number.isFinite)) {
+                        left = gateLeft; right = gateRight; top = gateTop; bottom = gateBottom;
+                    }
+                }
+            } catch (_e) {}
+        }
         let remaining = Math.max(0, Math.floor(Number(bullet.steelBallBouncesLeft) || 0));
         try { window.trySteelBallBulletDestruction(bullet); } catch (_e) {}
         if (remaining <= 0 && !infiniteRicochet) return false;
