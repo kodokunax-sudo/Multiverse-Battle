@@ -8345,8 +8345,9 @@ function pickWeightedShopItem(items) {
 }
 
 function mbGenerateShopCardOffer() {
+    const jeppeLetterChance = mode === "moder" ? 0.70 : 0.0008;
     if (typeof window.MBJeppeQuestCanOfferLetter === "function" &&
-        window.MBJeppeQuestCanOfferLetter() && Math.random() < 0.0008) {
+        window.MBJeppeQuestCanOfferLetter() && Math.random() < jeppeLetterChance) {
         return {
             type: "jeppeLetter",
             name: "Странное письмо от Джеппели",
