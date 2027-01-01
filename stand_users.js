@@ -504,8 +504,8 @@
                     escapeBtn.disabled = !showEscape || escapeActive || escapeCooldown > 0 || phaseAttack;
                     escapeBtn.textContent = escapeCooldown > 0
                         ? "⏳ ВЫХОД ЗА ПРЕДЕЛЫ · " + Math.ceil(escapeCooldown / 1000) + "с"
-                        : (escapeActive ? "🌀 ПРОХОД ОТКРЫТ" : "🌀 ВЫХОД ЗА ПРЕДЕЛЫ [R]");
-                    escapeBtn.title = "Tusk ACT4 раздвигает границу арены. За пределами нельзя атаковать босса; через 3 секунды ACT3 возвращает игрока. Перезарядка 45 секунд.";
+                        : "🌀 ВЫХОД ЗА ПРЕДЕЛЫ [R]";
+                    escapeBtn.title = "Tusk ACT4 раздвигает границу арены, открывая проход наружу. Перезарядка 45 секунд.";
                     escapeBtn.style.background = escapeBtn.disabled
                         ? "linear-gradient(135deg,#40576b,#263744)"
                         : "linear-gradient(135deg,#1d8eb3,#344c91)";
