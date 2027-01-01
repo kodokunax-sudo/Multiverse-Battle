@@ -7008,7 +7008,8 @@ function mbJohnnyTuskApplyBossHit(ctxB, target) {
     if (!ctxB || !target) return false;
     var bossType = String(ctxB.type || "");
     var activeUniqueType = typeof isUniqueBossActive === "function" ? isUniqueBossActive() : null;
-    var isUnique = activeUniqueType !== null && activeUniqueType !== "kaido";
+    var isUnique = activeUniqueType !== null && activeUniqueType !== false &&
+        typeof activeUniqueType !== "undefined" && activeUniqueType !== "kaido";
     var maxHp = Number(target.maxHp);
     if (!Number.isFinite(maxHp) || maxHp <= 0) {
         maxHp = typeof ctxB.getBossMaxHp === "function" ? Number(ctxB.getBossMaxHp()) : 0;
