@@ -179,6 +179,33 @@
 
     let _equipmentSavedForRebirth = null;
 
+    // Обновляет уже выданные Стальные шары в старых сохранениях.
+    function normalizeSteelBallWeapon(item) {
+        if (!item || item.id !== "steel_ball") return false;
+        item.name = "Стальной шар";
+        item.icon = "🟢";
+        item.rarity = "Легендарная";
+        item.rarityClass = "legendary";
+        item.tier = 5;
+        item.damageMult = 1.5;
+        item.shootRate = 24;
+        item.bullets = 1;
+        item.fixedShootRate = true;
+        item.isSteelBall = true;
+        item.knockback = 36;
+        item.desc = "Легендарное оружие. Зелёный стальной шар выстреливается раз в 0,4 секунды, рикошетит от стен арены 2–6 раз, после чего продолжает полёт без новых отскоков. При попадании сильно отбрасывает цель.";
+        return true;
+    }
+
+    function normalizeOwnedSteelBalls() {
+        let changed = false;
+        if (normalizeSteelBallWeapon(equipment.weapon)) changed = true;
+        for (let item of weaponStorage) {
+            if (normalizeSteelBallWeapon(item)) changed = true;
+        }
+        return changed;
+    }
+
     // ★★★ КЛЮЧ ДЛЯ ПРЯМОГО СОХРАНЕНИЯ В localStorage ★★★
     const CRAFT_STORAGE_KEY = "crafting_data_v1";
 
@@ -266,6 +293,7 @@
             equipment = data.equipment || { weapon: null, armor: null };
             weaponStorage = data.weaponStorage || [];
             armorStorage = data.armorStorage || [];
+            if (normalizeOwnedSteelBalls()) saveCraftingToLocalStorage();
             console.log("[CRAFT] ✅ Загружено из localStorage:", {
                 weapon: equipment.weapon ? equipment.weapon.name : null,
                 armor: equipment.armor ? equipment.armor.name : null,
@@ -641,6 +669,7 @@
 
             function nerfItem(item) {
                 if (!item || !item.id) return;
+                if (normalizeSteelBallWeapon(item)) return;
                 let nerfed = WEAPON_RECIPES.find(r => r.id === item.id);
                 if (nerfed) {
                     item.damageMult = nerfed.damageMult;
@@ -916,7 +945,7 @@
             html += '<div style="font-size:36px;">' + equipment.weapon.icon + '</div>';
             html += '<div style="font-weight:900;font-size:13px;margin-top:6px;">' + equipment.weapon.name + '</div>';
             html += '<div class="rarity-tag ' + equipment.weapon.rarityClass + '" style="margin:4px 0;font-size:10px;">' + equipment.weapon.rarity + '</div>';
-            if (equipment.weapon.fixedShootRate === true) html += '<div style="font-size:10px;color:#cbd5e1;margin-top:4px;">⏱️ 0,5 сек · ↩️ 2–5 рикошетов · 💥 сильный отброс</div>';
+            if (equipment.weapon.fixedShootRate === true) html += '<div style="font-size:10px;color:#cbd5e1;margin-top:4px;">⏱️ 0,4 сек · ↩️ 2–6 рикошетов · 💥 сильный отброс</div>';
             html += '<button class="btn" style="margin-top:8px;padding:4px 10px;font-size:10px;background:#e74c3c;" onclick="unequipWeapon()">Снять</button>';
         } else {
             html += '<div style="font-size:36px;opacity:0.3;">⚔️</div>';
@@ -976,7 +1005,7 @@
                 html += '<div style="font-weight:900;font-size:13px;">' + item.icon + ' ' + item.name + '</div>';
                 html += '<div class="rarity-tag ' + item.rarityClass + '" style="margin:4px 0;font-size:10px;display:inline-block;">' + item.rarity + '</div>';
                 if (item.damageMult) html += '<div style="font-size:10px;color:#aaa;">💪 x' + item.damageMult + ' | ⚡ ' + item.shootRate + '</div>';
-                if (item.fixedShootRate === true) html += '<div style="font-size:10px;color:#cbd5e1;margin-top:3px;">⏱️ Выстрел раз в 0,5 сек · ↩️ 2–5 рикошетов · 💥 сильный отброс</div>';
+                if (item.fixedShootRate === true) html += '<div style="font-size:10px;color:#cbd5e1;margin-top:3px;">⏱️ Выстрел раз в 0,4 сек · ↩️ 2–6 рикошетов · 💥 сильный отброс</div>';
                 html += '</div>';
                 html += '<div style="display:flex;gap:4px;">';
                 html += '<button class="btn btn-primary" style="padding:5px 10px;font-size:11px;" onclick="equipFromStorage(' + item.uid + ',\'' + (currentEquipTab === "weapons" ? "weapon" : "armor") + '\')">⚔️ Надеть</button>';
@@ -1156,17 +1185,17 @@
         var item = {
             id: "steel_ball",
             name: "Стальной шар",
-            icon: "⚙️",
+            icon: "🟢",
             rarity: "Легендарная",
             rarityClass: "legendary",
             tier: 5,
             damageMult: 1.5,
-            shootRate: 30,
+            shootRate: 24,
             bullets: 1,
             fixedShootRate: true,
             isSteelBall: true,
             knockback: 36,
-            desc: "Легендарное оружие. Выстрел раз в 0,5 секунды. Шар рикошетит от стен арены 2–5 раз, после чего продолжает полёт без новых отскоков. При попадании сильно отбрасывает цель."
+            desc: "Легендарное оружие. Зелёный стальной шар выстреливается раз в 0,4 секунды, рикошетит от стен арены 2–6 раз, после чего продолжает полёт без новых отскоков. При попадании сильно отбрасывает цель."
         };
         item.uid = Date.now() + Math.random() + Math.random();
         item.craftedAt = Date.now();
