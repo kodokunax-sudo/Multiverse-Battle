@@ -7943,9 +7943,12 @@ function tickJohnnyTuskEscape(context) {
         }
     }
 
-    if (state.phase === "returning" &&
-        now - Number(state.returnStartedAt || now) >= MB_JOHNNY_TUSK_ACT3_TELEPORT_WINDUP_MS) {
-        mbJohnnyTuskEscapeFinishTeleport(state, context);
+    if (state.phase === "returning") {
+        if (typeof context.setHeartX === "function") context.setHeartX(Number(state.returnLockX) || 200);
+        if (typeof context.setHeartY === "function") context.setHeartY(Number(state.returnLockY) || 400);
+        if (now - Number(state.returnStartedAt || now) >= MB_JOHNNY_TUSK_ACT3_TELEPORT_WINDUP_MS) {
+            mbJohnnyTuskEscapeFinishTeleport(state, context);
+        }
     }
 }
 
@@ -8262,6 +8265,56 @@ window.MBJohnnyTuskEscapeNeedsForeground = function (contextType) {
     if (!context || context.type !== state.contextType) return false;
     var x = Number(context.getHeartX()), y = Number(context.getHeartY()), b = state.bounds;
     return !!(b && mbJohnnyTuskEscapeIsOutsideSide(state.side, x, y, b));
+};
+
+// Рисует Джонни последним поверх затемняющих слоёв внешней области.
+window.MBDrawJohnnyTuskEscapePlayerOverlay = function (targetCtx, contextType) {
+    if (!targetCtx || !window.MBJohnnyTuskEscapeNeedsForeground(contextType)) return false;
+    var context = typeof getBossContext === "function" ? getBossContext() : null;
+    if (!context || context.type !== String(contextType || "")) return false;
+    var x = Number(context.getHeartX()), y = Number(context.getHeartY());
+    var size = Math.max(5, Number(context.getHeartSize && context.getHeartSize()) || 12);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+
+    targetCtx.save();
+    targetCtx.globalAlpha = 1;
+    targetCtx.globalCompositeOperation = "source-over";
+    targetCtx.shadowColor = "#ff91d2";
+    targetCtx.shadowBlur = 10;
+    targetCtx.strokeStyle = "rgba(255,224,246,.98)";
+    targetCtx.lineWidth = 1.6;
+    targetCtx.beginPath();
+    targetCtx.arc(x, y, size + 2.5, 0, Math.PI * 2);
+    targetCtx.stroke();
+
+    targetCtx.translate(x, y);
+    var drawn = false;
+    if (typeof window.drawSecretHeartTexture === "function") {
+        try {
+            drawn = window.drawSecretHeartTexture(
+                targetCtx, 0, 0, size, "Джонни Джостар (Tusk Act 4)",
+                { rotation: 0, damaged: false, moving: false, facingRight: true }
+            ) !== false;
+        } catch (e) {}
+    }
+    if (!drawn) {
+        targetCtx.shadowColor = "#ff79bf";
+        targetCtx.shadowBlur = 9;
+        targetCtx.fillStyle = "#ff9bcf";
+        targetCtx.strokeStyle = "#ffe4f2";
+        targetCtx.lineWidth = 1.4;
+        targetCtx.beginPath();
+        targetCtx.moveTo(0, size * 0.62);
+        targetCtx.bezierCurveTo(-size * 0.28, size * 0.35, -size, -size * 0.1, -size * 0.78, -size * 0.62);
+        targetCtx.bezierCurveTo(-size * 0.55, -size * 1.05, -size * 0.12, -size * 0.93, 0, -size * 0.48);
+        targetCtx.bezierCurveTo(size * 0.14, -size * 0.95, size * 0.75, -size * 1.04, size * 0.9, -size * 0.52);
+        targetCtx.bezierCurveTo(size * 1.08, -size * 0.02, size * 0.28, size * 0.42, 0, size * 0.62);
+        targetCtx.closePath();
+        targetCtx.fill();
+        targetCtx.stroke();
+    }
+    targetCtx.restore();
+    return true;
 };
 
 function renderJohnnyTuskEscape(targetCtx, ctxB) {
