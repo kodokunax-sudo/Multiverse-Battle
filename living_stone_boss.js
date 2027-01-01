@@ -1152,6 +1152,13 @@ function updateLivingStonePlayer() {
             return;
         }
     }
+    if (typeof window !== "undefined" && window.livingStoneSuperActive &&
+        typeof window.MBJohnnyTuskEscapeIsOutside === "function" &&
+        window.MBJohnnyTuskEscapeIsOutside() &&
+        (window.__mbLS2GreenPhase || "normal") !== "normal") {
+        // После выхода за границу не возвращаем игрока в центр при смене фаз босса.
+        return;
+    }
     if (typeof window !== "undefined" && window.livingStoneSuperActive) {
         var superPhase = window.__mbLS2GreenPhase || "normal";
         if (superPhase === "escape" && window.__mbLS2EscapeControls !== true) {
@@ -1220,8 +1227,21 @@ function updateLivingStonePlayer() {
     var oldX = livingStonePlayer.x, oldY = livingStonePlayer.y;
     livingStonePlayer.x += mx * speed;
     livingStonePlayer.y += my * speed;
-    livingStonePlayer.x = Math.max(16, Math.min(384, livingStonePlayer.x));
-    livingStonePlayer.y = Math.max(80, Math.min(484, livingStonePlayer.y));
+    var tuskEscapeContextType = window.livingStoneSuperActive === true ? "stoneSuper" : "stone";
+    var tuskEscapeBounds = window.livingStoneSuperActive === true
+        ? {left:20,right:380,top:35,bottom:480}
+        : {left:16,right:384,top:80,bottom:484};
+    var tuskEscapeStonePosition = typeof window.MBJohnnyTuskEscapeClampPositionForContext === "function"
+        ? window.MBJohnnyTuskEscapeClampPositionForContext(tuskEscapeContextType,
+            livingStonePlayer.x, livingStonePlayer.y, Number(livingStonePlayer.size) || 12,
+            tuskEscapeBounds) : null;
+    if (tuskEscapeStonePosition) {
+        livingStonePlayer.x = tuskEscapeStonePosition.x;
+        livingStonePlayer.y = tuskEscapeStonePosition.y;
+    } else {
+        livingStonePlayer.x = Math.max(16, Math.min(384, livingStonePlayer.x));
+        livingStonePlayer.y = Math.max(80, Math.min(484, livingStonePlayer.y));
+    }
     if (typeof window !== "undefined" && window.livingStoneSuperActive === true &&
         window.__mbLS2GreenPhase === "escape" && window.__mbLS2EscapeStage === "breakBarrier") {
         var prisonCenter = window.__mbLS2EscapePrisonCenter || {x:200,y:410};
