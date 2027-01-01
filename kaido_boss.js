@@ -1516,12 +1516,12 @@ function render(timestamp) {
       var bossKey=S.thirdPhaseHybrid?((hurtVisible&&images.hybridHurt&&images.hybridHurt.complete&&images.hybridHurt.naturalWidth)?"hybridHurt":"hybrid"):(S.dragon?((hurtVisible&&images.dragonHurt&&images.dragonHurt.complete&&images.dragonHurt.naturalWidth)?"dragonHurt":"dragon"):"base"),size=S.thirdPhaseHybrid?THIRD_PHASE_BOSS_SIZE:(S.dragon?132:70);
       var drawBossX=S.boss.x+(now<(S.boss.shakeUntil||0)?(Math.random()-.5)*8:0)+(S.shake>0?(Math.random()-.5)*S.shake:0);S.shake=Math.max(0,S.shake-dt*30);
       drawHybridBossDodgeTrail();
-      if(S.thirdPhaseHybrid){var clubSize=size*.94;image("club",drawBossX-size*1.18-clubSize/2,S.boss.y-clubSize/2,clubSize,clubSize,S.boss.alpha,-40*Math.PI/180);}
       if(S.crackAt&&now-S.crackAt<1800)image("crack",drawBossX-52,S.boss.y-5,104,104,now-S.crackAt<900?1:clamp(2-(now-S.crackAt)/900,0,1));
       if(!(S.phase==="transform"&&transformElapsed>=0&&transformElapsed<1000)){
         if(!image(bossKey,drawBossX-size/2,S.boss.y-size/2,size,size,S.boss.alpha,S.boss.angle)){ctx.fillStyle="#a66c35";ctx.beginPath();ctx.arc(drawBossX,S.boss.y,size/2,0,Math.PI*2);ctx.fill();}
       }
       if(S.phase==="transform"&&transformElapsed>=0&&transformElapsed<1000)showGif("transform",S.boss.x-66,S.boss.y-66,132,132,1);
+      if(S.thirdPhaseHybrid){var clubSize=size*.94;image("club",drawBossX-size*1.18-clubSize/2,S.boss.y-clubSize/2,clubSize,clubSize,S.boss.alpha,-40*Math.PI/180);}
       drawHybridBossDodgeCharges();
     }
   }
