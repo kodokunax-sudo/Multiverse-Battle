@@ -8012,6 +8012,7 @@ window.MBJohnnyTuskEscapeStrokeBorder = function (ctx, contextType, x, y, width,
 // существующей границы около прохода. Полную новую рамку не создаём.
 function mbJohnnyTuskEscapeDrawLocalBoundary(ctx, state, progress) {
     var visibleFrameContexts = {
+        arena: true,
         waystar: true,
         stone: true,
         stoneSuper: true,
