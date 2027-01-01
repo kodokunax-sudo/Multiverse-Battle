@@ -124,7 +124,7 @@ function makeState() {
     motionVX:0,motionVY:0,motionSampleX:200,motionSampleY:410,
     dodge:null, dodgeCooldownUntil:0, dodgeTrails:[], hybridDodge:null, hybridDodgeCharges:2, hybridDodgeRechargeAt:[], hybridDodgeCooldownUntil:0, hybridDodgeInvulnerableUntil:0, hybridDodgeTrail:[],
     playerHpLast:0, slashAudioAt:0, dragon:false, invulnerable:false, biteAt:0, breathAt:0,
-    lastDamageAt:0, attackCount:0, forceBeastWill:false, firstAttackTimerStarted:false, firstAttackTimerAt:0, firstAttackAt:0, artifactTriggered:false, artifactStage:null, artifactStageAt:0, artifactSpawnAt:0, artifactReadyAt:0, artifactAutoEquipAt:0, artifactEquipped:false, artifactSlashes:[], artifactNextSlashAt:0, artifactSlashIndex:0, artifactOdenUntil:0, artifactBurstAt:0, artifactMusicFadeOutAt:0, artifactMusicPaused:false, artifactMusicResumeAt:0, artifactMusicFadeInAt:0, kenDashes:0,kenRechargeAt:[],kenDashReadyAt:0,kenDash:null,kenTrail:[],lastKenTapAt:0,lastKenTapPoint:null,suppressKenClickUntil:0,parryCharges:0,parryMaxCharges:3,parryRechargeAt:[],parryReadyAt:0,superParryChargeMs:0,superParryUntil:0,superParryNextSlash:null,parryActive:false,parryActiveUntil:0,parryAnimUntil:0,parryFlashX:200,parryFlashY:410,swordSwing:null,lastAttackType:null, successfulGrab:false, deathDone:false, clickCount:0, movePhase:0, thirdPhaseStage:null, thirdPhaseAt:0, thirdPhaseClicks:0, thirdPhaseClickDeadline:0, thirdPhaseTextUntil:0, thirdPhaseLastClickAt:0, thirdPhaseCounterUntil:0, thirdPhaseSparks:[], thirdPhaseCrossAt:0, thirdPhaseImpactAt:0, thirdPhaseReturnAt:0, thirdPhaseDialogueAt:0, thirdPhaseNextAt:0, thirdPhaseRetryAt:0, thirdPhaseDashFromX:200, thirdPhaseDashFromY:410, thirdPhaseBossStartX:200, thirdPhaseBossStartY:115, thirdPhaseDialogueIndex:0, thirdPhaseComplete:false, thirdPhaseHurtUntil:0, testSlashBoostUntil:0, testSlashBoostReadyAt:0
+    lastDamageAt:0, attackCount:0, forceBeastWill:false, firstAttackTimerStarted:false, firstAttackTimerAt:0, firstAttackAt:0, artifactTriggered:false, artifactStage:null, artifactStageAt:0, artifactSpawnAt:0, artifactReadyAt:0, artifactAutoEquipAt:0, artifactEquipped:false, artifactSlashes:[], artifactNextSlashAt:0, artifactSlashIndex:0, artifactOdenUntil:0, artifactBurstAt:0, artifactMusicFadeOutAt:0, artifactMusicPaused:false, artifactMusicResumeAt:0, artifactMusicFadeInAt:0, kenDashes:0,kenRechargeAt:[],kenDashReadyAt:0,kenDash:null,kenTrail:[],lastKenTapAt:0,lastKenTapPoint:null,suppressKenClickUntil:0,parryCharges:0,parryMaxCharges:3,parryRechargeAt:[],parryReadyAt:0,superParryChargeMs:0,superParryUntil:0,superParrySlashBoostUntil:0,parryActive:false,parryActiveUntil:0,parryAnimUntil:0,parryFlashX:200,parryFlashY:410,swordSwing:null,lastAttackType:null, successfulGrab:false, deathDone:false, clickCount:0, movePhase:0, thirdPhaseStage:null, thirdPhaseAt:0, thirdPhaseClicks:0, thirdPhaseClickDeadline:0, thirdPhaseTextUntil:0, thirdPhaseLastClickAt:0, thirdPhaseCounterUntil:0, thirdPhaseSparks:[], thirdPhaseCrossAt:0, thirdPhaseImpactAt:0, thirdPhaseReturnAt:0, thirdPhaseDialogueAt:0, thirdPhaseNextAt:0, thirdPhaseRetryAt:0, thirdPhaseDashFromX:200, thirdPhaseDashFromY:410, thirdPhaseBossStartX:200, thirdPhaseBossStartY:115, thirdPhaseDialogueIndex:0, thirdPhaseComplete:false, thirdPhaseHurtUntil:0, testSlashBoostUntil:0, testSlashBoostReadyAt:0
   };
 }
 function active(){return !!(S&&S.active);}
@@ -494,7 +494,7 @@ function equipArtifact(now){
   if((S.cooldowns.grab||0)>now)S.cooldowns.grab=Math.min(S.cooldowns.grab,now+6000);
   if((S.cooldowns.breath||0)>now)S.cooldowns.breath=Math.min(S.cooldowns.breath,now+4000);
   S.artifactOdenUntil=now+1500;S.artifactBurstAt=now;
-  S.artifactSlashIndex=0;S.artifactNextSlashAt=now+1500;S.kenDashes=2;S.kenRechargeAt=[];S.kenDashReadyAt=0;S.kenDash=null;S.kenTrail=[];S.lastKenTapAt=0;S.lastKenTapPoint=null;S.parryCharges=3;S.parryMaxCharges=3;S.parryRechargeAt=[];S.parryReadyAt=0;S.superParryChargeMs=0;S.superParryUntil=0;S.superParryNextSlash=null;S.parryActive=false;S.parryActiveUntil=0;S.swordSwing=null;
+  S.artifactSlashIndex=0;S.artifactNextSlashAt=now+1500;S.kenDashes=2;S.kenRechargeAt=[];S.kenDashReadyAt=0;S.kenDash=null;S.kenTrail=[];S.lastKenTapAt=0;S.lastKenTapPoint=null;S.parryCharges=3;S.parryMaxCharges=3;S.parryRechargeAt=[];S.parryReadyAt=0;S.superParryChargeMs=0;S.superParryUntil=0;S.superParrySlashBoostUntil=0;S.parryActive=false;S.parryActiveUntil=0;S.swordSwing=null;
   S.nextAttackAt=now+1000;S.nextShotAt=now+1240;
   S.artifactMusicResumeAt=performance.now()+5000;play("loot",true);
 }
@@ -772,8 +772,7 @@ function drawArtifactOden(p){
 }
 function spawnArtifactSlash(type){
   var p=S.player,b=S.boss,angle=Math.atan2(b.y-p.y,b.x-p.x),speed=type===3?300:270;
-  var boosted=!!S.superParryNextSlash,damage=(type===3?1250:800)*(boosted?1.25:1);
-  S.superParryNextSlash=null;
+  var boosted=(S.superParrySlashBoostUntil||0)>S.now,damage=(type===3?1250:800)*(boosted?1.25:1);
   S.swordSwing={type:type===1?"left":(type===2?"right":"both"),start:S.now,duration:480};
   S.artifactSlashes.push({type:type,x:p.x,y:p.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,speed:speed,baseSpeed:speed,
     turnRate:type===3?.07:0,damage:damage,boosted:boosted,shakeSeed:Math.random()*Math.PI*2,radius:type===3?18:11,size:type===3?p.size*4.4:p.size*2.2,life:0,delay:.14,hitBoss:false,passedThrough:[]});
@@ -1008,7 +1007,7 @@ function resolveBeastWillMark(a,mark,now){
   var lightningParried=!!(S.artifactEquipped&&tryArtifactParry(mark.x,mark.y,mark,"lightning",now));
   var lightningTouchesPlayer=Math.hypot(player().x-mark.x,player().y-mark.y)<=mark.radius+Math.max(4,typeof window.MBGurrenGetHitboxRadius==="function"?window.MBGurrenGetHitboxRadius(player().hitbox):player().hitbox);
   if(lightningParried){
-    if(S.superParryUntil>now)S.superParryNextSlash={source:"purple-lightning",at:now};
+    if(S.superParryUntil>now)S.superParrySlashBoostUntil=now+5000;
     player().vx+=(Math.random()<.5?-1:1)*8;player().vy*=.35;
   }else if(lightningTouchesPlayer){
     damagePlayer(player().maxHp*(mark.damage||.03),false,true,mark);
