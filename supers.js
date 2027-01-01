@@ -5018,6 +5018,12 @@ function toggleSuper() {
         return;
     }
 
+    if (mbJohnnyTuskIsAct4CardName(mainCard)) {
+        useJohnnyTuskAct4();
+        updateSuperButton();
+        return;
+    }
+
     if (isUnique && !forceWaystarNikaSuper && !(typeof window !== "undefined" && window.__mbBossTestMode)) {
         if (typeof hasMasteryUniqueSuper === 'function' && !hasMasteryUniqueSuper(mainCard)) {
             if (typeof showFloatingText === 'function') showFloatingText("Нужно мастерство 6★ для уникального босса!", "#ff3333");
@@ -5235,6 +5241,21 @@ window.MBGetSuperIconRuntimeState = function (characterName, buttonConfig) {
         ? Number(cooldown.durationMs) : 0;
     var nowMs = Date.now();
 
+    if (characterName === "Джонни Джостар (Tusk Act 4)" && buttonConfig) {
+        if (buttonConfig.stateSource === "johnnyTuskEscape" ||
+            buttonConfig.stateSource === "johnnyTuskNail") {
+            var tuskRemainingMs = buttonConfig.stateSource === "johnnyTuskEscape"
+                ? Math.max(0, Number(_superState.johnnyTuskEscapeCooldownUntil || 0) - nowMs)
+                : (typeof window.MBGetJohnnyTuskCooldownRemaining === "function"
+                    ? Math.max(0, Number(window.MBGetJohnnyTuskCooldownRemaining()) || 0) : 0);
+            return {
+                cooldownSeconds: Math.ceil(tuskRemainingMs / 1000),
+                cooldownRemainingMs: tuskRemainingMs,
+                cooldownTotalMs: buttonConfig.stateSource === "johnnyTuskEscape" ? 45000 : 18000
+            };
+        }
+    }
+
     // Деку: отдельные заряды и таймеры для Разлома и Рывка.
     if (characterName === "Деку (100%)" && buttonConfig) {
         if (buttonConfig.buttonId === "superBtnDeactivate") return {};
@@ -5352,6 +5373,36 @@ function updateSuperButton() {
     var isArena = bossType === "kaido" || (typeof arenaActive !== 'undefined' && arenaActive);
     var isBossTestUltimate = typeof window !== "undefined" && !!window.__mbBossTestMode &&
         window.__mbBossTestAbilityMode === "ultimate";
+
+    // Johnny Tusk ACT4 has two independent SUPER skills.
+    if (mainCard && mbJohnnyTuskIsAct4CardName(mainCard)) {
+        var tuskFightAvailable = !!(isUnique || isArena);
+        var tuskNailCooldown = typeof window.MBGetJohnnyTuskCooldownRemaining === "function"
+            ? Math.max(0, Number(window.MBGetJohnnyTuskCooldownRemaining()) || 0) : 0;
+        var tuskNailAiming = typeof window.MBIsJohnnyTuskAiming === "function" &&
+            window.MBIsJohnnyTuskAiming();
+        btn.style.display = tuskFightAvailable ? "block" : "none";
+        btn.disabled = !tuskFightAvailable || tuskNailCooldown > 0;
+        btn.textContent = tuskNailCooldown > 0
+            ? "🌀 НОГОТЬ · " + Math.ceil(tuskNailCooldown / 1000) + "с"
+            : (tuskNailAiming ? "🎯 ВЫБЕРИ НАПРАВЛЕНИЕ" : "🌀 НОГОТЬ");
+        btn.title = tuskNailAiming
+            ? "Выбери направление ногтя касанием или мышью. На ПК также доступны WASD/стрелки и Enter."
+            : "SUPER: НОГОТЬ. Нажми, чтобы выбрать направление и запустить ноготь.";
+        btn.style.background = btn.disabled
+            ? "linear-gradient(135deg,#40576b,#263744)"
+            : "linear-gradient(135deg,#d4bd73,#7b6333)";
+        btn.style.animation = btn.disabled || tuskNailAiming ? "none" : "superPulse 2s infinite";
+        if (btn2) btn2.style.display = "none";
+        if (btnDeact) btnDeact.style.display = "none";
+        var tuskWbButton = document.getElementById("whitebeardSkillBtn");
+        if (tuskWbButton) tuskWbButton.style.display = "none";
+        var tuskBuffStatus = document.getElementById("standBuffStatus");
+        if (tuskBuffStatus) tuskBuffStatus.style.display = "none";
+        updateJohnnyTuskEscapeButton();
+        return;
+    }
+
     // Whitebeard's SUPER is a dedicated two-stage attack, not a superAbilities registry entry.
     if (isBossTestUltimate && mainCard && mainCard.name === "Белоус") {
         var testWb = _superState;
@@ -7271,7 +7322,7 @@ function confirmJohnnyTuskAim(targetX, targetY) {
 
 function useJohnnyTuskAct4() {
     var card = typeof getMainCard === "function" ? getMainCard() : null;
-    if (!card || String(card.name || "") !== "Джонни Джостар (Tusk Act 4)") return false;
+    if (!mbJohnnyTuskIsAct4CardName(card)) return false;
     if (_superState.johnnyTuskAim) return cancelJohnnyTuskAim(true);
 
     var bossType = typeof isUniqueBossActive === "function" ? isUniqueBossActive() : null;
@@ -7513,16 +7564,6 @@ function updateJohnnyTuskEscapeButton() {
     button.style.setProperty("display", show ? "inline-flex" : "none", "important");
     button.style.setProperty("visibility", show ? "visible" : "hidden", "important");
     button.style.setProperty("pointer-events", show ? "auto" : "none", "important");
-    button.style.position = "relative";
-    button.style.zIndex = "5";
-    button.style.alignItems = "center";
-    button.style.justifyContent = "center";
-    button.style.whiteSpace = "nowrap";
-    button.style.padding = mobile ? "8px 10px" : "8px 12px";
-    button.style.fontSize = mobile ? "12px" : "13px";
-    button.style.minHeight = "38px";
-    button.style.flex = "0 1 auto";
-    button.style.maxWidth = "calc(100vw - 24px)";
     button.disabled = !show || active || cooldown > 0 || phaseAttack;
     button.textContent = cooldown > 0
         ? "⏳ ВЫХОД · " + Math.ceil(cooldown / 1000) + "с"
