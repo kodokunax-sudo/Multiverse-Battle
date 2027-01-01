@@ -5383,12 +5383,8 @@ function updateSuperButton() {
             window.MBIsJohnnyTuskAiming();
         btn.style.display = tuskFightAvailable ? "block" : "none";
         btn.disabled = !tuskFightAvailable || tuskNailCooldown > 0;
-        btn.textContent = tuskNailCooldown > 0
-            ? "🌀 НОГОТЬ · " + Math.ceil(tuskNailCooldown / 1000) + "с"
-            : (tuskNailAiming ? "🎯 ВЫБЕРИ НАПРАВЛЕНИЕ" : "🌀 НОГОТЬ");
-        btn.title = tuskNailAiming
-            ? "Выбери направление ногтя касанием или мышью. На ПК также доступны WASD/стрелки и Enter."
-            : "SUPER: НОГОТЬ. Нажми, чтобы выбрать направление и запустить ноготь.";
+        btn.setAttribute("aria-label", tuskNailAiming ? "НОГОТЬ · ВЫБЕРИ НАПРАВЛЕНИЕ" : "НОГОТЬ");
+        // Надпись, иконку и таймер рисует общий SUPER icon renderer.
         btn.style.background = btn.disabled
             ? "linear-gradient(135deg,#40576b,#263744)"
             : "linear-gradient(135deg,#d4bd73,#7b6333)";
@@ -7565,15 +7561,8 @@ function updateJohnnyTuskEscapeButton() {
     button.style.setProperty("visibility", show ? "visible" : "hidden", "important");
     button.style.setProperty("pointer-events", show ? "auto" : "none", "important");
     button.disabled = !show || active || cooldown > 0 || phaseAttack;
-    button.textContent = cooldown > 0
-        ? "⏳ ВЫХОД · " + Math.ceil(cooldown / 1000) + "с"
-        : (active ? "🌀 ПРОХОД ОТКРЫТ" :
-            (mobile ? "🌀 ВЫХОД ЗА ПРЕДЕЛЫ" : "🌀 ВЫХОД ЗА ПРЕДЕЛЫ [R]"));
-    button.title = "Отдельный навык Tusk ACT4: открывает проход за пределы арены. Перезарядка 45 секунд.";
-    button.style.background = button.disabled
-        ? "linear-gradient(135deg,#40576b,#263744)"
-        : "linear-gradient(135deg,#1d8eb3,#344c91)";
-    button.style.animation = button.disabled ? "none" : "superPulse 2s infinite";
+    button.setAttribute("aria-label", active ? "ВЫХОД ЗА ПРЕДЕЛЫ · ПРОХОД ОТКРЫТ" : "ВЫХОД ЗА ПРЕДЕЛЫ");
+    // Shared SUPER icon renderer owns the icon, cooldown ring, label and tooltip.
 }
 window.MBUpdateJohnnyTuskEscapeButton = updateJohnnyTuskEscapeButton;
 function mbJohnnyTuskEscapePlaySound() {
