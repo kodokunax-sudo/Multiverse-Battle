@@ -3050,6 +3050,9 @@ function loadGameData(d) {
     slotData.nickname = d.nickname || loadSlotMeta(currentSlot).nickname;
     if (typeof setPowerPoints === 'function') setPowerPoints(d.powerPoints || 0);
     if (typeof loadInventory === 'function') loadInventory(d.inventory);
+    if (typeof window.MBJeppeQuestLoad === "function") {
+        window.MBJeppeQuestLoad(d.steelBallQuest || slotData.steelBallQuest || null);
+    }
     
     if (typeof window.setResourcesData === 'function') window.setResourcesData(d.resources);
     if (typeof window.setEquipmentData === 'function') window.setEquipmentData(d.equipment);
@@ -3499,6 +3502,7 @@ function saveAll(forceImmediate, isExitSave) {
     slotData.afkTeamPresets = afkTeamPresets;
     if (typeof getPowerPoints === 'function') slotData.powerPoints = getPowerPoints();
     if (typeof saveInventory === 'function') slotData.inventory = saveInventory();
+    if (typeof window.MBJeppeQuestPrepareSave === "function") window.MBJeppeQuestPrepareSave();
     
     if (typeof window.getResourcesData === 'function') slotData.resources = window.getResourcesData();
     if (typeof window.getEquipmentData === 'function') slotData.equipment = window.getEquipmentData();
@@ -8341,6 +8345,17 @@ function pickWeightedShopItem(items) {
 }
 
 function mbGenerateShopCardOffer() {
+    if (typeof window.MBJeppeQuestCanOfferLetter === "function" &&
+        window.MBJeppeQuestCanOfferLetter() && Math.random() < 0.0008) {
+        return {
+            type: "jeppeLetter",
+            name: "Странное письмо от Джеппели",
+            icon: "✉️",
+            desc: "Старое письмо, написанное неровным почерком. Бумага испачкана, а некоторые слова практически невозможно разобрать.",
+            cost: 20000,
+            id: Date.now() + "_jeppe_letter_" + Math.random()
+        };
+    }
     let roll = Math.random();
 
     // Редкие артефакты могут появиться в обычных товарах на любом ребирте.
@@ -8589,6 +8604,12 @@ window.applyDropLuckPotion = function(shopIndex, selectionType, optionIndex) {
 window.buyShopItem = function (i) {
     let it = shopItems[i];
     if (!it) return;
+    if (it.type === "jeppeLetter") {
+        if (typeof window.MBJeppeQuestPurchaseLetter === "function") {
+            window.MBJeppeQuestPurchaseLetter(i);
+        }
+        return;
+    }
     if (it.selectionType) { showDropLuckPotionSelection(i, it.selectionType); return; }
     if (it.type === "compoundV") {
         if (rebirthCount < 4 || (mode !== "moder" && points < Number(it.cost || 7000))) return;
@@ -9173,8 +9194,18 @@ function doRebirth() {
     bossSupportUsedThisFight = false; 
     evoProgress = {wavesSaitamaGarou:0,damageGarpKuzan:0,luffyKingUnlocked:false,sgUnlocked:false,gkUnlocked:false,sevenUnlocked:false,williamUnlocked:false,oneShotCount:0}; 
     let savedStonePiece = (typeof inventory !== 'undefined' && inventory["stone_piece"]) ? inventory["stone_piece"] : 0;
+    let savedJeppeQuestItems = {};
+    ["jeppe_letter", "jeppe_key", "steel_ball"].forEach(function (itemId) {
+        let amount = typeof inventory !== "undefined" ? Math.max(0, Math.floor(Number(inventory[itemId]) || 0)) : 0;
+        if (amount > 0) savedJeppeQuestItems[itemId] = amount;
+    });
     if (typeof resetInventory === 'function') resetInventory();
     if (savedStonePiece > 0 && typeof addItem === 'function') addItem("stone_piece", savedStonePiece);
+    if (typeof addItem === 'function') {
+        Object.keys(savedJeppeQuestItems).forEach(function (itemId) {
+            addItem(itemId, savedJeppeQuestItems[itemId]);
+        });
+    }
     // Ребёрт полностью очищает материалы и любое снаряжение, включая надетое.
     if (typeof window !== 'undefined' && typeof window.clearCraftingForRebirth === 'function') {
         window.clearCraftingForRebirth();
