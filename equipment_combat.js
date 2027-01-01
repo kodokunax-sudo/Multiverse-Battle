@@ -14,14 +14,27 @@
     if (window._equipmentCombatLoaded) return;
     window._equipmentCombatLoaded = true;
 
-    // Animated sprite used by every sword-tier projectile.
+    // Animated sword projectile model, registered in loading_screen.js.
     var equipmentSwordSlashImage = null;
-    try {
-        equipmentSwordSlashImage = new Image();
-        equipmentSwordSlashImage.decoding = "async";
-        equipmentSwordSlashImage.src = "Model/20270101_153155.gif";
-    } catch (_swordImageError) {
-        equipmentSwordSlashImage = null;
+    function getEquipmentSwordSlashImage() {
+        var path = "Model/20270101_153155.gif";
+        try {
+            if (typeof window.getPreloadedImage === "function") {
+                var preloaded = window.getPreloadedImage("swordSlashModel", encodeURI(path));
+                if (preloaded) equipmentSwordSlashImage = preloaded;
+            }
+            if (!equipmentSwordSlashImage) {
+                equipmentSwordSlashImage = new Image();
+                equipmentSwordSlashImage.decoding = "async";
+                equipmentSwordSlashImage.src = encodeURI(path);
+            }
+        } catch (_swordImageError) {
+            return null;
+        }
+        return equipmentSwordSlashImage &&
+            equipmentSwordSlashImage.complete &&
+            Number(equipmentSwordSlashImage.naturalWidth || equipmentSwordSlashImage.width) > 0
+            ? equipmentSwordSlashImage : null;
     }
 
     function getWeapon() {
@@ -439,24 +452,42 @@
         }
         if (bullet.isMeleeWave !== true) return false;
 
-        // Draw the exact animated model from Model/20270101_153155.gif.
-        // GIF transparency and its four animation frames are preserved by drawImage.
-        var slashImage = equipmentSwordSlashImage;
-        if (slashImage && slashImage.complete && slashImage.naturalWidth > 0) {
+        // Draw the exact preloaded animated model from Model/20270101_153155.gif.
+        var slashImage = getEquipmentSwordSlashImage();
+        if (slashImage) {
             var angle = Math.atan2(Number(bullet.vy) || -1, Number(bullet.vx) || 0);
             var radius = Math.max(18, Math.min(29, Number(bullet.size) || 22));
             var slashWidth = Math.max(58, Math.min(82, radius * 3.35));
             var slashHeight = slashWidth * (slashImage.naturalHeight / slashImage.naturalWidth);
             renderCtx.save();
             renderCtx.translate(Number(bullet.x) || 0, Number(bullet.y) || 0);
-            // The sprite's broad curved edge is perpendicular to the shot direction.
             renderCtx.rotate(angle + Math.PI / 2);
             renderCtx.globalAlpha = 1;
             renderCtx.imageSmoothingEnabled = true;
+            renderCtx.imageSmoothingQuality = "high";
             renderCtx.drawImage(slashImage, -slashWidth / 2, -slashHeight / 2, slashWidth, slashHeight);
             renderCtx.restore();
+        } else {
+            // Visible fallback only while the GIF is still loading.
+            var fallbackAngle = Math.atan2(Number(bullet.vy) || -1, Number(bullet.vx) || 0);
+            renderCtx.save();
+            renderCtx.translate(Number(bullet.x) || 0, Number(bullet.y) || 0);
+            renderCtx.rotate(fallbackAngle + Math.PI / 2);
+            renderCtx.strokeStyle = "rgba(190,198,208,0.9)";
+            renderCtx.lineWidth = 5;
+            renderCtx.lineCap = "round";
+            renderCtx.beginPath();
+            renderCtx.moveTo(-25, 10);
+            renderCtx.quadraticCurveTo(-3, -15, 25, -5);
+            renderCtx.stroke();
+            renderCtx.strokeStyle = "#f4f6fa";
+            renderCtx.lineWidth = 1.5;
+            renderCtx.beginPath();
+            renderCtx.moveTo(-23, 8);
+            renderCtx.quadraticCurveTo(-2, -12, 22, -5);
+            renderCtx.stroke();
+            renderCtx.restore();
         }
-        // Keep the generic renderer from drawing a circular fallback while the GIF loads.
         return true;
     };
 
