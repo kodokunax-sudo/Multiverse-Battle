@@ -3045,11 +3045,18 @@
         <button id="whitebeardSkillBtn" data-mb-skill-slot="2" class="btn" style="padding:8px 18px;font-size:14px;display:none;min-width:190px;box-sizing:border-box;background:linear-gradient(135deg,#00ccff,#0066aa);" onclick="useWhitebeardSkill()">💥 БЕЛОУС: УДАР</button>
         <button id="superBtnDeactivate" class="btn btn-super" style="padding:8px 18px;font-size:14px;display:none;background:#ff4444;animation:none;" onclick="deactivateDeku100()">💚 ВЫКЛ 100%</button>
         <button id="superBtn2" data-mb-skill-slot="2" class="btn btn-super" style="padding:8px 18px;font-size:14px;display:none;background:linear-gradient(135deg, #44ff44, #00ffff);" onclick="activateDekuDashSmash()">💨 РЫВОК</button>
+        <button id="goldenBallSkillBtn" data-mb-skill-slot="3" class="btn" style="padding:8px 14px;font-size:13px;display:none;min-width:170px;box-sizing:border-box;border:1px solid #ffe39a;color:#fff;" onclick="useGoldenSteelBallSkill()">🟡 ЗОЛОТОЙ ШАР [F]</button>
         
         <button id="gurrenToggleBtn" data-mb-skill-toggleable="true" class="btn btn-super" style="padding:8px 18px;font-size:14px;display:none;background:linear-gradient(135deg,#b74723,#e28a25);" onclick="toggleGurrenForm()">🌀 ПОВЫСИТЬ ФОРМУ [Q]</button>
         <button id="gurrenBackBtn" data-mb-skill-slot="1" class="btn" style="padding:8px 18px;font-size:14px;display:none;background:linear-gradient(135deg,#505b70,#303846);" onclick="stepGurrenFormDown()">⬇ НАЗАД [E]</button>
         <button id="gurrenDrillBtn" data-mb-skill-slot="2" class="btn" style="padding:8px 18px;font-size:14px;display:none;background:linear-gradient(135deg,#8b6037,#c58c4c);" onclick="useGurrenFormSkill()">⛏ РЫВОК [R]</button>
         <button id="kaidoSlashBoostBtn" class="btn" style="padding:8px 14px;font-size:13px;display:none;background:linear-gradient(135deg,#8a3d18,#e39b35);border:1px solid #ffc66b;color:#fff;" onclick="window.MBKaidoActivateSlashBoost&&window.MBKaidoActivateSlashBoost()">УронТест</button>
+    </div>
+    <div id="goldenBallSkillHud" style="display:none;margin:4px auto 3px;padding:5px 10px;max-width:390px;border:1px solid rgba(255,211,94,.5);border-radius:8px;background:rgba(55,38,8,.58);color:#ffe5a1;font:800 11px Nunito,sans-serif;letter-spacing:.25px;text-align:center;pointer-events:none;">
+        <div>🟡 КОНЦЕНТРАЦИЯ <span id="goldenBallConcentrationValue">0%</span></div>
+        <div style="height:8px;margin-top:4px;border-radius:7px;overflow:hidden;background:#17121f;border:1px solid #8b6b2c;">
+            <div id="goldenBallConcentrationFill" style="height:100%;width:0%;background:linear-gradient(90deg,#ffe68a,#df9f21,#fff4ba);transition:width .12s;"></div>
+        </div>
     </div>
     <div id="antispiralAvoidCounterHud" style="display:none;margin:4px auto 3px;padding:5px 10px;max-width:390px;border:1px solid rgba(126,195,255,.32);border-radius:8px;background:rgba(12,30,52,.52);color:#c8eaff;font:800 11px Nunito,sans-serif;letter-spacing:.25px;text-align:center;pointer-events:none;">🌀 ПРОХОДЫ 0/100 · SUPER 0.0с</div>
     <div id="standBuffStatus" style="display:none;margin:9px auto 4px;padding:8px 10px;max-width:390px;border:1px solid #9d80d8;border-left-width:4px;border-radius:8px;background:rgba(76,51,115,.22);color:#f2eaff;font-size:12px;line-height:1.5;white-space:normal;text-align:left;"></div>
@@ -3074,15 +3081,15 @@
 <script src="dandy.js?v=9" defer></script>
 <script src="game.js?v=289" defer></script>
 <script src="battle.js?v=121" defer></script>
-<script src="supers.js?v=251" defer></script>
+<script src="supers.js?v=252" defer></script>
 <script src="anti_spiral_void_skill.js?v=21" defer></script>
 <script src="dio.js?v=47" defer></script>
 <script src="gojo.js?v=9" defer></script>
 <script src="takaba.js?v=13" defer></script>
-<script src="living_stone_boss.js?v=164" defer></script>
+<script src="living_stone_boss.js?v=165" defer></script>
 <script src="living_stone_super_boss.js?v=172" defer></script>
 <script src="living_stone_ending.js?v=42" defer></script>
-<script src="waystar_boss.js?v=114" defer></script>
+<script src="waystar_boss.js?v=115" defer></script>
 <script src="waystar_companion.js?v=27" defer></script>
 <script src="living_stone_finale.js?v=43" defer></script>
 <script src="roger_whitebeard_boss.js?v=121" defer></script>
@@ -3090,8 +3097,8 @@
 <script src="anti_spiral_boss.js?v=166" defer></script>
 <script src="inventory.js?v=25" defer></script>
 <script src="cooking_minigame.js?v=6" defer></script>
-<script src="crafting.js?v=18" defer></script>
-<script src="equipment_combat.js?v=28" defer></script>
+<script src="crafting.js?v=19" defer></script>
+<script src="equipment_combat.js?v=29" defer></script>
 <script src="ui.js?v=98" defer></script>
 <script src="jeppe_quest.js?v=4" defer></script>
 <script src="auto_clicker.js?v=25" defer></script>
