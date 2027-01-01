@@ -4245,6 +4245,9 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                 rwbPlayerSize: rwbPlayer ? rwbPlayer.size : 12
             });
         }
+        if (typeof window.MBDrawJohnnyTuskEscapePlayerOverlay === "function") {
+            window.MBDrawJohnnyTuskEscapePlayerOverlay(ctx, "rwb");
+        }
             ctx.restore();
         }
         if (!hybridLoopActive) rwbAnimFrame = requestAnimationFrame(rwbRenderLoop);
