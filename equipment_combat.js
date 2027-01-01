@@ -463,6 +463,17 @@
 
     if (typeof window !== "undefined" && !window.__mbGoldenSteelBallAimBound) {
         window.__mbGoldenSteelBallAimBound = true;
+        window.__mbGoldenSteelBallAimHandledUntil = 0;
+        window.addEventListener("click", function (event) {
+            if (Date.now() > Number(window.__mbGoldenSteelBallAimHandledUntil || 0)) return;
+            var target = event && event.target;
+            var canvas = target && target.tagName === "CANVAS" ? target :
+                (target && typeof target.closest === "function" ? target.closest("canvas") : null);
+            if (!canvas || canvas.id !== "arenaCanvas") return;
+            if (event.cancelable) event.preventDefault();
+            if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+            if (event.stopPropagation) event.stopPropagation();
+        }, true);
         window.addEventListener("pointermove", function (event) {
             if (!mbSteelBallSkillState.aiming) return;
             var point = mbSteelBallGetAimCanvasPoint(event);
@@ -480,6 +491,7 @@
             if (!point) return;
             var adapter = mbGetSteelBallSkillAdapter();
             if (!adapter || adapter.ended === true || Number(adapter.playerHp) <= 0) return;
+            window.__mbGoldenSteelBallAimHandledUntil = Date.now() + 700;
             if (event.cancelable) event.preventDefault();
             if (event.stopImmediatePropagation) event.stopImmediatePropagation();
             if (event.stopPropagation) event.stopPropagation();
