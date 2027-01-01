@@ -514,6 +514,8 @@
         if (!adapter || adapter.ended === true || Number(adapter.playerHp) <= 0) return false;
         mbSetSteelBallSkillFight(adapter);
         var gain = Math.max(0, Number(amount) || 5) / 20;
+        // Джонни вдвое быстрее накапливает концентрацию для Золотого шара.
+        if (isJohnnyMainCard()) gain *= 2;
         var previous = Number(mbSteelBallSkillState.concentration) || 0;
         mbSteelBallSkillState.concentration = Math.min(100, previous + gain);
         mbUpdateSteelBallSkillUI();
