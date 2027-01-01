@@ -4321,7 +4321,8 @@ function livingStoneRenderLoop() {
         try { window.MBDrawLivingStoneSuperSkinStrip(ctx); }
         catch (skinStripDrawError) { console.error("[LS PRIME SKIN STRIP] draw error:", skinStripDrawError); }
     }
-    if (typeof window.MBDrawJohnnyTuskEscapePlayerOverlay === "function") {
+    if (window.__mbLS2SkinStripActive === true &&
+        typeof window.MBDrawJohnnyTuskEscapePlayerOverlay === "function") {
         window.MBDrawJohnnyTuskEscapePlayerOverlay(
             ctx, window.livingStoneSuperActive === true ? "stoneSuper" : "stone"
         );
@@ -4836,10 +4837,20 @@ function drawLivingStonePlayer() {
     }
     var p = livingStonePlayer;
     var tuskEscapeContextType = window.livingStoneSuperActive === true ? "stoneSuper" : "stone";
-    if (typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
-        window.MBJohnnyTuskEscapeNeedsForeground(tuskEscapeContextType)) return;
     if (!rageHeartSequence && livingStoneInvulnTimer > 0 &&
-        Math.floor(livingStoneInvulnTimer / 4) % 2 === 0) return;
+        Math.floor(livingStoneInvulnTimer / 4) % 2 === 0 &&
+        !(typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
+          window.MBJohnnyTuskEscapeNeedsForeground(tuskEscapeContextType))) return;
+    var tuskStoneDrawX = p.x, tuskStoneDrawY = p.y;
+    if (typeof window.MBJohnnyTuskEscapeGetVisiblePlayerPosition === "function") {
+        var tuskStoneDrawPosition = window.MBJohnnyTuskEscapeGetVisiblePlayerPosition(
+            tuskEscapeContextType, p.x, p.y, Number(p.size) || 12
+        );
+        if (tuskStoneDrawPosition) {
+            tuskStoneDrawX = tuskStoneDrawPosition.x;
+            tuskStoneDrawY = tuskStoneDrawPosition.y;
+        }
+    }
     // During the shared Prime chase, draw the real Star only when it is not mounted as a vehicle.
     if (livingStoneState === "chase" && typeof window !== "undefined" &&
         window.__mbLivingStoneChaseStarAid === true &&
@@ -4850,7 +4861,7 @@ function drawLivingStonePlayer() {
         } catch (e) {}
     }
     ctx.save();
-    ctx.translate(p.x, p.y);
+    ctx.translate(tuskStoneDrawX, tuskStoneDrawY);
     if (window.livingStoneSuperActive === true && window.__mbLS2SecretSkinStripped === true) {
         drawLivingStoneDefaultHeart(ctx, 0, 0, 11, 1);
         ctx.restore();
