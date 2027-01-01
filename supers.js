@@ -3655,13 +3655,17 @@ window.MBGurrenGetTransformScale = function() {
 };
 window.MBGurrenGetSelectedLevel = mbGurrenSelectedLevel;
 window.MBGurrenGetActiveLevel = mbGurrenActiveLevel;
-window.MBJohnnyHorseScaleHitbox = function(radius) {
-    var base = Math.max(0, Number(radius) || 0);
+function mbJohnnyHorseMountedNow() {
     var horseState = typeof window !== "undefined" ? window.__mbStandUserState : null;
-    var johnnyMounted = !!(horseState &&
+    return !!(horseState &&
         horseState.johnnyHorseCardName === "Джонни Джостар (Tusk Act 4)" &&
         horseState.johnnyHorseMounted === true);
-    return johnnyMounted ? base * 1.7 : base;
+}
+window.MBJohnnyHorseIsMounted = mbJohnnyHorseMountedNow;
+window.MBJohnnyHorseScaleHitbox = function(radius) {
+    var base = Math.max(0, Number(radius) || 0);
+    // Для лошади это вертикальная полуось вытянутого хитбокса, а не круг вокруг центра.
+    return mbJohnnyHorseMountedNow() ? base * 1.7 : base;
 };
 window.MBGurrenGetHitboxRadius = function(fallback) {
     var base=Math.max(0,Number(fallback)||0);
@@ -3704,10 +3708,27 @@ function mbGurrenHitboxSegmentDistanceSq(a,b,c,d){
  return Math.min(mbGurrenHitboxPointSegmentDistanceSq(a.x,a.y,c.x,c.y,d.x,d.y),mbGurrenHitboxPointSegmentDistanceSq(b.x,b.y,c.x,c.y,d.x,d.y),mbGurrenHitboxPointSegmentDistanceSq(c.x,c.y,a.x,a.y,b.x,b.y),mbGurrenHitboxPointSegmentDistanceSq(d.x,d.y,a.x,a.y,b.x,b.y));
 }
 function mbGurrenHitboxGetPoints(px,py,fallback,shapeScale){
- if(!_superState||!_superState.gurrenTransformed||mbGurrenActiveLevel()!==2)return null;
  var scale=Math.max(0.05,Math.min(2,Number(shapeScale)||1));
- var r=Math.max(Math.max(0,Number(fallback)||0),(Number(_superState.gurrenOriginalSize)||14)*4.65*0.85*0.8)*scale,cx=Number(px)||0;
- var cy=(Number(py)||0)+(typeof window.MBGurrenGetHitboxOffsetY==="function"?(Number(window.MBGurrenGetHitboxOffsetY())||0):0),key=[Math.round(cx*4)/4,Math.round(cy*4)/4,r].join("|");
+ var cx=Number(px)||0,baseRadius=Math.max(0,Number(fallback)||0)*scale;
+ if(mbJohnnyHorseMountedNow()&&baseRadius>0.001){
+  // Лошадь занимает длинный горизонтальный силуэт: капсула вдвое длиннее прежнего круглого хитбокса.
+  var horseRadius=baseRadius,halfBody=horseRadius*1.05;
+  var horseKey=["johnny-horse",Math.round(cx*4)/4,Math.round((Number(py)||0)*4)/4,horseRadius].join("|");
+  if(_mbGurrenHitboxPointCache.key===horseKey&&_mbGurrenHitboxPointCache.points)return _mbGurrenHitboxPointCache.points;
+  var horsePoints=[],capSteps=16;
+  for(var hr=0;hr<=capSteps;hr++){
+   var rightAngle=-Math.PI/2+Math.PI*hr/capSteps;
+   horsePoints.push({x:cx+halfBody+Math.cos(rightAngle)*horseRadius,y:(Number(py)||0)+Math.sin(rightAngle)*horseRadius});
+  }
+  for(var hl=0;hl<=capSteps;hl++){
+   var leftAngle=Math.PI/2+Math.PI*hl/capSteps;
+   horsePoints.push({x:cx-halfBody+Math.cos(leftAngle)*horseRadius,y:(Number(py)||0)+Math.sin(leftAngle)*horseRadius});
+  }
+  _mbGurrenHitboxPointCache={key:horseKey,points:horsePoints};return horsePoints;
+ }
+ if(!_superState||!_superState.gurrenTransformed||mbGurrenActiveLevel()!==2)return null;
+ var r=Math.max(Math.max(0,Number(fallback)||0),(Number(_superState.gurrenOriginalSize)||14)*4.65*0.85*0.8)*scale;
+ var cy=(Number(py)||0)+(typeof window.MBGurrenGetHitboxOffsetY==="function"?(Number(window.MBGurrenGetHitboxOffsetY())||0):0),key=["gurren",Math.round(cx*4)/4,Math.round(cy*4)/4,r].join("|");
  if(_mbGurrenHitboxPointCache.key===key&&_mbGurrenHitboxPointCache.points)return _mbGurrenHitboxPointCache.points;
  var pts=[],n=48;
  for(var i=0;i<n;i++){var t=i*Math.PI*2/n,s=Math.sin(t),c=Math.cos(t),hx=16*s*s*s,hy=13*c-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t);pts.push({x:cx+hx/16*r,y:cy+((-hy-2.5)/14.5)*(r*0.9)});}
@@ -6250,7 +6271,7 @@ function drawJohnnyGroundHeartImage(targetCtx, size) {
 }
 
 var mbJohnnyHorseHeartImage = null;
-function drawJohnnyHorseHeartImage(targetCtx, size) {
+function drawJohnnyHorseHeartImage(targetCtx, size, motionOptions) {
     if (!targetCtx || typeof Image === "undefined") return false;
     try {
         if (!mbJohnnyHorseHeartImage) {
@@ -6259,10 +6280,23 @@ function drawJohnnyHorseHeartImage(targetCtx, size) {
         }
         var image = mbJohnnyHorseHeartImage;
         if (!image.complete || !image.naturalWidth || !image.naturalHeight) return false;
-        var imageHeight = Math.max(9, Math.max(4, Number(size) || 11) * 2.35 * 1.7);
+        // Масштаб модели теперь ровно вдвое больше прежнего.
+        var imageHeight = Math.max(9, Math.max(4, Number(size) || 11) * 2.35 * 3.4);
         var imageWidth = imageHeight * (image.naturalWidth / image.naturalHeight);
+        var moving = !!(motionOptions && motionOptions.moving);
+        var clock = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+        var gaitPhase = clock / 155;
+        var lift = moving ? Math.max(2, Math.max(4, Number(size) || 11) * 0.42) *
+            (0.5 - 0.5 * Math.cos(gaitPhase * 2)) : 0;
+        var tilt = moving ? Math.sin(gaitPhase) * 0.055 : 0;
         targetCtx.save();
         try {
+            targetCtx.translate(0, -lift);
+            targetCtx.rotate(tilt);
+            if (moving) {
+                var stretch = 1 + Math.max(0, Math.sin(gaitPhase * 2)) * 0.018;
+                targetCtx.scale(1 / stretch, stretch);
+            }
             targetCtx.shadowBlur = 0;
             targetCtx.imageSmoothingEnabled = true;
             if ("imageSmoothingQuality" in targetCtx) targetCtx.imageSmoothingQuality = "high";
@@ -6612,7 +6646,7 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
             // Модель верхом увеличена в 1,7 раза и зеркалится наоборот относительно пешей.
             ctx0.save();
             if (options && options.facingRight) ctx0.scale(-1, 1);
-            if (!drawJohnnyHorseHeartImage(ctx0, s)) {
+            if (!drawJohnnyHorseHeartImage(ctx0, s, options)) {
                 fillHeart(ctx0, s, "#e8edf2", "#b99d54", 1.6, "#d4bd73");
             }
             ctx0.restore();
