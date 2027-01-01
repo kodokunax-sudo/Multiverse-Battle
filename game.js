@@ -8434,17 +8434,19 @@ function genShopItem() {
     const selected = pickWeightedShopItem(shopItemsPool[key]);
     return selected ? { ...selected, id: Date.now() + "_" + Math.random() } : null;
 }
+function mbIsProtectedShopItem(item) {
+    if (!item || typeof item !== "object") return false;
+    const rarity = String(item.rarity || "").trim().toLowerCase();
+    const rarityClass = String(item.rarityClass || "").trim().toLowerCase();
+    const isSecret = rarity === "секретная" || rarity === "secret" || rarityClass === "secret";
+    const isQuestLetter = item.type === "jeppeLetter" || item.id === "jeppe_letter" || item.itemId === "jeppe_letter";
+    const isSecretPotion = item.type === "buff" && isSecret;
+    const isSecretCard = (item.type === "shopCard" || item.type === "card") && isSecret;
+    return isQuestLetter || isSecretPotion || isSecretCard;
+}
+
 function mbConfirmProtectedShopRefresh(items, shopLabel) {
-    const protectedItems = (Array.isArray(items) ? items : []).filter(function(item) {
-        if (!item || typeof item !== "object") return false;
-        const rarity = String(item.rarity || "").trim().toLowerCase();
-        const rarityClass = String(item.rarityClass || "").trim().toLowerCase();
-        const isSecret = rarity === "секретная" || rarity === "secret" || rarityClass === "secret";
-        const isQuestLetter = item.type === "jeppeLetter" || item.id === "jeppe_letter" || item.itemId === "jeppe_letter";
-        const isSecretPotion = item.type === "buff" && isSecret;
-        const isSecretCard = (item.type === "shopCard" || item.type === "card") && isSecret;
-        return isQuestLetter || isSecretPotion || isSecretCard;
-    });
+    const protectedItems = (Array.isArray(items) ? items : []).filter(mbIsProtectedShopItem);
     if (!protectedItems.length) return true;
 
     const names = protectedItems.map(function(item) {
@@ -8475,12 +8477,15 @@ function mbConfirmProtectedShopRefresh(items, shopLabel) {
 }
 if (typeof window !== "undefined") window.MBConfirmProtectedShopRefresh = mbConfirmProtectedShopRefresh;
 
-function refreshShop(skipProtectedConfirmation) {
-    if (skipProtectedConfirmation !== true && !mbConfirmProtectedShopRefresh(shopItems, "обычной лавки")) {
-        if (typeof renderShop === "function") renderShop();
-        return false;
+function refreshShop(forceProtectedRefresh) {
+    // Автоматическое обновление (таймер, вход в лавку, загрузка, ребирт)
+    // не должно спрашивать разрешение и не должно выбрасывать редкие товары.
+    // Защищённые предложения остаются на своих местах до ручного подтверждения.
+    for (let i = 0; i < 3; i++) {
+        if (forceProtectedRefresh === true || !mbIsProtectedShopItem(shopItems[i])) {
+            shopItems[i] = genShopItem();
+        }
     }
-    for (let i = 0; i < 3; i++) shopItems[i] = genShopItem();
     shopRefreshTime = Date.now();
     saveAll();
     renderShop();
@@ -8488,6 +8493,7 @@ function refreshShop(skipProtectedConfirmation) {
 }
 function refreshShopNow() {
     if (mode !== "moder" && points < 1000) return;
+    // Подтверждение показывается только при ручном нажатии на обновление.
     if (!mbConfirmProtectedShopRefresh(shopItems, "обычной лавки")) {
         if (typeof renderShop === "function") renderShop();
         return;
