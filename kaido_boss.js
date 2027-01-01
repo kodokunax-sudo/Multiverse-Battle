@@ -1007,7 +1007,7 @@ function resolveBeastWillMark(a,mark,now){
   var lightningParried=!!(S.artifactEquipped&&tryArtifactParry(mark.x,mark.y,mark,"lightning",now));
   var lightningTouchesPlayer=Math.hypot(player().x-mark.x,player().y-mark.y)<=mark.radius+Math.max(4,typeof window.MBGurrenGetHitboxRadius==="function"?window.MBGurrenGetHitboxRadius(player().hitbox):player().hitbox);
   if(lightningParried){
-    if(S.superParryUntil>now)S.superParrySlashBoostUntil=now+5000;
+    S.superParrySlashBoostUntil=now+5000;
     player().vx+=(Math.random()<.5?-1:1)*8;player().vy*=.35;
   }else if(lightningTouchesPlayer){
     damagePlayer(player().maxHp*(mark.damage||.03),false,true,mark);
