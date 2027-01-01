@@ -4491,9 +4491,10 @@ function renderArena() {
         ctx.restore();
     }
 
-    if ((invulnTimer <= 0 || Math.floor(now / 80) % 2 === 0 ||
-         (typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
-          window.MBJohnnyTuskEscapeNeedsForeground("arena")))) {
+    var johnnyEscapeNeedsForeground = typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
+        window.MBJohnnyTuskEscapeNeedsForeground("arena");
+    if (!johnnyEscapeNeedsForeground &&
+        (invulnTimer <= 0 || Math.floor(now / 80) % 2 === 0)) {
         ctx.save();
         var drawHeartX = Number.isFinite(Number(heart._mbPrevX))
             ? Number(heart._mbPrevX) + (heart.x - Number(heart._mbPrevX)) * interpolationAlpha
@@ -4501,13 +4502,6 @@ function renderArena() {
         var drawHeartY = Number.isFinite(Number(heart._mbPrevY))
             ? Number(heart._mbPrevY) + (heart.y - Number(heart._mbPrevY)) * interpolationAlpha
             : heart.y;
-        var johnnyVisibleHeart = typeof window.MBJohnnyTuskEscapeGetVisiblePlayerPosition === "function"
-            ? window.MBJohnnyTuskEscapeGetVisiblePlayerPosition("arena", drawHeartX, drawHeartY, heart.size)
-            : null;
-        if (johnnyVisibleHeart) {
-            drawHeartX = johnnyVisibleHeart.x;
-            drawHeartY = johnnyVisibleHeart.y;
-        }
         ctx.translate(drawHeartX, drawHeartY - 2);
         ctx.rotate(heartRotation * 0.3);
         var dioMainHeart = arenaCurrentWave !== 1500 && typeof isDioOverHeavenMain === "function" && isDioOverHeavenMain();
@@ -4702,6 +4696,43 @@ function renderArena() {
 
     if (typeof window.MBHitboxDebugIsEnabled === "function" && window.MBHitboxDebugIsEnabled()) {
         window.MBDrawHitboxOverlay(ctx);
+    }
+    if (johnnyEscapeNeedsForeground &&
+        typeof window.MBJohnnyTuskEscapeGetVisiblePlayerPosition === "function") {
+        var johnnyEscapeDrawX = Number.isFinite(Number(heart._mbPrevX))
+            ? Number(heart._mbPrevX) + (heart.x - Number(heart._mbPrevX)) * interpolationAlpha
+            : heart.x;
+        var johnnyEscapeDrawY = Number.isFinite(Number(heart._mbPrevY))
+            ? Number(heart._mbPrevY) + (heart.y - Number(heart._mbPrevY)) * interpolationAlpha
+            : heart.y;
+        var johnnyEscapeVisible = window.MBJohnnyTuskEscapeGetVisiblePlayerPosition(
+            "arena", johnnyEscapeDrawX, johnnyEscapeDrawY, heart.size
+        );
+        if (johnnyEscapeVisible) {
+            ctx.save();
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = "source-over";
+            ctx.translate(johnnyEscapeVisible.x, johnnyEscapeVisible.y - 2);
+            ctx.rotate(heartRotation * 0.3);
+            if (typeof window.drawSecretHeartTexture === "function") {
+                window.drawSecretHeartTexture(ctx, 0, 0, heart.size, "Джонни Джостар (Tusk Act 4)", {
+                    rotation: 0, movementRotation: heartRotation, moving: heartWasMoving,
+                    facingRight: heartFacingRight, damaged: invulnTimer > 0
+                });
+            } else {
+                ctx.fillStyle = "#ff9bcf";
+                ctx.strokeStyle = "#ffe4f2";
+                ctx.lineWidth = 1.4;
+                ctx.beginPath();
+                ctx.moveTo(0, heart.size * .62);
+                ctx.bezierCurveTo(-heart.size * .28, heart.size * .35, -heart.size, -heart.size * .1, -heart.size * .78, -heart.size * .62);
+                ctx.bezierCurveTo(-heart.size * .55, -heart.size * 1.05, -heart.size * .12, -heart.size * .93, 0, -heart.size * .48);
+                ctx.bezierCurveTo(heart.size * .14, -heart.size * .95, heart.size * .75, -heart.size * 1.04, heart.size * .9, -heart.size * .52);
+                ctx.bezierCurveTo(heart.size * 1.08, -heart.size * .02, heart.size * .28, heart.size * .42, 0, heart.size * .62);
+                ctx.closePath(); ctx.fill(); ctx.stroke();
+            }
+            ctx.restore();
+        }
     }
     ctx.restore();
     if (!hybridLoopActive) animFrameId = requestAnimationFrame(renderArena);
