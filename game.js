@@ -8644,6 +8644,12 @@ window.buyShopItem = function (i) {
     if (it.type === "shopCard" || it.type === "card") {
         const card = purchasedCard || createCard(it.rarity);
         if (!card) { if (mode !== "moder") points += Number(it.cost || 0); return; }
+        // Карты из обычных товаров сразу выдаются с мастерством 5-го уровня.
+        // Остальные источники получения карт продолжают использовать стандартный уровень 1.
+        if (it.type === "shopCard") {
+            card.mastery = 5;
+            card.masteryExp = 0;
+        }
         myCards.push(card);
         renderMyCards();
         sfxCardObtain();
