@@ -5389,7 +5389,7 @@ function updateSuperButton() {
             ? "linear-gradient(135deg,#40576b,#263744)"
             : "linear-gradient(135deg,#d4bd73,#7b6333)";
         btn.style.animation = btn.disabled || tuskNailAiming ? "none" : "superPulse 2s infinite";
-        if (btn2) btn2.style.display = "none";
+        // Slot 2 is managed by updateJohnnyTuskEscapeButton above.
         if (btnDeact) btnDeact.style.display = "none";
         var tuskWbButton = document.getElementById("whitebeardSkillBtn");
         if (tuskWbButton) tuskWbButton.style.display = "none";
@@ -7528,25 +7528,10 @@ window.MBGetJohnnyTuskEscapeUiState=function() {
 
 // Independent Tusk ACT4 skill UI. This does not use or query the stand-user system.
 function updateJohnnyTuskEscapeButton() {
-    var button = document.getElementById("johnnyTuskEscapeBtn");
-    var nailButton = document.getElementById("superBtn");
-    if (!button && nailButton && nailButton.parentNode) {
-        button = document.createElement("button");
-        button.id = "johnnyTuskEscapeBtn";
-        button.type = "button";
-        button.className = "btn btn-super";
-        button.addEventListener("click", function (event) {
-            if (event && event.cancelable) event.preventDefault();
-            if (typeof window.MBUseJohnnyTuskEscape === "function") {
-                window.MBUseJohnnyTuskEscape();
-            }
-        });
-    }
+    // Reuse the game's native second SUPER slot (R), like other characters
+    // that have two active SUPER abilities.
+    var button = document.getElementById("superBtn2");
     if (!button) return;
-    if (nailButton && nailButton.parentNode &&
-        (button.parentNode !== nailButton.parentNode || button.previousSibling !== nailButton)) {
-        nailButton.parentNode.insertBefore(button, nailButton.nextSibling);
-    }
     var ui = window.MBGetJohnnyTuskEscapeUiState();
     var show = !!(isJohnnyAct4CurrentMain() &&
         typeof arenaActive !== "undefined" && arenaActive &&
@@ -7554,15 +7539,10 @@ function updateJohnnyTuskEscapeButton() {
     var cooldown = Math.max(0, Number(ui.cooldownMs) || 0);
     var active = !!ui.active;
     var phaseAttack = typeof arenaPhase !== "undefined" && arenaPhase === "attack";
-    var mobile = !!(window.matchMedia &&
-        window.matchMedia("(max-width: 820px), (pointer: coarse)").matches);
     button.setAttribute("data-mb-skill-slot", "2");
-    button.style.setProperty("display", show ? "inline-flex" : "none", "important");
-    button.style.setProperty("visibility", show ? "visible" : "hidden", "important");
-    button.style.setProperty("pointer-events", show ? "auto" : "none", "important");
+    button.style.display = show ? "block" : "none";
     button.disabled = !show || active || cooldown > 0 || phaseAttack;
     button.setAttribute("aria-label", active ? "ВЫХОД ЗА ПРЕДЕЛЫ · ПРОХОД ОТКРЫТ" : "ВЫХОД ЗА ПРЕДЕЛЫ");
-    // Shared SUPER icon renderer owns the icon, cooldown ring, label and tooltip.
 }
 window.MBUpdateJohnnyTuskEscapeButton = updateJohnnyTuskEscapeButton;
 function mbJohnnyTuskEscapePlaySound() {
@@ -7581,6 +7561,12 @@ function useJohnnyTuskEscape() {
     if(!mbJohnnyTuskEscapeIsArenaActive())return false;
     var c=mbJohnnyTuskEscapeGetArenaContext(),test=!!(window.__mbBossTestMode&&window.__mbBossTestAbilityMode==="ultimate");
     if(!c)return false;
+    var card = getSuperMainCardForCurrentFight();
+    if (!mbJohnnyTuskIsAct4CardName(card)) return false;
+    if (!test && typeof hasMasterySuper === "function" && !hasMasterySuper(card)) {
+        if (typeof showFloatingText === "function") showFloatingText("Нужно мастерство 5★!", "#ff3333");
+        return false;
+    }
     if(typeof arenaPhase!=="undefined"&&arenaPhase==="attack"&&!test)return false;
     if(_superState.johnnyTuskEscape||Date.now()<Number(_superState.johnnyTuskEscapeCooldownUntil||0))return false;
     var x=Number(c.getHeartX())||200,y=Number(c.getHeartY())||400,b=MB_JOHNNY_TUSK_ESCAPE_BOUNDS;
@@ -9954,7 +9940,16 @@ function patchSuperButtons() {
         btn._superPatched = true;
     }
     if (btn2 && !btn2._superPatched) {
-        btn2.onclick = function(e) { e.preventDefault(); e.stopPropagation(); if (typeof activateDekuDashSmash === 'function') activateDekuDashSmash(); };
+        btn2.onclick = function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            var card = getSuperMainCardForCurrentFight();
+            if (mbJohnnyTuskIsAct4CardName(card)) {
+                if (typeof window.MBUseJohnnyTuskEscape === "function") window.MBUseJohnnyTuskEscape();
+                return;
+            }
+            if (typeof activateDekuDashSmash === "function") activateDekuDashSmash();
+        };
         btn2._superPatched = true;
     }
     var wbSkillBtn = document.getElementById("whitebeardSkillBtn");
