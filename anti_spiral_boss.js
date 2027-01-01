@@ -802,7 +802,8 @@
         // During the four-likeness puzzle, only a projectile that actually collides
         // with one of the visible likenesses may damage the boss.
         if (asCloneMode) return;
-        if(typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") damage=window.MBBossTestModifyOutgoingDamage(damage,1);
+        var exactJohnnyTuskHit = window.__mbJohnnyTuskExactBossDamage === true;
+        if(!exactJohnnyTuskHit && typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") damage=window.MBBossTestModifyOutgoingDamage(damage,1);
         if (!asActive || asWinPending || asDefeatPending ||
             (asState !== "fight" && !(ignoreSealShield === true && asState === "mini")) ||
             asState === "victory") return;
@@ -814,8 +815,10 @@
             asSound(120, "sawtooth", .12, .045);
             return;
         }
-        if (typeof window.MBKarsApplyDamageBonus === "function") damage = window.MBKarsApplyDamageBonus(damage);
-        if (typeof window.MBGurrenBoostOutgoingDamage === "function") damage = window.MBGurrenBoostOutgoingDamage(damage);
+        if (!exactJohnnyTuskHit) {
+            if (typeof window.MBKarsApplyDamageBonus === "function") damage = window.MBKarsApplyDamageBonus(damage);
+            if (typeof window.MBGurrenBoostOutgoingDamage === "function") damage = window.MBGurrenBoostOutgoingDamage(damage);
+        }
         let amount = Math.max(1, Math.floor(Number(damage) || 1));
         if (isModerator) {
             asSeals.forEach(function (seal) {
@@ -6221,6 +6224,7 @@
     window.getAntiSpiralBossPosition = function(){return {x:Number(asBoss.x)||200,y:Number(asBoss.y)||135,id:"antispiral"};};
     window.getAntiSpiralBossAttacks = function(){return asAttacks;};
     window.getAntiSpiralBossMugannBullets = function(){return asMugannBullets;};
+    window.getAntiSpiralBossMugannShards = function(){return asMugannShards;};
     window.getAntiSpiralBossParticles = function(){return asParticles;};
     window.getAntiSpiralBossHp = function(){return asBossHp;};
     window.getAntiSpiralBossMaxHp = function(){return asBossMaxHp;};
