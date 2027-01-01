@@ -7538,22 +7538,63 @@ function mbJohnnyTuskEscapeClamp(value, min, max) {
     return Math.max(min, Math.min(max, value));
 }
 
-function mbJohnnyTuskEscapeTryMarkExited(state, side, x, y, bounds, radius) {
-    if (!state || state.phase !== "open" || state.side !== side || !bounds) return false;
-    var withinGap = side === "left" || side === "right"
-        ? Math.abs(y - state.gateCenter) <= MB_JOHNNY_TUSK_ESCAPE_GATE_HALF - radius
-        : Math.abs(x - state.gateCenter) <= MB_JOHNNY_TUSK_ESCAPE_GATE_HALF - radius;
-    if (!withinGap) return false;
+function mbJohnnyTuskEscapeIsOutsideSide(side, x, y, bounds) {
+    if (side === "left") return x < bounds.left;
+    if (side === "right") return x > bounds.right;
+    if (side === "top") return y < bounds.top;
+    return y > bounds.bottom;
+}
 
-    var crossed = side === "left" ? x < bounds.left :
-        side === "right" ? x > bounds.right :
-        side === "top" ? y < bounds.top : y > bounds.bottom;
-    if (!crossed) return false;
+function mbJohnnyTuskEscapeIsInsideSide(side, x, y, bounds) {
+    if (side === "left") return x >= bounds.left;
+    if (side === "right") return x <= bounds.right;
+    if (side === "top") return y >= bounds.top;
+    return y <= bounds.bottom;
+}
 
-    state.phase = "escaped";
-    state.escapedAt = Date.now();
+function mbJohnnyTuskEscapeIsWithinGate(state, side, x, y, radius) {
+    var half = Math.max(0, MB_JOHNNY_TUSK_ESCAPE_GATE_HALF - Math.max(4, Number(radius) || 10));
+    var tangent = side === "left" || side === "right" ? y : x;
+    return Math.abs(tangent - Number(state.gateCenter || 0)) <= half;
+}
+
+function mbJohnnyTuskEscapeReopenGate(state) {
+    if (!state) return;
+    state.phase = "open";
+    state.escapedAt = 0;
+    state.returnStartedAt = 0;
+    state.returnPosition = null;
+    state.returnLockX = null;
+    state.returnLockY = null;
     if (typeof updateSuperButton === "function") updateSuperButton();
-    return true;
+}
+
+function mbJohnnyTuskEscapeTryMarkExited(state, side, x, y, bounds, radius) {
+    if (!state || state.side !== side || !bounds) return false;
+    var outside = mbJohnnyTuskEscapeIsOutsideSide(side, x, y, bounds);
+    var inside = mbJohnnyTuskEscapeIsInsideSide(side, x, y, bounds);
+    var withinGate = mbJohnnyTuskEscapeIsWithinGate(state, side, x, y, radius);
+
+    if (state.phase === "open") {
+        if (!outside || !withinGate) return false;
+        state.phase = "escaped";
+        state.escapedAt = Date.now();
+        if (typeof updateSuperButton === "function") updateSuperButton();
+        return true;
+    }
+
+    if (state.phase === "escaped") {
+        // Once outside, the player may move along the exterior side of the wall.
+        // Re-entry is a separate crossing and is accepted only through the same gap.
+        if (outside) return true;
+        if (inside && withinGate) {
+            mbJohnnyTuskEscapeReopenGate(state);
+            return true;
+        }
+    }
+
+    if (state.phase === "returning") return outside;
+    return false;
 }
 
 window.MBJohnnyTuskEscapeClampPositionForContext = function (contextType, x, y, radius, bounds) {
@@ -7566,16 +7607,54 @@ window.MBJohnnyTuskEscapeClampPositionForContext = function (contextType, x, y, 
     var px = Number(x), py = Number(y);
     if (!Number.isFinite(px) || !Number.isFinite(py)) return null;
 
-    // Пока Джонни снаружи и во время подготовки телепорта ACT3 границы не отбрасывают его обратно.
-    if (state.phase === "escaped" || state.phase === "returning") return { x: px, y: py };
+    if (state.phase === "returning") {
+        return {
+            x: Number.isFinite(Number(state.returnLockX)) ? Number(state.returnLockX) : px,
+            y: Number.isFinite(Number(state.returnLockY)) ? Number(state.returnLockY) : py
+        };
+    }
 
-    if (mbJohnnyTuskEscapeTryMarkExited(state, "left", px, py, b, r) ||
-        mbJohnnyTuskEscapeTryMarkExited(state, "right", px, py, b, r) ||
-        mbJohnnyTuskEscapeTryMarkExited(state, "top", px, py, b, r) ||
-        mbJohnnyTuskEscapeTryMarkExited(state, "bottom", px, py, b, r)) {
+    if (state.phase === "escaped") {
+        var side = state.side;
+        var outerInset = Math.max(2, r * 0.7);
+        var withinGate = mbJohnnyTuskEscapeIsWithinGate(state, side, px, py, r);
+        var outside = mbJohnnyTuskEscapeIsOutsideSide(side, px, py, b);
+        var inside = mbJohnnyTuskEscapeIsInsideSide(side, px, py, b);
+
+        if (side === "left" || side === "right") {
+            py = mbJohnnyTuskEscapeClamp(py, b.top + r, b.bottom - r);
+            if (outside) {
+                px = side === "left"
+                    ? mbJohnnyTuskEscapeClamp(px, outerInset, b.left - 0.5)
+                    : mbJohnnyTuskEscapeClamp(px, b.right + 0.5, 400 - outerInset);
+            } else if (inside && withinGate) {
+                mbJohnnyTuskEscapeReopenGate(state);
+                px = mbJohnnyTuskEscapeClamp(px, b.left, b.right);
+            } else {
+                // Не даём войти сквозь невидимую часть стены.
+                px = side === "left" ? b.left - 0.5 : b.right + 0.5;
+            }
+        } else {
+            px = mbJohnnyTuskEscapeClamp(px, b.left + r, b.right - r);
+            if (outside) {
+                py = side === "top"
+                    ? mbJohnnyTuskEscapeClamp(py, outerInset, b.top - 0.5)
+                    : mbJohnnyTuskEscapeClamp(py, b.bottom + 0.5, 500 - outerInset);
+            } else if (inside && withinGate) {
+                mbJohnnyTuskEscapeReopenGate(state);
+                py = mbJohnnyTuskEscapeClamp(py, b.top, b.bottom);
+            } else {
+                py = side === "top" ? b.top - 0.5 : b.bottom + 0.5;
+            }
+        }
         return { x: px, y: py };
     }
 
+    if (mbJohnnyTuskEscapeTryMarkExited(state, state.side, px, py, b, r)) {
+        return { x: px, y: py };
+    }
+
+    // До пересечения и после повторного входа все стороны остаются физическими стенами.
     return {
         x: mbJohnnyTuskEscapeClamp(px, b.left, b.right),
         y: mbJohnnyTuskEscapeClamp(py, b.top, b.bottom)
@@ -7585,15 +7664,31 @@ window.MBJohnnyTuskEscapeClampPositionForContext = function (contextType, x, y, 
 window.MBJohnnyTuskEscapeShouldSkipBoundary = function (contextType, side, x, y, radius, bounds) {
     var state = _superState && _superState.johnnyTuskEscape;
     if (!state || state.contextType !== String(contextType || "") || !isJohnnyAct4CurrentMain()) return false;
-    if (state.phase === "escaped" || state.phase === "returning") return true;
-    return mbJohnnyTuskEscapeTryMarkExited(
-        state,
-        String(side || ""),
-        Number(x) || 0,
-        Number(y) || 0,
-        bounds || state.bounds,
-        Math.max(4, Number(radius) || 10)
-    );
+
+    var b = bounds || state.bounds;
+    if (!b || String(side || "") !== state.side) return false;
+    var edge = String(side || "");
+    var px = Number(x) || 0, py = Number(y) || 0;
+    var outside = mbJohnnyTuskEscapeIsOutsideSide(edge, px, py, b);
+    var inside = mbJohnnyTuskEscapeIsInsideSide(edge, px, py, b);
+    var withinGate = mbJohnnyTuskEscapeIsWithinGate(state, edge, px, py, Math.max(4, Number(radius) || 10));
+
+    if (state.phase === "open") {
+        if (!outside || !withinGate) return false;
+        state.phase = "escaped";
+        state.escapedAt = Date.now();
+        if (typeof updateSuperButton === "function") updateSuperButton();
+        return true;
+    }
+    if (state.phase === "escaped") {
+        if (outside) return true;
+        if (inside && withinGate) {
+            mbJohnnyTuskEscapeReopenGate(state);
+            return true;
+        }
+    }
+    if (state.phase === "returning") return outside;
+    return false;
 };
 
 window.MBJohnnyTuskEscapeIsOutside = function () {
@@ -7834,6 +7929,8 @@ function tickJohnnyTuskEscape(context) {
         if (elapsed >= MB_JOHNNY_TUSK_OUTSIDE_LIMIT_MS - MB_JOHNNY_TUSK_ACT3_TELEPORT_WINDUP_MS) {
             state.phase = "returning";
             state.returnStartedAt = now;
+            state.returnLockX = Number(context.getHeartX()) || 200;
+            state.returnLockY = Number(context.getHeartY()) || 400;
             state.returnPosition = mbJohnnyTuskEscapeGetReturnPosition(state, context);
             if (typeof context.spawnFloatingText === "function") {
                 context.spawnFloatingText(
@@ -7876,12 +7973,14 @@ window.MBJohnnyTuskEscapeStrokeBorder = function (ctx, contextType, x, y, width,
     var center = Number(state.gateCenter) || 0;
     ctx.beginPath();
 
+    // Участки стены не просто исчезают: Tusk физически оттягивает их концы в стороны.
+    var pushApart = 13 * progress;
     function horizontalLine(edgeY, gapActive) {
         if (gapActive) {
-            var gapCenter = Math.max(left + halfGap, Math.min(right - halfGap, center));
+            var gapCenter = Math.max(left + halfGap + pushApart, Math.min(right - halfGap - pushApart, center));
             ctx.moveTo(left, edgeY);
-            ctx.lineTo(gapCenter - halfGap, edgeY);
-            ctx.moveTo(gapCenter + halfGap, edgeY);
+            ctx.lineTo(gapCenter - halfGap - pushApart, edgeY);
+            ctx.moveTo(gapCenter + halfGap + pushApart, edgeY);
             ctx.lineTo(right, edgeY);
         } else {
             ctx.moveTo(left, edgeY);
@@ -7891,10 +7990,10 @@ window.MBJohnnyTuskEscapeStrokeBorder = function (ctx, contextType, x, y, width,
 
     function verticalLine(edgeX, gapActive) {
         if (gapActive) {
-            var gapCenter = Math.max(top + halfGap, Math.min(bottom - halfGap, center));
+            var gapCenter = Math.max(top + halfGap + pushApart, Math.min(bottom - halfGap - pushApart, center));
             ctx.moveTo(edgeX, top);
-            ctx.lineTo(edgeX, gapCenter - halfGap);
-            ctx.moveTo(edgeX, gapCenter + halfGap);
+            ctx.lineTo(edgeX, gapCenter - halfGap - pushApart);
+            ctx.moveTo(edgeX, gapCenter + halfGap + pushApart);
             ctx.lineTo(edgeX, bottom);
         } else {
             ctx.moveTo(edgeX, top);
@@ -7926,7 +8025,7 @@ function mbJohnnyTuskEscapeDrawLocalBoundary(ctx, state, progress) {
     var gap = MB_JOHNNY_TUSK_ESCAPE_GATE_HALF * progress;
     if (gap < 2) return;
 
-    var x1, y1, x2, y2;
+    var spread = 13 * progress;
     var tangentX = state.side === "top" || state.side === "bottom" ? 1 : 0;
     var tangentY = tangentX ? 0 : 1;
     var edgeX = state.side === "left" ? b.left :
@@ -7945,10 +8044,10 @@ function mbJohnnyTuskEscapeDrawLocalBoundary(ctx, state, progress) {
     ctx.shadowColor = "#48dfff";
     ctx.shadowBlur = 9;
     ctx.beginPath();
-    ctx.moveTo(centerX - tangentX * (gap + 5), centerY - tangentY * (gap + 5));
-    ctx.lineTo(centerX - tangentX * (gap + segmentLength), centerY - tangentY * (gap + segmentLength));
-    ctx.moveTo(centerX + tangentX * (gap + 5), centerY + tangentY * (gap + 5));
-    ctx.lineTo(centerX + tangentX * (gap + segmentLength), centerY + tangentY * (gap + segmentLength));
+    ctx.moveTo(centerX - tangentX * (gap + spread + 5), centerY - tangentY * (gap + spread + 5));
+    ctx.lineTo(centerX - tangentX * (gap + spread + segmentLength), centerY - tangentY * (gap + spread + segmentLength));
+    ctx.moveTo(centerX + tangentX * (gap + spread + 5), centerY + tangentY * (gap + spread + 5));
+    ctx.lineTo(centerX + tangentX * (gap + spread + segmentLength), centerY + tangentY * (gap + spread + segmentLength));
     ctx.stroke();
 
     ctx.shadowBlur = 0;
@@ -7964,8 +8063,8 @@ function mbJohnnyTuskEscapeDrawLocalBoundary(ctx, state, progress) {
     ctx.restore();
 }
 
-// Модель Tusk Act 4 загружается через общий image-cache загрузчик.
-// Если кэш ещё не отдал изображение, пропускаем кадр и пробуем снова на следующем.
+// Модель Tusk Act 4 имеет размер 1,5 обычного сердца.
+// Розовые руки рисуются отдельно и анимированно отталкивают края прохода.
 function mbJohnnyTuskEscapeDrawStand(ctx, state, progress) {
     var image = null;
     var imagePath = "Model/Без названия29_20270101151713.png";
@@ -7985,39 +8084,111 @@ function mbJohnnyTuskEscapeDrawStand(ctx, state, progress) {
     if (!image || !image.complete || !(image.naturalWidth > 0) || !(image.naturalHeight > 0)) return;
 
     var b = state.bounds;
-    if (!b || state.phase === "escaped") return;
+    if (!b || state.phase === "escaped" || state.phase === "returning") return;
 
     var edgeX = 0, edgeY = 0, inwardX = 0, inwardY = 0;
+    var tangentX = 0, tangentY = 0, rotation = 0;
     if (state.side === "left") {
-        edgeX = b.left; edgeY = state.gateCenter; inwardX = 1;
+        edgeX = b.left; edgeY = state.gateCenter; inwardX = 1; tangentY = 1; rotation = -Math.PI / 2;
     } else if (state.side === "right") {
-        edgeX = b.right; edgeY = state.gateCenter; inwardX = -1;
+        edgeX = b.right; edgeY = state.gateCenter; inwardX = -1; tangentY = 1; rotation = Math.PI / 2;
     } else if (state.side === "top") {
-        edgeX = state.gateCenter; edgeY = b.top; inwardY = 1;
+        edgeX = state.gateCenter; edgeY = b.top; inwardY = 1; tangentX = 1;
     } else {
-        edgeX = state.gateCenter; edgeY = b.bottom; inwardY = -1;
+        edgeX = state.gateCenter; edgeY = b.bottom; inwardY = -1; tangentX = 1; rotation = Math.PI;
     }
 
-    var approach = 37 - progress * 9;
+    var approach = 22;
     var centerX = edgeX + inwardX * approach;
     var centerY = edgeY + inwardY * approach;
-    var maxWidth = 102;
-    var maxHeight = 82;
+    var heartRadius = Math.max(8, Number(state.playerRadius) || 12);
+    var maxDimension = heartRadius * 3; // диаметр обычного сердца × 1,5
     var ratio = image.naturalWidth / image.naturalHeight;
-    var drawWidth = maxWidth;
+    var drawWidth = maxDimension;
     var drawHeight = drawWidth / ratio;
-    if (drawHeight > maxHeight) {
-        drawHeight = maxHeight;
+    if (drawHeight > maxDimension) {
+        drawHeight = maxDimension;
         drawWidth = drawHeight * ratio;
     }
 
+    var bob = Math.sin(Date.now() / 95) * 1.1;
+    centerX += inwardX * bob;
+    centerY += inwardY * bob;
+    var reach = 9 + progress * (MB_JOHNNY_TUSK_ESCAPE_GATE_HALF - 8);
+    var shoulderOffset = Math.min(7, drawWidth * 0.18);
+    var shoulder1X = centerX - tangentX * shoulderOffset + inwardX * 1;
+    var shoulder1Y = centerY - tangentY * shoulderOffset + inwardY * 1;
+    var shoulder2X = centerX + tangentX * shoulderOffset + inwardX * 1;
+    var shoulder2Y = centerY + tangentY * shoulderOffset + inwardY * 1;
+    var hand1X = edgeX - tangentX * reach + inwardX * 2;
+    var hand1Y = edgeY - tangentY * reach + inwardY * 2;
+    var hand2X = edgeX + tangentX * reach + inwardX * 2;
+    var hand2Y = edgeY + tangentY * reach + inwardY * 2;
+    var armWave = Math.sin(Date.now() / 70) * 1.5;
+
     ctx.save();
-    ctx.globalAlpha = 0.96;
+    ctx.globalAlpha = 0.98;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.shadowColor = "#e95aa9";
+    ctx.shadowBlur = 7;
+
+    function drawArm(sx, sy, hx, hy, sign) {
+        var endX = hx + tangentX * sign * armWave;
+        var endY = hy + tangentY * sign * armWave;
+        var c1x = sx + tangentX * sign * 13 + inwardX * 7;
+        var c1y = sy + tangentY * sign * 13 + inwardY * 7;
+        var c2x = endX - tangentX * sign * 8 + inwardX * 4;
+        var c2y = endY - tangentY * sign * 8 + inwardY * 4;
+
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.bezierCurveTo(c1x, c1y, c2x, c2y, endX, endY);
+        ctx.strokeStyle = "#852957";
+        ctx.lineWidth = 8;
+        ctx.stroke();
+        ctx.strokeStyle = "#f08bc0";
+        ctx.lineWidth = 5.6;
+        ctx.stroke();
+        ctx.strokeStyle = "#ffd0e8";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Кисть с короткими пальцами, упирающимися в раздвигаемый край.
+        ctx.save();
+        ctx.translate(endX, endY);
+        ctx.rotate(Math.atan2(tangentY * sign, tangentX * sign));
+        ctx.fillStyle = "#f49acb";
+        ctx.strokeStyle = "#8b315f";
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 6, 4.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.lineWidth = 1.6;
+        for (var finger = -1; finger <= 1; finger++) {
+            ctx.beginPath();
+            ctx.moveTo(2, finger * 2.2);
+            ctx.lineTo(7 + Math.max(0, progress - 0.5) * 3, finger * 3.3);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    // Руки рисуются позади модели, ладони доходят до концов раздвигаемой стены.
+    drawArm(shoulder1X, shoulder1Y, hand1X, hand1Y, -1);
+    drawArm(shoulder2X, shoulder2Y, hand2X, hand2Y, 1);
+
+    ctx.save();
     ctx.translate(centerX, centerY);
-    // В момент раздвигания стенд немного подаётся к проходу.
-    var scale = 0.94 + progress * 0.06;
+    ctx.rotate(rotation);
+    var scale = 1 + Math.sin(Date.now() / 110) * 0.018;
     ctx.scale(scale, scale);
+    ctx.shadowColor = "#f07dbb";
+    ctx.shadowBlur = 8;
+    ctx.imageSmoothingEnabled = true;
     ctx.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+    ctx.restore();
     ctx.restore();
 }
 function mbJohnnyTuskEscapeDrawAct3Teleport(ctx, state, ctxB) {
@@ -8082,6 +8253,16 @@ function mbJohnnyTuskEscapeDrawAct3Teleport(ctx, state, ctxB) {
     ctx.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
     ctx.restore();
 }
+
+window.MBJohnnyTuskEscapeNeedsForeground = function (contextType) {
+    var state = _superState && _superState.johnnyTuskEscape;
+    if (!state || state.contextType !== String(contextType || "") ||
+        !isJohnnyAct4CurrentMain() || (state.phase !== "escaped" && state.phase !== "returning")) return false;
+    var context = typeof getBossContext === "function" ? getBossContext() : null;
+    if (!context || context.type !== state.contextType) return false;
+    var x = Number(context.getHeartX()), y = Number(context.getHeartY()), b = state.bounds;
+    return !!(b && mbJohnnyTuskEscapeIsOutsideSide(state.side, x, y, b));
+};
 
 function renderJohnnyTuskEscape(targetCtx, ctxB) {
     if (!targetCtx || !ctxB) return;
