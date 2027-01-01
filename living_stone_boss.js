@@ -1415,9 +1415,11 @@ function damageLivingStone(dmg) {
     }
     if (livingStoneState !== "phase1" && livingStoneState !== "phase2") return;
     if (livingStoneState === "phase2" && livingStoneBossHp <= 0) return;
-    if (typeof window.MBKarsApplyDamageBonus === "function") dmg = window.MBKarsApplyDamageBonus(dmg);
-    if (typeof window.MBGurrenBoostOutgoingDamage === "function") dmg = window.MBGurrenBoostOutgoingDamage(dmg);
-    if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") dmg=window.MBBossTestModifyOutgoingDamage(dmg,1);
+    if (window.__mbJohnnyTuskExactBossDamage !== true) {
+        if (typeof window.MBKarsApplyDamageBonus === "function") dmg = window.MBKarsApplyDamageBonus(dmg);
+        if (typeof window.MBGurrenBoostOutgoingDamage === "function") dmg = window.MBGurrenBoostOutgoingDamage(dmg);
+        if (typeof window!=="undefined" && window.__mbBossTestMode && typeof window.MBBossTestModifyOutgoingDamage==="function") dmg=window.MBBossTestModifyOutgoingDamage(dmg,1);
+    }
     var takabaHpBefore = Math.max(0, Number(livingStoneBossHp) || 0);
     livingStoneBossHp -= dmg;
     var takabaAppliedDamage = Math.max(0, takabaHpBefore - Math.max(0, Number(livingStoneBossHp) || 0));
