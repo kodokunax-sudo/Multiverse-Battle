@@ -1686,6 +1686,10 @@ function install() {
 window.MBKaidoIsActive=active;
 window.MBKaidoBeginPhase2=beginPhase2;
 window.MBKaidoGetContext=context;
+window.MBKaidoGetJohnnyTuskHazardArrays=function(){
+  if(!active()||!S)return [];
+  return [S.attacks,S.vortexHazards,S.beastFires].filter(function(list){return Array.isArray(list);});
+};
 window.MBKaidoGetState=function(){return active()?S.phase:"idle";};
 window.MBKaidoCanControl=function(){return combat()&&!locked()&&(!S.artifactStage||S.artifactStage==="ready")&&!S.thirdPhaseStage;};
 window.MBKaidoUnlockAutoAttack=function(){if(active())S.autoAttackUnlocked=true;};
