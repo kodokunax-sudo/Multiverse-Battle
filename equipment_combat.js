@@ -352,6 +352,16 @@
         var x = Number(adapter.playerX), y = Number(adapter.playerY);
         if (!Number.isFinite(x)) x = 200;
         if (!Number.isFinite(y)) y = 450;
+        var escapeMuzzle = null;
+        try {
+            if (typeof window.MBJohnnyTuskEscapeGetProjectileMuzzle === "function") {
+                escapeMuzzle = window.MBJohnnyTuskEscapeGetProjectileMuzzle();
+            }
+        } catch (_e) {}
+        if (escapeMuzzle) {
+            x = Number(escapeMuzzle.x);
+            y = Number(escapeMuzzle.y) + 14;
+        }
         var tx = Math.max(0, Math.min(400, Number(targetX) || 0));
         var ty = Math.max(0, Math.min(500, Number(targetY) || 0));
         var dx = tx - x, dy = ty - (y - 14);
@@ -783,6 +793,20 @@
         let weapon = getWeapon();
         if (!weapon) return null;
 
+        let escapeMuzzle = null;
+        try {
+            if (typeof window.MBJohnnyTuskEscapeGetProjectileMuzzle === "function") {
+                escapeMuzzle = window.MBJohnnyTuskEscapeGetProjectileMuzzle();
+            }
+        } catch (_e) {}
+        if (escapeMuzzle) {
+            px = Number(escapeMuzzle.x);
+            py = Number(escapeMuzzle.y) + 14;
+        }
+        let baseShotAngle = escapeMuzzle && Number.isFinite(Number(escapeMuzzle.angle))
+            ? Number(escapeMuzzle.angle)
+            : -Math.PI / 2;
+
         let isSteelBall = weapon.id === "steel_ball" || weapon.isSteelBall === true;
         let steelBallRate = isSteelBall ? getSteelBallShootRate(weapon) : null;
         let rate = isSteelBall
@@ -816,8 +840,8 @@
             let angleOffset = bulletCount > 1 ? (i - (bulletCount - 1) / 2) * spread : 0;
             // Стальной шар стартует по диагонали, чтобы рикошеты от стен были частью атаки.
             let ang = isSteelBall
-                ? (-Math.PI / 2 + (Math.random() - 0.5) * 1.0)
-                : (-Math.PI / 2 + angleOffset);
+                ? (baseShotAngle + (Math.random() - 0.5) * 1.0)
+                : (baseShotAngle + angleOffset);
 
             let bullet = {
                 x: px,
@@ -857,12 +881,12 @@
             if (weapon.legendaryPerk === "absorb5") bullet.hasAbsorb = true;
             if (weapon.legendaryPerk === "absorb15") bullet.hasAbsorb = true;
             if (weapon.legendaryPerk === "autoAim10" && Math.random() < 0.10) {
-                bullet.vx = 0;
-                bullet.vy = -speed;
+                bullet.vx = Math.cos(baseShotAngle) * speed;
+                bullet.vy = Math.sin(baseShotAngle) * speed;
             }
             if (weapon.legendaryPerk === "autoAim35" && Math.random() < 0.35) {
-                bullet.vx = 0;
-                bullet.vy = -speed;
+                bullet.vx = Math.cos(baseShotAngle) * speed;
+                bullet.vy = Math.sin(baseShotAngle) * speed;
             }
 
             bullets.push(bullet);
