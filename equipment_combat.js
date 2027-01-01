@@ -14,6 +14,16 @@
     if (window._equipmentCombatLoaded) return;
     window._equipmentCombatLoaded = true;
 
+    // Animated sprite used by every sword-tier projectile.
+    var equipmentSwordSlashImage = null;
+    try {
+        equipmentSwordSlashImage = new Image();
+        equipmentSwordSlashImage.decoding = "async";
+        equipmentSwordSlashImage.src = "Model/20270101_153155.gif";
+    } catch (_swordImageError) {
+        equipmentSwordSlashImage = null;
+    }
+
     function getWeapon() {
         try {
             if (typeof window.getEquipmentData === 'function') {
@@ -428,49 +438,25 @@
             return true;
         }
         if (bullet.isMeleeWave !== true) return false;
-        var angle = Math.atan2(Number(bullet.vy) || -1, Number(bullet.vx) || 0);
-        var r = Math.max(18, Math.min(29, Number(bullet.size) || 22));
-        var halfLength = Math.max(24, Math.min(38, r * 1.45));
-        var thickness = Math.max(2.4, Math.min(4.8, r * 0.17));
-        var wobble = Math.sin((Number(bullet.age) || 0) * 0.22) * 0.025;
-        renderCtx.save();
-        renderCtx.translate(Number(bullet.x) || 0, Number(bullet.y) || 0);
-        // Лезвие пересекает направление полёта, а не превращается в круглый снаряд.
-        renderCtx.rotate(angle + Math.PI * 0.59 + wobble);
-        renderCtx.globalCompositeOperation = "source-over";
-        renderCtx.lineCap = "round";
-        renderCtx.lineJoin = "round";
-        renderCtx.shadowBlur = 0;
 
-        // Короткий полупрозрачный след за острым разрезом.
-        renderCtx.globalAlpha = 0.22;
-        renderCtx.strokeStyle = "#c5ccd5";
-        renderCtx.lineWidth = thickness * 2.1;
-        renderCtx.beginPath();
-        renderCtx.moveTo(-halfLength * 1.04, thickness * 0.55);
-        renderCtx.quadraticCurveTo(-halfLength * 0.08, thickness * 0.02, halfLength, -thickness * 0.72);
-        renderCtx.stroke();
-
-        // Узкий изогнутый клинок с острыми концами вместо широкой круглой «тарелки».
-        renderCtx.globalAlpha = 0.96;
-        renderCtx.fillStyle = "#aeb7c2";
-        renderCtx.beginPath();
-        renderCtx.moveTo(-halfLength, thickness * 0.42);
-        renderCtx.quadraticCurveTo(-halfLength * 0.12, -thickness * 0.18, halfLength, -thickness * 0.92);
-        renderCtx.quadraticCurveTo(halfLength * 0.58, -thickness * 0.16, halfLength * 0.10, thickness * 0.28);
-        renderCtx.quadraticCurveTo(-halfLength * 0.44, thickness * 1.02, -halfLength, thickness * 0.42);
-        renderCtx.closePath();
-        renderCtx.fill();
-
-        // Светлая режущая кромка делает направление слэша читаемым даже на мобильной графике.
-        renderCtx.globalAlpha = 0.92;
-        renderCtx.strokeStyle = "#f3f6fa";
-        renderCtx.lineWidth = Math.max(1, thickness * 0.34);
-        renderCtx.beginPath();
-        renderCtx.moveTo(-halfLength * 0.80, thickness * 0.38);
-        renderCtx.quadraticCurveTo(-halfLength * 0.06, thickness * 0.03, halfLength * 0.78, -thickness * 0.72);
-        renderCtx.stroke();
-        renderCtx.restore();
+        // Draw the exact animated model from Model/20270101_153155.gif.
+        // GIF transparency and its four animation frames are preserved by drawImage.
+        var slashImage = equipmentSwordSlashImage;
+        if (slashImage && slashImage.complete && slashImage.naturalWidth > 0) {
+            var angle = Math.atan2(Number(bullet.vy) || -1, Number(bullet.vx) || 0);
+            var radius = Math.max(18, Math.min(29, Number(bullet.size) || 22));
+            var slashWidth = Math.max(58, Math.min(82, radius * 3.35));
+            var slashHeight = slashWidth * (slashImage.naturalHeight / slashImage.naturalWidth);
+            renderCtx.save();
+            renderCtx.translate(Number(bullet.x) || 0, Number(bullet.y) || 0);
+            // The sprite's broad curved edge is perpendicular to the shot direction.
+            renderCtx.rotate(angle + Math.PI / 2);
+            renderCtx.globalAlpha = 1;
+            renderCtx.imageSmoothingEnabled = true;
+            renderCtx.drawImage(slashImage, -slashWidth / 2, -slashHeight / 2, slashWidth, slashHeight);
+            renderCtx.restore();
+        }
+        // Keep the generic renderer from drawing a circular fallback while the GIF loads.
         return true;
     };
 
