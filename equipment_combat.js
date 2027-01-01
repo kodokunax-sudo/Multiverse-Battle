@@ -24,6 +24,26 @@
         return null;
     }
 
+    // Все варианты карточки Джонни получают одинаковые бонусы оружия.
+    function isJohnnyMainCard() {
+        try {
+            var card = typeof window.getMainCard === "function" ? window.getMainCard() : null;
+            var name = String(card && card.name || "");
+            return /Джонни Джостар|Johnny Joestar/i.test(name);
+        } catch (_e) {
+            return false;
+        }
+    }
+
+    function isJohnnyTuskBossMarkActive() {
+        try {
+            return typeof window.MBIsJohnnyTuskBossMarkActive === "function" &&
+                window.MBIsJohnnyTuskBossMarkActive() === true;
+        } catch (_e) {
+            return false;
+        }
+    }
+
     function getArmorBonuses() {
         try {
             if (typeof window.getEquipmentBonuses === 'function') {
@@ -63,8 +83,9 @@
         if (!weapon) return null;
 
         let isSteelBall = weapon.id === "steel_ball" || weapon.isSteelBall === true;
+        let isJohnny = isSteelBall && isJohnnyMainCard();
         let rate = isSteelBall
-            ? 24
+            ? (isJohnny ? 15 : 24)
             : (weapon.fixedShootRate === true
                 ? Math.max(1, Math.floor(Number(weapon.shootRate) || 12))
                 : (weapon.shootRate || 12));
@@ -108,7 +129,8 @@
                 color: isSteelBall ? "#39d353" : (isLegendary ? "#ffd700" : (isMelee ? "#ff8844" : "#ffdd00")),
                 damage: 2 * dmgMult,
                 isBlue: false,
-                weaponId: weapon.id
+                weaponId: weapon.id,
+                isPlayerProjectile: true
             };
 
             if (isSteelBall) {
@@ -145,6 +167,88 @@
         return { rate: rate, bullets: bullets, fixedShootRate: weapon.fixedShootRate === true || isSteelBall };
     };
 
+    // Считает рикошеты и попытки сбить вражеские пули касанием Стального шара.
+    window.trySteelBallBulletDestruction = function(bullet, context) {
+        if (!bullet || bullet.isSteelBall !== true) return false;
+        var ctxB = context || (typeof window.getBossContext === "function" ? window.getBossContext() : null);
+        if (!ctxB || typeof window.MBGetJohnnyTuskPathHazardLists !== "function") return false;
+
+        var lists = window.MBGetJohnnyTuskPathHazardLists(ctxB);
+        if (!Array.isArray(lists) || !lists.length) return false;
+        var chance = isJohnnyMainCard() ? 0.10 : 0.07;
+        var excludedTypes = {
+            laser: true, laser_warning: true, giant_laser: true, beam: true,
+            roger_slash: true, roger_cross: true, tsunami: true, titan_fist: true,
+            gura_crack: true, purple_crack_zone: true, gravity_well: true,
+            hell_fire: true, haki_wave: true, wb_reflect_vortex: true,
+            wb_center_wave: true, wb_fruit_punch: true, wb_attack_telegraph: true,
+            ring: true, spike: true, wall: true, waystar_dash: true, boss_dash: true
+        };
+        if (!Array.isArray(bullet._steelBallCheckedHazards)) bullet._steelBallCheckedHazards = [];
+
+        for (var listIndex = 0; listIndex < lists.length; listIndex++) {
+            var hazards = lists[listIndex];
+            if (!Array.isArray(hazards)) continue;
+            for (var i = hazards.length - 1; i >= 0; i--) {
+                var hazard = hazards[i];
+                if (!hazard || typeof hazard !== "object" ||
+                    hazard.isPlayerProjectile === true || hazard.isSteelBall === true ||
+                    hazard.weaponId || hazard.state === "warning" ||
+                    excludedTypes[String(hazard.type || "")] ||
+                    bullet._steelBallCheckedHazards.indexOf(hazard) !== -1) continue;
+
+                var vx = Number(hazard.vx), vy = Number(hazard.vy);
+                if (!Number.isFinite(vx) && !Number.isFinite(vy)) continue;
+                if (Math.hypot(Number.isFinite(vx) ? vx : 0, Number.isFinite(vy) ? vy : 0) < 0.05) continue;
+
+                var hx = Number(hazard.x), hy = Number(hazard.y);
+                if (!Number.isFinite(hx) || !Number.isFinite(hy)) continue;
+                var hazardRadius = Number(hazard.hitRadius);
+                if (!(hazardRadius > 0)) hazardRadius = Number(hazard.radius);
+                if (!(hazardRadius > 0)) hazardRadius = (Number(hazard.size) || 10) * 0.5;
+                hazardRadius = Math.max(3, Math.min(42, hazardRadius));
+                var ballRadius = Math.max(4, Number(bullet.size) || 11);
+                if (Math.hypot((Number(bullet.x) || 0) - hx, (Number(bullet.y) || 0) - hy) >
+                    hazardRadius + ballRadius) continue;
+
+                bullet._steelBallCheckedHazards.push(hazard);
+                if (Math.random() < chance) {
+                    hazards.splice(i, 1);
+                    if (ctxB.type === "waystar" && window.MBOnlineWaystar &&
+                        window.MBOnlineWaystar.active === true &&
+                        typeof window.MBOnlineWaystar.onHazardConsumed === "function") {
+                        try { window.MBOnlineWaystar.onHazardConsumed(hazard); } catch (_e) {}
+                    }
+                    if (typeof ctxB.getParticles === "function") {
+                        try {
+                            var particles = ctxB.getParticles();
+                            if (Array.isArray(particles)) {
+                                for (var pi = 0; pi < 7; pi++) {
+                                    var angle = Math.random() * Math.PI * 2;
+                                    var speed = 1.2 + Math.random() * 2.8;
+                                    particles.push({
+                                        x: hx, y: hy,
+                                        vx: Math.cos(angle) * speed,
+                                        vy: Math.sin(angle) * speed,
+                                        life: 15, maxLife: 15,
+                                        color: pi % 2 ? "#39d353" : "#b8ffc2",
+                                        size: 2 + Math.random() * 2
+                                    });
+                                }
+                            }
+                        } catch (_e) {}
+                    }
+                    if (typeof window.playArenaSound === "function") {
+                        try { window.playArenaSound(760, "triangle", 0.055, 0.055); } catch (_e) {}
+                    }
+                }
+                // Одно касание даёт одну попытку; сам Стальной шар не удаляется.
+                return true;
+            }
+        }
+        return false;
+    };
+
     // Считает рикошеты Стального шара о прямоугольные границы боевой арены.
     window.updateSteelBallRicochet = function(bullet, bounds) {
         if (!bullet || bullet.isSteelBall !== true) return false;
@@ -154,7 +258,9 @@
         let bottom = bounds && Number.isFinite(Number(bounds.bottom)) ? Number(bounds.bottom) : 492;
         let radius = Math.max(2, Number(bullet.size) || 11);
         let remaining = Math.max(0, Math.floor(Number(bullet.steelBallBouncesLeft) || 0));
-        if (remaining <= 0) return false;
+        let infiniteRicochet = isJohnnyTuskBossMarkActive();
+        try { window.trySteelBallBulletDestruction(bullet); } catch (_e) {}
+        if (remaining <= 0 && !infiniteRicochet) return false;
         bullet.rotation = (Number(bullet.rotation) || 0) + 0.16;
 
         let bounced = false;
@@ -178,7 +284,8 @@
         }
 
         if (bounced) {
-            bullet.steelBallBouncesLeft = remaining - 1;
+            // Во время метки Tusk счётчик конечных рикошетов не расходуется.
+            if (!infiniteRicochet) bullet.steelBallBouncesLeft = remaining - 1;
             bullet.rotation = (Number(bullet.rotation) || 0) + 0.32;
             if (typeof window.playArenaSound === "function") {
                 try { window.playArenaSound(620, "triangle", 0.045, 0.045); } catch (_e) {}
