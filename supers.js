@@ -3666,7 +3666,7 @@ window.MBJohnnyHorseIsMounted = mbJohnnyHorseMountedNow;
 window.MBJohnnyHorseScaleHitbox = function(radius) {
     var base = Math.max(0, Number(radius) || 0);
     // Для лошади это вертикальная полуось вытянутого хитбокса, а не круг вокруг центра.
-    return mbJohnnyHorseMountedNow() ? base * 1.7 : base;
+    return mbJohnnyHorseMountedNow() ? base * 2.0 : base;
 };
 window.MBGurrenGetHitboxRadius = function(fallback) {
     var base=Math.max(0,Number(fallback)||0);
@@ -6281,8 +6281,8 @@ function drawJohnnyHorseHeartImage(targetCtx, size, motionOptions) {
         }
         var image = mbJohnnyHorseHeartImage;
         if (!image.complete || !image.naturalWidth || !image.naturalHeight) return false;
-        // Масштаб модели теперь ровно вдвое больше прежнего.
-        var imageHeight = Math.max(9, Math.max(4, Number(size) || 11) * 2.35 * 3.4);
+        // Модель лошади ровно в 2 раза больше обычной модели сердца.
+        var imageHeight = Math.max(9, Math.max(4, Number(size) || 11) * 2.35 * 2.0);
         var imageWidth = imageHeight * (image.naturalWidth / image.naturalHeight);
         var moving = !!(motionOptions && motionOptions.moving);
         var clock = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
@@ -6644,7 +6644,7 @@ function drawSecretHeartTexture(targetCtx, x, y, size, cardName, options) {
             johnnyHorseState.johnnyHorseCardName === n &&
             johnnyHorseState.johnnyHorseMounted === true);
         if (johnnyMounted) {
-            // Модель верхом увеличена в 1,7 раза и зеркалится наоборот относительно пешей.
+            // Модель верхом увеличена в 2 раза от обычного размера и зеркалится наоборот относительно пешей.
             ctx0.save();
             if (options && options.facingRight) ctx0.scale(-1, 1);
             if (!drawJohnnyHorseHeartImage(ctx0, s, options)) {
