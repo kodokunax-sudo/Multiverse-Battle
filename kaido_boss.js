@@ -1347,8 +1347,10 @@ function movePlayer(dt) {
   if(S.artifactEquipped){if(Math.abs(p.vx)<.02)p.vx=0;if(Math.abs(p.vy)<.02)p.vy=0;}
   clampPlayer();
 }
-function drawPlayer() {
+function drawPlayer(forceTuskEscape) {
   var p=player();
+  if(typeof window.MBJohnnyTuskEscapeNeedsForeground==="function"&&
+    window.MBJohnnyTuskEscapeNeedsForeground("kaido")&&forceTuskEscape!==true)return;
   if(p.invulnUntil>S.now&&Math.floor((p.invulnUntil-S.now)/65)%2===0&&S.artifactOdenUntil<=S.now&&
     !(typeof window.MBJohnnyTuskEscapeNeedsForeground==="function"&&window.MBJohnnyTuskEscapeNeedsForeground("kaido")))return;
   var tuskDrawX=p.x,tuskDrawY=p.y;
@@ -1627,9 +1629,8 @@ function render(timestamp) {
   if(now<S.antiHealUntil)text("АНТИХИЛ "+Math.ceil((S.antiHealUntil-now)/1000)+"с",200,420,12,"#ff7777");
   if(now<S.stunUntil)text("ОГЛУШЕНИЕ",200,400,12,"#ff7777");
   drawOwnEffects(dt);drawPlayerBar();
-  if((S.phase==="bite"||S.phase==="grabSpin"||S.phase==="grabBreath")&&
-    typeof window.MBDrawJohnnyTuskEscapePlayerOverlay==="function")
-    window.MBDrawJohnnyTuskEscapePlayerOverlay(ctx,"kaido");
+  if(typeof window.MBJohnnyTuskEscapeNeedsForeground==="function"&&
+    window.MBJohnnyTuskEscapeNeedsForeground("kaido"))drawPlayer(true);
   setSkillControlsLocked(locked()||!!S.artifactStage||!!S.thirdPhaseStage);updateHud();
   if(!hybridLoopActive&&active())frameId=requestAnimationFrame(render);
 }
