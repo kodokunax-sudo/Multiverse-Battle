@@ -604,7 +604,7 @@ function beginThirdPhaseSequence(now){
 }
 function startThirdPhaseClicks(now){
   S.thirdPhaseStage="struggle";S.thirdPhaseAt=now;S.thirdPhaseClicks=0;S.thirdPhaseClickDeadline=now+7000;S.thirdPhaseSuppressClickUntil=0;S.thirdPhaseLastClickAt=0;
-  S.thirdPhaseTextUntil=now+3000;S.thirdPhaseSparks=[];S.dialogue="";restartGif("furiousFlame");
+  S.thirdPhaseTextUntil=now+3000;S.thirdPhaseSparks=[];S.dialogue="";
   S.player.x=200;S.player.y=405;S.player.vx=0;S.player.vy=0;
 }
 function registerThirdPhaseClick(pos,now){
@@ -627,7 +627,7 @@ function updateThirdPhaseSequence(now,dt){
     if(elapsed<900){S.boss.x=200;S.boss.y=105;p.x=200;p.y=300;}
     if(elapsed>=2000&&!S.thirdPhaseBreathStarted){
       S.thirdPhaseBreathStarted=true;S.thirdPhaseBreathAt=now;S.thirdPhaseStage="breath";S.thirdPhaseAt=now;
-      restartGif("breath");play("transitionFlame",true);
+      restartGif("furiousFlame");play("transitionFlame",true);
     }
   }else if(stage==="breath"){
     p.x=200;p.y=300;p.vx=0;p.vy=0;
@@ -683,11 +683,9 @@ function drawThirdPhaseScene(now){
     if(S.dialogue&&now-S.dialogueAt<5000)drawThirdDialogue(S.dialogue,now);
     if(st==="knockback"&&now<S.parryAnimUntil){var z=p.size*5.2;image("parryFlash",p.x-z/2,p.y-z/2,z,z,1);}
   }
-  if(st==="breath"||st==="knockback"||st==="struggleIntro"){
-    hideGif("furiousFlame");showGif("breath",S.boss.x-145,S.boss.y+18,290,340,1);
-  }else if(st==="struggle"){
+  if(st==="breath"||st==="knockback"||st==="struggleIntro"||st==="struggle"){
     hideGif("breath");showGifContained("furiousFlame",S.boss.x-145,S.boss.y+18,290,340,1);
-  }else hideGif("furiousFlame");
+  }else{hideGif("breath");hideGif("furiousFlame");}
   if(st==="struggle"||st==="failed"){
     if(st==="struggle"){
       var progress=S.thirdPhaseClicks/50,shake=Math.sin(now*.07)*2.5;
@@ -1601,7 +1599,7 @@ function drawAttackEffects(now) {
     var flameGeo=getFuriousFlameGeometry(a),fd=flameGeo.dimensions;
     if(fd.horizontal)showGif("furiousFlame",flameGeo.origin.x,flameGeo.origin.y-fd.height/2,fd.width,fd.height,1,flameGeo.angle,"0% 50%");
     else showGif("furiousFlame",flameGeo.origin.x-fd.width/2,flameGeo.origin.y,fd.width,fd.height,1,flameGeo.angle-Math.PI/2,"50% 0%");
-  }else if(S.thirdPhaseStage!=="struggle")hideGif("furiousFlame");
+  }else if(["breath","knockback","struggleIntro","struggle"].indexOf(S.thirdPhaseStage)<0)hideGif("furiousFlame");
   S.attacks.forEach(function(q){
     var slashAngle=Math.atan2(q.vy,q.vx)-Math.PI/2,im=images.slash,drawn=false;
     if(q.kind==="thirdSection"&&q.trail&&q.trail.length>1){ctx.save();ctx.globalAlpha=.30;ctx.strokeStyle="#EC62FF";ctx.shadowColor="#EC62FF";ctx.shadowBlur=6;ctx.lineWidth=10;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(q.trail[0].x,q.trail[0].y);for(var ti=1;ti<q.trail.length;ti++)ctx.lineTo(q.trail[ti].x,q.trail[ti].y);ctx.stroke();ctx.restore();}
