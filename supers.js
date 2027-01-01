@@ -7763,7 +7763,8 @@ function renderJohnnyTuskStand(targetCtx, ctxB) {
     var direction = heartX > 200 ? -1 : 1;
     var drawX = heartX + direction * (heartSize + 29);
     var drawY = heartY - 18;
-    var imageHeight = 104;
+    // Высота стенда равна 1,5 диаметра обычного сердечка.
+    var imageHeight = heartSize * 3;
     var imageWidth = Math.min(88, imageHeight * Number(image.naturalWidth) / Math.max(1, Number(image.naturalHeight)));
 
     targetCtx.save();
