@@ -916,6 +916,7 @@
             html += '<div style="font-size:36px;">' + equipment.weapon.icon + '</div>';
             html += '<div style="font-weight:900;font-size:13px;margin-top:6px;">' + equipment.weapon.name + '</div>';
             html += '<div class="rarity-tag ' + equipment.weapon.rarityClass + '" style="margin:4px 0;font-size:10px;">' + equipment.weapon.rarity + '</div>';
+            if (equipment.weapon.fixedShootRate === true) html += '<div style="font-size:10px;color:#cbd5e1;margin-top:4px;">⏱️ 0,5 сек · ↩️ 2–5 рикошетов · 💥 сильный отброс</div>';
             html += '<button class="btn" style="margin-top:8px;padding:4px 10px;font-size:10px;background:#e74c3c;" onclick="unequipWeapon()">Снять</button>';
         } else {
             html += '<div style="font-size:36px;opacity:0.3;">⚔️</div>';
