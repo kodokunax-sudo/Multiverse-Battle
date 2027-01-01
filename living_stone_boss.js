@@ -3139,6 +3139,10 @@ function livingStoneRenderLoop() {
         try { window.MBUpdateLivingStoneSuperAttacks(); } catch(e) {}
     }
     updateQTEBullets();
+    // Restore the persistent Golden Ball after scripted phases that clear projectile arrays.
+    if (typeof window.MBUpdateSteelBallSkillUI === "function") {
+        try { window.MBUpdateSteelBallSkillUI(); } catch (_e) {}
+    }
     
     for (var i = qtePunches.length - 1; i >= 0; i--) { qtePunches[i].life--; if (qtePunches[i].life <= 0) qtePunches.splice(i, 1); }
     for (var i = livingStoneParticles.length - 1; i >= 0; i--) {
