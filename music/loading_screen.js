@@ -246,6 +246,9 @@
         "dio": window.getCharacterImage ? window.getCharacterImage("dio") : null,
         "dioOverHeavenModel": "Model/Без названия20_20261222192616.png",
         "dioOverHeavenStandModel": "Model/Без названия21_20261222200946.png",
+        // Обе формы Tusk загружаются в общий кэш игровых моделей.
+        "tuskAct3Model": "Model/Без названия29_20270101154329.png",
+        "tuskAct4Model": "Model/Без названия29_20270101151713.png",
         "whitebeard": window.getCharacterImage ? window.getCharacterImage("whitebeard") : null,
         // Модели для боя с Роджером и Белоусом заранее загружаются на экране загрузки.
         "whitebeardBossModel": "Model/белоус.png",
