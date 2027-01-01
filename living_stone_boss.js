@@ -4321,11 +4321,10 @@ function livingStoneRenderLoop() {
         try { window.MBDrawLivingStoneSuperSkinStrip(ctx); }
         catch (skinStripDrawError) { console.error("[LS PRIME SKIN STRIP] draw error:", skinStripDrawError); }
     }
-    if (window.__mbLS2SkinStripActive === true &&
-        typeof window.MBDrawJohnnyTuskEscapePlayerOverlay === "function") {
-        window.MBDrawJohnnyTuskEscapePlayerOverlay(
-            ctx, window.livingStoneSuperActive === true ? "stoneSuper" : "stone"
-        );
+    var tuskStoneContextAtFrameEnd = window.livingStoneSuperActive === true ? "stoneSuper" : "stone";
+    if (typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
+        window.MBJohnnyTuskEscapeNeedsForeground(tuskStoneContextAtFrameEnd)) {
+        drawLivingStonePlayer(true);
     }
     if (!hybridLoopActive) livingStoneAnimFrame = requestAnimationFrame(livingStoneRenderLoop);
 }
@@ -4825,9 +4824,9 @@ function drawLivingStoneDefaultHeart(targetCtx, x, y, size, alpha) {
 }
 window.MBDrawLivingStoneDefaultHeart = drawLivingStoneDefaultHeart;
 
-function drawLivingStonePlayer() {
-    if (window.__mbLS2SkinStripActive === true) return;
-    if (window.__mbGERTrainingMode) return;
+function drawLivingStonePlayer(forceTuskEscape) {
+    if (window.__mbLS2SkinStripActive === true && forceTuskEscape !== true) return;
+    if (window.__mbGERTrainingMode && forceTuskEscape !== true) return;
     var rageHeartSequence = window.__mbLS2RageFinaleActive === true;
     var gurrenRider = !rageHeartSequence && typeof window.MBGurrenGetRiderPosition === "function"
         ? window.MBGurrenGetRiderPosition(window.livingStoneSuperActive === true ? "stoneSuper" : "stone") : null;
@@ -4837,6 +4836,8 @@ function drawLivingStonePlayer() {
     }
     var p = livingStonePlayer;
     var tuskEscapeContextType = window.livingStoneSuperActive === true ? "stoneSuper" : "stone";
+    if (typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
+        window.MBJohnnyTuskEscapeNeedsForeground(tuskEscapeContextType) && forceTuskEscape !== true) return;
     if (!rageHeartSequence && livingStoneInvulnTimer > 0 &&
         Math.floor(livingStoneInvulnTimer / 4) % 2 === 0 &&
         !(typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
