@@ -7458,7 +7458,6 @@ function useJohnnyTuskEscape() {
     var c=getBossContext(),test=!!(window.__mbBossTestMode&&window.__mbBossTestAbilityMode==="ultimate");
     if(typeof arenaPhase!=="undefined"&&arenaPhase==="attack"&&!test)return false;
     var card=getMainCard();
-    if(!test&&typeof hasMasterySuper==="function"&&!hasMasterySuper(card))return false;
     if(_superState.johnnyTuskEscape||Date.now()<Number(_superState.johnnyTuskEscapeCooldownUntil||0))return false;
     var x=Number(c.getHeartX())||200,y=Number(c.getHeartY())||400,b=MB_JOHNNY_TUSK_ESCAPE_BOUNDS;
     var sides=[{side:"left",d:Math.abs(x-b.left)},{side:"right",d:Math.abs(b.right-x)},{side:"top",d:Math.abs(y-b.top)},{side:"bottom",d:Math.abs(b.bottom-y)}];
