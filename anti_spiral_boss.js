@@ -5976,6 +5976,9 @@
                 antiSpiralFrame: asFrame
             });
         }
+        if (typeof window.MBDrawJohnnyTuskEscapePlayerOverlay === "function") {
+            window.MBDrawJohnnyTuskEscapePlayerOverlay(c, "antispiral");
+        }
         {
             const workMs = Math.max(0, performance.now() - asPerfStartedAt);
             asPerfFrameCount++;
