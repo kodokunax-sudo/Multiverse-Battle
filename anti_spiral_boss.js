@@ -241,6 +241,7 @@
             bottom: asFloor()
         };
     }
+    window.MBGetAntiSpiralBossBounds = function () { return asBounds(); };
     function asInitPlatforms() {
         asPlatforms = [
             { baseX: 88,  y: 436, w: 112, h: 10, move: 0, amp: 0, phase: 0 },
@@ -400,8 +401,14 @@
         asPlayer.size=12*asPlayerScaleMode;
         if(asPlayerScaleMode!==previous){
             const bounds=asBounds();
-            asPlayer.x=Math.max(bounds.left,Math.min(bounds.right,asPlayer.x));
-            asPlayer.y=Math.max(bounds.top,Math.min(bounds.bottom,asPlayer.y));
+            const tuskEscapeSizePosition = typeof window.MBJohnnyTuskEscapeClampPositionForContext === "function"
+                ? window.MBJohnnyTuskEscapeClampPositionForContext("antispiral",asPlayer.x,asPlayer.y,asPlayerHitRadius(),bounds) : null;
+            if(tuskEscapeSizePosition){
+                asPlayer.x=tuskEscapeSizePosition.x;asPlayer.y=tuskEscapeSizePosition.y;
+            }else{
+                asPlayer.x=Math.max(bounds.left,Math.min(bounds.right,asPlayer.x));
+                asPlayer.y=Math.max(bounds.top,Math.min(bounds.bottom,asPlayer.y));
+            }
             const color=asPlayerScaleMode===.5?"#62efff":asPlayerScaleMode===2?"#ff9e78":"#d7f6ff";
             const message=asPlayerScaleMode===.5?"СЖАТИЕ! МАЛЕНЬКАЯ ФОРМА":asPlayerScaleMode===2?"ГИГАНТСКАЯ ФОРМА!":"РАЗМЕР ВОССТАНОВЛЕН";
             const detail=asPlayerScaleMode===.5?"СКОРОСТЬ ↑  ПРЫЖОК ↓":asPlayerScaleMode===2?"СИЛЬНЫЙ ПРЫЖОК ↑  СКОРОСТЬ ↓":"НОРМАЛЬНАЯ ФИЗИКА";
@@ -5866,10 +5873,18 @@
                 asPlayer.vy=Math.max(gravity.y?-normalLimit:-tangentLimit,Math.min(gravity.y?normalLimit:tangentLimit,nextVy));
                 asPlayer.x+=asPlayer.vx*physicsStepScale;asPlayer.y+=asPlayer.vy*physicsStepScale;
                 let boundaryGrounded=false;
-                if(asPlayer.x<bounds.left){asPlayer.x=bounds.left;if(asGravityDirection===1){asPlayer.vx=0;boundaryGrounded=true;}else asPlayer.vx=Math.abs(asPlayer.vx)*.28;}
-                if(asPlayer.x>bounds.right){asPlayer.x=bounds.right;if(asGravityDirection===3){asPlayer.vx=0;boundaryGrounded=true;}else asPlayer.vx=-Math.abs(asPlayer.vx)*.28;}
-                if(asPlayer.y<bounds.top){asPlayer.y=bounds.top;if(asGravityDirection===2){asPlayer.vy=0;boundaryGrounded=true;}else asPlayer.vy=Math.abs(asPlayer.vy)*.28;}
-                if(asPlayer.y>bounds.bottom){asPlayer.y=bounds.bottom;if(asGravityDirection===0){asPlayer.vy=0;boundaryGrounded=true;}else asPlayer.vy=-Math.abs(asPlayer.vy)*.28;}
+                var tuskSkipLeft = typeof window.MBJohnnyTuskEscapeShouldSkipBoundary === "function" &&
+                    window.MBJohnnyTuskEscapeShouldSkipBoundary("antispiral","left",asPlayer.x,asPlayer.y,r,bounds);
+                var tuskSkipRight = typeof window.MBJohnnyTuskEscapeShouldSkipBoundary === "function" &&
+                    window.MBJohnnyTuskEscapeShouldSkipBoundary("antispiral","right",asPlayer.x,asPlayer.y,r,bounds);
+                var tuskSkipTop = typeof window.MBJohnnyTuskEscapeShouldSkipBoundary === "function" &&
+                    window.MBJohnnyTuskEscapeShouldSkipBoundary("antispiral","top",asPlayer.x,asPlayer.y,r,bounds);
+                var tuskSkipBottom = typeof window.MBJohnnyTuskEscapeShouldSkipBoundary === "function" &&
+                    window.MBJohnnyTuskEscapeShouldSkipBoundary("antispiral","bottom",asPlayer.x,asPlayer.y,r,bounds);
+                if(asPlayer.x<bounds.left&&!tuskSkipLeft){asPlayer.x=bounds.left;if(asGravityDirection===1){asPlayer.vx=0;boundaryGrounded=true;}else asPlayer.vx=Math.abs(asPlayer.vx)*.28;}
+                if(asPlayer.x>bounds.right&&!tuskSkipRight){asPlayer.x=bounds.right;if(asGravityDirection===3){asPlayer.vx=0;boundaryGrounded=true;}else asPlayer.vx=-Math.abs(asPlayer.vx)*.28;}
+                if(asPlayer.y<bounds.top&&!tuskSkipTop){asPlayer.y=bounds.top;if(asGravityDirection===2){asPlayer.vy=0;boundaryGrounded=true;}else asPlayer.vy=Math.abs(asPlayer.vy)*.28;}
+                if(asPlayer.y>bounds.bottom&&!tuskSkipBottom){asPlayer.y=bounds.bottom;if(asGravityDirection===0){asPlayer.vy=0;boundaryGrounded=true;}else asPlayer.vy=-Math.abs(asPlayer.vy)*.28;}
                 asApplyLaserBarriers(px,py,bounds);
                 let landed=false;
                 for(let i=0;i<asPlatforms.length;i++){
