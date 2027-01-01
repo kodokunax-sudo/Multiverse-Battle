@@ -2411,10 +2411,6 @@ function waystarRenderLoop() {
     // Draw blindness last so it covers the complete battle canvas, including
     // super VFX, online overlays and debug layers. It remains active on phone mode.
     drawWaystarBlind();
-    if (typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
-        window.MBJohnnyTuskEscapeNeedsForeground("waystar")) {
-        drawWaystarPlayer(true);
-    }
 
     ctx.restore();
     if (!hybridLoopActive) waystarAnimFrame = requestAnimationFrame(waystarRenderLoop);
