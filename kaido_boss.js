@@ -874,7 +874,7 @@ function applyArtifactDamage(amount){
   if(testDamageActive)amount=S.maxHp*.20;
   var oldHp=S.hp,hpFloor=S.thirdPhaseComplete?0:S.maxHp*.10;
   S.hp=Math.max(hpFloor,oldHp-Math.max(1,Math.floor(amount)));S.lastDamageAt=S.now;S.shake=Math.max(S.shake||0,5);
-  if(S.hp<oldHp&&typeof playArenaSound==="function"){playArenaSound(500,"square",.08,.032);playArenaSound(700,"square",.06,.024);}
+  if(S.hp<oldHp&&typeof playArenaSound==="function")playArenaSound(1400,"square",.08,.056);
   if(!S.thirdPhaseComplete&&S.hp<=hpFloor+0.001&&!S.thirdPhaseStage){S.hp=hpFloor;beginThirdPhaseSequence(S.now);}
   if(S.thirdPhaseComplete&&S.hp<=1){S.hp=0;S.phase="won";}
   return true;
@@ -987,7 +987,7 @@ function damagePlayer(amount, antiHeal, ignoreStun, source) {
   if(typeof window.MBKarsProcessIncomingDamage==="function")dmg=window.MBKarsProcessIncomingDamage(dmg);
   if(!(dmg>0))return false;
   dmg=Math.max(1,Math.floor(dmg));p.hp=Math.max(0,p.hp-dmg);p.invulnUntil=S.now+(source&&source.type==="thirdFuriousFlame"?650:750);
-  if(typeof playArenaSound==="function"){playArenaSound(145+Math.random()*45,"square",.12,.065);playArenaSound(95,"square",.10,.04);}
+  if(typeof playArenaSound==="function"){playArenaSound(60,"sawtooth",.5,.105);playArenaSound(80,"sawtooth",.5,.14);}
   if(antiHeal)S.antiHealUntil=S.now+5000;
   S.lastPlayerHitAt=S.now;if(!(S.superParryUntil>S.now))S.superParryChargeMs=0;S.shake=8;S.flash=6;S.flashColor="#ff4444";
   if(typeof onTakabaDamageTaken==="function")onTakabaDamageTaken(dmg);
@@ -1155,7 +1155,7 @@ function updateAttack(now,dt) {
     }
     if(now>=a.nextFireAt){
       if(Math.random()<.30){
-        var fireRadius=Math.max(8,flameGeometry.crossWidth*.5);
+        var fireRadius=35; // Такой же размер, как у огня после молнии Воли зверя.
         var fireX=clamp(flameGeometry.end.x,fireRadius,400-fireRadius),fireY=clamp(flameGeometry.end.y,32+fireRadius,500-fireRadius);
         var fireDuration=(2+Math.floor(Math.random()*4))*1000;
         S.beastFires.push({x:fireX,y:fireY,radius:fireRadius,spawnAt:now,endAt:now+fireDuration,spawned:false,nextDamageAt:now,damageRate:.01});
