@@ -4102,7 +4102,13 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             drawHpBar(6, 4, 388, 16, boss.hp, boss.maxHp, barColor, barName);
         }
         if (rwbState === "fight1" || rwbState === "fight2") {
-            drawHpBar(6, 478, 388, 14, rwbPlayer.hp, rwbPlayer.maxHp, rwbPlayer.hp > rwbPlayer.maxHp * 0.3 ? "#00ff66" : "#ff3333", "❤️ ТЫ");
+            var horseMounted = typeof window.MBJohnnyHorseIsMounted === "function" && window.MBJohnnyHorseIsMounted();
+            if (horseMounted) {
+                drawHpBar(6, 478, 190, 14, rwbPlayer.hp, rwbPlayer.maxHp, rwbPlayer.hp > rwbPlayer.maxHp * 0.3 ? "#00ff66" : "#ff3333", "❤️ ТЫ");
+                if (typeof window.MBDrawJohnnyHorseHud === "function") window.MBDrawJohnnyHorseHud(ctx, 204, 476, 190, 16, 4);
+            } else {
+                drawHpBar(6, 478, 388, 14, rwbPlayer.hp, rwbPlayer.maxHp, rwbPlayer.hp > rwbPlayer.maxHp * 0.3 ? "#00ff66" : "#ff3333", "❤️ ТЫ");
+            }
         }
 
         if (rwbState === "intro") {
