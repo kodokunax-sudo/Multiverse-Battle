@@ -92,7 +92,9 @@
         johnnyHorseMoveStartedAt: 0,
         johnnyHorseLastMovedAt: 0,
         johnnyHorseLastMoveX: null,
-        johnnyHorseLastMoveY: null
+        johnnyHorseLastMoveY: null,
+        johnnyHorseGaitPhase: 0,
+        johnnyHorseGaitLastTickAt: 0
     };
     window.__mbStandUserState = state;
     if (typeof state.johnnyHorseMounted !== "boolean") state.johnnyHorseMounted = false;
@@ -111,6 +113,8 @@
     if (!Number.isFinite(Number(state.johnnyHorseLastMovedAt))) state.johnnyHorseLastMovedAt = 0;
     if (!Number.isFinite(Number(state.johnnyHorseLastMoveX))) state.johnnyHorseLastMoveX = null;
     if (!Number.isFinite(Number(state.johnnyHorseLastMoveY))) state.johnnyHorseLastMoveY = null;
+    if (!Number.isFinite(Number(state.johnnyHorseGaitPhase))) state.johnnyHorseGaitPhase = 0;
+    if (!Number.isFinite(Number(state.johnnyHorseGaitLastTickAt))) state.johnnyHorseGaitLastTickAt = 0;
     var JOHNNY_HORSE_SUMMON_COOLDOWN_MS = 5000;
     var JOHNNY_HORSE_START_SPEED = 2;
     var JOHNNY_HORSE_TOP_SPEED = 5;
@@ -153,8 +157,26 @@
             }
             var audio = window.__mbJohnnyHorseHoofAudio;
             audio.pause(); audio.currentTime = 0; audio.loop = true;
-            audio.volume = johnnyHorseVolume(0.09);
+            audio.volume = johnnyHorseVolume(0.16);
+            audio.playbackRate = 1;
             var play = audio.play(); if (play && play.catch) play.catch(function () {});
+        } catch (e) {}
+    }
+    function updateJohnnyHorseHoofSound(isGalloping, speed) {
+        try {
+            var audio = window.__mbJohnnyHorseHoofAudio;
+            if (!isGalloping) {
+                if (audio && !audio.paused) stopJohnnyHorseHoofSound();
+                return;
+            }
+            if (!audio || audio.paused) startJohnnyHorseHoofSound();
+            audio = window.__mbJohnnyHorseHoofAudio;
+            if (!audio) return;
+            var normalizedSpeed = Math.max(0, Math.min(1,
+                (Number(speed) - JOHNNY_HORSE_START_SPEED) /
+                (JOHNNY_HORSE_TOP_SPEED - JOHNNY_HORSE_START_SPEED)));
+            audio.playbackRate = 0.82 + normalizedSpeed * 0.62;
+            audio.volume = johnnyHorseVolume(0.16 + normalizedSpeed * 0.045);
         } catch (e) {}
     }
     function stopJohnnyHorseHoofSound() {
@@ -426,7 +448,8 @@
         var distanceMoved = Math.hypot(x - state.johnnyHorseLastMoveX, y - state.johnnyHorseLastMoveY);
         state.johnnyHorseLastMoveX = x;
         state.johnnyHorseLastMoveY = y;
-        if (distanceMoved > 0.2) {
+        var isMoving = distanceMoved > 0.2;
+        if (isMoving) {
             if (!state.johnnyHorseMoveStartedAt ||
                 now - Number(state.johnnyHorseLastMovedAt || 0) > JOHNNY_HORSE_STOP_GRACE_MS) {
                 state.johnnyHorseMoveStartedAt = now;
@@ -440,6 +463,21 @@
             now - state.johnnyHorseLastMovedAt > JOHNNY_HORSE_STOP_GRACE_MS) {
             state.johnnyHorseMoveStartedAt = 0;
             state.johnnyHorseCurrentSpeed = JOHNNY_HORSE_START_SPEED;
+        }
+        var galloping = !!state.johnnyHorseLastMovedAt &&
+            now - state.johnnyHorseLastMovedAt <= JOHNNY_HORSE_STOP_GRACE_MS;
+        updateJohnnyHorseHoofSound(galloping, state.johnnyHorseCurrentSpeed);
+        var gaitNow = now;
+        var gaitDt = state.johnnyHorseGaitLastTickAt
+            ? Math.max(0, Math.min(0.06, (gaitNow - state.johnnyHorseGaitLastTickAt) / 1000))
+            : 0;
+        state.johnnyHorseGaitLastTickAt = gaitNow;
+        if (galloping) {
+            var gaitFrequency = 1.65 + ((state.johnnyHorseCurrentSpeed - 2) / 3) * 1.55;
+            state.johnnyHorseGaitPhase = (Number(state.johnnyHorseGaitPhase) || 0) +
+                gaitDt * Math.PI * 2 * gaitFrequency;
+        } else {
+            state.johnnyHorseGaitPhase = 0;
         }
         try { ctxM.setHeartSpeed(state.johnnyHorseCurrentSpeed); } catch (e) {}
     }
@@ -554,6 +592,8 @@
                 state.johnnyHorseLastMovedAt = 0;
                 state.johnnyHorseLastMoveX = Number(ctxB.getHeartX());
                 state.johnnyHorseLastMoveY = Number(ctxB.getHeartY());
+                state.johnnyHorseGaitPhase = 0;
+                state.johnnyHorseGaitLastTickAt = Date.now();
                 stopJohnnyHorseHoofSound();
                 try { ctxB.setHeartSpeed(JOHNNY_HORSE_START_SPEED); } catch (e) {}
                 if (typeof window.showFloatingText === "function") window.showFloatingText("🐎 ДЖОННИ И КОНЬ ВОССОЕДИНИЛИСЬ · СТАРТОВАЯ СКОРОСТЬ 2", "#d9bd69");
@@ -596,9 +636,73 @@
         var drawH = 64;
         var drawW = drawH * ratio;
         if (drawW > 52) { drawW = 52; drawH = drawW / Math.max(0.25, ratio); }
+
+        var now = Date.now();
+        var currentSpeed = Math.max(JOHNNY_HORSE_START_SPEED,
+            Math.min(JOHNNY_HORSE_TOP_SPEED, Number(state.johnnyHorseCurrentSpeed) || JOHNNY_HORSE_START_SPEED));
+        var speedRatio = (currentSpeed - JOHNNY_HORSE_START_SPEED) /
+            (JOHNNY_HORSE_TOP_SPEED - JOHNNY_HORSE_START_SPEED);
+        var galloping = !!state.johnnyHorseLastMovedAt &&
+            now - state.johnnyHorseLastMovedAt <= JOHNNY_HORSE_STOP_GRACE_MS;
+        var phase = galloping ? Number(state.johnnyHorseGaitPhase || 0) : 0;
+        var lift = galloping ? Math.pow(Math.max(0, Math.sin(phase)), 1.45) * (2.2 + speedRatio * 7.5) : 0;
+        var landing = galloping ? Math.pow(Math.max(0, -Math.sin(phase)), 2.2) : 0;
+        var bodyBob = galloping ? Math.sin(phase * 2) * (0.7 + speedRatio * 1.8) : 0;
+        var bodyTilt = galloping ? Math.sin(phase) * (0.012 + speedRatio * 0.035) : 0;
+        var bodyScaleX = galloping ? 1 + Math.cos(phase) * (0.012 + speedRatio * 0.026) : 1;
+        var bodyScaleY = galloping ? 1 - landing * (0.025 + speedRatio * 0.065) + lift * 0.002 : 1;
+        var bodyOffsetY = galloping ? -lift + bodyBob + landing * (0.7 + speedRatio * 1.5) : 0;
+
+        renderContext.save();
+        renderContext.translate(x, y + drawH * 0.34);
+        renderContext.globalAlpha = galloping ? 0.19 : 0.15;
+        renderContext.fillStyle = "#08090c";
+        renderContext.beginPath();
+        renderContext.ellipse(0, 0, drawW * (0.29 + speedRatio * 0.025), 3.2 + landing * 1.8, 0, 0, Math.PI * 2);
+        renderContext.fill();
+        renderContext.restore();
+
+        renderContext.save();
+        renderContext.translate(x, y + bodyOffsetY);
+        renderContext.rotate(bodyTilt);
+        renderContext.scale(bodyScaleX, bodyScaleY);
+        renderContext.drawImage(image, -drawW / 2, -drawH / 2, drawW, drawH);
+        renderContext.restore();
+
+        if (galloping) {
+            // Small dust bursts on the hoof impact beat; their strength scales with speed.
+            var dustPower = (0.15 + speedRatio * 0.34) * landing;
+            if (dustPower > 0.012) {
+                renderContext.save();
+                renderContext.globalAlpha = Math.min(0.55, dustPower);
+                renderContext.fillStyle = "#d9c6a0";
+                for (var dust = 0; dust < 3; dust++) {
+                    var dustX = -drawW * (0.2 + dust * 0.11);
+                    var dustY = drawH * 0.28 + dust * 1.5;
+                    renderContext.beginPath();
+                    renderContext.arc(x + dustX, y + dustY, 1.5 + dust * 1.1 + speedRatio * 2, 0, Math.PI * 2);
+                    renderContext.fill();
+                }
+                renderContext.restore();
+            }
+            if (speedRatio > 0.62) {
+                renderContext.save();
+                renderContext.globalAlpha = (speedRatio - 0.62) * 0.35;
+                renderContext.strokeStyle = "#e8d8ba";
+                renderContext.lineWidth = 1;
+                for (var streak = 0; streak < 2; streak++) {
+                    var streakY = y + drawH * (0.16 + streak * 0.13);
+                    renderContext.beginPath();
+                    renderContext.moveTo(x - drawW * 0.48 - streak * 2, streakY);
+                    renderContext.lineTo(x - drawW * 0.72 - streak * 4, streakY + 1.5);
+                    renderContext.stroke();
+                }
+                renderContext.restore();
+            }
+        }
+
         renderContext.save();
         renderContext.translate(x, y);
-        renderContext.drawImage(image, -drawW / 2, -drawH / 2, drawW, drawH);
         var horseHp = Math.max(0, Math.min(JOHNNY_HORSE_MAX_HP, Number(state.johnnyHorseMountedHp) || 0));
         var horseRatio = horseHp / JOHNNY_HORSE_MAX_HP;
         var horseUiW = 66, horseUiH = 22;
