@@ -9,7 +9,7 @@
              window.location.hostname !== "localhost")) return;
 
         try {
-            var workerPath = "./mb-cloud-save-sw.js?v=5";
+            var workerPath = "./mb-cloud-save-sw.js?v=6";
             var expectedWorkerUrl = new URL(workerPath, document.baseURI).href;
             window.MBCloudSaveWorkerRegistrationPromise =
                 navigator.serviceWorker.register(workerPath, {
@@ -3070,7 +3070,7 @@
     <!-- Реестр изображений подключается до загрузчика ресурсов -->
 <script src="images.js?v=23" defer></script>
 <!-- Экран загрузки музыки и изображений -->
-<script src="music/loading_screen.js?v=55" defer></script>
+<script src="music/loading_screen.js?v=56" defer></script>
 
 <!-- Остальные скрипты игры -->
 <script src="data.js?v=134" defer></script>
