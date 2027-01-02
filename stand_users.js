@@ -320,9 +320,13 @@
                 if (typeof window.showFloatingText === "function") window.showFloatingText("🚶 ДЖОННИ СПЕШИЛСЯ · СКОРОСТЬ 1", "#b9d8f3");
             }
         } else {
-            if (state.johnnyHorseSummon) {
+            if (state.johnnyHorseSummon && state.johnnyHorseSummon.phase !== "recovering") {
                 if (typeof window.showFloatingText === "function") window.showFloatingText("🐎 Конь уже скачет к тебе!", "#d9bd69");
                 return;
+            }
+            // A horse that has already left the arena can be called back while recovering.
+            if (state.johnnyHorseSummon && state.johnnyHorseSummon.phase === "recovering") {
+                state.johnnyHorseSummon = null;
             }
             if (typeof ctxB.getHeartX !== "function" || typeof ctxB.getHeartY !== "function" ||
                 typeof ctxB.setHeartX !== "function" || typeof ctxB.setHeartY !== "function") return;
@@ -393,6 +397,20 @@
         var now = Date.now();
         var dt = Math.max(0.001, Math.min(0.05, (now - summon.lastTickAt) / 1000));
         summon.lastTickAt = now;
+        if (summon.phase === "recovering") {
+            var recoveryElapsed = Math.max(0, (now - Number(summon.lastRegenAt || now)) / 1000);
+            summon.lastRegenAt = now;
+            summon.hp = Math.min(JOHNNY_HORSE_MAX_HP,
+                Math.max(0, Number(summon.hp) || 0) + JOHNNY_HORSE_REGEN_PER_SECOND * recoveryElapsed);
+            state.johnnyHorseMountedHp = summon.hp;
+            if (summon.hp >= JOHNNY_HORSE_MAX_HP) {
+                state.johnnyHorseMountedHp = JOHNNY_HORSE_MAX_HP;
+                state.johnnyHorseSummon = null;
+                if (typeof window.showFloatingText === "function") window.showFloatingText("🐎 КОНЬ ОТДОХНУЛ И ВОССТАНОВИЛ 60 HP.", "#d9bd69");
+                if (typeof window.updateSuperButton === "function") window.updateSuperButton();
+            }
+            return;
+        }
         if (summon.phase === "whistle") {
             try {
                 ctxB.setHeartSpeed(0.1);
@@ -419,12 +437,6 @@
         if (!Number.isFinite(px) || !Number.isFinite(py)) return;
 
         var leaving = summon.phase === "departing";
-        if (leaving) {
-            var regenDt = Math.max(0, Math.min(0.25, (now - Number(summon.lastRegenAt || now)) / 1000));
-            summon.lastRegenAt = now;
-            summon.hp = Math.min(JOHNNY_HORSE_MAX_HP, Math.max(0, Number(summon.hp) || 0) + JOHNNY_HORSE_REGEN_PER_SECOND * regenDt);
-            state.johnnyHorseMountedHp = summon.hp;
-        }
         var targetX = leaving ? Number(summon.targetX) : px;
         var targetY = leaving ? Number(summon.targetY) : py;
         if (!Number.isFinite(targetX) || !Number.isFinite(targetY)) return;
@@ -479,7 +491,16 @@
                 if (typeof window.updateSuperButton === "function") window.updateSuperButton();
             }
         } else if (Math.hypot(targetX - summon.x, targetY - summon.y) <= 18) {
-            finishJohnnyHorseSummon(ctxB, "🐎 КОНЬ УБЕЖАЛ ЗА ПРЕДЕЛЫ АРЕНЫ.", "#d9bd69");
+            // The horse has now completely crossed the arena boundary. Only from this point
+            // does its recovery timer start; it remains off-screen while healing.
+            summon.x = targetX;
+            summon.y = targetY;
+            summon.phase = "recovering";
+            summon.lastRegenAt = now;
+            stopJohnnyHorseHoofSound();
+            state.johnnyHorseMountedHp = Math.max(0, Math.min(JOHNNY_HORSE_MAX_HP, Number(summon.hp) || 0));
+            if (typeof window.showFloatingText === "function") window.showFloatingText("🐎 КОНЬ УБЕЖАЛ ЗА ГРАНИЦЫ АРЕНЫ · ВОССТАНОВЛЕНИЕ 2 HP/СЕК.", "#d9bd69");
+            if (typeof window.updateSuperButton === "function") window.updateSuperButton();
             return;
         }
     }
