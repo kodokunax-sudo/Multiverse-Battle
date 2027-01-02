@@ -25,6 +25,34 @@
                 "Но пусть эти измерения переплетаются сколько угодно.\n\n" +
                 "Никто из существующих миров не способен сравниться со мной по силе.\n\n" +
                 "Я не собираюсь делить власть с кем-либо."
+        },
+        {
+            number: 3,
+            title: "Достижение Небес",
+            text: "Я долго искал путь к абсолютной силе.\n\n" +
+                "Мне потребовалось изучить природу душ, найти человека, которому я мог доверять, и подготовить особый ритуал.\n\n" +
+                "Тридцать шесть душ грешников. Четырнадцать фраз. Место, где границы между человеческим существованием и чем-то большим должны исчезнуть.\n\n" +
+                "Мой стенд должен был стать частью этого процесса. Я должен был отказаться от прежней формы силы, чтобы обрести нечто совершенно иное.\n\n" +
+                "Пуччи должен был стать тем, кто продолжит мой замысел, если я сам не смогу довести его до конца.\n\n" +
+                "Но теперь я знаю: достижение Небес не является пределом.\n\n" +
+                "Есть сила, позволяющая не просто управлять временем, а переписывать саму реальность.\n\n" +
+                "И я её достиг."
+        },
+        {
+            number: 4,
+            title: "Одиночество",
+            text: function (data) {
+                var spell = Array.isArray(data.incantation) ? data.incantation.join(" ") : "";
+                return "Я получил всё, чего желал.\n\n" +
+                    "Мир принадлежит мне. Моя воля не встречает сопротивления. Никто не способен бросить мне настоящий вызов.\n\n" +
+                    "И всё же...\n\n" +
+                    "Скука.\n\n" +
+                    "Я уже не помню, когда в последний раз встречал противника, который заставил бы меня использовать настоящую силу.\n\n" +
+                    "Я нахожусь в своём особняке и практически никогда его не покидаю.\n\n" +
+                    "Возможно, мне стоит отдохнуть. Возможно, однажды появится тот, кто сможет меня развлечь.\n\n" +
+                    "Если я буду спать, не пытайтесь будить меня обычным способом.\n\n" +
+                    "Произнесите следующие слова:\n\n" + spell;
+            }
         }
     ];
 
@@ -74,6 +102,33 @@
             .replace(/>/g, "&gt;")
             .replace(/"/g, "&quot;")
             .replace(/'/g, "&#39;");
+    }
+
+    var incantationWordPool = [
+        "алый", "пепельный", "вечный", "безмолвный", "лунный", "забытый",
+        "золотой", "чёрный", "дремлющий", "сумрачный", "пылающий", "седьмой",
+        "предел", "порог", "рассвет", "вечность", "прах", "свет",
+        "тень", "ключ", "сон", "час", "исток", "обет", "небеса", "бездна"
+    ];
+
+    function generateIncantation() {
+        var pool = incantationWordPool.slice();
+        var result = [];
+        for (var i = 0; i < 6 && pool.length; i++) {
+            var index = Math.floor(Math.random() * pool.length);
+            result.push(pool.splice(index, 1)[0]);
+        }
+        return result;
+    }
+
+    function ensureIncantation(data) {
+        if (!Array.isArray(data.incantation) || data.incantation.length !== 6 ||
+            data.incantation.some(function (word) {
+                return typeof word !== "string" || !word.trim();
+            })) {
+            data.incantation = generateIncantation();
+        }
+        return data.incantation;
     }
 
     window.MBGrantDioDiaryDrop = function (source) {
@@ -145,6 +200,108 @@
         return true;
     };
 
+    window.MBUnlockDioDiaryPages34 = function (defeatedWave) {
+        if (Number(defeatedWave) !== 1000 || !hasDiary()) return false;
+        var data = ensureDiaryState();
+        if (data.discoveredPages.indexOf(2) < 0) return false;
+
+        if (data.pages34Unlocked === true) {
+            var hadSpell = Array.isArray(data.incantation) && data.incantation.length === 6;
+            ensureIncantation(data);
+            if (!hadSpell) persistDiaryState();
+            window.MBRefreshDioDiaryBattleButton();
+            return !hadSpell;
+        }
+
+        data.pages34Unlocked = true;
+        data.pages34UnlockedAtWave = 1000;
+        ensureIncantation(data);
+        persistDiaryState();
+
+        if (typeof window.showFloatingText === "function") {
+            window.showFloatingText("📔 ДНЕВНИК DIO: ОБНАРУЖЕНЫ ДВЕ НОВЫЕ СТРАНИЦЫ!", "#e3c56f");
+        }
+        window.MBRefreshDioDiaryBattleButton();
+        return true;
+    };
+
+    function getPendingBattlePage(data) {
+        if (!hasDiary() || !data || data.pages34Unlocked !== true ||
+            data.discoveredPages.indexOf(2) < 0) return 0;
+        if (data.discoveredPages.indexOf(3) < 0) return 3;
+        if (data.discoveredPages.indexOf(4) < 0) return 4;
+        return 0;
+    }
+
+    window.MBRefreshDioDiaryBattleButton = function () {
+        var area = document.getElementById("clickArea");
+        if (!area) return false;
+
+        var data = ensureDiaryState();
+        var pendingPage = getPendingBattlePage(data);
+        if (pendingPage === 3 || pendingPage === 4) {
+            area.textContent = pendingPage === 3 ? "📖 ЗАБРАТЬ ТРЕТЬЮ СТРАНИЦУ" : "📖 ЗАБРАТЬ ЧЕТВЁРТУЮ СТРАНИЦУ";
+            area.classList.add("mb-dio-diary-quest-active");
+            area.setAttribute("role", "button");
+            area.setAttribute("aria-label", pendingPage === 3 ? "Забрать третью страницу дневника DIO" : "Забрать четвёртую страницу дневника DIO");
+            area.setAttribute("tabindex", "0");
+        } else {
+            area.textContent = "💥 НАЖМИ ДЛЯ АТАКИ! 💥";
+            area.classList.remove("mb-dio-diary-quest-active");
+            area.removeAttribute("aria-label");
+            area.removeAttribute("tabindex");
+            area.removeAttribute("role");
+        }
+        return true;
+    };
+
+    window.MBClaimDioDiaryPage3 = function () {
+        if (!hasDiary()) return false;
+        var data = ensureDiaryState();
+        if (getPendingBattlePage(data) !== 3) return false;
+
+        data.discoveredPages.push(3);
+        data.thirdPageObtainedAtWave = typeof wave !== "undefined" ? Math.floor(Number(wave) || 0) : 1001;
+        persistDiaryState();
+        window.MBRefreshDioDiaryBattleButton();
+
+        if (typeof window.showFloatingText === "function") {
+            window.showFloatingText("📖 ТРЕТЬЯ СТРАНИЦА ДНЕВНИКА DIO ПОЛУЧЕНА!", "#e3c56f");
+        }
+        return true;
+    };
+
+    window.MBClaimDioDiaryPage4 = function () {
+        if (!hasDiary()) return false;
+        var data = ensureDiaryState();
+        if (getPendingBattlePage(data) !== 4 || data.discoveredPages.indexOf(3) < 0) return false;
+
+        ensureIncantation(data);
+        data.discoveredPages.push(4);
+        data.fourthPageObtainedAtWave = typeof wave !== "undefined" ? Math.floor(Number(wave) || 0) : 1001;
+        persistDiaryState();
+        window.MBRefreshDioDiaryBattleButton();
+
+        if (typeof window.showFloatingText === "function") {
+            window.showFloatingText("📖 ЧЕТВЁРТАЯ СТРАНИЦА ДНЕВНИКА DIO ПОЛУЧЕНА!", "#e3c56f");
+        }
+        return true;
+    };
+
+    window.MBHandleDioDiaryBattleButtonClick = function () {
+        var data = ensureDiaryState();
+        var pendingPage = getPendingBattlePage(data);
+        if (pendingPage === 3) {
+            window.MBClaimDioDiaryPage3();
+            return true;
+        }
+        if (pendingPage === 4) {
+            window.MBClaimDioDiaryPage4();
+            return true;
+        }
+        return false;
+    };
+
     window.readDioDiary = function () {
         if (!hasDiary()) return false;
         var data = ensureDiaryState();
@@ -161,10 +318,11 @@
 
         pages.forEach(function (page) {
             if (data.discoveredPages.indexOf(page.number) < 0) return;
+            var pageText = typeof page.text === "function" ? page.text(data) : page.text;
             html +=
-                '<section style="margin-bottom:14px;">' +
+                '<section style="margin-bottom:14px;">'
                     '<div style="text-align:center;color:#f0d889;font-size:18px;font-weight:900;margin-bottom:9px;">Страница ' + page.number + ' · «' + escapeHtml(page.title) + '»</div>' +
-                    '<div style="padding:18px 16px;border:1px solid rgba(210,181,103,.55);border-radius:12px;background:linear-gradient(145deg,rgba(95,72,29,.28),rgba(22,18,12,.94));box-shadow:inset 0 0 24px rgba(205,170,84,.08);color:#e9dfc2;font-family:Georgia,serif;font-size:15px;line-height:1.8;white-space:pre-wrap;">' + escapeHtml(page.text) + '</div>' +
+                    '<div style="padding:18px 16px;border:1px solid rgba(210,181,103,.55);border-radius:12px;background:linear-gradient(145deg,rgba(95,72,29,.28),rgba(22,18,12,.94));box-shadow:inset 0 0 24px rgba(205,170,84,.08);color:#e9dfc2;font-family:Georgia,serif;font-size:15px;line-height:1.8;white-space:pre-wrap;">' + escapeHtml(pageText) + '</div>' +
                 '</section>';
         });
 
@@ -182,7 +340,11 @@
         return {
             version: data.version,
             discoveredPages: data.discoveredPages.slice(),
-            secondPageObtainedAtWave: Number(data.secondPageObtainedAtWave) || null
+            secondPageObtainedAtWave: Number(data.secondPageObtainedAtWave) || null,
+            pages34Unlocked: data.pages34Unlocked === true,
+            incantation: Array.isArray(data.incantation) ? data.incantation.slice() : [],
+            thirdPageObtained: data.discoveredPages.indexOf(3) >= 0,
+            fourthPageObtained: data.discoveredPages.indexOf(4) >= 0
         };
     };
 
@@ -190,10 +352,12 @@
     // Re-check after slot restoration and whenever the player returns to Battle -> Fight.
     window.addEventListener("mb:slot-ready", function () {
         window.MBRefreshDioDiaryQuestButton();
+        window.MBRefreshDioDiaryBattleButton();
     });
     window.addEventListener("mb:tab-changed", function (event) {
         if (event && event.detail && event.detail.tab === "battle") {
             window.MBRefreshDioDiaryQuestButton();
+            window.MBRefreshDioDiaryBattleButton();
         }
     });
     window.addEventListener("mb:subtab-changed", function (event) {
@@ -201,14 +365,17 @@
             event.detail.subtab === "fight" &&
             event.detail.parent === "battleTab") {
             window.MBRefreshDioDiaryQuestButton();
+            window.MBRefreshDioDiaryBattleButton();
         }
     });
 
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", function () {
             window.MBRefreshDioDiaryQuestButton();
+            window.MBRefreshDioDiaryBattleButton();
         });
     } else {
         window.MBRefreshDioDiaryQuestButton();
+        window.MBRefreshDioDiaryBattleButton();
     }
 })();
