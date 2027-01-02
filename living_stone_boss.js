@@ -2857,6 +2857,10 @@ function damageLivingStonePlayer(dmg, sourceAction, damageCategory) {
     if (sourceAction && typeof window.MBAntiSpiralMarkAvoidanceZoneHit === "function") {
         window.MBAntiSpiralMarkAvoidanceZoneHit(sourceAction);
     }
+    if (typeof window.MBJohnnyHorseSplitDamage === "function") {
+        var horseSplit = window.MBJohnnyHorseSplitDamage(dmg);
+        if (horseSplit && horseSplit.applied) dmg = horseSplit.playerDamage;
+    }
     var takabaStoneHpBefore = Math.max(0, Number(livingStonePlayerHp) || 0);
     applyLivingStonePlayerDamage(dmg);
     var takabaStoneHpLost = Math.max(0, takabaStoneHpBefore - Math.max(0, Number(livingStonePlayerHp) || 0));
