@@ -730,8 +730,48 @@
         return { unique: unique !== null && unique !== false && unique !== "kaido", bossType: unique, arena: !!arena, active: unique !== null || !!arena };
     }
 
+    function mbJohnnyHorseWrapDamageContext(ctxB) {
+        if (!ctxB || state.johnnyHorseMounted !== true ||
+            typeof ctxB.setPlayerHp !== "function" || typeof ctxB.getPlayerHp !== "function" ||
+            ctxB._mbJohnnyHorseDamageSplitWrapped) return ctxB;
+        var originalHorseSetPlayerHp = ctxB.setPlayerHp;
+        ctxB.setPlayerHp = function (nextHp) {
+            var oldHp = Number(ctxB.getPlayerHp());
+            var targetHp = Number(nextHp);
+            if (state.johnnyHorseMounted && Number.isFinite(oldHp) && Number.isFinite(targetHp) && targetHp < oldHp) {
+                var incomingDamage = oldHp - targetHp;
+                state.johnnyHorseMountedHp = Math.max(0, Number(state.johnnyHorseMountedHp || 0) - incomingDamage * 0.5);
+                var playerTargetHp = oldHp - incomingDamage * 0.5;
+                originalHorseSetPlayerHp.call(ctxB, playerTargetHp);
+                if (state.johnnyHorseMountedHp <= 0) {
+                    state.johnnyHorseMountedHp = 0;
+                    state.johnnyHorseMounted = false;
+                    state.johnnyHorseDead = true;
+                    try { ctxB.setHeartSpeed(1); } catch (e) {}
+                    stopJohnnyHorseHoofSound();
+                    if (typeof window.showFloatingText === "function") window.showFloatingText("💔 КОНЬ ПОГИБ, ПРИНИМАЯ УДАРЫ ЗА ДЖОННИ.", "#ff7777");
+                }
+                if (typeof window.updateSuperButton === "function") window.updateSuperButton();
+                return;
+            }
+            return originalHorseSetPlayerHp.call(ctxB, nextHp);
+        };
+        ctxB._mbJohnnyHorseDamageSplitWrapped = true;
+        return ctxB;
+    }
+
+    if (typeof window.getBossContext === "function" && !window.getBossContext._mbJohnnyHorseWrapped) {
+        var mbJohnnyHorseOriginalGetBossContext = window.getBossContext;
+        var mbJohnnyHorseWrappedGetBossContext = function () {
+            return mbJohnnyHorseWrapDamageContext(mbJohnnyHorseOriginalGetBossContext.apply(this, arguments));
+        };
+        mbJohnnyHorseWrappedGetBossContext._mbJohnnyHorseWrapped = true;
+        window.getBossContext = mbJohnnyHorseWrappedGetBossContext;
+    }
+
     function currentContext() {
-        return typeof window.getBossContext === "function" ? window.getBossContext() : null;
+        return typeof window.getBossContext === "function"
+            ? mbJohnnyHorseWrapDamageContext(window.getBossContext()) : null;
     }
 
     function isActiveForCurrentCard() {
