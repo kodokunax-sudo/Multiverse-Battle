@@ -7777,6 +7777,9 @@ function victory() {
     enemyStatuses.poisonDamage = 0; 
     wave++;
     if (wave > highestWaveReached) highestWaveReached = wave;
+    if (typeof window.MBRefreshDioDiaryQuestButton === "function") {
+        window.MBRefreshDioDiaryQuestButton();
+    }
     updateChallengeProgress("waveReach", highestWaveReached);
     if (dekusNerfWaves > 0) dekusNerfWaves--; 
     increaseFatigue(); 
