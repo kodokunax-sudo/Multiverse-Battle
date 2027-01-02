@@ -96,7 +96,7 @@
     var JOHNNY_HORSE_WHISTLE_SOUND = "sound/authentic-sound-effects-whistle-man-1798880036116-48t8t-trimmed.mp3";
     var JOHNNY_HORSE_HOOF_SOUND = "sound/topot-kopyt-loshadi-1798879989150-jhto2-trimmed.mp3";
     var JOHNNY_HORSE_WHISTLE_MS = 1000;
-    var JOHNNY_HORSE_MAX_HP = 15;
+    var JOHNNY_HORSE_MAX_HP = 10;
     var johnnyHorseApproachImage = null;
     function johnnyHorseVolume(multiplier) {
         var volume = 1;
@@ -300,7 +300,7 @@
                 summon.hp = JOHNNY_HORSE_MAX_HP;
                 try { ctxB.setHeartSpeed(1); } catch (e) {}
                 startJohnnyHorseHoofSound();
-                if (typeof window.showFloatingText === "function") window.showFloatingText("🐎 КОНЬ СКАЧЕТ К ДЖОННИ · 15 HP", "#d9bd69");
+                if (typeof window.showFloatingText === "function") window.showFloatingText("🐎 КОНЬ СКАЧЕТ К ДЖОННИ · " + summon.hp + "/" + JOHNNY_HORSE_MAX_HP + " HP", "#d9bd69");
                 if (typeof window.updateSuperButton === "function") window.updateSuperButton();
             }
             return;
@@ -382,23 +382,111 @@
         var img = johnnyHorseApproachImage;
         var loaded = img.complete && Number(img.naturalWidth || img.width) > 0;
         var dc = renderContext;
-        dc.save(); dc.translate(summon.x, summon.y + Math.sin(Date.now() / 75) * 2.2);
-        if (summon.dirX < 0) dc.scale(-1, 1);
+        var now = Date.now();
+        var elapsed = Math.max(0, (now - Number(summon.animationStartedAt || summon.startedAt || now)) / 1000);
+
+        // A visible gallop cycle: the horse rises, stretches, lands and leans forward.
+        var gaitPhase = elapsed * Math.PI * 2 * 3.1;
+        var stride = Math.sin(gaitPhase);
+        var lift = Math.max(0, stride) * 7.5;
+        var bodyBob = Math.sin(gaitPhase * 2) * 1.3;
+        var bodyTilt = stride * 0.085;
+        var bodyScaleX = 1 + Math.abs(stride) * 0.035;
+        var bodyScaleY = 1 - Math.abs(stride) * 0.055;
+
+        var w = 66, h = 46;
         if (loaded) {
             var ratio = Number(img.naturalWidth) / Math.max(1, Number(img.naturalHeight));
-            var w = 66, h = w / Math.max(0.25, ratio);
+            w = 66;
+            h = w / Math.max(0.25, ratio);
             if (h > 58) { h = 58; w = h * ratio; }
+        } else {
+            w = 42;
+            h = 38;
+        }
+
+        dc.save();
+        dc.translate(summon.x, summon.y);
+        if (summon.dirX < 0) dc.scale(-1, 1);
+
+        // Soft moving shadow and a few dust puffs make each landing readable.
+        dc.save();
+        dc.globalAlpha = 0.22 + (1 - lift / 7.5) * 0.12;
+        dc.fillStyle = "#08090c";
+        dc.beginPath();
+        dc.ellipse(0, h * 0.43 + lift, w * (0.28 + lift * 0.012), 3.7, 0, 0, Math.PI * 2);
+        dc.fill();
+        dc.restore();
+
+        for (var dustIndex = 0; dustIndex < 3; dustIndex++) {
+            var dustPhase = (elapsed * 3.4 + dustIndex * 0.34) % 1;
+            var dustAlpha = (1 - dustPhase) * 0.24;
+            dc.save();
+            dc.globalAlpha = dustAlpha;
+            dc.fillStyle = "#c8b99a";
+            dc.beginPath();
+            dc.arc(-w * 0.42 - dustPhase * 10, h * 0.28 + dustPhase * 5, 1.5 + dustPhase * 2.1, 0, Math.PI * 2);
+            dc.fill();
+            dc.restore();
+        }
+
+        dc.save();
+        dc.translate(0, -lift + bodyBob);
+        dc.rotate(bodyTilt);
+        dc.scale(bodyScaleX, bodyScaleY);
+        if (loaded) {
             dc.drawImage(img, -w / 2, -h / 2, w, h);
         } else {
-            dc.font = "36px sans-serif"; dc.textAlign = "center"; dc.textBaseline = "middle"; dc.fillText("🐎", 0, 0);
+            dc.font = "36px sans-serif";
+            dc.textAlign = "center";
+            dc.textBaseline = "middle";
+            dc.fillText("🐎", 0, 0);
         }
         dc.restore();
-        var barW = 38, bx = summon.x - barW / 2, by = summon.y - 31;
-        dc.save(); dc.fillStyle = "rgba(0,0,0,.78)"; dc.fillRect(bx - 1, by - 1, barW + 2, 6);
-        dc.fillStyle = "#b52d36"; dc.fillRect(bx, by, barW, 4);
-        dc.fillStyle = "#e5d078"; dc.fillRect(bx, by, barW * Math.max(0, summon.hp / JOHNNY_HORSE_MAX_HP), 4); dc.restore();
-    };
+        dc.restore();
 
+        // Clear HP plate above the moving horse, with both a numeric value and a large bar.
+        var maxHp = Math.max(1, Number(summon.maxHp) || JOHNNY_HORSE_MAX_HP);
+        var hp = Math.max(0, Math.min(maxHp, Number(summon.hp) || 0));
+        var hpRatio = hp / maxHp;
+        var plateW = 92, plateH = 27;
+        var plateX = summon.x - plateW / 2;
+        var plateY = summon.y - h / 2 - lift - 35;
+        dc.save();
+        dc.fillStyle = "rgba(10,12,17,.92)";
+        dc.strokeStyle = "rgba(255,232,174,.88)";
+        dc.lineWidth = 1.2;
+        dc.beginPath();
+        dc.moveTo(plateX + 6, plateY);
+        dc.lineTo(plateX + plateW - 6, plateY);
+        dc.quadraticCurveTo(plateX + plateW, plateY, plateX + plateW, plateY + 6);
+        dc.lineTo(plateX + plateW, plateY + plateH - 6);
+        dc.quadraticCurveTo(plateX + plateW, plateY + plateH, plateX + plateW - 6, plateY + plateH);
+        dc.lineTo(plateX + 6, plateY + plateH);
+        dc.quadraticCurveTo(plateX, plateY + plateH, plateX, plateY + plateH - 6);
+        dc.lineTo(plateX, plateY + 6);
+        dc.quadraticCurveTo(plateX, plateY, plateX + 6, plateY);
+        dc.closePath();
+        dc.fill();
+        dc.stroke();
+
+        dc.font = "900 10px Arial, sans-serif";
+        dc.textAlign = "center";
+        dc.textBaseline = "middle";
+        dc.fillStyle = "#fff1bd";
+        dc.fillText("КОНЬ · HP " + hp + "/" + maxHp, summon.x, plateY + 8);
+
+        var barW = 70, barH = 5;
+        var barX = summon.x - barW / 2, barY = plateY + 17;
+        dc.fillStyle = "rgba(125,35,42,.95)";
+        dc.fillRect(barX, barY, barW, barH);
+        dc.fillStyle = hpRatio > 0.5 ? "#e5d078" : (hpRatio > 0.25 ? "#ffae43" : "#ff535d");
+        dc.fillRect(barX, barY, barW * hpRatio, barH);
+        dc.strokeStyle = "rgba(255,255,255,.78)";
+        dc.lineWidth = 0.7;
+        dc.strokeRect(barX, barY, barW, barH);
+        dc.restore();
+    };
     if (!window.__mbJohnnyHorseSummonTicker) {
         window.__mbJohnnyHorseSummonTicker = setInterval(updateJohnnyHorseSummon, 16);
     }
@@ -496,11 +584,11 @@
             horseButton.textContent = "📯 ЗОВЁМ КОНЯ...";
             horseButton.title = "Джонни неподвижно стоит 1 секунду, пока свистит.";
         } else if (summon && summon.phase === "approaching") {
-            horseButton.textContent = "🐎 КОНЬ В ПУТИ · " + summon.hp + "/15 HP";
+            horseButton.textContent = "🐎 КОНЬ В ПУТИ · " + summon.hp + "/" + (Number(summon.maxHp) || JOHNNY_HORSE_MAX_HP) + " HP";
             horseButton.title = "Конь скачет к Джонни и может погибнуть от атак.";
         } else {
             horseButton.textContent = "📯 ПРИЗВАТЬ КОНЯ · ×5";
-            horseButton.title = "После свистка Джонни замрёт на 1 секунду, затем конь прибежит с 15 HP.";
+            horseButton.title = "После свистка Джонни замрёт на 1 секунду, затем конь прибежит с " + JOHNNY_HORSE_MAX_HP + " HP.";
         }
         horseButton.disabled = !!(!mounted && summon);
         horseButton.style.background = mounted
