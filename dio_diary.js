@@ -320,7 +320,7 @@
             if (data.discoveredPages.indexOf(page.number) < 0) return;
             var pageText = typeof page.text === "function" ? page.text(data) : page.text;
             html +=
-                '<section style="margin-bottom:14px;">'
+                '<section style="margin-bottom:14px;">' +
                     '<div style="text-align:center;color:#f0d889;font-size:18px;font-weight:900;margin-bottom:9px;">Страница ' + page.number + ' · «' + escapeHtml(page.title) + '»</div>' +
                     '<div style="padding:18px 16px;border:1px solid rgba(210,181,103,.55);border-radius:12px;background:linear-gradient(145deg,rgba(95,72,29,.28),rgba(22,18,12,.94));box-shadow:inset 0 0 24px rgba(205,170,84,.08);color:#e9dfc2;font-family:Georgia,serif;font-size:15px;line-height:1.8;white-space:pre-wrap;">' + escapeHtml(pageText) + '</div>' +
                 '</section>';
