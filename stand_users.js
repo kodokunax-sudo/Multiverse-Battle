@@ -87,7 +87,12 @@
         johnnyHorseMountedHp: 60,
         johnnyHorseDead: false,
         johnnyHorseSummonReadyAt: 0,
-        johnnyHorseFightActive: false
+        johnnyHorseFightActive: false,
+        johnnyHorseCurrentSpeed: 2,
+        johnnyHorseMoveStartedAt: 0,
+        johnnyHorseLastMovedAt: 0,
+        johnnyHorseLastMoveX: null,
+        johnnyHorseLastMoveY: null
     };
     window.__mbStandUserState = state;
     if (typeof state.johnnyHorseMounted !== "boolean") state.johnnyHorseMounted = false;
@@ -101,7 +106,16 @@
     if (typeof state.johnnyHorseDead !== "boolean") state.johnnyHorseDead = false;
     if (!Number.isFinite(Number(state.johnnyHorseSummonReadyAt))) state.johnnyHorseSummonReadyAt = 0;
     if (typeof state.johnnyHorseFightActive !== "boolean") state.johnnyHorseFightActive = false;
+    if (!Number.isFinite(Number(state.johnnyHorseCurrentSpeed))) state.johnnyHorseCurrentSpeed = 2;
+    if (!Number.isFinite(Number(state.johnnyHorseMoveStartedAt))) state.johnnyHorseMoveStartedAt = 0;
+    if (!Number.isFinite(Number(state.johnnyHorseLastMovedAt))) state.johnnyHorseLastMovedAt = 0;
+    if (!Number.isFinite(Number(state.johnnyHorseLastMoveX))) state.johnnyHorseLastMoveX = null;
+    if (!Number.isFinite(Number(state.johnnyHorseLastMoveY))) state.johnnyHorseLastMoveY = null;
     var JOHNNY_HORSE_SUMMON_COOLDOWN_MS = 5000;
+    var JOHNNY_HORSE_START_SPEED = 2;
+    var JOHNNY_HORSE_TOP_SPEED = 5;
+    var JOHNNY_HORSE_ACCELERATION_MS = 3000;
+    var JOHNNY_HORSE_STOP_GRACE_MS = 120;
     var JOHNNY_HORSE_APPROACH_MODEL = "Model/Без названия28_20270101220901.png";
     var JOHNNY_HORSE_WHISTLE_SOUND = "sound/authentic-sound-effects-whistle-man-1798880036116-48t8t-trimmed.mp3";
     var JOHNNY_HORSE_HOOF_SOUND = "sound/topot-kopyt-loshadi-1798879989150-jhto2-trimmed.mp3";
@@ -168,6 +182,11 @@
             try { setSpeed(originalSpeed); } catch (e) {}
         }
         state.johnnyHorseMounted = false;
+        state.johnnyHorseCurrentSpeed = JOHNNY_HORSE_START_SPEED;
+        state.johnnyHorseMoveStartedAt = 0;
+        state.johnnyHorseLastMovedAt = 0;
+        state.johnnyHorseLastMoveX = null;
+        state.johnnyHorseLastMoveY = null;
         state.johnnyHorseCardName = null;
         state.johnnyHorseContextType = null;
         state.johnnyHorseOriginalSpeed = null;
@@ -221,8 +240,9 @@
             state.johnnyHorseSetSpeed = ctxB.setHeartSpeed;
             state.johnnyHorseMounted = false;
         }
-        var wantedSpeed = state.johnnyHorseMounted ? 5 :
-            (state.johnnyHorseSummon && state.johnnyHorseSummon.phase === "whistle" ? 0.1 : 1);
+        var wantedSpeed = state.johnnyHorseMounted
+            ? Math.max(JOHNNY_HORSE_START_SPEED, Math.min(JOHNNY_HORSE_TOP_SPEED, Number(state.johnnyHorseCurrentSpeed) || JOHNNY_HORSE_START_SPEED))
+            : (state.johnnyHorseSummon && state.johnnyHorseSummon.phase === "whistle" ? 0.1 : 1);
         var currentSpeed = Number(ctxB.getHeartSpeed());
         if (!Number.isFinite(currentSpeed) || Math.abs(currentSpeed - wantedSpeed) > 0.001) {
             try { ctxB.setHeartSpeed(wantedSpeed); } catch (e) { return null; }
@@ -251,6 +271,11 @@
             Number(state.johnnyHorseMountedHp) || 0));
 
         state.johnnyHorseMounted = false;
+        state.johnnyHorseCurrentSpeed = JOHNNY_HORSE_START_SPEED;
+        state.johnnyHorseMoveStartedAt = 0;
+        state.johnnyHorseLastMovedAt = 0;
+        state.johnnyHorseLastMoveX = null;
+        state.johnnyHorseLastMoveY = null;
         state.johnnyHorseSummon = {
             phase: "departing",
             contextType: String(ctxB.type || "unknown"),
@@ -384,7 +409,47 @@
         if (typeof window.updateSuperButton === "function") window.updateSuperButton();
     }
 
+    function updateJohnnyHorseMountedSpeed(now) {
+        if (!state.johnnyHorseMounted) return;
+        var ctxM = currentContext();
+        if (!ctxM || typeof ctxM.getHeartX !== "function" ||
+            typeof ctxM.getHeartY !== "function" || typeof ctxM.setHeartSpeed !== "function") return;
+        var x = Number(ctxM.getHeartX()), y = Number(ctxM.getHeartY());
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        if (state.johnnyHorseLastMoveX === null || state.johnnyHorseLastMoveY === null) {
+            state.johnnyHorseLastMoveX = x;
+            state.johnnyHorseLastMoveY = y;
+            state.johnnyHorseCurrentSpeed = JOHNNY_HORSE_START_SPEED;
+            try { ctxM.setHeartSpeed(state.johnnyHorseCurrentSpeed); } catch (e) {}
+            return;
+        }
+        var distanceMoved = Math.hypot(x - state.johnnyHorseLastMoveX, y - state.johnnyHorseLastMoveY);
+        state.johnnyHorseLastMoveX = x;
+        state.johnnyHorseLastMoveY = y;
+        if (distanceMoved > 0.2) {
+            if (!state.johnnyHorseMoveStartedAt ||
+                now - Number(state.johnnyHorseLastMovedAt || 0) > JOHNNY_HORSE_STOP_GRACE_MS) {
+                state.johnnyHorseMoveStartedAt = now;
+            }
+            state.johnnyHorseLastMovedAt = now;
+            var acceleration = Math.max(0, Math.min(1,
+                (now - state.johnnyHorseMoveStartedAt) / JOHNNY_HORSE_ACCELERATION_MS));
+            state.johnnyHorseCurrentSpeed = JOHNNY_HORSE_START_SPEED +
+                (JOHNNY_HORSE_TOP_SPEED - JOHNNY_HORSE_START_SPEED) * acceleration;
+        } else if (!state.johnnyHorseLastMovedAt ||
+            now - state.johnnyHorseLastMovedAt > JOHNNY_HORSE_STOP_GRACE_MS) {
+            state.johnnyHorseMoveStartedAt = 0;
+            state.johnnyHorseCurrentSpeed = JOHNNY_HORSE_START_SPEED;
+        }
+        try { ctxM.setHeartSpeed(state.johnnyHorseCurrentSpeed); } catch (e) {}
+    }
+
     function updateJohnnyHorseSummon() {
+        var now = Date.now();
+        if (state.johnnyHorseMounted) {
+            updateJohnnyHorseMountedSpeed(now);
+            return;
+        }
         var summon = state.johnnyHorseSummon;
         if (!summon) return;
         var ctxB = currentContext();
@@ -394,7 +459,6 @@
             if (typeof window.updateSuperButton === "function") window.updateSuperButton();
             return;
         }
-        var now = Date.now();
         var dt = Math.max(0.001, Math.min(0.05, (now - summon.lastTickAt) / 1000));
         summon.lastTickAt = now;
         if (summon.phase === "recovering") {
@@ -485,9 +549,14 @@
                     Number(summon.hp) || 0));
                 state.johnnyHorseSummon = null;
                 state.johnnyHorseMounted = true;
+                state.johnnyHorseCurrentSpeed = JOHNNY_HORSE_START_SPEED;
+                state.johnnyHorseMoveStartedAt = 0;
+                state.johnnyHorseLastMovedAt = 0;
+                state.johnnyHorseLastMoveX = Number(ctxB.getHeartX());
+                state.johnnyHorseLastMoveY = Number(ctxB.getHeartY());
                 stopJohnnyHorseHoofSound();
-                try { ctxB.setHeartSpeed(5); } catch (e) {}
-                if (typeof window.showFloatingText === "function") window.showFloatingText("🐎 ДЖОННИ И КОНЬ ВОССОЕДИНИЛИСЬ · СКОРОСТЬ 5", "#d9bd69");
+                try { ctxB.setHeartSpeed(JOHNNY_HORSE_START_SPEED); } catch (e) {}
+                if (typeof window.showFloatingText === "function") window.showFloatingText("🐎 ДЖОННИ И КОНЬ ВОССОЕДИНИЛИСЬ · СТАРТОВАЯ СКОРОСТЬ 2", "#d9bd69");
                 if (typeof window.updateSuperButton === "function") window.updateSuperButton();
             }
         } else if (Math.hypot(targetX - summon.x, targetY - summon.y) <= 18) {
