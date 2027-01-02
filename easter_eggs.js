@@ -149,6 +149,9 @@ function easterSubmitCode() {
     if (!inpEl) return;
     let rawInp = inpEl.value.trim();
     let inp = rawInp.toLocaleUpperCase("ru-RU");
+    // Визуально одинаковые русская «В» и латинская «B» часто вводятся вперемешку.
+    // Нормализуем только последнюю букву кода ЖИВ, не меняя остальные промокоды.
+    if (inp === "ЖИB") inp = "ЖИВ";
     // Принимаем и короткий вариант «ТРИЛЛИОН», но расходуем один общий код.
     if (inp === "ТРИЛЛИОН") inp = "ТРИЛЛИОНЫ";
     let resultEl = document.getElementById("codeResult");
