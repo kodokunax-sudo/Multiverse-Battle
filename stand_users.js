@@ -701,29 +701,38 @@
             }
         }
 
+    };
+
+    // Mounted horse HP belongs to the battle HUD, beside the player's own HP bar.
+    window.MBDrawJohnnyHorseHud = function (renderContext, x, y, width, height, barOffset) {
+        if (!renderContext || state.johnnyHorseMounted !== true) return false;
+        var hp = Math.max(0, Math.min(JOHNNY_HORSE_MAX_HP, Number(state.johnnyHorseMountedHp) || 0));
+        var ratio = hp / JOHNNY_HORSE_MAX_HP;
+        var w = Math.max(80, Number(width) || 170);
+        var h = Math.max(14, Number(height) || 18);
+        var bx = Number(x) || 0, by = Number(y) || 0;
+        var trackY = by + (Number.isFinite(Number(barOffset)) ? Number(barOffset) : 4);
+        var trackX = bx + 5, trackW = Math.max(1, w - 10);
+        var fillColor = ratio > 0.5 ? "#e5d078" : (ratio > 0.25 ? "#ffae43" : "#ff535d");
         renderContext.save();
-        renderContext.translate(x, y);
-        var horseHp = Math.max(0, Math.min(JOHNNY_HORSE_MAX_HP, Number(state.johnnyHorseMountedHp) || 0));
-        var horseRatio = horseHp / JOHNNY_HORSE_MAX_HP;
-        var horseUiW = 66, horseUiH = 22;
-        var horseUiSide = x > 300 ? -1 : 1;
-        var horseUiX = horseUiSide > 0 ? drawW / 2 + 5 : -drawW / 2 - horseUiW - 5;
-        var horseUiY = -horseUiH / 2;
-        renderContext.fillStyle = "rgba(8,10,14,.9)";
-        renderContext.strokeStyle = "rgba(255,232,174,.85)";
+        renderContext.fillStyle = "rgba(0,0,0,.82)";
+        renderContext.fillRect(bx - 2, by - 2, w + 4, h + 4);
+        renderContext.fillStyle = "#251b13";
+        renderContext.fillRect(bx, by, w, h);
+        renderContext.fillStyle = "#4b2525";
+        renderContext.fillRect(trackX, trackY, trackW, 6);
+        renderContext.fillStyle = fillColor;
+        renderContext.fillRect(trackX, trackY, trackW * ratio, 6);
+        renderContext.strokeStyle = "rgba(255,232,174,.9)";
         renderContext.lineWidth = 1;
-        renderContext.fillRect(horseUiX, horseUiY, horseUiW, horseUiH);
-        renderContext.strokeRect(horseUiX, horseUiY, horseUiW, horseUiH);
-        renderContext.font = "900 8px Arial, sans-serif";
+        renderContext.strokeRect(bx, by, w, h);
+        renderContext.font = "bold 9px monospace";
         renderContext.textAlign = "center";
-        renderContext.textBaseline = "middle";
+        renderContext.textBaseline = "alphabetic";
         renderContext.fillStyle = "#fff1bd";
-        renderContext.fillText("КОНЬ " + Math.ceil(horseHp) + "/60", horseUiX + horseUiW / 2, horseUiY + 6);
-        renderContext.fillStyle = "rgba(120,35,42,.95)";
-        renderContext.fillRect(horseUiX + 7, horseUiY + 13, horseUiW - 14, 5);
-        renderContext.fillStyle = horseRatio > .5 ? "#e5d078" : (horseRatio > .25 ? "#ffae43" : "#ff535d");
-        renderContext.fillRect(horseUiX + 7, horseUiY + 13, (horseUiW - 14) * horseRatio, 5);
+        renderContext.fillText("КОНЬ " + Math.ceil(hp) + "/60", bx + w / 2, by + h - 3);
         renderContext.restore();
+        return true;
     };
 
     window.MBDrawJohnnyHorseArrival = function (renderContext) {
