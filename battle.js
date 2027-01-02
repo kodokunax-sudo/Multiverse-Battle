@@ -3413,9 +3413,24 @@ function applyHit(dmg, textMsg, isTrueOneshot, ignoreInvulnerability, sourceActi
             arenaKarma = 0;
             invulnTimer = 0;
         } else {
+            var johnnyHorseSplitApplied = false;
+            if (typeof window.MBJohnnyHorseSplitDamage === "function") {
+                var johnnyHorseSplitResult = window.MBJohnnyHorseSplitDamage(dmg);
+                if (johnnyHorseSplitResult && johnnyHorseSplitResult.applied) {
+                    dmg = johnnyHorseSplitResult.playerDamage;
+                    johnnyHorseSplitApplied = true;
+                    isTrueOneshot = false;
+                }
+            }
             if (arenaAttackType !== 10 && !ignoreInvulnerability) invulnTimer = 45;
             if (isTrueOneshot || dmg >= arenaMaxHP) { arenaHP = 0; }
-            else { var directDmg = 1; var karmaDmg = dmg - directDmg; if (karmaDmg < 0) karmaDmg = 0; arenaHP -= directDmg; arenaKarma += karmaDmg; }
+            else {
+                var directDmg = johnnyHorseSplitApplied ? Math.min(1, dmg) : 1;
+                var karmaDmg = dmg - directDmg;
+                if (karmaDmg < 0) karmaDmg = 0;
+                arenaHP -= directDmg;
+                arenaKarma += karmaDmg;
+            }
         }
     }
     if (sourceAction && Number(arenaHP) < avoidanceHpBeforeHit &&
