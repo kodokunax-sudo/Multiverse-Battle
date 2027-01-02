@@ -1,6 +1,6 @@
 {
-  "version": "e0c42ed7acb4a8367d72dd6c92557e83609f58c6",
-  "generatedAt": "2027-01-01T19:34:41.888032+00:00",
+  "version": "6df48455893159e9e981a6951849ce4fd5634497",
+  "generatedAt": "2027-01-02T08:29:32.815864+00:00",
   "paths": [
     "kaido/Kaido dragon ost.mp3",
     "kaido/Атака рывок.mp3",
@@ -79,6 +79,7 @@
     "sound/Laggan!.mp3",
     "sound/susmanz.mp3",
     "sound/time-resumes.mp3",
+    "sound/topot-kopyt-loshadi.mp3",
     "sound/tusk-chimimi.mp3",
     "sound/Voicy_Dio Brando muda muda.mp3",
     "sound/za-warudo-time-stop-louder.mp3",
@@ -163,6 +164,7 @@
     "sound/Laggan!.mp3": "a140068f73c804d0d3ecdf50ef0576e8e84ff06c",
     "sound/susmanz.mp3": "e5906d7ed287fe38fbc6e6af314b9a15bf4d02f9",
     "sound/time-resumes.mp3": "f5630b7da1b49fefab41c27bda889ac0ed9f8217",
+    "sound/topot-kopyt-loshadi.mp3": "c9c11d8909938c0459056c4cb93a08dac95810fd",
     "sound/tusk-chimimi.mp3": "f0968200a852b7f94ca82a1c93e995d9b6b1083f",
     "sound/Voicy_Dio Brando muda muda.mp3": "d13e47fc7341c1afa2c76a893d6640b4f802545a",
     "sound/za-warudo-time-stop-louder.mp3": "20c18b389f1ae95174695126de88b9473e0e806a",
