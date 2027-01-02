@@ -297,6 +297,7 @@
                 else if (edge === 2) { summon.x = 25 + Math.random() * 350; summon.y = -48; }
                 else { summon.x = 25 + Math.random() * 350; summon.y = 548; }
                 summon.phase = "approaching";
+                summon.animationStartedAt = now;
                 summon.hp = JOHNNY_HORSE_MAX_HP;
                 try { ctxB.setHeartSpeed(1); } catch (e) {}
                 startJohnnyHorseHoofSound();
