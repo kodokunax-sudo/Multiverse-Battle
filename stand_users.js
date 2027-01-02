@@ -84,7 +84,10 @@
         johnnyHorseOriginalSpeed: null,
         johnnyHorseSetSpeed: null,
         johnnyHorseSummon: null,
-        johnnyHorseMountedHp: 10
+        johnnyHorseMountedHp: 10,
+        johnnyHorseDead: false,
+        johnnyHorseSummonReadyAt: 0,
+        johnnyHorseFightActive: false
     };
     window.__mbStandUserState = state;
     if (typeof state.johnnyHorseMounted !== "boolean") state.johnnyHorseMounted = false;
@@ -94,6 +97,10 @@
     if (typeof state.johnnyHorseSetSpeed === "undefined") state.johnnyHorseSetSpeed = null;
     if (typeof state.johnnyHorseSummon === "undefined") state.johnnyHorseSummon = null;
     if (!Number.isFinite(Number(state.johnnyHorseMountedHp))) state.johnnyHorseMountedHp = 10;
+    if (typeof state.johnnyHorseDead !== "boolean") state.johnnyHorseDead = false;
+    if (!Number.isFinite(Number(state.johnnyHorseSummonReadyAt))) state.johnnyHorseSummonReadyAt = 0;
+    if (typeof state.johnnyHorseFightActive !== "boolean") state.johnnyHorseFightActive = false;
+    var JOHNNY_HORSE_SUMMON_COOLDOWN_MS = 5000;
     var JOHNNY_HORSE_APPROACH_MODEL = "Model/Без названия28_20270101220901.png";
     var JOHNNY_HORSE_WHISTLE_SOUND = "sound/authentic-sound-effects-whistle-man-1798880036116-48t8t-trimmed.mp3";
     var JOHNNY_HORSE_HOOF_SOUND = "sound/topot-kopyt-loshadi-1798879989150-jhto2-trimmed.mp3";
@@ -257,6 +264,17 @@
                 return;
             }
         }
+        if (!state.johnnyHorseMounted && state.johnnyHorseDead) {
+            if (typeof window.showFloatingText === "function") window.showFloatingText("💀 КОНЬ ПОГИБ. ДО КОНЦА БОЯ ЕГО НЕЛЬЗЯ ПРИЗВАТЬ.", "#ff7777");
+            if (typeof window.updateSuperButton === "function") window.updateSuperButton();
+            return;
+        }
+        var summonCooldownLeft = Number(state.johnnyHorseSummonReadyAt) - Date.now();
+        if (!state.johnnyHorseMounted && !state.johnnyHorseSummon && summonCooldownLeft > 0) {
+            if (typeof window.showFloatingText === "function") window.showFloatingText("⏳ КОНЬ ОТДЫХАЕТ · " + Math.ceil(summonCooldownLeft / 1000) + " СЕК.", "#d9bd69");
+            if (typeof window.updateSuperButton === "function") window.updateSuperButton();
+            return;
+        }
         var ctxB = syncJohnnyHorse(card);
         if (!ctxB) {
             if (typeof window.showFloatingText === "function") window.showFloatingText("Не удалось переключить режим лошади.", "#ff7777");
@@ -280,9 +298,11 @@
             var playerY = Number(ctxB.getHeartY());
             if (!Number.isFinite(playerX) || !Number.isFinite(playerY)) return;
             state.johnnyHorseMounted = false;
+            var summonStartedAt = Date.now();
+            state.johnnyHorseSummonReadyAt = summonStartedAt + JOHNNY_HORSE_SUMMON_COOLDOWN_MS;
             state.johnnyHorseSummon = {
                 phase: "whistle", contextType: String(ctxB.type || "unknown"),
-                startedAt: Date.now(), lastTickAt: Date.now(),
+                startedAt: summonStartedAt, lastTickAt: summonStartedAt,
                 playerX: playerX, playerY: playerY,
                 x: null, y: null, hp: JOHNNY_HORSE_MAX_HP, maxHp: JOHNNY_HORSE_MAX_HP,
                 lastDamageAt: 0, dirX: 1
@@ -312,10 +332,15 @@
         return distance < 20 + radius;
     }
 
-    function finishJohnnyHorseSummon(ctxB, message, color) {
+    function finishJohnnyHorseSummon(ctxB, message, color, horseDied) {
         state.johnnyHorseSummon = null;
         state.johnnyHorseMounted = false;
-        state.johnnyHorseMountedHp = JOHNNY_HORSE_MAX_HP;
+        if (horseDied === true) {
+            state.johnnyHorseDead = true;
+            state.johnnyHorseMountedHp = 0;
+        } else {
+            state.johnnyHorseMountedHp = JOHNNY_HORSE_MAX_HP;
+        }
         stopJohnnyHorseHoofSound();
         try { if (ctxB && typeof ctxB.setHeartSpeed === "function") ctxB.setHeartSpeed(1); } catch (e) {}
         if (message && typeof window.showFloatingText === "function") window.showFloatingText(message, color || "#d9bd69");
@@ -390,7 +415,7 @@
                 var deathMessage = leaving
                     ? "💔 КОНЬ ПОГИБ, ПОКА УБЕГАЛ."
                     : "💔 КОНЬ ПОГИБ ПО ДОРОГЕ. ПРИЗЫВ НЕ УДАЛСЯ.";
-                finishJohnnyHorseSummon(ctxB, deathMessage, "#ff7777");
+                finishJohnnyHorseSummon(ctxB, deathMessage, "#ff7777", true);
                 return;
             }
             if (typeof window.updateSuperButton === "function") window.updateSuperButton();
@@ -476,7 +501,9 @@
 
         dc.save();
         dc.translate(summon.x, summon.y);
-        if (summon.dirX < 0) dc.scale(-1, 1);
+
+        // The arrival PNG is front-facing, so mirroring it when moving right creates a doubled-looking silhouette.
+        // Keep the same orientation in both directions.
 
         // Soft moving shadow and a few dust puffs make each landing readable.
         dc.save();
@@ -558,6 +585,20 @@
     };
     if (!window.__mbJohnnyHorseSummonTicker) {
         window.__mbJohnnyHorseSummonTicker = setInterval(updateJohnnyHorseSummon, 16);
+    }
+    if (!window.__mbJohnnyHorseFightObserver) {
+        window.__mbJohnnyHorseFightObserver = setInterval(function () {
+            var combatState = inCombat();
+            if (combatState.active) {
+                state.johnnyHorseFightActive = true;
+            } else if (state.johnnyHorseFightActive) {
+                state.johnnyHorseFightActive = false;
+                state.johnnyHorseDead = false;
+                state.johnnyHorseSummonReadyAt = 0;
+                state.johnnyHorseMountedHp = JOHNNY_HORSE_MAX_HP;
+                if (typeof window.updateSuperButton === "function") window.updateSuperButton();
+            }
+        }, 200);
     }
 
     function isStandUser(card) {
@@ -646,9 +687,13 @@
         if (!show) return;
         var mounted = state.johnnyHorseMounted === true;
         var summon = state.johnnyHorseSummon;
+        var cooldownLeft = Math.max(0, Number(state.johnnyHorseSummonReadyAt) - Date.now());
         if (mounted) {
             horseButton.textContent = "🐎 СПЕШИТЬСЯ · ×1";
-            horseButton.title = "Спешиться. Скорость пешком: 1.";
+            horseButton.title = "Спешиться. Конь сохранит оставшееся HP и убежит.";
+        } else if (state.johnnyHorseDead) {
+            horseButton.textContent = "💀 КОНЬ ПОГИБ · НЕДОСТУПЕН";
+            horseButton.title = "До конца текущего боя коня больше нельзя призвать.";
         } else if (summon && summon.phase === "whistle") {
             horseButton.textContent = "📯 ЗОВЁМ КОНЯ...";
             horseButton.title = "Джонни неподвижно стоит 1 секунду, пока свистит.";
@@ -658,11 +703,14 @@
         } else if (summon && summon.phase === "departing") {
             horseButton.textContent = "🐎 КОНЬ УБЕГАЕТ · " + summon.hp + "/" + (Number(summon.maxHp) || JOHNNY_HORSE_MAX_HP) + " HP";
             horseButton.title = "Конь покидает арену. Во время побега он тоже получает урон.";
+        } else if (cooldownLeft > 0) {
+            horseButton.textContent = "⏳ КОНЬ ОТДЫХАЕТ · " + Math.ceil(cooldownLeft / 1000) + " СЕК.";
+            horseButton.title = "Повторный призыв будет доступен через 5 секунд после предыдущего.";
         } else {
             horseButton.textContent = "📯 ПРИЗВАТЬ КОНЯ · ×5";
             horseButton.title = "После свистка Джонни замрёт на 1 секунду, затем конь прибежит с " + JOHNNY_HORSE_MAX_HP + " HP.";
         }
-        horseButton.disabled = !!(!mounted && summon);
+        horseButton.disabled = !!(!mounted && (summon || state.johnnyHorseDead || cooldownLeft > 0));
         horseButton.style.background = mounted
             ? "linear-gradient(135deg,rgba(65,91,124,.97),rgba(28,42,63,.97))"
             : "linear-gradient(135deg,rgba(125,91,39,.97),rgba(53,40,25,.97))";
@@ -899,8 +947,9 @@
     }
 
     var originalRenderSuperVisuals = window.renderSuperVisuals;
-    if (typeof originalRenderSuperVisuals === "function") {
-        window.renderSuperVisuals = function () {
+    if (typeof originalRenderSuperVisuals === "function" && !window.__mbJohnnyHorseRenderHookInstalled) {
+        window.__mbJohnnyHorseRenderHookInstalled = true;
+        var mbJohnnyHorseRenderWrapped = function () {
             var result = originalRenderSuperVisuals.apply(this, arguments);
             renderStand();
             try {
@@ -910,6 +959,8 @@
             } catch (e) {}
             return result;
         };
+        mbJohnnyHorseRenderWrapped._mbJohnnyHorseWrapped = true;
+        window.renderSuperVisuals = mbJohnnyHorseRenderWrapped;
     }
 
     // Арена обычная принимает урон через applyHit; стенд даёт небольшой универсальный бонус защиты.
