@@ -411,6 +411,10 @@
         if (hit && now - summon.lastDamageAt >= 450) {
             summon.lastDamageAt = now;
             summon.hp = Math.max(0, summon.hp - 5);
+            summon.damageFlashUntil = now + 210;
+            summon.damageFlashX = summon.x;
+            summon.damageFlashY = summon.y;
+            summon.damageFlashSeed = (Number(summon.damageFlashSeed) || 0) + 1;
             if (summon.hp <= 0) {
                 var deathMessage = leaving
                     ? "💔 КОНЬ ПОГИБ, ПОКА УБЕГАЛ."
@@ -526,10 +530,15 @@
             dc.restore();
         }
 
+        var damageRemaining = Math.max(0, Number(summon.damageFlashUntil || 0) - now);
+        var damagePulse = damageRemaining > 0 ? damageRemaining / 210 : 0;
         dc.save();
         dc.translate(0, -lift + bodyBob);
         dc.rotate(bodyTilt);
         dc.scale(bodyScaleX, bodyScaleY);
+        if (damagePulse > 0 && "filter" in dc) {
+            dc.filter = "brightness(" + (1 + damagePulse * 1.25) + ") saturate(" + (1 - damagePulse * 0.45) + ")";
+        }
         if (loaded) {
             dc.drawImage(img, -w / 2, -h / 2, w, h);
         } else {
@@ -538,7 +547,32 @@
             dc.textBaseline = "middle";
             dc.fillText("🐎", 0, 0);
         }
+        if (damagePulse > 0 && "filter" in dc) dc.filter = "none";
         dc.restore();
+
+        if (damagePulse > 0) {
+            var hitAge = 1 - damagePulse;
+            dc.save();
+            dc.translate(summon.x, summon.y - lift + bodyBob);
+            dc.globalAlpha = damagePulse;
+            dc.strokeStyle = "#fff4c2";
+            dc.lineWidth = 2.2;
+            dc.shadowColor = "#ffb84d";
+            dc.shadowBlur = 12;
+            dc.beginPath();
+            dc.ellipse(0, 0, w * (0.32 + hitAge * 0.27), h * (0.28 + hitAge * 0.22), 0, 0, Math.PI * 2);
+            dc.stroke();
+            for (var sparkIndex = 0; sparkIndex < 6; sparkIndex++) {
+                var sparkAngle = (Math.PI * 2 * sparkIndex / 6) + (Number(summon.damageFlashSeed) || 0) * 0.41;
+                var innerR = 8 + hitAge * 5;
+                var outerR = 15 + hitAge * 15;
+                dc.beginPath();
+                dc.moveTo(Math.cos(sparkAngle) * innerR, Math.sin(sparkAngle) * innerR);
+                dc.lineTo(Math.cos(sparkAngle) * outerR, Math.sin(sparkAngle) * outerR);
+                dc.stroke();
+            }
+            dc.restore();
+        }
         dc.restore();
 
         // Clear HP plate above the moving horse, with both a numeric value and a large bar.
@@ -950,13 +984,21 @@
     if (typeof originalRenderSuperVisuals === "function" && !window.__mbJohnnyHorseRenderHookInstalled) {
         window.__mbJohnnyHorseRenderHookInstalled = true;
         var mbJohnnyHorseRenderWrapped = function () {
-            var result = originalRenderSuperVisuals.apply(this, arguments);
-            renderStand();
             try {
                 var horseRenderContext = arguments[0] || (typeof ctx !== "undefined" ? ctx : null);
-                if (typeof window.MBDrawJohnnyHorseArrival === "function") window.MBDrawJohnnyHorseArrival(horseRenderContext);
-                if (typeof window.MBDrawJohnnyHorseMounted === "function") window.MBDrawJohnnyHorseMounted(horseRenderContext);
+                var horseRenderNow = (typeof performance !== "undefined" && performance.now)
+                    ? performance.now() : Date.now();
+                var sameRenderPass = state.johnnyHorseLastDrawContext === horseRenderContext &&
+                    horseRenderNow - (Number(state.johnnyHorseLastDrawAt) || 0) < 5;
+                if (horseRenderContext && !sameRenderPass) {
+                    state.johnnyHorseLastDrawContext = horseRenderContext;
+                    state.johnnyHorseLastDrawAt = horseRenderNow;
+                    if (typeof window.MBDrawJohnnyHorseArrival === "function") window.MBDrawJohnnyHorseArrival(horseRenderContext);
+                    if (typeof window.MBDrawJohnnyHorseMounted === "function") window.MBDrawJohnnyHorseMounted(horseRenderContext);
+                }
             } catch (e) {}
+            var result = originalRenderSuperVisuals.apply(this, arguments);
+            renderStand();
             return result;
         };
         mbJohnnyHorseRenderWrapped._mbJohnnyHorseWrapped = true;
