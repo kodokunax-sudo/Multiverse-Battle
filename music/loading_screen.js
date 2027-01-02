@@ -241,6 +241,31 @@
         return audioDiscoveryPromise;
     }
 
+    async function refreshAudioManifestForForcedDownload() {
+        var manifest = await fetchAudioManifest();
+        var revisions = manifest.revisions && typeof manifest.revisions === "object"
+            ? manifest.revisions : {};
+
+        manifest.paths.forEach(function(path) {
+            var revision = revisions[path] ? String(revisions[path]) : "";
+            AUDIO_FILE_REVISION_BY_PATH[path] = revision;
+            var existing = AUDIO_FILE_BY_PATH[path];
+            if (existing) {
+                existing.revision = revision;
+            } else {
+                registerAudioFile(path);
+            }
+        });
+
+        AUDIO_FILES.sort(function(a, b) {
+            var aOrder = PRIORITY_GURREN_SOUND_KEYS.indexOf(a.primaryKey);
+            var bOrder = PRIORITY_GURREN_SOUND_KEYS.indexOf(b.primaryKey);
+            return (aOrder < 0 ? 999 : aOrder) - (bOrder < 0 ? 999 : bOrder);
+        });
+        window.__musicLoadProgress.total = AUDIO_FILES.length;
+        return manifest;
+    }
+
         // Пути берутся из images.js — единого реестра игровых изображений.
     const IMAGE_FILES = {
         "dio": window.getCharacterImage ? window.getCharacterImage("dio") : null,
@@ -1280,7 +1305,7 @@
     // ============================================================
     // ★ ГЛАВНАЯ ФУНКЦИЯ ★
     // ============================================================
-    async function loadAllMusic(includeMusic) {
+    async function runLoadAllMusic(includeMusic) {
         await discoverAudioFiles();
 
         const priorityMusicFiles = PRIORITY_GURREN_SOUND_KEYS
@@ -1458,6 +1483,182 @@
                 }
             }, 500);
         }
+    }
+
+
+    // Share the initial loader task so a manual download never starts a duplicate queue.
+    let activeLoadAllMusicPromise = null;
+    function loadAllMusic(includeMusic) {
+        if (activeLoadAllMusicPromise) return activeLoadAllMusicPromise;
+        activeLoadAllMusicPromise = Promise.resolve()
+            .then(function() { return runLoadAllMusic(includeMusic); })
+            .finally(function() { activeLoadAllMusicPromise = null; });
+        return activeLoadAllMusicPromise;
+    }
+
+    let forcedDownloadPromise = null;
+    async function downloadMissingAssets(onProgress) {
+        if (forcedDownloadPromise) return forcedDownloadPromise;
+
+        forcedDownloadPromise = (async function() {
+            if (!("caches" in window)) {
+                throw new Error("Cache Storage недоступен. Браузер не сможет сохранить файлы для офлайн-режима.");
+            }
+
+            function notify(message, completed, total, kind) {
+                var progress = {
+                    message: message,
+                    completed: completed,
+                    total: total,
+                    percent: total > 0 ? Math.floor(completed / total * 100) : 0,
+                    kind: kind || "check"
+                };
+                setStatus(message);
+                if (typeof onProgress === "function") {
+                    try { onProgress(progress); } catch (_callbackError) {}
+                }
+            }
+
+            // Let the regular startup/background queue finish before checking the
+            // exact cache keys. This avoids two requests racing for the same file.
+            if (activeLoadAllMusicPromise) {
+                notify("⏳ Дожидаюсь завершения текущей загрузки...", 0, 0, "wait");
+                await activeLoadAllMusicPromise;
+            }
+
+            notify("🔄 Обновляю список аудио и SHA файлов...", 0, 0, "check");
+            await refreshAudioManifestForForcedDownload();
+            addLateRegisteredImageAssets();
+
+            var audioQueue = [];
+            for (var a = 0; a < AUDIO_FILES.length; a++) {
+                var audioFile = AUDIO_FILES[a];
+                var audioCachePath = getAudioCachePath(audioFile);
+                var audioBlob = await getFromCache(audioCachePath);
+                if (!audioBlob || !audioBlob.size) audioQueue.push(audioFile);
+            }
+
+            var imageQueue = [];
+            var seenImagePaths = Object.create(null);
+            var imageKeys = Object.keys(IMAGE_FILES);
+            for (var i = 0; i < imageKeys.length; i++) {
+                var imageKey = imageKeys[i];
+                var imagePath = IMAGE_FILES[imageKey];
+                if (typeof imagePath !== "string" || !imagePath || seenImagePaths[imagePath]) continue;
+                seenImagePaths[imagePath] = true;
+                var imageBlob = await getFromCache(imagePath);
+                if (!imageBlob || !imageBlob.size) {
+                    imageQueue.push({ key: imageKey, path: imagePath });
+                }
+            }
+
+            var totalMissing = audioQueue.length + imageQueue.length;
+            var completed = 0;
+            var downloadedAudio = 0;
+            var downloadedImages = 0;
+            var failed = [];
+
+            if (!totalMissing) {
+                notify("✅ Все актуальные звуки и изображения уже скачаны.", 0, 0, "done");
+                addLog("DOWLOAND: кэш уже полный, повторная загрузка не требуется.", "ok");
+                return {
+                    total: 0,
+                    completed: 0,
+                    downloadedAudio: 0,
+                    downloadedImages: 0,
+                    failed: [],
+                    alreadyComplete: true
+                };
+            }
+
+            window.__musicLoadProgress.total = AUDIO_FILES.length;
+            window.__musicLoadProgress.loaded = AUDIO_FILES.length - audioQueue.length;
+            window.__musicLoadProgress.failed = 0;
+            notify("📥 Не хватает файлов: аудио " + audioQueue.length + ", изображения " + imageQueue.length + ". Начинаю загрузку...", 0, totalMissing, "start");
+            addLog("DOWLOAND: найдено отсутствующих файлов: аудио " + audioQueue.length + ", изображения " + imageQueue.length + ".", "ok");
+
+            function advance(kind, key, success, error) {
+                completed++;
+                if (success) {
+                    if (kind === "audio") downloadedAudio++;
+                    else downloadedImages++;
+                } else {
+                    failed.push({ type: kind, path: key, error: error || "Не удалось подтвердить запись в кэш." });
+                }
+                notify("📥 Загрузка отсутствующих файлов: " + completed + "/" + totalMissing +
+                    " · ошибок: " + failed.length, completed, totalMissing, kind);
+            }
+
+            // Phones use one downloader at a time to keep memory and network
+            // pressure low. Faster devices can process a small parallel batch.
+            var audioCursor = 0;
+            async function audioWorker() {
+                while (audioCursor < audioQueue.length) {
+                    var file = audioQueue[audioCursor++];
+                    var result;
+                    try {
+                        result = await loadOneTrack(file.primaryKey, file.path);
+                        var verified = result && result.success
+                            ? await getFromCache(getAudioCachePath(file))
+                            : null;
+                        advance("audio", file.path, !!(verified && verified.size), result && result.error);
+                    } catch (error) {
+                        advance("audio", file.path, false, error && error.message ? error.message : String(error));
+                    }
+                    if (LOW_MEMORY_MODE) await waitForBackgroundIdle();
+                }
+            }
+
+            var audioConcurrency = LOW_MEMORY_MODE ? 1 : 3;
+            var audioWorkers = [];
+            for (var aw = 0; aw < Math.min(audioConcurrency, audioQueue.length); aw++) {
+                audioWorkers.push(audioWorker());
+            }
+            await Promise.all(audioWorkers);
+
+            var imageCursor = 0;
+            async function imageWorker() {
+                while (imageCursor < imageQueue.length) {
+                    var entry = imageQueue[imageCursor++];
+                    var result;
+                    try {
+                        result = await loadOneImage(entry.key, entry.path, false, false);
+                        var verified = result && result.success ? await getFromCache(entry.path) : null;
+                        advance("image", entry.path, !!(verified && verified.size), result && result.error);
+                    } catch (error) {
+                        advance("image", entry.path, false, error && error.message ? error.message : String(error));
+                    }
+                    if (LOW_MEMORY_MODE) await waitForBackgroundIdle();
+                }
+            }
+
+            var imageConcurrency = LOW_MEMORY_MODE ? 1 : 2;
+            var imageWorkers = [];
+            for (var iw = 0; iw < Math.min(imageConcurrency, imageQueue.length); iw++) {
+                imageWorkers.push(imageWorker());
+            }
+            await Promise.all(imageWorkers);
+
+            window.__musicLoadProgress.failed = failed.length;
+            var summary = "DOWLOAND завершён: аудио " + downloadedAudio + "/" + audioQueue.length +
+                ", изображения " + downloadedImages + "/" + imageQueue.length +
+                ", ошибок " + failed.length + ".";
+            notify((failed.length ? "⚠️ " : "✅ ") + summary, totalMissing, totalMissing, "done");
+            addLog(summary, failed.length ? "err" : "ok");
+
+            return {
+                total: totalMissing,
+                completed: completed,
+                downloadedAudio: downloadedAudio,
+                downloadedImages: downloadedImages,
+                failed: failed,
+                alreadyComplete: false
+            };
+        })().finally(function() {
+            forcedDownloadPromise = null;
+        });
+
+        return forcedDownloadPromise;
     }
 
     let loadingStarted = false;
@@ -1834,6 +2035,7 @@
                 } catch(e) {}
             }
         },
+        downloadMissing: downloadMissingAssets,
         getLoadedList: function() {
             let list = [];
             AUDIO_FILES.forEach(function(file) {
