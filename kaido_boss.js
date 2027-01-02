@@ -1475,6 +1475,7 @@ function movePlayer(dt) {
 }
 function drawPlayer(forceTuskEscape) {
   var p=player();
+  if(typeof window.MBJohnnyHorseIsMounted==="function"&&window.MBJohnnyHorseIsMounted())return;
   if(typeof window.MBJohnnyTuskEscapeNeedsForeground==="function"&&
     window.MBJohnnyTuskEscapeNeedsForeground("kaido")&&forceTuskEscape!==true)return;
   if(p.invulnUntil>S.now&&Math.floor((p.invulnUntil-S.now)/65)%2===0&&S.artifactOdenUntil<=S.now&&
