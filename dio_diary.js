@@ -133,7 +133,7 @@
         }
 
         data.discoveredPages.push(2);
-        data.secondPageObtainedAtWave = 666;
+        data.secondPageObtainedAtWave = getReachedWave();
         persistDiaryState();
         window.MBRefreshDioDiaryQuestButton();
 
