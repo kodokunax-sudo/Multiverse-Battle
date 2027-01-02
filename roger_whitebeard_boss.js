@@ -6312,6 +6312,7 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
     }
 
     function drawRWBPlayer() {
+        if (typeof window.MBJohnnyHorseIsMounted === "function" && window.MBJohnnyHorseIsMounted()) return;
         var gurrenRider = typeof window.MBGurrenGetRiderPosition === "function" ? window.MBGurrenGetRiderPosition("rwb") : null;
         if (gurrenRider && rwbPlayer) {
             rwbPlayer.x = gurrenRider.x;
