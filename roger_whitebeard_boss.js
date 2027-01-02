@@ -3933,6 +3933,9 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             if (!isRWBShakeSuppressed() && rwbShake > 0.5) ctx.translate((Math.random() - 0.5) * rwbShake, (Math.random() - 0.5) * rwbShake);
 
             drawIslandBackground();
+            if (typeof window.MBDrawJohnnyHorseLowLayer === "function") {
+                try { window.MBDrawJohnnyHorseLowLayer(ctx); } catch (e) {}
+            }
 
         if (rwbHakiAura > 0) { ctx.save(); ctx.globalAlpha = rwbHakiAura / 100; ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, 400, 500); ctx.restore(); }
         if (rwbScreenFlash > 0) { ctx.globalAlpha = rwbScreenFlash / 30; ctx.fillStyle = rwbScreenFlashColor; ctx.fillRect(0, 0, 400, 500); ctx.globalAlpha = 1; }
@@ -4236,13 +4239,6 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                 }
             } catch(e) { console.error("[ROGER-WB] renderSuperVisuals error:", e); }
         }
-        if (isRWBMobileGraphics()) {
-            try {
-                if (typeof window.MBDrawJohnnyHorseArrival === "function") window.MBDrawJohnnyHorseArrival(ctx);
-                if (typeof window.MBDrawJohnnyHorseMounted === "function") window.MBDrawJohnnyHorseMounted(ctx);
-            } catch(e) {}
-        }
-
         // После попадания фруктового удара экран остаётся пересвеченным 3 секунды,
         // но игрок не ослеплён полностью: слабые полосы дают эффект искажения.
         if (wbFruitFlashTimer > 0) {
