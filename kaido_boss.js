@@ -997,7 +997,12 @@ function damagePlayer(amount, antiHeal, ignoreStun, source) {
   if(typeof window.MBGERTryNullifyDamage==="function"&&window.MBGERTryNullifyDamage(dmg,source||null,"combat"))return false;
   if(typeof window.MBKarsProcessIncomingDamage==="function")dmg=window.MBKarsProcessIncomingDamage(dmg);
   if(!(dmg>0))return false;
-  dmg=Math.max(1,Math.floor(dmg));p.hp=Math.max(0,p.hp-dmg);p.invulnUntil=S.now+(source&&source.type==="thirdFuriousFlame"?650:750);
+  dmg=Math.max(1,Math.floor(dmg));
+  if(typeof window.MBJohnnyHorseSplitDamage==="function"){
+    var horseSplit=window.MBJohnnyHorseSplitDamage(dmg);
+    if(horseSplit&&horseSplit.applied)dmg=horseSplit.playerDamage;
+  }
+  p.hp=Math.max(0,p.hp-dmg);p.invulnUntil=S.now+(source&&source.type==="thirdFuriousFlame"?650:750);
   if(typeof playArenaSound==="function"){playArenaSound(60,"sawtooth",.5,.105);playArenaSound(80,"sawtooth",.5,.14);}
   if(antiHeal)S.antiHealUntil=S.now+5000;
   S.lastPlayerHitAt=S.now;if(!(S.superParryUntil>S.now))S.superParryChargeMs=0;S.shake=8;S.flash=6;S.flashColor="#ff4444";
