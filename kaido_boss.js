@@ -1710,6 +1710,7 @@ function render(timestamp) {
   now=S.now;
   ctx.clearRect(0,0,400,500);ctx.fillStyle="#07090e";ctx.fillRect(0,0,400,500);
   ctx.strokeStyle="rgba(255,255,255,.07)";ctx.lineWidth=1;for(var x=0;x<400;x+=25){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,500);ctx.stroke();}for(var y=0;y<500;y+=25){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(400,y);ctx.stroke();}
+  if(typeof window.MBDrawJohnnyHorseLowLayer==="function"){try{window.MBDrawJohnnyHorseLowLayer(ctx);}catch(e){}}
   drawThirdPhaseFlameUnderlay();
   drawDodgeTrails();
   if(S.phase!=="transform"&&S.thirdPhaseStage!=="transform")hideGif("transform");
