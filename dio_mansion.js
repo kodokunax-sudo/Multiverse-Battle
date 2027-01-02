@@ -158,7 +158,7 @@
                 (hasFourthDiaryPage() ? "Взаимодействовать с гробом" : "Осмотреть гроб");
             return '<article class="mb-mansion-object">' +
                 '<div class="mb-mansion-object-title">' + escapeHtml(item[1]) + '</div>' +
-                '<div class="mb-mansion-object-description">' + (found ? "Предмет уже осмотрен." : "Неизученный предмет.") + '</div>' +
+                '<div class="mb-mansion-object-description">' + escapeHtml(found ? item[2] : "Неизученный предмет. Осмотри его, чтобы узнать подробности.") + '</div>' +
                 '<button type="button" class="mb-mansion-action" onclick="MBMansionExamine(\'' + item[0] + '\')">' + label + '</button>' +
                 '</article>';
         }).join("");
