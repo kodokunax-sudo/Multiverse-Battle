@@ -443,6 +443,10 @@
         }
     }
 
+    window.MBJohnnyHorseIsMounted = function () {
+        return state.johnnyHorseMounted === true;
+    };
+
     var johnnyHorseMountedImage = null;
     window.MBDrawJohnnyHorseMounted = function (renderContext) {
         if (!renderContext || state.johnnyHorseMounted !== true) return;
