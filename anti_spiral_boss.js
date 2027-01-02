@@ -5094,8 +5094,11 @@
         c.fillStyle="rgba(0,0,0,.78)";c.fillRect(9,8,382,32);
         c.fillStyle="#bdefff";c.font="bold 11px monospace";c.textAlign="left";c.fillText("АНТИСПИРАЛЬЩИК  •  ФАЗА "+asPhase,15,20);
         c.fillStyle="#221a3e";c.fillRect(15,26,370,7);c.fillStyle=asBossDamageFlash?"#ffffff":"#a45cff";c.fillRect(15,26,370*Math.max(0,asBossHp/asBossMaxHp),7);
-        c.fillStyle="rgba(0,0,0,.8)";c.fillRect(9,43,382,18);c.fillStyle="#101c46";c.fillRect(15,49,370,5);c.fillStyle="#35c9ff";c.fillRect(15,49,370*Math.max(0,asPlayerHp/asPlayerMaxHp),5);
-        c.fillStyle="#ffffff";c.font="bold 9px monospace";c.fillText("HP "+Math.ceil(asPlayerHp)+"/"+asPlayerMaxHp,17,46);
+        var horseMounted=typeof window.MBJohnnyHorseIsMounted==="function"&&window.MBJohnnyHorseIsMounted();
+        var asPlayerHudW=horseMounted?178:370;
+        c.fillStyle="rgba(0,0,0,.8)";c.fillRect(9,43,horseMounted?184:382,18);c.fillStyle="#101c46";c.fillRect(15,49,asPlayerHudW,5);c.fillStyle="#35c9ff";c.fillRect(15,49,asPlayerHudW*Math.max(0,asPlayerHp/asPlayerMaxHp),5);
+        c.fillStyle="#ffffff";c.font=horseMounted?"bold 8px monospace":"bold 9px monospace";c.fillText("HP "+Math.ceil(asPlayerHp)+"/"+asPlayerMaxHp,17,46);
+        if(horseMounted&&typeof window.MBDrawJohnnyHorseHud==="function")window.MBDrawJohnnyHorseHud(c,205,43,180,18,6);
         c.fillStyle="#9df2ff";c.font="bold 10px monospace";c.textAlign="center";
         c.fillText("ГРАВИТАЦИЯ: "+asGravityLabels[asGravityDirection]+"  ·  "+Math.max(0,Math.ceil((asGravityNextShiftAt-now)/1000))+"с",200,73);
         if(now<asGravityTransitionUntil){
