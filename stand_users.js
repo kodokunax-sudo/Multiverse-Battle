@@ -345,6 +345,30 @@
         }
     }
 
+    var johnnyHorseMountedImage = null;
+    window.MBDrawJohnnyHorseMounted = function (renderContext) {
+        if (!renderContext || state.johnnyHorseMounted !== true) return;
+        var ctxB = currentContext();
+        if (!ctxB || typeof ctxB.getHeartX !== "function" || typeof ctxB.getHeartY !== "function") return;
+        if (!johnnyHorseMountedImage) {
+            johnnyHorseMountedImage = new Image();
+            johnnyHorseMountedImage.decoding = "async";
+            johnnyHorseMountedImage.src = encodeURI("Model/Без названия28_20261231152155.png");
+        }
+        var image = johnnyHorseMountedImage;
+        if (!image.complete || !(Number(image.naturalWidth || image.width) > 0)) return;
+        var x = Number(ctxB.getHeartX()), y = Number(ctxB.getHeartY());
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        var ratio = Number(image.naturalWidth) / Math.max(1, Number(image.naturalHeight));
+        var drawH = 64;
+        var drawW = drawH * ratio;
+        if (drawW > 52) { drawW = 52; drawH = drawW / Math.max(0.25, ratio); }
+        renderContext.save();
+        renderContext.translate(x, y);
+        renderContext.drawImage(image, -drawW / 2, -drawH / 2, drawW, drawH);
+        renderContext.restore();
+    };
+
     window.MBDrawJohnnyHorseArrival = function (renderContext) {
         var summon = state.johnnyHorseSummon;
         if (!renderContext || !summon || summon.phase !== "approaching") return;
@@ -719,7 +743,11 @@
         window.renderSuperVisuals = function () {
             var result = originalRenderSuperVisuals.apply(this, arguments);
             renderStand();
-            try { if (typeof window.MBDrawJohnnyHorseArrival === "function") window.MBDrawJohnnyHorseArrival(arguments[0] || (typeof ctx !== "undefined" ? ctx : null)); } catch (e) {}
+            try {
+                var horseRenderContext = arguments[0] || (typeof ctx !== "undefined" ? ctx : null);
+                if (typeof window.MBDrawJohnnyHorseArrival === "function") window.MBDrawJohnnyHorseArrival(horseRenderContext);
+                if (typeof window.MBDrawJohnnyHorseMounted === "function") window.MBDrawJohnnyHorseMounted(horseRenderContext);
+            } catch (e) {}
             return result;
         };
     }
