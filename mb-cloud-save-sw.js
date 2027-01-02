@@ -112,7 +112,96 @@ async function mbHandleImageFetch(event) {
     return networkResponse;
 }
 
+var MB_AUDIO_EXTENSIONS = /\.(?:mp3|wav|ogg|oga|m4a|aac|flac|opus|aiff?|wma|mp4|webm)$/i;
+
+function mbIsCacheableAudioRequest(request) {
+    if (!request || request.method !== "GET") return false;
+    try {
+        var url = new URL(request.url);
+        return url.origin === self.location.origin && MB_AUDIO_EXTENSIONS.test(url.pathname);
+    } catch (_error) {
+        return false;
+    }
+}
+
+async function mbAudioResponseForRequest(response, request) {
+    var range = request.headers.get("Range");
+    if (!range) return response;
+
+    var blob = await response.clone().blob();
+    var match = /^bytes=(\d*)-(\d*)$/i.exec(range.trim());
+    if (!match || !blob.size) {
+        return new Response(null, {
+            status: 416,
+            headers: { "Content-Range": "bytes */" + blob.size }
+        });
+    }
+
+    var start;
+    var end;
+    if (match[1] === "") {
+        var suffixLength = Number(match[2]);
+        start = suffixLength ? Math.max(0, blob.size - suffixLength) : blob.size;
+        end = blob.size - 1;
+    } else {
+        start = Number(match[1]);
+        end = match[2] === "" ? blob.size - 1 : Math.min(blob.size - 1, Number(match[2]));
+    }
+
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
+        start < 0 || start >= blob.size || end < start) {
+        return new Response(null, {
+            status: 416,
+            headers: { "Content-Range": "bytes */" + blob.size }
+        });
+    }
+
+    var headers = new Headers(response.headers);
+    headers.set("Accept-Ranges", "bytes");
+    headers.set("Content-Range", "bytes " + start + "-" + end + "/" + blob.size);
+    headers.set("Content-Length", String(end - start + 1));
+    return new Response(blob.slice(start, end + 1), {
+        status: 206,
+        statusText: "Partial Content",
+        headers: headers
+    });
+}
+
+async function mbHandleAudioFetch(event) {
+    var cache = await caches.open(MB_LEGACY_ASSET_CACHE_NAME);
+    var request = event.request;
+    var cached = await cache.match(request);
+
+    if (!cached) {
+        var requestUrl = new URL(request.url);
+        if (!requestUrl.searchParams.has("mbrev")) {
+            cached = await cache.match(request, { ignoreSearch: true });
+        }
+    }
+
+    if (cached && cached.ok) return mbAudioResponseForRequest(cached, request);
+
+    var networkResponse = await fetch(request);
+    if (networkResponse && networkResponse.ok && networkResponse.status === 200 &&
+        networkResponse.type !== "opaque" && !request.headers.has("Range")) {
+        try { await cache.put(request, networkResponse.clone()); } catch (_cacheError) {}
+    }
+    return networkResponse;
+}
+
 self.addEventListener("fetch", function (event) {
+    if (mbIsCacheableAudioRequest(event.request)) {
+        event.respondWith(mbHandleAudioFetch(event).catch(async function () {
+            try {
+                var cache = await caches.open(MB_LEGACY_ASSET_CACHE_NAME);
+                var cached = await cache.match(event.request, { ignoreSearch: true });
+                if (cached) return mbAudioResponseForRequest(cached, event.request);
+            } catch (_fallbackError) {}
+            return Response.error();
+        }));
+        return;
+    }
+
     if (!mbIsCacheableImageRequest(event.request)) return;
     event.respondWith(mbHandleImageFetch(event).catch(async function () {
         // Last-chance offline fallback if opening a cache or the first lookup failed.
