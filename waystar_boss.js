@@ -1599,6 +1599,16 @@ function waystarVictory() {
         !(typeof coopApi.isApplyingRemote === 'function' && coopApi.isApplyingRemote())) return;
     if (window.MBOnlineWaystar && window.MBOnlineWaystar.active) window.MBOnlineWaystar.onVictory();
     waystarRewardGiven = true;
+    var isWaystarBossTest = !!(window.__mbBossTestMode &&
+        window.__mbBossTestMode.kind === "unique" &&
+        Number(window.__mbBossTestMode.bossWave) === 500);
+    if (!isWaystarBossTest && typeof window.MBGrantDioDiaryDrop === "function") {
+        try {
+            window.MBGrantDioDiaryDrop(waystarEvolutionChallenge ? "waystar_2" : "waystar");
+        } catch (diaryError) {
+            console.error("[DIO DIARY] Не удалось обработать награду за Путеводную Звезду:", diaryError);
+        }
+    }
     if (typeof window.MBUniqueBossFightFinish === "function") window.MBUniqueBossFightFinish("waystar", "win");
     console.log("[WAYSTAR] ПОБЕДА! Запуск финальной сцены");
     waystarAttacks = [];
