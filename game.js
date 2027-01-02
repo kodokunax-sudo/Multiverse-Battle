@@ -7124,6 +7124,9 @@ function generateEnemy() {
         }
     }
 
+    if (typeof window.MBUpdateDioMansionEntrance === "function") {
+        window.MBUpdateDioMansionEntrance();
+    }
     startBattleMusic(); renderEnemy(); updateStatusDisplay(); updateEnemyStatusDisplay();
     mbScheduleAutoSkipDefeatedBoss(wave, isUniqueBoss);
 }
