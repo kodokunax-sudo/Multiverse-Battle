@@ -173,6 +173,38 @@ function easterSubmitCode() {
         return;
     }
 
+    // Repeatable maintenance code: downloads only assets absent from the current local cache.
+    if (inp === "DOWLOAND") {
+        if (!window.loadingScreen || typeof window.loadingScreen.downloadMissing !== "function") {
+            if (resultEl) resultEl.textContent = "❌ Загрузчик ещё не готов. Перезагрузи страницу и повтори.";
+            return;
+        }
+
+        if (resultEl) resultEl.textContent = "⏳ Проверяю актуальные звуки и изображения...";
+        window.loadingScreen.downloadMissing(function(progress) {
+            if (!resultEl || !progress) return;
+            resultEl.textContent = progress.message || "⏳ Загружаю отсутствующие файлы...";
+        }).then(function(report) {
+            if (!resultEl) return;
+            if (report && report.alreadyComplete) {
+                resultEl.textContent = "✅ Всё уже скачано. Обновлять кэш не требуется.";
+                return;
+            }
+            var failedCount = report && Array.isArray(report.failed) ? report.failed.length : 0;
+            var audioCount = report ? report.downloadedAudio : 0;
+            var imageCount = report ? report.downloadedImages : 0;
+            resultEl.textContent = failedCount
+                ? "⚠️ Скачано: аудио " + audioCount + ", изображения " + imageCount +
+                  ". Не удалось сохранить файлов: " + failedCount + ". Смотри ошибки в консоли."
+                : "✅ Готово! Скачано новых файлов: аудио " + audioCount + ", изображения " + imageCount + ".";
+        }).catch(function(error) {
+            console.error("[DOWLOAND] Принудительная загрузка не завершилась:", error);
+            if (resultEl) resultEl.textContent = "❌ Не удалось завершить загрузку: " +
+                (error && error.message ? error.message : String(error));
+        });
+        return;
+    }
+
     // Moderator-only repeatable code. It deliberately bypasses usedCodes,
     // so it can be activated any number of times by a verified moderator.
     if (inp === "ЖИВ") {
