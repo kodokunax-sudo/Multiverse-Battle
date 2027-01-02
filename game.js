@@ -7774,11 +7774,17 @@ function victory() {
         }
     }
     
-    enemyStatuses.poisonDamage = 0; 
+    enemyStatuses.poisonDamage = 0;
+    if (typeof window.MBUnlockDioDiaryPages34 === "function") {
+        window.MBUnlockDioDiaryPages34(Number(wave));
+    }
     wave++;
     if (wave > highestWaveReached) highestWaveReached = wave;
     if (typeof window.MBRefreshDioDiaryQuestButton === "function") {
         window.MBRefreshDioDiaryQuestButton();
+    }
+    if (typeof window.MBRefreshDioDiaryBattleButton === "function") {
+        window.MBRefreshDioDiaryBattleButton();
     }
     updateChallengeProgress("waveReach", highestWaveReached);
     if (dekusNerfWaves > 0) dekusNerfWaves--; 
@@ -10577,7 +10583,13 @@ document.addEventListener("DOMContentLoaded", function () {
         checkGachaReset();
         updateClaimTimer();
     } else { showSlotSelectScreen(); }
-    let clickArea = document.getElementById("clickArea"); if (clickArea) clickArea.addEventListener("click", function() { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); handleClick(); });
+    let clickArea = document.getElementById("clickArea");
+    if (clickArea) clickArea.addEventListener("click", function() {
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        if (typeof window.MBHandleDioDiaryBattleButtonClick === "function" &&
+            window.MBHandleDioDiaryBattleButtonClick()) return;
+        handleClick();
+    });
     let clearTeamBtn = document.getElementById("clearTeamBtn"); if (clearTeamBtn) clearTeamBtn.addEventListener("click", function () { team = []; mainCardIndex = -1; normalizeMainCard(); saveAll(); renderAll(); updatePlayerStats(); });
     let clearAfkTeamBtn = document.getElementById("clearAfkTeamBtn"); if (clearAfkTeamBtn) clearAfkTeamBtn.addEventListener("click", function () { afkTeam = []; saveAll(); renderAll(); });
     let useFreeSpinBtn = document.getElementById("useFreeSpinBtn"); if (useFreeSpinBtn) useFreeSpinBtn.addEventListener("click", useFreeSpin);
