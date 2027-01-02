@@ -83,7 +83,8 @@
         johnnyHorseContextType: null,
         johnnyHorseOriginalSpeed: null,
         johnnyHorseSetSpeed: null,
-        johnnyHorseSummon: null
+        johnnyHorseSummon: null,
+        johnnyHorseMountedHp: 10
     };
     window.__mbStandUserState = state;
     if (typeof state.johnnyHorseMounted !== "boolean") state.johnnyHorseMounted = false;
@@ -92,6 +93,7 @@
     if (typeof state.johnnyHorseOriginalSpeed === "undefined") state.johnnyHorseOriginalSpeed = null;
     if (typeof state.johnnyHorseSetSpeed === "undefined") state.johnnyHorseSetSpeed = null;
     if (typeof state.johnnyHorseSummon === "undefined") state.johnnyHorseSummon = null;
+    if (!Number.isFinite(Number(state.johnnyHorseMountedHp))) state.johnnyHorseMountedHp = 10;
     var JOHNNY_HORSE_APPROACH_MODEL = "Model/Без названия28_20270101220901.png";
     var JOHNNY_HORSE_WHISTLE_SOUND = "sound/authentic-sound-effects-whistle-man-1798880036116-48t8t-trimmed.mp3";
     var JOHNNY_HORSE_HOOF_SOUND = "sound/topot-kopyt-loshadi-1798879989150-jhto2-trimmed.mp3";
@@ -149,6 +151,7 @@
 
     function deactivateJohnnyHorse() {
         state.johnnyHorseSummon = null;
+        state.johnnyHorseMountedHp = JOHNNY_HORSE_MAX_HP;
         stopJohnnyHorseHoofSound();
         var setSpeed = state.johnnyHorseSetSpeed;
         var originalSpeed = Number(state.johnnyHorseOriginalSpeed);
@@ -189,6 +192,51 @@
         return ctxB;
     }
 
+    function beginJohnnyHorseDeparture(ctxB) {
+        if (!ctxB || typeof ctxB.getHeartX !== "function" || typeof ctxB.getHeartY !== "function") return false;
+        var x = Number(ctxB.getHeartX()), y = Number(ctxB.getHeartY());
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+
+        // Choose the closest arena edge so the horse visibly runs away from Johnny.
+        var clamp = function (value, min, max) { return Math.max(min, Math.min(max, value)); };
+        var sideOffset = function (value) { return clamp(value + (Math.random() - 0.5) * 70, 28, 472); };
+        var candidates = [
+            { distance: Math.max(0, x), x: -72, y: sideOffset(y), dirX: -1 },
+            { distance: Math.max(0, 400 - x), x: 472, y: sideOffset(y), dirX: 1 },
+            { distance: Math.max(0, y), x: clamp(x + (x < 200 ? -34 : 34), 28, 372), y: -72, dirX: x < 200 ? -1 : 1 },
+            { distance: Math.max(0, 500 - y), x: clamp(x + (x < 200 ? -34 : 34), 28, 372), y: 572, dirX: x < 200 ? -1 : 1 }
+        ];
+        candidates.sort(function (a, b) { return a.distance - b.distance; });
+        var exit = candidates[0];
+        var now = Date.now();
+        var horseHp = Math.max(1, Math.min(JOHNNY_HORSE_MAX_HP,
+            Math.floor(Number(state.johnnyHorseMountedHp) || JOHNNY_HORSE_MAX_HP)));
+
+        state.johnnyHorseMounted = false;
+        state.johnnyHorseSummon = {
+            phase: "departing",
+            contextType: String(ctxB.type || "unknown"),
+            startedAt: now,
+            lastTickAt: now,
+            animationStartedAt: now,
+            x: x,
+            y: y,
+            targetX: exit.x,
+            targetY: exit.y,
+            hp: horseHp,
+            maxHp: JOHNNY_HORSE_MAX_HP,
+            lastDamageAt: 0,
+            dirX: exit.dirX
+        };
+        try { ctxB.setHeartSpeed(1); } catch (e) {}
+        startJohnnyHorseHoofSound();
+        if (typeof window.showFloatingText === "function") {
+            window.showFloatingText("🐎 ДЖОННИ ОТПУСКАЕТ КОНЯ · ОН УБЕГАЕТ · HP " + horseHp + "/" + JOHNNY_HORSE_MAX_HP, "#d9bd69");
+        }
+        if (typeof window.updateSuperButton === "function") window.updateSuperButton();
+        return true;
+    }
+
     function toggleJohnnyHorse() {
         var card = mainCard();
         var combat = inCombat();
@@ -215,11 +263,12 @@
             return;
         }
         if (state.johnnyHorseMounted) {
-            state.johnnyHorseMounted = false;
-            state.johnnyHorseSummon = null;
-            stopJohnnyHorseHoofSound();
-            ctxB.setHeartSpeed(1);
-            if (typeof window.showFloatingText === "function") window.showFloatingText("🚶 ДЖОННИ СПЕШИЛСЯ · СКОРОСТЬ 1", "#b9d8f3");
+            if (!beginJohnnyHorseDeparture(ctxB)) {
+                state.johnnyHorseMounted = false;
+                state.johnnyHorseMountedHp = JOHNNY_HORSE_MAX_HP;
+                ctxB.setHeartSpeed(1);
+                if (typeof window.showFloatingText === "function") window.showFloatingText("🚶 ДЖОННИ СПЕШИЛСЯ · СКОРОСТЬ 1", "#b9d8f3");
+            }
         } else {
             if (state.johnnyHorseSummon) {
                 if (typeof window.showFloatingText === "function") window.showFloatingText("🐎 Конь уже скачет к тебе!", "#d9bd69");
@@ -266,6 +315,7 @@
     function finishJohnnyHorseSummon(ctxB, message, color) {
         state.johnnyHorseSummon = null;
         state.johnnyHorseMounted = false;
+        state.johnnyHorseMountedHp = JOHNNY_HORSE_MAX_HP;
         stopJohnnyHorseHoofSound();
         try { if (ctxB && typeof ctxB.setHeartSpeed === "function") ctxB.setHeartSpeed(1); } catch (e) {}
         if (message && typeof window.showFloatingText === "function") window.showFloatingText(message, color || "#d9bd69");
@@ -306,14 +356,21 @@
             }
             return;
         }
-        if (summon.phase !== "approaching") return;
+        if (summon.phase !== "approaching" && summon.phase !== "departing") return;
         var px = Number(ctxB.getHeartX()), py = Number(ctxB.getHeartY());
         if (!Number.isFinite(px) || !Number.isFinite(py)) return;
-        var dx = px - summon.x, dy = py - summon.y;
+
+        var leaving = summon.phase === "departing";
+        var targetX = leaving ? Number(summon.targetX) : px;
+        var targetY = leaving ? Number(summon.targetY) : py;
+        if (!Number.isFinite(targetX) || !Number.isFinite(targetY)) return;
+        var dx = targetX - summon.x, dy = targetY - summon.y;
         var distance = Math.hypot(dx, dy) || 1;
         summon.dirX = dx >= 0 ? 1 : -1;
-        summon.x += dx / distance * 178 * dt;
-        summon.y += dy / distance * 178 * dt;
+        var horseSpeed = leaving ? 215 : 178;
+        summon.x += dx / distance * horseSpeed * dt;
+        summon.y += dy / distance * horseSpeed * dt;
+
         var lists = [];
         try { if (typeof ctxB.getAttacks === "function") lists.push(ctxB.getAttacks()); } catch (e) {}
         try { if (typeof ctxB.getCompanionThreats === "function") lists.push(ctxB.getCompanionThreats()); } catch (e) {}
@@ -330,19 +387,30 @@
             summon.lastDamageAt = now;
             summon.hp = Math.max(0, summon.hp - 5);
             if (summon.hp <= 0) {
-                finishJohnnyHorseSummon(ctxB, "💔 КОНЬ ПОГИБ ПО ДОРОГЕ. ПРИЗЫВ НЕ УДАЛСЯ.", "#ff7777");
+                var deathMessage = leaving
+                    ? "💔 КОНЬ ПОГИБ, ПОКА УБЕГАЛ."
+                    : "💔 КОНЬ ПОГИБ ПО ДОРОГЕ. ПРИЗЫВ НЕ УДАЛСЯ.";
+                finishJohnnyHorseSummon(ctxB, deathMessage, "#ff7777");
                 return;
             }
             if (typeof window.updateSuperButton === "function") window.updateSuperButton();
         }
-        var playerRadius = typeof ctxB.getHeartSize === "function" ? Math.max(9, Number(ctxB.getHeartSize()) || 14) : 14;
-        if (Math.hypot(px - summon.x, py - summon.y) <= playerRadius + 21) {
-            state.johnnyHorseSummon = null;
-            state.johnnyHorseMounted = true;
-            stopJohnnyHorseHoofSound();
-            try { ctxB.setHeartSpeed(5); } catch (e) {}
-            if (typeof window.showFloatingText === "function") window.showFloatingText("🐎 ДЖОННИ И КОНЬ ВОССОЕДИНИЛИСЬ · СКОРОСТЬ 5", "#d9bd69");
-            if (typeof window.updateSuperButton === "function") window.updateSuperButton();
+
+        if (!leaving) {
+            var playerRadius = typeof ctxB.getHeartSize === "function" ? Math.max(9, Number(ctxB.getHeartSize()) || 14) : 14;
+            if (Math.hypot(px - summon.x, py - summon.y) <= playerRadius + 21) {
+                state.johnnyHorseMountedHp = Math.max(1, Math.min(JOHNNY_HORSE_MAX_HP,
+                    Math.floor(Number(summon.hp) || JOHNNY_HORSE_MAX_HP)));
+                state.johnnyHorseSummon = null;
+                state.johnnyHorseMounted = true;
+                stopJohnnyHorseHoofSound();
+                try { ctxB.setHeartSpeed(5); } catch (e) {}
+                if (typeof window.showFloatingText === "function") window.showFloatingText("🐎 ДЖОННИ И КОНЬ ВОССОЕДИНИЛИСЬ · СКОРОСТЬ 5", "#d9bd69");
+                if (typeof window.updateSuperButton === "function") window.updateSuperButton();
+            }
+        } else if (Math.hypot(targetX - summon.x, targetY - summon.y) <= 18) {
+            finishJohnnyHorseSummon(ctxB, "🐎 КОНЬ УБЕЖАЛ ЗА ПРЕДЕЛЫ АРЕНЫ.", "#d9bd69");
+            return;
         }
     }
 
@@ -372,7 +440,7 @@
 
     window.MBDrawJohnnyHorseArrival = function (renderContext) {
         var summon = state.johnnyHorseSummon;
-        if (!renderContext || !summon || summon.phase !== "approaching") return;
+        if (!renderContext || !summon || (summon.phase !== "approaching" && summon.phase !== "departing")) return;
         var current = currentContext();
         if (!current || String(current.type || "unknown") !== summon.contextType) return;
         if (!johnnyHorseApproachImage) {
@@ -587,6 +655,9 @@
         } else if (summon && summon.phase === "approaching") {
             horseButton.textContent = "🐎 КОНЬ В ПУТИ · " + summon.hp + "/" + (Number(summon.maxHp) || JOHNNY_HORSE_MAX_HP) + " HP";
             horseButton.title = "Конь скачет к Джонни и может погибнуть от атак.";
+        } else if (summon && summon.phase === "departing") {
+            horseButton.textContent = "🐎 КОНЬ УБЕГАЕТ · " + summon.hp + "/" + (Number(summon.maxHp) || JOHNNY_HORSE_MAX_HP) + " HP";
+            horseButton.title = "Конь покидает арену. Во время побега он тоже получает урон.";
         } else {
             horseButton.textContent = "📯 ПРИЗВАТЬ КОНЯ · ×5";
             horseButton.title = "После свистка Джонни замрёт на 1 секунду, затем конь прибежит с " + JOHNNY_HORSE_MAX_HP + " HP.";
