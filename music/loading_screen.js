@@ -23,7 +23,7 @@
             window.location.hostname !== "localhost") return;
 
         try {
-            navigator.serviceWorker.register("./mb-cloud-save-sw.js?v=4", {
+            navigator.serviceWorker.register("./mb-cloud-save-sw.js?v=6", {
                 scope: "./",
                 updateViaCache: "none"
             }).then(function () {
@@ -411,6 +411,7 @@
     };
     window.__musicLoaded = false;
     window.__musicLoadFailed = {};
+    window.__musicCacheFailed = {};
     window.__musicLoadProgress = { loaded: 0, total: 0, failed: 0 };
 
     window.getLoadedMusic = function(key) {
@@ -420,11 +421,10 @@
         if (!descriptor && MUSIC_FILES[key]) descriptor = AUDIO_FILE_BY_PATH[MUSIC_FILES[key]];
         return descriptor ? (window.__loadedMusic[descriptor.primaryKey] || null) : null;
     };
-    // Returns a preloaded Blob URL for audio assets, including low-memory devices.
+    // Returns either a preloaded Blob URL or a revisioned URL served from Cache Storage
+    // by the service worker. This keeps low-memory phones from retaining every MP3 in RAM.
     window.MBGetAudioPlaybackSource = function(path) {
-        var descriptor = AUDIO_FILE_BY_PATH[String(path || "")];
-        var entry = descriptor ? window.__loadedMusic[descriptor.primaryKey] : null;
-        return entry && entry.url ? entry.url : String(path || "");
+        return resolveAudioPlaybackSource(path);
     };
     window.onMusicLoaded = function(cb) {
         if (window.__musicLoaded) { cb(); return; }
@@ -784,6 +784,35 @@
         return revision ? file.path + "?mbrev=" + encodeURIComponent(revision) : file.path;
     }
 
+    function findAudioDescriptorForSource(source) {
+        var value = String(source || "");
+        if (!value || /^(?:blob:|data:)/i.test(value)) return null;
+        var path = value.split("?")[0].replace(/^\.\//, "");
+        var descriptor = AUDIO_FILE_BY_PATH[path] || null;
+        if (descriptor) return descriptor;
+
+        // Also resolve same-origin absolute URLs used by older sound helpers.
+        try {
+            var url = new URL(value, document.baseURI);
+            var basePath = new URL("./", document.baseURI).pathname;
+            if (url.origin === window.location.origin && url.pathname.indexOf(basePath) === 0) {
+                var relativePath = decodeURIComponent(url.pathname.slice(basePath.length));
+                descriptor = AUDIO_FILE_BY_PATH[relativePath] || null;
+            }
+        } catch (_error) {}
+        return descriptor;
+    }
+
+    function resolveAudioPlaybackSource(source) {
+        var value = String(source || "");
+        if (!value || /^(?:blob:|data:)/i.test(value)) return value;
+        var descriptor = findAudioDescriptorForSource(value);
+        if (!descriptor) return value;
+        var entry = window.__loadedMusic && window.__loadedMusic[descriptor.primaryKey];
+        if (entry && entry.url) return entry.url;
+        return getAudioCachePath(descriptor);
+    }
+
     async function areAllAudioFilesCached() {
         if (!("caches" in window) || !AUDIO_FILES.length) return false;
         try {
@@ -881,28 +910,115 @@
     }
 
     function contentTypeForPath(path) {
-        var lower = String(path || "").toLowerCase();
+        var lower = String(path || "").split("?")[0].toLowerCase();
         if (lower.endsWith(".gif")) return "image/gif";
         if (lower.endsWith(".png")) return "image/png";
         if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
         if (lower.endsWith(".webp")) return "image/webp";
         if (lower.endsWith(".svg")) return "image/svg+xml";
-        if (lower.endsWith(".ogg")) return "audio/ogg";
+        if (lower.endsWith(".ogg") || lower.endsWith(".oga")) return "audio/ogg";
         if (lower.endsWith(".wav")) return "audio/wav";
-        if (lower.endsWith(".mp4")) return "audio/mp4";
+        if (lower.endsWith(".m4a") || lower.endsWith(".aac")) return "audio/mp4";
+        if (lower.endsWith(".flac")) return "audio/flac";
+        if (lower.endsWith(".opus")) return "audio/opus";
+        if (lower.endsWith(".aiff") || lower.endsWith(".aif")) return "audio/aiff";
+        if (lower.endsWith(".wma")) return "audio/x-ms-wma";
+        if (lower.endsWith(".webm")) return "audio/webm";
         return "audio/mpeg";
     }
 
-    async function saveToCache(path, blob) {
-        if (!('caches' in window)) return;
-        path = encodeAssetRequestPath(path);
+    function localAudioPathFromCacheRequest(request) {
         try {
-            let cache = await caches.open(CACHE_NAME);
-            let response = new Response(blob, {
-                headers: { 'Content-Type': contentTypeForPath(path) }
-            });
-            await cache.put(path, response);
-        } catch(e) {}
+            var url = new URL(request.url);
+            var basePath = new URL("./", document.baseURI).pathname;
+            var pathname = url.pathname;
+            if (pathname.indexOf(basePath) === 0) pathname = pathname.slice(basePath.length);
+            return decodeURIComponent(pathname).replace(/^\/+/, "");
+        } catch (_error) {
+            return "";
+        }
+    }
+
+    // Only obsolete audio revisions are removed. Images and every current manifest
+    // revision remain untouched when Cache Storage approaches the browser quota.
+    async function pruneObsoleteAudioCacheEntries() {
+        var cache = await caches.open(CACHE_NAME);
+        var requests = await cache.keys();
+        var removed = 0;
+        for (var i = 0; i < requests.length; i++) {
+            var request = requests[i];
+            var path = localAudioPathFromCacheRequest(request);
+            if (!path || !AUDIO_FILE_EXTENSIONS.test(path)) continue;
+
+            var descriptor = AUDIO_FILE_BY_PATH[path];
+            if (!descriptor) {
+                if (await cache.delete(request)) removed++;
+                continue;
+            }
+
+            var activeRevision = String(descriptor.revision || AUDIO_FILE_REVISION_BY_PATH[path] || "");
+            var cachedRevision = "";
+            try { cachedRevision = new URL(request.url).searchParams.get("mbrev") || ""; }
+            catch (_error) {}
+
+            var isCurrent = activeRevision
+                ? cachedRevision === activeRevision
+                : !cachedRevision;
+            if (!isCurrent && await cache.delete(request)) removed++;
+        }
+        if (removed) addLog("🧹 Удалено старых версий аудиофайлов из кэша: " + removed, "ok");
+        return removed;
+    }
+
+    async function saveToCache(path, blob) {
+        if (!("caches" in window)) {
+            var unavailable = new Error("Cache Storage недоступен в этом браузере.");
+            unavailable.cacheWriteFailure = true;
+            throw unavailable;
+        }
+        if (!blob || !Number(blob.size)) {
+            var empty = new Error("Нельзя сохранить пустой аудиофайл.");
+            empty.cacheWriteFailure = true;
+            throw empty;
+        }
+
+        var cacheKey = encodeAssetRequestPath(path);
+        var type = contentTypeForPath(path);
+
+        async function putAndVerify() {
+            var cache = await caches.open(CACHE_NAME);
+            await cache.put(cacheKey, new Response(blob.slice(0, blob.size, type), {
+                status: 200,
+                headers: { "Content-Type": type }
+            }));
+
+            var storedResponse = await cache.match(cacheKey);
+            if (!storedResponse || !storedResponse.ok) {
+                throw new Error("Cache Storage не вернул сохранённый аудиофайл.");
+            }
+            var storedBlob = await storedResponse.blob();
+            if (!storedBlob || storedBlob.size !== blob.size) {
+                throw new Error("Размер аудиофайла в кэше не совпадает с исходным.");
+            }
+            return true;
+        }
+
+        try {
+            return await putAndVerify();
+        } catch (firstError) {
+            try {
+                await pruneObsoleteAudioCacheEntries();
+                return await putAndVerify();
+            } catch (retryError) {
+                var failure = new Error(
+                    "Не удалось записать аудио в Cache Storage: " +
+                    String(retryError && retryError.message ? retryError.message : firstError.message || firstError)
+                );
+                failure.cacheWriteFailure = true;
+                failure.cause = retryError || firstError;
+                throw failure;
+            }
+        }
     }
 
     // ============================================================
@@ -913,58 +1029,100 @@
         var revision = descriptor && descriptor.revision
             ? String(descriptor.revision)
             : String(AUDIO_FILE_REVISION_BY_PATH[path] || "");
-        // Смена содержимого MP3 при прежнем имени создаёт новый ключ кэша.
-        // Query string также обходит обычный HTTP-кеш браузера.
         var cachePath = getAudioCachePath(descriptor || { path: path, revision: revision });
-        let cachedBlob = await getFromCache(cachePath);
+        var cachedBlob = await getFromCache(cachePath);
         if (cachedBlob) {
-            let keepInMemory = keepTrackInMemory(key);
-            let loadedEntry = {
-                path: path, revision: revision, size: cachedBlob.size, fromCache: true, cachedOnly: !keepInMemory
+            var keepCachedInMemory = keepTrackInMemory(key);
+            var cachedEntry = {
+                path: path,
+                revision: revision,
+                cachePath: cachePath,
+                size: cachedBlob.size,
+                fromCache: true,
+                cacheSaved: true,
+                cachedOnly: !keepCachedInMemory
             };
-            if (keepInMemory) {
-                loadedEntry.blob = cachedBlob;
-                loadedEntry.url = URL.createObjectURL(cachedBlob);
+            if (keepCachedInMemory) {
+                cachedEntry.blob = cachedBlob;
+                cachedEntry.url = URL.createObjectURL(cachedBlob);
             }
-            window.__loadedMusic[key] = loadedEntry;
+            window.__loadedMusic[key] = cachedEntry;
+            delete window.__musicLoadFailed[key];
+            delete window.__musicCacheFailed[key];
             addLog("✅ " + key + " (из кэша SHA " + (revision ? revision.slice(0,7) : "legacy") + ", " + Math.round(cachedBlob.size/1024) + " КБ" +
-                (keepInMemory ? "" : ", без хранения в памяти") + ")", "ok");
+                (keepCachedInMemory ? "" : ", без хранения в памяти") + ")", "ok");
             return { key: key, success: true, fromCache: true };
         }
 
-        let lastError = null;
-        const MAX_ATTEMPTS = 3;
-        for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        var blob = null;
+        var lastError = null;
+        var maxAttempts = 3;
+        for (var attempt = 1; attempt <= maxAttempts; attempt++) {
             try {
-                let blob = await loadViaXHR(cachePath, null, "music");
-                await saveToCache(cachePath, blob);
-                let keepInMemory = keepTrackInMemory(key);
-                let loadedEntry = {
-                    path: path, revision: revision, size: blob.size, fromCache: false, cachedOnly: !keepInMemory
-                };
-                if (keepInMemory) {
-                    loadedEntry.blob = blob;
-                    loadedEntry.url = URL.createObjectURL(blob);
-                }
-                window.__loadedMusic[key] = loadedEntry;
-                delete window.__musicLoadFailed[key];
-                addLog("✅ " + key + " (" + Math.round(blob.size/1024) + " КБ" +
-                    (keepInMemory ? "" : ", сохранено без хранения в памяти") + ")", "ok");
-                return { key: key, success: true, fromCache: false };
-            } catch (error) {
-                lastError = error;
-                if (attempt < MAX_ATTEMPTS) {
-                    addLog("↻ " + key + ": попытка " + attempt + " не удалась, повторяю...", "");
+                blob = await loadViaXHR(cachePath, null, "music");
+                if (!blob || !blob.size) throw new Error("Получен пустой аудиофайл.");
+                break;
+            } catch (networkError) {
+                lastError = networkError;
+                if (attempt < maxAttempts) {
+                    addLog("↻ " + key + ": загрузка, попытка " + attempt + " не удалась. Повторяю...", "");
                     await new Promise(function(resolve) {
                         setTimeout(resolve, attempt * 900);
                     });
                 }
             }
         }
-        window.__musicLoadFailed[key] = lastError ? lastError.message : "Неизвестная ошибка";
-        addLog("❌ " + key + " — не удалось загрузить после " + MAX_ATTEMPTS +
-            " попыток: " + window.__musicLoadFailed[key], "err");
-        return { key: key, success: false, error: window.__musicLoadFailed[key] };
+
+        if (!blob) {
+            window.__musicLoadFailed[key] = lastError ? lastError.message : "Неизвестная ошибка";
+            addLog("❌ " + key + " — не удалось скачать после " + maxAttempts +
+                " попыток: " + window.__musicLoadFailed[key], "err");
+            return { key: key, success: false, error: window.__musicLoadFailed[key] };
+        }
+
+        try {
+            await saveToCache(cachePath, blob);
+            var keepInMemory = keepTrackInMemory(key);
+            var loadedEntry = {
+                path: path,
+                revision: revision,
+                cachePath: cachePath,
+                size: blob.size,
+                fromCache: false,
+                cacheSaved: true,
+                cachedOnly: !keepInMemory
+            };
+            if (keepInMemory) {
+                loadedEntry.blob = blob;
+                loadedEntry.url = URL.createObjectURL(blob);
+            }
+            window.__loadedMusic[key] = loadedEntry;
+            delete window.__musicLoadFailed[key];
+            delete window.__musicCacheFailed[key];
+            addLog("✅ " + key + " (" + Math.round(blob.size/1024) + " КБ" +
+                (keepInMemory ? "" : ", сохранено в постоянный кэш") + ")", "ok");
+            return { key: key, success: true, fromCache: false };
+        } catch (cacheError) {
+            // Keep downloaded bytes playable for this session, but do not claim they're offline-ready.
+            var fallbackUrl = URL.createObjectURL(blob);
+            window.__loadedMusic[key] = {
+                path: path,
+                revision: revision,
+                cachePath: cachePath,
+                size: blob.size,
+                fromCache: false,
+                cacheSaved: false,
+                cachedOnly: false,
+                blob: blob,
+                url: fallbackUrl,
+                cacheError: cacheError.message
+            };
+            window.__musicCacheFailed[key] = cacheError.message;
+            window.__musicLoadFailed[key] = "Скачано, но не сохранено в кэш: " + cacheError.message;
+            addLog("⚠️ " + key + " скачано (" + Math.round(blob.size/1024) +
+                " КБ), но запись в кэш не удалась: " + cacheError.message, "err");
+            return { key: key, success: false, cacheFailed: true, error: cacheError.message };
+        }
     }
 
     // ★ ЗАГРУЗКА ИЗОБРАЖЕНИЯ И ЕГО СОХРАНЕНИЕ В КЭШ ★
@@ -1441,7 +1599,7 @@
                     get: function() { return srcDescriptor.get.call(this); },
                     set: function(value) {
                         source = String(value || "");
-                        srcDescriptor.set.call(this, value);
+                        srcDescriptor.set.call(this, resolveAudioPlaybackSource(value));
                         applyVolume();
                     }
                 });
@@ -1519,18 +1677,16 @@
         }
         window.Audio = function(src) {
             var resolvedSource = src;
-            if (typeof src === "string" && window.__loadedMusic) {
-                for (var key in window.__loadedMusic) {
-                    var entry = window.__loadedMusic[key];
-                    if (entry && entry.path === src && entry.url) { resolvedSource = entry.url; break; }
-                }
-                if (resolvedSource === src) {
+            if (typeof src === "string") {
+                resolvedSource = resolveAudioPlaybackSource(src);
+                if (resolvedSource === src && window.__loadedMusic) {
                     var srcFile = src.split("/").pop();
                     for (var loadedKey in window.__loadedMusic) {
                         var loadedEntry = window.__loadedMusic[loadedKey];
                         if (loadedEntry && loadedEntry.path && loadedEntry.url &&
                             loadedEntry.path.split("/").pop() === srcFile) {
-                            resolvedSource = loadedEntry.url; break;
+                            resolvedSource = loadedEntry.url;
+                            break;
                         }
                     }
                 }
@@ -1667,7 +1823,14 @@
             let list = [];
             AUDIO_FILES.forEach(function(file) {
                 var e = window.__loadedMusic[file.primaryKey];
-                if (e) list.push({ key: file.primaryKey, path: e.path, size: e.size, fromCache: e.fromCache });
+                if (e) list.push({
+                    key: file.primaryKey,
+                    path: e.path,
+                    size: e.size,
+                    fromCache: e.fromCache,
+                    cacheSaved: e.cacheSaved !== false,
+                    cacheError: e.cacheError || null
+                });
                 else list.push({ key: file.primaryKey, path: file.path, missing: true, error: window.__musicLoadFailed[file.primaryKey] });
             });
             return list;
