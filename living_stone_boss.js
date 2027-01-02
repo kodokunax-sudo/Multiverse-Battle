@@ -3235,6 +3235,10 @@ function livingStoneRenderLoop() {
         return;
     }
     
+    if (typeof window.MBDrawJohnnyHorseLowLayer === "function") {
+        try { window.MBDrawJohnnyHorseLowLayer(ctx); } catch (e) {}
+    }
+
     if ((!reduceBossEffects || rageFinaleActive) && livingStoneScreenFlash > 0) {
         ctx.globalAlpha = livingStoneScreenFlash / 30;
         ctx.fillStyle = livingStoneScreenFlashColor;
