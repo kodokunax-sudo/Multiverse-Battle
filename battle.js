@@ -4093,6 +4093,9 @@ function renderArena() {
     var effectsOpacity = (typeof arenaSettings !== 'undefined') ? arenaSettings.effectsOpacity : 1.0;
     ctx.save(); if (effectsOpacity < 1.0) ctx.globalAlpha = effectsOpacity;
     ctx.translate(sx, sy); ctx.clearRect(-15, -15, 430, 530); ctx.fillStyle = "#03030b"; ctx.fillRect(0, 0, 400, 500);
+    if (typeof window.MBDrawJohnnyHorseLowLayer === "function") {
+        try { window.MBDrawJohnnyHorseLowLayer(ctx); } catch (e) {}
+    }
     
     // ★ ТАКАБА: цветной фон ★
     if (typeof _superState !== 'undefined' && _superState.takabaBgColor) {
