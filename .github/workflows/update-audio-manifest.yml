@@ -22,6 +22,19 @@ on:
       - "*.wma"
       - "*.mp4"
       - "*.webm"
+      - "**/*.mp3"
+      - "**/*.wav"
+      - "**/*.ogg"
+      - "**/*.oga"
+      - "**/*.m4a"
+      - "**/*.aac"
+      - "**/*.flac"
+      - "**/*.opus"
+      - "**/*.aiff"
+      - "**/*.aif"
+      - "**/*.wma"
+      - "**/*.mp4"
+      - "**/*.webm"
 
 permissions:
   contents: write
