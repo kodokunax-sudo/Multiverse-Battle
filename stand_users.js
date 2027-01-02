@@ -532,13 +532,24 @@
         renderContext.drawImage(image, -drawW / 2, -drawH / 2, drawW, drawH);
         var horseHp = Math.max(0, Math.min(JOHNNY_HORSE_MAX_HP, Number(state.johnnyHorseMountedHp) || 0));
         var horseRatio = horseHp / JOHNNY_HORSE_MAX_HP;
-        var horseBarW = 48, horseBarH = 5, horseBarY = -drawH / 2 - 12;
-        renderContext.fillStyle = "rgba(8,10,14,.86)";
-        renderContext.fillRect(-horseBarW / 2 - 2, horseBarY - 2, horseBarW + 4, horseBarH + 4);
+        var horseUiW = 66, horseUiH = 22;
+        var horseUiSide = x > 300 ? -1 : 1;
+        var horseUiX = horseUiSide > 0 ? drawW / 2 + 5 : -drawW / 2 - horseUiW - 5;
+        var horseUiY = -horseUiH / 2;
+        renderContext.fillStyle = "rgba(8,10,14,.9)";
+        renderContext.strokeStyle = "rgba(255,232,174,.85)";
+        renderContext.lineWidth = 1;
+        renderContext.fillRect(horseUiX, horseUiY, horseUiW, horseUiH);
+        renderContext.strokeRect(horseUiX, horseUiY, horseUiW, horseUiH);
+        renderContext.font = "900 8px Arial, sans-serif";
+        renderContext.textAlign = "center";
+        renderContext.textBaseline = "middle";
+        renderContext.fillStyle = "#fff1bd";
+        renderContext.fillText("КОНЬ " + Math.ceil(horseHp) + "/60", horseUiX + horseUiW / 2, horseUiY + 6);
         renderContext.fillStyle = "rgba(120,35,42,.95)";
-        renderContext.fillRect(-horseBarW / 2, horseBarY, horseBarW, horseBarH);
+        renderContext.fillRect(horseUiX + 7, horseUiY + 13, horseUiW - 14, 5);
         renderContext.fillStyle = horseRatio > .5 ? "#e5d078" : (horseRatio > .25 ? "#ffae43" : "#ff535d");
-        renderContext.fillRect(-horseBarW / 2, horseBarY, horseBarW * horseRatio, horseBarH);
+        renderContext.fillRect(horseUiX + 7, horseUiY + 13, (horseUiW - 14) * horseRatio, 5);
         renderContext.restore();
     };
 
@@ -751,49 +762,36 @@
         return { unique: unique !== null && unique !== false && unique !== "kaido", bossType: unique, arena: !!arena, active: unique !== null || !!arena };
     }
 
-    function mbJohnnyHorseWrapDamageContext(ctxB) {
-        if (!ctxB || state.johnnyHorseMounted !== true ||
-            typeof ctxB.setPlayerHp !== "function" || typeof ctxB.getPlayerHp !== "function" ||
-            ctxB._mbJohnnyHorseDamageSplitWrapped) return ctxB;
-        var originalHorseSetPlayerHp = ctxB.setPlayerHp;
-        ctxB.setPlayerHp = function (nextHp) {
-            var oldHp = Number(ctxB.getPlayerHp());
-            var targetHp = Number(nextHp);
-            if (state.johnnyHorseMounted && Number.isFinite(oldHp) && Number.isFinite(targetHp) && targetHp < oldHp) {
-                var incomingDamage = oldHp - targetHp;
-                state.johnnyHorseMountedHp = Math.max(0, Number(state.johnnyHorseMountedHp || 0) - incomingDamage * 0.5);
-                var playerTargetHp = oldHp - incomingDamage * 0.5;
-                originalHorseSetPlayerHp.call(ctxB, playerTargetHp);
-                if (state.johnnyHorseMountedHp <= 0) {
-                    state.johnnyHorseMountedHp = 0;
-                    state.johnnyHorseMounted = false;
-                    state.johnnyHorseDead = true;
-                    try { ctxB.setHeartSpeed(1); } catch (e) {}
-                    stopJohnnyHorseHoofSound();
-                    if (typeof window.showFloatingText === "function") window.showFloatingText("💔 КОНЬ ПОГИБ, ПРИНИМАЯ УДАРЫ ЗА ДЖОННИ.", "#ff7777");
-                }
-                if (typeof window.updateSuperButton === "function") window.updateSuperButton();
-                return;
-            }
-            return originalHorseSetPlayerHp.call(ctxB, nextHp);
-        };
-        ctxB._mbJohnnyHorseDamageSplitWrapped = true;
-        return ctxB;
-    }
-
-    if (typeof window.getBossContext === "function" && !window.getBossContext._mbJohnnyHorseWrapped) {
-        var mbJohnnyHorseOriginalGetBossContext = window.getBossContext;
-        var mbJohnnyHorseWrappedGetBossContext = function () {
-            return mbJohnnyHorseWrapDamageContext(mbJohnnyHorseOriginalGetBossContext.apply(this, arguments));
-        };
-        mbJohnnyHorseWrappedGetBossContext._mbJohnnyHorseWrapped = true;
-        window.getBossContext = mbJohnnyHorseWrappedGetBossContext;
-    }
-
     function currentContext() {
-        return typeof window.getBossContext === "function"
-            ? mbJohnnyHorseWrapDamageContext(window.getBossContext()) : null;
+        return typeof window.getBossContext === "function" ? window.getBossContext() : null;
     }
+
+    // Called by each combat mode at the final point where incoming damage is applied.
+    // The horse and Johnny each receive exactly half of the effective hit.
+    window.MBJohnnyHorseSplitDamage = function (amount) {
+        var incoming = Math.max(0, Number(amount) || 0);
+        if (!state.johnnyHorseMounted || incoming <= 0) {
+            return { applied: false, playerDamage: incoming, horseDamage: 0 };
+        }
+        var sharedDamage = incoming * 0.5;
+        state.johnnyHorseMountedHp = Math.max(0,
+            Number(state.johnnyHorseMountedHp) - sharedDamage);
+        var horseDied = state.johnnyHorseMountedHp <= 0;
+        if (horseDied) {
+            state.johnnyHorseMountedHp = 0;
+            state.johnnyHorseMounted = false;
+            state.johnnyHorseDead = true;
+            try {
+                if (typeof state.johnnyHorseSetSpeed === "function") state.johnnyHorseSetSpeed(1);
+            } catch (e) {}
+            stopJohnnyHorseHoofSound();
+            if (typeof window.showFloatingText === "function") {
+                window.showFloatingText("💔 КОНЬ ПОГИБ, ПРИНИМАЯ ПОЛОВИНУ УРОНА ЗА ДЖОННИ.", "#ff7777");
+            }
+        }
+        if (typeof window.updateSuperButton === "function") window.updateSuperButton();
+        return { applied: true, playerDamage: sharedDamage, horseDamage: sharedDamage, horseDied: horseDied };
+    };
 
     function isActiveForCurrentCard() {
         var card = mainCard();
