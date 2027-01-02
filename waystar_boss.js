@@ -2611,6 +2611,7 @@ function drawWaystarPlayer(forceTuskEscape) {
         waystarPlayer.x = gurrenRider.x;
         waystarPlayer.y = gurrenRider.y;
     }
+    if (typeof window.MBJohnnyHorseIsMounted === "function" && window.MBJohnnyHorseIsMounted()) return;
     var tuskWaystarNeedsForeground = typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
         window.MBJohnnyTuskEscapeNeedsForeground("waystar");
     if (tuskWaystarNeedsForeground && forceTuskEscape !== true) return;
