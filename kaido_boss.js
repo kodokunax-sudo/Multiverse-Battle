@@ -1516,7 +1516,7 @@ function bar(x,y,w,h,value,max,color,label){
   text(label+"  "+formatHP(value)+" / "+formatHP(max),x+w/2,y+h-3,10,"#fff");ctx.restore();
 }
 function drawBar() {var shownHp=Number.isFinite(S.thirdPhaseVisualHpOverride)?S.thirdPhaseVisualHpOverride:S.hp;bar(20,8,360,14,shownHp,S.maxHp,"#e1a33a","КАЙДО");}
-function drawPlayerBar(){var p=player();bar(20,480,360,12,p.hp,p.maxHp,"#27bc67","HP");}
+function drawPlayerBar(){var p=player();var horseMounted=typeof window.MBJohnnyHorseIsMounted==="function"&&window.MBJohnnyHorseIsMounted();if(horseMounted){bar(20,480,174,12,p.hp,p.maxHp,"#27bc67","HP");if(typeof window.MBDrawJohnnyHorseHud==="function")window.MBDrawJohnnyHorseHud(ctx,206,476,174,16,4);}else bar(20,480,360,12,p.hp,p.maxHp,"#27bc67","HP");}
 // Базовая автоатака как у остальных уникальных боссов. Без новых атак самого Кайдо.
 function shootPlayer(now,dt){
   if(S.artifactStage)return;
