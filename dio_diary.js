@@ -57,11 +57,7 @@
     }
 
     window.MBGrantDioDiaryDrop = function (source) {
-        if (hasDiary()) {
-            ensureDiaryState();
-            persistDiaryState();
-            return false;
-        }
+        if (hasDiary()) return false;
         if (Math.random() >= 0.5) return false;
         if (typeof window.addItem !== "function") return false;
 
@@ -85,7 +81,6 @@
         if (!hasDiary()) return false;
         var data = ensureDiaryState();
         if (data.discoveredPages.indexOf(firstPage.number) < 0) return false;
-        persistDiaryState();
 
         var overlay = document.getElementById("modalOverlay");
         var content = document.getElementById("modalContent");
