@@ -4991,17 +4991,19 @@ function drawLivingStoneHpBars() {
     ctx.fillText(livingStoneBossHp + " / " + livingStoneBossMaxHp, x + barW / 2, y + barH - 3);
     ctx.restore();
     var y2 = 480;
+    var horseMounted = typeof window.MBJohnnyHorseIsMounted === "function" && window.MBJohnnyHorseIsMounted();
+    var playerBarW = horseMounted ? 174 : barW;
     ctx.save();
     ctx.fillStyle = "rgba(0,0,0,0.7)";
-    ctx.fillRect(x - 4, y2 - 4, barW + 8, 20);
+    ctx.fillRect(x - 4, y2 - 4, playerBarW + 8, 20);
     ctx.fillStyle = "#2a0000";
-    ctx.fillRect(x, y2, barW, 12);
+    ctx.fillRect(x, y2, playerBarW, 12);
     var baseMax = Math.max(1, Number(livingStonePlayerBaseMaxHp) || Number(livingStonePlayerMaxHp) || 1);
     var currentMax = Math.max(0, Math.min(baseMax, Number(livingStonePlayerMaxHp) || 0));
     var currentHp = Math.max(0, Math.min(currentMax, Number(livingStonePlayerHp) || 0));
     // The cut is anchored to the RIGHT edge. As max HP is reduced,
     // the cut grows right-to-left and the remaining max-HP track shortens from the right.
-    var scarW = barW * ((baseMax - currentMax) / baseMax);
+    var scarW = playerBarW * ((baseMax - currentMax) / baseMax);
     var remainingX = x;
     var remainingBarW = Math.max(0, barW - scarW);
     var scarX = x + remainingBarW;
@@ -5043,14 +5045,15 @@ function drawLivingStoneHpBars() {
     }
     ctx.strokeStyle = "#000000";
     ctx.lineWidth = 2;
-    ctx.strokeRect(x, y2, barW, 12);
+    ctx.strokeRect(x, y2, playerBarW, 12);
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 10px monospace";
     ctx.textAlign = "center";
     ctx.shadowColor = "#000";
     ctx.shadowBlur = 3;
-    ctx.fillText(Math.ceil(currentHp) + " / " + Math.ceil(currentMax), x + barW / 2, y2 + 10);
+    ctx.fillText(Math.ceil(currentHp) + " / " + Math.ceil(currentMax), x + playerBarW / 2, y2 + 10);
     ctx.restore();
+    if (horseMounted && typeof window.MBDrawJohnnyHorseHud === "function") window.MBDrawJohnnyHorseHud(ctx, 206, y2 - 4, 174, 16, 4);
 }
 
 function drawQTEOverlay() {
