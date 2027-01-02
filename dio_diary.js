@@ -1,18 +1,32 @@
 /* ============================================================
-   ДНЕВНИК DIO — этап 1: первая страница «Доверие»
+   ДНЕВНИК DIO — этапы 1–2: страницы «Доверие» и «Мультивселенная»
    ============================================================ */
 (function () {
     "use strict";
 
-    var firstPage = {
-        number: 1,
-        title: "Доверие",
-        text: "Даже величайшая сила не позволит мне достичь всего в одиночку.\n\n" +
-            "Мне необходим человек, которому я смогу доверить собственный замысел. Человек, чья преданность не будет зависеть от богатства, власти или страха.\n\n" +
-            "Я должен найти такого человека.\n\n" +
-            "Есть ещё одна вещь, которую я не могу объяснить. Число 666. Я не желаю иметь с ним ничего общего. Одно его упоминание вызывает во мне необъяснимое отвращение. Когда я там был.. Я не могу это объяснить... Там было очень страшно. Настолько, что я потерял вещи по дороге пока убегал.. Обоже...\n\n" +
-            "Небеса должны быть достигнуты. И никто не сможет мне помешать."
-    };
+    var pages = [
+        {
+            number: 1,
+            title: "Доверие",
+            text: "Даже величайшая сила не позволит мне достичь всего в одиночку.\n\n" +
+                "Мне необходим человек, которому я смогу доверить собственный замысел. Человек, чья преданность не будет зависеть от богатства, власти или страха.\n\n" +
+                "Я должен найти такого человека.\n\n" +
+                "Есть ещё одна вещь, которую я не могу объяснить. Число 666. Я не желаю иметь с ним ничего общего. Одно его упоминание вызывает во мне необъяснимое отвращение. Когда я там был.. Я не могу это объяснить... Там было очень страшно. Настолько, что я потерял вещи по дороге пока убегал.. Обоже...\n\n" +
+                "Небеса должны быть достигнуты. И никто не сможет мне помешать."
+        },
+        {
+            number: 2,
+            title: "Мультивселенная",
+            text: "Я узнал о человеке по имени Рик Санчез.\n\n" +
+                "Он умудрился смешать множество вселенных, нарушить привычные границы реальности и устроить хаос, масштабы которого трудно представить.\n\n" +
+                "Забавно.\n\n" +
+                "То, что должно было стать угрозой для порядка миров, лишь расширило мои возможности.\n\n" +
+                "Теперь передо мной открыто ещё больше миров, ещё больше существ и ещё больше возможностей для достижения абсолютной власти.\n\n" +
+                "Но пусть эти измерения переплетаются сколько угодно.\n\n" +
+                "Никто из существующих миров не способен сравниться со мной по силе.\n\n" +
+                "Я не собираюсь делить власть с кем-либо."
+        }
+    ];
 
     var runtimeDiaryState = { version: 1, discoveredPages: [] };
 
@@ -47,6 +61,15 @@
         if (typeof saveAll === "function") saveAll();
     }
 
+    function getReachedWave() {
+        var current = typeof wave !== "undefined" ? Number(wave) || 0 : 0;
+        var highest = typeof highestWaveReached !== "undefined" ? Number(highestWaveReached) || 0 : 0;
+        var saved = typeof slotData !== "undefined" && slotData
+            ? Number(slotData.highestWaveReached) || 0
+            : 0;
+        return Math.max(current, highest, saved);
+    }
+
     function escapeHtml(value) {
         return String(value == null ? "" : value)
             .replace(/&/g, "&amp;")
@@ -77,24 +100,80 @@
         return true;
     };
 
+    window.MBGetDioDiaryQuestButtonHTML = function () {
+        if (!hasDiary()) return "";
+        var data = ensureDiaryState();
+        if (data.discoveredPages.indexOf(1) < 0 || getReachedWave() < 666) return "";
+
+        if (data.discoveredPages.indexOf(2) >= 0) {
+            return '<div style="padding:13px;border:1px solid rgba(210,181,103,.38);border-radius:12px;background:linear-gradient(135deg,rgba(95,72,29,.22),rgba(22,18,12,.9));color:#e3c56f;text-align:center;font-size:12px;font-weight:900;">📖 ВТОРАЯ СТРАНИЦА НАЙДЕНА · «МУЛЬТИВСЕЛЕННАЯ»</div>';
+        }
+
+        return '<div style="padding:13px;border:1px solid rgba(210,181,103,.45);border-radius:12px;background:linear-gradient(135deg,rgba(95,72,29,.22),rgba(22,18,12,.9));">' +
+            '<div style="color:#e3c56f;font-size:12px;font-weight:900;margin-bottom:6px;">📔 ДНЕВНИК DIO · НОВАЯ ЗАПИСЬ</div>' +
+            '<div style="color:#c9bea0;font-size:11px;line-height:1.5;margin-bottom:10px;">На 666-й волне между страницами дневника обнаружилась ещё одна запись.</div>' +
+            '<button type="button" class="btn" style="width:100%;padding:11px;background:linear-gradient(120deg,#88744d,#d0b77d);border:1px solid #e4d1a4;color:#171717;font-weight:900;" onclick="MBClaimDioDiarySecondPage()">📖 Забрать вторую страницу</button>' +
+            '</div>';
+    };
+
+    window.MBRefreshDioDiaryQuestButton = function () {
+        var entry = document.getElementById("dioDiaryQuestEntry");
+        if (!entry) return false;
+        entry.innerHTML = window.MBGetDioDiaryQuestButtonHTML();
+        return true;
+    };
+
+    window.MBClaimDioDiarySecondPage = function () {
+        if (!hasDiary()) return false;
+        var data = ensureDiaryState();
+        if (data.discoveredPages.indexOf(1) < 0 || getReachedWave() < 666) return false;
+        if (data.discoveredPages.indexOf(2) >= 0) {
+            window.MBRefreshDioDiaryQuestButton();
+            return false;
+        }
+
+        data.discoveredPages.push(2);
+        data.secondPageObtainedAtWave = 666;
+        persistDiaryState();
+        window.MBRefreshDioDiaryQuestButton();
+
+        if (typeof window.showFloatingText === "function") {
+            window.showFloatingText("📖 ВТОРАЯ СТРАНИЦА ДНЕВНИКА DIO ПОЛУЧЕНА!", "#e3c56f");
+            setTimeout(function () {
+                window.showFloatingText("Новая запись: «Мультивселенная».", "#e3c56f");
+            }, 650);
+        }
+        return true;
+    };
+
     window.readDioDiary = function () {
         if (!hasDiary()) return false;
         var data = ensureDiaryState();
-        if (data.discoveredPages.indexOf(firstPage.number) < 0) return false;
+        if (data.discoveredPages.indexOf(1) < 0) return false;
 
         var overlay = document.getElementById("modalOverlay");
         var content = document.getElementById("modalContent");
         if (!overlay || !content) return false;
 
-        content.innerHTML =
+        var html =
             '<div style="max-height:78vh;overflow-y:auto;padding:8px 4px 4px;">' +
                 '<div style="text-align:center;color:#e3c56f;font-size:11px;font-weight:900;letter-spacing:2px;margin-bottom:8px;">ДНЕВНИК DIO</div>' +
-                '<div style="text-align:center;color:#f0d889;font-size:18px;font-weight:900;margin-bottom:4px;">Страница ' + firstPage.number + ' · «' + escapeHtml(firstPage.title) + '»</div>' +
-                '<div style="text-align:center;color:#a89a75;font-size:10px;letter-spacing:1.5px;margin-bottom:14px;">ОБНАРУЖЕННАЯ ЗАПИСЬ</div>' +
-                '<div style="padding:18px 16px;border:1px solid rgba(210,181,103,.55);border-radius:12px;background:linear-gradient(145deg,rgba(95,72,29,.28),rgba(22,18,12,.94));box-shadow:inset 0 0 24px rgba(205,170,84,.08);color:#e9dfc2;font-family:Georgia,serif;font-size:15px;line-height:1.8;white-space:pre-wrap;">' + escapeHtml(firstPage.text) + '</div>' +
+                '<div style="text-align:center;color:#a89a75;font-size:10px;letter-spacing:1.5px;margin-bottom:14px;">ОБНАРУЖЕННЫЕ ЗАПИСИ · ' + data.discoveredPages.length + ' / ' + pages.length + '</div>';
+
+        pages.forEach(function (page) {
+            if (data.discoveredPages.indexOf(page.number) < 0) return;
+            html +=
+                '<section style="margin-bottom:14px;">' +
+                    '<div style="text-align:center;color:#f0d889;font-size:18px;font-weight:900;margin-bottom:9px;">Страница ' + page.number + ' · «' + escapeHtml(page.title) + '»</div>' +
+                    '<div style="padding:18px 16px;border:1px solid rgba(210,181,103,.55);border-radius:12px;background:linear-gradient(145deg,rgba(95,72,29,.28),rgba(22,18,12,.94));box-shadow:inset 0 0 24px rgba(205,170,84,.08);color:#e9dfc2;font-family:Georgia,serif;font-size:15px;line-height:1.8;white-space:pre-wrap;">' + escapeHtml(page.text) + '</div>' +
+                '</section>';
+        });
+
+        html +=
                 '<div style="text-align:center;color:#98895e;font-size:10px;margin-top:10px;">DIO · ЛИЧНЫЕ ЗАПИСИ</div>' +
                 '<button type="button" class="btn" style="width:100%;margin-top:14px;padding:11px;background:#555;" onclick="closeModal()">Закрыть дневник</button>' +
             '</div>';
+        content.innerHTML = html;
         overlay.style.display = "flex";
         return true;
     };
@@ -103,7 +182,16 @@
         var data = ensureDiaryState();
         return {
             version: data.version,
-            discoveredPages: data.discoveredPages.slice()
+            discoveredPages: data.discoveredPages.slice(),
+            secondPageObtainedAtWave: Number(data.secondPageObtainedAtWave) || null
         };
     };
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", function () {
+            window.MBRefreshDioDiaryQuestButton();
+        });
+    } else {
+        window.MBRefreshDioDiaryQuestButton();
+    }
 })();
