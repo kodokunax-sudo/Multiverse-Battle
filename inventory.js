@@ -168,6 +168,12 @@ const ITEMS = {
         desc: "Интересно, где он его держал? ",
         stack: 1, canSell: false, unsellable: true
     },
+    dio_diary: {
+        name: "Дневник DIO", icon: "📔",
+        desc: "Старая книга с золотистой обложкой. На ней выгравировано имя DIO. Кажется, её владелец записывал сюда нечто чрезвычайно важное.",
+        stack: 1, canSell: false, unsellable: true,
+        actionFunction: "readDioDiary"
+    },
     waystar: {
         name: "Путеводная Звезда", icon: "🌟",
         desc: "Кусок Путеводной Звезды. При активации даёт 50 000 ⭐ и на 30 минут усиливает тебя: урон ×4, максимальное HP ×3, получение звёзд ×4 и иммунитет к накоплению усталости. Но стоило ли этого того?",
@@ -1038,6 +1044,8 @@ function showItemModal(id) {
         html += '<button class="btn btn-primary" style="padding:12px;" onclick="useKey();">🔓 Использовать ключ</button>';
     } else if (item.actionFunction === "useWaystar") {
         html += '<button class="btn" style="padding:14px;background:linear-gradient(135deg,#ffd700,#ff8800);color:#1a1a2e;font-weight:900;border:none;font-size:15px;box-shadow:0 0 20px rgba(255,215,0,0.5);" onclick="useWaystar();">🌟 АКТИВИРОВАТЬ (+50 000⭐)</button>';
+    } else if (item.actionFunction === "readDioDiary") {
+        html += '<button class="btn" style="padding:13px;background:linear-gradient(135deg,#9b7838,#e3c56f);color:#211a0d;font-weight:900;border:1px solid #f0d889;" onclick="readDioDiary();">📖 ОТКРЫТЬ ДНЕВНИК</button>';
     }
     if (item.canSell && item.sellPrice) {
         html += '<button class="btn" style="padding:12px;background:#f5af19;color:#000;font-weight:900;" onclick="sellBones();">💰 Продать всё (' + (count * item.sellPrice) + '⭐)</button>';
