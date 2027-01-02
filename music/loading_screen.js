@@ -970,7 +970,7 @@
         return removed;
     }
 
-    async function saveToCache(path, blob) {
+    async function saveAudioToCache(path, blob) {
         if (!("caches" in window)) {
             var unavailable = new Error("Cache Storage недоступен в этом браузере.");
             unavailable.cacheWriteFailure = true;
@@ -1021,6 +1021,21 @@
         }
     }
 
+
+    // Image caching stays best-effort. Lack of Cache Storage must not make
+    // decoded images fail to load on file:// or older browsers.
+    async function saveToCache(path, blob) {
+        if (!("caches" in window)) return;
+        path = encodeAssetRequestPath(path);
+        try {
+            var cache = await caches.open(CACHE_NAME);
+            await cache.put(path, new Response(blob, {
+                headers: { "Content-Type": contentTypeForPath(path) }
+            }));
+        } catch (error) {
+            console.info("[LOADING] Не удалось сохранить изображение в кэш:", error && error.message ? error.message : error);
+        }
+    }
     // ============================================================
     // ★ ЗАГРУЗКА ОДНОГО ТРЕКА ★
     // ============================================================
@@ -1081,7 +1096,7 @@
         }
 
         try {
-            await saveToCache(cachePath, blob);
+            await saveAudioToCache(cachePath, blob);
             var keepInMemory = keepTrackInMemory(key);
             var loadedEntry = {
                 path: path,
