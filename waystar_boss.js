@@ -1502,6 +1502,10 @@ function applyWaystarHit(dmg, textMsg, sourceAction, damageCategory) {
             }
     }
     if (typeof window.MBGurrenBlockSourceAttack === "function" && window.MBGurrenBlockSourceAttack(sourceAction)) return;
+    if (typeof window.MBJohnnyHorseSplitDamage === "function") {
+        var horseSplit = window.MBJohnnyHorseSplitDamage(dmg);
+        if (horseSplit && horseSplit.applied) dmg = horseSplit.playerDamage;
+    }
     var avoidanceHpBefore = Math.max(0, Number(waystarPlayerHp) || 0);
     waystarPlayerHp = Math.max(0, waystarPlayerHp - Math.max(0, Number(dmg) || 0));
     var takabaWaystarHpLost = Math.max(0, avoidanceHpBefore - Math.max(0, Number(waystarPlayerHp) || 0));
