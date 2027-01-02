@@ -4496,7 +4496,9 @@ function renderArena() {
 
     var johnnyEscapeNeedsForeground = typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
         window.MBJohnnyTuskEscapeNeedsForeground("arena");
-    if (!johnnyEscapeNeedsForeground &&
+    var johnnyHorseMounted = typeof window.MBJohnnyHorseIsMounted === "function" &&
+        window.MBJohnnyHorseIsMounted();
+    if (!johnnyEscapeNeedsForeground && !johnnyHorseMounted &&
         (invulnTimer <= 0 || Math.floor(now / 80) % 2 === 0)) {
         ctx.save();
         var drawHeartX = Number.isFinite(Number(heart._mbPrevX))
