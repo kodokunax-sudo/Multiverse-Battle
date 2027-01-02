@@ -61,13 +61,10 @@
         if (typeof saveAll === "function") saveAll();
     }
 
-    function getReachedWave() {
-        var current = typeof wave !== "undefined" ? Number(wave) || 0 : 0;
-        var highest = typeof highestWaveReached !== "undefined" ? Number(highestWaveReached) || 0 : 0;
-        var saved = typeof slotData !== "undefined" && slotData
-            ? Number(slotData.highestWaveReached) || 0
-            : 0;
-        return Math.max(current, highest, saved);
+    function getCurrentWave() {
+        // Страница доступна только во время самой 666-й волны.
+        // Highest-wave и сохранённый рекорд здесь намеренно не учитываются.
+        return typeof wave !== "undefined" ? Math.floor(Number(wave) || 0) : 0;
     }
 
     function escapeHtml(value) {
@@ -103,7 +100,7 @@
     window.MBGetDioDiaryQuestButtonHTML = function () {
         if (!hasDiary()) return "";
         var data = ensureDiaryState();
-        if (data.discoveredPages.indexOf(1) < 0 || getReachedWave() < 666) return "";
+        if (data.discoveredPages.indexOf(1) < 0 || getCurrentWave() !== 666) return "";
 
         if (data.discoveredPages.indexOf(2) >= 0) {
             return '<div style="padding:13px;border:1px solid rgba(210,181,103,.38);border-radius:12px;background:linear-gradient(135deg,rgba(95,72,29,.22),rgba(22,18,12,.9));color:#e3c56f;text-align:center;font-size:12px;font-weight:900;">📖 ВТОРАЯ СТРАНИЦА НАЙДЕНА · «МУЛЬТИВСЕЛЕННАЯ»</div>';
@@ -126,14 +123,14 @@
     window.MBClaimDioDiarySecondPage = function () {
         if (!hasDiary()) return false;
         var data = ensureDiaryState();
-        if (data.discoveredPages.indexOf(1) < 0 || getReachedWave() < 666) return false;
+        if (data.discoveredPages.indexOf(1) < 0 || getCurrentWave() !== 666) return false;
         if (data.discoveredPages.indexOf(2) >= 0) {
             window.MBRefreshDioDiaryQuestButton();
             return false;
         }
 
         data.discoveredPages.push(2);
-        data.secondPageObtainedAtWave = getReachedWave();
+        data.secondPageObtainedAtWave = getCurrentWave();
         persistDiaryState();
         window.MBRefreshDioDiaryQuestButton();
 
