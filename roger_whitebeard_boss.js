@@ -4236,6 +4236,9 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                 }
             } catch(e) { console.error("[ROGER-WB] renderSuperVisuals error:", e); }
         }
+        if (isRWBMobileGraphics() && typeof window.MBDrawJohnnyHorseArrival === "function") {
+            try { window.MBDrawJohnnyHorseArrival(ctx); } catch(e) {}
+        }
 
         // После попадания фруктового удара экран остаётся пересвеченным 3 секунды,
         // но игрок не ослеплён полностью: слабые полосы дают эффект искажения.
