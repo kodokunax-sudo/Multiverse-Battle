@@ -4236,8 +4236,11 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
                 }
             } catch(e) { console.error("[ROGER-WB] renderSuperVisuals error:", e); }
         }
-        if (isRWBMobileGraphics() && typeof window.MBDrawJohnnyHorseArrival === "function") {
-            try { window.MBDrawJohnnyHorseArrival(ctx); } catch(e) {}
+        if (isRWBMobileGraphics()) {
+            try {
+                if (typeof window.MBDrawJohnnyHorseArrival === "function") window.MBDrawJohnnyHorseArrival(ctx);
+                if (typeof window.MBDrawJohnnyHorseMounted === "function") window.MBDrawJohnnyHorseMounted(ctx);
+            } catch(e) {}
         }
 
         // После попадания фруктового удара экран остаётся пересвеченным 3 секунды,
