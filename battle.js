@@ -4206,12 +4206,15 @@ function renderArena() {
     if (typeof window.MBDrawAntiSpiralVoidField === "function") window.MBDrawAntiSpiralVoidField(ctx, now);
     if (arenaAttackType === 4 && arenaPhase === "dodge") { ctx.save(); var spikeGlow = Math.sin(now / 200) * 0.3 + 0.7; ctx.fillStyle = "#ff3333"; ctx.shadowColor = "#ff0000"; ctx.shadowBlur = mbArenaScaledShadowBlur(10 * spikeGlow); for (var x = 0; x < 400; x += 15) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 7, 18); ctx.lineTo(x + 15, 0); ctx.fill(); } for (var x = 0; x < 400; x += 15) { ctx.beginPath(); ctx.moveTo(x, 500); ctx.lineTo(x + 7, 482); ctx.lineTo(x + 15, 500); ctx.fill(); } for (var y = 0; y < 500; y += 15) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(18, y + 7); ctx.lineTo(0, y + 15); ctx.fill(); } for (var y = 0; y < 500; y += 15) { ctx.beginPath(); ctx.moveTo(400, y); ctx.lineTo(382, y + 7); ctx.lineTo(400, y + 15); ctx.fill(); } ctx.restore(); }
     ctx.fillStyle = "rgba(10,10,20,0.9)"; ctx.fillRect(8, 6, 384, 22);
-    var totalWidth = 372 * Math.max(0, arenaHP / arenaMaxHP), yellowWidth = 372 * Math.max(0, arenaKarma / arenaMaxHP);
+    var horseMounted = typeof window.MBJohnnyHorseIsMounted === "function" && window.MBJohnnyHorseIsMounted();
+    var playerHpBarWidth = horseMounted ? 180 : 372;
+    var totalWidth = playerHpBarWidth * Math.max(0, arenaHP / arenaMaxHP), yellowWidth = playerHpBarWidth * Math.max(0, arenaKarma / arenaMaxHP);
     if (yellowWidth > totalWidth) yellowWidth = totalWidth; var greenWidth = totalWidth - yellowWidth;
-    ctx.fillStyle = "#301010"; ctx.fillRect(14, 14, 372, 6);
+    ctx.fillStyle = "#301010"; ctx.fillRect(14, 14, playerHpBarWidth, 6);
     if (greenWidth > 0) { ctx.fillStyle = arenaHitFlash > 0 ? "#fff" : "#00ff66"; ctx.fillRect(14, 14, greenWidth, 6); }
     if (yellowWidth > 0) { var karmaGlow = Math.sin(now / 120) * 0.2 + 0.8; ctx.fillStyle = "#ffaa00"; ctx.globalAlpha = karmaGlow; ctx.fillRect(14 + greenWidth, 14, yellowWidth, 6); ctx.globalAlpha = 1; }
-    ctx.fillStyle = "#fff"; ctx.font = "bold 10px monospace"; ctx.shadowColor = "#000"; ctx.shadowBlur = mbArenaScaledShadowBlur(2); ctx.fillText("❤️ HP: " + Math.max(0, Math.ceil(arenaHP)) + " / " + arenaMaxHP, 16, 24); ctx.shadowBlur = mbArenaScaledShadowBlur(0);
+    ctx.fillStyle = "#fff"; ctx.font = horseMounted ? "bold 9px monospace" : "bold 10px monospace"; ctx.shadowColor = "#000"; ctx.shadowBlur = mbArenaScaledShadowBlur(2); ctx.fillText("❤️ HP: " + Math.max(0, Math.ceil(arenaHP)) + " / " + arenaMaxHP, 16, 24); ctx.shadowBlur = mbArenaScaledShadowBlur(0);
+    if (horseMounted && typeof window.MBDrawJohnnyHorseHud === "function") window.MBDrawJohnnyHorseHud(ctx, 206, 8, 180, 20, 6);
     drawMarkResurrections();
     ctx.fillStyle = "rgba(10,10,20,0.9)"; ctx.fillRect(8, 32, 384, 14);
     var fakeKaidoFirstPhase = arenaCurrentWave === 750 && !window.__mbBossTestMode;
