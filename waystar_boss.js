@@ -2870,10 +2870,14 @@ function drawWaystarHpBars() {
     ctx.fillStyle = color; ctx.fillRect(x, y, barW * ratio, barH);
     ctx.fillStyle = "#fff"; ctx.font = "bold 11px monospace"; ctx.textAlign = "center"; ctx.fillText(label, x + barW / 2, y + barH - 3);
     ctx.restore();
-    var y2 = 478; ctx.save(); ctx.fillStyle = "rgba(0,0,0,0.8)"; ctx.fillRect(x - 4, y2 - 4, barW + 8, 20); ctx.fillStyle = "#2a0000"; ctx.fillRect(x, y2, barW, 12);
-    if (isWaystarModerActive()) { ctx.fillStyle = "#ffd700"; ctx.fillRect(x, y2, barW, 12); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.strokeRect(x, y2, barW, 12); ctx.fillStyle = "#000"; ctx.font = "bold 11px monospace"; ctx.textAlign = "center"; ctx.fillText("∞ HP (МОДЕР)", x + barW / 2, y2 + 10); }
-    else { var r2 = Math.max(0, waystarPlayerHp / waystarPlayerMaxHp); ctx.fillStyle = r2 > 0.4 ? "#00ff66" : (r2 > 0.2 ? "#ffaa00" : "#ff3333"); ctx.fillRect(x, y2, barW * r2, 12); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.strokeRect(x, y2, barW, 12); ctx.fillStyle = "#fff"; ctx.font = "bold 11px monospace"; ctx.textAlign = "center"; ctx.fillText(Math.ceil(waystarPlayerHp) + " / " + waystarPlayerMaxHp, x + barW / 2, y2 + 10); }
+    var y2 = 478;
+    var horseMounted = typeof window.MBJohnnyHorseIsMounted === "function" && window.MBJohnnyHorseIsMounted();
+    var playerBarW = horseMounted ? 174 : barW;
+    ctx.save(); ctx.fillStyle = "rgba(0,0,0,0.8)"; ctx.fillRect(x - 4, y2 - 4, playerBarW + 8, 20); ctx.fillStyle = "#2a0000"; ctx.fillRect(x, y2, playerBarW, 12);
+    if (isWaystarModerActive()) { ctx.fillStyle = "#ffd700"; ctx.fillRect(x, y2, playerBarW, 12); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.strokeRect(x, y2, playerBarW, 12); ctx.fillStyle = "#000"; ctx.font = "bold 9px monospace"; ctx.textAlign = "center"; ctx.fillText("∞ HP", x + playerBarW / 2, y2 + 10); }
+    else { var r2 = Math.max(0, waystarPlayerHp / waystarPlayerMaxHp); ctx.fillStyle = r2 > 0.4 ? "#00ff66" : (r2 > 0.2 ? "#ffaa00" : "#ff3333"); ctx.fillRect(x, y2, playerBarW * r2, 12); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.strokeRect(x, y2, playerBarW, 12); ctx.fillStyle = "#fff"; ctx.font = horseMounted ? "bold 9px monospace" : "bold 11px monospace"; ctx.textAlign = "center"; ctx.fillText(Math.ceil(waystarPlayerHp) + " / " + waystarPlayerMaxHp, x + playerBarW / 2, y2 + 10); }
     ctx.restore();
+    if (horseMounted && typeof window.MBDrawJohnnyHorseHud === "function") window.MBDrawJohnnyHorseHud(ctx, 206, y2 - 4, 174, 16, 4);
 }
 
 function drawWaystarDialog() {
