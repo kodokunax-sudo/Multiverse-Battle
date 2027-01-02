@@ -84,7 +84,7 @@
         johnnyHorseOriginalSpeed: null,
         johnnyHorseSetSpeed: null,
         johnnyHorseSummon: null,
-        johnnyHorseMountedHp: 10,
+        johnnyHorseMountedHp: 60,
         johnnyHorseDead: false,
         johnnyHorseSummonReadyAt: 0,
         johnnyHorseFightActive: false
@@ -96,7 +96,8 @@
     if (typeof state.johnnyHorseOriginalSpeed === "undefined") state.johnnyHorseOriginalSpeed = null;
     if (typeof state.johnnyHorseSetSpeed === "undefined") state.johnnyHorseSetSpeed = null;
     if (typeof state.johnnyHorseSummon === "undefined") state.johnnyHorseSummon = null;
-    if (!Number.isFinite(Number(state.johnnyHorseMountedHp))) state.johnnyHorseMountedHp = 10;
+    if (!Number.isFinite(Number(state.johnnyHorseMountedHp))) state.johnnyHorseMountedHp = 60;
+    state.johnnyHorseMountedHp = Math.max(0, Math.min(60, Number(state.johnnyHorseMountedHp) || 0));
     if (typeof state.johnnyHorseDead !== "boolean") state.johnnyHorseDead = false;
     if (!Number.isFinite(Number(state.johnnyHorseSummonReadyAt))) state.johnnyHorseSummonReadyAt = 0;
     if (typeof state.johnnyHorseFightActive !== "boolean") state.johnnyHorseFightActive = false;
@@ -105,7 +106,8 @@
     var JOHNNY_HORSE_WHISTLE_SOUND = "sound/authentic-sound-effects-whistle-man-1798880036116-48t8t-trimmed.mp3";
     var JOHNNY_HORSE_HOOF_SOUND = "sound/topot-kopyt-loshadi-1798879989150-jhto2-trimmed.mp3";
     var JOHNNY_HORSE_WHISTLE_MS = 1000;
-    var JOHNNY_HORSE_MAX_HP = 10;
+    var JOHNNY_HORSE_MAX_HP = 60;
+    var JOHNNY_HORSE_REGEN_PER_SECOND = 2;
     var johnnyHorseApproachImage = null;
     function johnnyHorseVolume(multiplier) {
         var volume = 1;
@@ -177,6 +179,35 @@
         var ctxB = currentContext();
         if (!ctxB || typeof ctxB.getHeartSpeed !== "function" || typeof ctxB.setHeartSpeed !== "function") return null;
         var contextType = String(ctxB.type || "unknown");
+        if (state.johnnyHorseMounted && typeof ctxB.setPlayerHp === "function" &&
+            typeof ctxB.getPlayerHp === "function" && !ctxB._mbJohnnyHorseDamageSplitWrapped) {
+            var originalHorseSetPlayerHp = ctxB.setPlayerHp;
+            ctxB.setPlayerHp = function (nextHp) {
+                var oldHp = Number(ctxB.getPlayerHp());
+                var targetHp = Number(nextHp);
+                if (state.johnnyHorseMounted && Number.isFinite(oldHp) && Number.isFinite(targetHp) && targetHp < oldHp) {
+                    var incomingDamage = oldHp - targetHp;
+                    var horseDamage = incomingDamage * 0.5;
+                    state.johnnyHorseMountedHp = Math.max(0, Number(state.johnnyHorseMountedHp || 0) - horseDamage);
+                    var playerTargetHp = oldHp - incomingDamage * 0.5;
+                    originalHorseSetPlayerHp.call(ctxB, playerTargetHp);
+                    if (state.johnnyHorseMountedHp <= 0) {
+                        state.johnnyHorseMountedHp = 0;
+                        state.johnnyHorseMounted = false;
+                        state.johnnyHorseDead = true;
+                        try { originalHorseSetPlayerHp.call(ctxB, playerTargetHp); } catch (e) {}
+                        try { ctxB.setHeartSpeed(1); } catch (e) {}
+                        stopJohnnyHorseHoofSound();
+                        if (typeof window.showFloatingText === "function") window.showFloatingText("💔 КОНЬ ПОГИБ, ПРИНИМАЯ УДАРЫ ЗА ДЖОННИ.", "#ff7777");
+                        if (typeof window.updateSuperButton === "function") window.updateSuperButton();
+                    }
+                    if (typeof window.updateSuperButton === "function") window.updateSuperButton();
+                    return;
+                }
+                return originalHorseSetPlayerHp.call(ctxB, nextHp);
+            };
+            ctxB._mbJohnnyHorseDamageSplitWrapped = true;
+        }
         if (state.johnnyHorseCardName &&
             (state.johnnyHorseCardName !== card.name || state.johnnyHorseContextType !== contextType)) {
             deactivateJohnnyHorse();
@@ -216,8 +247,8 @@
         candidates.sort(function (a, b) { return a.distance - b.distance; });
         var exit = candidates[0];
         var now = Date.now();
-        var horseHp = Math.max(1, Math.min(JOHNNY_HORSE_MAX_HP,
-            Math.floor(Number(state.johnnyHorseMountedHp) || JOHNNY_HORSE_MAX_HP)));
+        var horseHp = Math.max(0, Math.min(JOHNNY_HORSE_MAX_HP,
+            Number(state.johnnyHorseMountedHp) || 0));
 
         state.johnnyHorseMounted = false;
         state.johnnyHorseSummon = {
@@ -232,6 +263,7 @@
             targetY: exit.y,
             hp: horseHp,
             maxHp: JOHNNY_HORSE_MAX_HP,
+            lastRegenAt: now,
             lastDamageAt: 0,
             dirX: exit.dirX
         };
@@ -304,7 +336,7 @@
                 phase: "whistle", contextType: String(ctxB.type || "unknown"),
                 startedAt: summonStartedAt, lastTickAt: summonStartedAt,
                 playerX: playerX, playerY: playerY,
-                x: null, y: null, hp: JOHNNY_HORSE_MAX_HP, maxHp: JOHNNY_HORSE_MAX_HP,
+                x: null, y: null, hp: Math.max(0, Number(state.johnnyHorseMountedHp) || 0), maxHp: JOHNNY_HORSE_MAX_HP,
                 lastDamageAt: 0, dirX: 1
             };
             ctxB.setHeartSpeed(0.1);
@@ -339,7 +371,8 @@
             state.johnnyHorseDead = true;
             state.johnnyHorseMountedHp = 0;
         } else {
-            state.johnnyHorseMountedHp = JOHNNY_HORSE_MAX_HP;
+            state.johnnyHorseMountedHp = Math.max(0, Math.min(JOHNNY_HORSE_MAX_HP,
+                Number(state.johnnyHorseMountedHp) || 0));
         }
         stopJohnnyHorseHoofSound();
         try { if (ctxB && typeof ctxB.setHeartSpeed === "function") ctxB.setHeartSpeed(1); } catch (e) {}
@@ -373,7 +406,7 @@
                 else { summon.x = 25 + Math.random() * 350; summon.y = 548; }
                 summon.phase = "approaching";
                 summon.animationStartedAt = now;
-                summon.hp = JOHNNY_HORSE_MAX_HP;
+                summon.hp = Math.max(0, Number(state.johnnyHorseMountedHp) || 0);
                 try { ctxB.setHeartSpeed(1); } catch (e) {}
                 startJohnnyHorseHoofSound();
                 if (typeof window.showFloatingText === "function") window.showFloatingText("🐎 КОНЬ СКАЧЕТ К ДЖОННИ · " + summon.hp + "/" + JOHNNY_HORSE_MAX_HP + " HP", "#d9bd69");
@@ -386,6 +419,12 @@
         if (!Number.isFinite(px) || !Number.isFinite(py)) return;
 
         var leaving = summon.phase === "departing";
+        if (leaving) {
+            var regenDt = Math.max(0, Math.min(0.25, (now - Number(summon.lastRegenAt || now)) / 1000));
+            summon.lastRegenAt = now;
+            summon.hp = Math.min(JOHNNY_HORSE_MAX_HP, Math.max(0, Number(summon.hp) || 0) + JOHNNY_HORSE_REGEN_PER_SECOND * regenDt);
+            state.johnnyHorseMountedHp = summon.hp;
+        }
         var targetX = leaving ? Number(summon.targetX) : px;
         var targetY = leaving ? Number(summon.targetY) : py;
         if (!Number.isFinite(targetX) || !Number.isFinite(targetY)) return;
@@ -411,6 +450,7 @@
         if (hit && now - summon.lastDamageAt >= 450) {
             summon.lastDamageAt = now;
             summon.hp = Math.max(0, summon.hp - 5);
+            if (leaving) state.johnnyHorseMountedHp = summon.hp;
             summon.damageFlashUntil = now + 210;
             summon.damageFlashX = summon.x;
             summon.damageFlashY = summon.y;
@@ -426,10 +466,11 @@
         }
 
         if (!leaving) {
+            state.johnnyHorseMountedHp = Math.max(0, Math.min(JOHNNY_HORSE_MAX_HP, Number(summon.hp) || 0));
             var playerRadius = typeof ctxB.getHeartSize === "function" ? Math.max(9, Number(ctxB.getHeartSize()) || 14) : 14;
             if (Math.hypot(px - summon.x, py - summon.y) <= playerRadius + 21) {
-                state.johnnyHorseMountedHp = Math.max(1, Math.min(JOHNNY_HORSE_MAX_HP,
-                    Math.floor(Number(summon.hp) || JOHNNY_HORSE_MAX_HP)));
+                state.johnnyHorseMountedHp = Math.max(0, Math.min(JOHNNY_HORSE_MAX_HP,
+                    Number(summon.hp) || 0));
                 state.johnnyHorseSummon = null;
                 state.johnnyHorseMounted = true;
                 stopJohnnyHorseHoofSound();
@@ -468,6 +509,15 @@
         renderContext.save();
         renderContext.translate(x, y);
         renderContext.drawImage(image, -drawW / 2, -drawH / 2, drawW, drawH);
+        var horseHp = Math.max(0, Math.min(JOHNNY_HORSE_MAX_HP, Number(state.johnnyHorseMountedHp) || 0));
+        var horseRatio = horseHp / JOHNNY_HORSE_MAX_HP;
+        var horseBarW = 48, horseBarH = 5, horseBarY = -drawH / 2 - 12;
+        renderContext.fillStyle = "rgba(8,10,14,.86)";
+        renderContext.fillRect(-horseBarW / 2 - 2, horseBarY - 2, horseBarW + 4, horseBarH + 4);
+        renderContext.fillStyle = "rgba(120,35,42,.95)";
+        renderContext.fillRect(-horseBarW / 2, horseBarY, horseBarW, horseBarH);
+        renderContext.fillStyle = horseRatio > .5 ? "#e5d078" : (horseRatio > .25 ? "#ffae43" : "#ff535d");
+        renderContext.fillRect(-horseBarW / 2, horseBarY, horseBarW * horseRatio, horseBarH);
         renderContext.restore();
     };
 
