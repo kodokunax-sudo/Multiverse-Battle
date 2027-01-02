@@ -4834,6 +4834,8 @@ function drawLivingStonePlayer(forceTuskEscape) {
         livingStonePlayer.y = gurrenRider.y;
     }
     var p = livingStonePlayer;
+    if (!rageHeartSequence && typeof window.MBJohnnyHorseIsMounted === "function" &&
+        window.MBJohnnyHorseIsMounted()) return;
     var tuskEscapeContextType = window.livingStoneSuperActive === true ? "stoneSuper" : "stone";
     if (typeof window.MBJohnnyTuskEscapeNeedsForeground === "function" &&
         window.MBJohnnyTuskEscapeNeedsForeground(tuskEscapeContextType) && forceTuskEscape !== true) return;
