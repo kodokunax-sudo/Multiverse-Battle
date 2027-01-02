@@ -832,6 +832,20 @@
             touch-action: manipulation;
         }
         .click-area:active { transform: translateY(8px); box-shadow: 0 0px 0 #b84000, 0 5px 10px rgba(245, 175, 25, 0.4); filter: brightness(1.1); animation: none; }
+        .click-area.mb-dio-diary-quest-active {
+            background: linear-gradient(135deg, #33234f, #7250a8);
+            color: #fff2ce;
+            border: 2px solid rgba(227,197,111,.8);
+            box-shadow: 0 8px 0 #241735, 0 15px 20px rgba(70,45,110,.38);
+            animation: none;
+            text-shadow: 0 2px 6px rgba(0,0,0,.4);
+            font-size: clamp(17px, 4.2vw, 24px);
+        }
+        .click-area.mb-dio-diary-quest-active:active {
+            transform: translateY(8px);
+            box-shadow: 0 0 0 #241735, 0 5px 10px rgba(70,45,110,.35);
+            filter: brightness(1.1);
+        }
         .click-area.crit { animation: critFlash 0.4s ease-out; background: linear-gradient(135deg, #fff, #f5af19); color: #1a1a2e; }
         .floating-text {
             position: absolute;
@@ -3080,7 +3094,7 @@
 <script src="daily.js?v=10" defer></script>
 <script src="pass.js?v=20" defer></script>
 <script src="dandy.js?v=9" defer></script>
-<script src="game.js?v=294" defer></script>
+<script src="game.js?v=295" defer></script>
 <script src="battle.js?v=130" defer></script>
 <script src="supers.js?v=259" defer></script>
 <script src="anti_spiral_void_skill.js?v=21" defer></script>
@@ -3097,7 +3111,7 @@
 <script src="anti_spiral_dream_cinematic.js?v=9" defer></script>
 <script src="anti_spiral_boss.js?v=172" defer></script>
 <script src="inventory.js?v=26" defer></script>
-<script src="dio_diary.js?v=4" defer></script>
+<script src="dio_diary.js?v=5" defer></script>
 <script src="cooking_minigame.js?v=6" defer></script>
 <script src="crafting.js?v=23" defer></script>
 <script src="equipment_combat.js?v=42" defer></script>
