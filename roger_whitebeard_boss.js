@@ -3580,6 +3580,10 @@ function startRogerWhitebeardFight(graphicsModeChoice) {
             return;
         }
         if (typeof window.MBGurrenBlockSourceAttack === "function" && window.MBGurrenBlockSourceAttack(sourceAction)) return;
+        if (typeof window.MBJohnnyHorseSplitDamage === "function") {
+            var horseSplit = window.MBJohnnyHorseSplitDamage(dmg);
+            if (horseSplit && horseSplit.applied) dmg = horseSplit.playerDamage;
+        }
         var avoidanceHpBefore = Math.max(0, Number(rwbPlayer.hp) || 0);
         rwbPlayer.hp = Math.max(0, avoidanceHpBefore - Math.max(0, Number(dmg) || 0));
         var takabaRwbHpLost = Math.max(0, avoidanceHpBefore - Math.max(0, Number(rwbPlayer.hp) || 0));
