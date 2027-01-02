@@ -116,7 +116,7 @@
     };
 
     window.MBRefreshDioDiaryQuestButton = function () {
-        var entry = document.getElementById("dioDiaryQuestEntry");
+        var entry = document.getElementById("mbDioDiaryQuestEntry");
         if (!entry) return false;
         entry.innerHTML = window.MBGetDioDiaryQuestButtonHTML();
         return true;
