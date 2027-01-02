@@ -922,9 +922,6 @@
             }
         }
         html += '</div>';
-        html += '<div id="dioDiaryQuestEntry" style="margin-top:14px;">' +
-            (typeof window.MBGetDioDiaryQuestButtonHTML === "function" ? window.MBGetDioDiaryQuestButtonHTML() : "") +
-            '</div>';
         return html;
     }
 
