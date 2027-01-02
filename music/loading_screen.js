@@ -1523,7 +1523,12 @@
             // exact cache keys. This avoids two requests racing for the same file.
             if (activeLoadAllMusicPromise) {
                 notify("⏳ Дожидаюсь завершения текущей загрузки...", 0, 0, "wait");
-                await activeLoadAllMusicPromise;
+                try {
+                    await activeLoadAllMusicPromise;
+                } catch (loadingError) {
+                    addLog("⚠️ Обычная загрузка завершилась с ошибкой. Запускаю отдельную проверку недостающих файлов: " +
+                        (loadingError && loadingError.message ? loadingError.message : loadingError), "err");
+                }
             }
 
             notify("🔄 Обновляю список аудио и SHA файлов...", 0, 0, "check");
@@ -1583,7 +1588,9 @@
                     if (kind === "audio") downloadedAudio++;
                     else downloadedImages++;
                 } else {
-                    failed.push({ type: kind, path: key, error: error || "Не удалось подтвердить запись в кэш." });
+                    var failureMessage = error || "Не удалось подтвердить запись в кэш.";
+                    failed.push({ type: kind, path: key, error: failureMessage });
+                    addLog("❌ DOWLOAND: " + key + " — " + failureMessage, "err");
                 }
                 notify("📥 Загрузка отсутствующих файлов: " + completed + "/" + totalMissing +
                     " · ошибок: " + failed.length, completed, totalMissing, kind);
