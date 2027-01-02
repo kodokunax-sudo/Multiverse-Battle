@@ -980,21 +980,40 @@
         };
     }
 
+    if (!window.__mbJohnnyHorseRenderClockStarted && typeof window.requestAnimationFrame === "function") {
+        window.__mbJohnnyHorseRenderClockStarted = true;
+        window.__mbJohnnyHorseRenderFrame = 0;
+        var mbJohnnyHorseRenderClockTick = function () {
+            window.__mbJohnnyHorseRenderFrame = (Number(window.__mbJohnnyHorseRenderFrame) || 0) + 1;
+            window.requestAnimationFrame(mbJohnnyHorseRenderClockTick);
+        };
+        window.requestAnimationFrame(mbJohnnyHorseRenderClockTick);
+    }
+
+    window.MBDrawJohnnyHorseLowLayer = function (renderContext) {
+        if (!renderContext) return false;
+        var frameId = typeof window.__mbJohnnyHorseRenderFrame === "number"
+            ? window.__mbJohnnyHorseRenderFrame
+            : Math.floor(Date.now() / 16);
+        if (state.johnnyHorseLastDrawFrame === frameId &&
+            state.johnnyHorseLastDrawContext === renderContext) return false;
+        state.johnnyHorseLastDrawFrame = frameId;
+        state.johnnyHorseLastDrawContext = renderContext;
+        try {
+            if (typeof window.MBDrawJohnnyHorseArrival === "function") window.MBDrawJohnnyHorseArrival(renderContext);
+            if (typeof window.MBDrawJohnnyHorseMounted === "function") window.MBDrawJohnnyHorseMounted(renderContext);
+        } catch (e) {}
+        return true;
+    };
+
     var originalRenderSuperVisuals = window.renderSuperVisuals;
     if (typeof originalRenderSuperVisuals === "function" && !window.__mbJohnnyHorseRenderHookInstalled) {
         window.__mbJohnnyHorseRenderHookInstalled = true;
         var mbJohnnyHorseRenderWrapped = function () {
             try {
                 var horseRenderContext = arguments[0] || (typeof ctx !== "undefined" ? ctx : null);
-                var horseRenderNow = (typeof performance !== "undefined" && performance.now)
-                    ? performance.now() : Date.now();
-                var sameRenderPass = state.johnnyHorseLastDrawContext === horseRenderContext &&
-                    horseRenderNow - (Number(state.johnnyHorseLastDrawAt) || 0) < 5;
-                if (horseRenderContext && !sameRenderPass) {
-                    state.johnnyHorseLastDrawContext = horseRenderContext;
-                    state.johnnyHorseLastDrawAt = horseRenderNow;
-                    if (typeof window.MBDrawJohnnyHorseArrival === "function") window.MBDrawJohnnyHorseArrival(horseRenderContext);
-                    if (typeof window.MBDrawJohnnyHorseMounted === "function") window.MBDrawJohnnyHorseMounted(horseRenderContext);
+                if (typeof window.MBDrawJohnnyHorseLowLayer === "function") {
+                    window.MBDrawJohnnyHorseLowLayer(horseRenderContext);
                 }
             } catch (e) {}
             var result = originalRenderSuperVisuals.apply(this, arguments);
