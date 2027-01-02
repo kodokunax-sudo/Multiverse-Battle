@@ -908,6 +908,10 @@
             if (geRedirectedAmount !== null) amount = geRedirectedAmount;
         }
         if (typeof window.MBGurrenBlockSourceAttack === "function" && window.MBGurrenBlockSourceAttack(sourceAction)) return;
+        if (typeof window.MBJohnnyHorseSplitDamage === "function") {
+            var horseSplit = window.MBJohnnyHorseSplitDamage(amount);
+            if (horseSplit && horseSplit.applied) amount = horseSplit.playerDamage;
+        }
         var avoidanceHpBefore = Math.max(0, Number(asPlayerHp) || 0);
         asPlayerHp = Math.max(0, asPlayerHp - Math.max(0, Number(amount) || 0));
         var takabaAntiHpLost = Math.max(0, avoidanceHpBefore - Math.max(0, Number(asPlayerHp) || 0));
