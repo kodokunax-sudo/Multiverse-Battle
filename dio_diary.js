@@ -100,11 +100,13 @@
     window.MBGetDioDiaryQuestButtonHTML = function () {
         if (!hasDiary()) return "";
         var data = ensureDiaryState();
-        if (data.discoveredPages.indexOf(1) < 0 || getCurrentWave() !== 666) return "";
+        if (data.discoveredPages.indexOf(1) < 0) return "";
 
         if (data.discoveredPages.indexOf(2) >= 0) {
             return '<div style="padding:13px;border:1px solid rgba(210,181,103,.38);border-radius:12px;background:linear-gradient(135deg,rgba(95,72,29,.22),rgba(22,18,12,.9));color:#e3c56f;text-align:center;font-size:12px;font-weight:900;">📖 ВТОРАЯ СТРАНИЦА НАЙДЕНА · «МУЛЬТИВСЕЛЕННАЯ»</div>';
         }
+
+        if (getCurrentWave() !== 666) return "";
 
         return '<div style="padding:13px;border:1px solid rgba(210,181,103,.45);border-radius:12px;background:linear-gradient(135deg,rgba(95,72,29,.22),rgba(22,18,12,.9));">' +
             '<div style="color:#e3c56f;font-size:12px;font-weight:900;margin-bottom:6px;">📔 ДНЕВНИК DIO · НОВАЯ ЗАПИСЬ</div>' +
