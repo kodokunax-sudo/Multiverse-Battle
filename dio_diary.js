@@ -186,6 +186,24 @@
         };
     };
 
+    // DOMContentLoaded may fire before the player save is loaded.
+    // Re-check after slot restoration and whenever the player returns to Battle -> Fight.
+    window.addEventListener("mb:slot-ready", function () {
+        window.MBRefreshDioDiaryQuestButton();
+    });
+    window.addEventListener("mb:tab-changed", function (event) {
+        if (event && event.detail && event.detail.tab === "battle") {
+            window.MBRefreshDioDiaryQuestButton();
+        }
+    });
+    window.addEventListener("mb:subtab-changed", function (event) {
+        if (event && event.detail &&
+            event.detail.subtab === "fight" &&
+            event.detail.parent === "battleTab") {
+            window.MBRefreshDioDiaryQuestButton();
+        }
+    });
+
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", function () {
             window.MBRefreshDioDiaryQuestButton();
